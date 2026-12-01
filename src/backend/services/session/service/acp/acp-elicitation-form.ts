@@ -4,6 +4,7 @@ import {
   compileQuestionPattern,
   getStringAnswerError,
   isSecretQuestion,
+  questionValidationSchema,
 } from '@/shared/acp-protocol/question-input';
 import type { ElicitationContentValue } from '@/shared/acp-protocol/sdk-types';
 const optionSchema = z.object({
@@ -353,6 +354,10 @@ function projectFormQuestions(
   const validators = new Map<string, z.ZodType<ElicitationContentValue>>();
   const questions: Array<AskUserQuestion & { isSecret?: true }> = [];
   for (const [id, field] of Object.entries(form.properties)) {
+    const validation = questionValidation(field);
+    if (validation) {
+      questionValidationSchema.parse(validation);
+    }
     const questionId = questionIds.get(id) ?? id;
     const note = notes.get(id);
     const parent = parents.get(questionId);
@@ -371,7 +376,7 @@ function projectFormQuestions(
       id: questionId,
       ...questionCopy(field, id, parent, formMessage),
       options,
-      validation: questionValidation(field),
+      validation,
       allowOther: !parent && allowsOtherAnswer(field),
       ...(note ? { companionNote: note } : {}),
       ...(!form.required?.includes(id) ? { optional: true } : {}),

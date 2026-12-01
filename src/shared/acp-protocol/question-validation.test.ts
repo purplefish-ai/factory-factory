@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { compileQuestionPattern, getStringAnswerError } from './question-validation';
+import { getAskUserQuestions } from './question-input';
+import {
+  compileQuestionPattern,
+  getStringAnswerError,
+  questionValidationSchema,
+} from './question-validation';
+
+describe('question validation ranges', () => {
+  it.each([
+    { type: 'number', minimum: 0, maximum: -0.5 },
+    { type: 'integer', minimum: 1, maximum: 0 },
+    { type: 'string', minLength: 2, maxLength: 0 },
+    { type: 'array', minItems: 2, maxItems: 1 },
+  ])('rejects inverted bounds for $type questions', (validation) => {
+    expect(questionValidationSchema.safeParse(validation).success).toBe(false);
+    expect(
+      getAskUserQuestions({ questions: [{ question: 'Choose a value', validation }] })
+    ).toEqual([]);
+  });
+
+  it.each([
+    { type: 'number', minimum: -1.5, maximum: 0 },
+    { type: 'integer', minimum: 0, maximum: 0 },
+    { type: 'number', minimum: 1 },
+    { type: 'string', minLength: 2, maxLength: 2 },
+    { type: 'string', maxLength: 0 },
+    { type: 'array', minItems: 0, maxItems: 0 },
+    { type: 'array' },
+  ])('accepts ordered, equal, or omitted bounds: %o', (validation) => {
+    expect(questionValidationSchema.parse(validation)).toEqual(validation);
+  });
+});
 
 describe('string question validation', () => {
   it('matches provider patterns without catastrophic backtracking', () => {

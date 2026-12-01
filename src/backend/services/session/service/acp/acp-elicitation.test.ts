@@ -229,6 +229,29 @@ describe('ACP elicitation', () => {
     }
   });
 
+  it.each<NonNullable<ElicitationSchema['properties']>[string]>([
+    { type: 'number', minimum: 0, maximum: -0.5 },
+    { type: 'integer', minimum: 1, maximum: 0 },
+    { type: 'string', minLength: 2, maxLength: 0 },
+    {
+      type: 'array',
+      items: { type: 'string', enum: ['a', 'b'] },
+      minItems: 2,
+      maxItems: 1,
+    },
+  ])('cancels a form with inverted $type bounds before publishing a prompt', async (field) => {
+    const { handler, bridge, onEvent } = setup();
+    const response = handler.createElicitation(
+      form({ properties: { valid: { type: 'boolean' }, field }, required: ['field'] })
+    );
+    try {
+      expect(onEvent).not.toHaveBeenCalled();
+      await expect(response).resolves.toEqual({ action: 'cancel' });
+    } finally {
+      bridge.cancelAll();
+    }
+  });
+
   it('carries string and array constraints through live question parsing', async () => {
     const { handler, bridge, onEvent } = setup();
     const response = handler.createElicitation(
