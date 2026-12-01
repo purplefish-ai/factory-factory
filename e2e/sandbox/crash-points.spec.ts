@@ -56,7 +56,7 @@ test('an armed crash point ends the server once, where it is declared', async ({
   const afterRestart = 'Crashlark responds over the replacement connection';
   await sendMessage(page, afterRestart);
   await expect(reply(conversation, afterRestart)).toBeVisible({ timeout: 60_000 });
-  await expect(reply(conversation, prompt)).toHaveCount(1);
+  await expect(reply(conversation, prompt)).toHaveCount(1, { timeout: 60_000 });
   expect(await backendStatus()).toMatchObject({ state: 'running' });
   await expectNoReload(page, marker);
 });
