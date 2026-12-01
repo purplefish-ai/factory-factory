@@ -13,10 +13,11 @@ for (const provider of ['Codex', 'Claude'] as const) {
     page,
   }) => {
     await openBoard(page, readSandbox());
+    const prefix = `widgetreview${provider.toLowerCase()}`;
     const conversation = await launchWorkspace(
       page,
-      `${provider} interactive widget`,
-      new RegExp(`^${provider}[- ]`, 'i'),
+      `${prefix} interactive widget`,
+      new RegExp(`^${prefix}[- ]`, 'i'),
       { provider }
     );
     await sendMessage(page, 'Review the latest chat test results.');
