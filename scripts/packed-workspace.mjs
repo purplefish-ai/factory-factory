@@ -10,6 +10,8 @@
 // The chat socket does not opt in to the `ffTransport` hello and pings; frames
 // it does not know are ignored.
 
+import { setTimeout as delay } from 'node:timers/promises';
+
 export const FIRST_PROMPT = 'Packed consumer check: reply with this prompt';
 
 const DEFAULT_TIMEOUTS = {
@@ -25,19 +27,27 @@ const DEFAULT_TIMEOUTS = {
  * Runs `work`, which must settle when its signal aborts. The signal aborts
  * after `ms` with an error naming the step; any other failure is named too.
  */
-async function step(name, ms, work) {
+async function runStep(name, ms, cancellation, work) {
   const controller = new AbortController();
+  const signal = cancellation
+    ? AbortSignal.any([cancellation, controller.signal])
+    : controller.signal;
   const timer = setTimeout(
     () => controller.abort(new Error(`Packed workspace: "${name}" timed out after ${ms} ms`)),
     ms
   );
   try {
-    return await work(controller.signal);
+    signal.throwIfAborted();
+    const result = await work(signal);
+    signal.throwIfAborted();
+    return result;
   } catch (error) {
-    if (error instanceof Error && !error.message.startsWith('Packed workspace:')) {
-      throw new Error(`Packed workspace: "${name}" failed: ${error.message}`, { cause: error });
+    cancellation?.throwIfAborted();
+    const failure = signal.aborted && error?.name === 'AbortError' ? signal.reason : error;
+    if (failure instanceof Error && !failure.message.startsWith('Packed workspace:')) {
+      throw new Error(`Packed workspace: "${name}" failed: ${failure.message}`, { cause: failure });
     }
-    throw error;
+    throw failure;
   } finally {
     clearTimeout(timer);
     controller.abort();
@@ -84,20 +94,6 @@ function createTrpc({ origin, fetch, z }) {
         signal,
       }),
   };
-}
-
-function delay(ms, signal) {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true }
-    );
-  });
 }
 
 /**
@@ -207,45 +203,75 @@ export function createReplyWatcher({ z, prompt }) {
 }
 
 /** Opens the chat socket for `sessionId`, loads the session and waits for the echo. */
-function waitForReply({ origin, sessionId, z, openSocket, prompt }, signal) {
+async function waitForReply({ origin, sessionId, z, openSocket, prompt }, signal) {
+  signal.throwIfAborted();
   const query = new URLSearchParams({ sessionId, connectionId: `packed-check-${Date.now()}` });
   const socket = openSocket(`${origin.replace(/^http/, 'ws')}/chat?${query}`);
   const watcher = createReplyWatcher({ z, prompt });
-  return new Promise((done, fail) => {
-    let settled = false;
-    const finish = (error) => {
-      if (settled) {
-        return;
+  const result = Promise.withResolvers();
+  const closed = Promise.withResolvers();
+  let disconnected = false;
+  let closing = false;
+  const abortError = () =>
+    new Error(`${signal.reason?.message} (frames seen: ${watcher.seen.join(', ')})`);
+  const abort = () => {
+    result.reject(abortError());
+    if (closing && !disconnected) {
+      socket.terminate();
+    }
+  };
+  const open = () => socket.send(JSON.stringify({ type: 'load_session' }));
+  const close = () => {
+    disconnected = true;
+    closed.resolve();
+    result.reject(new Error('Chat socket closed before the reply'));
+  };
+  const receive = (data) => {
+    try {
+      if (watcher.accept(JSON.parse(data.toString()))) {
+        result.resolve();
       }
-      settled = true;
-      if (error) {
-        socket.terminate();
-        fail(error);
-      } else {
-        // A clean close: the server is not left writing to a dropped socket.
-        socket.close(1000);
-        done(watcher.seen);
-      }
-    };
-    signal.addEventListener(
-      'abort',
-      () =>
-        finish(new Error(`${signal.reason?.message} (frames seen: ${watcher.seen.join(', ')})`)),
-      { once: true }
-    );
-    socket.on('open', () => socket.send(JSON.stringify({ type: 'load_session' })));
-    socket.on('error', finish);
-    socket.on('close', () => finish(new Error('Chat socket closed before the reply')));
-    socket.on('message', (data) => {
-      try {
-        if (watcher.accept(JSON.parse(data.toString()))) {
-          finish();
-        }
-      } catch (error) {
-        finish(error);
-      }
-    });
-  });
+    } catch (error) {
+      result.reject(error);
+    }
+  };
+  socket.on('open', open);
+  socket.on('error', result.reject);
+  socket.on('close', close);
+  socket.on('message', receive);
+  signal.addEventListener('abort', abort, { once: true });
+  if (signal.aborted) {
+    abort();
+  }
+  try {
+    try {
+      await result.promise;
+    } finally {
+      socket.off('open', open);
+      socket.off('message', receive);
+    }
+    if (signal.aborted) {
+      throw abortError();
+    }
+    // A clean close: the server is not left writing to a dropped socket.
+    closing = true;
+    socket.close(1000);
+    await closed.promise;
+    if (signal.aborted) {
+      throw abortError();
+    }
+    return watcher.seen;
+  } catch (error) {
+    if (!disconnected) {
+      socket.terminate();
+      await closed.promise;
+    }
+    throw error;
+  } finally {
+    signal.removeEventListener('abort', abort);
+    socket.off('error', result.reject);
+    socket.off('close', close);
+  }
 }
 
 /**
@@ -253,8 +279,9 @@ function waitForReply({ origin, sessionId, z, openSocket, prompt }, signal) {
  * checks the workspace is READY, the agent replied on the chat socket and the
  * workspace's worktree is one of the repository's on disk.
  *
- * `fetch` and `openSocket(url)` reach the server; `git(args)` runs in the
- * repository and `realpath` resolves a path that exists.
+ * `fetch` and `openSocket(url)` reach the server; `git(args, signal)` runs in the
+ * repository and `realpath` resolves a path that exists. The caller signal
+ * cancels the active step without changing the per-step budgets.
  */
 export async function driveWorkspace({
   origin,
@@ -264,6 +291,7 @@ export async function driveWorkspace({
   openSocket,
   git,
   realpath,
+  signal: cancellation,
   prompt = FIRST_PROMPT,
   timeouts = DEFAULT_TIMEOUTS,
   pollMs = 250,
@@ -272,6 +300,7 @@ export async function driveWorkspace({
   const started = Date.now();
   const log = (line) =>
     write(`[workspace +${((Date.now() - started) / 1000).toFixed(1)} s] ${line}`);
+  const step = (name, ms, work) => runStep(name, ms, cancellation, work);
   const trpc = createTrpc({ origin, fetch, z });
   const created = z.object({ id: z.string() });
 
@@ -321,7 +350,7 @@ export async function driveWorkspace({
         log(`Workspace ${next}`);
         last = next;
       }
-      await delay(pollMs, signal);
+      await delay(pollMs, undefined, { signal });
     }
   });
   log(`Workspace READY in ${ready.worktreePath}`);
@@ -331,11 +360,11 @@ export async function driveWorkspace({
   );
   log(`The agent replied to the first prompt (chat frames: ${[...new Set(frames)].join(', ')})`);
 
-  await step('find the worktree on disk', timeouts.request, async () => {
+  await step('find the worktree on disk', timeouts.request, async (signal) => {
     const worktree = realpath(ready.worktreePath);
-    const listed = parseWorktreeList(git(['worktree', 'list', '--porcelain'])).map((path) =>
-      realpath(path)
-    );
+    const porcelain = await git(['worktree', 'list', '--porcelain'], signal);
+    signal.throwIfAborted();
+    const listed = parseWorktreeList(porcelain).map((path) => realpath(path));
     if (!listed.includes(worktree)) {
       throw new Error(`${worktree} is not among the repository's worktrees: ${listed.join(', ')}`);
     }

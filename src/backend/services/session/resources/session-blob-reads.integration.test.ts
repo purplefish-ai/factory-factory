@@ -62,6 +62,7 @@ it('joins only the workspace fields session reads use', async () => {
     status: 'READY',
     worktreePath: '/tmp/w/w',
     initErrorMessage: null,
+    archiveIncomplete: false,
   });
   expect(session?.providerMetadata).toEqual(providerMetadata);
 });
@@ -124,6 +125,7 @@ it('reads current dispatch policy in one query without reading session metadata'
     status: 'READY',
     worktreePath: '/tmp/w/w',
     initErrorMessage: null,
+    archiveIncomplete: false,
   });
   onTestFinished(async () => {
     await db.prisma.workspace.update({ where: { id: 'w' }, data: { status: 'READY' } });

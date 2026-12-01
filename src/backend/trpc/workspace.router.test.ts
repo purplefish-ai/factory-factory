@@ -61,7 +61,8 @@ vi.mock('@/shared/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/core')>()),
   deriveWorkspaceSidebarStatus: (...args: unknown[]) => mockDeriveWorkspaceSidebarStatus(...args),
 }));
-vi.mock('./workspace/workspace-helpers', () => ({
+vi.mock('./workspace/workspace-helpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./workspace/workspace-helpers')>()),
   getWorkspaceWithProjectOrThrow: vi.fn(async (_service: unknown, id: string) => ({
     id,
     project: { slug: 'demo' },
@@ -385,7 +386,7 @@ describe('workspaceCoreRouter', () => {
     const { caller } = createCaller();
     mockWorkspaceCreationCreate.mockResolvedValue({ id: 'w-created' });
     mockWorkspaceDataService.findById.mockResolvedValue({ id: 'w-created' });
-    mockArchiveWorkspace.mockResolvedValue({ archived: true });
+    mockArchiveWorkspace.mockResolvedValue({ archived: true, archiveAttemptId: 'private-attempt' });
 
     await expect(
       caller.create({

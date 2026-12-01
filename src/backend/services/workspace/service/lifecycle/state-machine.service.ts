@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 /**
  * Workspace State Machine Service
@@ -23,7 +24,6 @@ import { toError } from '@/backend/lib/error-utils';
 import { createLogger } from '@/backend/services/logger.service';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 import type { WorkspaceStatus } from '@/shared/core';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
 import type { Prisma, Workspace } from '@prisma-gen/client';
 
@@ -81,7 +81,7 @@ async function findRetryLimitWorkspaceOrThrowCasError(
 
 /** A partly removed worktree must not be set up again; only archiving may follow. */
 function assertNotArchiveIncomplete(workspace: Workspace, toStatus: WorkspaceStatus): void {
-  if (workspace.status === 'FAILED' && hasArchiveIncompleteMarker(workspace.initErrorMessage)) {
+  if (workspace.status === 'FAILED' && workspace.archiveIncomplete) {
     throw new WorkspaceStateMachineError(
       workspace.id,
       workspace.status,
@@ -92,6 +92,8 @@ function assertNotArchiveIncomplete(workspace: Workspace, toStatus: WorkspaceSta
 }
 
 export interface TransitionOptions {
+  /** Required to settle ARCHIVING; a stale attempt cannot write its successor's row. */
+  archiveAttemptId?: string;
   guard?: WorkspaceInitGuard;
   /** Worktree path to set (for READY transition) */
   worktreePath?: string;
@@ -138,6 +140,7 @@ type ArchivingSourceStatus = Extract<WorkspaceStatus, 'READY' | 'FAILED'>;
 export interface StartArchivingResult {
   workspace: Workspace;
   previousStatus: ArchivingSourceStatus;
+  attemptId: string;
 }
 
 function applyTransitionData(
@@ -251,6 +254,35 @@ class WorkspaceStateMachineService extends EventEmitter {
     targetStatus: WorkspaceStatus,
     options?: TransitionOptions
   ): Promise<Workspace> {
+    if (targetStatus === 'ARCHIVING') {
+      return (await this.startArchivingWithSourceStatus(workspaceId)).workspace;
+    }
+    if (options?.archiveAttemptId) {
+      if (!this.isValidTransition('ARCHIVING', targetStatus)) {
+        throw new WorkspaceStateMachineError(workspaceId, 'ARCHIVING', targetStatus);
+      }
+      const updated = await workspaceAccessor.transitionArchiveWithCas(
+        workspaceId,
+        'ARCHIVING',
+        options.archiveAttemptId,
+        {
+          status: targetStatus,
+          archiveAttemptId: null,
+          ...(targetStatus === 'ARCHIVED' && { archiveIncomplete: false }),
+          ...(options.errorMessage !== undefined && { initErrorMessage: options.errorMessage }),
+        }
+      );
+      if (!updated) {
+        throw new WorkspaceStateMachineError(
+          workspaceId,
+          'ARCHIVING',
+          targetStatus,
+          'Archive attempt lost ownership'
+        );
+      }
+      this.emitStateChanged(workspaceId, 'ARCHIVING', targetStatus, updated);
+      return updated;
+    }
     const workspace = await workspaceAccessor.findRawById(workspaceId);
 
     if (!workspace) {
@@ -259,7 +291,7 @@ class WorkspaceStateMachineService extends EventEmitter {
 
     const currentStatus = workspace.status;
 
-    if (!this.isValidTransition(currentStatus, targetStatus)) {
+    if (currentStatus === 'ARCHIVING' || !this.isValidTransition(currentStatus, targetStatus)) {
       throw new WorkspaceStateMachineError(workspaceId, currentStatus, targetStatus);
     }
 
@@ -267,6 +299,10 @@ class WorkspaceStateMachineService extends EventEmitter {
     const updateData: Prisma.WorkspaceUpdateManyMutationInput = {
       status: targetStatus,
     };
+
+    if (currentStatus === 'FAILED') {
+      assertNotArchiveIncomplete(workspace, targetStatus);
+    }
 
     // Apply transition-specific updates
     applyTransitionData(updateData, currentStatus, targetStatus, now, options);
@@ -422,11 +458,18 @@ class WorkspaceStateMachineService extends EventEmitter {
       );
     }
 
-    const result = await workspaceAccessor.transitionWithCas(workspaceId, currentStatus, {
-      status: 'ARCHIVING',
-    });
+    const attemptId = randomUUID();
+    const updated = await workspaceAccessor.transitionArchiveWithCas(
+      workspaceId,
+      currentStatus,
+      null,
+      {
+        status: 'ARCHIVING',
+        archiveAttemptId: attemptId,
+      }
+    );
 
-    if (result.count === 0) {
+    if (!updated) {
       throw new WorkspaceStateMachineError(
         workspaceId,
         currentStatus,
@@ -434,8 +477,6 @@ class WorkspaceStateMachineService extends EventEmitter {
         'Transition failed: status changed by another process'
       );
     }
-
-    const updated = await workspaceAccessor.findRawByIdOrThrow(workspaceId);
 
     this.emitStateChanged(workspaceId, currentStatus, 'ARCHIVING', updated);
 
@@ -448,14 +489,15 @@ class WorkspaceStateMachineService extends EventEmitter {
     return {
       workspace: updated,
       previousStatus: currentStatus,
+      attemptId,
     };
   }
 
   /**
    * Mark an archiving workspace as fully archived.
    */
-  markArchived(workspaceId: string): Promise<Workspace> {
-    return this.transition(workspaceId, 'ARCHIVED');
+  markArchived(workspaceId: string, archiveAttemptId: string): Promise<Workspace> {
+    return this.transition(workspaceId, 'ARCHIVED', { archiveAttemptId });
   }
 
   /**

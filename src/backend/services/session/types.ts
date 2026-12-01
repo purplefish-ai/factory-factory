@@ -5,6 +5,7 @@ export interface SessionWorkspaceRecord {
   status: WorkspaceStatus;
   worktreePath: string | null;
   initErrorMessage: string | null;
+  archiveIncomplete: boolean;
 }
 
 /** Persistence-independent session record exposed by the session capsule. */

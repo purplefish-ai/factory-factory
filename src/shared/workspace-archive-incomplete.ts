@@ -1,9 +1,4 @@
-/**
- * Marks a workspace whose archive reached worktree removal but did not finish.
- * Its worktree may be partly deleted, so it is never snapshotted again or set
- * up again; archiving again is the only way forward. The marker is the start
- * of the FAILED row's `initErrorMessage`, which every setup retry clears.
- */
+/** Prefix for archive failure messages and for reading legacy backups and client payloads. */
 export const ARCHIVE_INCOMPLETE_PREFIX = 'Archive incomplete:';
 
 const MAX_REASON_LENGTH = 500;

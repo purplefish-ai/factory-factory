@@ -177,26 +177,32 @@ describe('toWorkspaceDerivedStateInput', () => {
     });
   });
 
-  it('derives an incomplete archive from the FAILED row marker, not any FAILED message', () => {
-    const derive = (initErrorMessage: string | null | undefined) =>
-      assembleWorkspaceDerivedState(
-        toWorkspaceDerivedStateInput(
-          { ...raw, status: 'FAILED', initErrorMessage },
-          { sessionSummaries: [], sessionIsWorking: false, pendingRequestType: null, flowState }
-        ),
+  it('derives an incomplete archive from the FAILED row flag, not any FAILED message', () => {
+    const derive = (initErrorMessage: string | null | undefined, archiveIncomplete = false) => {
+      const source = { ...raw, status: 'FAILED' as const, archiveIncomplete, initErrorMessage };
+      return assembleWorkspaceDerivedState(
+        toWorkspaceDerivedStateInput(source, {
+          sessionSummaries: [],
+          sessionIsWorking: false,
+          pendingRequestType: null,
+          flowState,
+        }),
         { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
       );
-
-    expect(derive(formatArchiveIncompleteMessage('worktree is locked'))).toMatchObject({
+    };
+    expect(derive(formatArchiveIncompleteMessage('worktree is locked'), true)).toMatchObject({
       kanbanColumn: 'WAITING',
       statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Archive incomplete' },
     });
     expect(derive('Setup script exited with code 1').statusReason.code).toBe('SETUP_FAILED');
+    expect(derive('Archive incomplete: setup command failed').statusReason.code).toBe(
+      'SETUP_FAILED'
+    );
     expect(derive(null).statusReason.code).toBe('SETUP_FAILED');
     expect(derive(undefined).statusReason.code).toBe('SETUP_FAILED');
   });
 
-  it('re-derives an incomplete archive in the store when the FAILED marker arrives', () => {
+  it('re-derives an incomplete archive in the store when the FAILED checkpoint arrives', () => {
     const store = new WorkspaceSnapshotStore();
     stores.push(store);
     store.configure({
@@ -224,7 +230,11 @@ describe('toWorkspaceDerivedStateInput', () => {
 
     store.upsert(
       'ws',
-      { status: 'FAILED', initErrorMessage: formatArchiveIncompleteMessage('worktree is locked') },
+      {
+        status: 'FAILED',
+        archiveIncomplete: true,
+        initErrorMessage: formatArchiveIncompleteMessage('worktree is locked'),
+      },
       'archive failed',
       200
     );

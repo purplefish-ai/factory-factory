@@ -4,7 +4,6 @@ import {
   hasStartingSessionSummary,
   type SessionSummary,
 } from '@/shared/session-runtime';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 
 /** Normalized persisted fields shared by HTTP reads and accepted snapshot state. */
 export interface WorkspaceDerivedStateSource extends Pick<
@@ -21,7 +20,7 @@ export interface WorkspaceDerivedStateSource extends Pick<
 > {
   status: WorkspaceDerivedStateInput['lifecycle'];
   /** Optional because a snapshot entry may not have hydrated its metadata yet. */
-  initErrorMessage?: string | null;
+  archiveIncomplete?: boolean;
 }
 
 export interface WorkspaceDerivedRuntimeInput {
@@ -39,7 +38,7 @@ export function toWorkspaceDerivedStateInput(
 ): WorkspaceDerivedStateInput {
   return {
     lifecycle: source.status,
-    archiveIncomplete: hasArchiveIncompleteMarker(source.initErrorMessage),
+    archiveIncomplete: source.archiveIncomplete === true,
     prSummary: source.prSummary,
     prUrl: source.prUrl,
     prState: source.prState,

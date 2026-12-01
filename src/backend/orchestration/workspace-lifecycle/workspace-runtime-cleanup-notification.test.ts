@@ -35,6 +35,7 @@ beforeEach(() => {
   vi.spyOn(workspaceStateMachine, 'startArchivingWithSourceStatus').mockResolvedValue(
     unsafeCoerce({
       workspace: { status: 'ARCHIVING', initErrorMessage: null },
+      attemptId: 'owned',
       previousStatus: 'READY',
     })
   );
@@ -44,10 +45,15 @@ beforeEach(() => {
   vi.spyOn(workspaceStateMachine, 'transition').mockResolvedValue(
     unsafeCoerce({ status: 'READY' })
   );
-  vi.spyOn(workspaceArchiveLeaseService, 'claim').mockImplementation(async () => new Date());
-  vi.spyOn(workspaceArchiveLeaseService, 'hold').mockImplementation((_id, stamp) => ({
-    stamp,
-    release: async () => stamp,
+  vi.spyOn(workspaceArchiveLeaseService, 'claim').mockResolvedValue({
+    attemptId: 'owned',
+    archiveIncomplete: false,
+    updatedAt: new Date(),
+  });
+  vi.spyOn(workspaceArchiveLeaseService, 'ownsAttempt').mockResolvedValue(true);
+  vi.spyOn(workspaceArchiveLeaseService, 'checkpointRemoval').mockResolvedValue(true);
+  vi.spyOn(workspaceArchiveLeaseService, 'hold').mockImplementation(() => ({
+    release: () => Promise.resolve(),
   }));
 });
 afterEach(() => {

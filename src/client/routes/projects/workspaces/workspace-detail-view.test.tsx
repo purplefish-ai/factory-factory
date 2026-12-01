@@ -162,6 +162,7 @@ function createInitStatus(
   return {
     retryAvailability: { status: 'AVAILABLE' },
     status: 'READY',
+    archiveIncomplete: false,
     initErrorMessage: 'Setup failed',
     initOutput: null,
     initStartedAt: null,

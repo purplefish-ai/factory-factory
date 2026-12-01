@@ -266,6 +266,8 @@ model Workspace {
   creationMetadata    Json?                                      // Additional creation context (nullable for flexibility)
 
   // Initialization tracking (used by NEW, PROVISIONING, FAILED states)
+  archiveIncomplete   Boolean @default(false)
+  archiveAttemptId    String?
   initErrorMessage    String?
   initOutput          String?           // Accumulated stdout/stderr from startup script
   initStartedAt       DateTime?

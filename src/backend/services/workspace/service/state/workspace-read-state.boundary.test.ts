@@ -33,10 +33,10 @@ function importsFrom(file: string): string[] {
 }
 
 describe('workspace read-state pure import boundary', () => {
-  it('permits only shared session and archive-marker predicates at runtime, with no service or infrastructure dependencies', () => {
+  it('permits only shared session predicates at runtime, with no service or infrastructure dependencies', () => {
     expect(
       importsFrom('src/backend/services/workspace/service/state/workspace-read-state.ts')
-    ).toEqual(['@/shared/session-runtime', '@/shared/workspace-archive-incomplete']);
+    ).toEqual(['@/shared/session-runtime']);
   });
 
   it.each(['src/shared/session-runtime.ts', 'src/shared/workspace-archive-incomplete.ts'])(

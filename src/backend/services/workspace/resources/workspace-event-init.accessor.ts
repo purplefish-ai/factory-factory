@@ -42,6 +42,7 @@ async function current(tx: Prisma.TransactionClient, claim: EventWorkspaceClaim)
     run.leaseExpiresAt <= new Date() ||
     workspace.creationSource !== 'EVENT_AGENT' ||
     workspace.project.isArchived ||
+    workspace.archiveIncomplete ||
     ['ARCHIVING', 'ARCHIVED'].includes(workspace.status) ||
     workspace.projectId !== run.agentDefinition.projectId ||
     origin.workspaceId !== workspace.id ||

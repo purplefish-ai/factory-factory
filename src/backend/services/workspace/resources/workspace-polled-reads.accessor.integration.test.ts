@@ -6,6 +6,7 @@ import {
 } from '@/backend/testing/integration-db';
 import type { PrismaClient } from '@prisma-gen/client';
 import { projectAccessor } from './project.accessor';
+import { workspaceArchiveRecoveryAccessor } from './workspace-archive-recovery.accessor';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
 import { workspacePrMonitoringAccessor } from './workspace-pr-monitoring.accessor';
 import { workspacePrAccessor } from './workspace-pr.accessor';
@@ -148,7 +149,7 @@ it('returns stale archiving candidates as identifiers only', async () => {
     data: { updatedAt: new Date(Date.now() - 60 * 60_000) },
   });
 
-  await expect(workspaceAccessor.findStaleArchivingIds(new Date(), 10)).resolves.toEqual([
-    'archiving',
-  ]);
+  await expect(
+    workspaceArchiveRecoveryAccessor.findStaleArchivingIds(new Date(), 10)
+  ).resolves.toEqual(['archiving']);
 });

@@ -63,8 +63,7 @@ export interface WorkspaceStatusReason {
 export interface WorkspaceStatusReasonInput {
   lifecycle: WorkspaceStatus;
   /**
-   * The FAILED row carries the archive-incomplete marker: an archive reached
-   * worktree removal and did not finish. See `workspace-archive-incomplete.ts`.
+   * The archive reached its durable pre-removal checkpoint and did not finish.
    */
   archiveIncomplete?: boolean;
   hasHadSessions: boolean;

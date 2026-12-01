@@ -71,13 +71,14 @@ describe('worktreeLifecycleService archive snapshot rule', () => {
     vi.restoreAllMocks();
   });
 
-  it('treats the archive-incomplete marker as started removal without asking Git', async () => {
+  it('treats the archive-incomplete flag as started removal without asking Git', async () => {
     const readRef = vi.spyOn(gitOpsService, 'readPrivateRef');
 
     await expect(
       worktreeLifecycleService.archiveRemovalMayHaveStarted(
         workspace({
           status: 'FAILED',
+          archiveIncomplete: true,
           initErrorMessage: 'Archive incomplete: removal timed out. Archive again to finish.',
         })
       )
@@ -93,7 +94,11 @@ describe('worktreeLifecycleService archive snapshot rule', () => {
         .spyOn(worktreeLifecycleService, 'snapshotWorkspaceWorktree')
         .mockResolvedValue();
       const remove = vi.spyOn(gitOpsService, 'removeWorktree').mockResolvedValue(undefined);
-      const row = workspace({ status, initErrorMessage: 'Setup failed' });
+      const row = workspace({
+        status,
+        archiveIncomplete: false,
+        initErrorMessage: 'Archive incomplete: setup command failed',
+      });
 
       await expect(worktreeLifecycleService.archiveRemovalMayHaveStarted(row)).resolves.toBe(false);
       await worktreeLifecycleService.cleanupWorkspaceWorktree(row, {});
@@ -126,6 +131,7 @@ describe('worktreeLifecycleService archive snapshot rule', () => {
     await worktreeLifecycleService.cleanupWorkspaceWorktree(
       workspace({
         status: 'FAILED',
+        archiveIncomplete: true,
         initErrorMessage: 'Archive incomplete: removal timed out. Archive again to finish.',
       }),
       {}
@@ -326,6 +332,7 @@ describe('worktreeLifecycleService cleanup', () => {
       shouldRecover: false,
       workspace: {
         status: 'FAILED',
+        archiveIncomplete: true,
         worktreePath: null,
       },
     },

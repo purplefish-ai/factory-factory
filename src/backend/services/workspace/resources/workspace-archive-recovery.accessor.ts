@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { prisma } from '@/backend/db';
 
 /**
@@ -6,20 +7,65 @@ import { prisma } from '@/backend/db';
  * whoever takes the row over claims it with a compare-and-swap on that value.
  */
 class WorkspaceArchiveRecoveryAccessor {
-  /** Moves `updatedAt` from `expectedUpdatedAt` to `claimedAt`; false when anyone wrote the row since. */
-  async claimArchiving(id: string, expectedUpdatedAt: Date, claimedAt: Date): Promise<boolean> {
+  /**
+   * IDs of the oldest ARCHIVING workspaces last written at or before `cutoff`.
+   * Polled, so identifiers only; the archive reads each row it takes over.
+   */
+  async findStaleArchivingIds(cutoff: Date, take: number): Promise<string[]> {
+    const rows = await prisma.workspace.findMany({
+      where: { status: 'ARCHIVING', updatedAt: { lte: cutoff } },
+      select: { id: true },
+      orderBy: { updatedAt: 'asc' },
+      take,
+    });
+    return rows.map((row) => row.id);
+  }
+
+  async claimArchiving(
+    id: string,
+    expectedUpdatedAt: Date,
+    expectedAttemptId: string | null,
+    archiveIncomplete: boolean,
+    claimedAt: Date
+  ) {
+    const attemptId: string = randomUUID();
+    const [row] = await prisma.workspace.updateManyAndReturn({
+      where: {
+        id,
+        status: 'ARCHIVING',
+        updatedAt: expectedUpdatedAt,
+        archiveAttemptId: expectedAttemptId,
+      },
+      data: {
+        updatedAt: claimedAt,
+        archiveAttemptId: attemptId,
+        ...(archiveIncomplete && { archiveIncomplete: true }),
+      },
+      select: { updatedAt: true, archiveIncomplete: true },
+    });
+    return row ? { ...row, attemptId } : null;
+  }
+
+  async renewArchiving(id: string, attemptId: string, renewedAt: Date): Promise<boolean> {
     const result = await prisma.workspace.updateMany({
-      where: { id, status: 'ARCHIVING', updatedAt: expectedUpdatedAt },
-      data: { updatedAt: claimedAt },
+      where: { id, status: 'ARCHIVING', archiveAttemptId: attemptId },
+      data: { updatedAt: renewedAt },
     });
     return result.count > 0;
   }
 
-  /** Renews the lease of an archive in progress; false once the row has left ARCHIVING. */
-  async renewArchiving(id: string, renewedAt: Date): Promise<boolean> {
+  async ownsAttempt(id: string, attemptId: string): Promise<boolean> {
+    const row = await prisma.workspace.findFirst({
+      where: { id, status: 'ARCHIVING', archiveAttemptId: attemptId },
+      select: { id: true },
+    });
+    return row !== null;
+  }
+
+  async checkpointRemoval(id: string, attemptId: string): Promise<boolean> {
     const result = await prisma.workspace.updateMany({
-      where: { id, status: 'ARCHIVING' },
-      data: { updatedAt: renewedAt },
+      where: { id, status: 'ARCHIVING', archiveAttemptId: attemptId },
+      data: { archiveIncomplete: true },
     });
     return result.count > 0;
   }

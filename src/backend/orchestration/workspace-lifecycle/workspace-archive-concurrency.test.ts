@@ -17,14 +17,19 @@ const persistence = vi.hoisted(() => ({
   findRawById: vi.fn<(id: string) => Promise<WorkspaceWithProject | null>>(),
   findRawByIdOrThrow: vi.fn<(id: string) => Promise<WorkspaceWithProject>>(),
   findByIdWithProject: vi.fn<(id: string) => Promise<WorkspaceWithProject | null>>(),
-  transitionWithCas:
-    vi.fn<
-      (
-        id: string,
-        expectedStatus: WorkspaceWithProject['status'],
-        data: { status: WorkspaceWithProject['status']; initErrorMessage?: string | null }
-      ) => Promise<{ count: number }>
-    >(),
+  transitionArchiveWithCas: vi.fn<
+    (
+      id: string,
+      expectedStatus: WorkspaceWithProject['status'],
+      expectedAttemptId: string | null,
+      data: {
+        status: WorkspaceWithProject['status'];
+        initErrorMessage?: string | null;
+        archiveAttemptId: string | null;
+        archiveIncomplete?: boolean;
+      }
+    ) => Promise<WorkspaceWithProject | null>
+  >(),
 }));
 
 vi.mock('@/backend/services/workspace/resources/workspace.accessor', () => ({
@@ -59,6 +64,8 @@ describe('concurrent workspace archives', () => {
     row = unsafeCoerce<WorkspaceWithProject>({
       id: 'archive-concurrency',
       name: 'Concurrent archive',
+      archiveAttemptId: null,
+      archiveIncomplete: false,
       status: 'READY',
       updatedAt: new Date(),
       githubIssueNumber: null,
@@ -68,26 +75,51 @@ describe('concurrent workspace archives', () => {
     persistence.findRawById.mockImplementation(async () => row);
     persistence.findRawByIdOrThrow.mockImplementation(async () => row);
     persistence.findByIdWithProject.mockImplementation(async () => row);
-    persistence.transitionWithCas.mockImplementation((_id, expectedStatus, data) => {
-      if (row.status !== expectedStatus) {
-        return Promise.resolve({ count: 0 });
+    persistence.transitionArchiveWithCas.mockImplementation(
+      (_id, expectedStatus, attemptId, data) => {
+        if (row.status !== expectedStatus || row.archiveAttemptId !== attemptId) {
+          return Promise.resolve(null);
+        }
+        // Like Prisma's @updatedAt, every write moves the row's lease.
+        row = { ...row, ...data, updatedAt: new Date(row.updatedAt.getTime() + 1000) };
+        return Promise.resolve(row);
       }
-      // Like Prisma's @updatedAt, every write moves the row's lease.
-      row = { ...row, ...data, updatedAt: new Date(row.updatedAt.getTime() + 1000) };
-      return Promise.resolve({ count: 1 });
-    });
+    );
     // The accessor's compare-and-swap on `updatedAt`, against the shared row.
-    vi.spyOn(workspaceArchiveLeaseService, 'claim').mockImplementation((_id, observed) => {
-      if (row.status !== 'ARCHIVING' || row.updatedAt.getTime() !== observed.getTime()) {
-        return Promise.resolve(null);
+    vi.spyOn(workspaceArchiveLeaseService, 'claim').mockImplementation(
+      (_id, observed, expectedAttemptId, archiveIncomplete) => {
+        if (
+          row.status !== 'ARCHIVING' ||
+          row.archiveAttemptId !== expectedAttemptId ||
+          row.updatedAt.getTime() !== observed.getTime()
+        ) {
+          return Promise.resolve(null);
+        }
+        const attemptId = crypto.randomUUID();
+        row = {
+          ...row,
+          archiveAttemptId: attemptId,
+          archiveIncomplete,
+          updatedAt: new Date(observed.getTime() + 1),
+        };
+        return Promise.resolve({ attemptId, archiveIncomplete, updatedAt: row.updatedAt });
       }
-      row = { ...row, updatedAt: new Date(observed.getTime() + 1) };
-      return Promise.resolve(row.updatedAt);
+    );
+    vi.spyOn(workspaceArchiveLeaseService, 'ownsAttempt').mockImplementation((_id, attemptId) =>
+      Promise.resolve(row.status === 'ARCHIVING' && row.archiveAttemptId === attemptId)
+    );
+    vi.spyOn(workspaceArchiveLeaseService, 'checkpointRemoval').mockImplementation(
+      (_id, attemptId) => {
+        if (row.status !== 'ARCHIVING' || row.archiveAttemptId !== attemptId) {
+          return Promise.resolve(false);
+        }
+        row = { ...row, archiveIncomplete: true };
+        return Promise.resolve(true);
+      }
+    );
+    vi.spyOn(workspaceArchiveLeaseService, 'hold').mockReturnValue({
+      release: () => Promise.resolve(),
     });
-    vi.spyOn(workspaceArchiveLeaseService, 'hold').mockImplementation((_id, stamp) => ({
-      stamp,
-      release: async () => stamp,
-    }));
     vi.spyOn(worktreeLifecycleService, 'snapshotWorkspaceWorktree').mockResolvedValue(undefined);
     vi.spyOn(worktreeLifecycleService, 'removeWorkspaceWorktree').mockResolvedValue(undefined);
     services = {
@@ -143,6 +175,73 @@ describe('concurrent workspace archives', () => {
     ]);
     expect(services.cleanupWorkspaceScopedCaches).toHaveBeenCalledTimes(1);
   });
+
+  it('skips the Git snapshot when runtime cleanup outlasts ownership', async () => {
+    const paused = deferred();
+    const resume = deferred();
+    vi.mocked(services.sessionLifecycleService.stopWorkspaceSessions).mockImplementationOnce(
+      async () => {
+        paused.resolve();
+        await resume.promise;
+      }
+    );
+    const first = archiveWorkspace(row, {}, services);
+    await paused.promise;
+    const successor = await workspaceArchiveLeaseService.claim(
+      row.id,
+      row.updatedAt,
+      row.archiveAttemptId,
+      false
+    );
+    if (!successor) {
+      throw new Error('Expected takeover');
+    }
+    await workspaceArchiveLeaseService.checkpointRemoval(row.id, successor.attemptId);
+    resume.resolve();
+    await expect(first).rejects.toThrow('lost ownership');
+    expect(worktreeLifecycleService.snapshotWorkspaceWorktree).not.toHaveBeenCalled();
+    expect(worktreeLifecycleService.removeWorkspaceWorktree).not.toHaveBeenCalled();
+    expect(services.cleanupWorkspaceScopedCaches).not.toHaveBeenCalled();
+    expect(row).toMatchObject({
+      status: 'ARCHIVING',
+      archiveAttemptId: successor.attemptId,
+      archiveIncomplete: true,
+    });
+  });
+
+  it.each(['snapshot', 'removal'] as const)(
+    'fences an archive paused during %s after another process takes over',
+    async (phase) => {
+      const paused = deferred();
+      const resume = deferred();
+      const operation =
+        phase === 'snapshot'
+          ? worktreeLifecycleService.snapshotWorkspaceWorktree
+          : worktreeLifecycleService.removeWorkspaceWorktree;
+      vi.mocked(operation).mockImplementationOnce(async () => {
+        paused.resolve();
+        await resume.promise;
+      });
+      const first = archiveWorkspace(row, {}, services);
+      await paused.promise;
+      const claimed = await workspaceArchiveLeaseService.claim(
+        row.id,
+        row.updatedAt,
+        row.archiveAttemptId,
+        row.archiveIncomplete
+      );
+      expect(claimed).not.toBeNull();
+      resume.resolve();
+      await expect(first).rejects.toThrow(/lost ownership/);
+      expect(row).toMatchObject({ status: 'ARCHIVING', archiveAttemptId: claimed?.attemptId });
+      expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledTimes(
+        phase === 'snapshot' ? 0 : 1
+      );
+      expect(services.cleanupWorkspaceScopedCaches).not.toHaveBeenCalled();
+      expect(services.runScriptService.evictWorkspaceBuffers).not.toHaveBeenCalled();
+      expect(services.githubCLIService.addIssueComment).not.toHaveBeenCalled();
+    }
+  );
 
   it('shares a real cleanup failure and allows a later retry after rollback', async () => {
     const enteredCleanup = deferred();
@@ -262,7 +361,7 @@ describe('concurrent workspace archives', () => {
     expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledTimes(2);
   });
 
-  it('reads the marker after the transition, so a stale READY request never snapshots', async () => {
+  it('reads the flag after the transition, so a stale READY request never snapshots', async () => {
     const staleReadyRow = row;
     vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree).mockRejectedValueOnce(
       new Error('git worktree remove timed out')
@@ -304,7 +403,7 @@ describe('concurrent workspace archives', () => {
     });
     expect(workspaceArchiveLeaseService.claim).not.toHaveBeenCalled();
     expect(worktreeLifecycleService.snapshotWorkspaceWorktree).not.toHaveBeenCalled();
-    expect(persistence.transitionWithCas).not.toHaveBeenCalled();
+    expect(persistence.transitionArchiveWithCas).not.toHaveBeenCalled();
   });
 
   it('claims and takes over a stale ARCHIVING row that no local archive owns', async () => {
@@ -315,26 +414,60 @@ describe('concurrent workspace archives', () => {
     });
     expect(workspaceArchiveLeaseService.claim).toHaveBeenCalledExactlyOnceWith(
       row.id,
-      leaseWrittenAt
+      leaseWrittenAt,
+      null,
+      false
     );
     // Only ARCHIVING -> ARCHIVED; the row is resumed, not started again.
-    expect(persistence.transitionWithCas).toHaveBeenCalledExactlyOnceWith(
+    expect(persistence.transitionArchiveWithCas).toHaveBeenCalledExactlyOnceWith(
       row.id,
       'ARCHIVING',
-      expect.objectContaining({ status: 'ARCHIVED' }),
-      undefined
+      expect.any(String),
+      expect.objectContaining({ status: 'ARCHIVED' })
     );
     expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledTimes(1);
     expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ['marked retry without ref', true, false],
+    ['unmarked with ref', false, true],
+    ['unmarked without ref', false, false],
+  ] as const)(
+    'preserves the legacy snapshot rule for %s across a second crash at claim',
+    async (_case, archiveIncomplete, hasRef) => {
+      row = { ...row, status: 'ARCHIVING', updatedAt: new Date(0), archiveIncomplete };
+      const inspect = vi
+        .spyOn(worktreeLifecycleService, 'archiveRemovalMayHaveStarted')
+        .mockResolvedValue(archiveIncomplete || hasRef);
+      const claim = vi.mocked(workspaceArchiveLeaseService.claim).getMockImplementation()!;
+      vi.mocked(workspaceArchiveLeaseService.claim).mockImplementationOnce(async (...args) => {
+        expect(await claim(...args)).not.toBeNull();
+        throw new Error('crash after claim');
+      });
+      await expect(archiveWorkspace(row, {}, services)).rejects.toThrow('crash after claim');
+      expect(row.archiveIncomplete).toBe(archiveIncomplete || hasRef);
+      expect(row.archiveAttemptId).toEqual(expect.any(String));
+      row = { ...row, updatedAt: new Date(0) };
+      await expect(archiveWorkspace(row, {}, services)).resolves.toMatchObject({
+        status: 'ARCHIVED',
+        archiveAttemptId: null,
+        archiveIncomplete: false,
+      });
+      expect(inspect).toHaveBeenCalledOnce();
+      expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledTimes(
+        archiveIncomplete || hasRef ? 0 : 1
+      );
+    }
+  );
+
   it('leaves a stale row to whichever of two processes wins the claim', async () => {
     const leaseWrittenAt = new Date(Date.now() - 10 * 60_000);
     row = { ...row, status: 'ARCHIVING', updatedAt: leaseWrittenAt };
     // Another process read the same row and claimed it first.
-    await expect(workspaceArchiveLeaseService.claim(row.id, leaseWrittenAt)).resolves.toEqual(
-      expect.any(Date)
-    );
+    await expect(
+      workspaceArchiveLeaseService.claim(row.id, leaseWrittenAt, null, false)
+    ).resolves.toEqual(expect.objectContaining({ attemptId: expect.any(String) }));
     // This process's request read the row before that claim landed.
     persistence.findByIdWithProject.mockResolvedValueOnce({ ...row, updatedAt: leaseWrittenAt });
 
@@ -375,8 +508,8 @@ describe('concurrent workspace archives', () => {
       new Error('Database unavailable')
     );
     await expect(archiveWorkspace(row, {}, services)).rejects.toBe(error);
-    // Another process wrote the row since, so this process's record no longer proves ownership.
-    row = { ...row, updatedAt: new Date() };
+    // Another process claimed the row since.
+    row = { ...row, archiveAttemptId: 'other', updatedAt: new Date() };
 
     await expect(archiveWorkspace(row, {}, services)).resolves.toMatchObject({
       status: 'ARCHIVING',
@@ -386,9 +519,9 @@ describe('concurrent workspace archives', () => {
   });
 
   it('retries a transition lost to an archive that rolled back', async () => {
-    persistence.transitionWithCas.mockImplementationOnce(() => {
+    persistence.transitionArchiveWithCas.mockImplementationOnce(() => {
       row = { ...row, status: 'FAILED' };
-      return Promise.resolve({ count: 0 });
+      return Promise.resolve(null);
     });
     await expect(archiveWorkspace(row, {}, services)).resolves.toMatchObject({
       status: 'ARCHIVED',
@@ -397,11 +530,11 @@ describe('concurrent workspace archives', () => {
   });
 
   it('stops retrying when another owner keeps winning the transition', async () => {
-    persistence.transitionWithCas.mockResolvedValue({ count: 0 });
+    persistence.transitionArchiveWithCas.mockResolvedValue(null);
     await expect(archiveWorkspace(row, {}, services)).rejects.toThrow(
       'status changed by another process'
     );
-    expect(persistence.transitionWithCas).toHaveBeenCalledTimes(2);
+    expect(persistence.transitionArchiveWithCas).toHaveBeenCalledTimes(2);
     expect(worktreeLifecycleService.snapshotWorkspaceWorktree).not.toHaveBeenCalled();
   });
 
@@ -410,7 +543,7 @@ describe('concurrent workspace archives', () => {
     async (status) => {
       row = { ...row, status };
       await expect(archiveWorkspace(row, {}, services)).resolves.toMatchObject({ status });
-      expect(persistence.transitionWithCas).not.toHaveBeenCalled();
+      expect(persistence.transitionArchiveWithCas).not.toHaveBeenCalled();
       expect(worktreeLifecycleService.snapshotWorkspaceWorktree).not.toHaveBeenCalled();
       expect(services.sessionLifecycleService.stopWorkspaceSessions).not.toHaveBeenCalled();
     }
@@ -427,9 +560,9 @@ describe('concurrent workspace archives', () => {
   );
 
   it('accepts an archive completed by another owner during the conditional transition', async () => {
-    persistence.transitionWithCas.mockImplementationOnce(() => {
+    persistence.transitionArchiveWithCas.mockImplementationOnce(() => {
       row = { ...row, status: 'ARCHIVED' };
-      return Promise.resolve({ count: 0 });
+      return Promise.resolve(null);
     });
     await expect(archiveWorkspace(row, {}, services)).resolves.toMatchObject({
       status: 'ARCHIVED',
@@ -438,9 +571,9 @@ describe('concurrent workspace archives', () => {
   });
 
   it('preserves a transition conflict unrelated to archiving', async () => {
-    persistence.transitionWithCas.mockImplementationOnce(() => {
+    persistence.transitionArchiveWithCas.mockImplementationOnce(() => {
       row = { ...row, status: 'PROVISIONING' };
-      return Promise.resolve({ count: 0 });
+      return Promise.resolve(null);
     });
     await expect(archiveWorkspace(row, {}, services)).rejects.toThrow(
       'status changed by another process'

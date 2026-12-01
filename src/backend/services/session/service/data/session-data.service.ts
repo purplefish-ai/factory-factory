@@ -69,6 +69,7 @@ function toAgentSessionRecordWithWorkspace(
       status: session.workspace.status,
       worktreePath: session.workspace.worktreePath,
       initErrorMessage: session.workspace.initErrorMessage,
+      archiveIncomplete: session.workspace.archiveIncomplete,
     },
   };
 }

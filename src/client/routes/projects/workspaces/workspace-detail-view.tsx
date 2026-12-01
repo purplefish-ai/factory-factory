@@ -110,6 +110,7 @@ function ScriptBanner({
       <ScriptFailedBanner
         retryAvailability={workspaceInitStatus?.retryAvailability}
         workspaceId={workspaceId}
+        archiveIncomplete={workspaceInitStatus?.archiveIncomplete}
         initErrorMessage={workspaceInitStatus?.initErrorMessage ?? null}
         initOutput={workspaceInitStatus?.initOutput ?? null}
         hasStartupScript={workspaceInitStatus?.hasStartupScript ?? false}
@@ -242,6 +243,7 @@ export function WorkspaceDetailView({
             <SessionlessSetupFailure
               retryAvailability={workspaceState.workspaceInitStatus.retryAvailability}
               workspaceId={workspaceState.workspaceId}
+              archiveIncomplete={workspaceState.workspaceInitStatus.archiveIncomplete}
               banner={workspaceState.workspaceInitStatus.chatBanner}
               errorMessage={workspaceState.workspaceInitStatus.initErrorMessage}
             />

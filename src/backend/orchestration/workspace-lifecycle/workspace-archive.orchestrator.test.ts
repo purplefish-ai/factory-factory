@@ -9,7 +9,10 @@ vi.mock('./workspace-children.orchestrator', () => ({
   fireLifecycleNotification: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/backend/services/workspace', () => ({
+vi.mock('@/backend/services/workspace', async (importOriginal) => ({
+  WorkspaceStateMachineError: (
+    await importOriginal<typeof import('@/backend/services/workspace')>()
+  ).WorkspaceStateMachineError,
   archivedWorkspaceBlobRetentionService: {
     releaseAfterArchive: vi.fn(),
   },
@@ -23,6 +26,8 @@ vi.mock('@/backend/services/workspace', () => ({
     isStale: vi.fn(),
     claim: vi.fn(),
     hold: vi.fn(),
+    checkpointRemoval: vi.fn(),
+    ownsAttempt: vi.fn(),
   },
   workspaceDataService: {
     findByIdWithProject: vi.fn(),
@@ -73,6 +78,8 @@ function makeWorkspace(overrides: Partial<WorkspaceWithProject> = {}): Workspace
   return unsafeCoerce<WorkspaceWithProject>({
     id: 'ws-1',
     status: 'READY',
+    archiveAttemptId: null,
+    archiveIncomplete: false,
     githubIssueNumber: null,
     prState: null,
     prUrl: null,
@@ -110,9 +117,10 @@ const services = unsafeCoerce<ArchiveWorkspaceDependencies>({
 const leaseStamp = new Date('2026-11-25T12:00:00Z');
 
 function holdLeases() {
+  vi.mocked(workspaceArchiveLeaseService.ownsAttempt).mockResolvedValue(true);
+  vi.mocked(workspaceArchiveLeaseService.checkpointRemoval).mockResolvedValue(true);
   vi.mocked(workspaceArchiveLeaseService.hold).mockImplementation(() => ({
-    stamp: leaseStamp,
-    release: vi.fn(async () => leaseStamp),
+    release: vi.fn(() => Promise.resolve()),
   }));
 }
 
@@ -127,6 +135,7 @@ describe('archiveWorkspace', () => {
     vi.mocked(workspaceStateMachine.startArchivingWithSourceStatus).mockResolvedValue(
       unsafeCoerce({
         workspace: { id: 'ws-1', status: 'ARCHIVING' },
+        attemptId: 'attempt',
         previousStatus: 'READY',
       })
     );
@@ -248,7 +257,7 @@ describe('archiveWorkspace', () => {
       await archiveWorkspace(workspace, defaultOptions);
 
       expect(workspaceStateMachine.startArchivingWithSourceStatus).toHaveBeenCalledWith('ws-1');
-      expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1');
+      expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1', 'attempt');
     });
 
     it('stops sessions, run scripts, and terminals then cleans up worktree', async () => {
@@ -261,10 +270,13 @@ describe('archiveWorkspace', () => {
       expect(services.runScriptService.stopRunScript).toHaveBeenCalledWith('ws-1');
       expect(services.terminalService.destroyWorkspaceTerminals).toHaveBeenCalledWith('ws-1');
       expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledWith(
-        workspace,
+        { ...workspace, status: 'ARCHIVING' },
         defaultOptions
       );
-      expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledWith(workspace);
+      expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledWith({
+        ...workspace,
+        status: 'ARCHIVING',
+      });
     });
 
     it('marks workspace as archived after cleanup', async () => {
@@ -272,7 +284,7 @@ describe('archiveWorkspace', () => {
       await archiveWorkspace(workspace, defaultOptions);
 
       expect(workspaceStateMachine.startArchivingWithSourceStatus).toHaveBeenCalledWith('ws-1');
-      expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1');
+      expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1', 'attempt');
       expect(services.runScriptService.evictWorkspaceBuffers).toHaveBeenCalledWith('ws-1');
     });
 
@@ -311,9 +323,12 @@ describe('archiveWorkspace', () => {
       const workspace = makeWorkspace();
       await archiveWorkspace(workspace, { removeGitIndexLock: true });
 
-      expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledWith(workspace, {
-        removeGitIndexLock: true,
-      });
+      expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledWith(
+        { ...workspace, status: 'ARCHIVING' },
+        {
+          removeGitIndexLock: true,
+        }
+      );
     });
   });
 
@@ -455,7 +470,9 @@ describe('archiveWorkspace', () => {
       const workspace = makeWorkspace();
 
       await expect(archiveWorkspace(workspace, defaultOptions)).rejects.toThrow();
-      expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-1', 'READY');
+      expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-1', 'READY', {
+        archiveAttemptId: 'attempt',
+      });
       expect(worktreeLifecycleService.removeWorkspaceWorktree).not.toHaveBeenCalled();
     });
 
@@ -463,6 +480,7 @@ describe('archiveWorkspace', () => {
       vi.mocked(workspaceStateMachine.startArchivingWithSourceStatus).mockResolvedValue(
         unsafeCoerce({
           workspace: { id: 'ws-1', status: 'ARCHIVING' },
+          attemptId: 'attempt',
           previousStatus: 'FAILED',
         })
       );
@@ -472,7 +490,9 @@ describe('archiveWorkspace', () => {
       const workspace = makeWorkspace();
 
       await expect(archiveWorkspace(workspace, defaultOptions)).rejects.toThrow();
-      expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-1', 'FAILED');
+      expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-1', 'FAILED', {
+        archiveAttemptId: 'attempt',
+      });
     });
 
     it('moves forward to FAILED, never READY, once worktree removal fails', async () => {
@@ -484,6 +504,7 @@ describe('archiveWorkspace', () => {
         'git worktree remove timed out'
       );
       expect(workspaceStateMachine.transition).toHaveBeenCalledExactlyOnceWith('ws-1', 'FAILED', {
+        archiveAttemptId: 'attempt',
         errorMessage:
           'Archive incomplete: git worktree remove timed out after 300000ms. Archive again to finish.',
       });
@@ -494,6 +515,7 @@ describe('archiveWorkspace', () => {
 
       await expect(archiveWorkspace(makeWorkspace(), defaultOptions)).rejects.toThrow('CAS lost');
       expect(workspaceStateMachine.transition).toHaveBeenCalledExactlyOnceWith('ws-1', 'FAILED', {
+        archiveAttemptId: 'attempt',
         errorMessage: 'Archive incomplete: CAS lost. Archive again to finish.',
       });
     });
@@ -509,8 +531,10 @@ describe('archiveWorkspace', () => {
           workspace: {
             id: 'ws-1',
             status: 'ARCHIVING',
+            archiveIncomplete: true,
             initErrorMessage: incomplete.initErrorMessage,
           },
+          attemptId: 'attempt',
           previousStatus: 'FAILED',
         })
       );
@@ -518,11 +542,11 @@ describe('archiveWorkspace', () => {
       await expect(archiveWorkspace(incomplete, defaultOptions)).resolves.toMatchObject({
         status: 'ARCHIVED',
       });
-      expect(worktreeLifecycleService.archiveRemovalMayHaveStarted).toHaveBeenCalledWith(
-        incomplete
-      );
+      expect(worktreeLifecycleService.archiveRemovalMayHaveStarted).not.toHaveBeenCalled();
       expect(worktreeLifecycleService.snapshotWorkspaceWorktree).not.toHaveBeenCalled();
-      expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledWith(incomplete);
+      expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledWith(
+        expect.objectContaining({ id: incomplete.id, archiveIncomplete: true })
+      );
 
       // Even a failure before removal in the retry keeps the marker.
       vi.mocked(services.sessionLifecycleService.stopWorkspaceSessions).mockRejectedValueOnce(
@@ -532,6 +556,7 @@ describe('archiveWorkspace', () => {
         /Failed to cleanup workspace resources before archive/
       );
       expect(workspaceStateMachine.transition).toHaveBeenCalledExactlyOnceWith('ws-1', 'FAILED', {
+        archiveAttemptId: 'attempt',
         errorMessage:
           'Archive incomplete: Failed to cleanup workspace resources before archive. Archive again to finish.',
       });
@@ -640,97 +665,31 @@ describe('archiveWorkspace', () => {
     });
   });
 
-  describe('ordering guarantees', () => {
-    it('stops processes before cleaning up worktree', async () => {
-      const callOrder: string[] = [];
-      vi.mocked(services.sessionLifecycleService.stopWorkspaceSessions).mockImplementation((() => {
-        callOrder.push('stopSessions');
-        return Promise.resolve(undefined);
-      }) as never);
-      vi.mocked(services.runScriptService.stopRunScript).mockImplementation((() => {
-        callOrder.push('stopRunScript');
-        return Promise.resolve(unsafeCoerce({ success: true }));
-      }) as never);
-      vi.mocked(services.terminalService.destroyWorkspaceTerminals).mockImplementation(() => {
-        callOrder.push('destroyTerminals');
-      });
-      vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree).mockImplementation((() => {
-        callOrder.push('snapshotWorktree');
-        return Promise.resolve();
-      }) as never);
-      vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree).mockImplementation((() => {
-        callOrder.push('removeWorktree');
-        return Promise.resolve();
-      }) as never);
-      vi.mocked(workspaceStateMachine.startArchivingWithSourceStatus).mockImplementation((() => {
-        callOrder.push('startArchiving');
-        return Promise.resolve(
-          unsafeCoerce({
-            workspace: { id: 'ws-1', status: 'ARCHIVING' },
-            previousStatus: 'READY',
-          })
-        );
-      }) as never);
-      vi.mocked(workspaceStateMachine.markArchived).mockImplementation((() => {
-        callOrder.push('markArchived');
-        return Promise.resolve(unsafeCoerce({ id: 'ws-1', status: 'ARCHIVED' }));
-      }) as never);
-
-      await archiveWorkspace(makeWorkspace(), defaultOptions);
-
-      const snapshotIdx = callOrder.indexOf('snapshotWorktree');
-      const worktreeIdx = callOrder.indexOf('removeWorktree');
-      const archiveIdx = callOrder.indexOf('markArchived');
-      expect(snapshotIdx).toBeGreaterThan(-1);
-      expect(worktreeIdx).toBeGreaterThan(snapshotIdx);
-      expect(archiveIdx).toBeGreaterThan(worktreeIdx);
-      expect(callOrder.indexOf('stopSessions')).toBeLessThan(snapshotIdx);
+  it('stops runtimes, snapshots, checkpoints and removes the worktree before publishing success', async () => {
+    const workspace = makeWorkspace({
+      githubIssueNumber: 42,
+      prState: 'MERGED' as never,
+      prUrl: 'https://github.com/owner/repo/pull/10',
     });
+    await archiveWorkspace(workspace, defaultOptions);
 
-    it('archives after worktree cleanup but before GitHub comment', async () => {
-      const callOrder: string[] = [];
-      vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree).mockImplementation((() => {
-        callOrder.push('snapshotWorktree');
-        return Promise.resolve();
-      }) as never);
-      vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree).mockImplementation((() => {
-        callOrder.push('removeWorktree');
-        return Promise.resolve();
-      }) as never);
-      vi.mocked(workspaceStateMachine.startArchivingWithSourceStatus).mockImplementation((() => {
-        callOrder.push('startArchiving');
-        return Promise.resolve(
-          unsafeCoerce({
-            workspace: { id: 'ws-1', status: 'ARCHIVING' },
-            previousStatus: 'READY',
-          })
-        );
-      }) as never);
-      vi.mocked(workspaceStateMachine.markArchived).mockImplementation((() => {
-        callOrder.push('markArchived');
-        return Promise.resolve(unsafeCoerce({ id: 'ws-1', status: 'ARCHIVED' }));
-      }) as never);
-      vi.mocked(services.githubCLIService.addIssueComment).mockImplementation((() => {
-        callOrder.push('addIssueComment');
-        return Promise.resolve();
-      }) as never);
-
-      const workspace = makeWorkspace({
-        githubIssueNumber: 42,
-        prState: 'MERGED' as never,
-        prUrl: 'https://github.com/owner/repo/pull/10',
-      });
-
-      await archiveWorkspace(workspace, defaultOptions);
-
-      expect(callOrder).toEqual([
-        'startArchiving',
-        'snapshotWorktree',
-        'removeWorktree',
-        'markArchived',
-        'addIssueComment',
-      ]);
-    });
+    const snapshot = vi.mocked(worktreeLifecycleService.snapshotWorkspaceWorktree);
+    expect(workspaceStateMachine.startArchivingWithSourceStatus).toHaveBeenCalledBefore(snapshot);
+    expect(services.sessionLifecycleService.stopWorkspaceSessions).toHaveBeenCalledBefore(snapshot);
+    expect(services.runScriptService.stopRunScript).toHaveBeenCalledBefore(snapshot);
+    expect(services.terminalService.destroyWorkspaceTerminals).toHaveBeenCalledBefore(snapshot);
+    expect(snapshot).toHaveBeenCalledBefore(
+      vi.mocked(workspaceArchiveLeaseService.checkpointRemoval)
+    );
+    expect(workspaceArchiveLeaseService.checkpointRemoval).toHaveBeenCalledBefore(
+      vi.mocked(worktreeLifecycleService.removeWorkspaceWorktree)
+    );
+    expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledBefore(
+      vi.mocked(workspaceStateMachine.markArchived)
+    );
+    expect(workspaceStateMachine.markArchived).toHaveBeenCalledBefore(
+      vi.mocked(services.githubCLIService.addIssueComment)
+    );
   });
 });
 
@@ -754,7 +713,13 @@ describe('resumeStaleArchives', () => {
     serveRows([]);
     holdLeases();
     vi.mocked(workspaceArchiveLeaseService.isStale).mockReturnValue(true);
-    vi.mocked(workspaceArchiveLeaseService.claim).mockResolvedValue(leaseStamp);
+    vi.mocked(workspaceArchiveLeaseService.claim).mockImplementation(
+      async (_id, _at, _old, archiveIncomplete) => ({
+        attemptId: 'attempt',
+        updatedAt: leaseStamp,
+        archiveIncomplete,
+      })
+    );
     vi.mocked(workspaceStateMachine.markArchived).mockResolvedValue(
       unsafeCoerce({ id: 'ws-1', status: 'ARCHIVED' })
     );
@@ -789,8 +754,8 @@ describe('resumeStaleArchives', () => {
     const result = await resumeStaleArchives(services, { limit: 10, signal });
 
     expect(result).toEqual({ archived: ['ws-1'], failed: [], skipped: [] });
-    expect(workspaceArchiveLeaseService.claim).toHaveBeenCalledWith('ws-1', staleAt);
-    expect(workspaceArchiveLeaseService.hold).toHaveBeenCalledWith('ws-1', leaseStamp);
+    expect(workspaceArchiveLeaseService.claim).toHaveBeenCalledWith('ws-1', staleAt, null, false);
+    expect(workspaceArchiveLeaseService.hold).toHaveBeenCalledWith('ws-1', 'attempt');
     expect(workspaceStateMachine.startArchivingWithSourceStatus).not.toHaveBeenCalled();
     expect(services.sessionLifecycleService.stopWorkspaceSessions).toHaveBeenCalledWith('ws-1', {
       reason: 'WORKSPACE_ARCHIVED',
@@ -799,9 +764,22 @@ describe('resumeStaleArchives', () => {
     expect(services.terminalService.destroyWorkspaceTerminals).toHaveBeenCalledWith('ws-1');
     expect(worktreeLifecycleService.snapshotWorkspaceWorktree).toHaveBeenCalledWith(workspace, {});
     expect(worktreeLifecycleService.removeWorkspaceWorktree).toHaveBeenCalledWith(workspace);
-    expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1');
+    expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-1', 'attempt');
     expect(services.runScriptService.evictWorkspaceBuffers).toHaveBeenCalledWith('ws-1');
     expect(archivedWorkspaceBlobRetentionService.releaseAfterArchive).toHaveBeenCalledWith('ws-1');
+  });
+
+  it('leaves a pre-upgrade row claimable when its snapshot evidence is unreadable', async () => {
+    serveRows([stale()]);
+    vi.mocked(worktreeLifecycleService.archiveRemovalMayHaveStarted).mockRejectedValueOnce(
+      new Error('repository unavailable')
+    );
+    await expect(resumeStaleArchives(services, { limit: 1, signal })).resolves.toMatchObject({
+      failed: [{ id: 'ws-1', error: 'repository unavailable' }],
+    });
+    expect(workspaceArchiveLeaseService.claim).not.toHaveBeenCalled();
+    expect(workspaceStateMachine.transition).not.toHaveBeenCalled();
+    expect(worktreeLifecycleService.removeWorkspaceWorktree).not.toHaveBeenCalled();
   });
 
   it('skips a row a delete started on while it was being read', async () => {
@@ -921,6 +899,7 @@ describe('resumeStaleArchives', () => {
     });
     expect(workspaceStateMachine.markArchived).not.toHaveBeenCalled();
     expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-1', 'FAILED', {
+      archiveAttemptId: 'attempt',
       errorMessage: 'Archive recovery failed after restart: worktree cleanup failed',
     });
   });
@@ -941,8 +920,9 @@ describe('resumeStaleArchives', () => {
       failed: [{ id: 'ws-failed', error: 'cleanup failed' }],
       skipped: [],
     });
-    expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-archived');
+    expect(workspaceStateMachine.markArchived).toHaveBeenCalledWith('ws-archived', 'attempt');
     expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-failed', 'FAILED', {
+      archiveAttemptId: 'attempt',
       errorMessage: 'Archive recovery failed after restart: cleanup failed',
     });
   });
@@ -969,10 +949,12 @@ describe('resumeStaleArchives', () => {
       {}
     );
     expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-resumed', 'FAILED', {
+      archiveAttemptId: 'attempt',
       errorMessage:
         'Archive incomplete: recovery after restart failed: Failed to cleanup workspace resources before archive. Archive again to finish.',
     });
     expect(workspaceStateMachine.transition).toHaveBeenCalledWith('ws-removing', 'FAILED', {
+      archiveAttemptId: 'attempt',
       errorMessage:
         'Archive incomplete: recovery after restart failed: remove failed. Archive again to finish.',
     });
