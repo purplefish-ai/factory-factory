@@ -7,23 +7,26 @@ You are preparing a Factory Factory pull request and have run the checks in
 
 ## Steps
 
-1. Confirm the intended commits with `git status --short` and inspect
-   `git diff origin/main...HEAD`. Use the PR's actual target ref if it is
-   different and make sure the local copy of that ref is current. Read the
-   applicable `AGENTS.md` files. The diff should contain the full change and its
-   evidence, with unrelated changes and uncommitted work accounted for.
+1. Run `git fetch origin main` and confirm
+   `git rev-parse origin/main FETCH_HEAD` prints the same commit twice.
+   Substitute the PR's actual remote and branch in both commands if the target
+   differs. Commit every change intended for the PR. Confirm
+   `git status --short` is empty, then inspect `git diff origin/main...HEAD`
+   against that verified target and read the applicable `AGENTS.md` files.
 2. Ask an independent reviewer to read the same diff and relevant callers for
    changes to lifecycle, persistence, permissions, providers, or capsule
-   boundaries. Use `cubic review --base origin/main` when Cubic is available,
-   substituting the same target ref if needed. If the CLI or network is
-   unavailable, use an independent subagent or peer. If one is unavailable,
-   perform the focused pass yourself and note the fallback. Ask for concrete
-   failure paths and the tests that would expose them.
+   boundaries during the advisory pilot. Use `cubic review --base origin/main`
+   when Cubic is available, substituting the same target ref if needed. If the
+   CLI or network is unavailable, use an independent subagent or peer. If one is
+   unavailable, perform the focused pass yourself and note the fallback. Ask for
+   concrete failure paths and the tests that would expose them.
 3. Validate findings against the code and fixtures. Seed the precondition, drive
    the real entry point, and assert a new outcome after the transition it
-   depends on. For a restart, for example, send a fresh prompt after the
-   replacement chat connection is ready and check its response. If a finding
-   applies, fix it and rerun the relevant verification. Check the revised diff
+   depends on. For restart recovery, run
+   `pnpm test:e2e:sandbox e2e/sandbox/crash-points.spec.ts` and confirm a fresh
+   prompt receives a reply over the replacement chat connection. After a fix run
+   `pnpm check` and the affected tests from
+   [Verification](../../CONTRIBUTING.md#verification). Check the revised diff
    against the original finding before proceeding.
 4. Open the PR using the
    [pull request process](../../CONTRIBUTING.md#pull-request-process). Include

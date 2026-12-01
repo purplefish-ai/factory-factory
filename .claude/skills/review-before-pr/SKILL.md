@@ -1,6 +1,6 @@
 ---
 name: review-before-pr
-description: Inspect the final diff and run a focused local review for changes to lifecycle, persistence, permissions, providers, or service boundaries before opening a Factory Factory pull request.
+description: Review the final diff before opening any Factory Factory pull request, with a focused independent pass for higher-risk changes during the pilot.
 ---
 
 Follow `docs/recipes/review-before-pr.md`.
