@@ -1,5 +1,4 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
 import pLimit from 'p-limit';
@@ -340,7 +339,7 @@ export const projectRouter = router({
       return { exists: config !== null };
     }),
 
-  // Save factory-factory.json to the project repo
+  // Save factory-factory.json to the project repo and its existing worktrees
   saveFactoryConfig: trustedLocalProcedure
     .input(
       z.object({
@@ -349,15 +348,10 @@ export const projectRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const { projectManagementService } = ctx.appContext.services;
-      const project = await projectManagementService.findById(input.projectId);
-      if (!project) {
-        throw new Error('Project not found');
-      }
-
-      const configContent = JSON.stringify(input.config, null, 2);
-      await writeFile(join(project.repoPath, 'factory-factory.json'), configContent, 'utf-8');
-
+      await ctx.appContext.services.runScriptConfigPersistenceService.saveProjectFactoryConfig(
+        input.projectId,
+        input.config
+      );
       return { success: true };
     }),
 

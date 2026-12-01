@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -784,27 +784,12 @@ describe('projectRouter', () => {
     expect(mockProjectManagementService.validateRepoPath).toHaveBeenCalledWith('/repo/path');
   });
 
-  it('handles factory config checks and saveFactoryConfig writes the config file', async () => {
+  it('returns exists=false when the factory config is missing', async () => {
     const caller = createCaller();
     mockReadConfig.mockResolvedValueOnce(null);
     await expect(caller.checkFactoryConfig({ repoPath: '/repo/path' })).resolves.toEqual({
       exists: false,
     });
-
-    mockProjectManagementService.findById.mockResolvedValue({ id: 'p1', repoPath: tempDir });
-    await expect(
-      caller.saveFactoryConfig({
-        projectId: 'p1',
-        config: {
-          scripts: {
-            run: 'pnpm test',
-          },
-        },
-      })
-    ).resolves.toEqual({ success: true });
-
-    const written = readFileSync(join(tempDir, 'factory-factory.json'), 'utf-8');
-    expect(written).toContain('"run": "pnpm test"');
   });
 
   it('propagates invalid factory config errors', async () => {
@@ -816,24 +801,12 @@ describe('projectRouter', () => {
     );
   });
 
-  it('returns exists=true for checkFactoryConfig and throws when save target is missing', async () => {
+  it('returns exists=true when the factory config is present', async () => {
     const caller = createCaller();
     mockReadConfig.mockResolvedValueOnce({ scripts: { run: 'pnpm dev' } });
     await expect(caller.checkFactoryConfig({ repoPath: '/repo/path' })).resolves.toEqual({
       exists: true,
     });
-
-    mockProjectManagementService.findById.mockResolvedValueOnce(null);
-    await expect(
-      caller.saveFactoryConfig({
-        projectId: 'missing',
-        config: {
-          scripts: {
-            run: 'pnpm test',
-          },
-        },
-      })
-    ).rejects.toThrow('Project not found');
   });
 
   it('validates a newly cloned repository and creates it through project management', async () => {

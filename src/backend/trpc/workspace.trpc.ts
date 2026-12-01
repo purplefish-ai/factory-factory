@@ -430,7 +430,7 @@ export const workspaceCoreRouter = router({
   }),
 
   // Refresh factory-factory.json configuration for all workspaces
-  refreshFactoryConfigs: publicProcedure
+  refreshFactoryConfigs: trustedLocalProcedure
     .input(z.object({ projectId: z.string() }))
     .mutation(({ ctx, input }) =>
       ctx.appContext.services.runScriptConfigPersistenceService.refreshFactoryConfigs(
