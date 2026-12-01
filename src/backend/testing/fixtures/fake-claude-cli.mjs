@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Synthetic Claude Code CLI for testing the released Claude ACP adapter and the Claude Agent SDK
 // without inference. The adapter and the application find it through CLAUDE_CODE_EXECUTABLE.
-// Self-contained: tests copy this one file into a temp dir.
+// Tests copy this file into a temp dir. The opt-in widget scenario uses a sibling MCP driver.
 //
 // The exchange. The SDK starts the CLI with `--input-format stream-json --output-format
 // stream-json` and talks newline-delimited JSON on stdin and stdout: `control_request` /
@@ -20,11 +20,11 @@
 // application's disposable inference) always answers with structured output instead.
 //
 // Isolation. The fake refuses to start unless CLAUDE_CONFIG_DIR is set inside the OS temporary
-// directory, and it writes nothing but its call log. FF_SANDBOX_CLAUDE_LOG, when set (also inside
+// directory. FF_SANDBOX_CLAUDE_LOG, when set (also inside
 // the temporary directory), receives one JSON line per invocation (`argv`) and one per control
 // request the fake answers (`control`), so a sandbox run can show that every Claude launch reached
-// the fake. No transcript is written: a `--resume` of any session fails as the CLI fails for a
-// session it has no transcript of.
+// the fake. The widget spike also writes prose in the Claude history format.
+// This standalone fixture still refuses CLI resume requests.
 //
 // Guesses. The recording scrubs these values, so the fake uses plausible ones:
 // - `--version` prints `2.1.312 (Claude Code)` (the recorded CLI version, the CLI's format).
@@ -59,13 +59,17 @@
 // application's own SDK (0.3.328), which was never recorded: the `get_usage` shape is the one the
 // application's provider-usage-normalizer.ts reads.
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, lstatSync, realpathSync } from 'node:fs';
+import { appendFileSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const CLI_VERSION = '2.1.312';
 const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
+const a2uiEnabled = process.env.FF_A2UI_SPIKE === '1';
+const require = createRequire(import.meta.url);
+const widgetPrompt = 'Show the latest chat test results.';
 
 /** True when `path`, or where it would be made, is strictly inside the OS temp dir. */
 function insideTempDir(path) {
@@ -114,7 +118,14 @@ function logCall(entry) {
 }
 
 const args = process.argv.slice(2);
-logCall({ argv: args });
+logCall({
+  argv: args.map((argument, index) => {
+    if (args[index - 1] === '--mcp-config') {
+      return '<MCP configuration>';
+    }
+    return argument.startsWith('--mcp-config=') ? '--mcp-config=<MCP configuration>' : argument;
+  }),
+});
 
 /**
  * Options as the SDK writes them: `--name=value`, `--name value` (a value never starts with `-`)
@@ -185,6 +196,18 @@ function answerCommandLine() {
   };
 }
 
+async function publishWidget(turn) {
+  await turn.reply('I ran the chat suite.');
+  try {
+    const { publishClaudeSandboxWidget } = require('./a2ui-sandbox-mcp.mjs');
+    await publishClaudeSandboxWidget(options.get('mcp-config'));
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await turn.reply('Two failures need attention.');
+  } catch (error) {
+    return turn.fail(`Widget publication failed: ${error.message}`);
+  }
+}
+
 const scenarios = {
   echo: async (turn) => {
     await turn.reply(turn.text || '(The prompt had no text.)');
@@ -209,6 +232,9 @@ const scenarioName = process.env.FF_SANDBOX_SCENARIO;
 
 /** A prompt's own token, else FF_SANDBOX_SCENARIO, else null for the contract reply. */
 function chooseScenario(text) {
+  if (a2uiEnabled && text.trim() === widgetPrompt) {
+    return { play: publishWidget };
+  }
   const [, token, argument] = scenarioToken.exec(text) ?? [];
   const name = token ?? scenarioName;
   if (name === undefined) {
@@ -284,6 +310,20 @@ function parseTools(value) {
 
 const encodedCwd = session.cwd.replace(/[^A-Za-z0-9]/g, '-');
 const transcriptPath = join(configDir, 'projects', encodedCwd, `${session.id}.jsonl`);
+
+function recordWidgetHistory(type, message, uuid, timestamp) {
+  if (!a2uiEnabled || session.jsonSchema) {
+    return;
+  }
+  if (!/^[a-z0-9_-]+$/i.test(session.id) || !insideTempDir(transcriptPath)) {
+    refuse('The widget scenario requires a sandbox-local transcript path.');
+  }
+  mkdirSync(dirname(transcriptPath), { recursive: true });
+  appendFileSync(
+    transcriptPath,
+    `${JSON.stringify({ type, message, uuid, timestamp, sessionId: session.id })}\n`
+  );
+}
 
 const send = (message) => process.stdout.write(`${JSON.stringify(message)}\n`);
 /** Messages the CLI sends about the session carry its id and their own uuid. */
@@ -443,11 +483,14 @@ async function streamMessage(turn, blocks, stopReason) {
       emit(rateLimitEvent());
     }
   }
+  const timestamp = new Date().toISOString();
+  const message = shape(sent);
+  recordWidgetHistory('assistant', message, messageId, timestamp);
   emit({
     type: 'assistant',
-    message: shape(sent),
+    message,
     parent_tool_use_id: null,
-    timestamp: new Date().toISOString(),
+    timestamp,
     ...answers,
     ...(turn.interrupted ? { aborted: true } : {}),
   });
@@ -695,6 +738,14 @@ async function playTurn(message) {
       ? content
       : (content ?? []).flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
   const turn = createTurn(message, text);
+  if (text) {
+    recordWidgetHistory(
+      'user',
+      { role: 'user', content: text },
+      turn.userUuid,
+      new Date().toISOString()
+    );
+  }
   currentTurn = turn;
   const lifecycle = (state) =>
     emit({ type: 'command_lifecycle', command_uuid: turn.userUuid, state });
@@ -877,7 +928,7 @@ function answerControl(request) {
 
 function startSession() {
   if (typeof options.get('resume') === 'string' || options.has('continue')) {
-    // No transcript is ever written, so there is nothing to resume (see the top of this file).
+    // Factory Factory can read the opt-in history file without resuming the fake CLI.
     process.stderr.write(
       `No conversation found with session ID: ${options.get('resume') || '(latest)'}\n`
     );

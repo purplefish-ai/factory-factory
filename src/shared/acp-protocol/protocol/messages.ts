@@ -9,6 +9,7 @@ import type {
 } from './content';
 import type { ProviderSessionNotice } from './provider-session-notice';
 import type { QuestionResponse, QuestionToolDetails } from './question-response';
+import type { WidgetPublication } from './widget-surface';
 
 export interface SessionLifecycleMessage {
   eventId: string;
@@ -32,6 +33,7 @@ type AgentMessageType =
   | 'session_lifecycle'
   | 'session_notice'
   | 'question_response'
+  | 'widget_surface'
   | 'child_workspace_update'
   | 'parent_workspace_update'
   | 'pr_update';
@@ -95,7 +97,15 @@ export type AgentMessage =
       lifecycle?: never;
     })
   | (AgentMessageCommon & {
-      type: Exclude<AgentMessageType, 'session_lifecycle' | 'session_notice' | 'question_response'>;
+      type: 'widget_surface';
+      widget: WidgetPublication;
+      lifecycle?: never;
+    })
+  | (AgentMessageCommon & {
+      type: Exclude<
+        AgentMessageType,
+        'session_lifecycle' | 'session_notice' | 'question_response' | 'widget_surface'
+      >;
       lifecycle?: never;
     });
 
@@ -109,6 +119,7 @@ const AGENT_MESSAGE_TYPE_MAP: Record<AgentMessage['type'], true> = {
   session_lifecycle: true,
   session_notice: true,
   question_response: true,
+  widget_surface: true,
   child_workspace_update: true,
   parent_workspace_update: true,
   pr_update: true,

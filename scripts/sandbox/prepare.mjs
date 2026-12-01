@@ -14,6 +14,14 @@ const FAKE_CODEX = join(
   'fake-codex-app-server.mjs'
 );
 const FAKE_CLAUDE = join(REPO_ROOT, 'src', 'backend', 'testing', 'fixtures', 'fake-claude-cli.mjs');
+const A2UI_DRIVER = join(
+  REPO_ROOT,
+  'src',
+  'backend',
+  'testing',
+  'fixtures',
+  'a2ui-sandbox-mcp.mjs'
+);
 const GH_SHIM = join(REPO_ROOT, 'scripts', 'sandbox', 'gh-shim.mjs');
 const SSH_SHIM = join(REPO_ROOT, 'scripts', 'sandbox', 'ssh-shim.mjs');
 
@@ -47,6 +55,7 @@ export function prepareSandbox(baseDir) {
   installExecutable(SSH_SHIM, paths.ssh);
   installExecutable(FAKE_CODEX, paths.codex);
   installExecutable(FAKE_CLAUDE, paths.claude);
+  copyFileSync(A2UI_DRIVER, join(paths.binDir, 'a2ui-sandbox-mcp.mjs'));
   writeFileSync(paths.ghLog, '');
   writeFileSync(paths.sshLog, '');
   writeFileSync(paths.claudeLog, '');

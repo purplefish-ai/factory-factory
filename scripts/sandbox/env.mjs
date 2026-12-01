@@ -50,9 +50,9 @@ function egressVariables(egressPort) {
 }
 
 /**
- * The complete server environment. Only the variables above are inherited, so
- * no API key, OAuth token or other credential in the launcher's environment
- * reaches the server, its providers or `git`, and `HOME` is inside the sandbox.
+ * The server inherits the allowlisted variables above. The launcher also
+ * forwards `FF_A2UI_SPIKE=1` and an HTTP(S) registry URL when it has no userinfo.
+ * `HOME` is inside the sandbox.
  * `nodeDir` (this Node's directory) precedes the rest of `PATH`, so `node`
  * never resolves to a version-manager shim that needs the real `HOME`.
  */
@@ -77,6 +77,7 @@ export function buildServerEnv({
   return {
     ...env,
     ...(registryUrl ? { FF_NPM_REGISTRY_URL: registryUrl } : {}),
+    ...(parentEnv.FF_A2UI_SPIKE === '1' ? { FF_A2UI_SPIKE: '1' } : {}),
     PATH: [paths.binDir, nodeDir, parentEnv.PATH].filter(Boolean).join(delimiter),
     HOME: paths.home,
     BASE_DIR: baseDir,
