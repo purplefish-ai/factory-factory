@@ -178,7 +178,8 @@ export class AcpEventProcessor {
             isReplayExemptSessionUpdate(update),
             update.sessionUpdate === 'agent_message_chunk'
               ? (update.messageId ?? undefined)
-              : undefined
+              : undefined,
+            event.isHistoryReplay
           );
         }
       },
@@ -351,7 +352,8 @@ export class AcpEventProcessor {
     delta: SessionDeltaEvent,
     configSource?: AcpConfigObservationSource,
     allowDuringReplay = false,
-    providerMessageId?: string
+    providerMessageId?: string,
+    isHistoryReplay = false
   ): void {
     this.maybeLiftReplaySuppression(sid);
 
@@ -381,7 +383,9 @@ export class AcpEventProcessor {
       return;
     }
 
-    this.trackPendingAcpToolCalls(sid, delta);
+    if (!isHistoryReplay) {
+      this.trackPendingAcpToolCalls(sid, delta);
+    }
 
     // When configOptions change mid-session, sync the handle and re-emit capabilities
     if (delta.type === 'config_options_update') {
