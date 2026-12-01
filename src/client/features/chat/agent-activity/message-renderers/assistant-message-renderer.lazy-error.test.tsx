@@ -46,6 +46,10 @@ it('keeps a failed widget readable and retries the lazy chunk for the next widge
   try {
     await act(() => root.render(<AssistantMessageRenderer key="first" message={first} />));
     await waitForCheck(() => expect(reportError).toHaveBeenCalledOnce());
+    expect(reportError.mock.calls[0]?.[0]).toHaveProperty(
+      'cause.cause.message',
+      expect.any(String)
+    );
     expect(container.textContent).toBe('Fallback for first-widget');
     expect(chunk.attempts).toBe(1);
 

@@ -216,7 +216,7 @@ export type ApplicationServices = BridgeServices & {
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
-  widgetSpike?: ReturnType<typeof createWidgetSpike>;
+  widgetSpike?: Omit<ReturnType<typeof createWidgetSpike>, 'dispose'> & { dispose?(): void };
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
   dataBackupService: typeof dataBackupService;
@@ -728,7 +728,13 @@ export function createApplication(
         });
         return null;
       });
-      const widgetGrant = widgetSpike.prepareMcpGrant(runtime, slackGrant?.token);
+      let widgetGrant: ReturnType<typeof widgetSpike.prepareMcpGrant>;
+      try {
+        widgetGrant = widgetSpike.prepareMcpGrant(runtime, slackGrant?.token);
+      } catch (error) {
+        slackGrant?.revoke();
+        throw error;
+      }
       return {
         token: widgetGrant.token,
         environment: { ...slackGrant?.environment, ...widgetGrant.environment },

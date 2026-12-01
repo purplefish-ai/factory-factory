@@ -87,6 +87,32 @@ describe('widget prototype publication', () => {
     expect(restarted.domain.getTranscriptSnapshot('another-session')).toEqual([]);
   });
 
+  it('detaches the deletion listener and revokes grants on disposal while retaining replay data', async () => {
+    const { domain, widgets, authorization, restart } = createTest();
+    await widgets.publish(authorization, publication);
+    const live = domain.getTranscriptSnapshot('session-1');
+    expect(domain.listenerCount('session_permanently_deleted')).toBe(1);
+
+    widgets.dispose();
+    widgets.dispose();
+
+    expect(domain.listenerCount('session_permanently_deleted')).toBe(0);
+    await expect(widgets.publish(authorization, publication)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(() =>
+      widgets.prepareMcpGrant({
+        sessionId: 'session-1',
+        workspaceId: 'workspace-1',
+        isActive: () => true,
+      })
+    ).toThrow();
+
+    const restarted = restart();
+    await restarted.widgets.hydrate('session-1');
+    expect(restarted.domain.getTranscriptSnapshot('session-1')).toEqual(live);
+  });
+
   it('refuses to replace a durable card under the same publication id', async () => {
     const { domain, widgets, authorization } = createTest();
     await widgets.publish(authorization, publication);

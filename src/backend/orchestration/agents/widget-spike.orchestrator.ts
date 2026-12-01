@@ -114,14 +114,16 @@ export function createWidgetSpike(deps: {
   readIdentity(sessionId: string): Promise<Identity | null>;
   domain: Pick<
     SessionDomainService,
-    'createProviderHistoryFence' | 'upsertLifecycleMessage' | 'emitSessionSnapshot' | 'on'
+    'createProviderHistoryFence' | 'upsertLifecycleMessage' | 'emitSessionSnapshot' | 'on' | 'off'
   >;
 }) {
   const directory = join(deps.baseDir, 'widget-spike');
   const grants = new Map<string, Runtime>();
   const sessionPath = (sessionId: string) => join(directory, `${digest(sessionId)}.json`);
 
-  deps.domain.on('session_permanently_deleted', (sessionId) => {
+  let disposed = false;
+
+  function removeSessionWidgets(sessionId: string) {
     for (const [key, runtime] of grants) {
       if (runtime.sessionId === sessionId) {
         grants.delete(key);
@@ -134,10 +136,21 @@ export function createWidgetSpike(deps: {
     } catch {
       logger.warn('Unable to remove widget prototype sidecar', { sessionId });
     }
-  });
+  }
+
+  deps.domain.on('session_permanently_deleted', removeSessionWidgets);
 
   return {
+    dispose() {
+      disposed = true;
+      grants.clear();
+      deps.domain.off('session_permanently_deleted', removeSessionWidgets);
+    },
+
     prepareMcpGrant(runtime: Runtime, workspaceMcpToken?: string) {
+      if (disposed) {
+        throw unavailable();
+      }
       // One secret is redacted by the existing ACP grant bridge. When both tools
       // are available the same runtime grant is authorized by each service.
       const token = workspaceMcpToken ?? `ffwg_${randomBytes(32).toString('base64url')}`;
@@ -183,9 +196,12 @@ export function createWidgetSpike(deps: {
     },
 
     async hydrate(sessionId: string): Promise<void> {
+      if (disposed) {
+        return;
+      }
       try {
         const identity = await deps.readIdentity(sessionId);
-        if (!identity?.providerSessionId) {
+        if (disposed || !identity?.providerSessionId) {
           return;
         }
         const identityKey = digest(JSON.stringify([sessionId, identity.providerSessionId]));

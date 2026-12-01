@@ -124,6 +124,24 @@ describe('ACP workspace MCP grants', () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain(lookupDetail);
   });
 
+  it('revokes the Slack grant if widget grant preparation fails', async () => {
+    const { runtime, prepare, prepareSlack, prepareWidget } = workspaceMcpGrantFixture();
+    const revokeSlack = vi.fn();
+    const token = 'incomplete-shared-token';
+    prepareSlack.mockResolvedValue({
+      token,
+      canReply: false,
+      environment: { [slackThreadMcpGrantEnv]: token, [slackThreadMcpReplyEnv]: '0' },
+      revoke: revokeSlack,
+    });
+    prepareWidget.mockImplementation(() => {
+      throw new Error('Widget grant unavailable');
+    });
+
+    await expect(prepare(runtime)).rejects.toThrow('Widget grant unavailable');
+    expect(revokeSlack).toHaveBeenCalledOnce();
+  });
+
   it('keeps the Slack-only grant callback when widgets are disabled', async () => {
     const { runtime, prepare, prepareSlack, prepareWidget } = workspaceMcpGrantFixture(false);
     const grant = {

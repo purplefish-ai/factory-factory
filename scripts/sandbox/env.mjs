@@ -50,10 +50,9 @@ function egressVariables(egressPort) {
 }
 
 /**
- * The complete server environment. Only the variables above are inherited, so
- * no API key, OAuth token or other credential in the launcher's environment
- * reaches the server, its providers or `git`, and `HOME` is inside the sandbox.
- * Explicit local test knobs and the sanitized registry URL are forwarded below.
+ * The server inherits the allowlisted variables above. The launcher also
+ * forwards `FF_A2UI_SPIKE=1` and an HTTP(S) registry URL when it has no userinfo.
+ * `HOME` is inside the sandbox.
  * `nodeDir` (this Node's directory) precedes the rest of `PATH`, so `node`
  * never resolves to a version-manager shim that needs the real `HOME`.
  */

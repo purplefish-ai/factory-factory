@@ -24,8 +24,11 @@ import {
 } from './stream-event-renderer';
 
 class WidgetModuleError extends Error {
-  constructor(readonly resetAttempt: () => void) {
-    super('Unable to load the agent widget renderer');
+  constructor(
+    readonly resetAttempt: () => void,
+    cause: unknown
+  ) {
+    super('Unable to load the agent widget renderer', { cause });
   }
 }
 
@@ -35,12 +38,12 @@ function lazyWidgetRenderer(): LazyExoticComponent<WidgetRenderer> {
   const renderer = lazy(() =>
     import('./widget-surface-renderer').then(
       ({ WidgetSurfaceRenderer }) => ({ default: WidgetSurfaceRenderer }),
-      () => {
+      (cause: unknown) => {
         throw new WidgetModuleError(() => {
           if (WidgetSurfaceRenderer === renderer) {
             WidgetSurfaceRenderer = lazyWidgetRenderer();
           }
-        });
+        }, cause);
       }
     )
   );
