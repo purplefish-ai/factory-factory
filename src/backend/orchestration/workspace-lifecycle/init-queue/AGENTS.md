@@ -23,9 +23,9 @@ waiting positions and the pending check. It does not own:
 
 `workspace-init-queue.ts`, re-exported by `../workspace-init.orchestrator.ts`:
 `enqueueWorkspaceInitializationTask`, `workspaceInitQueue` (`acquire`,
-`snapshot`, `onChange`), `getWorkspaceInitQueuePosition` and
-`isWorkspaceInitializationPending`. The one `InitializationSlotPool`
-(`workspace-init-slots.ts`) is private to that module.
+`snapshot`, `onChange`), `expectWorkspaceSlotRequest`,
+`getWorkspaceInitQueuePosition` and `isWorkspaceInitializationPending`. The one
+`InitializationSlotPool` (`workspace-init-slots.ts`) is private to that module.
 
 ## Invariants
 
@@ -34,20 +34,25 @@ waiting positions and the pending check. It does not own:
   child, periodic, event and reconciliation work, FIFO within each. Stale
   PROVISIONING recovery only cleans up and takes no slot.
   `workspace-init-slots.test.ts`, `../workspace-init-queue.test.ts`.
+- Every initializer takes its slot inside its workspace's tail, never the other
+  way round, so no two can each hold the lock the other waits for.
+  `src/backend/testing/event-launch-queue.integration.test.ts`.
 - An ordinary initialization waits while NEW, and an event run before it records
   SETUP, so neither the stale PROVISIONING sweep nor the event setup deadline
-  counts queue time. A workspace waiting for or holding a slot is pending, so
-  reconciliation never queues a second initializer behind it.
-  `../workspace-init-queue.test.ts`,
+  counts queue time. `../workspace-init-queue.test.ts`,
   `src/backend/testing/event-launch-queue.integration.test.ts`.
-- The slot is held through the default session's start and released before the
-  first dispatch, and on every failure, so a parent's first turn never waits on
-  its own slot. `../workspace-init-queue.test.ts`.
+- No slot is held through an agent turn: initialization releases it once the
+  default session has started, the READY-with-warning setup rerun once its
+  scripts finish, and both on every failure. `../workspace-init-queue.test.ts`,
+  `src/backend/trpc/workspace/init.router.test.ts`.
+- A position is reported only for a workspace waiting in the pool, or queued in
+  its tail and not yet asking, never for one whose turn runs after its slot.
+  `../workspace-init-queue.test.ts`.
 - An event run aborted while waiting leaves the queue with confirmed cleanup,
   and one that loses ownership leaves within a second.
   `src/backend/testing/event-launch-queue.integration.test.ts`.
-- A child whose initialization fails notifies its parent once without waiting
-  for delivery. `../workspace-init-queue.test.ts`.
+- Each failed initialization of a child notifies its parent once, as a blocker,
+  without waiting for delivery. `../workspace-init-queue.test.ts`.
 
 ## Map
 

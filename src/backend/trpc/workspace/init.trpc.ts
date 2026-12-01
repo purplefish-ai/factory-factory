@@ -117,30 +117,43 @@ async function retryReadyWorkspaceWithWarning(
     workspaceStateMachine,
     executeStartupScriptPipeline,
     retryQueuedDispatchAfterWorkspaceReady,
+    workspaceInitQueue,
   } = ctx.appContext.services;
-  // Read config before state transition so a readConfig failure
-  // doesn't leave the workspace stuck in PROVISIONING.
-  const factoryConfig = await factoryConfigService.readConfig(worktreePath);
-
-  const updatedWorkspace = await workspaceStateMachine.startProvisioningFromReady(
-    workspace.id,
-    maxRetries,
-    ...(guard ? ([guard] as const) : [])
-  );
-  if (!updatedWorkspace) {
-    throw maxRetriesExceededError(maxRetries);
-  }
-
-  const startupScriptPipelineResult = await executeStartupScriptPipeline({
+  // The slot covers the setup scripts only: the dispatch below can run a whole
+  // agent turn, which must not hold up every other workspace's setup.
+  const slot = await workspaceInitQueue.acquire({
     workspaceId: workspace.id,
-    workspaceWithProject: workspace,
-    worktreePath,
-    factoryConfig,
-    ...(guard && { guard }),
+    priority: 'interactive',
   });
+  try {
+    await guard?.check();
+    guard?.assertCurrent();
+    // Read config before state transition so a readConfig failure
+    // doesn't leave the workspace stuck in PROVISIONING.
+    const factoryConfig = await factoryConfigService.readConfig(worktreePath);
 
-  if (!startupScriptPipelineResult.handled) {
-    await workspaceStateMachine.markReady(workspace.id, ...(guard ? ([{ guard }] as const) : []));
+    const updatedWorkspace = await workspaceStateMachine.startProvisioningFromReady(
+      workspace.id,
+      maxRetries,
+      ...(guard ? ([guard] as const) : [])
+    );
+    if (!updatedWorkspace) {
+      throw maxRetriesExceededError(maxRetries);
+    }
+
+    const startupScriptPipelineResult = await executeStartupScriptPipeline({
+      workspaceId: workspace.id,
+      workspaceWithProject: workspace,
+      worktreePath,
+      factoryConfig,
+      ...(guard && { guard }),
+    });
+
+    if (!startupScriptPipelineResult.handled) {
+      await workspaceStateMachine.markReady(workspace.id, ...(guard ? ([{ guard }] as const) : []));
+    }
+  } finally {
+    slot.release();
   }
 
   if (guard) {
@@ -250,27 +263,22 @@ export const workspaceInitRouter = router({
       // Retry by re-running the full startup script pipeline.
       if (isRetryableFromReadyWarning) {
         const worktreePath = workspace.worktreePath;
-        await ctx.appContext.services.enqueueWorkspaceInitializationTask(
-          workspace.id,
-          async () => {
-            await guard?.check();
-            guard?.assertCurrent();
-            const current = await workspaceDataService.findByIdWithProject(workspace.id);
-            if (
-              current?.status !== 'READY' ||
-              current.worktreePath !== worktreePath ||
-              current.initRetryCount !== workspace.initRetryCount ||
-              current.initErrorMessage !== workspace.initErrorMessage
-            ) {
-              return;
-            }
-            await guard?.check();
-            guard?.assertCurrent();
-            await retryReadyWorkspaceWithWarning(ctx, current, worktreePath, maxRetries, guard);
-          },
-          // The rerun runs the setup scripts, so it waits for a provisioning slot.
-          { slot: 'interactive' }
-        );
+        await ctx.appContext.services.enqueueWorkspaceInitializationTask(workspace.id, async () => {
+          await guard?.check();
+          guard?.assertCurrent();
+          const current = await workspaceDataService.findByIdWithProject(workspace.id);
+          if (
+            current?.status !== 'READY' ||
+            current.worktreePath !== worktreePath ||
+            current.initRetryCount !== workspace.initRetryCount ||
+            current.initErrorMessage !== workspace.initErrorMessage
+          ) {
+            return;
+          }
+          await guard?.check();
+          guard?.assertCurrent();
+          await retryReadyWorkspaceWithWarning(ctx, current, worktreePath, maxRetries, guard);
+        });
 
         return workspaceDataService.findById(input.id);
       }

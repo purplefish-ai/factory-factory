@@ -62,13 +62,20 @@ it('keeps the live empty state and shows no archive note before archive', () => 
 
 it('explains that a queued workspace is waiting for another setup to finish', () => {
   expect(render('NEW', null, 0)).toBe(
-    'Waiting for another workspace to finish setting up. This workspace is next.'
+    'Startup script: Waiting for a setup slotWaiting for another workspace to finish setting up. This workspace is next.'
   );
   expect(render('NEW', null, 1)).toContain('1 workspace is ahead of this one.');
   expect(render('NEW', null, 3)).toContain('3 workspaces are ahead of this one.');
 });
 
-it('keeps the empty state once the workspace is provisioning or not queued', () => {
+it('shows a retry waiting for its slot even after it has left NEW', () => {
+  expect(render('PROVISIONING', null, 2)).toContain('2 workspaces are ahead of this one.');
+  const ready = render('READY', 'old setup log\n', 0);
+  expect(ready).toContain('Waiting for a setup slot');
+  expect(ready).toContain('old setup log');
+});
+
+it('keeps the empty state when the workspace is not queued', () => {
   expect(render('NEW', null, null)).toBe('No setup logs yet.');
-  expect(render('PROVISIONING', null, 2)).not.toContain('Waiting for another workspace');
+  expect(render('PROVISIONING', null, null)).toContain('Running…');
 });

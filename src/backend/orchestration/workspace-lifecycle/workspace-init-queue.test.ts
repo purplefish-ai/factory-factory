@@ -9,6 +9,7 @@ import {
   clearWorkspaceInitOrchestratorStateForTests,
   enqueueWorkspaceInitializationTask,
   initializeWorkspaceWorktree,
+  getWorkspaceInitQueuePosition,
   isWorkspaceInitializationPending,
   workspaceInitQueue,
 } from './workspace-init.orchestrator';
@@ -156,49 +157,71 @@ describe('workspace initialization queue', () => {
     expect(fireLifecycleNotification).not.toHaveBeenCalled();
   });
 
-  it('counts a workspace waiting for or holding a slot outside its tail as pending', async () => {
-    const holder = await workspaceInitQueue.acquire({
-      workspaceId: 'ws-event-a',
-      priority: 'background',
-    });
-    const waiting = workspaceInitQueue.acquire({
-      workspaceId: 'ws-event-b',
-      priority: 'background',
-    });
-
-    expect(isWorkspaceInitializationPending('ws-event-a')).toBe(true);
-    expect(isWorkspaceInitializationPending('ws-event-b')).toBe(true);
-    expect(isWorkspaceInitializationPending('ws-other')).toBe(false);
-
-    holder.release();
-    (await waiting).release();
-    expect(isWorkspaceInitializationPending('ws-event-b')).toBe(false);
-  });
-
-  it('holds a slot for a queued task only when asked to', async () => {
+  it('runs a queued task without a slot of its own while setup holds the slot', async () => {
     const gate = holdFirstWorktree();
     const running = initializeWorkspaceWorktree('ws-a');
     await flush();
 
     const order: string[] = [];
-    const unslotted = enqueueWorkspaceInitializationTask('ws-recover', () => {
+    await enqueueWorkspaceInitializationTask('ws-recover', () => {
       order.push('recover');
       return Promise.resolve();
     });
-    const slotted = enqueueWorkspaceInitializationTask(
-      'ws-rerun',
-      () => {
-        order.push('rerun');
-        return Promise.resolve();
-      },
-      { slot: 'interactive' }
-    );
-    await unslotted;
-    await flush();
     expect(order).toEqual(['recover']);
 
     gate.resolve();
-    await Promise.all([running, slotted]);
-    expect(order).toEqual(['recover', 'rerun']);
+    await running;
+  });
+
+  it('reports a position for a queued launch before it asks for a slot', async () => {
+    const gate = holdFirstWorktree();
+    const running = initializeWorkspaceWorktree('ws-a');
+    await flush();
+
+    const queued = initializeWorkspaceWorktree('ws-b');
+    // Synchronously after the launch: queued in its tail, not yet in the pool.
+    expect(workspaceInitQueue.snapshot().waiting).toEqual([]);
+    expect(getWorkspaceInitQueuePosition('ws-b')).toBe(0);
+    await flush();
+    expect(getWorkspaceInitQueuePosition('ws-b')).toBe(0);
+    expect(getWorkspaceInitQueuePosition('ws-a')).toBeNull();
+
+    gate.resolve();
+    await Promise.all([running, queued]);
+    expect(getWorkspaceInitQueuePosition('ws-b')).toBeNull();
+  });
+
+  it('reports no position for a workspace still dispatching after its slot is released', async () => {
+    vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockImplementation((workspaceId) =>
+      Promise.resolve([
+        unsafeCoerce({
+          id: `session-${workspaceId}`,
+          status: SessionStatus.IDLE,
+          model: 'claude-sonnet',
+        }),
+      ])
+    );
+    const turn = deferred<void>();
+    vi.mocked(sessionDispatchService.tryDispatchNextMessage).mockImplementation((sessionId) =>
+      sessionId === 'session-ws-dispatching' ? turn.promise : Promise.resolve()
+    );
+
+    const dispatching = initializeWorkspaceWorktree('ws-dispatching');
+    await vi.waitFor(() =>
+      expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith(
+        'session-ws-dispatching'
+      )
+    );
+    const holder = await workspaceInitQueue.acquire({
+      workspaceId: 'ws-other',
+      priority: 'background',
+    });
+
+    expect(isWorkspaceInitializationPending('ws-dispatching')).toBe(true);
+    expect(getWorkspaceInitQueuePosition('ws-dispatching')).toBeNull();
+
+    holder.release();
+    turn.resolve();
+    await dispatching;
   });
 });

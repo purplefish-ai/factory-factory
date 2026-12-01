@@ -87,6 +87,11 @@ export class InitializationSlotPool {
     };
   }
 
+  /** Whether a new request would be granted at once: a slot is free and nobody waits. */
+  wouldGrantImmediately(): boolean {
+    return this.waiting.length === 0 && this.hasFreeSlot();
+  }
+
   /** Called after every enqueue, grant, release and cancellation. Returns an unsubscribe. */
   onChange(listener: QueueListener): () => void {
     this.listeners.add(listener);
@@ -108,8 +113,12 @@ export class InitializationSlotPool {
     }
   }
 
+  private hasFreeSlot(): boolean {
+    return this.active.size < Math.max(1, this.limit());
+  }
+
   private pump(): void {
-    while (this.active.size < Math.max(1, this.limit()) && this.waiting.length > 0) {
+    while (this.hasFreeSlot() && this.waiting.length > 0) {
       const waiter = this.waiting.shift();
       if (waiter) {
         this.grant(waiter);

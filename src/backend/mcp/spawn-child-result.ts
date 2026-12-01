@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { countWorkspacesAhead } from '@/shared/workspace-init-queue-copy';
 
 const spawnChildResultSchema = z.object({
   workspaceId: z.string(),
@@ -19,6 +20,6 @@ export function describeSpawnedChild(result: unknown): string {
   const ahead =
     initQueuePosition === 0
       ? 'it is next'
-      : `${initQueuePosition} ${initQueuePosition === 1 ? 'workspace is' : 'workspaces are'} ahead of it`;
+      : `${countWorkspacesAhead(initQueuePosition)} ahead of it`;
   return `${created}\nIt is waiting to set up (${ahead}); setup runs in queue order. Its first task starts when setup finishes. You can message it now; messages wait in its queue.`;
 }

@@ -31,6 +31,7 @@ import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
 import {
   clearWorkspaceInitQueueForTests,
   enqueueWorkspaceInitializationTask,
+  expectWorkspaceSlotRequest,
   isWorkspaceInitializationPending,
   workspaceInitQueue,
 } from './init-queue/workspace-init-queue';
@@ -617,12 +618,14 @@ async function awaitSessionAndDispatchIfSuccess(
 async function runWorkspaceInitialization(
   workspaceId: string,
   options: WorkspaceInitializationOptions | undefined,
-  dependencies: WorkspaceDispatchDependencies
+  dependencies: WorkspaceDispatchDependencies,
+  endSlotExpectation: () => void
 ): Promise<void> {
   const guard = options?.guard;
   await guard?.check();
   guard?.assertCurrent();
   // Wait while still NEW, so the stale PROVISIONING sweep never sees a waiter.
+  endSlotExpectation();
   const slot = await workspaceInitQueue.acquire({
     workspaceId,
     priority: options?.priority ?? 'background',
@@ -821,9 +824,10 @@ export function initializeWorkspaceWorktree(
   options?: WorkspaceInitializationOptions,
   dependencies: WorkspaceDispatchDependencies = defaultWorkspaceDispatchDependencies
 ): Promise<void> {
+  const endSlotExpectation = expectWorkspaceSlotRequest(workspaceId);
   return enqueueWorkspaceInitializationTask(workspaceId, () =>
-    runWorkspaceInitialization(workspaceId, options, dependencies)
-  );
+    runWorkspaceInitialization(workspaceId, options, dependencies, endSlotExpectation)
+  ).finally(endSlotExpectation);
 }
 
 async function clearOwnedInitMode(

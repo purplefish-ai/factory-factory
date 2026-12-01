@@ -69,7 +69,7 @@ beforeEach(async () => {
   const authority = await vi.importActual<typeof import('./workspace-retry-authority')>(
     './workspace-retry-authority'
   );
-  const { enqueueWorkspaceInitializationTask, getWorkspaceInitQueuePosition } =
+  const { enqueueWorkspaceInitializationTask, getWorkspaceInitQueuePosition, workspaceInitQueue } =
     await vi.importActual<typeof import('./workspace-init.orchestrator')>(
       './workspace-init.orchestrator'
     );
@@ -88,6 +88,7 @@ beforeEach(async () => {
           },
           enqueueWorkspaceInitializationTask,
           getWorkspaceInitQueuePosition,
+          workspaceInitQueue,
           createLogger,
           initializeWorkspaceWorktree: initialize,
           factoryConfigService: { readConfig: config },

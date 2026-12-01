@@ -1,6 +1,5 @@
 import { stat } from 'node:fs/promises';
 import { ApplicationError } from '@/backend/lib/application-error';
-import { workspaceInitQueue } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import { eventRunLaunch, type EventLaunchClaim } from '@/backend/services/agent-definition';
 import { SERVICE_TIMEOUT_MS } from '@/backend/services/constants';
 import {
@@ -106,18 +105,11 @@ class EventRunLaunch {
     this.physicalStage(false);
   }
   private async initialize() {
-    // Wait for the shared provisioning slot before SETUP records the durable setup
-    // deadline, so queue time never counts against it. Until then no physical work
-    // exists: an abort while waiting leaves the stage DURABLE, with confirmed cleanup.
-    const slot = await this.acquireSlot();
-    try {
-      return await this.initializeInSlot();
-    } finally {
-      slot.release();
-    }
-  }
-  /** Leaves the queue on abort, and within a second of losing ownership, which need not abort. */
-  private async acquireSlot() {
+    // SETUP and its durable deadline are recorded only once the shared provisioning
+    // slot is held, so queue time never counts against the deadline. Until then no
+    // physical work exists: an abort or lost ownership while waiting leaves the
+    // stage DURABLE, with confirmed cleanup. The wait also ends within a second of
+    // losing ownership, which need not abort the signal.
     const ownershipLost = new AbortController();
     const watch = setInterval(() => {
       try {
@@ -126,31 +118,33 @@ class EventRunLaunch {
         ownershipLost.abort(error);
       }
     }, OWNERSHIP_POLL_MS);
+    let result: EventWorkspaceInitializationResult;
     try {
-      return await workspaceInitQueue.acquire({
-        workspaceId: this.claim.reservedWorkspaceId,
-        priority: 'background',
-        signal: AbortSignal.any([this.signal, ownershipLost.signal]),
-      });
+      result = await initializeEventWorkspaceWorktree(
+        {
+          claim: this.claim,
+          signal: this.signal,
+          assertCurrent: this.assertOwned,
+          physicalStage: this.physicalStage,
+        },
+        {
+          signal: AbortSignal.any([this.signal, ownershipLost.signal]),
+          admitted: async () => {
+            clearInterval(watch);
+            this.check();
+            this.stage = 'SETUP';
+            const preparation = await eventRunLaunch.preparation(this.claim, 'SETUP');
+            this.check();
+            if (!preparation.setupStartedAt) {
+              throw new Error('Event setup deadline is missing');
+            }
+            return Date.parse(preparation.setupStartedAt) + SERVICE_TIMEOUT_MS.eventWorkspaceSetup;
+          },
+        }
+      );
     } finally {
       clearInterval(watch);
     }
-  }
-  private async initializeInSlot() {
-    this.check();
-    this.stage = 'SETUP';
-    const preparation = await eventRunLaunch.preparation(this.claim, 'SETUP');
-    this.check();
-    if (!preparation.setupStartedAt) {
-      throw new Error('Event setup deadline is missing');
-    }
-    const result = await initializeEventWorkspaceWorktree({
-      claim: this.claim,
-      signal: this.signal,
-      assertCurrent: this.assertOwned,
-      physicalStage: this.physicalStage,
-      deadlineAt: Date.parse(preparation.setupStartedAt) + SERVICE_TIMEOUT_MS.eventWorkspaceSetup,
-    });
     if (result.status !== 'READY') {
       await this.failedSetup(result);
       return false;

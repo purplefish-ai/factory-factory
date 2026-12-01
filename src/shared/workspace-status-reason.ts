@@ -2,6 +2,7 @@ import type { CIStatus, PRState, RatchetState, WorkspaceStatus } from '@/shared/
 import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
+import { formatQueuePositionShort } from './workspace-init-queue-copy';
 
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
 
@@ -156,12 +157,14 @@ function deriveArchiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspa
 }
 
 function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
-  if (input.lifecycle === 'NEW' && typeof input.initQueuePosition === 'number') {
+  // A position exists only while queued; a retry may already be PROVISIONING or READY.
+  if (
+    typeof input.initQueuePosition === 'number' &&
+    (input.lifecycle === 'NEW' || input.lifecycle === 'PROVISIONING' || input.lifecycle === 'READY')
+  ) {
     return reason(
       'WAITING_FOR_SETUP',
-      input.initQueuePosition === 0
-        ? 'Waiting to set up (next)'
-        : `Waiting to set up (${input.initQueuePosition} ahead)`,
+      `Waiting to set up (${formatQueuePositionShort(input.initQueuePosition)})`,
       'neutral'
     );
   }

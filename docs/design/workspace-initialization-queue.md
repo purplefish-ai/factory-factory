@@ -248,9 +248,10 @@ PROVISIONING, not NEW. This is safe:
 - After a restart, startup recovery marks it FAILED with the existing "Please
   retry" message.
 
-The behavior is acceptable, but the setup logs panel shows "Running…" while the
-workspace is only waiting. Interactive priority keeps that wait short. Moving
-the retry-count check into the slot is not worth the churn.
+The behavior is acceptable. Interactive priority keeps that wait short, and the
+board and setup log show the queue position whatever the status (see
+[As built](#as-built)). Moving the retry-count check into the slot is not worth
+the churn.
 
 ### 7. Observability
 
@@ -518,8 +519,19 @@ The implementation follows the sections above, with these departures:
   `workspace.getInitStatus.initQueuePosition`, and `workspace.createChild`
   returns it for `spawn_child_workspace` (worded in
   `src/backend/mcp/spawn-child-result.ts`). `getWorkspaceInitQueuePosition`
-  counts a launch that has queued but not yet asked for a slot as last in line,
-  unless a slot is free for it.
+  reports a pool waiter's index, and counts a launch registered with
+  `expectWorkspaceSlotRequest` (queued in its tail, not yet asking) as last in
+  line unless the pool would grant it at once. It reports nothing for a
+  workspace whose turn runs after its slot was released.
+- **Waiting is shown in any lifecycle.** A retry that enters PROVISIONING before
+  it queues (section 6), or a READY workspace whose setup rerun waits, shows
+  `WAITING_FOR_SETUP` and the setup log's waiting text whenever it has a
+  position, not only while NEW.
+- **Lock order.** Every initializer takes its slot inside its workspace's tail.
+  The event launch passes `initializeEventWorkspaceWorktree` an admission
+  (`signal`, `admitted`): the slot is acquired in the tail, then `admitted`
+  records SETUP and returns the deadline. The `slot` option of
+  `enqueueWorkspaceInitializationTask` is gone.
 - **Configuration.** `WORKSPACE_INIT_CONCURRENCY` is read by
   `configService.getWorkspaceInitConcurrency()`, outside `SystemConfig`, like
   the release-check settings.
@@ -532,7 +544,9 @@ The implementation follows the sections above, with these departures:
   `workspace-init-initial-message.ts` to keep the orchestrator under the file
   length limit.
 - **The READY-with-warning rerun** is still awaited by its request, which now
-  includes its wait for a slot, at `interactive` priority.
+  includes its wait for a slot, at `interactive` priority. The slot covers its
+  setup scripts only and is released before the queued-message dispatch, which
+  can run a whole agent turn.
 
 ## Decisions
 

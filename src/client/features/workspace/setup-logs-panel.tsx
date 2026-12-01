@@ -3,6 +3,7 @@ import { useFollowOutput } from '@/client/hooks/use-follow-output';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { cn } from '@/lib/utils';
+import { countWorkspacesAhead } from '@/shared/workspace-init-queue-copy';
 
 interface SetupLogsPanelProps {
   workspaceId: string;
@@ -13,8 +14,37 @@ function waitingText(queuePosition: number): string {
   const ahead =
     queuePosition === 0
       ? 'This workspace is next.'
-      : `${queuePosition} ${queuePosition === 1 ? 'workspace is' : 'workspaces are'} ahead of this one.`;
+      : `${countWorkspacesAhead(queuePosition)} ahead of this one.`;
   return `Waiting for another workspace to finish setting up. ${ahead}`;
+}
+
+type InitStatusSummary = { status?: string; initQueuePosition?: number | null } | undefined;
+
+const SETTLED_STATUSES = new Set(['READY', 'FAILED', 'ARCHIVING', 'ARCHIVED']);
+
+/** Poll while setup runs or the workspace waits for a slot (a waiting retry may be READY). */
+function initStatusRefetchInterval(data: InitStatusSummary): number | false {
+  if (data?.initQueuePosition != null) {
+    return POLL_INTERVAL_MS.progress;
+  }
+  return data?.status && SETTLED_STATUSES.has(data.status) ? false : POLL_INTERVAL_MS.progress;
+}
+
+/** The banner above the log, or null; a queue position wins over the lifecycle status. */
+function statusBanner(
+  status: string | undefined,
+  waiting: boolean
+): { label: string; tone: 'neutral' | 'working' | 'danger' } | null {
+  if (waiting) {
+    return { label: 'Waiting for a setup slot', tone: 'neutral' };
+  }
+  if (status === 'PROVISIONING') {
+    return { label: 'Running…', tone: 'working' };
+  }
+  if (status === 'FAILED') {
+    return { label: 'Failed', tone: 'danger' };
+  }
+  return null;
 }
 
 export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) {
@@ -23,24 +53,15 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
   const { data: initStatus } = trpc.workspace.getInitStatus.useQuery(
     { id: workspaceId },
     {
-      refetchInterval: (query) => {
-        const status = query.state.data?.status;
-        return status === 'READY' ||
-          status === 'FAILED' ||
-          status === 'ARCHIVING' ||
-          status === 'ARCHIVED'
-          ? false
-          : POLL_INTERVAL_MS.progress;
-      },
+      refetchInterval: (query) => initStatusRefetchInterval(query.state.data),
     }
   );
 
   const output = initStatus?.initOutput ?? '';
   const status = initStatus?.status;
-  const queuePosition = status === 'NEW' ? (initStatus?.initQueuePosition ?? null) : null;
-
-  const statusLabel = status === 'PROVISIONING' ? 'Running…' : status === 'FAILED' ? 'Failed' : '';
-  const showStatusBanner = status === 'PROVISIONING' || status === 'FAILED';
+  // A retry can wait while already PROVISIONING or READY; the position says so.
+  const queuePosition = initStatus?.initQueuePosition ?? null;
+  const banner = statusBanner(status, queuePosition !== null);
   // Archive drops the setup log, keeping only the end of a failed setup's log.
   const archived = status === 'ARCHIVED';
   const emptyText = archived
@@ -56,10 +77,10 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
           Archived workspaces keep only the end of a failed setup log.
         </div>
       )}
-      {showStatusBanner && (
+      {banner && (
         <div className="flex items-center gap-2 px-4 py-1.5 border-b text-xs text-muted-foreground">
-          <StatusDot tone={status === 'FAILED' ? 'danger' : 'working'} size="xs" />
-          <span>Startup script: {statusLabel}</span>
+          <StatusDot tone={banner.tone} size="xs" />
+          <span>Startup script: {banner.label}</span>
         </div>
       )}
       <div

@@ -109,7 +109,7 @@ afterEach(async () => {
 });
 
 it('waits for the provisioning slot before recording the setup deadline', async () => {
-  const { workspaceInitQueue } = await vi.importActual<
+  const { isWorkspaceInitializationPending, workspaceInitQueue } = await vi.importActual<
     typeof import('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator')
   >('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator');
   const { launchEventRun } = await vi.importActual<
@@ -140,6 +140,9 @@ it('waits for the provisioning slot before recording the setup deadline', async 
     );
     expect(setupRecordedAt).toEqual([]);
     expect(h.workspace.gitOpsService.createWorktree).not.toHaveBeenCalled();
+    // It waits inside its workspace's tail (tail, then slot, like every other
+    // initializer), so reconciliation sees it pending and queues nothing behind it.
+    expect(isWorkspaceInitializationPending(h.claim.reservedWorkspaceId)).toBe(true);
   } finally {
     // A failed assertion must not leak the held slot into later tests.
     releasedAt = Date.now();

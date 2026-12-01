@@ -53,9 +53,22 @@ describe('deriveWorkspaceStatusReason', () => {
     },
     {
       lifecycle: 'PROVISIONING',
-      initQueuePosition: 2,
+      initQueuePosition: null,
       code: 'SETTING_UP',
       label: 'Setting up workspace',
+    },
+    // A retry can wait for its slot after it has left NEW.
+    {
+      lifecycle: 'PROVISIONING',
+      initQueuePosition: 2,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (2 ahead)',
+    },
+    {
+      lifecycle: 'READY',
+      initQueuePosition: 0,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (next)',
     },
   ] as const)(
     'reports $lifecycle with queue position $initQueuePosition as $code',
