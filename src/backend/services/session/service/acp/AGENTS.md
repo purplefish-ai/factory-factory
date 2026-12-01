@@ -1,9 +1,8 @@
 # ACP module
 
-The Agent Client Protocol processes, connections, and provider discovery. See
-the [capsule guide](../../AGENTS.md) and
-[steering rules](../dispatch/AGENTS.md). Bare paths are relative to this
-directory.
+ACP processes and provider discovery. See the [capsule guide](../../AGENTS.md)
+and [steering rules](../dispatch/AGENTS.md). Bare paths are local, and `src/`
+paths start at the repository root.
 
 ## Owns, and does not own
 
@@ -34,7 +33,8 @@ The module owns adapter processes and their protocol. Other owners include:
 `index.ts` exports `AcpRuntimeManager` and its singleton `acpRuntimeManager`,
 `AcpProcessHandle`, the permission bridge, the runtime event types, and the
 loaders `fetchClaudeModelCatalogFromAcp`, `fetchCodexModelCatalogFromAppServer`
-and `fetchSessionLaunchOptionsFromAcp`.
+and `fetchSessionLaunchOptionsFromAcp`. Sibling modules also import internal
+files.
 
 ## Invariants
 

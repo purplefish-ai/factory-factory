@@ -252,7 +252,7 @@ export function EventRunHistory({
                 : {
                     onReview: (deliveryId) =>
                       review.mutate({ projectId, agentId, runId: run.id, deliveryId }),
-                    pending: review.isPending && review.variables?.runId === run.id,
+                    pending: review.isPending,
                     error: review.variables?.runId === run.id ? review.error?.message : undefined,
                   }
             }

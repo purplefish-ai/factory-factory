@@ -220,6 +220,7 @@ export const slackConnectionsModelCoverage = {
 const slackReactionModelCoverage = {
   AgentSlackThreadBinding: excluded('linked Slack thread provenance and tool authority absent.'),
   AgentSlackDelivery: excluded('Slack send reservations and delivery receipts absent.'),
+  AgentSlackVerificationTarget: excluded('Slack activation verification target identities absent.'),
 };
 export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,
@@ -349,7 +350,7 @@ export const recoveryMetadataSchema = z
         }[metadata.profile]
       )
     );
-    // Existing envelopes of this profile predate both excluded Slack models.
+    // Existing envelopes of this profile predate the excluded Slack reaction models.
     // Their absence carries no restore authority and remains compatible.
     const slackReactionModels = Object.keys(slackReactionModelCoverage);
     if (

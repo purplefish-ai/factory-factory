@@ -25,7 +25,10 @@ import {
 } from './agent-native-validation';
 import { createEventRunConsumer } from './event-run/event-run-consumer.orchestrator';
 import { createSlackIntake } from './slack-intake.orchestrator';
-import { createSlackNotifications } from './slack-notification.orchestrator';
+import {
+  createSlackNotifications,
+  type SlackNotificationPorts,
+} from './slack-notification.orchestrator';
 
 const logger = createLogger('agent-runtime');
 const JOB = 'agent-source-poll';
@@ -46,21 +49,22 @@ type EvaluationWorker = {
   consumeClaim?: (claim: LaunchClaim, signal: AbortSignal) => Promise<void>;
   canClaim?: () => boolean;
 };
-type AgentRuntimeServices = AgentNativeValidationServices & {
-  githubCLIService: Pick<
-    typeof githubCLIService,
-    'getAgentRepositoryIdentity' | 'listAgentIssueEvents'
-  >;
-  slackConnectionService: Pick<
-    typeof slackConnectionService,
-    'getAppCredentials' | 'resolveEventContext'
-  > &
-    Partial<Pick<typeof slackConnectionService, 'resolveReactionContext'>>;
-  configService: {
-    getAgentRuntimeLimits(): { githubPagesPerCycle: number; slackIntakeEnabled: boolean };
-  } & Partial<Pick<typeof configService, 'getTailscaleConfig'>>;
-  classifyAgentEvent: typeof classifyAgentEvent;
-};
+type AgentRuntimeServices = AgentNativeValidationServices &
+  SlackNotificationPorts & {
+    githubCLIService: Pick<
+      typeof githubCLIService,
+      'getAgentRepositoryIdentity' | 'listAgentIssueEvents'
+    >;
+    slackConnectionService: Pick<
+      typeof slackConnectionService,
+      'getAppCredentials' | 'resolveEventContext'
+    > &
+      Partial<Pick<typeof slackConnectionService, 'resolveReactionContext'>>;
+    configService: {
+      getAgentRuntimeLimits(): { githubPagesPerCycle: number; slackIntakeEnabled: boolean };
+    } & Partial<Pick<typeof configService, 'getTailscaleConfig'>>;
+    classifyAgentEvent: typeof classifyAgentEvent;
+  };
 
 /** Composition owns provider wiring and intake lifecycle; the capsule owns persistence. */
 export function createAgentRuntime(
@@ -90,7 +94,12 @@ export function createAgentRuntime(
     resolveSlackReactionContext: (event, config, signal) => {
       const slack = getServices().slackConnectionService;
       if (!slack.resolveReactionContext) {
-        throw new ApplicationError('PRECONDITION_FAILED', 'Slack reaction context is unavailable.');
+        return Promise.resolve({
+          status: 'FAILED',
+          reasonCode: 'SLACK_CONTEXT_UNAVAILABLE',
+          explanation: 'Slack message context is not available, so the event was not run.',
+          retryable: false,
+        });
       }
       return slack.resolveReactionContext(event, config, signal);
     },
@@ -110,7 +119,7 @@ export function createAgentRuntime(
     activation
   );
   const slackIntake = createSlackIntake(getServices);
-  const slackNotifications = createSlackNotifications(() => getServices().configService);
+  const slackNotifications = createSlackNotifications(getServices);
   return {
     ...lifecycle,
     activation,

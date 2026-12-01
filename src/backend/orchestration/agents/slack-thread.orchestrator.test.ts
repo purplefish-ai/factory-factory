@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSlackThreadActions } from './slack-thread.orchestrator';
+import { ApplicationError } from '@/backend/lib/application-error';
+import {
+  createSlackThreadActions,
+  createSlackThreadBindingReader,
+} from './slack-thread.orchestrator';
 
 function fixture() {
   const binding = {
@@ -107,13 +111,15 @@ describe('Slack thread actions', () => {
     await expect(actions.read(`Bearer ${grant?.token}`, { limit: 25 })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    await expect(actions.read('Bearer ffst_invented', { limit: 25 })).rejects.toMatchObject({
+    await expect(
+      actions.read(`Bearer ffst_${'A'.repeat(43)}`, { limit: 25 })
+    ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
 
   it('discards a thread result when the grant is revoked during the read', async () => {
-    const { actions, runtime, activate, stop, readThread } = fixture();
+    const { actions, runtime, activate, readThread } = fixture();
     const entered = Promise.withResolvers<void>();
     const result = Promise.withResolvers<Awaited<ReturnType<typeof readThread>>>();
     readThread.mockImplementation(() => {
@@ -124,8 +130,86 @@ describe('Slack thread actions', () => {
     activate();
     const reading = actions.read(`Bearer ${grant?.token}`, { limit: 25 });
     await entered.promise;
-    stop();
+    grant?.revoke();
     result.resolve({ status: 'OK', messages: [], nextAfter: null, hasMore: false });
     await expect(reading).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});
+
+function routingFixture() {
+  const { ffWorkspaceId, ...binding } = fixture().binding;
+  const workspaceLink = { projectId: 'project', workspaceId: ffWorkspaceId };
+  const route = { ...binding, workspaceLink };
+  const workspace = {
+    origin: { ...workspaceLink, runId: binding.runId, workspaceState: 'LIVE' as const },
+    workspaceStatus: 'READY',
+  };
+  const sessionOrigin = { runId: binding.runId, workspaceId: ffWorkspaceId, sessionId: 'session' };
+  const readRouteForSession = vi.fn(async () => route);
+  const readRouteForRun = vi.fn(async () => ({ ...route, workspaceLink: null }));
+  const readWorkspaceOrigin = vi.fn(async () => workspace);
+  const findSessionWorkspaceId = vi.fn(async () => ffWorkspaceId);
+  const findSessionOrigin = vi.fn(async () => sessionOrigin);
+  const reader = createSlackThreadBindingReader({
+    readRouteForSession,
+    readRouteForRun,
+    readWorkspaceOrigin,
+    findSessionWorkspaceId,
+    findSessionOrigin,
+  });
+  return {
+    reader,
+    route,
+    ffWorkspaceId,
+    workspace,
+    sessionOrigin,
+    readWorkspaceOrigin,
+    findSessionWorkspaceId,
+    findSessionOrigin,
+  };
+}
+
+describe('Slack thread workspace provenance', () => {
+  it('uses the live READY workspace and exact retained workspace and session origins', async () => {
+    const { reader, ffWorkspaceId, workspace, readWorkspaceOrigin, findSessionOrigin } =
+      routingFixture();
+    await expect(reader.readCurrent('session')).resolves.toMatchObject({ ffWorkspaceId });
+    expect(readWorkspaceOrigin).toHaveBeenCalledWith({
+      projectId: 'project',
+      workspaceId: ffWorkspaceId,
+    });
+    expect(findSessionOrigin).toHaveBeenCalledWith('session');
+    readWorkspaceOrigin.mockResolvedValue({ ...workspace, workspaceStatus: 'ARCHIVED' });
+    await expect(reader.readCurrent('session')).resolves.toBeNull();
+    readWorkspaceOrigin.mockResolvedValue({
+      ...workspace,
+      origin: { ...workspace.origin, runId: 'other-run' },
+    });
+    await expect(reader.readCurrent('session')).resolves.toBeNull();
+    readWorkspaceOrigin.mockRejectedValueOnce(
+      new ApplicationError('NOT_FOUND', 'Workspace origin mismatch')
+    );
+    await expect(reader.readCurrent('session')).resolves.toBeNull();
+  });
+
+  it('rejects a session assigned elsewhere and a retained session origin with the wrong identity', async () => {
+    const { reader, ffWorkspaceId, sessionOrigin, findSessionOrigin, findSessionWorkspaceId } =
+      routingFixture();
+    findSessionWorkspaceId.mockResolvedValue('other-workspace');
+    await expect(reader.readCurrent('session')).resolves.toBeNull();
+    findSessionWorkspaceId.mockResolvedValue(ffWorkspaceId);
+    findSessionOrigin.mockResolvedValue({ ...sessionOrigin, sessionId: 'other-session' });
+    await expect(reader.readCurrent('session')).resolves.toBeNull();
+  });
+
+  it('keeps a current run address available for outcome DMs before workspace creation', async () => {
+    const { reader, route, readWorkspaceOrigin, findSessionOrigin } = routingFixture();
+    await expect(reader.readCurrentForRun('run')).resolves.toMatchObject({
+      runId: route.runId,
+      reactorId: route.reactorId,
+      ffWorkspaceId: null,
+    });
+    expect(readWorkspaceOrigin).not.toHaveBeenCalled();
+    expect(findSessionOrigin).not.toHaveBeenCalled();
   });
 });

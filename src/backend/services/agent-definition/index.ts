@@ -16,11 +16,9 @@ export const agentProposalService = new AgentProposalService();
 
 export { SlackConnectionService } from './service/slack/slack-connection.service';
 export const slackConnectionService = new SlackConnectionService(cryptoService);
-export const readSlackThread = (input: Parameters<SlackConnectionService['readThread']>[0]) =>
-  slackConnectionService.readThread(input);
 export {
   agentSlackThreadBinding,
-  type CurrentSlackThreadBinding,
+  type CurrentSlackThreadRoute,
 } from './service/slack/slack-thread-binding.service';
 export const slackDeliveryService = createSlackDeliveryService((value) =>
   cryptoService.decrypt(value)

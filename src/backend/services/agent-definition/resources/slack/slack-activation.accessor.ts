@@ -255,7 +255,7 @@ async function earliestReaction(
     : Prisma.empty;
   const rows = candidateIds.parse(
     await tx.$queryRaw`
-    SELECT id FROM AgentEvent
+    SELECT id, json_extract(payload, '$.reactionTs') AS reactionTs FROM AgentEvent
     WHERE connectionId = ${pending.connectionId} AND payload IS NOT NULL
       AND observedAt >= ${reaction.startedAt} AND observedAt <= ${pending.expiresAt}
       AND json_extract(payload, '$.action') = 'reaction_added'
@@ -265,7 +265,11 @@ async function earliestReaction(
       AND json_extract(payload, '$.emoji') = ${reaction.emoji}
       AND json_extract(payload, '$.messageTs') IN (${Prisma.join(targets)})
       ${allowed}
-    ORDER BY observedAt, id LIMIT 100
+    ORDER BY
+      substr('00000000000000000000' || substr(reactionTs, 1, instr(reactionTs, '.') - 1), -20),
+      substr(substr(reactionTs, instr(reactionTs, '.') + 1) || '00000000000000000000', 1, 20),
+      id
+    LIMIT 100
   `
   );
   const events = await tx.agentEvent.findMany({ where: { id: { in: rows.map(({ id }) => id) } } });

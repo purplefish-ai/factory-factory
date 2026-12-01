@@ -754,8 +754,21 @@ model AgentConnection {
 
   sourceState AgentSourceState?
   events      AgentEvent[]
+  slackVerificationTargets AgentSlackVerificationTarget[]
 
   @@unique([provider, externalId])
+}
+
+/// A Slack test message stays reserved after its event payload and delivery identity expire.
+model AgentSlackVerificationTarget {
+  connectionId String
+  connection   AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  workspaceId  String
+  appId        String
+  channelId    String
+  messageTs    String
+
+  @@id([connectionId, workspaceId, appId, channelId, messageTs])
 }
 
 model AgentTrigger {

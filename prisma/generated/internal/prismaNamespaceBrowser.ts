@@ -72,6 +72,7 @@ export const ModelName = {
   AgentDefinition: 'AgentDefinition',
   AgentProposal: 'AgentProposal',
   AgentConnection: 'AgentConnection',
+  AgentSlackVerificationTarget: 'AgentSlackVerificationTarget',
   AgentTrigger: 'AgentTrigger',
   AgentRun: 'AgentRun',
   AgentSlackThreadBinding: 'AgentSlackThreadBinding',
@@ -485,6 +486,17 @@ export const AgentConnectionScalarFieldEnum = {
 } as const
 
 export type AgentConnectionScalarFieldEnum = (typeof AgentConnectionScalarFieldEnum)[keyof typeof AgentConnectionScalarFieldEnum]
+
+
+export const AgentSlackVerificationTargetScalarFieldEnum = {
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  messageTs: 'messageTs'
+} as const
+
+export type AgentSlackVerificationTargetScalarFieldEnum = (typeof AgentSlackVerificationTargetScalarFieldEnum)[keyof typeof AgentSlackVerificationTargetScalarFieldEnum]
 
 
 export const AgentTriggerScalarFieldEnum = {

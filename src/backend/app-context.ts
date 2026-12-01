@@ -3,7 +3,10 @@ import { join } from 'node:path';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
-import { createSlackThreadActions } from '@/backend/orchestration/agents/slack-thread.orchestrator';
+import {
+  createSlackThreadActions,
+  createSlackThreadBindingReader,
+} from '@/backend/orchestration/agents/slack-thread.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
@@ -69,7 +72,6 @@ import { agentManagementService, type AgentManagementService } from './services/
 import {
   agentProposalService,
   agentSlackThreadBinding,
-  readSlackThread,
   slackConnectionService,
   slackDeliveryService,
 } from './services/agent-definition';
@@ -210,6 +212,8 @@ export type ApplicationServices = BridgeServices & {
   cryptoService: typeof cryptoService;
   slackConnectionService: typeof slackConnectionService;
   slackDeliveryService: typeof slackDeliveryService;
+  agentSlackThreadBinding: typeof agentSlackThreadBinding;
+  slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
@@ -423,12 +427,24 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     cryptoService,
     slackConnectionService,
     slackDeliveryService,
+    agentSlackThreadBinding,
+    slackThreadBindingReader: createSlackThreadBindingReader({
+      readRouteForSession: (sessionId) =>
+        services.agentSlackThreadBinding.routeForSession(sessionId),
+      readRouteForRun: (runId) => services.agentSlackThreadBinding.routeForRun(runId),
+      readWorkspaceOrigin: (input) =>
+        services.workspaceDataService.readEventOriginWithWorkspaceStatus(input),
+      findSessionWorkspaceId: (sessionId) =>
+        services.sessionDataService.findWorkspaceIdForSession(sessionId),
+      findSessionOrigin: (sessionId) =>
+        services.sessionDataService.findEventSessionOrigin(sessionId),
+    }),
     slackThread: createSlackThreadActions({
       readBinding: (sessionId) =>
         services.configService.getAgentRuntimeLimits().slackIntakeEnabled
-          ? agentSlackThreadBinding.readCurrent(sessionId)
+          ? services.slackThreadBindingReader.readCurrent(sessionId)
           : Promise.resolve(null),
-      readThread: readSlackThread,
+      readThread: (input) => services.slackConnectionService.readThread(input),
       reply: (input) => services.slackDeliveryService.replyToThread(input),
     }),
     agentProposalService,

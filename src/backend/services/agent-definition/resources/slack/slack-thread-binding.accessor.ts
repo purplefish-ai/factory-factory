@@ -12,7 +12,6 @@ import {
 } from '@/shared/schemas/agent-definition.schema';
 import type { AgentSlackThreadBinding, Prisma } from '@prisma-gen/client';
 
-type Tx = Prisma.TransactionClient;
 type ReactionConfig = Extract<AgentTriggerInput, { type: 'SLACK_REACTION' }>['config'];
 type Settings = ReturnType<typeof slackReactionSettingsSchema.parse>;
 
@@ -28,9 +27,10 @@ export function slackReactionPermissions(config: ReactionConfig, settings: Setti
 
 const include = {
   run: {
-    include: {
+    select: {
+      workspaceId: true,
+      reservedWorkspaceId: true,
       trigger: { include: runtimeTriggerInclude },
-      workspace: { select: { id: true, status: true, projectId: true } },
     },
   },
 } as const;
@@ -52,10 +52,12 @@ type RoutingBinding = Pick<
   | 'notifyOutcome'
   | 'notifyQuestion'
 > & { triggerLabel: string };
-export type CurrentSlackThreadBinding = RoutingBinding & { ffWorkspaceId: string };
-type CurrentSlackThreadBindingForRun = RoutingBinding & { ffWorkspaceId: string | null };
+export type CurrentSlackThreadRoute = RoutingBinding & {
+  /** Run reservation only. Orchestration verifies live workspace provenance. */
+  workspaceLink: { projectId: string; workspaceId: string } | null;
+};
 
-function currentRouting(binding: BindingRow): RoutingBinding | null {
+function currentRouting(binding: BindingRow): CurrentSlackThreadRoute | null {
   const { run } = binding;
   const trigger = run.trigger;
   if (!trigger || permanentRuntimeStateReason(trigger)) {
@@ -79,6 +81,8 @@ function currentRouting(binding: BindingRow): RoutingBinding | null {
     boundary.data.workspaceId !== binding.workspaceId ||
     boundary.data.appId !== binding.appId ||
     !boundary.data.channels.some(({ channelId }) => channelId === binding.channelId) ||
+    // Removing the app token also clears the verified app ID. Keep delivery
+    // tied to the active installation rather than the residual bot token.
     trigger.connection?.provider !== 'SLACK' ||
     trigger.connection.appId !== binding.appId ||
     trigger.connection.externalId !== binding.workspaceId ||
@@ -103,67 +107,27 @@ function currentRouting(binding: BindingRow): RoutingBinding | null {
     notifyOutcome: binding.notifyOutcome && current.notifyOutcome,
     notifyQuestion: binding.notifyQuestion && current.notifyQuestion,
     triggerLabel: trigger.description,
+    workspaceLink:
+      run.workspaceId && run.workspaceId === run.reservedWorkspaceId
+        ? { projectId: trigger.agentDefinition.projectId, workspaceId: run.workspaceId }
+        : null,
   };
 }
 
-async function linkedWorkspace(tx: Tx, binding: BindingRow, sessionId?: string) {
-  const { run } = binding;
-  const workspace = run.workspace;
-  const projectId = run.trigger?.agentDefinition.projectId;
-  if (
-    workspace?.status !== 'READY' ||
-    workspace.projectId !== projectId ||
-    run.reservedWorkspaceId !== workspace.id
-  ) {
-    return null;
-  }
-  const origin = await tx.workspaceLaunchOrigin.findUnique({ where: { runId: run.id } });
-  if (origin?.workspaceId !== workspace.id || origin.projectId !== projectId) {
-    return null;
-  }
-  if (sessionId) {
-    const session = await tx.agentSession.findUnique({
-      where: { id: sessionId },
-      select: { workspaceId: true },
-    });
-    const sessionOrigin = await tx.agentSessionLaunchOrigin.findUnique({
-      where: { runId: run.id },
-      select: { sessionId: true, workspaceId: true },
-    });
-    if (
-      session?.workspaceId !== workspace.id ||
-      sessionOrigin?.sessionId !== sessionId ||
-      sessionOrigin.workspaceId !== workspace.id
-    ) {
-      return null;
-    }
-  }
-  return workspace.id;
-}
-
 export const slackThreadBindingAccessor = {
-  readCurrent(sessionId: string): Promise<CurrentSlackThreadBinding | null> {
+  routeForSession(sessionId: string): Promise<CurrentSlackThreadRoute | null> {
     return prisma.$transaction(async (tx) => {
       const binding = await tx.agentSlackThreadBinding.findFirst({
         where: { run: { reservedSessionId: sessionId } },
         include,
       });
-      if (!binding) {
-        return null;
-      }
-      const routing = currentRouting(binding);
-      const ffWorkspaceId = routing && (await linkedWorkspace(tx, binding, sessionId));
-      return routing && ffWorkspaceId ? { ...routing, ffWorkspaceId } : null;
+      return binding ? currentRouting(binding) : null;
     });
   },
-  readCurrentForRun(runId: string): Promise<CurrentSlackThreadBindingForRun | null> {
+  routeForRun(runId: string): Promise<CurrentSlackThreadRoute | null> {
     return prisma.$transaction(async (tx) => {
       const binding = await tx.agentSlackThreadBinding.findUnique({ where: { runId }, include });
-      if (!binding) {
-        return null;
-      }
-      const routing = currentRouting(binding);
-      return routing ? { ...routing, ffWorkspaceId: await linkedWorkspace(tx, binding) } : null;
+      return binding ? currentRouting(binding) : null;
     });
   },
 };

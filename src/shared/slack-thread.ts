@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { slackDeliveryStatusSchema } from './slack-delivery';
+import { slackDeliveryReceiptSchema, slackDeliveryStatusSchema } from './slack-delivery';
 
 export const slackThreadMcpGrantEnv = 'FF_SLACK_THREAD_MCP_GRANT';
 export const slackThreadMcpReplyEnv = 'FF_SLACK_THREAD_MCP_REPLY';
@@ -44,7 +44,7 @@ export const slackThreadReplyInputSchema = z.strictObject({
 
 export const slackThreadReplyResultSchema = z.strictObject({
   status: slackDeliveryStatusSchema,
-  permalink: z.url().nullable(),
+  permalink: slackDeliveryReceiptSchema.shape.permalink,
   slackMessageTs: timestamp.nullable(),
   reasonCode: z.string().nullable(),
 });

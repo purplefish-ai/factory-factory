@@ -36,7 +36,7 @@ export function SlackVerification({
           </p>
           {reactorRestricted && (
             <p className="text-xs text-muted-foreground">
-              An allowed Slack user must post the message and add the reaction.
+              An allowed Slack user must add the reaction.
             </p>
           )}
         </div>

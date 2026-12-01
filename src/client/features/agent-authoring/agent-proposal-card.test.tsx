@@ -112,6 +112,12 @@ it('creates a paused Slack reaction proposal with channel settings shared across
 
   expect(document.body.textContent).toContain('#customer-feedback');
   expect(document.querySelector('[aria-label="Filter 1"]')).toBeNull();
+  edit('Slack connection ID', 'slack-2');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Slack channel ID"]')?.value).toBe(
+    ''
+  );
+  await submit();
+  expect(create).not.toHaveBeenCalled();
   edit('Slack channel ID', 'C-triage');
   edit('Instructions', '');
   edit('Prompt template 1', 'Find the failing boundary and report evidence.');
@@ -133,6 +139,7 @@ it('creates a paused Slack reaction proposal with channel settings shared across
         triggers: [
           expect.objectContaining({
             id: 'rule-triage',
+            connectionId: 'slack-2',
             isEnabled: false,
             config: expect.objectContaining({
               channelIds: ['C-triage'],
@@ -143,6 +150,7 @@ it('creates a paused Slack reaction proposal with channel settings shared across
           }),
           expect.objectContaining({
             id: 'rule-repro',
+            connectionId: 'slack-2',
             isEnabled: false,
             config: expect.objectContaining({
               channelIds: ['C-triage'],

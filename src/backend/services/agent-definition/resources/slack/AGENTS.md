@@ -33,6 +33,10 @@ This directory owns what Slack stores. It does not own:
   to `PAUSED` with `SOURCE_ERROR`, and one unverified at its expiry with
   `ACTIVATION_EXPIRED`.
   `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
+- The message identity of a Slack verification target outlives event retention.
+  Reactions to a verified target are excluded even if its Slack text was later
+  edited.
+  `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
 
 ## Hazards
 
@@ -43,7 +47,10 @@ connection is open, and nothing recovers them.
 
 - `slack-connection.accessor.ts` (tokens), `slack-source-health.ts` (health and
   gaps), `slack-activation.accessor.ts` and `slack-verification.ts` (test
-  messages), `slack-connection-recovery.ts` (export and restore of connections).
+  messages), `slack-verification-target.accessor.ts` (retained message
+  identity), `slack-reaction-reservation.accessor.ts` (reaction admission and
+  coalescing), `slack-connection-recovery.ts` (export and restore of
+  connections).
 
 ## Decisions
 

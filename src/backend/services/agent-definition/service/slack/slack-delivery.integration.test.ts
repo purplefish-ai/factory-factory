@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { slackThreadDeliveryAccessor } from '@/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -6,7 +7,7 @@ import {
 } from '@/backend/testing/integration-db';
 
 let db: IntegrationDatabase;
-let accessor: typeof import('@/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor').slackThreadDeliveryAccessor;
+let accessor: typeof slackThreadDeliveryAccessor;
 let createSlackDeliveryService: typeof import('./slack-delivery.service').createSlackDeliveryService;
 let bindingId: string;
 let runId: string;
@@ -244,4 +245,20 @@ it('cannot dispatch a reply after its send claim has been reconciled', async () 
     })
   ).resolves.toMatchObject({ status: 'UNCERTAIN' });
   expect(request).not.toHaveBeenCalled();
+});
+
+it('suppresses outcome DMs for canceled runs', async () => {
+  const request = vi.fn<typeof fetch>();
+  const service = createSlackDeliveryService(() => 'token', request);
+  await db.prisma.agentRun.update({
+    where: { id: runId },
+    data: { status: 'CANCELLED', completedAt: new Date() },
+  });
+  await service.reconcileNotifications({
+    readCurrent: async () => currentAddress(),
+    origin: undefined,
+    signal: new AbortController().signal,
+  });
+  expect(request).not.toHaveBeenCalled();
+  expect(await db.prisma.agentSlackDelivery.count({ where: { bindingId } })).toBe(0);
 });

@@ -22,6 +22,11 @@ it('declares question response recovery in the current manifest', () => {
         status: 'EXCLUDED',
         limitation: 'Slack send reservations and delivery receipts absent.',
       },
+      {
+        model: 'AgentSlackVerificationTarget',
+        status: 'EXCLUDED',
+        limitation: 'Slack activation verification target identities absent.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'SessionQuestionResponse',
@@ -60,8 +65,19 @@ it('fails closed when the live registry gains or loses a model', () => {
 
 it('accepts the earlier question-response profile and rejects partial reaction model coverage', () => {
   const manifest = createBaseRecoveryManifest();
-  const legacy = { ...manifest, coverage: manifest.coverage.slice(2) };
-  const mixed = { ...manifest, coverage: manifest.coverage.slice(1) };
+  const reactionModels = new Set([
+    'AgentSlackThreadBinding',
+    'AgentSlackDelivery',
+    'AgentSlackVerificationTarget',
+  ]);
+  const legacy = {
+    ...manifest,
+    coverage: manifest.coverage.filter(({ model }) => !reactionModels.has(model)),
+  };
+  const mixed = {
+    ...manifest,
+    coverage: manifest.coverage.filter(({ model }) => model !== 'AgentSlackVerificationTarget'),
+  };
   expect(recoveryMetadataSchema.safeParse(legacy).success).toBe(true);
   expect(recoveryMetadataSchema.safeParse(mixed).success).toBe(false);
 });

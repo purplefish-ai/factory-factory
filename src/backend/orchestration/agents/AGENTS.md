@@ -38,9 +38,8 @@ There is no barrel. `src/backend/app-context.ts` composes `createAgentRuntime`
 
 ## Jobs
 
-`createAgentRuntime` registers three jobs and composes a fourth through
-`createSlackIntake`. Each runs at start, then waits its interval after a run
-ends:
+`createAgentRuntime` runs five jobs, including Slack intake and notifications.
+Each runs at start, then waits its interval after a run ends:
 
 - `agent-source-poll`, 60 seconds: GitHub capture for each target, up to
   `githubPagesPerCycle` (ten, in `src/backend/services/config.service.ts`) pages

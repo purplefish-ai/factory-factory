@@ -146,6 +146,7 @@ function discoverNotifications(now: Date) {
     const outcomes = await tx.agentSlackThreadBinding.findMany({
       where: {
         notifyOutcome: true,
+        // Canceled reservations and operator stops do not need an outcome DM.
         run: {
           status: { in: ['COMPLETED', 'PR_CREATED', 'FAILED'] },
           completedAt: { gte: cutoff },

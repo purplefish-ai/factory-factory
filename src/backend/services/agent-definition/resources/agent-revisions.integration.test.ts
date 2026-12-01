@@ -344,6 +344,15 @@ it('accepts a proposal with reaction settings, then pauses active rules when tho
       externalId: 'T-reactions',
       name: 'Company',
       credentialsEncrypted: 'bot',
+      appCredentialsEncrypted: 'app',
+      appId: 'A1',
+      sourceState: {
+        create: {
+          isReady: true,
+          cursor: { version: 1, provider: 'SLACK', gaps: [] },
+          health: { state: 'READY', reasonCode: null, updatedAt: new Date().toISOString() },
+        },
+      },
     },
   });
   const workspace = await db.prisma.workspace.create({ data: { projectId, name: 'Author' } });
@@ -387,9 +396,26 @@ it('accepts a proposal with reaction settings, then pauses active rules when tho
       notifyQuestion: true,
     },
   });
+  expect(created.configuredTriggers).toMatchObject([
+    { activationState: 'PAUSED', isEnabled: false },
+  ]);
+  await db.prisma.agentDefinition.update({
+    where: { id: agentId },
+    data: { isEnabled: true, validatedIntent: validatedIntent() },
+  });
   await db.prisma.agentTrigger.updateMany({
     where: { agentDefinitionId: agentId },
-    data: { isEnabled: true, activationState: 'ACTIVE' },
+    data: {
+      isEnabled: true,
+      activationState: 'ACTIVE',
+      activationGeneration: 1,
+      activationBoundary: {
+        provider: 'SLACK',
+        workspaceId: 'T-reactions',
+        appId: 'A1',
+        channels: [{ channelId: 'C1', eventTs: '1700000000.000100' }],
+      },
+    },
   });
   await service.update({
     workspaceId: workspace.id,
@@ -406,6 +432,6 @@ it('accepts a proposal with reaction settings, then pauses active rules when tho
     specification: {
       slackReactionSettings: { defaultReplyPolicy: 'READ_ONLY', notifyQuestion: false },
     },
-    configuredTriggers: [{ activationState: 'PAUSED', isEnabled: false }],
+    configuredTriggers: [{ activationState: 'PAUSED', isEnabled: false, activationGeneration: 2 }],
   });
 });

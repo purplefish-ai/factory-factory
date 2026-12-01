@@ -106,7 +106,7 @@ async function pruneCandidate(
   if (kind === 'evaluation') {
     await tx.agentEvaluation.delete({ where: { id: candidate.id } });
   } else {
-    await agentEventAccessor.pruneEventInTransaction(tx, event.id, kind);
+    await agentEventAccessor.pruneEventInTransaction(tx, event, kind);
   }
   assertCurrent();
   return null;

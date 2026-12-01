@@ -76,7 +76,7 @@ export function SlackReactionGroupFields({
             aria-label="Slack connection ID"
             value={connectionId}
             list={`${id}-slack-connections`}
-            onChange={(event) => onSourceChange(event.target.value, channelId)}
+            onChange={(event) => onSourceChange(event.target.value, '')}
           />
           <datalist id={`${id}-slack-connections`}>
             {connections.map((connection) => (

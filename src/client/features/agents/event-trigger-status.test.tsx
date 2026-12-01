@@ -283,7 +283,7 @@ describe('a Slack trigger waiting for its test message', () => {
     const section = container.querySelector('section[aria-label="Slack test message"]');
     expect(section?.textContent).toContain('new message');
     expect(section?.textContent).toContain(':mag:');
-    expect(section?.textContent).toContain('allowed Slack user');
+    expect(section?.textContent).toContain('An allowed Slack user must add the reaction.');
     expect(section?.textContent).toContain('starts no run');
     expect(container.textContent).toContain('Connected; waiting for test reaction');
   });

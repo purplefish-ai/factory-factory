@@ -86,6 +86,7 @@ beforeEach(async () => {
   second = Math.floor(clock.getTime() / 1000) - 600;
   intakeEnabled = true;
   contextReads = [];
+  executionReads = 0;
   const limits = configService.getAgentRuntimeLimits();
   vi.spyOn(configService, 'getAgentRuntimeLimits').mockImplementation(() => ({
     ...limits,
@@ -101,9 +102,13 @@ function activation() {
 }
 /** Event IDs whose Slack context evaluation asked for; a test message must never be one. */
 let contextReads: string[];
+let executionReads: number;
 function evaluator() {
   return new runtime.AgentEventEvaluationService({
-    resolveExecution: async () => ({ version: 1, provider: 'CLAUDE', model: 'sonnet' }),
+    resolveExecution: () => {
+      executionReads++;
+      return Promise.resolve({ version: 1, provider: 'CLAUDE', model: 'sonnet' });
+    },
     resolveSlackContext: (event) => {
       contextReads.push(event.id);
       return Promise.resolve({ status: 'RESOLVED', context: [] });
@@ -115,7 +120,10 @@ function evaluator() {
         sourceUrl: event.payload.sourceUrl,
         context: [{ id: event.id, text: 'Reacted-to Slack message' }],
         slackReaction: {
-          threadRootTs: `${second - 60}.000100`,
+          threadRootTs:
+            event.payload.messageTs === `${second + 1}.000100`
+              ? event.payload.messageTs
+              : `${second - 60}.000100`,
           lastContextTs: event.payload.messageTs,
         },
       });
@@ -723,9 +731,14 @@ it.each([true, false])(
     await startReactionRule();
     expect((await projected()).pendingVerification?.reactionEmoji).toBe('mag');
     const challenge = await message();
-    advance(2);
+    advance(4);
     const target = `${second + 1}.000100`;
     if (reactionFirst) {
+      // Fill one candidate window with later Slack timestamps, delivered first.
+      for (let index = 0; index < 100; index++) {
+        await react(3, target);
+      }
+      advance(5);
       await react(2, target);
     } else {
       await post('C1', 1, challenge);
@@ -770,7 +783,7 @@ it('reserves one run per thread and rule and retains its original reactor and pe
   await startReactionRule();
   advance(2);
   const challengeTarget = `${second + 1}.000100`;
-  await post('C1', 1, await message());
+  const proof = await post('C1', 1, await message());
   await react(2, challengeTarget);
   await complete();
   await db.prisma.agentTrigger.update({
@@ -791,6 +804,13 @@ it('reserves one run per thread and rule and retains its original reactor and pe
   expect((await react(3, `${second - 50}.000100`, {}, 'Ev-first')).duplicate).toBe(true);
   await evaluate();
   const secondEvent = await react(4, `${second - 40}.000100`, { actorId: 'U-second' });
+  // A later reaction can still reference the challenge after its ledger identity expires.
+  await db.prisma.agentEvent.update({
+    where: { id: proof.eventId },
+    data: { payloadExpiresAt: new Date(0), identityExpiresAt: new Date(0) },
+  });
+  await new runtime.AgentLedgerRetentionService().pruneExpired(signal());
+  expect(await db.prisma.agentEvent.findUnique({ where: { id: proof.eventId } })).toBeNull();
   const verification = await react(5, challengeTarget);
   await evaluate();
 
@@ -820,18 +840,21 @@ it('reserves one run per thread and rule and retains its original reactor and pe
     { reasonCode: 'VERIFICATION_MESSAGE' },
   ]);
   expect(contextReads).toEqual([first.eventId, secondEvent.eventId]);
+  expect(executionReads).toBe(2);
 
-  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(run.id)).toMatchObject({
+  expect(await runtime.agentSlackThreadBinding.routeForRun(run.id)).toMatchObject({
     canReply: true,
-    ffWorkspaceId: null,
+    workspaceLink: null,
   });
   await db.prisma.agentDefinition.update({
     where: { id: definitionId },
     data: { slackReactionSettings: { version: 1, defaultReplyPolicy: 'READ_ONLY' } },
   });
-  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(run.id)).toMatchObject({
+  expect(await runtime.agentSlackThreadBinding.routeForRun(run.id)).toMatchObject({
     canReply: false,
   });
+  await runtime.slackConnectionService.clearAppToken(connectionId);
+  expect(await runtime.agentSlackThreadBinding.routeForRun(run.id)).toBeNull();
 });
 
 it('permits a fresh reaction after a never-claimed cancellation and retains original delivery identity', async () => {
@@ -965,7 +988,7 @@ it('treats distinct emoji and independently enabled definitions as independent r
       },
     },
   });
-  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(readOnly.id)).toMatchObject({
+  expect(await runtime.agentSlackThreadBinding.routeForRun(readOnly.id)).toMatchObject({
     canReply: false,
   });
   expect(await db.prisma.agentRun.count()).toBe(3);

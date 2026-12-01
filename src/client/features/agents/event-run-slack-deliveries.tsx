@@ -28,11 +28,17 @@ function labelFor(delivery: Delivery): string {
 }
 
 export function slackPermalink(value?: string | null) {
-  const url = value ? URL.parse(value) : null;
-  return url?.protocol === 'https:' &&
-    (url.hostname === 'slack.com' || url.hostname.endsWith('.slack.com'))
-    ? value
-    : null;
+  if (!value) {
+    return null;
+  }
+  try {
+    const { protocol, hostname } = new URL(value);
+    return protocol === 'https:' && (hostname === 'slack.com' || hostname.endsWith('.slack.com'))
+      ? value
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export function EventRunSlackDeliveries({

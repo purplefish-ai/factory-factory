@@ -2,12 +2,14 @@ import { ApplicationError } from '@/backend/lib/application-error';
 import {
   agentEventInputSchema,
   agentEventOrderInputSchema,
+  agentEventPayloadSchema,
   agentSourceOrderSchema,
   type AgentEventInput,
   type AgentEventOrderInput,
 } from '@/shared/agent-runtime';
-import { Prisma } from '@prisma-gen/client';
+import { Prisma, type AgentEvent } from '@prisma-gen/client';
 import { ledgerTransaction } from './agent-ledger-transaction';
+import { recordSlackVerificationTarget } from './slack/slack-verification-target.accessor';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -60,6 +62,7 @@ async function ingestEventInTransaction(tx: Prisma.TransactionClient, event: Age
       identityExpiresAt: new Date(occurredAt.getTime() + 90 * DAY_MS),
     },
   });
+  await recordSlackVerificationTarget(tx, input.connectionId, payload);
   return { eventId: created.id, duplicate: false };
 }
 
@@ -130,13 +133,18 @@ async function finalizeEventOrderInTransaction(
 /** The retention owner has already checked expiry/dependencies under this ledger lock. */
 async function pruneEventInTransaction(
   tx: Prisma.TransactionClient,
-  eventId: string,
+  event: Pick<AgentEvent, 'id' | 'connectionId' | 'payload'>,
   kind: 'payload' | 'identity'
 ) {
+  const payload = agentEventPayloadSchema.safeParse(event.payload);
+  if (payload.success) {
+    // Events captured before the marker existed can still prove a verification target.
+    await recordSlackVerificationTarget(tx, event.connectionId, payload.data);
+  }
   if (kind === 'payload') {
-    await tx.agentEvent.update({ where: { id: eventId }, data: { payload: Prisma.DbNull } });
+    await tx.agentEvent.update({ where: { id: event.id }, data: { payload: Prisma.DbNull } });
   } else {
-    await tx.agentEvent.delete({ where: { id: eventId } });
+    await tx.agentEvent.delete({ where: { id: event.id } });
   }
 }
 

@@ -225,6 +225,7 @@ export type AgentConnectionWhereInput = {
   triggers?: Prisma.AgentTriggerListRelationFilter
   sourceState?: Prisma.XOR<Prisma.AgentSourceStateNullableScalarRelationFilter, Prisma.AgentSourceStateWhereInput> | null
   events?: Prisma.AgentEventListRelationFilter
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetListRelationFilter
 }
 
 export type AgentConnectionOrderByWithRelationInput = {
@@ -241,6 +242,7 @@ export type AgentConnectionOrderByWithRelationInput = {
   triggers?: Prisma.AgentTriggerOrderByRelationAggregateInput
   sourceState?: Prisma.AgentSourceStateOrderByWithRelationInput
   events?: Prisma.AgentEventOrderByRelationAggregateInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetOrderByRelationAggregateInput
 }
 
 export type AgentConnectionWhereUniqueInput = Prisma.AtLeast<{
@@ -261,6 +263,7 @@ export type AgentConnectionWhereUniqueInput = Prisma.AtLeast<{
   triggers?: Prisma.AgentTriggerListRelationFilter
   sourceState?: Prisma.XOR<Prisma.AgentSourceStateNullableScalarRelationFilter, Prisma.AgentSourceStateWhereInput> | null
   events?: Prisma.AgentEventListRelationFilter
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetListRelationFilter
 }, "id" | "provider_externalId">
 
 export type AgentConnectionOrderByWithAggregationInput = {
@@ -309,6 +312,7 @@ export type AgentConnectionCreateInput = {
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateInput = {
@@ -325,6 +329,7 @@ export type AgentConnectionUncheckedCreateInput = {
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUpdateInput = {
@@ -341,6 +346,7 @@ export type AgentConnectionUpdateInput = {
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateInput = {
@@ -357,6 +363,7 @@ export type AgentConnectionUncheckedUpdateInput = {
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateManyInput = {
@@ -442,18 +449,32 @@ export type AgentConnectionMinOrderByAggregateInput = {
   updatedAt?: Prisma.SortOrder
 }
 
-export type AgentConnectionNullableScalarRelationFilter = {
-  is?: Prisma.AgentConnectionWhereInput | null
-  isNot?: Prisma.AgentConnectionWhereInput | null
-}
-
 export type AgentConnectionScalarRelationFilter = {
   is?: Prisma.AgentConnectionWhereInput
   isNot?: Prisma.AgentConnectionWhereInput
 }
 
+export type AgentConnectionNullableScalarRelationFilter = {
+  is?: Prisma.AgentConnectionWhereInput | null
+  isNot?: Prisma.AgentConnectionWhereInput | null
+}
+
 export type EnumAgentConnectionProviderFieldUpdateOperationsInput = {
   set?: $Enums.AgentConnectionProvider
+}
+
+export type AgentConnectionCreateNestedOneWithoutSlackVerificationTargetsInput = {
+  create?: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput>
+  connectOrCreate?: Prisma.AgentConnectionCreateOrConnectWithoutSlackVerificationTargetsInput
+  connect?: Prisma.AgentConnectionWhereUniqueInput
+}
+
+export type AgentConnectionUpdateOneRequiredWithoutSlackVerificationTargetsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput>
+  connectOrCreate?: Prisma.AgentConnectionCreateOrConnectWithoutSlackVerificationTargetsInput
+  upsert?: Prisma.AgentConnectionUpsertWithoutSlackVerificationTargetsInput
+  connect?: Prisma.AgentConnectionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentConnectionUpdateToOneWithWhereWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUpdateWithoutSlackVerificationTargetsInput>, Prisma.AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput>
 }
 
 export type AgentConnectionCreateNestedOneWithoutTriggersInput = {
@@ -500,6 +521,86 @@ export type AgentConnectionUpdateOneRequiredWithoutEventsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentConnectionUpdateToOneWithWhereWithoutEventsInput, Prisma.AgentConnectionUpdateWithoutEventsInput>, Prisma.AgentConnectionUncheckedUpdateWithoutEventsInput>
 }
 
+export type AgentConnectionCreateWithoutSlackVerificationTargetsInput = {
+  id?: string
+  provider: $Enums.AgentConnectionProvider
+  externalId: string
+  name: string
+  isEnabled?: boolean
+  credentialsEncrypted?: string | null
+  appCredentialsEncrypted?: string | null
+  appId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
+  sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
+  events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+}
+
+export type AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput = {
+  id?: string
+  provider: $Enums.AgentConnectionProvider
+  externalId: string
+  name: string
+  isEnabled?: boolean
+  credentialsEncrypted?: string | null
+  appCredentialsEncrypted?: string | null
+  appId?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
+  sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
+  events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+}
+
+export type AgentConnectionCreateOrConnectWithoutSlackVerificationTargetsInput = {
+  where: Prisma.AgentConnectionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput>
+}
+
+export type AgentConnectionUpsertWithoutSlackVerificationTargetsInput = {
+  update: Prisma.XOR<Prisma.AgentConnectionUpdateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput>
+  create: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput>
+  where?: Prisma.AgentConnectionWhereInput
+}
+
+export type AgentConnectionUpdateToOneWithWhereWithoutSlackVerificationTargetsInput = {
+  where?: Prisma.AgentConnectionWhereInput
+  data: Prisma.XOR<Prisma.AgentConnectionUpdateWithoutSlackVerificationTargetsInput, Prisma.AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput>
+}
+
+export type AgentConnectionUpdateWithoutSlackVerificationTargetsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.EnumAgentConnectionProviderFieldUpdateOperationsInput | $Enums.AgentConnectionProvider
+  externalId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
+  sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
+  events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+}
+
+export type AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.EnumAgentConnectionProviderFieldUpdateOperationsInput | $Enums.AgentConnectionProvider
+  externalId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
+  sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
+  events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+}
+
 export type AgentConnectionCreateWithoutTriggersInput = {
   id?: string
   provider: $Enums.AgentConnectionProvider
@@ -513,6 +614,7 @@ export type AgentConnectionCreateWithoutTriggersInput = {
   updatedAt?: Date | string
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutTriggersInput = {
@@ -528,6 +630,7 @@ export type AgentConnectionUncheckedCreateWithoutTriggersInput = {
   updatedAt?: Date | string
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutTriggersInput = {
@@ -559,6 +662,7 @@ export type AgentConnectionUpdateWithoutTriggersInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutTriggersInput = {
@@ -574,6 +678,7 @@ export type AgentConnectionUncheckedUpdateWithoutTriggersInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateWithoutSourceStateInput = {
@@ -589,6 +694,7 @@ export type AgentConnectionCreateWithoutSourceStateInput = {
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutSourceStateInput = {
@@ -604,6 +710,7 @@ export type AgentConnectionUncheckedCreateWithoutSourceStateInput = {
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutSourceStateInput = {
@@ -635,6 +742,7 @@ export type AgentConnectionUpdateWithoutSourceStateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutSourceStateInput = {
@@ -650,6 +758,7 @@ export type AgentConnectionUncheckedUpdateWithoutSourceStateInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateWithoutEventsInput = {
@@ -665,6 +774,7 @@ export type AgentConnectionCreateWithoutEventsInput = {
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutEventsInput = {
@@ -680,6 +790,7 @@ export type AgentConnectionUncheckedCreateWithoutEventsInput = {
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutEventsInput = {
@@ -711,6 +822,7 @@ export type AgentConnectionUpdateWithoutEventsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutEventsInput = {
@@ -726,6 +838,7 @@ export type AgentConnectionUncheckedUpdateWithoutEventsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 
@@ -736,11 +849,13 @@ export type AgentConnectionUncheckedUpdateWithoutEventsInput = {
 export type AgentConnectionCountOutputType = {
   triggers: number
   events: number
+  slackVerificationTargets: number
 }
 
 export type AgentConnectionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   triggers?: boolean | AgentConnectionCountOutputTypeCountTriggersArgs
   events?: boolean | AgentConnectionCountOutputTypeCountEventsArgs
+  slackVerificationTargets?: boolean | AgentConnectionCountOutputTypeCountSlackVerificationTargetsArgs
 }
 
 /**
@@ -767,6 +882,13 @@ export type AgentConnectionCountOutputTypeCountEventsArgs<ExtArgs extends runtim
   where?: Prisma.AgentEventWhereInput
 }
 
+/**
+ * AgentConnectionCountOutputType without action
+ */
+export type AgentConnectionCountOutputTypeCountSlackVerificationTargetsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentSlackVerificationTargetWhereInput
+}
+
 
 export type AgentConnectionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -782,6 +904,7 @@ export type AgentConnectionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   triggers?: boolean | Prisma.AgentConnection$triggersArgs<ExtArgs>
   sourceState?: boolean | Prisma.AgentConnection$sourceStateArgs<ExtArgs>
   events?: boolean | Prisma.AgentConnection$eventsArgs<ExtArgs>
+  slackVerificationTargets?: boolean | Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentConnectionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentConnection"]>
 
@@ -829,6 +952,7 @@ export type AgentConnectionInclude<ExtArgs extends runtime.Types.Extensions.Inte
   triggers?: boolean | Prisma.AgentConnection$triggersArgs<ExtArgs>
   sourceState?: boolean | Prisma.AgentConnection$sourceStateArgs<ExtArgs>
   events?: boolean | Prisma.AgentConnection$eventsArgs<ExtArgs>
+  slackVerificationTargets?: boolean | Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentConnectionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentConnectionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -840,6 +964,7 @@ export type $AgentConnectionPayload<ExtArgs extends runtime.Types.Extensions.Int
     triggers: Prisma.$AgentTriggerPayload<ExtArgs>[]
     sourceState: Prisma.$AgentSourceStatePayload<ExtArgs> | null
     events: Prisma.$AgentEventPayload<ExtArgs>[]
+    slackVerificationTargets: Prisma.$AgentSlackVerificationTargetPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1249,6 +1374,7 @@ export interface Prisma__AgentConnectionClient<T, Null = never, ExtArgs extends 
   triggers<T extends Prisma.AgentConnection$triggersArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$triggersArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentTriggerPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   sourceState<T extends Prisma.AgentConnection$sourceStateArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$sourceStateArgs<ExtArgs>>): Prisma.Prisma__AgentSourceStateClient<runtime.Types.Result.GetResult<Prisma.$AgentSourceStatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   events<T extends Prisma.AgentConnection$eventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  slackVerificationTargets<T extends Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentSlackVerificationTargetPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1743,6 +1869,30 @@ export type AgentConnection$eventsArgs<ExtArgs extends runtime.Types.Extensions.
   take?: number
   skip?: number
   distinct?: Prisma.AgentEventScalarFieldEnum | Prisma.AgentEventScalarFieldEnum[]
+}
+
+/**
+ * AgentConnection.slackVerificationTargets
+ */
+export type AgentConnection$slackVerificationTargetsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentSlackVerificationTarget
+   */
+  select?: Prisma.AgentSlackVerificationTargetSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentSlackVerificationTarget
+   */
+  omit?: Prisma.AgentSlackVerificationTargetOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentSlackVerificationTargetInclude<ExtArgs> | null
+  where?: Prisma.AgentSlackVerificationTargetWhereInput
+  orderBy?: Prisma.AgentSlackVerificationTargetOrderByWithRelationInput | Prisma.AgentSlackVerificationTargetOrderByWithRelationInput[]
+  cursor?: Prisma.AgentSlackVerificationTargetWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentSlackVerificationTargetScalarFieldEnum | Prisma.AgentSlackVerificationTargetScalarFieldEnum[]
 }
 
 /**

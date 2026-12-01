@@ -118,7 +118,7 @@ it('honors the thread toggle and blocks verification targets', async () => {
 it('rejects a different returned target or one no longer accessible', async () => {
   const wrong = await resolveSlackReactionContext(
     { event, config },
-    { request: responses({ ...lookup(), channel: 'other' }), credentials },
+    { request: responses({ ...lookup(), message: message(root, 'Wrong message') }), credentials },
     signal
   );
   const deleted = await resolveSlackReactionContext(
@@ -128,6 +128,21 @@ it('rejects a different returned target or one no longer accessible', async () =
   );
   expect(wrong).toMatchObject({ status: 'FAILED', reasonCode: 'SLACK_CONTEXT_FAILED' });
   expect(deleted).toMatchObject({ status: 'FAILED', retryable: false });
+});
+
+it('accepts an explicit historical cursor within the same linked thread', async () => {
+  const request = responses(page([message(root, 'Root'), message(target, 'Past reply', root)]));
+  const result = await readSlackThreadMessages(
+    { binding, after: root, limit: 25 },
+    request,
+    'token',
+    signal
+  );
+  expect(result).toMatchObject({
+    status: 'OK',
+    messages: [{ ts: target, text: 'Past reply' }],
+  });
+  expect(String(request.mock.calls[0]?.[0])).toContain(`ts=${root}&oldest=${root}`);
 });
 
 it('keeps the focus when Slack thread pagination reaches the startup cap', async () => {

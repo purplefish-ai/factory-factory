@@ -169,12 +169,12 @@ timestamp and verify the target belongs to that thread.
 produces the bounded startup context, always retains the reacted message, and
 records how far the included thread context was read.
 
-- [ ] At the start of execution, run the compatibility probe with the dedicated
-      app's bot token. Check `reactions.get` on both a root and a reply,
-      `conversations.replies` against the resolved root, and `chat.postMessage`
-      using that root as `thread_ts`. Test both public and private channels
-      before claiming support for them. A channel type whose probe fails stays
-      outside the release until its read and post path is proven.
+- [ ] Before rollout, have an operator check compatibility in a dedicated Slack
+      app and test channel. Check `reactions.get` on a root and a reply and
+      `conversations.replies` for the root. With posting explicitly enabled for
+      the pilot rule, check `chat.postMessage` using the test root as
+      `thread_ts`. No posting occurs in source threads as a verification probe.
+      Check public and private channel support individually.
       [Reaction lookup](https://docs.slack.dev/reference/methods/reactions.get/)
       ·
       [Thread lookup](https://docs.slack.dev/reference/methods/conversations.replies/)
@@ -223,8 +223,9 @@ ID, and the posting/notification permissions at admission. Resolve the session
 from the run's reserved session ID and the persisted workspace origin. Retain
 metadata after prompt expiry without keeping Slack message text. Index
 `(threadKey, attempt)` uniquely, where the collision-free thread key includes
-trigger ID, connection ID, channel ID, and root timestamp. Set the run's
-definition-scoped idempotency key to that group plus the attempt number.
+trigger, connection, Slack workspace, app, channel, emoji, and root timestamp.
+Set the run's definition-scoped idempotency key to that group plus the attempt
+number.
 
 - [ ] Extend `agent-ledger.integration.test.ts` and
       `src/backend/testing/agent-runtime-flow.integration.test.ts`. Assert two

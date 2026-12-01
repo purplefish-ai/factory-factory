@@ -418,6 +418,7 @@ export const ModelName = {
   AgentDefinition: 'AgentDefinition',
   AgentProposal: 'AgentProposal',
   AgentConnection: 'AgentConnection',
+  AgentSlackVerificationTarget: 'AgentSlackVerificationTarget',
   AgentTrigger: 'AgentTrigger',
   AgentRun: 'AgentRun',
   AgentSlackThreadBinding: 'AgentSlackThreadBinding',
@@ -452,7 +453,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2007,6 +2008,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.AgentConnectionCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.AgentConnectionCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentSlackVerificationTarget: {
+      payload: Prisma.$AgentSlackVerificationTargetPayload<ExtArgs>
+      fields: Prisma.AgentSlackVerificationTargetFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentSlackVerificationTargetFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentSlackVerificationTargetFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentSlackVerificationTargetFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentSlackVerificationTargetFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        findMany: {
+          args: Prisma.AgentSlackVerificationTargetFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>[]
+        }
+        create: {
+          args: Prisma.AgentSlackVerificationTargetCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        createMany: {
+          args: Prisma.AgentSlackVerificationTargetCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentSlackVerificationTargetCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentSlackVerificationTargetDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        update: {
+          args: Prisma.AgentSlackVerificationTargetUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentSlackVerificationTargetDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentSlackVerificationTargetUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentSlackVerificationTargetUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentSlackVerificationTargetUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackVerificationTargetPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentSlackVerificationTargetAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentSlackVerificationTarget>
+        }
+        groupBy: {
+          args: Prisma.AgentSlackVerificationTargetGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSlackVerificationTargetGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentSlackVerificationTargetCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSlackVerificationTargetCountAggregateOutputType> | number
         }
       }
     }
@@ -3833,6 +3908,17 @@ export const AgentConnectionScalarFieldEnum = {
 export type AgentConnectionScalarFieldEnum = (typeof AgentConnectionScalarFieldEnum)[keyof typeof AgentConnectionScalarFieldEnum]
 
 
+export const AgentSlackVerificationTargetScalarFieldEnum = {
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  messageTs: 'messageTs'
+} as const
+
+export type AgentSlackVerificationTargetScalarFieldEnum = (typeof AgentSlackVerificationTargetScalarFieldEnum)[keyof typeof AgentSlackVerificationTargetScalarFieldEnum]
+
+
 export const AgentTriggerScalarFieldEnum = {
   id: 'id',
   agentDefinitionId: 'agentDefinitionId',
@@ -4626,6 +4712,7 @@ export type GlobalOmitConfig = {
   agentDefinition?: Prisma.AgentDefinitionOmit
   agentProposal?: Prisma.AgentProposalOmit
   agentConnection?: Prisma.AgentConnectionOmit
+  agentSlackVerificationTarget?: Prisma.AgentSlackVerificationTargetOmit
   agentTrigger?: Prisma.AgentTriggerOmit
   agentRun?: Prisma.AgentRunOmit
   agentSlackThreadBinding?: Prisma.AgentSlackThreadBindingOmit

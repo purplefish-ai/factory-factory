@@ -131,6 +131,11 @@ const ACCESSOR_POLICIES = {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor',
   },
+  prepareSlackReactionReservation: {
+    owner: 'agent-definition',
+    module:
+      'src/backend/services/agent-definition/resources/slack/slack-reaction-reservation.accessor',
+  },
   isRecordedSlackVerificationTarget: {
     owner: 'agent-definition',
     module:

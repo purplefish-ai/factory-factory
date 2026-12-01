@@ -58,7 +58,50 @@ describe('workspace Slack MCP tools', () => {
       access,
       transport
     );
+    expect(transport).toHaveBeenCalledOnce();
     expect(failure).toMatchObject({ isError: true });
     expect(JSON.stringify(failure)).not.toContain(token);
+  });
+
+  it('only returns a Slack HTTPS permalink for a sent reply', async () => {
+    const reply = { kind: 'FINAL', message: 'Finding', replyKey: 'final-finding' };
+    const result = { status: 'SENT', slackMessageTs: '1733051300.000009', reasonCode: null };
+    const transport = vi.fn<typeof fetch>().mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          result: {
+            data: {
+              json: { ...result, permalink: 'https://example.com/archives/C1/p1733051300000009' },
+            },
+          },
+        })
+      )
+    );
+    await expect(
+      callSlackThreadTool('reply_to_slack_thread', reply, base, access, transport)
+    ).resolves.toMatchObject({ isError: true });
+    const permalink = 'https://slack.com/archives/C1/p1733051300000009';
+    transport.mockImplementation(() =>
+      Promise.resolve(
+        Response.json({
+          result: { data: { json: { ...result, permalink } } },
+        })
+      )
+    );
+    await expect(
+      callSlackThreadTool('reply_to_slack_thread', reply, base, access, transport)
+    ).resolves.toEqual({
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({
+            status: result.status,
+            permalink,
+            slackMessageTs: result.slackMessageTs,
+            reasonCode: result.reasonCode,
+          }),
+        },
+      ],
+    });
   });
 });

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ApplicationError } from '@/backend/lib/application-error';
-import type { CurrentSlackThreadBinding } from '@/backend/services/agent-definition';
+import type { CurrentSlackThreadRoute } from '@/backend/services/agent-definition';
 import type {
   SlackThreadReadInput,
   SlackThreadReadResult,
@@ -17,6 +17,85 @@ type Runtime = {
 };
 
 type Grant = Runtime & { bindingId: string; canReply: boolean };
+
+type SlackThreadAddress = Omit<CurrentSlackThreadRoute, 'workspaceLink'>;
+type CurrentSlackThreadBinding = SlackThreadAddress & { ffWorkspaceId: string };
+
+type BindingPorts = {
+  readRouteForSession: (sessionId: string) => Promise<CurrentSlackThreadRoute | null>;
+  readRouteForRun: (runId: string) => Promise<CurrentSlackThreadRoute | null>;
+  readWorkspaceOrigin: (input: { projectId: string; workspaceId: string }) => Promise<{
+    origin: {
+      projectId: string;
+      workspaceId: string;
+      runId: string;
+      workspaceState: 'LIVE' | 'DELETED';
+    };
+    workspaceStatus: string | null;
+  } | null>;
+  findSessionWorkspaceId: (sessionId: string) => Promise<string | null>;
+  findSessionOrigin: (sessionId: string) => Promise<{
+    sessionId: string;
+    runId: string;
+    workspaceId: string;
+  } | null>;
+};
+
+export function createSlackThreadBindingReader(ports: BindingPorts) {
+  async function liveWorkspaceId(route: CurrentSlackThreadRoute) {
+    if (!route.workspaceLink) {
+      return null;
+    }
+    const { projectId, workspaceId } = route.workspaceLink;
+    try {
+      const workspace = await ports.readWorkspaceOrigin({ projectId, workspaceId });
+      return workspace?.workspaceStatus === 'READY' &&
+        workspace.origin.workspaceState === 'LIVE' &&
+        workspace.origin.runId === route.runId &&
+        workspace.origin.projectId === projectId &&
+        workspace.origin.workspaceId === workspaceId
+        ? workspaceId
+        : null;
+    } catch (error) {
+      if (error instanceof ApplicationError && error.code === 'NOT_FOUND') {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  return {
+    async readCurrent(sessionId: string): Promise<CurrentSlackThreadBinding | null> {
+      const route = await ports.readRouteForSession(sessionId);
+      if (!route?.workspaceLink) {
+        return null;
+      }
+      const { workspaceLink, ...address } = route;
+      if ((await ports.findSessionWorkspaceId(sessionId)) !== workspaceLink.workspaceId) {
+        return null;
+      }
+      const origin = await ports.findSessionOrigin(sessionId);
+      if (
+        origin?.sessionId !== sessionId ||
+        origin.runId !== address.runId ||
+        origin.workspaceId !== workspaceLink.workspaceId
+      ) {
+        return null;
+      }
+      const ffWorkspaceId = await liveWorkspaceId(route);
+      return ffWorkspaceId ? { ...address, ffWorkspaceId } : null;
+    },
+
+    async readCurrentForRun(runId: string) {
+      const route = await ports.readRouteForRun(runId);
+      if (!route) {
+        return null;
+      }
+      const { workspaceLink: _workspaceLink, ...address } = route;
+      return { ...address, ffWorkspaceId: await liveWorkspaceId(route) };
+    },
+  };
+}
 
 type Ports = {
   readBinding: (sessionId: string) => Promise<CurrentSlackThreadBinding | null>;

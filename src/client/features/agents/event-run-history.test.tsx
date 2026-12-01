@@ -10,6 +10,7 @@ import { trpc } from '@/client/lib/trpc';
 import { waitForCheck } from '@/test-utils/react-act';
 import { eventRunFixture, eventRunPageFixture } from './event-history.story-fixtures';
 import { EventRunHistory } from './event-run-history';
+import { slackPermalink } from './event-run-slack-deliveries';
 import type { EventRun } from './types';
 
 /** The procedure input: tRPC's infinite hook adds `direction`, which the server strips. */
@@ -98,6 +99,55 @@ afterEach(() => {
 });
 
 describe('EventRunHistory', () => {
+  it('validates Slack links when the browser URL constructor has no static parse method', () => {
+    vi.stubGlobal(
+      'URL',
+      new Proxy(URL, {
+        get: (target, property, receiver) =>
+          property === 'parse' ? undefined : Reflect.get(target, property, receiver),
+      })
+    );
+
+    expect(slackPermalink('https://slack.com/archives/C1/p0')).toBe(
+      'https://slack.com/archives/C1/p0'
+    );
+    expect(slackPermalink('https://team.slack.com/archives/C1/p1')).toBe(
+      'https://team.slack.com/archives/C1/p1'
+    );
+    expect(slackPermalink('https://slack.com.example.test/archives/C1/p0')).toBeNull();
+    expect(slackPermalink('http://slack.com/archives/C1/p0')).toBeNull();
+    expect(slackPermalink('invalid')).toBeNull();
+  });
+
+  it('disables other Slack review actions while a shared review mutation is pending', async () => {
+    const first = eventRunFixture({
+      slackDeliveries: [
+        {
+          id: 'uncertain-first',
+          lane: 'THREAD',
+          kind: 'FINAL',
+          status: 'UNCERTAIN',
+          permalink: null,
+          reasonCode: null,
+        },
+      ],
+    });
+    pages.first = { items: [first, { ...first, id: 'run-second' }], nextCursor: null };
+    const pending = Promise.withResolvers<void>();
+    reviewDelivery.mockReturnValue(pending.promise);
+    render();
+    const reviewButtons = () =>
+      [...container.querySelectorAll('button')].filter(
+        (item) => item.textContent === 'Mark reviewed'
+      );
+    await waitForCheck(() => expect(reviewButtons()).toHaveLength(2));
+    await act(() => reviewButtons()[0]?.click());
+    await waitForCheck(() =>
+      expect(reviewButtons().map((item) => item.disabled)).toEqual([true, true])
+    );
+    await act(() => pending.resolve());
+  });
+
   it('shows Slack receipts and lets the owning project review an uncertain thread reply', async () => {
     const run = eventRunFixture({
       slackSourceUrl: 'https://slack.com/archives/C1/p0',

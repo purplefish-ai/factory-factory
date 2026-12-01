@@ -25,7 +25,8 @@ sends. It does not own:
 ## Public surface
 
 `index.ts` exports the scheduled run history query, the schedule helpers and
-fields, and `EventRunItem`.
+fields, and the lazy `EventRunItem` used by the workspace Runs tab. The lazy
+boundary keeps event history out of the board’s scheduling bundle.
 
 ## Invariants
 

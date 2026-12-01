@@ -105,10 +105,11 @@ or moving it to another channel revokes that session's Slack access. Previously
 read-only sessions retain that limit.
 
 By default FF DMs the reactor when the run finishes or fails. You can also
-enable a DM when the agent posts a question. The DM has a workspace link when FF
-runs with a configured `ff tailscale` origin, or the run ID otherwise. The
-**Runs** tab shows delivery receipts. When a reply is marked uncertain, check
-the Slack thread and use **Mark reviewed** to let the agent send another reply.
+enable a DM when the agent posts a question. Cancellation suppresses outcome
+DMs. The DM has a workspace link when FF runs with a configured `ff tailscale`
+origin, or the run ID otherwise. The **Runs** tab shows delivery receipts. When
+a reply is marked uncertain, check the Slack thread and use **Mark reviewed** to
+let the agent send another reply.
 
 ## Current event automation limits
 

@@ -11,7 +11,7 @@ export type SlackThreadToolAccess = { token: string; canReply: boolean };
 const readTool = {
   name: 'read_slack_thread',
   description:
-    'Read messages from the Slack thread linked to this session. Omitting after returns messages after the triggering reaction. Pass nextAfter to continue while hasMore is true.',
+    'Read messages from the Slack thread linked to this session. Omitting after returns messages after the triggering reaction. While hasMore is true, pass the returned nextAfter value as after.',
   inputSchema: z.toJSONSchema(slackThreadReadInputSchema, { io: 'input' }),
 };
 

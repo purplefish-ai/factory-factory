@@ -28,16 +28,25 @@ sources, and need the checks that cover them.
 
 3. Check Slack reactions in a dedicated test Slack app and channel with
    permission to post test messages. Use the scopes in
-   [Slack automations](../admin-settings.md#slack-automations) and start FF with
-   Slack intake enabled. First verify that the bot can resolve a reaction to a
-   reply, fetch the root thread, and post to it. In FF, enable an emoji rule
-   with its test reaction. React to separate roots and replies and confirm the
-   target, thread context, and per-rule deduplication. During a run, add a Slack
-   reply and verify the thread tool reads it. Enable thread posting for the
-   pilot rule, check the agent's reply receipt and the reactor DM, then pause
-   the rule and verify no further sends. Repeat session startup and resume with
-   each supported provider. Verify an existing Slack message rule in the same
-   app. Record verified channel types and providers separately from the mocked
+   [Slack automations](../admin-settings.md#slack-automations). Run a separate
+   FF instance for the live pilot. The scripted sandbox blocks live network
+   calls.
+
+   ```sh
+   ff_slack_pilot_dir=$(mktemp -d)
+   BASE_DIR="$ff_slack_pilot_dir" DATABASE_PATH="$ff_slack_pilot_dir/data.db" AGENT_SLACK_INTAKE_ENABLED=true pnpm dev
+   ```
+
+   In the pilot's test channel, verify that the bot resolves a reaction to a
+   reply and fetches its root thread. Check posting only for a pilot rule with
+   reply access, using its test thread. In FF, enable the rule with its test
+   reaction. React to separate roots and replies and confirm the target, thread
+   context, and per-rule deduplication. During a run, add a Slack reply and
+   verify the thread tool reads it. Enable thread posting for the pilot rule,
+   check the agent's reply receipt and the reactor DM, then pause the rule and
+   verify no further sends. Repeat session startup and resume with each
+   supported provider. Verify an existing Slack message rule in the same app.
+   Record verified channel types and providers separately from the mocked
    integration tests.
 
 ## Mistakes this prevents

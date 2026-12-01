@@ -40,12 +40,16 @@ an envelope stores and what context a run reads. They do not own:
 - Stopping the listener disconnects every socket, then waits for envelopes in
   flight before it records the stop. `slack-event-source.integration.test.ts`.
 - Startup context stays in the selected channel. Message runs stop before the
-  triggering message. Reaction runs retain the marked message and bound thread
-  context by reaction time. Required reads fail whole.
+  triggering message. Reaction runs retain the marked message and, when enabled,
+  bound thread context by reaction time. Required reads fail whole.
   `slack-event-context.test.ts`, `slack-reaction-context.test.ts`,
   `src/backend/services/agent-definition/service/agent-event-slack-context.integration.test.ts`.
-- Live thread reads use the current bound Slack app and channel, with a
-  timestamp cursor scoped to the thread. `slack-reaction-context.test.ts`.
+- Live thread reads use the current bound Slack app and channel. The cursor
+  defaults to reaction time and may be set earlier to read retained replies in
+  the same thread. `slack-reaction-context.test.ts`.
+- Clearing the app token removes the verified app identity and disables thread
+  tools and notifications even if the bot token remains.
+  `slack-activation.integration.test.ts`.
 
 ## Hazards
 
@@ -59,3 +63,6 @@ commercially distributed non-Marketplace apps would rate-limit them.
   (listener), `slack-event-message.ts`, `slack-event-context.ts` (run context),
   `slack-reaction-context.ts` (reacted-to message and live thread reads),
   `slack-connection-recovery.ts` (recovery).
+- `slack-thread-binding.service.ts` reads current Slack routes from the event
+  ledger. `src/backend/orchestration/agents/slack-thread.orchestrator.ts`
+  verifies workspace and session provenance through those capsules.
