@@ -11,12 +11,12 @@ export const slackThreadRouter = router({
     .input(slackThreadReadInputSchema)
     .output(slackThreadReadResultSchema)
     .mutation(({ ctx, input }) =>
-      ctx.appContext.services.slackThread.read(ctx.slackThreadAuthorization, input)
+      ctx.appContext.services.slackThread.read(ctx.workspaceMcpAuthorization, input)
     ),
   reply: trustedLocalProcedure
     .input(slackThreadReplyInputSchema)
     .output(slackThreadReplyResultSchema)
     .mutation(({ ctx, input }) =>
-      ctx.appContext.services.slackThread.reply(ctx.slackThreadAuthorization, input)
+      ctx.appContext.services.slackThread.reply(ctx.workspaceMcpAuthorization, input)
     ),
 });

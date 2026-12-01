@@ -35,6 +35,19 @@ describe('createShutdownPlan', () => {
     expect(names.indexOf('job-runner')).toBe(names.indexOf('database') - 1);
   });
 
+  it('disposes widgets after stopping clients and before clearing session stores', async () => {
+    const dispose = vi.fn();
+    const { steps } = createShutdownPlan(
+      unsafeCoerce<ShutdownGraph>({ services: { widgetSpike: { dispose } } })
+    );
+    const names = steps.map((step) => step.name);
+    const widgetStep = names.indexOf('widget-spike');
+    expect(widgetStep).toBeGreaterThan(names.indexOf('sessions'));
+    expect(widgetStep).toBeLessThan(names.indexOf('session-stores'));
+    await steps[widgetStep]?.stop();
+    expect(dispose).toHaveBeenCalledOnce();
+  });
+
   it('clears retained session stores in their own step', async () => {
     const stopStoreRetention = vi.fn();
     const plan = createShutdownPlan(

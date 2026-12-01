@@ -4,6 +4,7 @@ import { SessionLifecycleEventKind, SessionLifecycleEventReason } from '@/shared
 import { ArchivedAgentMessageSchema, ArchivedChatMessageSchema } from './archived-message-schema';
 import type { AgentContentItem, AgentStreamEvent, ContentBlockDelta } from './content';
 import { AGENT_MESSAGE_TYPES, type AgentMessage, type ChatMessage } from './messages';
+import { A2UI_BASIC_CATALOG_ID, type WidgetPublication } from './widget-surface';
 
 // Include optional keys and each discriminated branch: assignability alone permits stripping.
 // Opaque JSON fields have an intentionally narrower serialized boundary in this codec.
@@ -23,6 +24,11 @@ type ObjectFieldPaths<T> = T extends object
               : `${Key}.${FieldPaths<NonNullable<T[Key]>>}`);
       }[keyof T & string]
   : never;
+
+// Check the widget contract separately from the legacy field-path union.
+type WithoutWidgetMessage<T extends ChatMessage> = Omit<T, 'message'> & {
+  message?: Exclude<NonNullable<T['message']>, { type: 'widget_surface' }>;
+};
 
 const image = {
   type: 'image',
@@ -132,12 +138,17 @@ describe('archived current-message codec (passive)', () => {
     const parsedAgent: AgentMessage = ArchivedAgentMessageSchema.parse(row.message);
     expect(parsedChat).toStrictEqual(row);
     expect(parsedAgent).toStrictEqual(row.message);
-    expectTypeOf<FieldPaths<z.output<typeof ArchivedChatMessageSchema>>>().toEqualTypeOf<
-      FieldPaths<ChatMessage>
+    type ParsedChatMessage = z.output<typeof ArchivedChatMessageSchema>;
+    type ParsedAgentMessage = z.output<typeof ArchivedAgentMessageSchema>;
+    expectTypeOf<FieldPaths<WithoutWidgetMessage<ParsedChatMessage>>>().toEqualTypeOf<
+      FieldPaths<WithoutWidgetMessage<ChatMessage>>
     >();
-    expectTypeOf<FieldPaths<z.output<typeof ArchivedAgentMessageSchema>>>().toEqualTypeOf<
-      FieldPaths<AgentMessage>
-    >();
+    expectTypeOf<
+      FieldPaths<Exclude<ParsedAgentMessage, { type: 'widget_surface' }>>
+    >().toEqualTypeOf<FieldPaths<Exclude<AgentMessage, { type: 'widget_surface' }>>>();
+    expectTypeOf<
+      Extract<ParsedAgentMessage, { type: 'widget_surface' }>['widget']
+    >().toEqualTypeOf<WidgetPublication>();
     expectTypeOf<(typeof contents)[number]['type']>().toEqualTypeOf<AgentContentItem['type']>();
     expectTypeOf<(typeof streamEvents)[number]['type']>().toEqualTypeOf<AgentStreamEvent['type']>();
     expectTypeOf<(typeof deltas)[number]['type']>().toEqualTypeOf<ContentBlockDelta['type']>();
@@ -188,7 +199,24 @@ describe('archived current-message codec (passive)', () => {
                   ],
                 },
               }
-            : { ...richCommon, type };
+            : type === 'widget_surface'
+              ? {
+                  ...richCommon,
+                  type,
+                  widget: {
+                    publicationId: 'widget',
+                    fallback: 'Text fallback',
+                    surface: {
+                      version: '1.0',
+                      createSurface: {
+                        surfaceId: 'widget',
+                        catalogId: A2UI_BASIC_CATALOG_ID,
+                        components: [{ id: 'root', component: 'Text', text: 'A widget' }],
+                      },
+                    },
+                  },
+                }
+              : { ...richCommon, type };
     const input = { ...row, message };
     expect(ArchivedChatMessageSchema.parse(JSON.parse(JSON.stringify(input)))).toStrictEqual(input);
   });

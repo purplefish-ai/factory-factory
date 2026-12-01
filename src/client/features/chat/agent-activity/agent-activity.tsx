@@ -53,6 +53,7 @@ export interface MessageItemProps {
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
   onOpenSubagent?: (subagentId: string) => void;
+  onDraftFollowup?: (text: string) => void;
 }
 
 function PRUpdateMessageItem({
@@ -168,6 +169,7 @@ export const MessageItem = memo(function MessageItem({
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
   onOpenSubagent,
+  onDraftFollowup,
 }: MessageItemProps) {
   if (isSubagentLifecycleMessage(message.message)) {
     return <SubagentLifecycleRenderer message={message} onOpenSubagent={onOpenSubagent} />;
@@ -232,6 +234,7 @@ export const MessageItem = memo(function MessageItem({
           messageId={message.id}
           resolveWorkspaceFileLink={resolveWorkspaceFileLink}
           onWorkspaceFileLink={onWorkspaceFileLink}
+          onDraftFollowup={onDraftFollowup}
         />
       </MessageWrapper>
     );
@@ -256,6 +259,7 @@ export interface GroupedMessageItemRendererProps {
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
   onOpenSubagent?: (subagentId: string) => void;
+  onDraftFollowup?: (text: string) => void;
   /** Reads persisted expansion state by key */
   getToolExpansionState?: (key: string, defaultOpen: boolean) => boolean;
   /** Persists expansion state by key */
@@ -295,6 +299,7 @@ function GroupedMessageItemContent({
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
   onOpenSubagent,
+  onDraftFollowup,
   getToolExpansionState,
   setToolExpansionState,
 }: GroupedMessageItemRendererProps) {
@@ -338,6 +343,7 @@ function GroupedMessageItemContent({
       steerDisabled={steerDisabled}
       resolveWorkspaceFileLink={resolveWorkspaceFileLink}
       onWorkspaceFileLink={onWorkspaceFileLink}
+      onDraftFollowup={onDraftFollowup}
     />
   );
 }

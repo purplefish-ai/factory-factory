@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { type ErrorInfo, lazy, type LazyExoticComponent, memo, Suspense } from 'react';
+import { ErrorBoundary } from '@/client/error-boundary';
 import { ToolInfoRenderer } from '@/client/features/chat/agent-activity/tool-renderers';
 import { formatThinkingText } from '@/client/features/chat/thinking-preview';
 import { Spinner } from '@/components/ui/spinner';
@@ -22,6 +23,45 @@ import {
   ThinkingRenderer,
 } from './stream-event-renderer';
 
+class WidgetModuleError extends Error {
+  constructor(
+    readonly resetAttempt: () => void,
+    cause: unknown
+  ) {
+    super('Unable to load the agent widget renderer', { cause });
+  }
+}
+
+type WidgetRenderer = typeof import('./widget-surface-renderer').WidgetSurfaceRenderer;
+
+function lazyWidgetRenderer(): LazyExoticComponent<WidgetRenderer> {
+  const renderer = lazy(() =>
+    import('./widget-surface-renderer').then(
+      ({ WidgetSurfaceRenderer }) => ({ default: WidgetSurfaceRenderer }),
+      (cause: unknown) => {
+        throw new WidgetModuleError(() => {
+          if (WidgetSurfaceRenderer === renderer) {
+            WidgetSurfaceRenderer = lazyWidgetRenderer();
+          }
+        }, cause);
+      }
+    )
+  );
+  return renderer;
+}
+let WidgetSurfaceRenderer = lazyWidgetRenderer();
+
+class WidgetErrorBoundary extends ErrorBoundary {
+  override componentDidCatch(error: unknown, info: ErrorInfo) {
+    // React.lazy retains rejected imports. Reset after this row has committed
+    // its fallback so only a subsequent mount tries the import again.
+    if (error instanceof WidgetModuleError) {
+      error.resetAttempt();
+    }
+    super.componentDidCatch(error, info);
+  }
+}
+
 // =============================================================================
 // Assistant Message Renderer
 // =============================================================================
@@ -33,6 +73,7 @@ interface AssistantMessageRendererProps {
   className?: string;
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
+  onDraftFollowup?: (text: string) => void;
 }
 
 function renderTranscriptCard({
@@ -40,6 +81,7 @@ function renderTranscriptCard({
   className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
+  onDraftFollowup,
 }: AssistantMessageRendererProps) {
   if (message.type === 'session_lifecycle') {
     return <SessionLifecycleMessageRenderer message={message} className={className} />;
@@ -47,6 +89,23 @@ function renderTranscriptCard({
 
   if (message.type === 'session_notice') {
     return <ProviderNoticeRenderer notice={message.notice} className={className} />;
+  }
+
+  if (message.type === 'widget_surface') {
+    const fallback = (
+      <p className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+        {message.widget.fallback}
+      </p>
+    );
+    return (
+      <div className={className}>
+        <WidgetErrorBoundary key={message.widget.publicationId} fallback={fallback}>
+          <Suspense fallback={fallback}>
+            <WidgetSurfaceRenderer widget={message.widget} onDraftFollowup={onDraftFollowup} />
+          </Suspense>
+        </WidgetErrorBoundary>
+      </div>
+    );
   }
 
   if (message.type === 'question_response') {
@@ -72,12 +131,14 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
   className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
+  onDraftFollowup,
 }: AssistantMessageRendererProps) {
   const transcriptCard = renderTranscriptCard({
     message,
     className,
     resolveWorkspaceFileLink,
     onWorkspaceFileLink,
+    onDraftFollowup,
   });
   if (transcriptCard) {
     return transcriptCard;

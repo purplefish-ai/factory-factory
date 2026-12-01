@@ -37,6 +37,8 @@ export interface TranscriptDisplayProps {
   onSteerQueuedMessage?: (id: string) => void;
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
+  /** Add a widget's follow-up to the visible chat composer. */
+  onDraftFollowup?: (text: string) => void;
   /** Init banner for showing workspace initialization status */
   initBanner?: WorkspaceInitBanner | null;
   onViewSetupOutput?: () => void;
