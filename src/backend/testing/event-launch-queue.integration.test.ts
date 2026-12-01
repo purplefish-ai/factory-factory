@@ -207,13 +207,15 @@ it('leaves the queue when it loses ownership while waiting, without an abort', a
       }
     });
     tasks.push(task);
+    // Attached at once: the launch rejects while the test is still waiting below.
+    const rejected = expect(task).rejects.toThrow('Event local ownership expired');
     await vi.waitFor(() => expect(workspaceInitQueue.snapshot().waiting).toHaveLength(1));
 
     owned = false;
     await vi.waitFor(() => expect(workspaceInitQueue.snapshot().waiting).toEqual([]), {
       timeout: 5000,
     });
-    await task.catch(() => undefined);
+    await rejected;
     expect(h.workspace.gitOpsService.createWorktree).not.toHaveBeenCalled();
   } finally {
     holder.release();
