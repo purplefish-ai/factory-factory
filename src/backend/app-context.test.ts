@@ -158,6 +158,33 @@ describe('ACP workspace MCP grants', () => {
 });
 
 describe('createApplication', () => {
+  it('rejects a graph without workspace MCP grant wiring before starting the collector', () => {
+    const graph = createFakeApplicationGraph();
+    Reflect.deleteProperty(graph.services.acpRuntimeManager, 'configureWorkspaceMcpGrant');
+
+    expect(() => createApplication(graph)).toThrow(/configureWorkspaceMcpGrant/);
+    expect(graph.lifecycle.eventCollector.start).not.toHaveBeenCalled();
+  });
+
+  it('binds each ACP runtime to its own workspace MCP grant handler', () => {
+    const first = createFakeApplicationGraph('first');
+    const second = createFakeApplicationGraph('second');
+    const firstGrant = vi.fn<typeof first.services.slackThread.prepareMcpGrant>();
+    const secondGrant = vi.fn<typeof second.services.slackThread.prepareMcpGrant>();
+    first.services.slackThread.prepareMcpGrant = firstGrant;
+    second.services.slackThread.prepareMcpGrant = secondGrant;
+
+    createApplication(first);
+    createApplication(second);
+
+    expect(
+      first.services.acpRuntimeManager.configureWorkspaceMcpGrant
+    ).toHaveBeenCalledExactlyOnceWith(firstGrant);
+    expect(
+      second.services.acpRuntimeManager.configureWorkspaceMcpGrant
+    ).toHaveBeenCalledExactlyOnceWith(secondGrant);
+  });
+
   it('publishes default widgets through the injected application graph', async () => {
     const baseDir = mkdtempSync(join(tmpdir(), 'ff-app-widgets-'));
     try {

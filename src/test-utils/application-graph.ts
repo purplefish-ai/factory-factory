@@ -486,6 +486,7 @@ export function createFakeApplicationGraph(label = 'test'): FakeApplicationGraph
       setAcpStartupTimeoutMs: vi.fn(),
       setAcpSessionCreationTimeoutMs: vi.fn(),
       configureEnvironment: vi.fn(),
+      configureWorkspaceMcpGrant: vi.fn(),
     }) satisfies typeof acpRuntimeManager,
     chatEventForwarderService: Object.assign({}, chatEventForwarderService, {
       getAllPendingRequests: vi.fn(() => new Map()),
