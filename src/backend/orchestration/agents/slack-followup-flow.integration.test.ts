@@ -178,7 +178,7 @@ async function seedThread() {
 
 it('acknowledges a persisted Slack reply and sends it once to the original conversation', async () => {
   await seedThread();
-  const { agentSlackThreadBinding, slackFollowupInbox } = await vi.importActual<
+  const { agentSlackThreadBinding, createSlackFollowupInbox } = await vi.importActual<
     typeof import('@/backend/services/agent-definition')
   >('@/backend/services/agent-definition');
   const { sessionDataService } = await vi.importActual<typeof import('@/backend/services/session')>(
@@ -205,13 +205,16 @@ it('acknowledges a persisted Slack reply and sends it once to the original conve
   const reader = createSlackThreadBindingReader({
     readRouteForSession: (id) => agentSlackThreadBinding.routeForSession(id),
     readRouteForRun: (id) => agentSlackThreadBinding.routeForRun(id),
-    readWorkspaceOrigin: (input) => workspaceDataService.readEventOriginWithWorkspaceStatus(input),
-    findSessionWorkspaceId: (id) => sessionDataService.findWorkspaceIdForSession(id),
-    findSessionOrigin: (id) => sessionDataService.findEventSessionOrigin(id),
+    readWorkspaceOrigin: (input, tx) =>
+      workspaceDataService.readEventOriginWithWorkspaceStatus(input, tx),
+    findSessionWorkspaceId: (id, tx) => sessionDataService.findWorkspaceIdForSession(id, tx),
+    findSessionOrigin: (id, tx) => sessionDataService.findEventSessionOriginIdentity(id, tx),
   });
+  const slackFollowupInbox = createSlackFollowupInbox((route, tx) =>
+    reader.matchesLiveOrigin(route, route.sessionId, tx)
+  );
   const routing = createSlackFollowupRouting({
     inbox: slackFollowupInbox,
-    readCurrent: reader.readCurrent,
     postFollowupNotice: () => Promise.reject(new Error('The fixture already has a notice receipt')),
   });
   const handle = {};
@@ -231,8 +234,7 @@ it('acknowledges a persisted Slack reply and sends it once to the original conve
     }
   );
   const dispatcher = createSlackFollowupDispatch({
-    inbox: { ...slackFollowupInbox, authorize: routing.authorizeReply },
-    readCurrent: reader.readCurrent,
+    inbox: slackFollowupInbox,
     readyRuntime: (id) => (id === session ? handle : null),
     send,
   });
@@ -315,6 +317,8 @@ it('acknowledges a persisted Slack reply and sends it once to the original conve
     );
     expect(await db.prisma.agentEvent.count()).toBe(0);
     expect(await db.prisma.agentRun.count()).toBe(1);
+    expect(await db.prisma.workspace.count()).toBe(1);
+    expect(await db.prisma.agentSession.count()).toBe(1);
   } finally {
     await intake.stop();
     jobRunner.reset();

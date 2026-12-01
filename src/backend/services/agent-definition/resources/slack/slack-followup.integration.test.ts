@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import type { SlackFollowupInbox } from '@/backend/services/agent-definition';
 import { validatedIntent } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
 import {
   createIntegrationDatabase,
@@ -8,6 +9,7 @@ import {
 
 let db: IntegrationDatabase;
 let runtime: typeof import('../../index');
+let inbox: SlackFollowupInbox;
 let definitionId: string;
 let triggerId: string;
 let bindingId: string;
@@ -25,6 +27,29 @@ const address = {
 beforeAll(async () => {
   db = await createIntegrationDatabase();
   runtime = await vi.importActual<typeof import('../../index')>('../../index');
+  const [{ sessionDataService }, { workspaceDataService }] = await Promise.all([
+    vi.importActual<typeof import('@/backend/services/session')>('@/backend/services/session'),
+    vi.importActual<typeof import('@/backend/services/workspace')>('@/backend/services/workspace'),
+  ]);
+  inbox = runtime.createSlackFollowupInbox(async (route, tx) => {
+    const [workspace, sessionWorkspaceId, sessionOrigin] = await Promise.all([
+      workspaceDataService.readEventOriginWithWorkspaceStatus(
+        { ...route.workspaceLink, originalSessionId: route.sessionId },
+        tx
+      ),
+      sessionDataService.findWorkspaceIdForSession(route.sessionId, tx),
+      sessionDataService.findEventSessionOriginIdentity(route.sessionId, tx),
+    ]);
+    return (
+      workspace?.workspaceStatus === 'READY' &&
+      workspace.origin.workspaceState === 'LIVE' &&
+      workspace.origin.runId === route.runId &&
+      sessionWorkspaceId === route.workspaceLink.workspaceId &&
+      sessionOrigin?.runId === route.runId &&
+      sessionOrigin.sessionId === route.sessionId &&
+      sessionOrigin.workspaceId === route.workspaceLink.workspaceId
+    );
+  });
 }, 30_000);
 
 afterAll(async () => destroyIntegrationDatabase(db));
@@ -183,7 +208,6 @@ function message(replyTs = '103.0001', actorId = 'U1', providerEventId = `event-
 }
 
 it('only routes exact registered threads and exposes the verified disclosure receipt', async () => {
-  const inbox = runtime.slackFollowupInbox;
   expect(inbox).toBeDefined();
   expect(await inbox.routes({ ...address, appId: 'OTHER' })).toEqual({
     registered: false,
@@ -203,8 +227,40 @@ it('only routes exact registered threads and exposes the verified disclosure rec
   });
 });
 
+it('retries a reviewed current notice and fences old notice attempts and revisions', async () => {
+  const { slackThreadDeliveryAccessor: delivery } = await vi.importActual<
+    typeof import('./slack-thread-delivery.accessor')
+  >('./slack-thread-delivery.accessor');
+  const key = '2:1:0';
+  const first = await delivery.claimFollowupNotice(bindingId, key, new Date());
+  if (!first) {
+    throw new Error('Expected first notice attempt');
+  }
+  const review = { projectId, agentId: definitionId, runId, deliveryId: first.id };
+  const uncertain = { status: 'UNCERTAIN', reasonCode: 'SLACK_POST_UNCONFIRMED' } as const;
+  await delivery.settle(first, uncertain, new Date());
+  await expect(delivery.claimFollowupNotice(bindingId, key, new Date())).resolves.toBeNull();
+
+  await runtime.slackDeliveryService.markReviewed(review);
+  const retry = await delivery.claimFollowupNotice(bindingId, key, new Date());
+  expect(retry).toMatchObject({ id: first.id, attemptGeneration: 2, status: 'SENDING' });
+  if (!retry) {
+    throw new Error('Expected reviewed notice to retry');
+  }
+  await expect(delivery.settle(first, uncertain, new Date())).resolves.toMatchObject({
+    status: 'SENDING',
+  });
+  await delivery.settle(retry, uncertain, new Date());
+  await db.prisma.agentConnection.update({
+    where: { id: address.connectionId },
+    data: { slackFollowupRevision: { increment: 1 } },
+  });
+  await expect(runtime.slackDeliveryService.markReviewed(review)).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
+});
+
 it('consumes a blank reply to a registered thread without saving Slack input', async () => {
-  const inbox = runtime.slackFollowupInbox;
   const { candidates } = await inbox.routes(address);
   const event = message();
   event.payload.text = '   ';
@@ -226,7 +282,7 @@ it('consumes a blank reply to a registered thread without saving Slack input', a
 
 it('still recognizes a thread when its project archives before the first notice', async () => {
   await db.prisma.project.update({ where: { id: projectId }, data: { isArchived: true } });
-  await expect(runtime.slackFollowupInbox.routes(address)).resolves.toEqual({
+  await expect(inbox.routes(address)).resolves.toEqual({
     registered: true,
     candidates: [],
   });
@@ -254,14 +310,13 @@ it('retains prior registration when the bot is replaced before the first notice'
   );
   await service.connect({ botToken: 'xoxb-new-bot' });
 
-  await expect(runtime.slackFollowupInbox.routes(address)).resolves.toEqual({
+  await expect(inbox.routes(address)).resolves.toEqual({
     registered: true,
     candidates: [],
   });
 });
 
 it('does not re-admit the same Slack reply or retarget it after the route changes', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const selection = candidates[0] ?? null;
@@ -298,7 +353,6 @@ it('does not re-admit the same Slack reply or retarget it after the route change
 });
 
 it('persists skipped dispositions without Slack content for pre-notice and unauthorized replies', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const selection = candidates[0] ?? null;
@@ -323,7 +377,6 @@ it('persists skipped dispositions without Slack content for pre-notice and unaut
 });
 
 it('keeps a retried reply ahead of later replies and marks a lost claim uncertain', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const selection = candidates[0] ?? null;
@@ -365,7 +418,6 @@ it('keeps a retried reply ahead of later replies and marks a lost claim uncertai
 });
 
 it('dispatches the older due time across sessions even when an old held reply becomes due again', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const now = new Date();
@@ -407,7 +459,6 @@ it('dispatches the older due time across sessions even when an old held reply be
 });
 
 it('preserves the disposition if an automation is deleted, then prunes it without replaying content', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const selection = candidates[0] ?? null;
@@ -440,7 +491,6 @@ it('preserves the disposition if an automation is deleted, then prunes it withou
 });
 
 it('retains a pause before the first notice or reply and gives the registered thread no legacy fallback', async () => {
-  const inbox = runtime.slackFollowupInbox;
   expect(await inbox.routes(address)).toMatchObject({
     registered: true,
     candidates: [{ noticeTs: null }],
@@ -463,14 +513,13 @@ it('does not register an overlapping legacy thread that never enabled forwarding
   });
   const activation = new runtime.AgentActivationService({ prepareBaseline: vi.fn() });
   await activation.pause({ projectId, agentId: definitionId, expectedManagementRevision: 1 });
-  expect(await runtime.slackFollowupInbox.routes(address)).toEqual({
+  expect(await inbox.routes(address)).toEqual({
     registered: false,
     candidates: [],
   });
 });
 
 it('requires a new disclosure and rejects queued followups after the installation changes', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   const now = new Date();
@@ -496,7 +545,6 @@ it('requires a new disclosure and rejects queued followups after the installatio
 });
 
 it('fences a previously sampled destination when its transactional provenance changes', async () => {
-  const inbox = runtime.slackFollowupInbox;
   await notice();
   const { candidates } = await inbox.routes(address);
   expect(candidates).toHaveLength(1);
@@ -515,7 +563,6 @@ it('fences a previously sampled destination when its transactional provenance ch
 });
 
 it('rechecks uniqueness of the eligible destination while authorizing an admitted reply', async () => {
-  const inbox = runtime.slackFollowupInbox;
   const other = { run: 'other-run', workspace: 'other-workspace', session: 'other-session' };
   await db.prisma.workspace.create({
     data: {
@@ -594,7 +641,9 @@ it('rechecks uniqueness of the eligible destination while authorizing an admitte
     throw new Error('Expected a claimed inbox item');
   }
   expect(await inbox.authorize(item)).toMatchObject({ id: bindingId });
+  expect(await inbox.noticeRoute(bindingId)).toMatchObject({ id: bindingId });
   await db.prisma.workspace.update({ where: { id: other.workspace }, data: { status: 'READY' } });
   expect(await inbox.routes(address)).toMatchObject({ candidates: [{}, {}] });
   expect(await inbox.authorize(item)).toBeNull();
+  expect(await inbox.noticeRoute(bindingId)).toBeNull();
 });

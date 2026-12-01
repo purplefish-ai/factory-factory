@@ -116,6 +116,12 @@ it('creates a paused Slack reaction proposal with channel settings shared across
     '[id$="-slack-forward-thread-replies"]'
   );
   expect(forwardReplies).toMatchObject({ checked: false });
+  const forwardingHelp = document.getElementById(
+    forwardReplies?.getAttribute('aria-describedby') ?? ''
+  );
+  expect(forwardingHelp?.textContent).toContain(
+    'reinstall it and reconnect the bot in Factory Factory'
+  );
   await act(() => forwardReplies?.click());
   edit('Slack connection ID', 'slack-2');
   expect(document.querySelector<HTMLInputElement>('[aria-label="Slack channel ID"]')?.value).toBe(

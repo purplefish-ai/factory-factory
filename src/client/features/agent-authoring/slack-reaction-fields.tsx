@@ -136,7 +136,8 @@ export function SlackReactionGroupFields({
             className="pl-6 text-xs text-muted-foreground"
           >
             After the bot posts a notice, human replies in a linked thread go to the original
-            session. The Slack app needs the <code>chat:write</code> scope to post the notice.
+            session. If the app needs permission to post, add <code>chat:write</code>, reinstall it
+            and reconnect the bot in Factory Factory.
           </p>
         </div>
         <label className="flex items-start gap-2 text-sm">

@@ -44,7 +44,7 @@ export const slackConnectionTestSchema = z.strictObject({
 export const slackFollowupHistoryItemSchema = z.strictObject({
   id: z.string().min(1),
   channelId: z.string().min(1),
-  status: z.string().min(1),
+  status: z.enum(['PENDING', 'PROCESSING', 'DELIVERED', 'SKIPPED', 'UNCERTAIN']),
   reason: z.string().nullable(),
   createdAt: z.iso.datetime(),
 });

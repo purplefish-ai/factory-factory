@@ -31,8 +31,13 @@ export function createSlackIntake(
       getServices().slackConnectionService.getAppCredentials(connectionId),
     isEnabled: () => getServices().configService.getAgentRuntimeLimits().slackIntakeEnabled,
     ingestEvent,
-    persistThreadReply: async (event) =>
-      (await getServices().slackFollowupRouting?.persistThreadReply(event)) ?? false,
+    persistThreadReply: (event) => {
+      const routing = getServices().slackFollowupRouting;
+      if (!routing) {
+        throw new Error('Slack follow-up routing is unavailable.');
+      }
+      return routing.persistThreadReply(event);
+    },
   });
   jobRunner.register({
     name: JOB,

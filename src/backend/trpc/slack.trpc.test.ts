@@ -42,6 +42,8 @@ it('shows only the status fields from the inbox in Slack diagnostics', async () 
       status: 'SKIPPED',
       reason: 'SLACK_FOLLOWUP_AMBIGUOUS',
       createdAt: new Date('2026-12-01T14:00:00.000Z'),
+      actorId: 'U-should-not-leak',
+      text: 'Slack content that must stay out of diagnostics',
     },
   ]);
   const caller = slackRouter.createCaller({ appContext: { services } } as never);

@@ -1,40 +1,21 @@
 import type {
   slackDeliveryService,
-  slackFollowupInbox,
-  SlackFollowupItem,
-  SlackFollowupRoute,
+  SlackFollowupInbox,
   SlackThreadReplyEvent,
 } from '@/backend/services/agent-definition';
-import type { createSlackThreadBindingReader } from './slack-thread.orchestrator';
+import { createLogger } from '@/backend/services/logger.service';
+
+const logger = createLogger('slack-followup-routing');
 
 type Ports = {
-  inbox: Pick<
-    typeof slackFollowupInbox,
-    'routes' | 'admit' | 'authorize' | 'dueNotices' | 'noticeRoute'
-  >;
-  readCurrent: ReturnType<typeof createSlackThreadBindingReader>['readCurrent'];
+  inbox: Pick<SlackFollowupInbox, 'routes' | 'admit' | 'dueNotices' | 'noticeRoute'>;
   postFollowupNotice: typeof slackDeliveryService.postFollowupNotice;
 };
 
 export function createSlackFollowupRouting(ports: Ports) {
   let noticeCursor: string | undefined;
-  async function liveRoutes(candidates: SlackFollowupRoute[]) {
-    const live = new Map<string, SlackFollowupRoute>();
-    for (const candidate of candidates) {
-      const current = await ports.readCurrent(candidate.sessionId);
-      if (current?.id === candidate.id) {
-        live.set(candidate.sessionId, candidate);
-        if (live.size > 1) {
-          break;
-        }
-      }
-    }
-    return [...live.values()];
-  }
-
   async function postNotices(signal: AbortSignal) {
     const page = await ports.inbox.dueNotices(new Date(), noticeCursor);
-    noticeCursor = page.nextCursor ?? undefined;
     for (const candidate of page.candidates) {
       if (signal.aborted) {
         return;
@@ -44,35 +25,26 @@ export function createSlackFollowupRouting(ports: Ports) {
         if (!route || route.deliveryKey !== candidate.deliveryKey) {
           return null;
         }
-        const { candidates } = await ports.inbox.routes(route);
-        const live = await liveRoutes(candidates);
-        if (live.length !== 1 || live[0]?.id !== route.id) {
-          return null;
-        }
-        const current = await ports.readCurrent(route.sessionId);
-        return current?.id === route.id ? current : null;
+        return { ...route, ffWorkspaceId: route.workspaceLink.workspaceId };
       };
-      const binding = await authorize();
-      if (binding) {
-        await ports.postFollowupNotice({
-          binding,
-          deliveryKey: candidate.deliveryKey,
-          authorize,
-          signal,
-        });
+      try {
+        const binding = await authorize();
+        if (binding) {
+          await ports.postFollowupNotice({
+            binding,
+            deliveryKey: candidate.deliveryKey,
+            authorize,
+            signal,
+          });
+        }
+      } catch {
+        logger.warn('Slack forwarding notice reconciliation failed', { bindingId: candidate.id });
       }
     }
+    noticeCursor = page.nextCursor ?? undefined;
   }
 
   return {
-    async authorizeReply(item: SlackFollowupItem) {
-      const { candidates } = await ports.inbox.routes(item);
-      const live = await liveRoutes(candidates);
-      if (live.length !== 1 || live[0]?.id !== item.bindingId) {
-        return null;
-      }
-      return ports.inbox.authorize(item);
-    },
     async persistThreadReply(event: SlackThreadReplyEvent) {
       const { payload } = event;
       const { registered, candidates } = await ports.inbox.routes({
@@ -85,11 +57,11 @@ export function createSlackFollowupRouting(ports: Ports) {
       if (!registered) {
         return false;
       }
-      const live = await liveRoutes(candidates);
-      const selection = live.length === 1 ? (live[0] ?? null) : null;
+      const sessions = new Map(candidates.map((route) => [route.sessionId, route]));
+      const selection = sessions.size === 1 ? (sessions.values().next().value ?? null) : null;
       const reason = selection
         ? null
-        : live.length > 1
+        : sessions.size > 1
           ? 'SLACK_FOLLOWUP_AMBIGUOUS'
           : 'SLACK_FOLLOWUP_NO_WORKSPACE';
       const result = await ports.inbox.admit({

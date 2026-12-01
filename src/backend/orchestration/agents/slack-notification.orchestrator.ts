@@ -38,13 +38,16 @@ export function createSlackNotifications(
       if (signal.aborted || !config.getAgentRuntimeLimits().slackIntakeEnabled) {
         return;
       }
-      await delivery.reconcileNotifications({
-        readCurrent: slackThreadBindingReader.readCurrentForRun,
-        origin: config.getTailscaleConfig?.()?.origin,
-        signal,
-      });
-      if (!signal.aborted) {
-        await slackFollowupRouting?.postNotices(signal);
+      try {
+        await delivery.reconcileNotifications({
+          readCurrent: slackThreadBindingReader.readCurrentForRun,
+          origin: config.getTailscaleConfig?.()?.origin,
+          signal,
+        });
+      } finally {
+        if (!signal.aborted) {
+          await slackFollowupRouting?.postNotices(signal);
+        }
       }
     },
   });

@@ -52,6 +52,7 @@ export {
   dispatchAgentInitialPrompt,
   eventOwnedWork,
   interruptEventInitial,
+  readReadyBackgroundPromptRuntime,
 } from './service/composition/session-core-services';
 export {
   acpEventProcessor,

@@ -82,7 +82,8 @@ const AUTH_ERRORS = new Set([
  * Holds one Slack Socket Mode connection per eligible Slack connection. The
  * listener fails closed on identity: the socket's `hello` must name the stored
  * app, and every events_api envelope must carry the stored app and workspace.
- * A supported message is acknowledged only after its ledger insert commits.
+ * A supported message is acknowledged after its ledger or follow-up inbox
+ * write commits.
  * Reconnection happens through `reconcileConnections`, run under jobRunner.
  */
 export class SlackEventSource {

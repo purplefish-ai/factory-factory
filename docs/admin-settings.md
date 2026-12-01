@@ -121,7 +121,8 @@ their next turn. If the session was stopped, resume it in Factory Factory within
 24 hours to receive pending replies. If the thread has no eligible workspace or
 has more than one, Factory Factory skips the reply. Replies never start a
 workspace. Check **Runs** for the notice receipt and **Admin → Integrations →
-Slack** for recent reply status.
+Slack** for recent reply status. If FF cannot confirm the notice was posted,
+check the Slack thread before selecting **Post a new notice** on the receipt.
 
 ## Current event automation limits
 
@@ -239,7 +240,7 @@ Paths and provider-session IDs may remain metadata. Workspace.creationMetadata,
 WorkspacePR.observation on actual included PR rows,
 AgentSession.providerMetadata and PeriodicTaskExecution.launchSnapshot preserve
 SQL NULL versus top-level JSON null. All six version-1 recovery sections are
-required, including when empty. The current profile requires all 38 canonical
+required, including when empty. The current profile requires all 42 canonical
 model classifications and its exact global exclusions. Frozen older profiles
 retain their historical capabilities, null semantics and warnings. Imports with
 unknown capabilities or sections fail before opening the writer. Versions 4–7

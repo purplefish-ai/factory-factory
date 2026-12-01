@@ -357,20 +357,20 @@ export const recoveryMetadataSchema = z
     // Existing envelopes of this profile predate the excluded Slack reaction models.
     // Their absence carries no restore authority and remains compatible.
     const slackReactionModels = Object.keys(slackReactionModelCoverage);
-    const followupModel = 'AgentSlackFollowup';
-    const includesFollowup = metadata.coverage.some(({ model }) => model === followupModel);
+    const slackFollowupModels = Object.keys(slackFollowupModelCoverage);
+    const includesFollowup = metadata.coverage.some(({ model }) =>
+      slackFollowupModels.includes(model)
+    );
     if (
       metadata.profile === questionResponsesRecoveryProfile &&
       !includesFollowup &&
       !metadata.coverage.some(({ model }) => slackReactionModels.includes(model))
     ) {
-      for (const model of slackReactionModels) {
-        expected.delete(model);
-      }
+      slackReactionModels.forEach((model) => expected.delete(model));
     }
     // Older envelopes never carried this inbox or its dispatch authority.
     if (metadata.profile === questionResponsesRecoveryProfile && !includesFollowup) {
-      expected.delete(followupModel);
+      slackFollowupModels.forEach((model) => expected.delete(model));
     }
     for (const entry of metadata.coverage) {
       const canonical = expected.get(entry.model);

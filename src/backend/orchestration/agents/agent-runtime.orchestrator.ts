@@ -127,7 +127,7 @@ export function createAgentRuntime(
   const slackNotifications = createSlackNotifications(getServices);
   jobRunner.register({
     name: SLACK_FOLLOWUP_JOB,
-    intervalMs: SERVICE_INTERVAL_MS.agentSlackNotifications,
+    intervalMs: SERVICE_INTERVAL_MS.agentSlackFollowups,
     runImmediately: true,
     run: async (signal) => {
       const services = getServices();

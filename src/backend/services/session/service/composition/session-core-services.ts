@@ -54,6 +54,19 @@ import { workspaceDataService, workspaceNotificationService } from '@/backend/se
 
 const logger = createLogger('session');
 
+/** Capture a live runtime without displacing local queued or preparing work. */
+export function readReadyBackgroundPromptRuntime(sessionId: string): object | null {
+  const runtime = acpRuntimeManager.getClient(sessionId);
+  return runtime?.isRunning() &&
+    !runtime.configurationReady &&
+    !runtime.pendingConfigUpdates &&
+    !runtime.isPromptInFlight &&
+    !acpRuntimeManager.isStopInProgress(sessionId) &&
+    sessionDomainService.getQueueLength(sessionId, { includeDispatching: true }) === 0
+    ? runtime
+    : null;
+}
+
 function cancelTimedOutToolPrompt(sessionId: string, toolUseId: string, toolName: string): void {
   if (!acpRuntimeManager.isSessionRunning(sessionId)) {
     return;

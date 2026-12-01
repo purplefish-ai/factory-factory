@@ -52,10 +52,10 @@ sources, and need the checks that cover them.
    In the same isolated app, opt in to **Continue in Factory Factory from
    Slack**, start a workspace, and wait for the forwarding notice. Add a human
    reply to the Slack thread and confirm it reaches the original session once.
-   Repeat while the session is busy and while it is stopped. Then pause the
-   automation and confirm a late reply neither starts another workspace nor
-   reaches the original session. Use **Admin → Integrations → Slack** to check
-   the reply disposition.
+   Repeat while the session is busy. Send a reply while it is stopped, then
+   resume that session in FF within 24 hours and confirm delivery. Pause the
+   automation and confirm a late reply reaches neither the original session nor
+   a new workspace. Check **Admin → Integrations → Slack** for its status.
 
 ## Mistakes this prevents
 

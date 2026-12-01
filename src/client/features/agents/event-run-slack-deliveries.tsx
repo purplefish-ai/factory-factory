@@ -48,6 +48,28 @@ export function slackPermalink(value?: string | null) {
   }
 }
 
+function DeliveryReviewAction({
+  isNotice,
+  pending,
+  onClick,
+}: {
+  isNotice: boolean;
+  pending?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground">
+        Check the Slack thread first.
+        {isNotice && ' This posts a new forwarding notice.'}
+      </span>
+      <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onClick}>
+        {isNotice ? 'Post a new notice' : 'Mark reviewed'}
+      </Button>
+    </div>
+  );
+}
+
 export function EventRunSlackDeliveries({
   deliveries,
   onReview,
@@ -70,7 +92,7 @@ export function EventRunSlackDeliveries({
               ? slackPermalink(delivery.permalink)
               : null;
           const mayReview =
-            delivery.lane === 'THREAD' && delivery.status === 'UNCERTAIN' && onReview;
+            (delivery.lane === 'THREAD' || isNotice) && delivery.status === 'UNCERTAIN' && onReview;
           return (
             <li key={delivery.id} className="space-y-1.5 rounded-md border p-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -102,20 +124,11 @@ export function EventRunSlackDeliveries({
                 </p>
               )}
               {mayReview && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    Check the Slack thread first.
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() => onReview(delivery.id)}
-                  >
-                    Mark reviewed
-                  </Button>
-                </div>
+                <DeliveryReviewAction
+                  isNotice={isNotice}
+                  pending={pending}
+                  onClick={() => onReview(delivery.id)}
+                />
               )}
             </li>
           );

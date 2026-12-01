@@ -53,38 +53,32 @@ const original: SlackFollowupRoute = {
   deliveryKey: '1:1:0',
 };
 
-function setup(candidates: SlackFollowupRoute[], live: string[], registered = true) {
+function setup(candidates: SlackFollowupRoute[], registered = true) {
   const admit = vi.fn().mockResolvedValue({ handled: true });
   const postFollowupNotice = vi.fn().mockResolvedValue(undefined);
   const routing = createSlackFollowupRouting({
     inbox: {
       routes: vi.fn().mockResolvedValue({ registered, candidates }),
       admit,
-      authorize: vi.fn().mockResolvedValue(original),
       dueNotices: vi.fn().mockResolvedValue({ candidates, nextCursor: null }),
       noticeRoute: vi.fn().mockResolvedValue(original),
     },
-    readCurrent: vi.fn((id: string) => {
-      const route = candidates.find((candidate) => candidate.sessionId === id && live.includes(id));
-      return Promise.resolve(route ? { ...route, ffWorkspaceId: 'workspace' } : null);
-    }),
     postFollowupNotice,
   });
   return { routing, admit, postFollowupNotice };
 }
 
 it('admits an ordinary reply to the only live original session while agent replies are off', async () => {
-  const stale = { ...original, id: 'removed', sessionId: 'removed-session' };
-  const { routing, admit } = setup([original, stale], ['original']);
+  const { routing, admit } = setup([original]);
   await expect(routing.persistThreadReply(event)).resolves.toBe(true);
   expect(admit).toHaveBeenCalledWith(
-    expect.objectContaining({ event, candidates: [original, stale], selection: original })
+    expect.objectContaining({ event, candidates: [original], selection: original })
   );
 });
 
 it('consumes an ambiguous thread without choosing based on the commenters allowlist', async () => {
   const second = { ...original, id: 'second', sessionId: 'other', reactorIds: ['U3'] };
-  const { routing, admit } = setup([original, second], ['original', 'other']);
+  const { routing, admit } = setup([original, second]);
   await expect(routing.persistThreadReply(event)).resolves.toBe(true);
   expect(admit).toHaveBeenCalledWith(
     expect.objectContaining({ selection: null, reason: 'SLACK_FOLLOWUP_AMBIGUOUS' })
@@ -92,7 +86,37 @@ it('consumes an ambiguous thread without choosing based on the commenters allowl
 });
 
 it('leaves an unrelated thread to the legacy intake path', async () => {
-  const { routing, admit } = setup([], [], false);
+  const { routing, admit } = setup([], false);
   await expect(routing.persistThreadReply(event)).resolves.toBe(false);
   expect(admit).not.toHaveBeenCalled();
+});
+
+it('keeps reconciling a notice page when one candidate fails', async () => {
+  const second = { ...original, id: 'second', sessionId: 'other' };
+  const postFollowupNotice = vi.fn().mockResolvedValue(undefined);
+  const dueNotices = vi
+    .fn()
+    .mockResolvedValue({ candidates: [original, second], nextCursor: 'next' });
+  const routing = createSlackFollowupRouting({
+    inbox: {
+      routes: vi.fn(),
+      admit: vi.fn(),
+      dueNotices,
+      noticeRoute: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Unavailable'))
+        .mockResolvedValue(second),
+    },
+    postFollowupNotice,
+  });
+  const signal = new AbortController().signal;
+
+  await routing.postNotices(signal);
+
+  expect(postFollowupNotice).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ binding: expect.objectContaining({ id: second.id }) })
+  );
+  dueNotices.mockResolvedValue({ candidates: [], nextCursor: null });
+  await routing.postNotices(signal);
+  expect(dueNotices).toHaveBeenLastCalledWith(expect.any(Date), 'next');
 });

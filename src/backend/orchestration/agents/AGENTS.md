@@ -1,16 +1,11 @@
 # Event automation orchestration
 
-Composition around the agent-definition capsule: the event runtime's recurring
-jobs and its Slack listener, the launch consumer that turns a claimed run into a
-workspace and session, run monitoring and recovery, and the authoring and
-management flows that need other capsules. This guide so far covers the event
-runtime's jobs, how the runtime stops, and saved management and authoring; the
-consumer, monitoring and recovery flows are described in the
-[`event-run/` guide](event-run/AGENTS.md), whose rules the migration of the
-agent-runtime note will add. The [services guide](../../services/AGENTS.md)
-covers capsule boundaries; the job runner is in "Recurring work" in the
-[backend process guide](../../AGENTS.md). Bare file names below are in this
-directory; paths that start with `src/` are from the repository root.
+This directory composes event automation jobs, provider intake, and saved
+automation authoring. See the [launch guide](event-run/AGENTS.md) for workspace
+launch and recovery, the [services guide](../../services/AGENTS.md) for capsule
+boundaries, and the [backend guide](../../AGENTS.md) for recurring jobs. Bare
+file names are relative to this directory. Paths starting with `src/` are
+relative to the repository root.
 
 ## Owns, and does not own
 
@@ -52,9 +47,10 @@ Each runs at start, then waits its interval after a run ends:
 - `agent-slack-notifications`, 5 seconds: reserve and deliver reactor DMs from
   persisted run outcomes and posted questions, reconcile expired sends, and post
   reply forwarding notices for eligible linked threads.
-- `agent-slack-followups`, 5 seconds: admit pending inbox items to their
-  original live sessions, renew in-flight claims, and maintain inbox retention
-  even while Slack intake is off.
+- `agent-slack-followups`, 5 seconds: maintain inbox retention. With intake on,
+  renew claims and dispatch pending replies to their original sessions. Shutdown
+  closes admission before stopping sessions and drains receipts before closing
+  the database.
 
 There is no separate activation or retention job.
 

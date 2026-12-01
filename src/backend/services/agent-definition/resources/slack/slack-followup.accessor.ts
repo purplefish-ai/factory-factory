@@ -13,6 +13,7 @@ import {
   loadSlackFollowupRoutes,
   readSlackFollowupRoute,
   type SlackFollowupAddress,
+  type SlackFollowupOriginMatcher,
   type SlackFollowupRoute,
 } from './slack-thread-binding.accessor';
 
@@ -129,10 +130,11 @@ function permitted(route: SlackFollowupRoute, actorId: string, replyTs: string) 
 async function routesWithDisposition(
   tx: Prisma.TransactionClient,
   address: SlackFollowupAddress,
-  now: Date
+  now: Date,
+  matchesLiveOrigin: SlackFollowupOriginMatcher
 ) {
   const earliest = new Date(now.getTime() - IDENTITY_WINDOW_MS);
-  const routes = await loadSlackFollowupRoutes(tx, address, earliest);
+  const routes = await loadSlackFollowupRoutes(tx, address, earliest, matchesLiveOrigin);
   if (routes.registered) {
     return routes;
   }
@@ -190,7 +192,7 @@ function replyDisposition(
   };
 }
 
-function receive(admission: Admission) {
+function receive(matchesLiveOrigin: SlackFollowupOriginMatcher, admission: Admission) {
   const { event, now } = admission;
   const { payload } = event;
   if (
@@ -215,7 +217,7 @@ function receive(admission: Admission) {
     if (previous) {
       return { handled: true };
     }
-    const current = await routesWithDisposition(tx, address, now);
+    const current = await routesWithDisposition(tx, address, now, matchesLiveOrigin);
     if (!current.registered) {
       return { handled: false };
     }
@@ -363,7 +365,7 @@ function liveClaim(item: SlackFollowupItem, now: Date) {
   };
 }
 
-function authorize(item: SlackFollowupItem) {
+function authorize(matchesLiveOrigin: SlackFollowupOriginMatcher, item: SlackFollowupItem) {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     const claim = await tx.agentSlackFollowup.findFirst({
@@ -376,7 +378,8 @@ function authorize(item: SlackFollowupItem) {
     const { candidates } = await loadSlackFollowupRoutes(
       tx,
       addressOf(original),
-      new Date(now.getTime() - IDENTITY_WINDOW_MS)
+      new Date(now.getTime() - IDENTITY_WINDOW_MS),
+      matchesLiveOrigin
     );
     // A run reserves a globally unique session ID, so two routes are two destinations.
     const route = candidates.length === 1 ? candidates[0] : undefined;
@@ -430,8 +433,10 @@ function settle(item: SlackFollowupItem, settlement: Settlement, now: Date) {
 }
 
 export const slackFollowupAccessor = {
-  routes: (address: SlackFollowupAddress) =>
-    prisma.$transaction((tx) => routesWithDisposition(tx, addressOf(address), new Date())),
+  routes: (matchesLiveOrigin: SlackFollowupOriginMatcher, address: SlackFollowupAddress) =>
+    prisma.$transaction((tx) =>
+      routesWithDisposition(tx, addressOf(address), new Date(), matchesLiveOrigin)
+    ),
   admit: receive,
   maintain: (now: Date) => ledgerTransaction((tx) => expire(tx, now)),
   claimNext,
@@ -439,8 +444,8 @@ export const slackFollowupAccessor = {
   renew,
   settle,
   dueNotices: listSlackFollowupNotices,
-  noticeRoute: (bindingId: string) =>
-    prisma.$transaction((tx) => readSlackFollowupRoute(tx, bindingId)),
+  noticeRoute: (matchesLiveOrigin: SlackFollowupOriginMatcher, bindingId: string) =>
+    prisma.$transaction((tx) => readSlackFollowupRoute(tx, bindingId, matchesLiveOrigin)),
   recentReasons: () =>
     prisma.agentSlackFollowup.findMany({
       where: { status: { not: registrationStatus } },

@@ -136,6 +136,43 @@ it('omits reply history while there are no rows to show', () => {
   expect(document.querySelector('[aria-label="Recent Slack thread replies"]')).toBeNull();
 });
 
+it('reports a failed reply history load without exposing the server error', () => {
+  api.followupHistory.mockReturnValue({
+    isError: true,
+    error: new Error('Private Slack diagnostic'),
+  });
+
+  act(mount);
+
+  const history = document.querySelector('[aria-label="Recent Slack thread replies"]');
+  expect(history?.textContent).toContain('Couldn’t load recent Slack replies.');
+  expect(history?.textContent).not.toContain('Private Slack diagnostic');
+  expect(button('Connect Slack')).toBeDefined();
+});
+
+it.each([
+  ['PENDING', 'AUTHORITY_UNAVAILABLE', 'Waiting to confirm the linked workspace and session.'],
+  ['SKIPPED', 'SLACK_FOLLOWUP_INVALID', 'Continue in the original FF session.'],
+  [
+    'UNCERTAIN',
+    'SLACK_FOLLOWUP_DISPATCH_UNCONFIRMED',
+    'Factory Factory couldn’t confirm the turn.',
+  ],
+  ['UNCERTAIN', 'PROVIDER_OUTCOME_UNCERTAIN', 'The agent provider’s response was inconclusive.'],
+])('explains a %s reply with reason %s', (status, reason, explanation) => {
+  api.followupHistory.mockReturnValue({
+    data: [
+      { id: 'reply', channelId: 'C123', status, reason, createdAt: '2026-12-01T16:03:00.000Z' },
+    ],
+  });
+
+  act(mount);
+
+  const history = document.querySelector('[aria-label="Recent Slack thread replies"]');
+  expect(history?.textContent).toContain(explanation);
+  expect(history?.textContent).not.toContain(reason);
+});
+
 it('preserves the draft and shows a connection error on failed save', async () => {
   api.connect.mockRejectedValue(new Error('Slack rejected this bot token.'));
   mount();

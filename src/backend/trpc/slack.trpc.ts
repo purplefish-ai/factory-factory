@@ -21,7 +21,7 @@ export const slackRouter = router({
       return items.map(({ id, channelId, status, reason, createdAt }) => ({
         id,
         channelId,
-        status,
+        status: slackFollowupHistoryItemSchema.shape.status.parse(status),
         reason,
         createdAt: createdAt.toISOString(),
       }));

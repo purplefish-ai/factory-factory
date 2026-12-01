@@ -25,8 +25,8 @@ export const slackDeliveryService = createSlackDeliveryService((value) =>
   cryptoService.decrypt(value)
 );
 export {
-  slackFollowupInbox,
-  type SlackFollowupItem,
+  createSlackFollowupInbox,
+  type SlackFollowupInbox,
   type SlackFollowupRoute,
 } from './service/slack/slack-followup.service';
 
