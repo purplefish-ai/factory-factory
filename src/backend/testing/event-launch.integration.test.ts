@@ -205,7 +205,7 @@ it('waits for the provisioning slot before recording the setup deadline', async 
   >('@/backend/orchestration/agents/event-run/event-run-launch.orchestrator');
   const preparation = h.owner.eventRunLaunch.preparation.bind(h.owner.eventRunLaunch);
   const setupRecordedAt: number[] = [];
-  vi.spyOn(h.owner.eventRunLaunch, 'preparation').mockImplementation(async (claim, state) => {
+  vi.spyOn(h.owner.eventRunLaunch, 'preparation').mockImplementation((claim, state) => {
     if (state === 'SETUP') {
       setupRecordedAt.push(Date.now());
     }

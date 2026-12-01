@@ -328,7 +328,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   private createDefaultEntry(workspaceId: string, projectId: string): WorkspaceSnapshotEntry {
     this.rawSessionIsWorkingByWorkspaceId.set(workspaceId, false);
     this.hydratedFields.set(workspaceId, new Set());
+    const initQueuePosition = this.initQueuePositions.get(workspaceId);
     return {
+      ...(initQueuePosition !== undefined && { initQueuePosition }),
       workspaceId,
       projectId,
       version: 0,
@@ -625,10 +627,6 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         );
       }
       entry = this.createDefaultEntry(workspaceId, update.projectId);
-      const queuePosition = this.initQueuePositions.get(workspaceId);
-      if (queuePosition !== undefined) {
-        entry.initQueuePosition = queuePosition;
-      }
     }
     if (tombstone) {
       this.clearRemovalTombstone(workspaceId);

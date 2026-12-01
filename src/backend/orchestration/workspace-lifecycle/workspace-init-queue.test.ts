@@ -161,13 +161,15 @@ describe('workspace initialization queue', () => {
     await flush();
 
     const order: string[] = [];
-    const unslotted = enqueueWorkspaceInitializationTask('ws-recover', async () => {
+    const unslotted = enqueueWorkspaceInitializationTask('ws-recover', () => {
       order.push('recover');
+      return Promise.resolve();
     });
     const slotted = enqueueWorkspaceInitializationTask(
       'ws-rerun',
-      async () => {
+      () => {
         order.push('rerun');
+        return Promise.resolve();
       },
       { slot: 'interactive' }
     );
