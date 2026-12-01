@@ -37,14 +37,11 @@ const pendingArchives = new Map<string, PendingArchive>();
 const archiveExclusions = new Map<string, number>();
 /**
  * An ARCHIVING row this process abandoned because its status write failed.
- * `source` is null for a row taken over from elsewhere; `stamp` is the
- * `updatedAt` its lease last wrote, so the record lapses once anyone else
- * writes the row.
+ * Its attempt ID still matches after an unrelated write moves updatedAt.
  */
 interface InterruptedArchive {
   source: ArchiveSourceStatus | null;
-  removalStarted: boolean;
-  stamp: Date;
+  attemptId: string;
 }
 const interruptedArchives = new Map<string, InterruptedArchive>();
 
@@ -228,13 +225,26 @@ async function handleGitHubIssueOnArchive(
   }
 }
 
+class ArchiveOwnershipLostError extends ApplicationError {
+  constructor() {
+    super('CONFLICT', 'Archive attempt lost ownership');
+  }
+}
+
 /**
  * Where an archive attempt stands. Once worktree removal may have started, in
  * this attempt or an earlier one, a failure moves the workspace forward to
  * FAILED and never back to READY, and nothing snapshots the worktree again.
  */
 interface ArchiveProgress {
+  attemptId: string;
   removalStarted: boolean;
+}
+
+async function assertArchiveOwnership(workspaceId: string, attemptId: string) {
+  if (!(await workspaceArchiveLeaseService.ownsAttempt(workspaceId, attemptId))) {
+    throw new ArchiveOwnershipLostError();
+  }
 }
 
 async function completeArchive(
@@ -243,14 +253,16 @@ async function completeArchive(
   services: ArchiveWorkspaceDependencies,
   progress: ArchiveProgress
 ) {
-  progress.removalStarted ||=
-    await worktreeLifecycleService.archiveRemovalMayHaveStarted(workspace);
-
+  await assertArchiveOwnership(workspace.id, progress.attemptId);
   await cleanupWorkspaceRuntimeResources(workspace.id, services, 'archive', workspace);
 
   try {
     if (!progress.removalStarted) {
+      await assertArchiveOwnership(workspace.id, progress.attemptId);
       await worktreeLifecycleService.snapshotWorkspaceWorktree(workspace, options);
+    }
+    if (!(await workspaceArchiveLeaseService.checkpointRemoval(workspace.id, progress.attemptId))) {
+      throw new ArchiveOwnershipLostError();
     }
     progress.removalStarted = true;
     // Sandbox only: a crash here leaves the row ARCHIVING with its snapshot taken and its
@@ -266,7 +278,10 @@ async function completeArchive(
     throw error;
   }
 
-  const archivedWorkspace = await workspaceStateMachine.markArchived(workspace.id);
+  const archivedWorkspace = await workspaceStateMachine.markArchived(
+    workspace.id,
+    progress.attemptId
+  );
   // Only now, with ARCHIVED committed and terminal, drop the attachments Retry
   // needed and all but a failed setup's log tail. Best effort; never throws.
   await archivedWorkspaceBlobRetentionService.releaseAfterArchive(workspace.id);
@@ -419,20 +434,18 @@ async function performArchive(
   return await workspaceActivityService.withNotificationsSuppressed(workspace.id, async () => {
     let statusBeforeArchive: ArchiveSourceStatus | null;
     let target = workspace;
-    let stamp: Date;
+    let progress: ArchiveProgress;
     if (resume) {
       statusBeforeArchive = resume.source;
-      stamp = resume.stamp;
+      progress = resume;
     } else {
       try {
         const started = await workspaceStateMachine.startArchivingWithSourceStatus(workspace.id);
         statusBeforeArchive = started.previousStatus;
-        stamp = started.workspace.updatedAt;
-        // The caller's row may predate another attempt that marked this one incomplete.
-        target = {
-          ...workspace,
-          status: started.previousStatus,
-          initErrorMessage: started.workspace.initErrorMessage,
+        target = { ...workspace, ...started.workspace };
+        progress = {
+          attemptId: started.attemptId,
+          removalStarted: started.workspace.archiveIncomplete,
         };
       } catch (error) {
         return await resolveArchiveTransitionConflict(
@@ -445,14 +458,17 @@ async function performArchive(
       }
     }
 
-    const lease = workspaceArchiveLeaseService.hold(workspace.id, stamp);
-    const progress: ArchiveProgress = { removalStarted: resume?.removalStarted === true };
+    const lease = workspaceArchiveLeaseService.hold(workspace.id, progress.attemptId);
     let archived: ArchiveWorkspaceResult;
     try {
       archived = await completeArchive(target, options, services, progress);
     } catch (error) {
-      const finalStamp = await lease.release();
-      await settleFailedArchive(workspace.id, statusBeforeArchive, progress, error, finalStamp);
+      await lease.release();
+      if (
+        !(error instanceof ArchiveOwnershipLostError || error instanceof WorkspaceStateMachineError)
+      ) {
+        await settleFailedArchive(workspace.id, statusBeforeArchive, progress, error);
+      }
       throw error;
     }
     await lease.release();
@@ -462,31 +478,40 @@ async function performArchive(
 }
 
 /** Failure handling for this attempt, and the lease the attempt holds. */
-interface ArchiveResume {
+interface ArchiveResume extends ArchiveProgress {
   /** The status to roll back to, or null for a row taken over from elsewhere. */
   source: ArchiveSourceStatus | null;
-  removalStarted: boolean;
-  stamp: Date;
 }
 
 /**
  * Claim an ARCHIVING row that no archive in this process is running (the
  * caller holds its pending entry). This process's own interrupted attempt
- * resumes at once while nobody else has written the row; any other row only
+ * resumes at once while it still owns the row; any other row only
  * once its lease is stale, since another process may still be archiving it.
  * The claim is a compare-and-swap on `updatedAt`, so at most one claimer wins.
  */
 async function claimArchivingRow(workspace: WorkspaceWithProject): Promise<ArchiveResume | null> {
   const interrupted = interruptedArchives.get(workspace.id);
-  const own = interrupted?.stamp.getTime() === workspace.updatedAt.getTime() ? interrupted : null;
+  const own = interrupted?.attemptId === workspace.archiveAttemptId ? interrupted : null;
   if (interrupted && !own) {
     interruptedArchives.delete(workspace.id);
   }
   if (!(own || workspaceArchiveLeaseService.isStale(workspace.updatedAt))) {
     return null;
   }
-  const stamp = await workspaceArchiveLeaseService.claim(workspace.id, workspace.updatedAt);
-  if (!stamp) {
+  // An old attempt has no token. Carry its pre-upgrade ref (if any) into the
+  // claim itself so that a second crash cannot discard that evidence.
+  const removalStarted =
+    workspace.archiveAttemptId === null
+      ? await worktreeLifecycleService.archiveRemovalMayHaveStarted(workspace)
+      : workspace.archiveIncomplete;
+  const claimed = await workspaceArchiveLeaseService.claim(
+    workspace.id,
+    workspace.updatedAt,
+    workspace.archiveAttemptId,
+    removalStarted
+  );
+  if (!claimed) {
     return null;
   }
   if (!own) {
@@ -495,12 +520,16 @@ async function claimArchivingRow(workspace: WorkspaceWithProject): Promise<Archi
       leaseWrittenAt: workspace.updatedAt.toISOString(),
     });
   }
-  return { source: own?.source ?? null, removalStarted: own?.removalStarted === true, stamp };
+  return {
+    source: own?.source ?? null,
+    removalStarted: claimed.archiveIncomplete,
+    attemptId: claimed.attemptId,
+  };
 }
 
 /**
  * Before removal starts, roll back to the previous status. After it, move
- * forward to FAILED with the archive-incomplete marker, since the worktree may
+ * forward to FAILED with the removal checkpoint preserved, since the worktree may
  * be partly gone and must not be presented as ready or set up again. A row
  * taken over from elsewhere has no known previous status, so it goes to FAILED.
  */
@@ -508,30 +537,36 @@ async function settleFailedArchive(
   workspaceId: string,
   statusBeforeArchive: ArchiveSourceStatus | null,
   progress: ArchiveProgress,
-  error: unknown,
-  stamp: Date
+  error: unknown
 ): Promise<void> {
   const message = toError(error).message;
   try {
     if (progress.removalStarted) {
       await workspaceStateMachine.transition(workspaceId, 'FAILED', {
+        archiveAttemptId: progress.attemptId,
         errorMessage: formatArchiveIncompleteMessage(
           statusBeforeArchive ? message : `recovery after restart failed: ${message}`
         ),
       });
     } else if (statusBeforeArchive) {
-      await workspaceStateMachine.transition(workspaceId, statusBeforeArchive);
+      await workspaceStateMachine.transition(workspaceId, statusBeforeArchive, {
+        archiveAttemptId: progress.attemptId,
+      });
     } else {
       await workspaceStateMachine.transition(workspaceId, 'FAILED', {
+        archiveAttemptId: progress.attemptId,
         errorMessage: `Archive recovery failed after restart: ${message}`,
       });
     }
     interruptedArchives.delete(workspaceId);
   } catch (settleError) {
+    if (settleError instanceof WorkspaceStateMachineError) {
+      interruptedArchives.delete(workspaceId);
+      return;
+    }
     interruptedArchives.set(workspaceId, {
       source: statusBeforeArchive,
-      removalStarted: progress.removalStarted,
-      stamp,
+      attemptId: progress.attemptId,
     });
     logger.error('Failed to settle workspace status after archive failure', {
       workspaceId,

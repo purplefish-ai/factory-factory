@@ -4,7 +4,6 @@ import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-erro
 import { workspaceRetryAuthorityService } from '@/backend/services/agent-definition';
 import { eventSessionAuthority, EventSessionFenceError } from '@/backend/services/session';
 import { workspaceDataService } from '@/backend/services/workspace';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceInitGuard, WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 
 type Workspace = {
@@ -12,6 +11,7 @@ type Workspace = {
   projectId: string;
   status: string;
   worktreePath: string | null;
+  archiveIncomplete: boolean;
   initErrorMessage: string | null;
   initRetryCount: number;
   creationSource: string;
@@ -127,7 +127,7 @@ export async function readWorkspaceRetryAvailability(
   ) {
     return blocked('NOT_RETRYABLE', 'Workspace setup does not need retrying.');
   }
-  if (workspace.status === 'FAILED' && hasArchiveIncompleteMarker(workspace.initErrorMessage)) {
+  if (workspace.status === 'FAILED' && workspace.archiveIncomplete) {
     return blocked(
       'ARCHIVE_INCOMPLETE',
       'The archive did not finish, so setup cannot be retried. Archive the workspace again to finish.'

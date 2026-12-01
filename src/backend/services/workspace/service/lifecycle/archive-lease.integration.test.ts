@@ -1,3 +1,6 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import {
   clearIntegrationDatabase,
@@ -53,23 +56,23 @@ it('lets exactly one of two concurrent claims win a stale row both observed', as
   const observed = await workspace('stale', 'ARCHIVING', new Date(Date.now() - 10 * 60_000));
 
   const claims = await Promise.all([
-    lease.claim('stale', observed),
-    lease.claim('stale', observed),
+    lease.claim('stale', observed, null, false),
+    lease.claim('stale', observed, null, false),
   ]);
 
   const winners = claims.filter((stamp) => stamp !== null);
   expect(winners).toHaveLength(1);
-  expect(await readUpdatedAt('stale')).toEqual(winners[0]);
+  expect(await readUpdatedAt('stale')).toEqual(winners[0]?.updatedAt);
   expect(lease.isStale(await readUpdatedAt('stale'))).toBe(false);
 });
 
 it('refuses a claim once anyone has written the row, or once it left ARCHIVING', async () => {
   const observed = await workspace('renewed', 'ARCHIVING', new Date(Date.now() - 10 * 60_000));
-  expect(await accessor.renewArchiving('renewed', new Date())).toBe(true);
-  await expect(lease.claim('renewed', observed)).resolves.toBeNull();
+  await db.prisma.workspace.update({ where: { id: 'renewed' }, data: { name: 'renamed' } });
+  await expect(lease.claim('renewed', observed, null, false)).resolves.toBeNull();
 
   const failedAt = await workspace('failed', 'FAILED', new Date(Date.now() - 10 * 60_000));
-  await expect(lease.claim('failed', failedAt)).resolves.toBeNull();
+  await expect(lease.claim('failed', failedAt, null, false)).resolves.toBeNull();
   expect(await readUpdatedAt('failed')).toEqual(failedAt);
 });
 
@@ -77,12 +80,87 @@ it('renews only an ARCHIVING row', async () => {
   const old = new Date(Date.now() - 10 * 60_000);
   await workspace('archiving', 'ARCHIVING', old);
   await workspace('archived', 'ARCHIVED', old);
+  const claim = await lease.claim('archiving', old, null, false);
+  if (!claim) {
+    throw new Error('Expected claim');
+  }
+  await db.prisma.workspace.update({
+    where: { id: 'archiving' },
+    data: { name: 'unrelated write' },
+  });
   const renewedAt = new Date();
 
-  expect(await accessor.renewArchiving('archiving', renewedAt)).toBe(true);
-  expect(await accessor.renewArchiving('archived', renewedAt)).toBe(false);
+  expect(await accessor.renewArchiving('archiving', claim.attemptId, renewedAt)).toBe(true);
+  expect(await accessor.renewArchiving('archived', claim.attemptId, renewedAt)).toBe(false);
   expect(await readUpdatedAt('archiving')).toEqual(renewedAt);
   expect(await readUpdatedAt('archived')).toEqual(old);
+});
+
+it('fences renewal, removal and settlement by an overtaken token', async () => {
+  await workspace('owned', 'READY', new Date(0));
+  const { workspaceStateMachine } =
+    await vi.importActual<typeof import('./state-machine.service')>('./state-machine.service');
+  const worktreePath = join(db.tempDir, 'worktrees', 'owned');
+  mkdirSync(worktreePath, { recursive: true });
+  execFileSync('git', ['init', '--quiet'], { cwd: worktreePath });
+  await db.prisma.project.update({
+    where: { id: 'p' },
+    data: { repoPath: worktreePath, worktreeBasePath: join(db.tempDir, 'worktrees') },
+  });
+  await db.prisma.workspace.update({ where: { id: 'owned' }, data: { worktreePath } });
+  const first = await workspaceStateMachine.startArchivingWithSourceStatus('owned');
+  const second = await lease.claim('owned', first.workspace.updatedAt, first.attemptId, false);
+  if (!second) {
+    throw new Error('Expected takeover');
+  }
+  expect(await accessor.renewArchiving('owned', first.attemptId, new Date())).toBe(false);
+  expect(await lease.ownsAttempt('owned', first.attemptId)).toBe(false);
+  expect(await lease.ownsAttempt('owned', second.attemptId)).toBe(true);
+  expect(await lease.checkpointRemoval('owned', first.attemptId)).toBe(false);
+  await expect(workspaceStateMachine.markArchived('owned', first.attemptId)).rejects.toThrow(
+    'lost ownership'
+  );
+  await expect(
+    workspaceStateMachine.transition('owned', 'FAILED', { archiveAttemptId: first.attemptId })
+  ).rejects.toThrow('lost ownership');
+  // A snapshot can succeed with no ref (an unborn, clean worktree). Its removal
+  // checkpoint must still survive a crash and a further takeover.
+  const { workspaceDataService } =
+    await vi.importActual<typeof import('./data.service')>('./data.service');
+  const { worktreeLifecycleService } = await vi.importActual<
+    typeof import('../worktree/worktree-lifecycle.service')
+  >('../worktree/worktree-lifecycle.service');
+  const owned = await workspaceDataService.findByIdWithProject('owned');
+  if (!owned) {
+    throw new Error('Expected worktree');
+  }
+  await worktreeLifecycleService.snapshotWorkspaceWorktree(owned, {});
+  expect(
+    execFileSync('git', ['for-each-ref', 'refs/factory-factory/archive/owned'], {
+      cwd: worktreePath,
+      encoding: 'utf8',
+    })
+  ).toBe('');
+  expect(await lease.checkpointRemoval('owned', second.attemptId)).toBe(true);
+  const beforeCrash = await db.prisma.workspace.findUniqueOrThrow({ where: { id: 'owned' } });
+  expect(beforeCrash.archiveIncomplete).toBe(true);
+  const third = await lease.claim(
+    'owned',
+    beforeCrash.updatedAt,
+    second.attemptId,
+    beforeCrash.archiveIncomplete
+  );
+  if (!third) {
+    throw new Error('Expected takeover after checkpoint');
+  }
+  expect(third.archiveIncomplete).toBe(true);
+  await expect(workspaceStateMachine.markArchived('owned', third.attemptId)).resolves.toMatchObject(
+    {
+      status: 'ARCHIVED',
+      archiveAttemptId: null,
+      archiveIncomplete: false,
+    }
+  );
 });
 
 it('lists only ARCHIVING rows whose lease is stale, oldest first and bounded', async () => {
@@ -105,6 +183,7 @@ it('lists a lease exactly at the threshold, which isStale also counts as stale',
     vi.setSystemTime(now);
     expect(lease.isStale(new Date(now - staleAfterMs))).toBe(true);
     expect(await lease.findStaleIds(10)).toEqual(['boundary']);
+    expect(await lease.claim('boundary', new Date(now - staleAfterMs), null, false)).not.toBeNull();
   } finally {
     vi.useRealTimers();
   }

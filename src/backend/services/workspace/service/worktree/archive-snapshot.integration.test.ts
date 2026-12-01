@@ -164,6 +164,20 @@ describe('archive snapshot against real Git', () => {
     );
   });
 
+  it.each(['invalid-ref', 'a'.repeat(40)])(
+    'keeps a legacy archive claimable when its ref cannot resolve (%s)',
+    async (contents) => {
+      const refFile = path.join(repoPath, '.git', ARCHIVE_REF);
+      await mkdir(path.dirname(refFile), { recursive: true });
+      await writeFile(refFile, `${contents}\n`);
+      await expect(
+        worktreeLifecycleService.archiveRemovalMayHaveStarted(
+          makeWorkspace({ status: 'ARCHIVING', archiveAttemptId: null })
+        )
+      ).rejects.toThrow(/ref/);
+    }
+  );
+
   it('never commits the deletions of a partly removed worktree when archive is retried', async () => {
     await makeUncommittedChanges();
     await worktreeLifecycleService.snapshotWorkspaceWorktree(makeWorkspace(), {});
@@ -178,6 +192,7 @@ describe('archive snapshot against real Git', () => {
       makeWorkspace({ status: 'ARCHIVING' }),
       makeWorkspace({
         status: 'FAILED',
+        archiveIncomplete: true,
         initErrorMessage: 'Archive incomplete: removal timed out. Archive again to finish.',
       }),
     ]) {
@@ -188,6 +203,7 @@ describe('archive snapshot against real Git', () => {
     await worktreeLifecycleService.cleanupWorkspaceWorktree(
       makeWorkspace({
         status: 'FAILED',
+        archiveIncomplete: true,
         initErrorMessage: 'Archive incomplete: removal timed out. Archive again to finish.',
       }),
       {}

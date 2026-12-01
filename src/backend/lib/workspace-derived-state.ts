@@ -24,7 +24,7 @@ export interface WorkspaceDerivedFlowState {
 
 export interface WorkspaceDerivedStateInput {
   lifecycle: WorkspaceStatus;
-  /** From the row's `initErrorMessage` marker; see `workspace-archive-incomplete.ts`. */
+  /** The persisted pre-removal checkpoint. */
   archiveIncomplete: boolean;
   prSummary?: WorkspacePRSummary;
   prUrl: string | null;

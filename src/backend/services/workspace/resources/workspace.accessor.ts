@@ -159,6 +159,7 @@ export type WorkspaceWithRatchet = Flattened<
  * session capsule's own reads.
  */
 const workspaceBlobOmit = {
+  archiveAttemptId: true,
   initOutput: true,
   creationMetadata: true,
 } satisfies Prisma.WorkspaceOmit;
@@ -585,10 +586,35 @@ class WorkspaceAccessor {
   ): Promise<{ count: number }> {
     return withWorkspaceInitGuard(id, guard, (transaction) =>
       transaction.workspace.updateMany({
-        where: { id, status: fromStatus },
+        where: {
+          id,
+          status: fromStatus,
+          ...(fromStatus === 'FAILED' && { archiveIncomplete: false }),
+        },
         data,
       })
     );
+  }
+
+  async transitionArchiveWithCas(
+    id: string,
+    fromStatus: WorkspaceStatus,
+    expectedAttemptId: string | null,
+    data: Pick<
+      Prisma.WorkspaceUpdateManyMutationInput,
+      'status' | 'archiveAttemptId' | 'archiveIncomplete' | 'initErrorMessage'
+    >
+  ): Promise<Workspace | null> {
+    const [row] = await prisma.workspace.updateManyAndReturn({
+      where: {
+        id,
+        status: fromStatus,
+        archiveAttemptId: expectedAttemptId,
+        ...(data.status === 'READY' && { archiveIncomplete: false }),
+      },
+      data,
+    });
+    return row ?? null;
   }
 
   /**
@@ -757,20 +783,6 @@ class WorkspaceAccessor {
       orderBy: { createdAt: 'asc' },
     });
     return rows.map(withProjectAndPR);
-  }
-
-  /**
-   * IDs of the oldest ARCHIVING workspaces last written at or before `cutoff`.
-   * Polled, so identifiers only; the archive reads each row it takes over.
-   */
-  async findStaleArchivingIds(cutoff: Date, take: number): Promise<string[]> {
-    const rows = await prisma.workspace.findMany({
-      where: { status: 'ARCHIVING', updatedAt: { lte: cutoff } },
-      select: { id: true },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
-    return rows.map((row) => row.id);
   }
 
   /**

@@ -74,6 +74,8 @@ describe('WorkspaceCreationService', () => {
     ratchetState: 'IDLE',
     ratchetLastCheckedAt: null,
     hasHadSessions: false,
+    archiveAttemptId: null,
+    archiveIncomplete: false,
     initErrorMessage: null,
     initOutput: null,
     initStartedAt: null,

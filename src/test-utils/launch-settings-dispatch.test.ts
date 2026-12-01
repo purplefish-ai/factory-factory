@@ -97,6 +97,7 @@ function setup(provider: ChatProvider) {
     workspace: {
       status: 'READY' as const,
       worktreePath: '/tmp/launch-dispatch',
+      archiveIncomplete: false,
       initErrorMessage: null,
     },
   };

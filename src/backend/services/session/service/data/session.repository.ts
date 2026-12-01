@@ -60,7 +60,7 @@ type SessionAccessor = {
 };
 
 /** Workspace reads here omit the large `initOutput` and `creationMetadata` blobs. */
-type SessionWorkspace = Omit<Workspace, 'initOutput' | 'creationMetadata'>;
+type SessionWorkspace = Omit<Workspace, 'initOutput' | 'creationMetadata' | 'archiveAttemptId'>;
 
 type WorkspaceAccessor = {
   findById(id: string): Promise<SessionWorkspace | null>;

@@ -268,9 +268,21 @@ class GitOpsService {
   }
 
   /** The commit a private ref points at, or null when the ref does not exist. */
-  readPrivateRef(cwd: string, ref: string): Promise<string | null> {
+  async readPrivateRef(cwd: string, ref: string): Promise<string | null> {
     assertAppPrivateRef(ref);
-    return resolveCommit(cwd, ref);
+    const commit = await resolveCommit(cwd, ref);
+    if (commit) {
+      return commit;
+    }
+    // rev-parse also returns 1 for malformed refs and missing target objects.
+    // Only a clean enumeration with no matching ref proves it was never written.
+    const refs = await gitCommand(['for-each-ref', '--format=%(refname)', ref], cwd);
+    if (refs.code !== 0 || refs.stderr.trim() || refs.stdout.split(/\r?\n/).includes(ref)) {
+      throw new ApplicationError('INTERNAL_ERROR', `Unable to verify archive ref ${ref}`, {
+        cause: refs,
+      });
+    }
+    return null;
   }
 
   private async writePrivateRef(cwd: string, ref: string, sha: string): Promise<void> {

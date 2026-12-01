@@ -1,7 +1,6 @@
 import { toError } from '@/backend/lib/error-utils';
 import { createLogger } from '@/backend/services/logger.service';
 import { workspaceArchiveRecoveryAccessor } from '@/backend/services/workspace/resources/workspace-archive-recovery.accessor';
-import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 
 const logger = createLogger('workspace-archive-lease');
 
@@ -18,10 +17,8 @@ export const ARCHIVE_LEASE_STALE_MS = 2 * 60_000;
 
 /** The lease an archive holds on its ARCHIVING row while it runs. */
 export interface ArchiveLease {
-  /** The `updatedAt` this lease last wrote. */
-  readonly stamp: Date;
-  /** Stop renewing; resolves with the final stamp once a renewal in flight settles. */
-  release(): Promise<Date>;
+  /** Stop renewing and wait for an in-flight renewal. */
+  release(): Promise<void>;
 }
 
 class WorkspaceArchiveLeaseService {
@@ -31,37 +28,44 @@ class WorkspaceArchiveLeaseService {
 
   /** IDs of the oldest stale ARCHIVING rows (see `isStale`), at most `limit`. */
   findStaleIds(limit: number): Promise<string[]> {
-    return workspaceAccessor.findStaleArchivingIds(
+    return workspaceArchiveRecoveryAccessor.findStaleArchivingIds(
       new Date(Date.now() - ARCHIVE_LEASE_STALE_MS),
       limit
     );
   }
 
-  /**
-   * Take the lease of an ARCHIVING row last written at `observedUpdatedAt`.
-   * Of several claimers that observed the same value, at most one succeeds.
-   * Returns the new stamp, or null when the claim was lost.
-   */
-  async claim(workspaceId: string, observedUpdatedAt: Date): Promise<Date | null> {
+  /** Install the token and removal evidence in the same observed-row CAS. */
+  claim(
+    workspaceId: string,
+    observedUpdatedAt: Date,
+    expectedAttemptId: string | null,
+    archiveIncomplete: boolean
+  ) {
     const stamp = new Date(Math.max(Date.now(), observedUpdatedAt.getTime() + 1));
-    const claimed = await workspaceArchiveRecoveryAccessor.claimArchiving(
+    return workspaceArchiveRecoveryAccessor.claimArchiving(
       workspaceId,
       observedUpdatedAt,
+      expectedAttemptId,
+      archiveIncomplete,
       stamp
     );
-    return claimed ? stamp : null;
+  }
+
+  ownsAttempt(workspaceId: string, attemptId: string) {
+    return workspaceArchiveRecoveryAccessor.ownsAttempt(workspaceId, attemptId);
+  }
+
+  checkpointRemoval(workspaceId: string, attemptId: string) {
+    return workspaceArchiveRecoveryAccessor.checkpointRemoval(workspaceId, attemptId);
   }
 
   /** Renew the row's lease every `ARCHIVE_LEASE_RENEW_MS` until released. */
-  hold(workspaceId: string, stamp: Date): ArchiveLease {
-    let current = stamp;
+  hold(workspaceId: string, attemptId: string): ArchiveLease {
     let renewal: Promise<void> | null = null;
     const renew = async () => {
       const renewedAt = new Date();
       try {
-        if (await workspaceArchiveRecoveryAccessor.renewArchiving(workspaceId, renewedAt)) {
-          current = renewedAt;
-        }
+        await workspaceArchiveRecoveryAccessor.renewArchiving(workspaceId, attemptId, renewedAt);
       } catch (error) {
         logger.warn('Failed to renew archive lease', {
           workspaceId,
@@ -76,13 +80,9 @@ class WorkspaceArchiveLeaseService {
     }, ARCHIVE_LEASE_RENEW_MS);
     timer.unref?.();
     return {
-      get stamp() {
-        return current;
-      },
       async release() {
         clearInterval(timer);
         await renewal;
-        return current;
       },
     };
   }

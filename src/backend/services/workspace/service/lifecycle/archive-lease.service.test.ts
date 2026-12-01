@@ -1,16 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const accessor = vi.hoisted(() => ({
-  claimArchiving: vi.fn<(id: string, expected: Date, claimedAt: Date) => Promise<boolean>>(),
-  renewArchiving: vi.fn<(id: string, renewedAt: Date) => Promise<boolean>>(),
+  claimArchiving: vi.fn(),
+  findStaleArchivingIds: vi.fn(),
+  renewArchiving: vi.fn<(id: string, attemptId: string, renewedAt: Date) => Promise<boolean>>(),
 }));
-const findStaleArchivingIds = vi.hoisted(() => vi.fn());
 
 vi.mock('@/backend/services/workspace/resources/workspace-archive-recovery.accessor', () => ({
   workspaceArchiveRecoveryAccessor: accessor,
-}));
-vi.mock('@/backend/services/workspace/resources/workspace.accessor', () => ({
-  workspaceAccessor: { findStaleArchivingIds },
 }));
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
@@ -28,7 +25,13 @@ describe('workspaceArchiveLeaseService', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
-    accessor.claimArchiving.mockResolvedValue(true);
+    accessor.claimArchiving.mockImplementation(
+      async (_id, _expected, _previous, archiveIncomplete, updatedAt) => ({
+        attemptId: 'attempt',
+        updatedAt,
+        archiveIncomplete,
+      })
+    );
     accessor.renewArchiving.mockResolvedValue(true);
   });
 
@@ -47,9 +50,9 @@ describe('workspaceArchiveLeaseService', () => {
   });
 
   it('lists the oldest rows written at or before the threshold', async () => {
-    findStaleArchivingIds.mockResolvedValue([]);
+    accessor.findStaleArchivingIds.mockResolvedValue([]);
     await workspaceArchiveLeaseService.findStaleIds(7);
-    expect(findStaleArchivingIds).toHaveBeenCalledWith(
+    expect(accessor.findStaleArchivingIds).toHaveBeenCalledWith(
       new Date(now.getTime() - ARCHIVE_LEASE_STALE_MS),
       7
     );
@@ -57,36 +60,44 @@ describe('workspaceArchiveLeaseService', () => {
 
   it('claims with a compare-and-swap that always moves the stamp forward', async () => {
     const future = new Date(now.getTime() + 5000);
-    const stamp = await workspaceArchiveLeaseService.claim('ws', future);
-    expect(stamp?.getTime()).toBe(future.getTime() + 1);
-    expect(accessor.claimArchiving).toHaveBeenCalledWith('ws', future, stamp);
+    const stamp = await workspaceArchiveLeaseService.claim('ws', future, null, true);
+    expect(stamp?.updatedAt.getTime()).toBe(future.getTime() + 1);
+    expect(accessor.claimArchiving).toHaveBeenCalledWith(
+      'ws',
+      future,
+      null,
+      true,
+      stamp?.updatedAt
+    );
 
     const old = new Date(0);
-    expect(await workspaceArchiveLeaseService.claim('ws', old)).toEqual(now);
+    expect(await workspaceArchiveLeaseService.claim('ws', old, null, false)).toMatchObject({
+      updatedAt: now,
+    });
   });
 
   it('returns no stamp when another claimer moved the row first', async () => {
-    accessor.claimArchiving.mockResolvedValueOnce(false);
-    await expect(workspaceArchiveLeaseService.claim('ws', new Date(0))).resolves.toBeNull();
+    accessor.claimArchiving.mockResolvedValueOnce(null);
+    await expect(
+      workspaceArchiveLeaseService.claim('ws', new Date(0), 'previous', false)
+    ).resolves.toBeNull();
   });
 
   it('renews while held and stops once released', async () => {
-    const lease = workspaceArchiveLeaseService.hold('ws', new Date(0));
+    const lease = workspaceArchiveLeaseService.hold('ws', 'attempt');
     expect(accessor.renewArchiving).not.toHaveBeenCalled();
 
     await vi.advanceTimersByTimeAsync(ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledExactlyOnceWith(
       'ws',
+      'attempt',
       new Date(now.getTime() + ARCHIVE_LEASE_RENEW_MS)
     );
-    expect(lease.stamp).toEqual(new Date(now.getTime() + ARCHIVE_LEASE_RENEW_MS));
 
     await vi.advanceTimersByTimeAsync(ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledTimes(2);
 
-    await expect(lease.release()).resolves.toEqual(
-      new Date(now.getTime() + 2 * ARCHIVE_LEASE_RENEW_MS)
-    );
+    await lease.release();
     await vi.advanceTimersByTimeAsync(5 * ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledTimes(2);
   });
@@ -99,29 +110,28 @@ describe('workspaceArchiveLeaseService', () => {
           finishRenewal = resolve;
         })
     );
-    const lease = workspaceArchiveLeaseService.hold('ws', new Date(0));
+    const lease = workspaceArchiveLeaseService.hold('ws', 'attempt');
     await vi.advanceTimersByTimeAsync(3 * ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledOnce();
 
-    let released: Date | undefined;
-    const release = lease.release().then((stamp) => {
-      released = stamp;
+    let released = false;
+    const release = lease.release().then(() => {
+      released = true;
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(released).toBeUndefined();
+    expect(released).toBe(false);
     finishRenewal(true);
     await release;
-    expect(released).toEqual(new Date(now.getTime() + ARCHIVE_LEASE_RENEW_MS));
+    expect(released).toBe(true);
   });
 
-  it('keeps the last written stamp when a renewal fails or finds the row settled', async () => {
+  it('drains the timer when a renewal fails or finds the row settled', async () => {
     accessor.renewArchiving
       .mockRejectedValueOnce(new Error('database is locked'))
       .mockResolvedValueOnce(false);
-    const start = new Date(0);
-    const lease = workspaceArchiveLeaseService.hold('ws', start);
+    const lease = workspaceArchiveLeaseService.hold('ws', 'attempt');
     await vi.advanceTimersByTimeAsync(2 * ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledTimes(2);
-    await expect(lease.release()).resolves.toBe(start);
+    await lease.release();
   });
 });

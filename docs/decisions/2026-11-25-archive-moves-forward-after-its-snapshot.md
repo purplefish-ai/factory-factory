@@ -3,6 +3,12 @@
 Decided on 2026-11-25, after 48 concurrent archives timed out in the middle of
 `git worktree remove`.
 
+The
+[archive lease decision](2026-11-25-interrupted-archives-are-taken-over-by-lease.md)
+superseded the marker and ref policy on 2026-12-01 with a persisted removal
+checkpoint. The snapshot and forward-recovery behavior below motivated that
+change.
+
 ## Context
 
 Archive stopped runtimes, committed uncommitted work (`git add -A`, then

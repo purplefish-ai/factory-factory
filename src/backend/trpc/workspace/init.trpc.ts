@@ -4,7 +4,6 @@ import { toError } from '@/backend/lib/error-utils';
 import type { WorkspaceWithProject } from '@/backend/orchestration/types';
 import { getWorkspaceInitPolicy } from '@/backend/services/workspace';
 import { type Context, publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
 
 const getLogger = (ctx: Context) => ctx.appContext.services.createLogger('workspace-init-trpc');
@@ -173,6 +172,7 @@ export const workspaceInitRouter = router({
         retryAvailability: await ctx.appContext.services.readWorkspaceRetryAvailability(workspace),
         status: workspace.status,
         initErrorMessage: workspace.initErrorMessage,
+        archiveIncomplete: workspace.archiveIncomplete,
         initOutput: workspace.initOutput,
         initStartedAt: workspace.initStartedAt,
         initCompletedAt: workspace.initCompletedAt,
@@ -220,7 +220,7 @@ export const workspaceInitRouter = router({
       }
 
       // The worktree may be partly removed; only archiving again may follow.
-      if (isRetryableFromFailed && hasArchiveIncompleteMarker(workspace.initErrorMessage)) {
+      if (isRetryableFromFailed && workspace.archiveIncomplete) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'The archive did not finish. Archive the workspace again to finish.',

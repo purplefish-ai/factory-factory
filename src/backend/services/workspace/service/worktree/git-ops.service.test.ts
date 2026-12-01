@@ -312,7 +312,8 @@ describe('gitOpsService', () => {
   it('reads a private ref, answering null when it does not exist', async () => {
     mockGitCommand
       .mockResolvedValueOnce({ code: 0, stdout: `${'c'.repeat(40)}\n`, stderr: '' })
-      .mockResolvedValueOnce({ code: 1, stdout: '', stderr: '' });
+      .mockResolvedValueOnce({ code: 1, stdout: '', stderr: '' })
+      .mockResolvedValueOnce({ code: 0, stdout: '', stderr: '' });
 
     await expect(
       gitOpsService.readPrivateRef('/repo', 'refs/factory-factory/archive/ws-1')

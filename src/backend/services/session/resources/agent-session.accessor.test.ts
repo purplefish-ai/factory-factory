@@ -210,7 +210,14 @@ describe('agentSessionAccessor', () => {
     expect(mockFindUnique).toHaveBeenCalledWith({
       where: { id: 'session-1' },
       include: {
-        workspace: { select: { status: true, worktreePath: true, initErrorMessage: true } },
+        workspace: {
+          select: {
+            status: true,
+            worktreePath: true,
+            archiveIncomplete: true,
+            initErrorMessage: true,
+          },
+        },
       },
     });
   });

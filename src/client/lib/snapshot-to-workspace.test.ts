@@ -171,6 +171,22 @@ describe('workspace snapshot cache projections', () => {
     });
   });
 
+  it('preserves a setup-failed status reason when a legacy PR entry contains marker-like text', () => {
+    const entry = makeEntry({
+      status: 'FAILED',
+      prs: [],
+      prState: 'MERGED',
+      initErrorMessage: 'Archive incomplete: setup command failed',
+      statusReason: {
+        code: 'SETUP_FAILED',
+        label: 'Setup failed',
+        tone: 'danger',
+        needsUser: true,
+      },
+    });
+    expect(projectSnapshotToWorkspace(entry).statusReason.code).toBe('SETUP_FAILED');
+  });
+
   it('synthesizes a legacy PR association for both cache projections', () => {
     const entry = makeEntry({
       prs: [],

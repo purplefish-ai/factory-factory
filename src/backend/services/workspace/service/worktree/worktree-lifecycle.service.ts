@@ -3,7 +3,6 @@ import * as path from 'node:path';
 import { pathExists } from '@/backend/lib/file-helpers';
 import { createLogger } from '@/backend/services/logger.service';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
 import { archiveSnapshotRef, gitOpsService } from './git-ops.service';
 
@@ -149,16 +148,14 @@ class WorktreeLifecycleService {
   }
 
   /**
-   * Whether an earlier archive attempt may have started removing this
-   * worktree, so its contents must not be snapshotted: either the row carries
-   * the archive-incomplete marker, or an interrupted ARCHIVING row already has
-   * its snapshot ref, which is written just before removal starts.
+   * Only pre-upgrade ARCHIVING rows can lack an attempt token. For those rows
+   * the old snapshot ref is evidence that removal may already have started.
    */
   async archiveRemovalMayHaveStarted(workspace: WorkspaceWithProject): Promise<boolean> {
-    if (hasArchiveIncompleteMarker(workspace.initErrorMessage)) {
+    if (workspace.archiveIncomplete) {
       return true;
     }
-    if (workspace.status !== 'ARCHIVING' || !workspace.worktreePath) {
+    if (workspace.archiveAttemptId || workspace.status !== 'ARCHIVING' || !workspace.worktreePath) {
       return false;
     }
     const project = getProjectOrThrow(workspace);
