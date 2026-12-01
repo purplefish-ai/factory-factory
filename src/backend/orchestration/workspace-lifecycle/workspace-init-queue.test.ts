@@ -155,6 +155,25 @@ describe('workspace initialization queue', () => {
     expect(fireLifecycleNotification).not.toHaveBeenCalled();
   });
 
+  it('counts a workspace waiting for or holding a slot outside its tail as pending', async () => {
+    const holder = await workspaceInitQueue.acquire({
+      workspaceId: 'ws-event-a',
+      priority: 'background',
+    });
+    const waiting = workspaceInitQueue.acquire({
+      workspaceId: 'ws-event-b',
+      priority: 'background',
+    });
+
+    expect(isWorkspaceInitializationPending('ws-event-a')).toBe(true);
+    expect(isWorkspaceInitializationPending('ws-event-b')).toBe(true);
+    expect(isWorkspaceInitializationPending('ws-other')).toBe(false);
+
+    holder.release();
+    (await waiting).release();
+    expect(isWorkspaceInitializationPending('ws-event-b')).toBe(false);
+  });
+
   it('holds a slot for a queued task only when asked to', async () => {
     const gate = holdFirstWorktree();
     const running = initializeWorkspaceWorktree('ws-a');

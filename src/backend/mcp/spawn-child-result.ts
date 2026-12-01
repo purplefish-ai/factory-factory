@@ -20,5 +20,5 @@ export function describeSpawnedChild(result: unknown): string {
     initQueuePosition === 0
       ? 'it is next'
       : `${initQueuePosition} ${initQueuePosition === 1 ? 'workspace is' : 'workspaces are'} ahead of it`;
-  return `${created}\nIt is waiting to set up (${ahead}); workspaces set up one at a time. Its first task starts when setup finishes. You can message it now; messages wait in its queue.`;
+  return `${created}\nIt is waiting to set up (${ahead}); setup runs in queue order. Its first task starts when setup finishes. You can message it now; messages wait in its queue.`;
 }

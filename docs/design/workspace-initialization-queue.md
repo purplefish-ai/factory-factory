@@ -482,11 +482,11 @@ The design doc and all the steps below ship together in one pull request.
   extended to the new field; and a Storybook story for a waiting card.
 - MCP test: `spawn_child_workspace` reports the queue position for a waiting
   child and omits it for one that starts immediately.
-- Event tests, beside `event-workspace-init.integration.test.ts`: an event
-  launch waits while a child holds the slot and records `setupStartedAt` only
-  after acquiring it; aborting it while waiting leaves the queue with cleanup
-  `CONFIRMED` and no worktree; its slot is released on READY, failure and
-  timeout; a waiting run keeps its lease.
+- Event tests, in `src/backend/testing/event-launch-queue.integration.test.ts`:
+  an event launch waits while a child holds the slot and records
+  `setupStartedAt` only after acquiring it; aborting it while waiting leaves the
+  queue with cleanup `CONFIRMED` and no worktree; its slot is released on READY,
+  failure and timeout; a waiting run keeps its lease.
 - Manual reproduction, before and after, using
   [verify-in-app](../recipes/verify-in-app.md): from a parent workspace in this
   repository (which runs `pnpm install` on setup), spawn eight children. Before

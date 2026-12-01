@@ -17,6 +17,7 @@ import {
 } from './event-workspace-init.orchestrator';
 
 type Run = Awaited<ReturnType<typeof eventRunLaunch.read>>;
+const OWNERSHIP_POLL_MS = 1000;
 
 export async function launchEventRun(
   claim: EventLaunchClaim,
@@ -108,15 +109,31 @@ class EventRunLaunch {
     // Wait for the shared provisioning slot before SETUP records the durable setup
     // deadline, so queue time never counts against it. Until then no physical work
     // exists: an abort while waiting leaves the stage DURABLE, with confirmed cleanup.
-    const slot = await workspaceInitQueue.acquire({
-      workspaceId: this.claim.reservedWorkspaceId,
-      priority: 'background',
-      signal: this.signal,
-    });
+    const slot = await this.acquireSlot();
     try {
       return await this.initializeInSlot();
     } finally {
       slot.release();
+    }
+  }
+  /** Leaves the queue on abort, and within a second of losing ownership, which need not abort. */
+  private async acquireSlot() {
+    const ownershipLost = new AbortController();
+    const watch = setInterval(() => {
+      try {
+        this.assertOwned();
+      } catch (error) {
+        ownershipLost.abort(error);
+      }
+    }, OWNERSHIP_POLL_MS);
+    try {
+      return await workspaceInitQueue.acquire({
+        workspaceId: this.claim.reservedWorkspaceId,
+        priority: 'background',
+        signal: AbortSignal.any([this.signal, ownershipLost.signal]),
+      });
+    } finally {
+      clearInterval(watch);
     }
   }
   private async initializeInSlot() {

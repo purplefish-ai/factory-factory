@@ -63,9 +63,19 @@ export function getWorkspaceInitQueuePosition(workspaceId: string): number | nul
   return slotFree ? null : waiting.length;
 }
 
-/** Whether this process has an initialization queued or running for the workspace. */
+/**
+ * Whether this process has an initialization queued, waiting for a slot or
+ * running for the workspace. An event launch waits for its slot before it joins
+ * the workspace's tail, so the slot pool is checked too.
+ */
 export function isWorkspaceInitializationPending(workspaceId: string): boolean {
-  return workspaceInitializationTails.has(workspaceId);
+  if (workspaceInitializationTails.has(workspaceId)) {
+    return true;
+  }
+  const { active, waiting } = initializationSlots.snapshot();
+  return (
+    active.includes(workspaceId) || waiting.some((waiter) => waiter.workspaceId === workspaceId)
+  );
 }
 
 function enqueueAdmittedInitialization<T>(workspaceId: string, task: () => Promise<T>): Promise<T> {

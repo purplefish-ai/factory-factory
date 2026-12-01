@@ -154,7 +154,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
 function projectSnapshotToLiveFields(
   entry: WorkspaceSnapshotEntry,
   hasLegacyPR: boolean,
-  existing?: Pick<ProjectWorkspace, 'prs' | 'createdAt'>
+  existing?: Pick<ProjectWorkspace, 'prs' | 'createdAt' | 'initQueuePosition'>
 ) {
   const prs = hasLegacyPR ? projectSnapshotPRs(entry, existing?.prs ?? []) : (entry.prs ?? []);
   const createdAt = new Date(entry.createdAt);
@@ -187,8 +187,9 @@ function projectSnapshotToLiveFields(
     isWorking: entry.isWorking,
     kanbanColumn: entry.kanbanColumn,
     ...(entry.waitingSince !== undefined ? { waitingSince: entry.waitingSince } : {}),
-    ...(entry.initQueuePosition !== undefined
-      ? { initQueuePosition: entry.initQueuePosition }
+    // Absent means not waiting: clear a cached position rather than keep it.
+    ...(entry.initQueuePosition !== undefined || existing?.initQueuePosition != null
+      ? { initQueuePosition: entry.initQueuePosition ?? null }
       : {}),
     sidebarStatus: entry.sidebarStatus,
     ratchetButtonAnimated: entry.ratchetButtonAnimated,

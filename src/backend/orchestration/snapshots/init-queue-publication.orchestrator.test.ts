@@ -14,7 +14,7 @@ describe('subscribeInitQueuePublication', () => {
     const unsubscribe = subscribeInitQueuePublication(pool, store);
 
     const running = await pool.acquire({ workspaceId: 'running', priority: 'background' });
-    const childOne = pool.acquire({ workspaceId: 'child-1', priority: 'background' });
+    pool.acquire({ workspaceId: 'child-1', priority: 'background' }).catch(() => undefined);
     pool.acquire({ workspaceId: 'child-2', priority: 'background' }).catch(() => undefined);
     expect(store.publishInitQueuePosition.mock.calls).toEqual([
       ['child-1', 0],
@@ -22,7 +22,7 @@ describe('subscribeInitQueuePublication', () => {
     ]);
 
     store.publishInitQueuePosition.mockClear();
-    pool.acquire({ workspaceId: 'manual', priority: 'interactive' }).catch(() => undefined);
+    const manual = pool.acquire({ workspaceId: 'manual', priority: 'interactive' });
     expect(store.publishInitQueuePosition.mock.calls).toEqual([
       ['manual', 0],
       ['child-1', 1],
@@ -37,10 +37,33 @@ describe('subscribeInitQueuePublication', () => {
       ['manual', null],
     ]);
 
-    unsubscribe();
     store.publishInitQueuePosition.mockClear();
-    (await Promise.race([childOne, Promise.resolve(null)]))?.release();
+    unsubscribe();
+    // Teardown clears what this subscription published.
+    expect(store.publishInitQueuePosition.mock.calls).toEqual([
+      ['child-1', null],
+      ['child-2', null],
+    ]);
+
+    store.publishInitQueuePosition.mockClear();
+    (await manual).release();
+    expect(pool.snapshot().active).toEqual(['child-1']);
     expect(store.publishInitQueuePosition).not.toHaveBeenCalled();
+  });
+
+  it('republishes current positions after a restart without stale ones', async () => {
+    const pool = new InitializationSlotPool(() => 1);
+    const store = { publishInitQueuePosition: vi.fn() };
+    const running = await pool.acquire({ workspaceId: 'running', priority: 'background' });
+    pool.acquire({ workspaceId: 'left', priority: 'background' }).catch(() => undefined);
+    pool.acquire({ workspaceId: 'stays', priority: 'background' }).catch(() => undefined);
+    subscribeInitQueuePublication(pool, store)();
+    running.release();
+
+    store.publishInitQueuePosition.mockClear();
+    subscribeInitQueuePublication(pool, store);
+
+    expect(store.publishInitQueuePosition.mock.calls).toEqual([['stays', 0]]);
   });
 
   it('publishes the queue as it stands when it subscribes', async () => {

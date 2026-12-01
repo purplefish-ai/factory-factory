@@ -35,13 +35,16 @@ waiting positions and the pending check. It does not own:
   `workspace-init-slots.test.ts`, `../workspace-init-queue.test.ts`.
 - An ordinary initialization waits while NEW, and an event run before it records
   SETUP, so neither the stale PROVISIONING sweep nor the event setup deadline
-  counts queue time. `../workspace-init-queue.test.ts`,
-  `src/backend/testing/event-launch.integration.test.ts`.
+  counts queue time. A workspace waiting for or holding a slot is pending, so
+  reconciliation never queues a second initializer behind it.
+  `../workspace-init-queue.test.ts`,
+  `src/backend/testing/event-launch-queue.integration.test.ts`.
 - The slot is held through the default session's start and released before the
   first dispatch, and on every failure, so a parent's first turn never waits on
   its own slot. `../workspace-init-queue.test.ts`.
-- An event run aborted while waiting leaves the queue with confirmed cleanup.
-  `src/backend/testing/event-launch.integration.test.ts`.
+- An event run aborted while waiting leaves the queue with confirmed cleanup,
+  and one that loses ownership leaves within a second.
+  `src/backend/testing/event-launch-queue.integration.test.ts`.
 - A child whose initialization fails notifies its parent once without waiting
   for delivery. `../workspace-init-queue.test.ts`.
 
