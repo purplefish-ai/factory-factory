@@ -1,6 +1,6 @@
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { configService } from '@/backend/services/config.service';
-import { InitializationSlotPool } from './workspace-init-slots';
+import { type InitializationPriority, InitializationSlotPool } from './workspace-init-slots';
 
 /** Serializes initializations of one workspace; a retry never overlaps its first attempt. */
 const workspaceInitializationTails = new Map<string, Promise<unknown>>();
@@ -8,8 +8,8 @@ const workspaceInitializationTails = new Map<string, Promise<unknown>>();
 const createInitializationSlots = () =>
   new InitializationSlotPool(() => configService.getWorkspaceInitConcurrency());
 let initializationSlots = createInitializationSlots();
-/** See `expectWorkspaceSlotRequest`. */
-const expectedSlotRequests = new Map<string, number>();
+/** See `expectWorkspaceSlotRequest`: the priority of each request still expected. */
+const expectedSlotRequests = new Map<string, InitializationPriority[]>();
 
 /** The shared provisioning queue: ordinary, retry and event initializations wait here. */
 export const workspaceInitQueue = {
@@ -44,18 +44,22 @@ export function enqueueWorkspaceInitializationTask<T>(
  * slot, so its position can be reported before it does. The returned function
  * ends the count; calling it again does nothing.
  */
-export function expectWorkspaceSlotRequest(workspaceId: string): () => void {
-  expectedSlotRequests.set(workspaceId, (expectedSlotRequests.get(workspaceId) ?? 0) + 1);
+export function expectWorkspaceSlotRequest(
+  workspaceId: string,
+  priority: InitializationPriority
+): () => void {
+  const expected = expectedSlotRequests.get(workspaceId) ?? [];
+  expected.push(priority);
+  expectedSlotRequests.set(workspaceId, expected);
   let ended = false;
   return () => {
     if (ended) {
       return;
     }
     ended = true;
-    const remaining = (expectedSlotRequests.get(workspaceId) ?? 1) - 1;
-    if (remaining > 0) {
-      expectedSlotRequests.set(workspaceId, remaining);
-    } else {
+    const remaining = expectedSlotRequests.get(workspaceId) ?? [];
+    remaining.splice(remaining.indexOf(priority), 1);
+    if (remaining.length === 0) {
       expectedSlotRequests.delete(workspaceId);
     }
   };
@@ -64,18 +68,26 @@ export function expectWorkspaceSlotRequest(workspaceId: string): () => void {
 /**
  * Initializations ahead of this workspace's in the provisioning queue, or null
  * when it is not waiting. One that is queued but has not yet asked for a slot
- * counts as last in line, unless it would be granted at once.
+ * counts at the end of its priority's line, unless it would be granted at once;
+ * behind its own earlier attempt it is waiting even when a slot is free.
  */
 export function getWorkspaceInitQueuePosition(workspaceId: string): number | null {
-  const { waiting } = initializationSlots.snapshot();
+  const { active, waiting } = initializationSlots.snapshot();
   const index = waiting.findIndex((waiter) => waiter.workspaceId === workspaceId);
   if (index !== -1) {
     return index;
   }
-  if (!expectedSlotRequests.has(workspaceId) || initializationSlots.wouldGrantImmediately()) {
+  const expected = expectedSlotRequests.get(workspaceId);
+  if (!expected) {
     return null;
   }
-  return waiting.length;
+  const behindOwnAttempt = active.includes(workspaceId);
+  if (!behindOwnAttempt && initializationSlots.wouldGrantImmediately()) {
+    return null;
+  }
+  return expected.includes('interactive')
+    ? waiting.filter((waiter) => waiter.priority === 'interactive').length
+    : waiting.length;
 }
 
 /** Whether this process has an initialization queued or running for the workspace. */

@@ -26,6 +26,15 @@ function makeInput(
 }
 
 describe('deriveWorkspaceStatusReason', () => {
+  it('keeps a working or starting agent ahead of a queued setup rerun', () => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ initQueuePosition: 1, isWorking: true }))
+    ).toMatchObject({ code: 'AGENT_WORKING' });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ initQueuePosition: 1, isSessionStarting: true }))
+    ).toMatchObject({ code: 'STARTING_SESSION' });
+  });
+
   it.each([
     {
       lifecycle: 'NEW',

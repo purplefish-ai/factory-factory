@@ -47,6 +47,7 @@ import { executeStartupScriptPipeline } from './workspace-init-script-pipeline';
 
 export {
   enqueueWorkspaceInitializationTask,
+  expectWorkspaceSlotRequest,
   getWorkspaceInitQueuePosition,
   isWorkspaceInitializationPending,
   workspaceInitQueue,
@@ -824,7 +825,10 @@ export function initializeWorkspaceWorktree(
   options?: WorkspaceInitializationOptions,
   dependencies: WorkspaceDispatchDependencies = defaultWorkspaceDispatchDependencies
 ): Promise<void> {
-  const endSlotExpectation = expectWorkspaceSlotRequest(workspaceId);
+  const endSlotExpectation = expectWorkspaceSlotRequest(
+    workspaceId,
+    options?.priority ?? 'background'
+  );
   return enqueueWorkspaceInitializationTask(workspaceId, () =>
     runWorkspaceInitialization(workspaceId, options, dependencies, endSlotExpectation)
   ).finally(endSlotExpectation);

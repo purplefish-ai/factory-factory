@@ -35,6 +35,7 @@ import { executeStartupScriptPipeline } from '@/backend/orchestration/workspace-
 import {
   initializeWorkspaceWorktree,
   enqueueWorkspaceInitializationTask,
+  expectWorkspaceSlotRequest,
   getWorkspaceInitQueuePosition,
   isWorkspaceInitializationPending,
   recoverStaleProvisioningWorkspace,
@@ -175,6 +176,7 @@ import { workspaceGitStateService } from './services/workspace-git-state.service
 export type ApplicationServices = BridgeServices & {
   workspaceInitQueue: typeof workspaceInitQueue;
   getWorkspaceInitQueuePosition: typeof getWorkspaceInitQueuePosition;
+  expectWorkspaceSlotRequest: typeof expectWorkspaceSlotRequest;
   applicationUpdateAdmission: Pick<typeof applicationUpdateAdmission, 'run' | 'assertOpen'>;
   applicationUpdateService: Pick<
     ApplicationUpdateService,
@@ -521,6 +523,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     rateLimiter,
     workspaceInitQueue,
     getWorkspaceInitQueuePosition,
+    expectWorkspaceSlotRequest,
     isWorkspaceInitializationPending,
     recoverStaleProvisioningWorkspace,
     runScriptConfigPersistenceService,

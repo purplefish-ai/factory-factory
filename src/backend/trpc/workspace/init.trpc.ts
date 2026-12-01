@@ -105,15 +105,31 @@ async function retryWorkspaceWithoutWorktree(
   });
 }
 
+/** The READY+warning workspace still matches what the retry was requested for. */
+function isUnchangedReadyWarning(
+  current: WorkspaceWithProject | null | undefined,
+  requested: WorkspaceWithProject,
+  worktreePath: string
+): current is WorkspaceWithProject {
+  return (
+    current?.status === 'READY' &&
+    current.worktreePath === worktreePath &&
+    current.initRetryCount === requested.initRetryCount &&
+    current.initErrorMessage === requested.initErrorMessage
+  );
+}
+
 async function retryReadyWorkspaceWithWarning(
   ctx: Context,
-  workspace: WorkspaceWithProject,
+  requested: WorkspaceWithProject,
   worktreePath: string,
   maxRetries: number,
+  endSlotExpectation: () => void,
   guard?: WorkspaceInitGuard
 ) {
   const {
     factoryConfigService,
+    workspaceDataService,
     workspaceStateMachine,
     executeStartupScriptPipeline,
     retryQueuedDispatchAfterWorkspaceReady,
@@ -121,11 +137,19 @@ async function retryReadyWorkspaceWithWarning(
   } = ctx.appContext.services;
   // The slot covers the setup scripts only: the dispatch below can run a whole
   // agent turn, which must not hold up every other workspace's setup.
+  endSlotExpectation();
   const slot = await workspaceInitQueue.acquire({
-    workspaceId: workspace.id,
+    workspaceId: requested.id,
     priority: 'interactive',
   });
   try {
+    await guard?.check();
+    guard?.assertCurrent();
+    // Read after the wait: the workspace may have changed while queued.
+    const workspace = await workspaceDataService.findByIdWithProject(requested.id);
+    if (!isUnchangedReadyWarning(workspace, requested, worktreePath)) {
+      return;
+    }
     await guard?.check();
     guard?.assertCurrent();
     // Read config before state transition so a readConfig failure
@@ -157,9 +181,9 @@ async function retryReadyWorkspaceWithWarning(
   }
 
   if (guard) {
-    await retryQueuedDispatchAfterWorkspaceReady(workspace.id, null, undefined, guard);
+    await retryQueuedDispatchAfterWorkspaceReady(requested.id, null, undefined, guard);
   } else {
-    await retryQueuedDispatchAfterWorkspaceReady(workspace.id, null);
+    await retryQueuedDispatchAfterWorkspaceReady(requested.id, null);
   }
 }
 
@@ -199,6 +223,8 @@ export const workspaceInitRouter = router({
         hasWorktreePath: !!workspace.worktreePath,
         /** Initializations ahead in the provisioning queue; null when not waiting. */
         initQueuePosition: ctx.appContext.services.getWorkspaceInitQueuePosition(workspace.id),
+        /** An initialization is queued or running here, so the status can still change. */
+        initPending: ctx.appContext.services.isWorkspaceInitializationPending(workspace.id),
       };
     }),
 
@@ -263,22 +289,32 @@ export const workspaceInitRouter = router({
       // Retry by re-running the full startup script pipeline.
       if (isRetryableFromReadyWarning) {
         const worktreePath = workspace.worktreePath;
-        await ctx.appContext.services.enqueueWorkspaceInitializationTask(workspace.id, async () => {
-          await guard?.check();
-          guard?.assertCurrent();
-          const current = await workspaceDataService.findByIdWithProject(workspace.id);
-          if (
-            current?.status !== 'READY' ||
-            current.worktreePath !== worktreePath ||
-            current.initRetryCount !== workspace.initRetryCount ||
-            current.initErrorMessage !== workspace.initErrorMessage
-          ) {
-            return;
-          }
-          await guard?.check();
-          guard?.assertCurrent();
-          await retryReadyWorkspaceWithWarning(ctx, current, worktreePath, maxRetries, guard);
-        });
+        const { enqueueWorkspaceInitializationTask, expectWorkspaceSlotRequest } =
+          ctx.appContext.services;
+        // Report a queue position while it waits in the tail, before it asks for a slot.
+        const endSlotExpectation = expectWorkspaceSlotRequest(workspace.id, 'interactive');
+        try {
+          await enqueueWorkspaceInitializationTask(workspace.id, async () => {
+            await guard?.check();
+            guard?.assertCurrent();
+            const current = await workspaceDataService.findByIdWithProject(workspace.id);
+            if (!isUnchangedReadyWarning(current, workspace, worktreePath)) {
+              return;
+            }
+            await guard?.check();
+            guard?.assertCurrent();
+            await retryReadyWorkspaceWithWarning(
+              ctx,
+              current,
+              worktreePath,
+              maxRetries,
+              endSlotExpectation,
+              guard
+            );
+          });
+        } finally {
+          endSlotExpectation();
+        }
 
         return workspaceDataService.findById(input.id);
       }

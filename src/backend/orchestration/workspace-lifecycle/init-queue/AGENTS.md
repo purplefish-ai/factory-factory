@@ -46,8 +46,10 @@ waiting positions and the pending check. It does not own:
   scripts finish, and both on every failure. `../workspace-init-queue.test.ts`,
   `src/backend/trpc/workspace/init.router.test.ts`.
 - A position is reported only for a workspace waiting in the pool, or queued in
-  its tail and not yet asking, never for one whose turn runs after its slot.
-  `../workspace-init-queue.test.ts`.
+  its tail and not yet asking (at the end of its priority's line, or behind its
+  own running attempt), never for one whose turn runs after its slot.
+  `../workspace-init-queue.test.ts`,
+  `src/backend/trpc/workspace/init.router.test.ts`.
 - An event run aborted while waiting leaves the queue with confirmed cleanup,
   and one that loses ownership leaves within a second.
   `src/backend/testing/event-launch-queue.integration.test.ts`.

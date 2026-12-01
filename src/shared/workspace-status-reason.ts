@@ -157,10 +157,15 @@ function deriveArchiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspa
 }
 
 function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
-  // A position exists only while queued; a retry may already be PROVISIONING or READY.
+  // A position exists only while queued; a retry may already be PROVISIONING or
+  // READY, where a working agent still reports its own activity.
   if (
     typeof input.initQueuePosition === 'number' &&
-    (input.lifecycle === 'NEW' || input.lifecycle === 'PROVISIONING' || input.lifecycle === 'READY')
+    (input.lifecycle === 'NEW' ||
+      input.lifecycle === 'PROVISIONING' ||
+      input.lifecycle === 'READY') &&
+    !input.isWorking &&
+    !input.isSessionStarting
   ) {
     return reason(
       'WAITING_FOR_SETUP',

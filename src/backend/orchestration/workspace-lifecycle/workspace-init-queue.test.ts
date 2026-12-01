@@ -1,5 +1,6 @@
 import './workspace-init.test-harness';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configService } from '@/backend/services/config.service';
 import { sessionDataService, sessionDispatchService } from '@/backend/services/session';
 import { gitOpsService, workspaceStateMachine } from '@/backend/services/workspace';
 import { SessionStatus } from '@/shared/core';
@@ -223,5 +224,43 @@ describe('workspace initialization queue', () => {
     holder.release();
     turn.resolve();
     await dispatching;
+  });
+
+  it('places a queued interactive launch at the end of the interactive line', async () => {
+    const gate = holdFirstWorktree();
+    const running = initializeWorkspaceWorktree('ws-running');
+    const child = initializeWorkspaceWorktree('ws-child');
+    await flush();
+
+    const manual = initializeWorkspaceWorktree('ws-manual', { priority: 'interactive' });
+    // Queued in its tail, not yet asking: it will go before the waiting child.
+    expect(getWorkspaceInitQueuePosition('ws-manual')).toBe(0);
+    expect(getWorkspaceInitQueuePosition('ws-child')).toBe(0);
+    await flush();
+    expect(getWorkspaceInitQueuePosition('ws-child')).toBe(1);
+
+    gate.resolve();
+    await Promise.all([running, child, manual]);
+  });
+
+  it('reports a retry behind its own running attempt as waiting even with a free slot', async () => {
+    process.env.WORKSPACE_INIT_CONCURRENCY = '2';
+    configService.reload();
+    try {
+      const gate = holdFirstWorktree();
+      const first = initializeWorkspaceWorktree('ws-a');
+      await flush();
+      const retry = initializeWorkspaceWorktree('ws-a');
+      await flush();
+
+      expect(workspaceInitQueue.snapshot()).toEqual({ active: ['ws-a'], waiting: [] });
+      expect(getWorkspaceInitQueuePosition('ws-a')).toBe(0);
+
+      gate.resolve();
+      await Promise.all([first, retry]);
+    } finally {
+      Reflect.deleteProperty(process.env, 'WORKSPACE_INIT_CONCURRENCY');
+      configService.reload();
+    }
   });
 });

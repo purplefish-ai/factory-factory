@@ -69,10 +69,15 @@ beforeEach(async () => {
   const authority = await vi.importActual<typeof import('./workspace-retry-authority')>(
     './workspace-retry-authority'
   );
-  const { enqueueWorkspaceInitializationTask, getWorkspaceInitQueuePosition, workspaceInitQueue } =
-    await vi.importActual<typeof import('./workspace-init.orchestrator')>(
-      './workspace-init.orchestrator'
-    );
+  const {
+    enqueueWorkspaceInitializationTask,
+    expectWorkspaceSlotRequest,
+    getWorkspaceInitQueuePosition,
+    isWorkspaceInitializationPending,
+    workspaceInitQueue,
+  } = await vi.importActual<typeof import('./workspace-init.orchestrator')>(
+    './workspace-init.orchestrator'
+  );
   caller = workspaceInitRouter.createCaller(
     unsafeCoerce({
       appContext: {
@@ -88,6 +93,8 @@ beforeEach(async () => {
           },
           enqueueWorkspaceInitializationTask,
           getWorkspaceInitQueuePosition,
+          expectWorkspaceSlotRequest,
+          isWorkspaceInitializationPending,
           workspaceInitQueue,
           createLogger,
           initializeWorkspaceWorktree: initialize,

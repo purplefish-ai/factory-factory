@@ -177,6 +177,7 @@ function createInitStatus(
     hasStartupScript: true,
     hasWorktreePath: true,
     initQueuePosition: null,
+    initPending: false,
   };
 }
 

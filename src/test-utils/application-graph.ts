@@ -152,6 +152,7 @@ vi.mock('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator
     ),
     isWorkspaceInitializationPending: vi.fn(() => false),
     getWorkspaceInitQueuePosition: vi.fn(() => null),
+    expectWorkspaceSlotRequest: vi.fn(() => vi.fn()),
     workspaceInitQueue: {
       acquire: vi.fn(async () => ({ release: vi.fn() })),
       snapshot: vi.fn(() => ({ active: [], waiting: [] })),

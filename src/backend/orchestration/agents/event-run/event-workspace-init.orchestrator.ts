@@ -54,19 +54,16 @@ type Cleanup = 'CONFIRMED' | 'UNKNOWN';
  */
 export type EventWorkspaceAdmission = {
   signal: AbortSignal;
-  admitted: () => Promise<number>;
+  /** Resolves the setup deadline; undefined keeps the default from admission. */
+  admitted: () => Promise<number | undefined>;
 };
 
+/** Every event initialization is admitted through the queue; there is no bypass. */
 export function initializeEventWorkspaceWorktree(
   input: EventWorkspaceInitializationInput,
-  admission?: EventWorkspaceAdmission
+  admission: EventWorkspaceAdmission
 ): Promise<EventWorkspaceInitializationResult> {
   const workspaceId = input.claim.reservedWorkspaceId;
-  if (!admission) {
-    return enqueueWorkspaceInitializationTask(workspaceId, () =>
-      new EventWorkspaceInitialization(input).run()
-    );
-  }
   return enqueueWorkspaceInitializationTask(workspaceId, async () => {
     const slot = await workspaceInitQueue.acquire({
       workspaceId,
@@ -75,7 +72,10 @@ export function initializeEventWorkspaceWorktree(
     });
     try {
       const deadlineAt = await admission.admitted();
-      return await new EventWorkspaceInitialization({ ...input, deadlineAt }).run();
+      return await new EventWorkspaceInitialization({
+        ...input,
+        ...(deadlineAt !== undefined && { deadlineAt }),
+      }).run();
     } finally {
       slot.release();
     }

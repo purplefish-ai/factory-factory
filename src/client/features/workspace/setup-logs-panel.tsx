@@ -18,13 +18,18 @@ function waitingText(queuePosition: number): string {
   return `Waiting for another workspace to finish setting up. ${ahead}`;
 }
 
-type InitStatusSummary = { status?: string; initQueuePosition?: number | null } | undefined;
+type InitStatusSummary =
+  | { status?: string; initQueuePosition?: number | null; initPending?: boolean }
+  | undefined;
 
 const SETTLED_STATUSES = new Set(['READY', 'FAILED', 'ARCHIVING', 'ARCHIVED']);
 
-/** Poll while setup runs or the workspace waits for a slot (a waiting retry may be READY). */
+/**
+ * Poll while setup runs, or while an initialization is queued or running even if
+ * the status is settled: a READY retry leaves the queue before it turns PROVISIONING.
+ */
 function initStatusRefetchInterval(data: InitStatusSummary): number | false {
-  if (data?.initQueuePosition != null) {
+  if (data?.initPending || data?.initQueuePosition != null) {
     return POLL_INTERVAL_MS.progress;
   }
   return data?.status && SETTLED_STATUSES.has(data.status) ? false : POLL_INTERVAL_MS.progress;

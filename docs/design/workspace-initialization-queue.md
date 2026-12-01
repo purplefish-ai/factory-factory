@@ -530,8 +530,13 @@ The implementation follows the sections above, with these departures:
 - **Lock order.** Every initializer takes its slot inside its workspace's tail.
   The event launch passes `initializeEventWorkspaceWorktree` an admission
   (`signal`, `admitted`): the slot is acquired in the tail, then `admitted`
-  records SETUP and returns the deadline. The `slot` option of
+  records SETUP and returns the deadline. The admission is required, so no event
+  initialization bypasses the queue. The `slot` option of
   `enqueueWorkspaceInitializationTask` is gone.
+- **`getInitStatus.initPending`** reports a queued or running initialization, so
+  the setup log keeps polling a READY workspace whose retry has left the queue
+  but not yet turned PROVISIONING. A working or starting agent keeps its own
+  status reason over a queued setup rerun.
 - **Configuration.** `WORKSPACE_INIT_CONCURRENCY` is read by
   `configService.getWorkspaceInitConcurrency()`, outside `SystemConfig`, like
   the release-check settings.

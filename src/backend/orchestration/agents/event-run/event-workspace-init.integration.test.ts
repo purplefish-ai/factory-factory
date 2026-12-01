@@ -26,7 +26,13 @@ import {
 
 let db: IntegrationDatabase;
 let h: Awaited<ReturnType<typeof createEventDeliveryFixture>>;
-let init: typeof import('./event-workspace-init.orchestrator').initializeEventWorkspaceWorktree;
+let init: (
+  input: Parameters<
+    typeof import('./event-workspace-init.orchestrator').initializeEventWorkspaceWorktree
+  >[0]
+) => ReturnType<
+  typeof import('./event-workspace-init.orchestrator').initializeEventWorkspaceWorktree
+>;
 let worktreePath: string;
 const initTasks = new Set<ReturnType<typeof init>>();
 beforeEach(async () => {
@@ -44,8 +50,12 @@ beforeEach(async () => {
   const module = await vi.importActual<typeof import('./event-workspace-init.orchestrator')>(
     './event-workspace-init.orchestrator'
   );
+  // Admitted through the real provisioning queue, keeping each case's own deadline.
   init = (input) => {
-    const task = module.initializeEventWorkspaceWorktree(input);
+    const task = module.initializeEventWorkspaceWorktree(input, {
+      signal: input.signal,
+      admitted: () => Promise.resolve(input.deadlineAt),
+    });
     initTasks.add(task);
     void task.then(
       () => initTasks.delete(task),

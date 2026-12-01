@@ -16,6 +16,7 @@ const mockExecuteStartupScriptPipeline = vi.hoisted(() => vi.fn());
 const mockReadConfig = vi.hoisted(() => vi.fn());
 const mockGetQueuePosition = vi.hoisted(() => vi.fn());
 const mockAcquireSlot = vi.hoisted(() => vi.fn());
+const mockEndSlotExpectation = vi.hoisted(() => vi.fn());
 const mockReleaseSlot = vi.hoisted(() => vi.fn());
 
 vi.mock('@/backend/services/workspace', () => ({
@@ -66,6 +67,8 @@ function createCaller(requestTrust?: {
           mockExecuteStartupScriptPipeline(...args),
         factoryConfigService: { readConfig: (...args: unknown[]) => mockReadConfig(...args) },
         getWorkspaceInitQueuePosition: (id: string) => mockGetQueuePosition(id),
+        isWorkspaceInitializationPending: () => false,
+        expectWorkspaceSlotRequest: () => mockEndSlotExpectation,
         workspaceInitQueue: { acquire: (...args: unknown[]) => mockAcquireSlot(...args) },
       },
     },
@@ -107,6 +110,7 @@ describe('workspaceInitRouter', () => {
       hasStartupScript: true,
       hasWorktreePath: false,
       initQueuePosition: null,
+      initPending: false,
     });
   });
 
@@ -368,6 +372,35 @@ describe('workspaceInitRouter', () => {
     expect(acquireOrder).toBeLessThan(mockStartProvisioningFromReady.mock.invocationCallOrder[0]!);
     expect(releaseOrder).toBeGreaterThan(pipelineCallOrder);
     expect(releaseOrder).toBeLessThan(retryDispatchCallOrder);
+  });
+
+  it('re-reads the READY+warning workspace after its slot wait and skips a changed one', async () => {
+    const requested = {
+      id: 'w3',
+      status: 'READY',
+      initErrorMessage: 'setup script failed',
+      worktreePath: '/tmp/w3',
+      initRetryCount: 0,
+      project: { id: 'p1' },
+    };
+    mockFindByIdWithProject
+      .mockResolvedValueOnce(requested)
+      .mockResolvedValueOnce(requested)
+      // Changed while the retry waited for its slot.
+      .mockResolvedValueOnce({ ...requested, initRetryCount: 1 });
+    mockFindById.mockResolvedValue({ id: 'w3', status: 'READY' });
+
+    await createCaller().retryInit({ id: 'w3' });
+
+    expect(mockFindByIdWithProject).toHaveBeenCalledTimes(3);
+    expect(mockStartProvisioningFromReady).not.toHaveBeenCalled();
+    expect(mockExecuteStartupScriptPipeline).not.toHaveBeenCalled();
+    expect(mockReleaseSlot).toHaveBeenCalledOnce();
+    // It reported a queue position until it asked for the slot.
+    expect(mockEndSlotExpectation).toHaveBeenCalled();
+    expect(mockEndSlotExpectation.mock.invocationCallOrder[0]!).toBeLessThan(
+      mockAcquireSlot.mock.invocationCallOrder[0]!
+    );
   });
 
   it('releases the READY+warning retry slot when the setup scripts fail', async () => {
