@@ -12,6 +12,7 @@ import {
 import type { AgentMessage, ChatMessage } from './messages';
 import { ProviderSessionNoticeSchema } from './provider-session-notice';
 import { QuestionResponseSchema, QuestionToolDetailsSchema } from './question-response';
+import { WidgetPublicationSchema } from './widget-surface';
 
 const commonFields = {
   prDeliveryState: z.enum(['queued', 'delivered', 'failed', 'cancelled']).optional(),
@@ -71,6 +72,12 @@ export const ArchivedAgentMessageSchema = z.discriminatedUnion('type', [
     lifecycle: z.never().optional(),
     questionResponse: QuestionResponseSchema,
     questionToolDetails: QuestionToolDetailsSchema.optional(),
+  }),
+  z.object({
+    ...commonFields,
+    type: z.literal('widget_surface'),
+    lifecycle: z.never().optional(),
+    widget: WidgetPublicationSchema,
   }),
   z.object({
     ...commonFields,

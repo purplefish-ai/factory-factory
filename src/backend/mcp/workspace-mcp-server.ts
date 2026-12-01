@@ -28,6 +28,7 @@ import {
   listSlackThreadTools,
   type SlackThreadToolAccess,
 } from './slack-thread-tools';
+import { callWidgetTool, listWidgetTools } from './widget-tools';
 import { callWorkspaceMailTool, WORKSPACE_MAIL_TOOLS } from './workspace-mail-tools';
 
 // ---------------------------------------------------------------------------
@@ -465,7 +466,8 @@ async function handleRequest(
   workspaceId: string,
   parentId: string,
   apiBase: string,
-  slackAccess: SlackThreadToolAccess | null
+  slackAccess: SlackThreadToolAccess | null,
+  widgetToken: string | undefined
 ): Promise<void> {
   const hasParent = parentId.length > 0;
 
@@ -497,6 +499,7 @@ async function handleRequest(
       ...WORKSPACE_MAIL_TOOLS,
       ...AUTOMATION_AUTHORING_TOOLS,
       ...listSlackThreadTools(slackAccess),
+      ...listWidgetTools(widgetToken),
     ];
     send({ jsonrpc: '2.0', id: req.id, result: { tools } });
     return;
@@ -504,7 +507,9 @@ async function handleRequest(
 
   if (req.method === 'tools/call') {
     const params = toolCallSchema.parse(req.params);
-    const result = await callSlackThreadTool(params.name, params.arguments, apiBase, slackAccess);
+    const result =
+      (await callSlackThreadTool(params.name, params.arguments, apiBase, slackAccess)) ??
+      (await callWidgetTool(params.name, params.arguments, apiBase, widgetToken));
     if (result) {
       send({ jsonrpc: '2.0', id: req.id, result });
     } else {
@@ -536,6 +541,8 @@ async function handleRequest(
       ? { token, canReply: environment[slackThreadMcpReplyEnv] === '1' }
       : null;
 
+  const widgetToken = environment.FF_WIDGET_MCP_GRANT;
+
   const rl = createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {
     let req: JsonRpcRequest;
@@ -548,7 +555,7 @@ async function handleRequest(
     if (req.id === undefined || req.id === null) {
       return;
     }
-    handleRequest(req, workspaceId, parentId, apiBase, slackAccess).catch((err) => {
+    handleRequest(req, workspaceId, parentId, apiBase, slackAccess, widgetToken).catch((err) => {
       send({
         jsonrpc: '2.0',
         id: req.id,

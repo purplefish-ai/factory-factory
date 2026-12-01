@@ -1,0 +1,165 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
+import { ApplicationError } from '@/backend/lib/application-error';
+import { createLogger } from '@/backend/services/logger.service';
+import type { SessionDomainService } from '@/backend/services/session';
+import type { ChatMessage } from '@/shared/acp-protocol';
+import {
+  type WidgetPublication,
+  WidgetPublicationSchema,
+} from '@/shared/acp-protocol/protocol/widget-surface';
+
+const grantEnv = 'FF_WIDGET_MCP_GRANT';
+const maxWidgets = 16;
+const logger = createLogger('widget-spike');
+const StoredWidgetSchema = z.object({
+  timestamp: z.iso.datetime(),
+  widget: WidgetPublicationSchema,
+});
+const StoredWidgetsSchema = z.array(StoredWidgetSchema).max(maxWidgets);
+type StoredWidget = z.infer<typeof StoredWidgetSchema>;
+type Runtime = { sessionId: string; workspaceId: string; isActive(): boolean };
+type Identity = { workspaceId: string; providerSessionId: string | null };
+
+function digest(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+function toChatMessage(record: StoredWidget, identityKey: string): ChatMessage {
+  const { timestamp, widget } = record;
+  return {
+    id: `widget:${identityKey}:${widget.publicationId}`,
+    source: 'agent',
+    order: 0,
+    timestamp,
+    message: { type: 'widget_surface', widget, timestamp },
+  };
+}
+
+function unavailable(): ApplicationError {
+  return new ApplicationError('NOT_FOUND', 'Widget publication is unavailable for this runtime.');
+}
+
+function readWidgets(path: string): StoredWidget[] {
+  let raw: string;
+  try {
+    raw = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return [];
+    }
+    throw error;
+  }
+  return StoredWidgetsSchema.parse(JSON.parse(raw));
+}
+
+function persistWidget(directory: string, identityKey: string, widget: WidgetPublication) {
+  const path = join(directory, `${identityKey}.json`);
+  const records = readWidgets(path);
+  const existing = records.find((entry) => entry.widget.publicationId === widget.publicationId);
+  if (existing) {
+    if (!isDeepStrictEqual(existing.widget, widget)) {
+      throw new ApplicationError(
+        'CONFLICT',
+        'This widget publication id already has different content.'
+      );
+    }
+    return existing;
+  }
+  if (records.length >= maxWidgets) {
+    throw new ApplicationError(
+      'PRECONDITION_FAILED',
+      'This conversation has reached its widget limit.'
+    );
+  }
+
+  // These bounded operations commit synchronously under the current
+  // incarnation fence. Rename exposes either the previous or the new file.
+  const record = { timestamp: new Date().toISOString(), widget };
+  mkdirSync(directory, { recursive: true, mode: 0o700 });
+  const staging = join(directory, `${randomUUID()}.tmp`);
+  try {
+    writeFileSync(staging, JSON.stringify([...records, record]), { mode: 0o600, flag: 'wx' });
+    renameSync(staging, path);
+  } finally {
+    rmSync(staging, { force: true });
+  }
+  return record;
+}
+
+/** Prototype only. Store a bounded sidecar per provider conversation in the isolated app data. */
+export function createWidgetSpike(deps: {
+  baseDir: string;
+  readIdentity(sessionId: string): Promise<Identity | null>;
+  domain: Pick<
+    SessionDomainService,
+    'createProviderHistoryFence' | 'upsertLifecycleMessage' | 'emitSessionSnapshot'
+  >;
+}) {
+  const directory = join(deps.baseDir, 'widget-spike');
+  const grants = new Map<string, Runtime>();
+
+  return {
+    prepareMcpGrant(runtime: Runtime, workspaceMcpToken?: string) {
+      // One secret is redacted by the existing ACP grant bridge. When both tools
+      // are available the same runtime grant is authorized by each service.
+      const token = workspaceMcpToken ?? `ffwg_${randomBytes(32).toString('base64url')}`;
+      const key = digest(token);
+      grants.set(key, runtime);
+      return {
+        token,
+        environment: { [grantEnv]: token },
+        revoke: () => grants.delete(key),
+      };
+    },
+
+    async publish(authorization: string | undefined, widget: WidgetPublication): Promise<void> {
+      const token = /^Bearer (ff(?:st|wg)_[A-Za-z0-9_-]{43})$/.exec(authorization ?? '')?.[1];
+      const key = token ? digest(token) : '';
+      const runtime = grants.get(key);
+      if (!runtime?.isActive()) {
+        throw unavailable();
+      }
+      const identity = await deps.readIdentity(runtime.sessionId);
+      if (
+        !identity?.providerSessionId ||
+        identity.workspaceId !== runtime.workspaceId ||
+        grants.get(key) !== runtime ||
+        !runtime.isActive()
+      ) {
+        throw unavailable();
+      }
+
+      const identityKey = digest(JSON.stringify([runtime.sessionId, identity.providerSessionId]));
+      const record = persistWidget(directory, identityKey, widget);
+      deps.domain.upsertLifecycleMessage(runtime.sessionId, toChatMessage(record, identityKey));
+      // A retry also repairs delivery when the original snapshot was missed.
+      deps.domain.emitSessionSnapshot(runtime.sessionId);
+    },
+
+    async hydrate(sessionId: string): Promise<void> {
+      try {
+        const identity = await deps.readIdentity(sessionId);
+        if (!identity?.providerSessionId) {
+          return;
+        }
+        const identityKey = digest(JSON.stringify([sessionId, identity.providerSessionId]));
+        const isCurrent = deps.domain.createProviderHistoryFence(
+          sessionId,
+          identity.providerSessionId
+        );
+        if (!isCurrent?.()) {
+          return;
+        }
+        for (const record of readWidgets(join(directory, `${identityKey}.json`))) {
+          deps.domain.upsertLifecycleMessage(sessionId, toChatMessage(record, identityKey));
+        }
+      } catch {
+        logger.warn('Unable to hydrate widget prototype transcript', { sessionId });
+      }
+    },
+  };
+}

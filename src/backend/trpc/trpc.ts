@@ -30,7 +30,7 @@ export type Context = {
   /** Request trust metadata for privileged state-changing procedures */
   requestTrust?: RequestTrustInfo;
   /** Opaque workspace MCP credential, never included in procedure input or results. */
-  slackThreadAuthorization?: string;
+  workspaceMcpAuthorization?: string;
   /** App-level services and config */
   appContext: AppContext;
 };
@@ -58,7 +58,7 @@ export const createContext =
   (appContext: AppContext) =>
   ({ req }: { req: Request }): Context => ({
     requestTrust: buildRequestTrust(req),
-    slackThreadAuthorization: req.headers.authorization,
+    workspaceMcpAuthorization: req.headers.authorization,
     appContext,
   });
 

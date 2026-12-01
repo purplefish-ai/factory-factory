@@ -82,9 +82,20 @@ describe('server environment', () => {
     });
     expect(bare.FF_SANDBOX_SCENARIO).toBe('echo');
     expect('FF_NPM_REGISTRY_URL' in bare).toBe(false);
+    expect('FF_A2UI_SPIKE' in bare).toBe(false);
     expect(() =>
       buildServerEnv({ parentEnv: {}, baseDir: '/t', scenario: 'echo', egressPort: 0 })
     ).toThrow('egress recorder port');
+  });
+
+  it('forwards only an explicit A2UI prototype opt-in', () => {
+    const options = { baseDir: '/t', scenario: 'echo', egressPort: 6100 };
+    expect(buildServerEnv({ ...options, parentEnv: { FF_A2UI_SPIKE: '1' } }).FF_A2UI_SPIKE).toBe(
+      '1'
+    );
+    expect(
+      'FF_A2UI_SPIKE' in buildServerEnv({ ...options, parentEnv: { FF_A2UI_SPIKE: '0' } })
+    ).toBe(false);
   });
 });
 

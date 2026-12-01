@@ -398,6 +398,12 @@ function loadSandboxCrashPointDir(): string | null {
   return env.FF_SANDBOX_SCENARIO ? (env.FF_SANDBOX_CRASH_POINT_DIR ?? null) : null;
 }
 
+/** An isolated dev sandbox is required because the prototype uses a disposable sidecar. */
+function loadA2uiSpikeEnabled(): boolean {
+  const env = ConfigEnvSchema.parse(process.env);
+  return Boolean(env.FF_SANDBOX_SCENARIO && env.FF_A2UI_SPIKE);
+}
+
 /**
  * `CLAUDE_CODE_EXECUTABLE` for the application's direct Claude Agent SDK queries, honoured only
  * in the dev sandbox (`FF_SANDBOX_SCENARIO` set), whose fake CLI speaks this SDK. The SDK and its
@@ -455,6 +461,7 @@ class ConfigService {
   private projectRoot = loadProjectRoot();
   private sandboxCrashPointDir = loadSandboxCrashPointDir();
   private sandboxClaudeCodeExecutable = loadSandboxClaudeCodeExecutable();
+  private a2uiSpikeEnabled = loadA2uiSpikeEnabled();
 
   constructor() {
     this.config = loadSystemConfig();
@@ -544,6 +551,10 @@ class ConfigService {
    */
   getBaseDir(): string {
     return this.config.baseDir;
+  }
+
+  isA2uiSpikeEnabled(): boolean {
+    return this.a2uiSpikeEnabled;
   }
 
   /**
@@ -807,6 +818,7 @@ class ConfigService {
     this.projectRoot = loadProjectRoot();
     this.sandboxCrashPointDir = loadSandboxCrashPointDir();
     this.sandboxClaudeCodeExecutable = loadSandboxClaudeCodeExecutable();
+    this.a2uiSpikeEnabled = loadA2uiSpikeEnabled();
     this.validateConfig();
     logger.info('Configuration reloaded');
   }

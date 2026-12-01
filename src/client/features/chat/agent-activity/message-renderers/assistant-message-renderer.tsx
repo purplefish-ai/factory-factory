@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import { lazy, memo, Suspense } from 'react';
+import { ErrorBoundary } from '@/client/error-boundary';
 import { ToolInfoRenderer } from '@/client/features/chat/agent-activity/tool-renderers';
 import { formatThinkingText } from '@/client/features/chat/thinking-preview';
 import { Spinner } from '@/components/ui/spinner';
@@ -21,6 +22,12 @@ import {
   TextRenderer,
   ThinkingRenderer,
 } from './stream-event-renderer';
+
+const WidgetSurfaceRenderer = lazy(() =>
+  import('./widget-surface-renderer').then(({ WidgetSurfaceRenderer }) => ({
+    default: WidgetSurfaceRenderer,
+  }))
+);
 
 // =============================================================================
 // Assistant Message Renderer
@@ -47,6 +54,23 @@ function renderTranscriptCard({
 
   if (message.type === 'session_notice') {
     return <ProviderNoticeRenderer notice={message.notice} className={className} />;
+  }
+
+  if (message.type === 'widget_surface') {
+    const fallback = (
+      <p className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+        {message.widget.fallback}
+      </p>
+    );
+    return (
+      <div className={className}>
+        <ErrorBoundary key={message.widget.publicationId} fallback={fallback}>
+          <Suspense fallback={fallback}>
+            <WidgetSurfaceRenderer widget={message.widget} />
+          </Suspense>
+        </ErrorBoundary>
+      </div>
+    );
   }
 
   if (message.type === 'question_response') {

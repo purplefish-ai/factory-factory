@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Synthetic app-server for testing the published ACP executable without inference.
-// Self-contained: tests copy this one file into a temp dir.
+// Tests copy this file into a temp dir. The opt-in widget scenario uses a sibling MCP driver.
 //
 // Choosing a scenario (see `scenarios`). A prompt containing `ff-scenario:<name>` plays that
 // scenario; `ff-scenario:<name>:<argument>` also passes an argument (letters, digits, `_`, `-`).
@@ -22,11 +22,15 @@
 // codex-session-history-loader.service.test.ts until a recorded Codex session replaces them.
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 
 const codexHome = process.env.CODEX_HOME?.trim() || null;
 const gateDir = process.env.FF_SANDBOX_GATE_DIR?.trim() || null;
+const a2uiEnabled = process.env.FF_A2UI_SPIKE === '1';
+const require = createRequire(import.meta.url);
+const widgetPrompt = 'Show the latest chat test results.';
 // How often a waiting gate looks for its file.
 const gatePollMs = 50;
 const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
@@ -224,6 +228,18 @@ async function playRetries(turn) {
   return turn.wait(chunkDelayMs);
 }
 
+async function publishWidget(turn) {
+  await turn.reply(['I ran the chat suite.']);
+  try {
+    const { publishSandboxWidget } = require('./a2ui-sandbox-mcp.mjs');
+    await publishSandboxWidget(turn.workspaceMcpServer);
+    await turn.wait(25);
+    await turn.reply(['Two failures need attention.']);
+  } catch (error) {
+    return turn.fail(`Widget publication failed: ${error.message}`);
+  }
+}
+
 const scenarios = {
   echo: async (turn) => {
     const text = turn.input.flatMap((input) => (input.type === 'text' ? [input.text] : []));
@@ -384,6 +400,9 @@ let serverRequestCount = 0;
  * for the contract reply. An unknown name in the prompt plays a failure that names the valid ones.
  */
 function chooseScenario(text) {
+  if (a2uiEnabled && text.trim() === widgetPrompt) {
+    return { play: publishWidget };
+  }
   const [, name, argument] = scenarioToken.exec(text) ?? [];
   if (name === undefined) {
     return scenarioName === undefined ? null : { play: scenarios[scenarioName] };
@@ -433,6 +452,7 @@ async function playScenario(request, turnId, thread, scenario) {
     id: turnId,
     threadId,
     cwd,
+    workspaceMcpServer: thread.workspaceMcpServer,
     input: request.params.input ?? [],
     argument: scenario.argument,
     notify,
@@ -546,6 +566,10 @@ appServerInput?.on('line', (line) => {
     case 'thread/start': {
       const cwd = request.params.cwd ?? process.cwd();
       const thread = addThread(uuidV7(Date.now()), cwd, request.params.ephemeral === true);
+      if (a2uiEnabled) {
+        thread.workspaceMcpServer =
+          request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
+      }
       result = {
         thread: threadShape(thread),
         model: model.id,
@@ -564,6 +588,10 @@ appServerInput?.on('line', (line) => {
         const message = `no rollout found for thread id ${request.params.threadId}`;
         send({ id: request.id, error: { code: -32_600, message } });
         return;
+      }
+      if (a2uiEnabled) {
+        thread.workspaceMcpServer =
+          request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
       }
       result = {
         thread: threadShape(thread),

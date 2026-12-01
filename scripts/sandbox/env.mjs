@@ -77,6 +77,7 @@ export function buildServerEnv({
   return {
     ...env,
     ...(registryUrl ? { FF_NPM_REGISTRY_URL: registryUrl } : {}),
+    ...(parentEnv.FF_A2UI_SPIKE === '1' ? { FF_A2UI_SPIKE: '1' } : {}),
     PATH: [paths.binDir, nodeDir, parentEnv.PATH].filter(Boolean).join(delimiter),
     HOME: paths.home,
     BASE_DIR: baseDir,

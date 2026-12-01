@@ -1,0 +1,73 @@
+import { z } from 'zod';
+import { WidgetPublicationSchema } from '@/shared/acp-protocol/protocol/widget-surface';
+
+const tool = {
+  name: 'publish_widget',
+  description:
+    'Publish a compact read-only inline card for this Factory Factory chat. Send an A2UI v1.0 createSurface using Text, Column, Row and Card from the Basic catalog, and a plain-text fallback. Reuse the publicationId only when retrying the same card.',
+  inputSchema: z.toJSONSchema(WidgetPublicationSchema, { io: 'input' }),
+};
+
+export function listWidgetTools(token: string | undefined) {
+  return token ? [tool] : [];
+}
+
+function widgetError(message: string) {
+  return { content: [{ type: 'text' as const, text: message }], isError: true };
+}
+
+const errorEnvelopeSchema = z.object({
+  error: z.object({ json: z.object({ data: z.object({ code: z.string() }) }) }).optional(),
+});
+
+export async function callWidgetTool(
+  name: string,
+  args: unknown,
+  apiBase: string,
+  token: string | undefined
+) {
+  if (name !== tool.name) {
+    return null;
+  }
+  if (!token) {
+    return widgetError('Widget publication is unavailable for this runtime.');
+  }
+  const publication = WidgetPublicationSchema.safeParse(args);
+  if (!publication.success) {
+    const issue = publication.error.issues[0];
+    const path = issue?.path.join('.') || 'publication';
+    return widgetError(`Invalid widget at ${path}: ${issue?.message ?? 'Invalid surface'}`);
+  }
+  try {
+    const response = await fetch(new URL('/api/trpc/widget.publish', apiBase), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ json: publication.data }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (response.ok) {
+      return { content: [{ type: 'text' as const, text: 'Widget published.' }] };
+    }
+    const result = errorEnvelopeSchema.safeParse(await response.json());
+    switch (result.data?.error?.json.data.code) {
+      case 'CONFLICT':
+        return widgetError(
+          'This publication id already has different content. Use a new id for a different card.'
+        );
+      case 'PRECONDITION_FAILED':
+        return widgetError('This conversation has reached its widget limit.');
+      case 'NOT_FOUND':
+      case 'FORBIDDEN':
+        return widgetError('Widget publication is unavailable for this runtime.');
+      default:
+        return widgetError(
+          'Widget publication status is unavailable. Retry with the same publication id and card.'
+        );
+    }
+  } catch {
+    return widgetError(
+      'Widget publication status is unavailable. Retry with the same publication id and card.'
+    );
+  }
+}
