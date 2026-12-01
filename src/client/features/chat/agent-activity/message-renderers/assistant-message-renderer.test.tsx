@@ -7,7 +7,6 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
-import { waitForCheck } from '@/test-utils/react-act';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
 
 vi.mock('@a2ui/react', { spy: true });
@@ -165,11 +164,10 @@ describe('assistant widget rendering', () => {
           <AssistantMessageRenderer message={widgetMessage('first-widget', 'Two suites passed')} />
         )
       );
-      await waitForCheck(() => {
-        expect(
-          container.querySelector('[data-testid="agent-widget-surface"]')?.textContent
-        ).toContain('Two suites passed');
-      });
+      await act(() => vi.dynamicImportSettled());
+      expect(
+        container.querySelector('[data-testid="agent-widget-surface"]')?.textContent
+      ).toContain('Two suites passed');
 
       await act(() => {
         flushSync(() =>
@@ -202,10 +200,9 @@ describe('assistant widget rendering', () => {
     const message = widgetMessage('broken-widget', 'Widget text');
     try {
       await act(() => root.render(<AssistantMessageRenderer message={message} />));
-      await waitForCheck(() => {
-        expect(onCaughtError).toHaveBeenCalledWith(error, expect.anything());
-        expect(container.textContent).toBe(message.widget.fallback);
-      });
+      await act(() => vi.dynamicImportSettled());
+      expect(onCaughtError).toHaveBeenCalledWith(error, expect.anything());
+      expect(container.textContent).toBe(message.widget.fallback);
       expect(container.querySelector('img')).toBeNull();
     } finally {
       await act(() => root.unmount());
