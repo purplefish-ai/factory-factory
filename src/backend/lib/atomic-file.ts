@@ -5,6 +5,7 @@ import * as path from 'node:path';
 export interface WriteFileAtomicOptions {
   encoding?: BufferEncoding;
   mode?: number;
+  createParent?: boolean;
 }
 
 /**
@@ -17,7 +18,9 @@ export async function writeFileAtomic(
   options: WriteFileAtomicOptions = {}
 ): Promise<void> {
   const directory = path.dirname(targetPath);
-  await fs.mkdir(directory, { recursive: true });
+  if (options.createParent !== false) {
+    await fs.mkdir(directory, { recursive: true });
+  }
 
   const tmpPath = path.join(directory, `.tmp-${randomUUID()}`);
 
