@@ -65,6 +65,8 @@ export type AcpRuntimeEventHandlers = {
 export type AcpSessionUpdateEvent = {
   type: 'acp_session_update';
   update: SessionNotification['update'];
+  /** Set by the runtime on receipt so it survives startup buffering. */
+  isHistoryReplay?: true;
 };
 
 export type AcpPermissionRequestEvent = {

@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { interceptorRegistry } from '@/backend/interceptors/registry';
 import {
   AcpClientFactory,
   CONFIG_OPTIONS,
@@ -36,6 +37,97 @@ function permissionRequest(): RequestPermissionRequest {
 
 describe('AcpClientFactory', () => {
   beforeEach(resetAcpClientFactoryMocks);
+
+  it.each([true, false])(
+    'restores tool history without intercepting it (explicit replay end: %s)',
+    async (explicitReplayEnd) => {
+      const sessionId = 'session-1';
+      const providerSessionId = 'existing-thread';
+      setupSuccessfulSpawn(createMockChildProcess({ exitAfterSigterm: true }), {
+        loadSession: true,
+      });
+      const supervisor = new AcpRuntimeSupervisor({
+        clientFactory: new AcpClientFactory(),
+        cancelPrompt: async () => false,
+      });
+      const domain = new SessionDomainService();
+      const processor = new AcpEventProcessor({
+        sessionDomainService: domain,
+        runtimeManager: unsafeCoerce({ isSessionPromptInFlight: () => false }),
+        sessionPermissionService: unsafeCoerce({ createPermissionBridge: () => undefined }),
+        sessionConfigService: unsafeCoerce({}),
+        onToolCallTimeout: () => undefined,
+      });
+      const context = { workspaceId: 'workspace-1', workingDir: tmpdir() };
+      processor.registerSessionContext(sessionId, { ...context, provider: 'CLAUDE' });
+      const started = vi.spyOn(interceptorRegistry, 'notifyToolStart');
+      const completed = vi.spyOn(interceptorRegistry, 'notifyToolComplete');
+      const sendUpdate = async (
+        update: Parameters<AcpClientCallbacks['sessionUpdate']>[0]['update']
+      ) => {
+        const client = unsafeCoerce<AcpClientCallbacks>(mocks.connections[0]?.toClient({}));
+        await client.sessionUpdate({ sessionId: providerSessionId, update });
+      };
+      const sendTool = async (toolCallId: string) => {
+        await sendUpdate({
+          sessionUpdate: 'tool_call',
+          toolCallId,
+          title: 'Read',
+          kind: 'read',
+          status: 'in_progress',
+        });
+        await sendUpdate({
+          sessionUpdate: 'tool_call_update',
+          toolCallId,
+          status: 'completed',
+          rawOutput: 'File contents',
+        });
+      };
+      mocks.loadSession.mockImplementation(async () => {
+        await sendTool('historical-tool');
+        if (explicitReplayEnd) {
+          await sendUpdate({
+            sessionUpdate: 'session_info_update',
+            _meta: { jetbrains: { air: { loadReplayEnd: true } } },
+          });
+          await sendTool('live-tool');
+        }
+        return { configOptions: CONFIG_OPTIONS };
+      });
+
+      try {
+        await supervisor.getOrCreateClient(
+          sessionId,
+          defaultOptions({ resumeProviderSessionId: providerSessionId }),
+          processor.createRuntimeEventHandler(sessionId),
+          context
+        );
+        if (!explicitReplayEnd) {
+          await sendTool('live-tool');
+        }
+
+        const contents = domain.getTranscriptSnapshot(sessionId).flatMap((entry) => {
+          const content = entry.message?.message?.content;
+          return Array.isArray(content) ? content : [];
+        });
+        expect(contents).toContainEqual(
+          expect.objectContaining({
+            type: 'tool_result',
+            tool_use_id: 'historical-tool',
+            content: 'File contents',
+          })
+        );
+        expect(started.mock.calls.map(([event]) => event.toolUseId)).toEqual(['live-tool']);
+        expect(completed.mock.calls.map(([event]) => event.toolUseId)).toEqual(['live-tool']);
+      } finally {
+        started.mockRestore();
+        completed.mockRestore();
+        processor.clearSessionState(sessionId);
+        await supervisor.stopAllClients();
+        domain.clearAllSessions();
+      }
+    }
+  );
 
   it.each(['active', 'browse'] as const)(
     'resumes large hydrated history for %s without overflowing startup or duplicating messages',
@@ -100,9 +192,14 @@ describe('AcpClientFactory', () => {
         expect(onAcpEvent.mock.calls.map(([, event]) => event)).toEqual([
           {
             type: 'acp_session_update',
+            isHistoryReplay: true,
             update: { sessionUpdate: 'usage_update', used: 123, size: 1000 },
           },
-          { type: 'acp_session_update', update: { sessionUpdate: 'plan', entries: [] } },
+          {
+            type: 'acp_session_update',
+            isHistoryReplay: true,
+            update: { sessionUpdate: 'plan', entries: [] },
+          },
         ]);
         expect(
           domain
