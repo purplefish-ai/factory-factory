@@ -184,7 +184,16 @@ async function fetchReactionTarget(
     throw slackContextFailures.failed();
   }
   const { message } = parsed.data;
-  if (isSlackVerificationText(message.text ?? '')) {
+  if (
+    message.type === 'message' &&
+    message.user &&
+    message.bot_id === undefined &&
+    message.bot_profile === undefined &&
+    message.subtype === undefined &&
+    message.thread_ts === undefined &&
+    !message.hidden &&
+    isSlackVerificationText(message.text ?? '')
+  ) {
     return null;
   }
   const target = normalizeSlackContextMessage(message);

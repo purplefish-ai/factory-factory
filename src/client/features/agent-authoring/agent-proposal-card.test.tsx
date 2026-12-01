@@ -241,6 +241,13 @@ it('blocks invalid event JSON without sending a creation request', async () => {
   expect(document.querySelector('[role="alert"]')).not.toBeNull();
 });
 
+it('keeps the original source summary for an ID-less trigger during an incomplete edit', async () => {
+  expect(proposal.specification.triggers[0]?.id).toBeUndefined();
+  await act(() => root.render(createElement(AgentProposalEditor, { proposal, onCreate: vi.fn() })));
+  edit('Event settings 1', '{');
+  expect(document.body.textContent).toContain('Slack messages · #customer-feedback');
+});
+
 it('updates the visible source summary when event settings are edited', async () => {
   await act(() => root.render(createElement(AgentProposalEditor, { proposal, onCreate: vi.fn() })));
   edit(

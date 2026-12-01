@@ -275,6 +275,45 @@ it('acknowledges a duplicate delivery without storing a second row', async () =>
   expect(await db.prisma.agentEvent.count()).toBe(1);
 });
 
+it('leaves copied verification text eligible even with malformed historical events', async () => {
+  const { isRecordedSlackVerificationTarget } = await vi.importActual<
+    typeof import('../../resources/slack/slack-verification-target.accessor')
+  >('../../resources/slack/slack-verification-target.accessor');
+  const socket = await connected();
+  const messageTs = '1700000001.000200';
+  await socket.deliver(
+    message({
+      ts: messageTs,
+      thread_ts: '1700000000.000100',
+      text: 'Factory Factory check abcd-efgh-jkmn',
+    })
+  );
+  await socket.deliver(message());
+  const corrupt = await db.prisma.agentEvent.findFirstOrThrow({
+    where: { occurredAt: new Date('2023-11-14T22:13:20.000Z') },
+    select: { id: true },
+  });
+  await db.prisma
+    .$executeRaw`UPDATE AgentEvent SET payload = 'invalid JSON' WHERE id = ${corrupt.id}`;
+  await expect(
+    isRecordedSlackVerificationTarget(connectionId, {
+      version: 1,
+      provider: 'SLACK',
+      action: 'reaction_added',
+      workspaceId: 'T1',
+      appId: 'A1',
+      channelId: 'C1',
+      actorId: 'U-reactor',
+      emoji: 'mag',
+      messageTs,
+      reactionTs: '1700000002.000100',
+      occurredAt: '2023-11-14T22:13:22.000Z',
+      observedAt: '2023-11-14T22:13:22.100Z',
+      sourceUrl: 'https://slack.com/archives/C1/p1700000001000200',
+    })
+  ).resolves.toBe(false);
+});
+
 it('stores scoped reaction references and verification roots before ack without recording channel chatter', async () => {
   await db.prisma.agentTrigger.updateMany({
     where: { agentDefinitionId: definitionId },
@@ -314,8 +353,9 @@ it('stores scoped reaction references and verification roots before ack without 
       authorizations: [{ is_bot: true, user_id: 'U-bot' }],
     }
   );
-  await socket.deliver(scopeDenied);
-  await socket.deliver(bot);
+  const ignoredAck = await socket.deliver(scopeDenied);
+  const botAck = await socket.deliver(bot);
+  expect(socket.acks).toEqual(expect.arrayContaining([ignoredAck, botAck]));
   const rowsAtAck: number[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     await socket.handlers.onEnvelope({
@@ -337,7 +377,11 @@ it('stores scoped reaction references and verification roots before ack without 
         },
       })
     ).payload
-  ).toMatchObject({ action: 'reaction_added', actorId: 'U-reactor' });
+  ).toMatchObject({
+    action: 'reaction_added',
+    actorId: 'U-reactor',
+    messageTs: '1700000001.000200',
+  });
   expect(JSON.stringify(await db.prisma.agentEvent.findMany())).not.toContain(
     'Please investigate the outage'
   );

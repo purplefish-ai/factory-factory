@@ -41,6 +41,27 @@ describe('Slack thread route', () => {
     });
   });
 
+  it('forwards the header capability and sanitized reply to the delegate', async () => {
+    const authorization = 'Bearer test-capability';
+    const { api, reply } = fixture(authorization);
+    const receipt = {
+      status: 'SENT',
+      permalink: 'https://slack.com/archives/C1/p1733051300000009',
+      slackMessageTs: '1733051300.000009',
+      reasonCode: null,
+    };
+    reply.mockResolvedValue(receipt);
+
+    await expect(
+      api.reply({ kind: 'FINAL', message: '  Finding  ', replyKey: '  find  ' })
+    ).resolves.toEqual(receipt);
+    expect(reply).toHaveBeenCalledExactlyOnceWith(authorization, {
+      kind: 'FINAL',
+      message: 'Finding',
+      replyKey: 'find',
+    });
+  });
+
   it('does not authorize a local request without a capability or accept destination arguments', async () => {
     const { api, read, reply } = fixture();
     await expect(api.read({})).rejects.toMatchObject({ code: 'NOT_FOUND' });

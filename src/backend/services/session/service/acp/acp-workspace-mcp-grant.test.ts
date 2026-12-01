@@ -43,6 +43,7 @@ it('keeps one incarnation grant dormant across browse, promotion and active reus
     await run({ purpose: 'browse' });
     const runtime = prepare.mock.calls[0]?.[0];
     expect(runtime?.isActive()).toBe(false);
+    expect(revoke).not.toHaveBeenCalled();
     expect(mockCreate.mock.calls[0]?.[0].options.mcpServers).toEqual([
       {
         ...server,
@@ -57,6 +58,7 @@ it('keeps one incarnation grant dormant across browse, promotion and active reus
     expect(prepare).toHaveBeenCalledOnce();
     expect(mockCreate).toHaveBeenCalledOnce();
     expect(runtime?.isActive()).toBe(false);
+    expect(revoke).not.toHaveBeenCalled();
     handle.completeConfiguration();
     expect(runtime?.isActive()).toBe(true);
     manager.beginShutdown();
@@ -107,9 +109,8 @@ it('starts the runtime with ordinary workspace tools when optional grant lookup 
   const manager = new AcpRuntimeManager();
   const handle = createTestProcessHandle();
   const mockCreate = vi.spyOn(AcpClientFactory.prototype, 'createClient').mockResolvedValue(handle);
-  manager.configureWorkspaceMcpGrant(
-    vi.fn().mockRejectedValue(new Error('Database lookup failed'))
-  );
+  const prepare = vi.fn().mockRejectedValue(new Error('Database lookup failed'));
+  manager.configureWorkspaceMcpGrant(prepare);
 
   try {
     await expect(
@@ -120,6 +121,9 @@ it('starts the runtime with ordinary workspace tools when optional grant lookup 
         defaultContext()
       )
     ).resolves.toBe(handle);
+    expect(prepare).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: 'session' })
+    );
     expect(mockCreate.mock.calls[0]?.[0].options.mcpServers).toEqual([server]);
     expect(mockCreate.mock.calls[0]?.[0].workspaceMcpSecret).toBeUndefined();
   } finally {

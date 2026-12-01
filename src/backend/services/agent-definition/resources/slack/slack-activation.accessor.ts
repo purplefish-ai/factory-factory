@@ -22,7 +22,11 @@ import {
 } from '@/shared/agent-runtime';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import { Prisma, type AgentEvent, type AgentTrigger } from '@prisma-gen/client';
-import { createSlackVerificationCode, isSlackVerificationFor } from './slack-verification';
+import {
+  createSlackVerificationCode,
+  isSlackVerificationFor,
+  isSlackVerificationRoot,
+} from './slack-verification';
 
 type Tx = Prisma.TransactionClient;
 /** The workspace and app Enable validated for one Slack connection. */
@@ -184,7 +188,7 @@ function pauseReason(
  */
 function verifiedChannel(event: AgentEvent, pending: AgentSlackPendingActivation) {
   const parsed = agentEventPayloadSchema.safeParse(event.payload);
-  if (!parsed.success || parsed.data.provider !== 'SLACK') {
+  if (!(parsed.success && isSlackVerificationRoot(parsed.data))) {
     return null;
   }
   const payload = parsed.data;
@@ -192,37 +196,18 @@ function verifiedChannel(event: AgentEvent, pending: AgentSlackPendingActivation
   const accepted =
     event.connectionId === pending.connectionId &&
     channel?.eventTs === null &&
-    payload.action === 'message' &&
-    payload.actorType === 'HUMAN' &&
-    payload.subtype === null &&
-    // Only a root message: a reply or file share is not what the user was asked to post.
-    payload.threadTs === null &&
     payload.workspaceId === pending.workspaceId &&
     payload.appId === pending.appId &&
     event.observedAt.getTime() <= Date.parse(pending.expiresAt) &&
-    (!pending.reaction || inReactionWindow(event.observedAt, payload.eventTs, pending)) &&
+    (!pending.reaction || inReactionWindow(event.observedAt, pending)) &&
     isSlackVerificationFor(payload.text, pending.nonce);
   return accepted ? { channelId: payload.channelId, eventTs: payload.eventTs } : null;
 }
 
-function inReactionWindow(
-  observedAt: Date,
-  providerTs: string,
-  pending: AgentSlackPendingActivation
-) {
+function inReactionWindow(observedAt: Date, pending: AgentSlackPendingActivation) {
   const start = pending.reaction && Date.parse(pending.reaction.startedAt);
   const end = Date.parse(pending.expiresAt);
-  return (
-    start !== undefined &&
-    observedAt.getTime() >= start &&
-    observedAt.getTime() <= end &&
-    compareSlackTimestamps(providerTs, dateAsSlackTimestamp(start)) >= 0 &&
-    compareSlackTimestamps(providerTs, dateAsSlackTimestamp(end)) <= 0
-  );
-}
-
-function dateAsSlackTimestamp(ms: number) {
-  return `${Math.floor(ms / 1000)}.${String(ms % 1000).padStart(3, '0')}`;
+  return start !== undefined && observedAt.getTime() >= start && observedAt.getTime() <= end;
 }
 
 /** A reference-only reaction proves the exact challenged root. No Slack call is made in the lock. */
@@ -293,7 +278,7 @@ function verifiedReactionTimestamp(event: AgentEvent, pending: AgentSlackPending
   }
   const { reactionTs, messageTs } = parsed.data;
   return compareSlackTimestamps(reactionTs, messageTs) >= 0 &&
-    inReactionWindow(event.observedAt, reactionTs, pending)
+    inReactionWindow(event.observedAt, pending)
     ? reactionTs
     : null;
 }

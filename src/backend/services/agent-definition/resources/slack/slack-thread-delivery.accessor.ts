@@ -65,13 +65,22 @@ function claimThread(input: {
       return { claimed: false, row: previous };
     }
     const blocked = await tx.agentSlackDelivery.findFirst({
-      where: { bindingId, lane, status: { in: ['SENDING', 'UNCERTAIN'] } },
-      select: { id: true },
+      where: {
+        bindingId,
+        lane,
+        OR: [
+          { status: { in: ['SENDING', 'UNCERTAIN'] } },
+          { status: 'RETRYABLE', nextAttemptAt: { gt: now } },
+        ],
+      },
+      select: { status: true },
     });
     if (blocked) {
       throw new ApplicationError(
         'CONFLICT',
-        'A reply for this run is still sending or needs review in Factory Factory.'
+        blocked.status === 'RETRYABLE'
+          ? 'Slack rate-limited a recent reply. Wait before sending another.'
+          : 'A reply for this run is still sending or needs review in Factory Factory.'
       );
     }
     const row = previous

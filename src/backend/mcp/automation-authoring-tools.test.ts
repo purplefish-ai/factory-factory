@@ -53,6 +53,8 @@ it('guides the model to assign one prompt per Slack emoji in a shared channel', 
   expect(propose?.description).toContain('SLACK_REACTION');
   expect(propose?.description).toContain('promptTemplate');
   expect(propose?.description).toContain('same Slack connection and channel');
+  expect(propose?.description).toContain('set replyPolicy to THREAD for that rule');
+  expect(propose?.description).toContain('Keep the channel default read-only');
   expect(propose?.description).toContain('react to the test message');
 });
 

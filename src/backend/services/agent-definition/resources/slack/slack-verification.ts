@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import type { AgentEventPayload } from '@/shared/agent-runtime';
 
 /** Letters and digits without look-alikes (no i, l, o, 0 or 1). */
 const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -38,7 +39,19 @@ export function isSlackVerificationFor(text: string, code: string) {
   return normalize(text) === normalize(slackVerificationMessage(code));
 }
 
-/** Any verification message, for any code. These never start a run for any trigger. */
+/** The reserved verification text for any generation. */
 export function isSlackVerificationText(text: string) {
   return VERIFICATION_TEXT.test(normalize(text));
+}
+
+export function isSlackVerificationRoot(
+  payload: AgentEventPayload
+): payload is Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }> {
+  return (
+    payload.provider === 'SLACK' &&
+    payload.action === 'message' &&
+    payload.actorType === 'HUMAN' &&
+    payload.subtype === null &&
+    payload.threadTs === null
+  );
 }

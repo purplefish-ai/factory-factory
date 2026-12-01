@@ -52,6 +52,7 @@ export const slackContextMessageSchema = z.object({
   subtype: z.string().optional(),
   user: z.string().optional(),
   bot_id: z.string().optional(),
+  bot_profile: z.unknown().optional(),
   text: z.string().optional(),
   files: z.array(z.unknown()).optional(),
   hidden: z.boolean().optional(),

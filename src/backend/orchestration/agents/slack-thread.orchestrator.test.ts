@@ -103,6 +103,27 @@ describe('Slack thread actions', () => {
     expect(reply).not.toHaveBeenCalled();
   });
 
+  it('denies a previously writable grant when the current rule switches to read only', async () => {
+    const { actions, runtime, activate, readBinding, binding, reply } = fixture();
+    const grant = await actions.prepareMcpGrant(runtime);
+    expect(grant?.canReply).toBe(true);
+    activate();
+    const authorization = `Bearer ${grant?.token}`;
+    const input = { kind: 'FINAL' as const, message: 'Finding', replyKey: 'first' };
+    await expect(actions.reply(authorization, input)).resolves.toMatchObject({ status: 'SENT' });
+    expect(reply).toHaveBeenCalledExactlyOnceWith({
+      binding,
+      input,
+      authorize: expect.any(Function),
+    });
+
+    readBinding.mockResolvedValue({ ...binding, canReply: false });
+    await expect(
+      actions.reply(authorization, { ...input, replyKey: 'second' })
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(reply).toHaveBeenCalledOnce();
+  });
+
   it('keeps revoked and invented grants inactive', async () => {
     const { actions, runtime, activate } = fixture();
     const grant = await actions.prepareMcpGrant(runtime);

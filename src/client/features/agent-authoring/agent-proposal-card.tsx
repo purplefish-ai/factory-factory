@@ -49,6 +49,14 @@ function describeDraftError(failure: unknown, draft: ReturnType<typeof draftFrom
   return 'Check the name, instructions, and event settings. Event settings must be valid configuration JSON.';
 }
 
+function originalTrigger(proposal: AgentProposal, key: string, index: number) {
+  const triggers = proposal.specification.triggers;
+  const positional = triggers[index];
+  return (
+    triggers.find((trigger) => trigger.id === key) ?? (positional?.id ? undefined : positional)
+  );
+}
+
 function useProposalEditor({ proposal, onCreate }: EditorProps) {
   const [draft, setDraft] = useState(() => draftFrom(proposal));
   const [created, setCreated] = useState<AgentProposal>();
@@ -232,9 +240,7 @@ export function AgentProposalEditor(props: EditorProps) {
               <div key={trigger.key} className="space-y-2">
                 <AgentTriggerEditor
                   trigger={trigger}
-                  original={latest.specification.triggers.find(
-                    (original) => original.id === trigger.key
-                  )}
+                  original={originalTrigger(latest, trigger.key, index)}
                   index={index}
                   id={id}
                   sourceNames={latest.sourceNames}

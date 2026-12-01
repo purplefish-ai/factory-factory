@@ -262,3 +262,23 @@ it('suppresses outcome DMs for canceled runs', async () => {
   expect(request).not.toHaveBeenCalled();
   expect(await db.prisma.agentSlackDelivery.count({ where: { bindingId } })).toBe(0);
 });
+
+it('holds new thread replies during Slack cooldown without leaving an abandoned retry in the way', async () => {
+  const { row } = await claim();
+  const retryAfterMs = 5000;
+  await accessor.settle(
+    row,
+    {
+      status: 'RETRYABLE',
+      reasonCode: 'SLACK_POST_RATE_LIMITED',
+      retryAfterMs,
+    },
+    now
+  );
+  await expect(claim('another', 'digest-2')).rejects.toMatchObject({
+    code: 'CONFLICT',
+    message: expect.stringContaining('rate-limited'),
+  });
+  const allowedAt = new Date(now.getTime() + retryAfterMs);
+  await expect(claim('another', 'digest-2', allowedAt)).resolves.toMatchObject({ claimed: true });
+});

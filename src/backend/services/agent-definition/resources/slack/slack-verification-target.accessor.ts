@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { agentEventPayloadSchema, type AgentEventPayload } from '@/shared/agent-runtime';
 import type { Prisma } from '@prisma-gen/client';
-import { isSlackVerificationText } from './slack-verification';
+import { isSlackVerificationRoot, isSlackVerificationText } from './slack-verification';
 
 const eventIds = z.array(z.object({ id: z.string() }));
 type SlackVerificationTarget = {
@@ -19,11 +19,7 @@ export async function recordSlackVerificationTarget(
   connectionId: string,
   payload: AgentEventPayload
 ) {
-  if (
-    payload.provider !== 'SLACK' ||
-    payload.action !== 'message' ||
-    !isSlackVerificationText(payload.text)
-  ) {
+  if (!(isSlackVerificationRoot(payload) && isSlackVerificationText(payload.text))) {
     return;
   }
   const target: SlackVerificationTarget = {
@@ -68,11 +64,16 @@ async function hasLegacyVerificationPayload(
     await tx.$queryRaw`
     SELECT id FROM AgentEvent
     WHERE connectionId = ${target.connectionId}
-      AND json_extract(payload, '$.action') = 'message'
-      AND json_extract(payload, '$.workspaceId') = ${target.workspaceId}
-      AND json_extract(payload, '$.appId') = ${target.appId}
-      AND json_extract(payload, '$.channelId') = ${target.channelId}
-      AND json_extract(payload, '$.eventTs') = ${target.messageTs}
+      AND CASE WHEN json_valid(payload, 9) THEN
+        json_extract(payload, '$.action') = 'message'
+        AND json_extract(payload, '$.actorType') = 'HUMAN'
+        AND json_extract(payload, '$.subtype') IS NULL
+        AND json_extract(payload, '$.threadTs') IS NULL
+        AND json_extract(payload, '$.workspaceId') = ${target.workspaceId}
+        AND json_extract(payload, '$.appId') = ${target.appId}
+        AND json_extract(payload, '$.channelId') = ${target.channelId}
+        AND json_extract(payload, '$.eventTs') = ${target.messageTs}
+      ELSE 0 END
     ORDER BY observedAt, id LIMIT 5
   `
   );
@@ -87,8 +88,7 @@ async function hasLegacyVerificationPayload(
     const parsed = agentEventPayloadSchema.safeParse(candidate);
     return (
       parsed.success &&
-      parsed.data.provider === 'SLACK' &&
-      parsed.data.action === 'message' &&
+      isSlackVerificationRoot(parsed.data) &&
       isSlackVerificationText(parsed.data.text)
     );
   });

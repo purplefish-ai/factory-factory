@@ -732,7 +732,7 @@ it.each([true, false])(
     expect((await projected()).pendingVerification?.reactionEmoji).toBe('mag');
     const challenge = await message();
     advance(4);
-    const target = `${second + 1}.000100`;
+    const target = `${second - 1}.000100`;
     if (reactionFirst) {
       // Fill one candidate window with later Slack timestamps, delivered first.
       for (let index = 0; index < 100; index++) {
@@ -741,12 +741,12 @@ it.each([true, false])(
       advance(5);
       await react(2, target);
     } else {
-      await post('C1', 1, challenge);
+      await post('C1', -1, challenge);
     }
     await complete();
     expect((await trigger()).activationState).toBe('STARTING');
     if (reactionFirst) {
-      await post('C1', 1, challenge);
+      await post('C1', -1, challenge);
     } else {
       await react(2, target);
     }

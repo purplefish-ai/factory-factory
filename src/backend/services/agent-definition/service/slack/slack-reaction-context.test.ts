@@ -109,10 +109,33 @@ it('honors the thread toggle and blocks verification targets', async () => {
   expect(request).toHaveBeenCalledTimes(1);
   const verification = await resolveSlackReactionContext(
     { event, config },
-    { request: responses(lookup('Factory Factory check abcd-efgh-jkmn')), credentials },
+    {
+      request: responses({
+        ...lookup(),
+        message: message(target, 'Factory Factory check abcd-efgh-jkmn'),
+      }),
+      credentials,
+    },
     signal
   );
   expect(verification).toEqual({ status: 'VERIFICATION_MESSAGE' });
+});
+
+it.each([
+  message(target, '', root),
+  { ...message(target, ''), bot_id: 'B1', subtype: 'bot_message' },
+])('keeps verification-shaped text on non-challenge messages', async (item) => {
+  const text = 'Factory Factory check abcd-efgh-jkmn';
+  const request = responses({ ...lookup(), message: { ...item, text } });
+  const result = await resolveSlackReactionContext(
+    { event, config: { ...config, includeThread: false } },
+    { request, credentials },
+    signal
+  );
+  expect(result).toMatchObject({
+    status: 'RESOLVED',
+    context: [{ text: expect.stringContaining(text) }],
+  });
 });
 
 it('rejects a different returned target or one no longer accessible', async () => {
@@ -149,7 +172,8 @@ it('keeps the focus when Slack thread pagination reaches the startup cap', async
   const request = responses(
     lookup(),
     page([message(root, 'Thread root')], 'cursor'),
-    ...Array.from({ length: 4 }, () => page([], 'cursor'))
+    ...Array.from({ length: 3 }, () => page([], 'cursor')),
+    page([message(reaction, 'Fifth-page reply', root)], 'cursor')
   );
   const result = await resolveSlackReactionContext(
     { event, config },
@@ -158,12 +182,14 @@ it('keeps the focus when Slack thread pagination reaches the startup cap', async
   );
   expect(result).toMatchObject({
     status: 'RESOLVED',
-    slackReaction: { threadRootTs: root, lastContextTs: root },
+    slackReaction: { threadRootTs: root, lastContextTs: reaction },
     context: [
       { text: expect.stringContaining('> Target as fetched') },
       { text: expect.stringContaining('The thread exceeded the startup read limit.') },
     ],
   });
+  expect(request).toHaveBeenCalledTimes(6);
+  expect(JSON.stringify(result)).toContain('Fifth-page reply');
 });
 
 it('starts live reads after reaction and returns a cursor without skipping replies', async () => {
