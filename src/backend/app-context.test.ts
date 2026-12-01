@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 const runtimeWiring = vi.hoisted(() => ({ create: vi.fn<(getServices: () => unknown) => void>() }));
 vi.mock('@/backend/orchestration/agents/agent-runtime.orchestrator', () => ({
@@ -12,6 +15,10 @@ vi.mock('@/backend/orchestration/agents/agent-runtime.orchestrator', () => ({
 }));
 import type { RenamedWorkspace } from '@/backend/orchestration/workspace-lifecycle/workspace-rename.orchestrator';
 import type { AcpProcessHandle } from '@/backend/services/session';
+import {
+  A2UI_BASIC_CATALOG_ID,
+  type WidgetPublication,
+} from '@/shared/acp-protocol/protocol/widget-surface';
 import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { createFakeApplicationGraph } from '@/test-utils/application-graph';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -25,6 +32,7 @@ import { serverInstanceService } from './services/server-instance.service';
 
 function workspaceMcpGrantFixture(enableWidgets = true) {
   const graph = createFakeApplicationGraph();
+  graph.services.configService.isA2uiSpikeEnabled = () => enableWidgets;
   const configure = vi.fn<typeof graph.services.acpRuntimeManager.configureWorkspaceMcpGrant>();
   graph.services.acpRuntimeManager.configureWorkspaceMcpGrant = configure;
   const logger = graph.services.createLogger('app-context');
@@ -132,6 +140,74 @@ describe('ACP workspace MCP grants', () => {
 });
 
 describe('createApplication', () => {
+  it('publishes default widgets through the injected application graph', async () => {
+    const baseDir = mkdtempSync(join(tmpdir(), 'ff-app-widgets-'));
+    try {
+      const dependencies = createDefaultApplicationDependencies();
+      const { services } = dependencies;
+      const config = createFakeApplicationGraph().services.configService;
+      services.configService = Object.assign({}, config, {
+        isA2uiSpikeEnabled: () => true,
+        getBaseDir: () => baseDir,
+      });
+      const createProviderHistoryFence = vi.fn(() => () => true);
+      const upsertLifecycleMessage = vi.fn();
+      const emitSessionSnapshot = vi.fn();
+      const on = vi.fn();
+      services.sessionDomainService = unsafeCoerce<typeof services.sessionDomainService>({
+        createProviderHistoryFence,
+        upsertLifecycleMessage,
+        emitSessionSnapshot,
+        on,
+      });
+      const findSession = vi.fn().mockResolvedValue({
+        workspaceId: 'workspace-1',
+        providerSessionId: 'provider-1',
+      });
+      services.sessionDataService = Object.assign({}, services.sessionDataService, {
+        findAgentSessionById: findSession,
+      });
+
+      const app = createApplication(dependencies);
+      const widgets = app.services.widgetSpike;
+      if (!widgets) {
+        throw new Error('Expected widget support from the injected configuration');
+      }
+      const grant = widgets.prepareMcpGrant({
+        sessionId: 'session-1',
+        workspaceId: 'workspace-1',
+        isActive: () => true,
+      });
+      const publication = {
+        publicationId: 'report',
+        fallback: 'Tests passed',
+        surface: {
+          version: '1.0',
+          createSurface: {
+            surfaceId: 'report',
+            catalogId: A2UI_BASIC_CATALOG_ID,
+            components: [{ id: 'root', component: 'Text', text: 'Tests passed' }],
+          },
+        },
+      } satisfies WidgetPublication;
+
+      await widgets.publish(`Bearer ${grant.token}`, publication);
+      expect(findSession).toHaveBeenCalledExactlyOnceWith('session-1');
+      expect(on).toHaveBeenCalledExactlyOnceWith(
+        'session_permanently_deleted',
+        expect.any(Function)
+      );
+      expect(createProviderHistoryFence).toHaveBeenCalledExactlyOnceWith('session-1', 'provider-1');
+      expect(upsertLifecycleMessage).toHaveBeenCalledExactlyOnceWith(
+        'session-1',
+        expect.objectContaining({ message: expect.objectContaining({ widget: publication }) })
+      );
+      expect(emitSessionSnapshot).toHaveBeenCalledExactlyOnceWith('session-1');
+    } finally {
+      rmSync(baseDir, { recursive: true, force: true });
+    }
+  });
+
   it('injects its admission capability into the ACP runtime before startup', () => {
     const graph = createFakeApplicationGraph();
     const configureAdmission = vi.fn<typeof graph.services.acpRuntimeManager.configureAdmission>();

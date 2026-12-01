@@ -2,6 +2,7 @@ import { A2uiSurface, createComponentImplementation } from '@a2ui/react';
 import { Catalog, MessageProcessor, type ResolvedChildRef } from '@a2ui/web_core';
 import { CardApi, ColumnApi, RowApi, TextApi } from '@a2ui/web_core/catalogs/basic/v1';
 import { Fragment, type ReactNode, useLayoutEffect, useState } from 'react';
+import { logProtocolError } from '@/lib/debug';
 import { cn } from '@/lib/utils';
 import {
   A2UI_BASIC_CATALOG_ID,
@@ -97,6 +98,9 @@ export function WidgetSurfaceRenderer({ widget }: { widget: WidgetPublication })
     try {
       processor = createWidgetProcessor(surfaceMessage);
     } catch {
+      logProtocolError('[chat] Could not prepare an agent widget', {
+        code: 'a2ui-widget-processing-failed',
+      });
       return;
     }
     setResolved({ message: surfaceMessage, processor });

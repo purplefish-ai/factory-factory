@@ -15,6 +15,7 @@
 
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
+import { widgetMcpGrantEnv } from '@/backend/lib/widget-mcp-grant';
 import { configService } from '@/backend/services/config.service';
 import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { workspaceMailSendMetadataSchema } from '@/shared/workspace-mail';
@@ -541,7 +542,7 @@ async function handleRequest(
       ? { token, canReply: environment[slackThreadMcpReplyEnv] === '1' }
       : null;
 
-  const widgetToken = environment.FF_WIDGET_MCP_GRANT;
+  const widgetToken = environment[widgetMcpGrantEnv];
 
   const rl = createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {

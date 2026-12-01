@@ -452,13 +452,6 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
       readThread: (input) => services.slackConnectionService.readThread(input),
       reply: (input) => services.slackDeliveryService.replyToThread(input),
     }),
-    widgetSpike: configService.isA2uiSpikeEnabled?.()
-      ? createWidgetSpike({
-          baseDir: configService.getBaseDir(),
-          domain: sessionDomainService,
-          readIdentity: (id) => services.sessionDataService.findAgentSessionById(id),
-        })
-      : undefined,
     agentProposalService,
     agentAuthoring: createAgentAuthoring(() => services),
     agentManagementService,
@@ -712,6 +705,13 @@ export function createApplication(
   dependencies: ApplicationDependencies = createDefaultApplicationDependencies()
 ): Application {
   const { services, lifecycle } = dependencies;
+  if (!services.widgetSpike && services.configService.isA2uiSpikeEnabled?.()) {
+    services.widgetSpike = createWidgetSpike({
+      baseDir: services.configService.getBaseDir(),
+      domain: services.sessionDomainService,
+      readIdentity: (id) => services.sessionDataService.findAgentSessionById(id),
+    });
+  }
   services.acpRuntimeManager.setAcpStartupTimeoutMs?.(
     services.configService.getAcpStartupTimeoutMs()
   );

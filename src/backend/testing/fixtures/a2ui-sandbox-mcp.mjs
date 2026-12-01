@@ -71,7 +71,7 @@ export async function publishSandboxWidget(rawConfig) {
   child.on('error', stopReading);
   child.stdin.on('error', stopReading);
   const deadline = setTimeout(() => {
-    stopReading(new Error('Sandbox workspace MCP did not answer within 20 seconds.'));
+    stopReading(new Error('The sandbox workspace MCP session exceeded its 20-second budget.'));
     child.kill();
   }, 20_000);
   let nextId = 0;

@@ -67,7 +67,10 @@ describe('workspace widget MCP tool', () => {
     ['PRECONDITION_FAILED', 'This conversation has reached its widget limit.'],
     ['NOT_FOUND', 'Widget publication is unavailable for this runtime.'],
     ['FORBIDDEN', 'Widget publication is unavailable for this runtime.'],
-    ['INTERNAL_SERVER_ERROR', retryMessage],
+    [
+      'INTERNAL_SERVER_ERROR',
+      'The server could not publish this widget. Continue with a plain-text summary.',
+    ],
   ])('returns actionable text for %s', async (code, message) => {
     const transport = vi
       .fn<typeof fetch>()

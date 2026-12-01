@@ -619,6 +619,7 @@ describe('A2UI prototype configuration', () => {
 
   it.each([
     ['echo', '1', true],
+    ['echo', '0', false],
     [undefined, '1', false],
     ['echo', undefined, false],
   ])('uses sandbox scenario %j and prototype flag %j', (scenario, flag, enabled) => {

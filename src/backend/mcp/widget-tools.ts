@@ -61,6 +61,10 @@ export async function callWidgetTool(
       case 'NOT_FOUND':
       case 'FORBIDDEN':
         return widgetError('Widget publication is unavailable for this runtime.');
+      case 'INTERNAL_SERVER_ERROR':
+        return widgetError(
+          'The server could not publish this widget. Continue with a plain-text summary.'
+        );
       default:
         return widgetError(
           'Widget publication status is unavailable. Retry with the same publication id and card.'

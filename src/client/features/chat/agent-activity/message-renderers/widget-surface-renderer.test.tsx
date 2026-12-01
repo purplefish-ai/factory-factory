@@ -37,20 +37,28 @@ describe('inline widget renderer', () => {
     );
   });
 
-  it('uses literal fallback text when the SDK rejects a surface', async () => {
+  it('uses literal fallback and reports a stable diagnostic when the SDK rejects a surface', async () => {
     const invalid: WidgetSurface = {
       ...message,
       createSurface: { ...message.createSurface, components: [] },
     };
-    await checkRender(
-      <WidgetSurfaceRenderer
-        widget={{ publicationId: 'second', surface: invalid, fallback: '<img src=x>' }}
-      />,
-      (container) => {
-        expect(container.textContent).toBe('<img src=x>');
-        expect(container.querySelector('img')).toBeNull();
-      }
-    );
+    const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      await checkRender(
+        <WidgetSurfaceRenderer
+          widget={{ publicationId: 'second', surface: invalid, fallback: '<img src=x>' }}
+        />,
+        (container) => {
+          expect(container.textContent).toBe('<img src=x>');
+          expect(container.querySelector('img')).toBeNull();
+        }
+      );
+      expect(diagnostic.mock.calls).toEqual([
+        ['[chat] Could not prepare an agent widget', { code: 'a2ui-widget-processing-failed' }],
+      ]);
+    } finally {
+      diagnostic.mockRestore();
+    }
   });
 });
 

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { widgetMcpGrantEnv } from '@/backend/lib/widget-mcp-grant';
 import { createLogger } from '@/backend/services/logger.service';
 import type { SessionDomainService } from '@/backend/services/session';
 import type { ChatMessage } from '@/shared/acp-protocol';
@@ -12,7 +13,6 @@ import {
   WidgetPublicationSchema,
 } from '@/shared/acp-protocol/protocol/widget-surface';
 
-const grantEnv = 'FF_WIDGET_MCP_GRANT';
 const maxWidgets = 16;
 const logger = createLogger('widget-spike');
 const StoredWidgetSchema = z.object({
@@ -145,7 +145,7 @@ export function createWidgetSpike(deps: {
       grants.set(key, runtime);
       return {
         token,
-        environment: { [grantEnv]: token },
+        environment: { [widgetMcpGrantEnv]: token },
         revoke: () => grants.delete(key),
       };
     },
