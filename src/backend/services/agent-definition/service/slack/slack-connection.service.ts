@@ -9,6 +9,14 @@ import {
   type SlackContextConfig,
   type SlackContextEvent,
 } from './slack-event-context';
+import {
+  resolveSlackReactionContext,
+  readSlackThreadMessages,
+  type SlackReactionContextConfig,
+  type SlackReactionContextEvent,
+  type SlackThreadAddress,
+  type SlackThreadReadOutcome,
+} from './slack-reaction-context';
 import { readSlackBotCredentials, readSlackSource } from './slack-sources';
 
 const botIdentitySchema = z.object({
@@ -187,15 +195,51 @@ export class SlackConnectionService {
       { event, config },
       {
         request: this.request,
-        credentials: async () => {
-          const credentials = await readSlackBotCredentials(event.connectionId, (value) =>
-            this.crypto.decrypt(value)
-          );
-          return credentials.status === 'READY' ? credentials : null;
-        },
+        credentials: () => this.readContextCredentials(event.connectionId),
       },
       signal
     );
+  }
+
+  resolveReactionContext(
+    event: SlackReactionContextEvent,
+    config: SlackReactionContextConfig,
+    signal: AbortSignal
+  ) {
+    return resolveSlackReactionContext(
+      { event, config },
+      { request: this.request, credentials: () => this.readContextCredentials(event.connectionId) },
+      signal
+    );
+  }
+
+  async readThread(input: {
+    binding: SlackThreadAddress & { connectionId: string; appId: string; workspaceId: string };
+    after?: string;
+    limit: number;
+  }): Promise<SlackThreadReadOutcome> {
+    const { binding } = input;
+    const credentials = await this.readContextCredentials(binding.connectionId);
+    if (
+      !credentials ||
+      credentials.workspaceId !== binding.workspaceId ||
+      credentials.appId !== binding.appId
+    ) {
+      return { status: 'UNAVAILABLE' };
+    }
+    return readSlackThreadMessages(
+      input,
+      this.request,
+      credentials.token,
+      AbortSignal.timeout(15_000)
+    );
+  }
+
+  private async readContextCredentials(connectionId: string) {
+    const credentials = await readSlackBotCredentials(connectionId, (value) =>
+      this.crypto.decrypt(value)
+    );
+    return credentials.status === 'READY' ? credentials : null;
   }
 
   private async requireConnection(id: string): Promise<StoredConnection> {

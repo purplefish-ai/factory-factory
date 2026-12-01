@@ -175,6 +175,16 @@ export type AgentTrigger = Prisma.AgentTriggerModel
  */
 export type AgentRun = Prisma.AgentRunModel
 /**
+ * Model AgentSlackThreadBinding
+ * Slack routing for a reaction run, retained after its event and prompt expire.
+ */
+export type AgentSlackThreadBinding = Prisma.AgentSlackThreadBindingModel
+/**
+ * Model AgentSlackDelivery
+ * 
+ */
+export type AgentSlackDelivery = Prisma.AgentSlackDeliveryModel
+/**
  * Model AgentSourceState
  * 
  */

@@ -432,7 +432,9 @@ export type AgentRunWhereInput = {
   trigger?: Prisma.XOR<Prisma.AgentTriggerNullableScalarRelationFilter, Prisma.AgentTriggerWhereInput> | null
   event?: Prisma.XOR<Prisma.AgentEventNullableScalarRelationFilter, Prisma.AgentEventWhereInput> | null
   evaluations?: Prisma.AgentEvaluationListRelationFilter
+  coalescedEvaluations?: Prisma.AgentEvaluationListRelationFilter
   initialDelivery?: Prisma.XOR<Prisma.AgentInitialDeliveryNullableScalarRelationFilter, Prisma.AgentInitialDeliveryWhereInput> | null
+  slackThreadBinding?: Prisma.XOR<Prisma.AgentSlackThreadBindingNullableScalarRelationFilter, Prisma.AgentSlackThreadBindingWhereInput> | null
   workspace?: Prisma.XOR<Prisma.WorkspaceNullableScalarRelationFilter, Prisma.WorkspaceWhereInput> | null
 }
 
@@ -473,7 +475,9 @@ export type AgentRunOrderByWithRelationInput = {
   trigger?: Prisma.AgentTriggerOrderByWithRelationInput
   event?: Prisma.AgentEventOrderByWithRelationInput
   evaluations?: Prisma.AgentEvaluationOrderByRelationAggregateInput
+  coalescedEvaluations?: Prisma.AgentEvaluationOrderByRelationAggregateInput
   initialDelivery?: Prisma.AgentInitialDeliveryOrderByWithRelationInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingOrderByWithRelationInput
   workspace?: Prisma.WorkspaceOrderByWithRelationInput
 }
 
@@ -486,6 +490,7 @@ export type AgentRunWhereUniqueInput = Prisma.AtLeast<{
   agentDefinitionId_idempotencyKey?: Prisma.AgentRunAgentDefinitionIdIdempotencyKeyCompoundUniqueInput
   agentDefinitionId_eventId?: Prisma.AgentRunAgentDefinitionIdEventIdCompoundUniqueInput
   id_agentDefinitionId_eventId?: Prisma.AgentRunIdAgentDefinitionIdEventIdCompoundUniqueInput
+  id_agentDefinitionId?: Prisma.AgentRunIdAgentDefinitionIdCompoundUniqueInput
   AND?: Prisma.AgentRunWhereInput | Prisma.AgentRunWhereInput[]
   OR?: Prisma.AgentRunWhereInput[]
   NOT?: Prisma.AgentRunWhereInput | Prisma.AgentRunWhereInput[]
@@ -520,9 +525,11 @@ export type AgentRunWhereUniqueInput = Prisma.AtLeast<{
   trigger?: Prisma.XOR<Prisma.AgentTriggerNullableScalarRelationFilter, Prisma.AgentTriggerWhereInput> | null
   event?: Prisma.XOR<Prisma.AgentEventNullableScalarRelationFilter, Prisma.AgentEventWhereInput> | null
   evaluations?: Prisma.AgentEvaluationListRelationFilter
+  coalescedEvaluations?: Prisma.AgentEvaluationListRelationFilter
   initialDelivery?: Prisma.XOR<Prisma.AgentInitialDeliveryNullableScalarRelationFilter, Prisma.AgentInitialDeliveryWhereInput> | null
+  slackThreadBinding?: Prisma.XOR<Prisma.AgentSlackThreadBindingNullableScalarRelationFilter, Prisma.AgentSlackThreadBindingWhereInput> | null
   workspace?: Prisma.XOR<Prisma.WorkspaceNullableScalarRelationFilter, Prisma.WorkspaceWhereInput> | null
-}, "id" | "reservedWorkspaceId" | "reservedSessionId" | "initialMessageId" | "workspaceId" | "agentDefinitionId_idempotencyKey" | "agentDefinitionId_eventId" | "id_agentDefinitionId_eventId">
+}, "id" | "reservedWorkspaceId" | "reservedSessionId" | "initialMessageId" | "workspaceId" | "agentDefinitionId_idempotencyKey" | "agentDefinitionId_eventId" | "id_agentDefinitionId_eventId" | "id_agentDefinitionId">
 
 export type AgentRunOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -635,7 +642,9 @@ export type AgentRunCreateInput = {
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -673,7 +682,9 @@ export type AgentRunUncheckedCreateInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunUpdateInput = {
@@ -709,7 +720,9 @@ export type AgentRunUpdateInput = {
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -747,7 +760,9 @@ export type AgentRunUncheckedUpdateInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunCreateManyInput = {
@@ -880,6 +895,11 @@ export type AgentRunIdAgentDefinitionIdEventIdCompoundUniqueInput = {
   id: string
   agentDefinitionId: string
   eventId: string
+}
+
+export type AgentRunIdAgentDefinitionIdCompoundUniqueInput = {
+  id: string
+  agentDefinitionId: string
 }
 
 export type AgentRunCountOrderByAggregateInput = {
@@ -1122,6 +1142,20 @@ export type EnumAgentLaunchPhaseFieldUpdateOperationsInput = {
   set?: $Enums.AgentLaunchPhase
 }
 
+export type AgentRunCreateNestedOneWithoutSlackThreadBindingInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedCreateWithoutSlackThreadBindingInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutSlackThreadBindingInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+}
+
+export type AgentRunUpdateOneRequiredWithoutSlackThreadBindingNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedCreateWithoutSlackThreadBindingInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutSlackThreadBindingInput
+  upsert?: Prisma.AgentRunUpsertWithoutSlackThreadBindingInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentRunUpdateToOneWithWhereWithoutSlackThreadBindingInput, Prisma.AgentRunUpdateWithoutSlackThreadBindingInput>, Prisma.AgentRunUncheckedUpdateWithoutSlackThreadBindingInput>
+}
+
 export type AgentRunCreateNestedManyWithoutEventInput = {
   create?: Prisma.XOR<Prisma.AgentRunCreateWithoutEventInput, Prisma.AgentRunUncheckedCreateWithoutEventInput> | Prisma.AgentRunCreateWithoutEventInput[] | Prisma.AgentRunUncheckedCreateWithoutEventInput[]
   connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutEventInput | Prisma.AgentRunCreateOrConnectWithoutEventInput[]
@@ -1170,6 +1204,12 @@ export type AgentRunCreateNestedOneWithoutEvaluationsInput = {
   connect?: Prisma.AgentRunWhereUniqueInput
 }
 
+export type AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutCoalescedEvaluationsInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutCoalescedEvaluationsInput
+  connect?: Prisma.AgentRunWhereUniqueInput
+}
+
 export type AgentRunUpdateOneWithoutEvaluationsNestedInput = {
   create?: Prisma.XOR<Prisma.AgentRunCreateWithoutEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutEvaluationsInput>
   connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutEvaluationsInput
@@ -1178,6 +1218,16 @@ export type AgentRunUpdateOneWithoutEvaluationsNestedInput = {
   delete?: Prisma.AgentRunWhereInput | boolean
   connect?: Prisma.AgentRunWhereUniqueInput
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentRunUpdateToOneWithWhereWithoutEvaluationsInput, Prisma.AgentRunUpdateWithoutEvaluationsInput>, Prisma.AgentRunUncheckedUpdateWithoutEvaluationsInput>
+}
+
+export type AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentRunCreateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutCoalescedEvaluationsInput>
+  connectOrCreate?: Prisma.AgentRunCreateOrConnectWithoutCoalescedEvaluationsInput
+  upsert?: Prisma.AgentRunUpsertWithoutCoalescedEvaluationsInput
+  disconnect?: Prisma.AgentRunWhereInput | boolean
+  delete?: Prisma.AgentRunWhereInput | boolean
+  connect?: Prisma.AgentRunWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentRunUpdateToOneWithWhereWithoutCoalescedEvaluationsInput, Prisma.AgentRunUpdateWithoutCoalescedEvaluationsInput>, Prisma.AgentRunUncheckedUpdateWithoutCoalescedEvaluationsInput>
 }
 
 export type AgentRunCreateNestedOneWithoutInitialDeliveryInput = {
@@ -1227,7 +1277,9 @@ export type AgentRunCreateWithoutWorkspaceInput = {
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunUncheckedCreateWithoutWorkspaceInput = {
@@ -1263,7 +1315,9 @@ export type AgentRunUncheckedCreateWithoutWorkspaceInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutWorkspaceInput = {
@@ -1315,7 +1369,9 @@ export type AgentRunUpdateWithoutWorkspaceInput = {
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateWithoutWorkspaceInput = {
@@ -1351,7 +1407,9 @@ export type AgentRunUncheckedUpdateWithoutWorkspaceInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunCreateWithoutAgentDefinitionInput = {
@@ -1386,7 +1444,9 @@ export type AgentRunCreateWithoutAgentDefinitionInput = {
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -1423,7 +1483,9 @@ export type AgentRunUncheckedCreateWithoutAgentDefinitionInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutAgentDefinitionInput = {
@@ -1521,7 +1583,9 @@ export type AgentRunCreateWithoutTriggerInput = {
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -1557,7 +1621,9 @@ export type AgentRunUncheckedCreateWithoutTriggerInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutTriggerInput = {
@@ -1583,6 +1649,174 @@ export type AgentRunUpdateWithWhereUniqueWithoutTriggerInput = {
 export type AgentRunUpdateManyWithWhereWithoutTriggerInput = {
   where: Prisma.AgentRunScalarWhereInput
   data: Prisma.XOR<Prisma.AgentRunUpdateManyMutationInput, Prisma.AgentRunUncheckedUpdateManyWithoutTriggerInput>
+}
+
+export type AgentRunCreateWithoutSlackThreadBindingInput = {
+  id?: string
+  idempotencyKey: string
+  status?: $Enums.AgentRunStatus
+  definitionRevision?: number
+  triggerRevision?: number
+  activationGeneration?: number
+  launchPhase?: $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: string | null
+  reservedSessionId?: string | null
+  initialMessageId?: string | null
+  workerGeneration?: number
+  attemptGeneration?: number
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  leaseExpiresAt?: Date | string | null
+  expiresAt?: Date | string | null
+  reasonCode?: string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Date | string | null
+  definitionSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorMessage?: string | null
+  createdAt?: Date | string
+  startedAt?: Date | string | null
+  completedAt?: Date | string | null
+  agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
+  trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
+  event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
+  evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
+  initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
+}
+
+export type AgentRunUncheckedCreateWithoutSlackThreadBindingInput = {
+  id?: string
+  agentDefinitionId: string
+  triggerId?: string | null
+  idempotencyKey: string
+  status?: $Enums.AgentRunStatus
+  eventId?: string | null
+  definitionRevision?: number
+  triggerRevision?: number
+  activationGeneration?: number
+  launchPhase?: $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: string | null
+  reservedSessionId?: string | null
+  initialMessageId?: string | null
+  workerGeneration?: number
+  attemptGeneration?: number
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  leaseExpiresAt?: Date | string | null
+  expiresAt?: Date | string | null
+  reasonCode?: string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Date | string | null
+  definitionSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  workspaceId?: string | null
+  errorMessage?: string | null
+  createdAt?: Date | string
+  startedAt?: Date | string | null
+  completedAt?: Date | string | null
+  evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+}
+
+export type AgentRunCreateOrConnectWithoutSlackThreadBindingInput = {
+  where: Prisma.AgentRunWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedCreateWithoutSlackThreadBindingInput>
+}
+
+export type AgentRunUpsertWithoutSlackThreadBindingInput = {
+  update: Prisma.XOR<Prisma.AgentRunUpdateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedUpdateWithoutSlackThreadBindingInput>
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedCreateWithoutSlackThreadBindingInput>
+  where?: Prisma.AgentRunWhereInput
+}
+
+export type AgentRunUpdateToOneWithWhereWithoutSlackThreadBindingInput = {
+  where?: Prisma.AgentRunWhereInput
+  data: Prisma.XOR<Prisma.AgentRunUpdateWithoutSlackThreadBindingInput, Prisma.AgentRunUncheckedUpdateWithoutSlackThreadBindingInput>
+}
+
+export type AgentRunUpdateWithoutSlackThreadBindingInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  launchPhase?: Prisma.EnumAgentLaunchPhaseFieldUpdateOperationsInput | $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reservedSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  initialMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workerGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reasonCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  definitionSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
+  trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
+  event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
+  evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
+}
+
+export type AgentRunUncheckedUpdateWithoutSlackThreadBindingInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentDefinitionId?: Prisma.StringFieldUpdateOperationsInput | string
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  eventId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  launchPhase?: Prisma.EnumAgentLaunchPhaseFieldUpdateOperationsInput | $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reservedSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  initialMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workerGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reasonCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  definitionSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunCreateWithoutEventInput = {
@@ -1617,7 +1851,9 @@ export type AgentRunCreateWithoutEventInput = {
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -1654,7 +1890,9 @@ export type AgentRunUncheckedCreateWithoutEventInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutEventInput = {
@@ -1714,7 +1952,9 @@ export type AgentRunCreateWithoutEvaluationsInput = {
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -1751,12 +1991,95 @@ export type AgentRunUncheckedCreateWithoutEvaluationsInput = {
   createdAt?: Date | string
   startedAt?: Date | string | null
   completedAt?: Date | string | null
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutEvaluationsInput = {
   where: Prisma.AgentRunWhereUniqueInput
   create: Prisma.XOR<Prisma.AgentRunCreateWithoutEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutEvaluationsInput>
+}
+
+export type AgentRunCreateWithoutCoalescedEvaluationsInput = {
+  id?: string
+  idempotencyKey: string
+  status?: $Enums.AgentRunStatus
+  definitionRevision?: number
+  triggerRevision?: number
+  activationGeneration?: number
+  launchPhase?: $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: string | null
+  reservedSessionId?: string | null
+  initialMessageId?: string | null
+  workerGeneration?: number
+  attemptGeneration?: number
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  leaseExpiresAt?: Date | string | null
+  expiresAt?: Date | string | null
+  reasonCode?: string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Date | string | null
+  definitionSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorMessage?: string | null
+  createdAt?: Date | string
+  startedAt?: Date | string | null
+  completedAt?: Date | string | null
+  agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutRunsInput
+  trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
+  event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
+  evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  initialDelivery?: Prisma.AgentInitialDeliveryCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
+  workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
+}
+
+export type AgentRunUncheckedCreateWithoutCoalescedEvaluationsInput = {
+  id?: string
+  agentDefinitionId: string
+  triggerId?: string | null
+  idempotencyKey: string
+  status?: $Enums.AgentRunStatus
+  eventId?: string | null
+  definitionRevision?: number
+  triggerRevision?: number
+  activationGeneration?: number
+  launchPhase?: $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: string | null
+  reservedSessionId?: string | null
+  initialMessageId?: string | null
+  workerGeneration?: number
+  attemptGeneration?: number
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  leaseExpiresAt?: Date | string | null
+  expiresAt?: Date | string | null
+  reasonCode?: string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Date | string | null
+  definitionSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  workspaceId?: string | null
+  errorMessage?: string | null
+  createdAt?: Date | string
+  startedAt?: Date | string | null
+  completedAt?: Date | string | null
+  evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUncheckedCreateNestedOneWithoutRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
+}
+
+export type AgentRunCreateOrConnectWithoutCoalescedEvaluationsInput = {
+  where: Prisma.AgentRunWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutCoalescedEvaluationsInput>
 }
 
 export type AgentRunUpsertWithoutEvaluationsInput = {
@@ -1802,7 +2125,9 @@ export type AgentRunUpdateWithoutEvaluationsInput = {
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -1839,7 +2164,96 @@ export type AgentRunUncheckedUpdateWithoutEvaluationsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
+}
+
+export type AgentRunUpsertWithoutCoalescedEvaluationsInput = {
+  update: Prisma.XOR<Prisma.AgentRunUpdateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedUpdateWithoutCoalescedEvaluationsInput>
+  create: Prisma.XOR<Prisma.AgentRunCreateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedCreateWithoutCoalescedEvaluationsInput>
+  where?: Prisma.AgentRunWhereInput
+}
+
+export type AgentRunUpdateToOneWithWhereWithoutCoalescedEvaluationsInput = {
+  where?: Prisma.AgentRunWhereInput
+  data: Prisma.XOR<Prisma.AgentRunUpdateWithoutCoalescedEvaluationsInput, Prisma.AgentRunUncheckedUpdateWithoutCoalescedEvaluationsInput>
+}
+
+export type AgentRunUpdateWithoutCoalescedEvaluationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  launchPhase?: Prisma.EnumAgentLaunchPhaseFieldUpdateOperationsInput | $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reservedSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  initialMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workerGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reasonCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  definitionSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
+  trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
+  event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
+  evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
+}
+
+export type AgentRunUncheckedUpdateWithoutCoalescedEvaluationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  agentDefinitionId?: Prisma.StringFieldUpdateOperationsInput | string
+  triggerId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  idempotencyKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumAgentRunStatusFieldUpdateOperationsInput | $Enums.AgentRunStatus
+  eventId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  launchPhase?: Prisma.EnumAgentLaunchPhaseFieldUpdateOperationsInput | $Enums.AgentLaunchPhase
+  reservedWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  reservedSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  initialMessageId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workerGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  leaseExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reasonCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  result?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  effectiveExecution?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  launchPreparation?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  contextExpiredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  definitionSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  triggerSnapshot?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  input?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  workspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  errorMessage?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunCreateWithoutInitialDeliveryInput = {
@@ -1875,6 +2289,8 @@ export type AgentRunCreateWithoutInitialDeliveryInput = {
   trigger?: Prisma.AgentTriggerCreateNestedOneWithoutRunsInput
   event?: Prisma.AgentEventCreateNestedOneWithoutRunsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutCoalescedRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingCreateNestedOneWithoutRunInput
   workspace?: Prisma.WorkspaceCreateNestedOneWithoutAgentRunInput
 }
 
@@ -1912,6 +2328,8 @@ export type AgentRunUncheckedCreateWithoutInitialDeliveryInput = {
   startedAt?: Date | string | null
   completedAt?: Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutRunInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedCreateNestedOneWithoutRunInput
 }
 
 export type AgentRunCreateOrConnectWithoutInitialDeliveryInput = {
@@ -1963,6 +2381,8 @@ export type AgentRunUpdateWithoutInitialDeliveryInput = {
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -2000,6 +2420,8 @@ export type AgentRunUncheckedUpdateWithoutInitialDeliveryInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunCreateManyAgentDefinitionInput = {
@@ -2068,7 +2490,9 @@ export type AgentRunUpdateWithoutAgentDefinitionInput = {
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -2105,7 +2529,9 @@ export type AgentRunUncheckedUpdateWithoutAgentDefinitionInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateManyWithoutAgentDefinitionInput = {
@@ -2207,7 +2633,9 @@ export type AgentRunUpdateWithoutTriggerInput = {
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
   event?: Prisma.AgentEventUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -2243,7 +2671,9 @@ export type AgentRunUncheckedUpdateWithoutTriggerInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateManyWithoutTriggerInput = {
@@ -2345,7 +2775,9 @@ export type AgentRunUpdateWithoutEventInput = {
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneWithoutRunsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUpdateOneWithoutRunNestedInput
   workspace?: Prisma.WorkspaceUpdateOneWithoutAgentRunNestedInput
 }
 
@@ -2382,7 +2814,9 @@ export type AgentRunUncheckedUpdateWithoutEventInput = {
   startedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput
+  coalescedEvaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput
   initialDelivery?: Prisma.AgentInitialDeliveryUncheckedUpdateOneWithoutRunNestedInput
+  slackThreadBinding?: Prisma.AgentSlackThreadBindingUncheckedUpdateOneWithoutRunNestedInput
 }
 
 export type AgentRunUncheckedUpdateManyWithoutEventInput = {
@@ -2426,10 +2860,12 @@ export type AgentRunUncheckedUpdateManyWithoutEventInput = {
 
 export type AgentRunCountOutputType = {
   evaluations: number
+  coalescedEvaluations: number
 }
 
 export type AgentRunCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   evaluations?: boolean | AgentRunCountOutputTypeCountEvaluationsArgs
+  coalescedEvaluations?: boolean | AgentRunCountOutputTypeCountCoalescedEvaluationsArgs
 }
 
 /**
@@ -2446,6 +2882,13 @@ export type AgentRunCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Ext
  * AgentRunCountOutputType without action
  */
 export type AgentRunCountOutputTypeCountEvaluationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentEvaluationWhereInput
+}
+
+/**
+ * AgentRunCountOutputType without action
+ */
+export type AgentRunCountOutputTypeCountCoalescedEvaluationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   where?: Prisma.AgentEvaluationWhereInput
 }
 
@@ -2487,7 +2930,9 @@ export type AgentRunSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   trigger?: boolean | Prisma.AgentRun$triggerArgs<ExtArgs>
   event?: boolean | Prisma.AgentRun$eventArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentRun$evaluationsArgs<ExtArgs>
+  coalescedEvaluations?: boolean | Prisma.AgentRun$coalescedEvaluationsArgs<ExtArgs>
   initialDelivery?: boolean | Prisma.AgentRun$initialDeliveryArgs<ExtArgs>
+  slackThreadBinding?: boolean | Prisma.AgentRun$slackThreadBindingArgs<ExtArgs>
   workspace?: boolean | Prisma.AgentRun$workspaceArgs<ExtArgs>
   _count?: boolean | Prisma.AgentRunCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentRun"]>
@@ -2611,7 +3056,9 @@ export type AgentRunInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   trigger?: boolean | Prisma.AgentRun$triggerArgs<ExtArgs>
   event?: boolean | Prisma.AgentRun$eventArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentRun$evaluationsArgs<ExtArgs>
+  coalescedEvaluations?: boolean | Prisma.AgentRun$coalescedEvaluationsArgs<ExtArgs>
   initialDelivery?: boolean | Prisma.AgentRun$initialDeliveryArgs<ExtArgs>
+  slackThreadBinding?: boolean | Prisma.AgentRun$slackThreadBindingArgs<ExtArgs>
   workspace?: boolean | Prisma.AgentRun$workspaceArgs<ExtArgs>
   _count?: boolean | Prisma.AgentRunCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -2635,7 +3082,9 @@ export type $AgentRunPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     trigger: Prisma.$AgentTriggerPayload<ExtArgs> | null
     event: Prisma.$AgentEventPayload<ExtArgs> | null
     evaluations: Prisma.$AgentEvaluationPayload<ExtArgs>[]
+    coalescedEvaluations: Prisma.$AgentEvaluationPayload<ExtArgs>[]
     initialDelivery: Prisma.$AgentInitialDeliveryPayload<ExtArgs> | null
+    slackThreadBinding: Prisma.$AgentSlackThreadBindingPayload<ExtArgs> | null
     workspace: Prisma.$WorkspacePayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -3069,7 +3518,9 @@ export interface Prisma__AgentRunClient<T, Null = never, ExtArgs extends runtime
   trigger<T extends Prisma.AgentRun$triggerArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$triggerArgs<ExtArgs>>): Prisma.Prisma__AgentTriggerClient<runtime.Types.Result.GetResult<Prisma.$AgentTriggerPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   event<T extends Prisma.AgentRun$eventArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$eventArgs<ExtArgs>>): Prisma.Prisma__AgentEventClient<runtime.Types.Result.GetResult<Prisma.$AgentEventPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   evaluations<T extends Prisma.AgentRun$evaluationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$evaluationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEvaluationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  coalescedEvaluations<T extends Prisma.AgentRun$coalescedEvaluationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$coalescedEvaluationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEvaluationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   initialDelivery<T extends Prisma.AgentRun$initialDeliveryArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$initialDeliveryArgs<ExtArgs>>): Prisma.Prisma__AgentInitialDeliveryClient<runtime.Types.Result.GetResult<Prisma.$AgentInitialDeliveryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  slackThreadBinding<T extends Prisma.AgentRun$slackThreadBindingArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$slackThreadBindingArgs<ExtArgs>>): Prisma.Prisma__AgentSlackThreadBindingClient<runtime.Types.Result.GetResult<Prisma.$AgentSlackThreadBindingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   workspace<T extends Prisma.AgentRun$workspaceArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentRun$workspaceArgs<ExtArgs>>): Prisma.Prisma__WorkspaceClient<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -3593,6 +4044,30 @@ export type AgentRun$evaluationsArgs<ExtArgs extends runtime.Types.Extensions.In
 }
 
 /**
+ * AgentRun.coalescedEvaluations
+ */
+export type AgentRun$coalescedEvaluationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentEvaluation
+   */
+  select?: Prisma.AgentEvaluationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentEvaluation
+   */
+  omit?: Prisma.AgentEvaluationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentEvaluationInclude<ExtArgs> | null
+  where?: Prisma.AgentEvaluationWhereInput
+  orderBy?: Prisma.AgentEvaluationOrderByWithRelationInput | Prisma.AgentEvaluationOrderByWithRelationInput[]
+  cursor?: Prisma.AgentEvaluationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentEvaluationScalarFieldEnum | Prisma.AgentEvaluationScalarFieldEnum[]
+}
+
+/**
  * AgentRun.initialDelivery
  */
 export type AgentRun$initialDeliveryArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -3609,6 +4084,25 @@ export type AgentRun$initialDeliveryArgs<ExtArgs extends runtime.Types.Extension
    */
   include?: Prisma.AgentInitialDeliveryInclude<ExtArgs> | null
   where?: Prisma.AgentInitialDeliveryWhereInput
+}
+
+/**
+ * AgentRun.slackThreadBinding
+ */
+export type AgentRun$slackThreadBindingArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentSlackThreadBinding
+   */
+  select?: Prisma.AgentSlackThreadBindingSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentSlackThreadBinding
+   */
+  omit?: Prisma.AgentSlackThreadBindingOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentSlackThreadBindingInclude<ExtArgs> | null
+  where?: Prisma.AgentSlackThreadBindingWhereInput
 }
 
 /**

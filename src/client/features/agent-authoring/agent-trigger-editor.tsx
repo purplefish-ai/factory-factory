@@ -4,6 +4,8 @@ import { Textarea } from '@/components/ui/textarea';
 import type { AgentSpecification } from '@/shared/agent-proposal';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import type { AgentProposalDraft } from './agent-proposal-draft';
+import { readSlackReactionDraft } from './slack-reaction-draft';
+import { SlackReactionRuleFields } from './slack-reaction-fields';
 
 type TriggerDraft = AgentProposalDraft['triggers'][number];
 function draftSource(
@@ -36,6 +38,31 @@ export function AgentTriggerEditor({
   sourceNames: Record<string, string>;
   onChange: (field: 'description' | 'filterInstructions' | 'event', value: string) => void;
 }) {
+  const reaction = readSlackReactionDraft(trigger.event);
+  const number = index + 1;
+  if (reaction) {
+    const ruleId = `${id}-rule-${number}`;
+    return (
+      <div className="min-w-0 space-y-3 rounded-lg border p-3">
+        <div className="space-y-1.5">
+          <Label htmlFor={`${ruleId}-name`}>Rule name</Label>
+          <Textarea
+            id={`${ruleId}-name`}
+            aria-label={`Rule name ${number}`}
+            value={trigger.description}
+            onChange={(event) => onChange('description', event.target.value)}
+            rows={2}
+          />
+        </div>
+        <SlackReactionRuleFields
+          id={ruleId}
+          number={number}
+          source={reaction}
+          onChange={(value) => onChange('event', value)}
+        />
+      </div>
+    );
+  }
   const source = draftSource(trigger, original);
   const resources =
     source?.type === 'SLACK_MESSAGE'

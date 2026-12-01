@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { workspaceMcpName } from './acp-workspace-mcp-grant';
 
 // ---------------------------------------------------------------------------
 // Export: spawn configuration for AcpRuntimeManager
@@ -25,7 +26,7 @@ export function getChildWorkspaceMcpServerConfig(opts: {
     apiBase: opts.apiBaseUrl,
   });
   return {
-    name: 'factory-factory-child-workspace',
+    name: workspaceMcpName,
     command: opts.nodeExecPath,
     args: entrypoint.endsWith('.ts')
       ? ['--import', import.meta.resolve('tsx'), entrypoint, context]

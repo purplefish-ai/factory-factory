@@ -48,6 +48,17 @@ function edit(label: string, value: string) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
+
+function choose(label: string, value: string) {
+  const select = document.querySelector(`[aria-label="${label}"]`);
+  if (!(select instanceof HTMLSelectElement)) {
+    throw new Error(`Missing ${label}`);
+  }
+  act(() => {
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
 async function submit() {
   await act(async () => {
     document
@@ -56,6 +67,114 @@ async function submit() {
     await Promise.resolve();
   });
 }
+
+function reactionProposal() {
+  const specification = {
+    name: 'Slack triage',
+    instructions: 'Use the repository for evidence.',
+    slackReactionSettings: {
+      version: 1,
+      defaultReplyPolicy: 'THREAD',
+      notifyOutcome: true,
+      notifyQuestion: false,
+    },
+    triggers: [
+      { id: 'rule-triage', emoji: 'mag', description: 'Triage', promptTemplate: 'Investigate.' },
+      {
+        id: 'rule-repro',
+        emoji: 'test_tube',
+        description: 'Reproduce',
+        promptTemplate: 'Find a repro.',
+      },
+    ].map(({ id, emoji, description, promptTemplate }) => ({
+      id,
+      type: 'SLACK_REACTION',
+      connectionId: 'slack-1',
+      description,
+      config: { version: 1, channelIds: ['C-feedback'], emoji, promptTemplate },
+    })),
+  };
+  return agentProposalSchema.parse({ ...proposal, specification });
+}
+
+it('creates a paused Slack reaction proposal with channel settings shared across rules', async () => {
+  const fixture = reactionProposal();
+  const create = vi.fn().mockResolvedValue({ ...fixture, agentDefinitionId: 'agent-1' });
+  await act(() =>
+    root.render(
+      createElement(AgentProposalEditor, {
+        proposal: fixture,
+        onCreate: create,
+        projectSlug: 'factory feedback',
+      })
+    )
+  );
+
+  expect(document.body.textContent).toContain('#customer-feedback');
+  expect(document.querySelector('[aria-label="Filter 1"]')).toBeNull();
+  edit('Slack channel ID', 'C-triage');
+  edit('Instructions', '');
+  edit('Prompt template 1', 'Find the failing boundary and report evidence.');
+  edit('Allowed Slack user IDs 2', 'U-one, U-two');
+  choose('Thread replies for rule 2', 'READ_ONLY');
+  await submit();
+
+  expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      specification: expect.objectContaining({
+        instructions: 'Use the matched Slack rule’s task prompt.',
+        executionConfig: { version: 1 },
+        slackReactionSettings: {
+          version: 1,
+          defaultReplyPolicy: 'THREAD',
+          notifyOutcome: true,
+          notifyQuestion: false,
+        },
+        triggers: [
+          expect.objectContaining({
+            id: 'rule-triage',
+            isEnabled: false,
+            config: expect.objectContaining({
+              channelIds: ['C-triage'],
+              emoji: 'mag',
+              promptTemplate: 'Find the failing boundary and report evidence.',
+              replyPolicy: 'INHERIT',
+            }),
+          }),
+          expect.objectContaining({
+            id: 'rule-repro',
+            isEnabled: false,
+            config: expect.objectContaining({
+              channelIds: ['C-triage'],
+              promptTemplate: 'Find a repro.',
+              reactorIds: ['U-one', 'U-two'],
+              replyPolicy: 'READ_ONLY',
+            }),
+          }),
+        ],
+      }),
+    })
+  );
+  expect(document.body.textContent).toContain('enable it on the Automations page');
+  expect(document.querySelector('a')?.getAttribute('href')).toBe(
+    '/projects/factory%20feedback/agents/agent-1?kind=event'
+  );
+});
+
+it('keeps incomplete rule edits visible and blocks duplicate emoji names before submitting', async () => {
+  const create = vi.fn();
+  await act(() =>
+    root.render(
+      createElement(AgentProposalEditor, { proposal: reactionProposal(), onCreate: create })
+    )
+  );
+  edit('Emoji name 2', '');
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Emoji name 2"]')?.value).toBe('');
+  edit('Emoji name 2', ':mag:');
+  await submit();
+  expect(create).not.toHaveBeenCalled();
+  expect(document.querySelector('[role="alert"]')?.textContent).toMatch(/emoji/i);
+});
 
 it('creates with the user-edited instructions and filter, preserving event settings', async () => {
   const create = vi.fn().mockResolvedValue({ ...proposal, agentDefinitionId: 'agent-1' });

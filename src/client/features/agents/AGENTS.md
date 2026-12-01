@@ -72,5 +72,8 @@ fields, and `EventRunItem`.
 - `event-agent-history.tsx`, `event-history-frame.tsx`, `event-run-history.tsx`,
   `event-evaluation-history.tsx`, `event-history-reasons.ts`: the Runs and
   Events tabs.
+- `event-run-slack-deliveries.tsx`: Slack links and receipts shared by run
+  history and the workspace origin card. The project-scoped history supplies the
+  review action for an uncertain thread reply.
 - `event-run-recovery.tsx`, `event-run-recovery-copy.ts`: Inspect and its
   Resolve, Retry and Abandon dialogs.

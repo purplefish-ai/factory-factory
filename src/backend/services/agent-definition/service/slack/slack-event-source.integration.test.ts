@@ -275,6 +275,74 @@ it('acknowledges a duplicate delivery without storing a second row', async () =>
   expect(await db.prisma.agentEvent.count()).toBe(1);
 });
 
+it('stores scoped reaction references and verification roots before ack without recording channel chatter', async () => {
+  await db.prisma.agentTrigger.updateMany({
+    where: { agentDefinitionId: definitionId },
+    data: {
+      type: 'SLACK_REACTION',
+      config: { version: 1, channelIds: ['C1'], emoji: 'mag', promptTemplate: 'Investigate' },
+    },
+  });
+  const socket = await connected();
+  await socket.deliver(message());
+  await socket.deliver(message({ text: 'Factory Factory check abcd-efgh-jkmn' }));
+  const notification = message(
+    {},
+    {
+      event: {
+        type: 'reaction_added',
+        user: 'U-reactor',
+        reaction: 'mag',
+        event_ts: '1700000003.000200',
+        item: { type: 'message', channel: 'C1', ts: '1700000001.000200' },
+      },
+    }
+  );
+  const scopeDenied = message(
+    {},
+    {
+      event: {
+        ...notification.body.event,
+        item: { type: 'message', channel: 'C2', ts: '1700000001.000200' },
+      },
+    }
+  );
+  const bot = message(
+    {},
+    {
+      event: { ...notification.body.event, user: 'U-bot' },
+      authorizations: [{ is_bot: true, user_id: 'U-bot' }],
+    }
+  );
+  await socket.deliver(scopeDenied);
+  await socket.deliver(bot);
+  const rowsAtAck: number[] = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await socket.handlers.onEnvelope({
+      ...notification,
+      ack: async () => {
+        rowsAtAck.push(await db.prisma.agentEvent.count());
+      },
+    });
+  }
+  expect(rowsAtAck).toEqual([2, 2]);
+  expect(
+    (
+      await db.prisma.agentEvent.findUniqueOrThrow({
+        where: {
+          connectionId_providerEventId: {
+            connectionId,
+            providerEventId: notification.body.event_id,
+          },
+        },
+      })
+    ).payload
+  ).toMatchObject({ action: 'reaction_added', actorId: 'U-reactor' });
+  expect(JSON.stringify(await db.prisma.agentEvent.findMany())).not.toContain(
+    'Please investigate the outage'
+  );
+});
+
 it('acknowledges bot, edited, deleted and subtype messages and unsupported envelopes without storing them', async () => {
   const socket = await connected();
   const ignored = [

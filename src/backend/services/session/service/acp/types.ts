@@ -18,6 +18,12 @@ export interface AcpMcpServerConfig {
   env: Record<string, string>;
 }
 
+export type WorkspaceMcpGrant = {
+  token: string;
+  environment: Record<string, string>;
+  revoke(): void;
+};
+
 export interface AcpClientOptions {
   /** Captured caller authority, checked again after creation serialization. */
   assertCurrent?: () => Promise<void>;
@@ -46,6 +52,8 @@ export interface AcpClientOptions {
   resumePolicy?: 'allow_fallback' | 'require_existing';
   /** MCP servers to register with the agent session */
   mcpServers?: AcpMcpServerConfig[];
+  /** Trusted, incarnation-scoped factory for the workspace MCP process. */
+  prepareWorkspaceMcpGrant?(incarnationId: string): Promise<WorkspaceMcpGrant | null>;
 }
 
 export interface AcpSessionState {

@@ -23,7 +23,7 @@ export async function readSlackBotCredentials(
   connectionId: string,
   decrypt: (value: string) => string
 ): Promise<
-  | { status: 'READY'; token: string; workspaceId: string }
+  | { status: 'READY'; token: string; workspaceId: string; appId: string | null }
   | { status: 'NOT_CONNECTED' | 'UNREADABLE' }
 > {
   const connection = await slackConnectionAccessor.get(connectionId);
@@ -35,6 +35,7 @@ export async function readSlackBotCredentials(
       status: 'READY',
       token: decrypt(connection.credentialsEncrypted),
       workspaceId: connection.externalId,
+      appId: connection.appId,
     };
   } catch {
     return { status: 'UNREADABLE' };

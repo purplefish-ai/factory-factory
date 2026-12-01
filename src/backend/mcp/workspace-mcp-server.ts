@@ -15,12 +15,19 @@
 
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
+import { configService } from '@/backend/services/config.service';
+import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { workspaceMailSendMetadataSchema } from '@/shared/workspace-mail';
 import {
   AUTOMATION_AUTHORING_TOOLS,
   callAutomationAuthoringTool,
 } from './automation-authoring-tools';
 import { callLinearIssueTool, LINEAR_ISSUE_TOOL } from './linear-issue-tool';
+import {
+  callSlackThreadTool,
+  listSlackThreadTools,
+  type SlackThreadToolAccess,
+} from './slack-thread-tools';
 import { callWorkspaceMailTool, WORKSPACE_MAIL_TOOLS } from './workspace-mail-tools';
 
 // ---------------------------------------------------------------------------
@@ -373,11 +380,11 @@ async function childWorkspacesEnabled(apiBase: string): Promise<boolean> {
 
 async function dispatchToolCall(
   req: JsonRpcRequest,
+  params: z.infer<typeof toolCallSchema>,
   workspaceId: string,
   hasParent: boolean,
   apiBase: string
 ): Promise<void> {
-  const params = toolCallSchema.parse(req.params);
   const args = params.arguments;
   if (params.name === LINEAR_ISSUE_TOOL.name) {
     const result = await callLinearIssueTool({ workspaceId, apiBase, query: callTrpcQuery });
@@ -457,7 +464,8 @@ async function handleRequest(
   req: JsonRpcRequest,
   workspaceId: string,
   parentId: string,
-  apiBase: string
+  apiBase: string,
+  slackAccess: SlackThreadToolAccess | null
 ): Promise<void> {
   const hasParent = parentId.length > 0;
 
@@ -488,13 +496,20 @@ async function handleRequest(
       LINEAR_ISSUE_TOOL,
       ...WORKSPACE_MAIL_TOOLS,
       ...AUTOMATION_AUTHORING_TOOLS,
+      ...listSlackThreadTools(slackAccess),
     ];
     send({ jsonrpc: '2.0', id: req.id, result: { tools } });
     return;
   }
 
   if (req.method === 'tools/call') {
-    await dispatchToolCall(req, workspaceId, hasParent, apiBase);
+    const params = toolCallSchema.parse(req.params);
+    const result = await callSlackThreadTool(params.name, params.arguments, apiBase, slackAccess);
+    if (result) {
+      send({ jsonrpc: '2.0', id: req.id, result });
+    } else {
+      await dispatchToolCall(req, params, workspaceId, hasParent, apiBase);
+    }
     return;
   }
 
@@ -514,6 +529,12 @@ async function handleRequest(
       apiBase: z.url(),
     })
     .parse(JSON.parse(process.argv[2] ?? '{}'));
+  const environment = configService.getChildProcessEnv();
+  const token = environment[slackThreadMcpGrantEnv];
+  const slackAccess =
+    token && /^ffst_[A-Za-z0-9_-]{43}$/.test(token)
+      ? { token, canReply: environment[slackThreadMcpReplyEnv] === '1' }
+      : null;
 
   const rl = createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {
@@ -527,7 +548,7 @@ async function handleRequest(
     if (req.id === undefined || req.id === null) {
       return;
     }
-    handleRequest(req, workspaceId, parentId, apiBase).catch((err) => {
+    handleRequest(req, workspaceId, parentId, apiBase, slackAccess).catch((err) => {
       send({
         jsonrpc: '2.0',
         id: req.id,

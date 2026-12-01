@@ -11,6 +11,7 @@ import {
 import { agentGithubCursorSchema } from '@/shared/agent-source-state';
 import {
   agentTriggerInputSchema,
+  isSlackAgentTriggerType,
   type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
 import { Prisma } from '@prisma-gen/client';
@@ -151,7 +152,7 @@ function validTriggerSource(
       (boundary === null || boundary.provider === 'GITHUB')
     );
   }
-  if (settings.type !== 'SLACK_MESSAGE' || connection.provider !== 'SLACK') {
+  if (!isSlackAgentTriggerType(settings.type) || connection.provider !== 'SLACK') {
     return false;
   }
   if (boundary === null) {

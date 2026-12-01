@@ -69,6 +69,9 @@ function evaluationSnapshot(input: Evaluation, event: AgentEvent, trigger: Runti
       instructions: definition.instructions,
       isEnabled: definition.isEnabled,
       executionConfig: input.executionConfig,
+      ...(definition.slackReactionSettings === null
+        ? {}
+        : { slackReactionSettings: definition.slackReactionSettings }),
     },
     trigger: rawTriggerInput(trigger),
     executionConfig: input.executionConfig,

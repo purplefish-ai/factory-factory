@@ -3,8 +3,9 @@ import type { AgentSpecification } from '@/shared/agent-proposal';
 import {
   agentExecutionConfigSchema,
   agentTriggerInputSchema,
+  slackReactionSettingsSchema,
 } from '@/shared/schemas/agent-definition.schema';
-import type { AgentTrigger, Prisma } from '@prisma-gen/client';
+import { type AgentTrigger, Prisma } from '@prisma-gen/client';
 import { cancelQueuedRuns, pauseTriggers } from './agent-trigger-pause';
 
 async function pauseRemovedTriggers(
@@ -63,14 +64,20 @@ async function reviseDefinition(
   });
   assertManagementRevision(current.managementRevision);
   const previousExecution = agentExecutionConfigSchema.safeParse(current.executionConfig);
+  const previousReaction = slackReactionSettingsSchema
+    .nullable()
+    .safeParse(current.slackReactionSettings);
   const executionChanged =
-    !previousExecution.success ||
+    !(previousExecution.success && previousReaction.success) ||
     current.instructions !== definition.instructions ||
-    JSON.stringify(previousExecution.data) !== JSON.stringify(definition.executionConfig);
+    JSON.stringify(previousExecution.data) !== JSON.stringify(definition.executionConfig) ||
+    JSON.stringify(previousReaction.data) !==
+      JSON.stringify(definition.slackReactionSettings ?? null);
   await tx.agentDefinition.update({
     where: { id: definitionId },
     data: {
       ...definition,
+      slackReactionSettings: definition.slackReactionSettings ?? Prisma.DbNull,
       managementRevision: { increment: 1 },
       ...(executionChanged ? { definitionRevision: { increment: 1 } } : {}),
     },

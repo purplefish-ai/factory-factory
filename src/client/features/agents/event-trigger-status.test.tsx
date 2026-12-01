@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { managedTriggerSchema } from '@/shared/agent-management';
 import {
   backendEnable,
   backendExpireActivation,
@@ -254,6 +255,37 @@ describe('a Slack trigger waiting for its test message', () => {
     });
     expect(copied).toEqual(['Factory Factory check r5tc-8mzk-q2ye']);
     expect(container.textContent).toContain('Copied');
+  });
+
+  it('shows which emoji an allowed reactor must add to the root test message', async () => {
+    const reaction = managedTriggerSchema.parse({
+      ...startingSlack,
+      sourceHealth: ready,
+      configuration: {
+        type: 'SLACK_REACTION',
+        connectionId: 'slack-connection',
+        description: 'Investigate with mag',
+        config: {
+          version: 1,
+          channelIds: ['C1'],
+          emoji: 'mag',
+          promptTemplate: 'Investigate.',
+          reactorIds: ['U1'],
+        },
+      },
+      pendingVerification: {
+        ...startingSlack.pendingVerification,
+        channels: [{ channelId: 'C1', name: '#support', verified: false }],
+        reactionEmoji: 'mag',
+      },
+    });
+    await act(() => root.render(<EventTriggerCard trigger={reaction} />));
+    const section = container.querySelector('section[aria-label="Slack test message"]');
+    expect(section?.textContent).toContain('new message');
+    expect(section?.textContent).toContain(':mag:');
+    expect(section?.textContent).toContain('allowed Slack user');
+    expect(section?.textContent).toContain('starts no run');
+    expect(container.textContent).toContain('Connected; waiting for test reaction');
   });
 
   it('starts listening once every channel is verified, with no message left to show', async () => {

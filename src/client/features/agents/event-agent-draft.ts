@@ -1,14 +1,20 @@
-import { z } from 'zod';
+import { eventFieldsFromDraft } from '@/client/features/agent-authoring';
 import {
   savedAgentSpecificationSchema,
   type SavedAgentSpecification,
 } from '@/shared/agent-management';
+import { SLACK_REACTION_DEFAULT_INSTRUCTIONS } from '@/shared/schemas/agent-definition.schema';
 
 /** React identity is separate from persisted identity; new events omit savedId. */
 export function savedDraftFrom(specification: SavedAgentSpecification) {
   return {
     name: specification.name,
-    instructions: specification.instructions,
+    instructions:
+      specification.triggers[0]?.type === 'SLACK_REACTION' &&
+      specification.instructions === SLACK_REACTION_DEFAULT_INSTRUCTIONS
+        ? ''
+        : specification.instructions,
+    slackReactionSettings: specification.slackReactionSettings,
     executionConfig: JSON.stringify(specification.executionConfig, null, 2),
     triggers: specification.triggers.map(
       ({ id, description, filterInstructions, isEnabled: _enabled, ...event }) => ({
@@ -27,9 +33,10 @@ export function savedSpecificationFromDraft(draft: SavedEventDraft) {
   return savedAgentSpecificationSchema.parse({
     name: draft.name,
     instructions: draft.instructions,
+    ...(draft.slackReactionSettings && { slackReactionSettings: draft.slackReactionSettings }),
     executionConfig,
     triggers: draft.triggers.map((trigger) => ({
-      ...z.record(z.string(), z.unknown()).parse(JSON.parse(trigger.event)),
+      ...eventFieldsFromDraft(trigger.event),
       ...(trigger.savedId ? { id: trigger.savedId } : {}),
       description: trigger.description,
       filterInstructions: trigger.filterInstructions.trim() || null,

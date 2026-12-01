@@ -91,8 +91,9 @@ export class AgentManagementService {
       readManagementCursor(parsed.cursor, scope)
     );
     return agentEvaluationPageSchema.parse({
-      items: rows.slice(0, parsed.limit).map((row) => ({
+      items: rows.slice(0, parsed.limit).map(({ coalescedRunId, ...row }) => ({
         ...row,
+        runId: row.runId ?? coalescedRunId,
         reasonCode: publicReason(row.reasonCode),
         explanation: publicEvaluationExplanation(row.explanation),
         createdAt: row.createdAt.toISOString(),

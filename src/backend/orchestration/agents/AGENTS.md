@@ -50,6 +50,8 @@ ends:
 - `agent-launch-maintenance`, 5 seconds: lease renewal for owned launches,
   takeover of recoverable runs and adoption of their observation.
 - `agent-slack-intake`, 15 seconds: which Slack connections hold a socket.
+- `agent-slack-notifications`, 5 seconds: reserve and deliver reactor DMs from
+  persisted run outcomes and posted questions, and reconcile expired sends.
 
 There is no separate activation or retention job.
 
@@ -97,6 +99,8 @@ There is no separate activation or retention job.
   execution settings (`resolveAgentExecutionConfig`).
 - `slack-intake.orchestrator.ts`, `slack-socket.ts`: the Slack job and the
   Socket Mode client behind the capsule's adapter.
+- `slack-thread.orchestrator.ts`, `slack-notification.orchestrator.ts`: linked
+  session tool grants and the durable outbound notification job.
 - `agent-event-classifier.orchestrator.ts`: the classifier port.
 - `event-run/`: the launch consumer; see [its guide](event-run/AGENTS.md).
 - `agent-management.orchestrator.ts`, `agent-authoring.orchestrator.ts`,

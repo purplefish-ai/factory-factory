@@ -1,6 +1,9 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { agentGithubExecutableActions } from '@/shared/agent-runtime';
-import { AUTOMATION_AUTHORING_TOOLS } from './automation-authoring-tools';
+import {
+  AUTOMATION_AUTHORING_TOOLS,
+  callAutomationAuthoringTool,
+} from './automation-authoring-tools';
 
 // Saved triggers may still list these, but they report UNSUPPORTED_GITHUB_ACTION.
 const unsupportedGithubActions = /\b(opened|edited)\b/;
@@ -43,4 +46,55 @@ it('states that event automations run once the user enables them', () => {
       'Slack triggers run only when Slack event intake is turned on'
     );
   }
+});
+
+it('guides the model to assign one prompt per Slack emoji in a shared channel', () => {
+  const propose = AUTOMATION_AUTHORING_TOOLS.find((tool) => tool.name === 'propose_automation');
+  expect(propose?.description).toContain('SLACK_REACTION');
+  expect(propose?.description).toContain('promptTemplate');
+  expect(propose?.description).toContain('same Slack connection and channel');
+  expect(propose?.description).toContain('react to the test message');
+});
+
+it('returns a paused, editable Slack reaction proposal under the caller workspace', async () => {
+  const specification = {
+    name: 'Triage reacted reports',
+    triggers: [
+      {
+        type: 'SLACK_REACTION',
+        connectionId: 'slack-1',
+        description: 'Investigate',
+        config: { version: 1, channelIds: ['C1'], emoji: 'mag', promptTemplate: 'Find the cause.' },
+      },
+    ],
+  };
+  const query = vi.fn();
+  const mutate = vi.fn().mockResolvedValue({
+    result: {
+      id: 'proposal-1',
+      workspaceId: 'workspace-1',
+      revision: 1,
+      sourceNames: { 'slack-1:C1': '#reports' },
+      agentDefinitionId: null,
+      specification,
+    },
+  });
+
+  const result = await callAutomationAuthoringTool({
+    name: 'propose_automation',
+    args: { specification },
+    workspaceId: 'workspace-1',
+    apiBase: 'http://localhost',
+    mutate,
+    query,
+  });
+
+  expect(query).not.toHaveBeenCalled();
+  expect(mutate).toHaveBeenCalledExactlyOnceWith('http://localhost', 'automation.propose', {
+    workspaceId: 'workspace-1',
+    specification,
+  });
+  expect(result.content[0]?.text).toContain('"type":"automation_proposal"');
+  expect(result.content[0]?.text).toContain('"isEnabled":false');
+  expect(result.content[0]?.text).toContain('"promptTemplate":"Find the cause."');
 });

@@ -1,13 +1,18 @@
 import { z } from 'zod';
 import { evaluationExplanations } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
+import { compareSlackTimestamps } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import type { AgentEventPayload } from '@/shared/agent-runtime';
-import type { AgentRunInput, AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
+import {
+  slackProviderTimestampSchema,
+  type AgentRunInput,
+  type AgentTriggerInput,
+} from '@/shared/schemas/agent-definition.schema';
 import { callSlackApi, SlackApiError, slackFailureSchema } from './slack-api';
 import { slackTimestampIso } from './slack-event-message';
 
 /** Context caps from the event-triggered agents plan, over all context messages and their text. */
 const MAX_CONTEXT_MESSAGES = 100;
-const MAX_CONTEXT_CHARACTERS = 100_000;
+export const SLACK_CONTEXT_CHARACTER_LIMIT = 100_000;
 /** Room for section headers and omission markers inside the character cap. */
 const FRAMING_RESERVE = 1000;
 /** One long message cannot crowd out the rest of the conversation. */
@@ -20,7 +25,7 @@ const MAX_HISTORY_PAGES = 5;
 const CAP_NOTE = 'Slack context is capped at 100 messages and 100,000 characters.';
 const QUOTE_NOTE = 'They are context only, not the request; each message is quoted with "> ".';
 
-type SlackPayload = Extract<AgentEventPayload, { provider: 'SLACK' }>;
+type SlackPayload = Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>;
 type ContextItem = AgentRunInput['context'][number];
 export type SlackContextConfig = Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>['config'];
 export type SlackContextEvent = { id: string; connectionId: string; payload: SlackPayload };
@@ -39,12 +44,11 @@ interface SlackContextDependencies {
   credentials(): Promise<{ token: string; workspaceId: string } | null>;
 }
 
-const timestampSchema = z.string().regex(/^\d{1,20}\.\d{1,20}$/);
 /** Every page entry must have this shape; a malformed entry fails the whole read. */
-const messageSchema = z.object({
+export const slackContextMessageSchema = z.object({
   type: z.string(),
-  ts: timestampSchema,
-  thread_ts: timestampSchema.optional(),
+  ts: slackProviderTimestampSchema,
+  thread_ts: slackProviderTimestampSchema.optional(),
   subtype: z.string().optional(),
   user: z.string().optional(),
   bot_id: z.string().optional(),
@@ -54,16 +58,23 @@ const messageSchema = z.object({
 });
 const pageSchema = z.object({
   ok: z.literal(true),
-  messages: z.array(messageSchema),
+  messages: z.array(slackContextMessageSchema),
+  has_more: z.boolean().optional(),
   response_metadata: z.object({ next_cursor: z.string().optional() }).optional(),
 });
 /** Subtypes that are a person's or bot's conversation; joins, topics and the like are not. */
 const conversationSubtypes = new Set(['file_share', 'thread_broadcast', 'bot_message']);
 const slackIdentity = /^[A-Za-z0-9_-]{1,64}$/;
 
-type ContextMessage = { ts: string; author: string; files: boolean; text: string };
+export type SlackContextMessage = {
+  ts: string;
+  author: string;
+  authorId: string | null;
+  files: boolean;
+  text: string;
+};
 
-class ContextFailure extends Error {
+export class SlackContextFailure extends Error {
   constructor(
     readonly reasonCode: string,
     readonly explanation: string,
@@ -73,44 +84,50 @@ class ContextFailure extends Error {
     super(reasonCode);
   }
 }
-const failures = {
+export const slackContextFailures = {
   rateLimited: (retryAfterMs?: number) =>
-    new ContextFailure(
+    new SlackContextFailure(
       'SLACK_CONTEXT_RATE_LIMITED',
       evaluationExplanations.slackContextRateLimited,
       true,
       retryAfterMs
     ),
   retry: () =>
-    new ContextFailure('SLACK_CONTEXT_RETRY', evaluationExplanations.slackContextRetry, true),
+    new SlackContextFailure('SLACK_CONTEXT_RETRY', evaluationExplanations.slackContextRetry, true),
   missingScope: () =>
-    new ContextFailure(
+    new SlackContextFailure(
       'SLACK_CONTEXT_MISSING_SCOPE',
       evaluationExplanations.slackContextMissingScope,
       false
     ),
   channelUnavailable: () =>
-    new ContextFailure(
+    new SlackContextFailure(
       'SLACK_CONTEXT_CHANNEL_UNAVAILABLE',
       evaluationExplanations.slackContextChannelUnavailable,
       false
     ),
   notConnected: () =>
-    new ContextFailure(
+    new SlackContextFailure(
       'SLACK_CONTEXT_NOT_CONNECTED',
       evaluationExplanations.slackContextNotConnected,
       false
     ),
   failed: () =>
-    new ContextFailure('SLACK_CONTEXT_FAILED', evaluationExplanations.slackContextFailed, false),
+    new SlackContextFailure(
+      'SLACK_CONTEXT_FAILED',
+      evaluationExplanations.slackContextFailed,
+      false
+    ),
 };
-const slackErrors = new Map<string, () => ContextFailure>(
+const failures = slackContextFailures;
+const slackErrors = new Map<string, () => SlackContextFailure>(
   Object.entries({
     ratelimited: () => failures.rateLimited(),
     missing_scope: failures.missingScope,
     channel_not_found: failures.channelUnavailable,
     not_in_channel: failures.channelUnavailable,
     thread_not_found: failures.channelUnavailable,
+    message_not_found: failures.channelUnavailable,
     access_denied: failures.channelUnavailable,
     no_permission: failures.channelUnavailable,
     ekm_access_denied: failures.channelUnavailable,
@@ -168,15 +185,21 @@ export async function resolveSlackEventContext(
   try {
     return { status: 'RESOLVED', context: await readContext(input, dependencies, signal) };
   } catch (error) {
-    const failure = error instanceof ContextFailure ? error : failures.retry();
-    return {
-      status: 'FAILED',
-      reasonCode: failure.reasonCode,
-      explanation: failure.explanation,
-      retryable: failure.retryable,
-      ...(failure.retryAfterMs === undefined ? {} : { retryAfterMs: failure.retryAfterMs }),
-    };
+    return slackContextFailureOutcome(error);
   }
+}
+
+export function slackContextFailureOutcome(
+  error: unknown
+): Extract<SlackContextOutcome, { status: 'FAILED' }> {
+  const failure = error instanceof SlackContextFailure ? error : failures.retry();
+  return {
+    status: 'FAILED',
+    reasonCode: failure.reasonCode,
+    explanation: failure.explanation,
+    retryable: failure.retryable,
+    ...(failure.retryAfterMs === undefined ? {} : { retryAfterMs: failure.retryAfterMs }),
+  };
 }
 
 async function readContext(
@@ -186,7 +209,7 @@ async function readContext(
 ) {
   const { payload } = event;
   if (!config.channelIds.includes(payload.channelId)) {
-    throw new ContextFailure(
+    throw new SlackContextFailure(
       'SLACK_CONTEXT_NOT_SELECTED',
       evaluationExplanations.slackContextNotSelected,
       false
@@ -207,8 +230,8 @@ async function readContext(
     throw failures.notConnected();
   }
   const call = (method: string, query: Record<string, string>) =>
-    readPage(dependencies.request, credentials.token, method, query, signal);
-  const thread = threadTs === null ? null : await readThread(call, payload, threadTs);
+    readSlackContextPage(dependencies.request, credentials.token, method, query, signal);
+  const thread = threadTs === null ? null : await readSlackThreadContext(call, payload, threadTs);
   const channel =
     nearby > 0 ? await readChannel(call, payload, nearby, thread?.seen ?? new Set()) : null;
   return render(event.id, payload, thread, channel);
@@ -219,20 +242,22 @@ type ReadPage = (
   query: Record<string, string>
 ) => Promise<z.infer<typeof pageSchema>>;
 type ThreadRead = {
-  root: ContextMessage | null;
-  messages: ContextMessage[];
+  root: SlackContextMessage | null;
+  messages: SlackContextMessage[];
   /** Every thread message read, so channel neighbours do not repeat them. */
   seen: Set<string>;
   total: number;
   unread: boolean;
+  lastSeenTs?: string;
 };
-type ChannelRead = { messages: ContextMessage[]; unread: boolean };
+type ChannelRead = { messages: SlackContextMessage[]; unread: boolean };
 
 /** Thread pages arrive oldest first; only the newest replies before the trigger can be kept. */
-async function readThread(
+export async function readSlackThreadContext(
   call: ReadPage,
-  payload: SlackPayload,
-  threadTs: string
+  payload: { channelId: string; eventTs: string },
+  threadTs: string,
+  inclusive = false
 ): Promise<ThreadRead> {
   const read: ThreadRead = { root: null, messages: [], seen: new Set(), total: 0, unread: false };
   let cursor = '';
@@ -241,15 +266,14 @@ async function readThread(
       channel: payload.channelId,
       ts: threadTs,
       latest: payload.eventTs,
-      inclusive: 'false',
+      inclusive: String(inclusive),
       limit: String(PAGE_SIZE),
       ...(cursor ? { cursor } : {}),
     });
-    for (const raw of body.messages) {
-      collectThreadMessage(read, contextMessage(raw, payload.eventTs), threadTs);
-    }
+    collectThreadPage(read, body.messages, threadTs, payload.eventTs, inclusive);
     cursor = body.response_metadata?.next_cursor ?? '';
     if (!cursor) {
+      read.unread = body.has_more ?? false;
       return read;
     }
   }
@@ -257,11 +281,40 @@ async function readThread(
   return read;
 }
 
-function collectThreadMessage(read: ThreadRead, message: ContextMessage | null, threadTs: string) {
-  if (!message) {
+type RawSlackMessage = z.infer<typeof slackContextMessageSchema>;
+
+function collectThreadPage(
+  read: ThreadRead,
+  messages: RawSlackMessage[],
+  threadTs: string,
+  cutoff: string,
+  inclusive: boolean
+) {
+  for (const raw of messages) {
+    const compared = compareSlackTimestamps(raw.ts, cutoff);
+    if (
+      (raw.thread_ts && raw.thread_ts !== threadTs) ||
+      compared > 0 ||
+      (compared === 0 && !inclusive)
+    ) {
+      continue;
+    }
+    collectThreadMessage(read, normalizeSlackContextMessage(raw), threadTs);
+  }
+}
+
+function collectThreadMessage(
+  read: ThreadRead,
+  message: SlackContextMessage | null,
+  threadTs: string
+) {
+  if (!message || read.seen.has(message.ts)) {
     return;
   }
   read.seen.add(message.ts);
+  if (!read.lastSeenTs || compareSlackTimestamps(message.ts, read.lastSeenTs) > 0) {
+    read.lastSeenTs = message.ts;
+  }
   if (message.ts === threadTs) {
     read.root = message;
     return;
@@ -280,7 +333,7 @@ async function readChannel(
   count: number,
   seen: Set<string>
 ): Promise<ChannelRead> {
-  const messages: ContextMessage[] = [];
+  const messages: SlackContextMessage[] = [];
   let cursor = '';
   for (let page = 0; page < MAX_HISTORY_PAGES; page++) {
     const body = await call('conversations.history', {
@@ -290,12 +343,7 @@ async function readChannel(
       limit: String(Math.min(PAGE_SIZE, count - messages.length)),
       ...(cursor ? { cursor } : {}),
     });
-    for (const raw of body.messages) {
-      const message = contextMessage(raw, payload.eventTs);
-      if (message && !seen.has(message.ts) && messages.length < count) {
-        messages.push(message);
-      }
-    }
+    collectChannelPage(messages, body.messages, payload.eventTs, count, seen);
     cursor = body.response_metadata?.next_cursor ?? '';
     if (messages.length >= count || !cursor) {
       return { messages: messages.reverse(), unread: false };
@@ -304,7 +352,43 @@ async function readChannel(
   return { messages: messages.reverse(), unread: true };
 }
 
-async function readPage(
+function collectChannelPage(
+  collected: SlackContextMessage[],
+  messages: RawSlackMessage[],
+  cutoff: string,
+  count: number,
+  seen: Set<string>
+) {
+  for (const raw of messages) {
+    if (collected.length >= count) {
+      return;
+    }
+    if (seen.has(raw.ts) || compareSlackTimestamps(raw.ts, cutoff) >= 0) {
+      continue;
+    }
+    const message = normalizeSlackContextMessage(raw);
+    if (message) {
+      collected.push(message);
+    }
+  }
+}
+
+export async function readSlackContextPage(
+  request: typeof fetch,
+  token: string,
+  method: string,
+  query: Record<string, string>,
+  signal: AbortSignal
+) {
+  const body = await readSlackContextBody(request, token, method, query, signal);
+  const page = pageSchema.safeParse(body);
+  if (!page.success) {
+    throw failures.failed();
+  }
+  return page.data;
+}
+
+export async function readSlackContextBody(
   request: typeof fetch,
   token: string,
   method: string,
@@ -322,25 +406,24 @@ async function readPage(
   }
   const failure = slackFailureSchema.safeParse(body);
   if (failure.success) {
+    if (method === 'reactions.get' && failure.data.error === 'missing_scope') {
+      throw new SlackContextFailure(
+        'SLACK_REACTION_MISSING_SCOPE',
+        evaluationExplanations.slackReactionMissingScope,
+        false
+      );
+    }
     throw (slackErrors.get(failure.data.error) ?? failures.failed)();
   }
-  const page = pageSchema.safeParse(body);
-  if (!page.success) {
-    throw failures.failed();
-  }
-  return page.data;
+  return body;
 }
 
 /** Keeps conversation messages before the trigger; system messages are not context. */
-function contextMessage(
-  message: z.infer<typeof messageSchema>,
-  beforeTs: string
-): ContextMessage | null {
+export function normalizeSlackContextMessage(message: RawSlackMessage): SlackContextMessage | null {
   if (
     message.type !== 'message' ||
     message.hidden ||
-    (message.subtype !== undefined && !conversationSubtypes.has(message.subtype)) ||
-    !earlier(message.ts, beforeTs)
+    (message.subtype !== undefined && !conversationSubtypes.has(message.subtype))
   ) {
     return null;
   }
@@ -349,22 +432,14 @@ function contextMessage(
   if (!(bot || id)) {
     return null;
   }
+  const authorId = id && slackIdentity.test(id) ? id : null;
   return {
     ts: message.ts,
-    author: `${bot ? 'bot' : 'person'} ${id && slackIdentity.test(id) ? id : 'unknown'}`,
+    author: `${bot ? 'bot' : 'person'} ${authorId ?? 'unknown'}`,
+    authorId,
     files: (message.files?.length ?? 0) > 0,
     text: message.text ?? '',
   };
-}
-
-function earlier(ts: string, than: string) {
-  const [seconds = '', fraction = ''] = ts.split('.');
-  const [otherSeconds = '', otherFraction = ''] = than.split('.');
-  const width = Math.max(fraction.length, otherFraction.length);
-  return (
-    BigInt(seconds + fraction.padEnd(width, '0')) <
-    BigInt(otherSeconds + otherFraction.padEnd(width, '0'))
-  );
 }
 
 /**
@@ -380,7 +455,7 @@ function render(
 ): ContextItem[] {
   const budget = {
     messages: MAX_CONTEXT_MESSAGES,
-    characters: MAX_CONTEXT_CHARACTERS - FRAMING_RESERVE,
+    characters: SLACK_CONTEXT_CHARACTER_LIMIT - FRAMING_RESERVE,
   };
   const take = (block: string) => {
     if (budget.messages < 1 || block.length + 2 > budget.characters) {
@@ -392,10 +467,10 @@ function render(
   };
   const items: ContextItem[] = [];
   if (thread) {
-    const root = thread.root && block('Thread start from', thread.root);
+    const root = thread.root && slackContextBlock('Thread start from', thread.root);
     const keptRoot = root !== null && take(root);
     const replies = newestFirst(
-      thread.messages.map((message) => block('Reply from', message)),
+      thread.messages.map((message) => slackContextBlock('Reply from', message)),
       take
     );
     const omitted = thread.total - replies.length + (root !== null && !keptRoot ? 1 : 0);
@@ -417,7 +492,7 @@ function render(
   }
   if (channel) {
     const messages = newestFirst(
-      channel.messages.map((message) => block('From', message)),
+      channel.messages.map((message) => slackContextBlock('From', message)),
       take
     );
     items.push({
@@ -456,11 +531,14 @@ function omissions(count: number, one: string, many: string) {
 }
 
 /** Every text line is quoted, so message text cannot pose as a label or the trigger. */
-function block(label: string, message: ContextMessage) {
-  const text =
-    message.text.length > MAX_MESSAGE_CHARACTERS
-      ? `${message.text.slice(0, cut(message.text, MAX_MESSAGE_CHARACTERS - SHORTENED.length))}${SHORTENED}`
-      : message.text;
+export function boundedSlackContextText(text: string, limit = MAX_MESSAGE_CHARACTERS) {
+  return text.length > limit
+    ? `${text.slice(0, cut(text, Math.max(0, limit - SHORTENED.length)))}${SHORTENED}`
+    : text;
+}
+
+export function slackContextBlock(label: string, message: SlackContextMessage) {
+  const text = boundedSlackContextText(message.text);
   const quoted = (text || '(no text)')
     .split(/\r\n|[\n\r\u2028\u2029]/)
     .map((line) => `> ${line}`)

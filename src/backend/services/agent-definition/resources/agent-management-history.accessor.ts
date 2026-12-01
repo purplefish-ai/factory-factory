@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import type { agentRecoveryTargetInputSchema } from '@/shared/event-agent-recovery';
+import type { Prisma } from '@prisma-gen/client';
 import { ownedAgent, pageAfter, type ManagementCursor } from './agent-management.accessor';
 
 const runSelect = {
@@ -26,10 +27,30 @@ const runSelect = {
   reservedWorkspaceId: true,
   reservedSessionId: true,
   workspaceId: true,
+  slackThreadBinding: {
+    select: {
+      channelId: true,
+      messageTs: true,
+      threadRootTs: true,
+      deliveries: {
+        where: { status: { not: 'PENDING' } },
+        select: {
+          id: true,
+          lane: true,
+          kind: true,
+          status: true,
+          permalink: true,
+          reasonCode: true,
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: 100,
+      },
+    },
+  },
   initialDelivery: {
     select: { state: true, sendingAt: true, acceptedAt: true, finishedAt: true, evidence: true },
   },
-} as const;
+} satisfies Prisma.AgentRunSelect;
 export const agentManagementHistoryAccessor = {
   /** Read only: membership and current delivery identity share one transaction. */
   recoveryTarget(input: z.infer<typeof agentRecoveryTargetInputSchema>) {
@@ -92,6 +113,7 @@ export const agentManagementHistoryAccessor = {
           eventId: true,
           triggerId: true,
           runId: true,
+          coalescedRunId: true,
           createdAt: true,
           status: true,
           reasonCode: true,

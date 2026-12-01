@@ -65,6 +65,11 @@ This guide does not own:
   `agent-runtime-constraints.integration.test.ts`,
   `src/backend/services/agent-definition/resources/slack/slack-verification.test.ts`,
   `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
+- Reaction admission reserves one run per thread and emoji rule in the ledger
+  transaction. A fresh reaction replaces a canceled reservation only when no
+  launch worker claimed it. Coalesced evaluations keep a separate reference to
+  the original run so the event-scoped foreign key still holds.
+  `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
 
 GitHub's offset pages are not a snapshot: these checks detect observed
 discontinuity, not every deletion or reordering. Pruning is not erasure;

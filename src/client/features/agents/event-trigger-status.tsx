@@ -27,6 +27,9 @@ const SLACK_EXPIRED =
 
 function pausedReason(trigger: Trigger) {
   const code = trigger.pausedReasonCode;
+  if (code === 'ACTIVATION_EXPIRED' && trigger.configuration?.type === 'SLACK_REACTION') {
+    return "The test reaction didn't arrive in time. Enable the automation again for a new test message.";
+  }
   if (code === 'ACTIVATION_EXPIRED' && trigger.configuration?.type === 'SLACK_MESSAGE') {
     return SLACK_EXPIRED;
   }
@@ -53,7 +56,9 @@ export function describeTriggerState(trigger: Trigger): TriggerDisplayState {
     // A Slack trigger starts from a test message, once its listener is connected.
     const waiting = trigger.pendingVerification
       ? trigger.sourceHealth?.state === 'READY'
-        ? 'Connected; waiting for test message'
+        ? trigger.configuration?.type === 'SLACK_REACTION'
+          ? 'Connected; waiting for test reaction'
+          : 'Connected; waiting for test message'
         : 'Connecting…'
       : null;
     return { label: 'Starting', tone: 'working', reason: waiting };
@@ -130,10 +135,13 @@ function membership(trigger: Trigger) {
 /** One trigger: its plain state and source, with stored facts in a collapsed section. */
 export function EventTriggerCard({ trigger, action }: { trigger: Trigger; action?: ReactNode }) {
   const state = describeTriggerState(trigger);
+  const reaction =
+    trigger.configuration?.type === 'SLACK_REACTION' ? trigger.configuration.config : undefined;
   return (
     <article className="min-w-0 space-y-2 rounded-lg border p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <h4 className="min-w-0 break-words font-medium">
+          {reaction && `:${reaction.emoji}: `}
           {trigger.configuration?.description ?? 'Configuration unavailable'}
         </h4>
         <StatusChip tone={state.tone} size="md">
@@ -148,7 +156,13 @@ export function EventTriggerCard({ trigger, action }: { trigger: Trigger; action
       {/* An unsupported trigger reads Can't run; a message to post would mislead. */}
       {trigger.capability.status === 'SUPPORTED' &&
         trigger.activationState === 'STARTING' &&
-        trigger.pendingVerification && <SlackVerification pending={trigger.pendingVerification} />}
+        trigger.pendingVerification && (
+          <SlackVerification
+            pending={trigger.pendingVerification}
+            reactionEmoji={trigger.pendingVerification.reactionEmoji ?? reaction?.emoji}
+            reactorRestricted={Boolean(reaction?.reactorIds?.length)}
+          />
+        )}
       {action}
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer">Details</summary>

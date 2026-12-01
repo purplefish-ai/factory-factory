@@ -60,6 +60,7 @@ async function startSlackTrigger(
     definitionRevision: number;
     source: SlackActivationSource;
     sourceNames: Record<string, string>;
+    startedAt: Date;
     expiresAt: Date;
   }
 ) {
@@ -74,7 +75,7 @@ async function startSlackTrigger(
   });
   if (
     !settings.success ||
-    settings.data.type !== 'SLACK_MESSAGE' ||
+    (settings.data.type !== 'SLACK_MESSAGE' && settings.data.type !== 'SLACK_REACTION') ||
     settings.data.connectionId !== input.source.connectionId
   ) {
     throw new ApplicationError('CONFLICT', 'The automation triggers changed. Retry.');
@@ -98,6 +99,15 @@ async function startSlackTrigger(
     workspaceId: input.source.workspaceId,
     appId: input.source.appId,
     nonce: createSlackVerificationCode(),
+    ...(settings.data.type === 'SLACK_REACTION'
+      ? {
+          reaction: {
+            emoji: settings.data.config.emoji,
+            startedAt: input.startedAt.toISOString(),
+            reactorIds: settings.data.config.reactorIds,
+          },
+        }
+      : {}),
     channels: channelIds.map((channelId) => ({
       channelId,
       name: input.sourceNames[`${input.source.connectionId}:${channelId}`] ?? null,
@@ -120,7 +130,11 @@ async function startSlackTrigger(
 async function listStartingSlack(): Promise<StartingTrigger[]> {
   // A plain read: completion rechecks each generation under the ledger lock.
   const rows = await prisma.agentTrigger.findMany({
-    where: { activationState: 'STARTING', type: 'SLACK_MESSAGE', connectionId: { not: null } },
+    where: {
+      activationState: 'STARTING',
+      type: { in: ['SLACK_MESSAGE', 'SLACK_REACTION'] },
+      connectionId: { not: null },
+    },
     orderBy: { id: 'asc' },
     select: { id: true, connectionId: true, activationGeneration: true },
   });
@@ -186,8 +200,98 @@ function verifiedChannel(event: AgentEvent, pending: AgentSlackPendingActivation
     payload.workspaceId === pending.workspaceId &&
     payload.appId === pending.appId &&
     event.observedAt.getTime() <= Date.parse(pending.expiresAt) &&
+    (!pending.reaction || inReactionWindow(event.observedAt, payload.eventTs, pending)) &&
     isSlackVerificationFor(payload.text, pending.nonce);
   return accepted ? { channelId: payload.channelId, eventTs: payload.eventTs } : null;
+}
+
+function inReactionWindow(
+  observedAt: Date,
+  providerTs: string,
+  pending: AgentSlackPendingActivation
+) {
+  const start = pending.reaction && Date.parse(pending.reaction.startedAt);
+  const end = Date.parse(pending.expiresAt);
+  return (
+    start !== undefined &&
+    observedAt.getTime() >= start &&
+    observedAt.getTime() <= end &&
+    compareSlackTimestamps(providerTs, dateAsSlackTimestamp(start)) >= 0 &&
+    compareSlackTimestamps(providerTs, dateAsSlackTimestamp(end)) <= 0
+  );
+}
+
+function dateAsSlackTimestamp(ms: number) {
+  return `${Math.floor(ms / 1000)}.${String(ms % 1000).padStart(3, '0')}`;
+}
+
+/** A reference-only reaction proves the exact challenged root. No Slack call is made in the lock. */
+async function verifyReactions(
+  tx: Tx,
+  pending: AgentSlackPendingActivation,
+  roots: Map<string, string[]>
+) {
+  const earliest = new Map<string, string>();
+  if (!pending.reaction) {
+    return earliest;
+  }
+  for (const [channelId, targets] of roots) {
+    const eventTs = await earliestReaction(tx, pending, pending.reaction, channelId, targets);
+    if (eventTs) {
+      earliest.set(channelId, eventTs);
+    }
+  }
+  return earliest;
+}
+async function earliestReaction(
+  tx: Tx,
+  pending: AgentSlackPendingActivation,
+  reaction: NonNullable<AgentSlackPendingActivation['reaction']>,
+  channelId: string,
+  targets: string[]
+) {
+  const allowed = reaction.reactorIds
+    ? Prisma.sql`AND json_extract(payload, '$.actorId') IN (${Prisma.join(reaction.reactorIds)})`
+    : Prisma.empty;
+  const rows = candidateIds.parse(
+    await tx.$queryRaw`
+    SELECT id FROM AgentEvent
+    WHERE connectionId = ${pending.connectionId} AND payload IS NOT NULL
+      AND observedAt >= ${reaction.startedAt} AND observedAt <= ${pending.expiresAt}
+      AND json_extract(payload, '$.action') = 'reaction_added'
+      AND json_extract(payload, '$.appId') = ${pending.appId}
+      AND json_extract(payload, '$.workspaceId') = ${pending.workspaceId}
+      AND json_extract(payload, '$.channelId') = ${channelId}
+      AND json_extract(payload, '$.emoji') = ${reaction.emoji}
+      AND json_extract(payload, '$.messageTs') IN (${Prisma.join(targets)})
+      ${allowed}
+    ORDER BY observedAt, id LIMIT 100
+  `
+  );
+  const events = await tx.agentEvent.findMany({ where: { id: { in: rows.map(({ id }) => id) } } });
+  let earliest: string | undefined;
+  for (const event of events) {
+    const eventTs = verifiedReactionTimestamp(event, pending);
+    if (eventTs && (!earliest || compareSlackTimestamps(eventTs, earliest) < 0)) {
+      earliest = eventTs;
+    }
+  }
+  return earliest;
+}
+function verifiedReactionTimestamp(event: AgentEvent, pending: AgentSlackPendingActivation) {
+  const parsed = agentEventPayloadSchema.safeParse(event.payload);
+  if (
+    !parsed.success ||
+    parsed.data.provider !== 'SLACK' ||
+    parsed.data.action !== 'reaction_added'
+  ) {
+    return null;
+  }
+  const { reactionTs, messageTs } = parsed.data;
+  return compareSlackTimestamps(reactionTs, messageTs) >= 0 &&
+    inReactionWindow(event.observedAt, reactionTs, pending)
+    ? reactionTs
+    : null;
 }
 
 /** Records the earliest matching test message as each still-pending channel's boundary. */
@@ -210,13 +314,23 @@ async function verifyChannels(tx: Tx, pending: AgentSlackPendingActivation) {
     ids.push(...rows.map((row) => row.id));
   }
   const events = await tx.agentEvent.findMany({ where: { id: { in: ids } } });
-  const earliest = new Map<string, string>();
+  let earliest = new Map<string, string>();
+  const candidateRoots = new Map<string, string[]>();
   for (const event of events) {
     const match = verifiedChannel(event, pending);
+    if (match && pending.reaction) {
+      const channel = candidateRoots.get(match.channelId) ?? [];
+      channel.push(match.eventTs);
+      candidateRoots.set(match.channelId, channel);
+      continue;
+    }
     const current = match && earliest.get(match.channelId);
     if (match && (!current || compareSlackTimestamps(match.eventTs, current) < 0)) {
       earliest.set(match.channelId, match.eventTs);
     }
+  }
+  if (pending.reaction) {
+    earliest = await verifyReactions(tx, pending, candidateRoots);
   }
   return {
     changed: earliest.size > 0,
@@ -248,48 +362,60 @@ async function completeSlack(trigger: StartingTrigger, now: Date): Promise<Slack
       return 'PAUSED';
     }
     const pending = parsed.data;
-    const reason = pauseReason(row, pending);
+    const reason =
+      (row.type === 'SLACK_REACTION') !== Boolean(pending.reaction)
+        ? 'SOURCE_ERROR'
+        : pauseReason(row, pending);
     if (reason !== undefined) {
       await failStartingInTransaction(tx, trigger, reason);
       return 'PAUSED';
     }
-    const { changed, channels } = await verifyChannels(tx, pending);
-    const verified = channels.flatMap(({ channelId, eventTs }) =>
-      eventTs === null ? [] : [{ channelId, eventTs }]
-    );
-    if (verified.length === channels.length) {
-      const boundary = agentActivationBoundarySchema.parse({
-        provider: 'SLACK',
-        workspaceId: pending.workspaceId,
-        appId: pending.appId,
-        channels: verified,
-      });
-      await tx.agentTrigger.update({
-        where: { id: row.id },
-        data: {
-          isEnabled: true,
-          activationState: 'ACTIVE',
-          activationBoundary: boundary,
-          pendingActivation: Prisma.DbNull,
-          pausedReasonCode: null,
-        },
-      });
-      return 'ACTIVATED';
-    }
-    if (Date.parse(pending.expiresAt) <= now.getTime()) {
-      await failStartingInTransaction(tx, trigger, 'ACTIVATION_EXPIRED');
-      return 'PAUSED';
-    }
-    if (changed) {
-      await tx.agentTrigger.update({
-        where: { id: row.id },
-        data: {
-          pendingActivation: agentSlackPendingActivationSchema.parse({ ...pending, channels }),
-        },
-      });
-    }
-    return 'WAITING';
+    return completeVerifiedChannels(tx, trigger, pending, now);
   });
+}
+
+async function completeVerifiedChannels(
+  tx: Tx,
+  trigger: StartingTrigger,
+  pending: AgentSlackPendingActivation,
+  now: Date
+): Promise<SlackActivationOutcome> {
+  const { changed, channels } = await verifyChannels(tx, pending);
+  const verified = channels.flatMap(({ channelId, eventTs }) =>
+    eventTs === null ? [] : [{ channelId, eventTs }]
+  );
+  if (verified.length === channels.length) {
+    const boundary = agentActivationBoundarySchema.parse({
+      provider: 'SLACK',
+      workspaceId: pending.workspaceId,
+      appId: pending.appId,
+      channels: verified,
+    });
+    await tx.agentTrigger.update({
+      where: { id: trigger.triggerId },
+      data: {
+        isEnabled: true,
+        activationState: 'ACTIVE',
+        activationBoundary: boundary,
+        pendingActivation: Prisma.DbNull,
+        pausedReasonCode: null,
+      },
+    });
+    return 'ACTIVATED';
+  }
+  if (Date.parse(pending.expiresAt) <= now.getTime()) {
+    await failStartingInTransaction(tx, trigger, 'ACTIVATION_EXPIRED');
+    return 'PAUSED';
+  }
+  if (changed) {
+    await tx.agentTrigger.update({
+      where: { id: trigger.triggerId },
+      data: {
+        pendingActivation: agentSlackPendingActivationSchema.parse({ ...pending, channels }),
+      },
+    });
+  }
+  return 'WAITING';
 }
 
 export const slackActivationAccessor = {

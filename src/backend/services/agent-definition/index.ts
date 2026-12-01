@@ -2,6 +2,7 @@ import { cryptoService } from '@/backend/services/crypto.service';
 import { AgentManagementService } from './service/agent-management.service';
 import { AgentProposalService } from './service/agent-proposal.service';
 import { SlackConnectionService } from './service/slack/slack-connection.service';
+import { createSlackDeliveryService } from './service/slack/slack-delivery.service';
 
 export { AgentProposalService } from './service/agent-proposal.service';
 export { AgentSourcePollService } from './service/agent-source-poll.service';
@@ -15,6 +16,15 @@ export const agentProposalService = new AgentProposalService();
 
 export { SlackConnectionService } from './service/slack/slack-connection.service';
 export const slackConnectionService = new SlackConnectionService(cryptoService);
+export const readSlackThread = (input: Parameters<SlackConnectionService['readThread']>[0]) =>
+  slackConnectionService.readThread(input);
+export {
+  agentSlackThreadBinding,
+  type CurrentSlackThreadBinding,
+} from './service/slack/slack-thread-binding.service';
+export const slackDeliveryService = createSlackDeliveryService((value) =>
+  cryptoService.decrypt(value)
+);
 
 // Durable primitives and injectable source intake; no activation or execution worker starts here.
 export {

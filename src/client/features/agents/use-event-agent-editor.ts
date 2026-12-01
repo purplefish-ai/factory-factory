@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { ZodError } from 'zod';
+import { firstSlackReaction } from '@/client/features/agent-authoring';
 import type { SavedAgentSpecification } from '@/shared/agent-management';
 import {
   parseSavedReplacement,
@@ -100,9 +102,11 @@ export function useEventAgentEditor(props: EventAgentEditorProps) {
         throw new Error('A complete replacement is required.');
       }
       return current;
-    } catch {
+    } catch (failure) {
       setError(
-        'Check the complete configuration: name, instructions, execution settings and event JSON must be valid. Supply the whole intended specification for replacement.'
+        failure instanceof ZodError && draft && firstSlackReaction(draft.triggers)
+          ? (failure.issues[0]?.message ?? 'Check the Slack reaction rules.')
+          : 'Check the complete configuration: name, instructions, execution settings and event JSON must be valid. Supply the whole intended specification for replacement.'
       );
       return null;
     }

@@ -42,7 +42,7 @@ const githubTrigger: AgentTriggerInput = {
   config: { version: 1, repositoryIds: ['repo'], actions: ['labeled'], labels: ['wanted'] },
 };
 
-const slack: Extract<AgentEventPayload, { provider: 'SLACK' }> = {
+const slack: Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }> = {
   version: 1,
   provider: 'SLACK',
   workspaceId: 'T1',
@@ -156,7 +156,7 @@ it('shows every explanation the system writes', () => {
 type SlackReply = { status?: number; body?: unknown };
 async function slackOutcome(
   reply: SlackReply | null,
-  payload: Extract<AgentEventPayload, { provider: 'SLACK' }> = slack
+  payload: Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }> = slack
 ) {
   const config = slackTrigger.type === 'SLACK_MESSAGE' ? slackTrigger.config : null;
   return await resolveSlackEventContext(

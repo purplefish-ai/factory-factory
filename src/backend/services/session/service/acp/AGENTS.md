@@ -1,18 +1,13 @@
 # ACP module
 
-The Agent Client Protocol side of a session: the Claude Code and Codex adapter
-processes, the protocol connection to them, starting, prompting and stopping a
-runtime, and the disposable provider processes that discover model catalogs,
-launch options and plan usage. The [capsule guide](../../AGENTS.md) covers the
-capsule, and `../../modules.ts` describes this module in one line. It does not
-yet state the rules of a prompt turn once sent, targeted stops or subagents;
-steering rules are in `../dispatch/AGENTS.md`. Bare file names below are in this
-directory; paths that start with `src/` are from the repository root.
+The Agent Client Protocol processes, connections, and provider discovery. See
+the [capsule guide](../../AGENTS.md) and
+[steering rules](../dispatch/AGENTS.md). Bare paths are relative to this
+directory.
 
 ## Owns, and does not own
 
-The module owns the adapter processes and everything said to them over ACP. It
-does not own:
+The module owns adapter processes and their protocol. Other owners include:
 
 - Which model, access and planning a session should have, live edits and their
   persistence: `../config/`. The module applies only the startup model it is
@@ -32,16 +27,14 @@ does not own:
   configuration (`child-workspace-mcp-server.ts`).
 - The `ff claude` and `ff codex` commands and the provider health checks:
   `src/cli/`, `src/backend/orchestration/cli-health.service.ts`, and the bundled
-  command resolution in `src/backend/lib/claude-cli-command.ts` and
-  `src/backend/lib/codex-cli-command.ts`.
+  command resolution in `src/backend/lib/`.
 
 ## Public surface
 
 `index.ts` exports `AcpRuntimeManager` and its singleton `acpRuntimeManager`,
 `AcpProcessHandle`, the permission bridge, the runtime event types, and the
 loaders `fetchClaudeModelCatalogFromAcp`, `fetchCodexModelCatalogFromAppServer`
-and `fetchSessionLaunchOptionsFromAcp`. Sibling modules also import some files
-here directly.
+and `fetchSessionLaunchOptionsFromAcp`.
 
 ## Invariants
 
@@ -62,6 +55,11 @@ here directly.
 - A runtime sends no prompt until its configuration readiness opens, however
   long setup takes, and a failed setup rejects its prompts for good.
   `acp-runtime-manager.readiness.test.ts`.
+- Each actual ACP incarnation can carry one workspace MCP grant. A linked browse
+  runtime keeps its grant dormant through promotion until the installed handle
+  is prompt-ready. Stop, exit, and replacement revoke access. Filter provider
+  output before processing or logging. `acp-workspace-mcp-grant.test.ts`,
+  `acp-client-factory.test.ts`.
 - A prompt or a background task other than a shell keeps a session working, but
   only the prompt holds its prompt slot; a browse-only runtime is never working.
   `acp-runtime-supervisor.status.test.ts`.
@@ -107,6 +105,8 @@ here directly.
 - `acp-runtime-manager.ts`, `acp-runtime-supervisor.ts`: the runtime per
   session, its creation, prompts and stops; `acp-prompt-readiness.ts`, its
   configuration readiness.
+- `acp-workspace-mcp-grant.ts`: environment injection at the supervisor's
+  process-creation boundary. `acp-mcp-output.ts`: credential redaction.
 - `acp-session-config-options.ts`: normalizes the provider's configuration
   options, deriving them from the older model and mode fields when absent.
 - `acp-runtime-errors.ts`: runtime errors, including the resume error that keeps

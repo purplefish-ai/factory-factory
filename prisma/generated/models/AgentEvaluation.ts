@@ -55,6 +55,7 @@ export type AgentEvaluationMinAggregateOutputType = {
   attemptCount: number | null
   nextAttemptAt: Date | null
   runId: string | null
+  coalescedRunId: string | null
   expiresAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -75,6 +76,7 @@ export type AgentEvaluationMaxAggregateOutputType = {
   attemptCount: number | null
   nextAttemptAt: Date | null
   runId: string | null
+  coalescedRunId: string | null
   expiresAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
@@ -97,6 +99,7 @@ export type AgentEvaluationCountAggregateOutputType = {
   configurationSnapshot: number
   classifier: number
   runId: number
+  coalescedRunId: number
   expiresAt: number
   createdAt: number
   updatedAt: number
@@ -133,6 +136,7 @@ export type AgentEvaluationMinAggregateInputType = {
   attemptCount?: true
   nextAttemptAt?: true
   runId?: true
+  coalescedRunId?: true
   expiresAt?: true
   createdAt?: true
   updatedAt?: true
@@ -153,6 +157,7 @@ export type AgentEvaluationMaxAggregateInputType = {
   attemptCount?: true
   nextAttemptAt?: true
   runId?: true
+  coalescedRunId?: true
   expiresAt?: true
   createdAt?: true
   updatedAt?: true
@@ -175,6 +180,7 @@ export type AgentEvaluationCountAggregateInputType = {
   configurationSnapshot?: true
   classifier?: true
   runId?: true
+  coalescedRunId?: true
   expiresAt?: true
   createdAt?: true
   updatedAt?: true
@@ -284,6 +290,7 @@ export type AgentEvaluationGroupByOutputType = {
   configurationSnapshot: runtime.JsonValue
   classifier: runtime.JsonValue | null
   runId: string | null
+  coalescedRunId: string | null
   expiresAt: Date
   createdAt: Date
   updatedAt: Date
@@ -329,6 +336,7 @@ export type AgentEvaluationWhereInput = {
   configurationSnapshot?: Prisma.JsonFilter<"AgentEvaluation">
   classifier?: Prisma.JsonNullableFilter<"AgentEvaluation">
   runId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
+  coalescedRunId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
@@ -336,6 +344,7 @@ export type AgentEvaluationWhereInput = {
   agentDefinition?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
   trigger?: Prisma.XOR<Prisma.AgentTriggerScalarRelationFilter, Prisma.AgentTriggerWhereInput>
   run?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
+  coalescedRun?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
 }
 
 export type AgentEvaluationOrderByWithRelationInput = {
@@ -355,6 +364,7 @@ export type AgentEvaluationOrderByWithRelationInput = {
   configurationSnapshot?: Prisma.SortOrder
   classifier?: Prisma.SortOrderInput | Prisma.SortOrder
   runId?: Prisma.SortOrderInput | Prisma.SortOrder
+  coalescedRunId?: Prisma.SortOrderInput | Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -362,6 +372,7 @@ export type AgentEvaluationOrderByWithRelationInput = {
   agentDefinition?: Prisma.AgentDefinitionOrderByWithRelationInput
   trigger?: Prisma.AgentTriggerOrderByWithRelationInput
   run?: Prisma.AgentRunOrderByWithRelationInput
+  coalescedRun?: Prisma.AgentRunOrderByWithRelationInput
 }
 
 export type AgentEvaluationWhereUniqueInput = Prisma.AtLeast<{
@@ -385,6 +396,7 @@ export type AgentEvaluationWhereUniqueInput = Prisma.AtLeast<{
   configurationSnapshot?: Prisma.JsonFilter<"AgentEvaluation">
   classifier?: Prisma.JsonNullableFilter<"AgentEvaluation">
   runId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
+  coalescedRunId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
@@ -392,6 +404,7 @@ export type AgentEvaluationWhereUniqueInput = Prisma.AtLeast<{
   agentDefinition?: Prisma.XOR<Prisma.AgentDefinitionScalarRelationFilter, Prisma.AgentDefinitionWhereInput>
   trigger?: Prisma.XOR<Prisma.AgentTriggerScalarRelationFilter, Prisma.AgentTriggerWhereInput>
   run?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
+  coalescedRun?: Prisma.XOR<Prisma.AgentRunNullableScalarRelationFilter, Prisma.AgentRunWhereInput> | null
 }, "id" | "eventId_triggerId_definitionRevision_triggerRevision_activationGeneration">
 
 export type AgentEvaluationOrderByWithAggregationInput = {
@@ -411,6 +424,7 @@ export type AgentEvaluationOrderByWithAggregationInput = {
   configurationSnapshot?: Prisma.SortOrder
   classifier?: Prisma.SortOrderInput | Prisma.SortOrder
   runId?: Prisma.SortOrderInput | Prisma.SortOrder
+  coalescedRunId?: Prisma.SortOrderInput | Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -441,6 +455,7 @@ export type AgentEvaluationScalarWhereWithAggregatesInput = {
   configurationSnapshot?: Prisma.JsonWithAggregatesFilter<"AgentEvaluation">
   classifier?: Prisma.JsonNullableWithAggregatesFilter<"AgentEvaluation">
   runId?: Prisma.StringNullableWithAggregatesFilter<"AgentEvaluation"> | string | null
+  coalescedRunId?: Prisma.StringNullableWithAggregatesFilter<"AgentEvaluation"> | string | null
   expiresAt?: Prisma.DateTimeWithAggregatesFilter<"AgentEvaluation"> | Date | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgentEvaluation"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentEvaluation"> | Date | string
@@ -465,6 +480,7 @@ export type AgentEvaluationCreateInput = {
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutEvaluationsInput
   trigger: Prisma.AgentTriggerCreateNestedOneWithoutEvaluationsInput
   run?: Prisma.AgentRunCreateNestedOneWithoutEvaluationsInput
+  coalescedRun?: Prisma.AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput
 }
 
 export type AgentEvaluationUncheckedCreateInput = {
@@ -484,6 +500,7 @@ export type AgentEvaluationUncheckedCreateInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -508,6 +525,7 @@ export type AgentEvaluationUpdateInput = {
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutEvaluationsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneRequiredWithoutEvaluationsNestedInput
   run?: Prisma.AgentRunUpdateOneWithoutEvaluationsNestedInput
+  coalescedRun?: Prisma.AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput
 }
 
 export type AgentEvaluationUncheckedUpdateInput = {
@@ -527,6 +545,7 @@ export type AgentEvaluationUncheckedUpdateInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -549,6 +568,7 @@ export type AgentEvaluationCreateManyInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -588,6 +608,7 @@ export type AgentEvaluationUncheckedUpdateManyInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -628,6 +649,7 @@ export type AgentEvaluationCountOrderByAggregateInput = {
   configurationSnapshot?: Prisma.SortOrder
   classifier?: Prisma.SortOrder
   runId?: Prisma.SortOrder
+  coalescedRunId?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -655,6 +677,7 @@ export type AgentEvaluationMaxOrderByAggregateInput = {
   attemptCount?: Prisma.SortOrder
   nextAttemptAt?: Prisma.SortOrder
   runId?: Prisma.SortOrder
+  coalescedRunId?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -675,6 +698,7 @@ export type AgentEvaluationMinOrderByAggregateInput = {
   attemptCount?: Prisma.SortOrder
   nextAttemptAt?: Prisma.SortOrder
   runId?: Prisma.SortOrder
+  coalescedRunId?: Prisma.SortOrder
   expiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
@@ -778,10 +802,24 @@ export type AgentEvaluationCreateNestedManyWithoutRunInput = {
   connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
 }
 
+export type AgentEvaluationCreateNestedManyWithoutCoalescedRunInput = {
+  create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput> | Prisma.AgentEvaluationCreateWithoutCoalescedRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput[]
+  connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput[]
+  createMany?: Prisma.AgentEvaluationCreateManyCoalescedRunInputEnvelope
+  connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+}
+
 export type AgentEvaluationUncheckedCreateNestedManyWithoutRunInput = {
   create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutRunInput> | Prisma.AgentEvaluationCreateWithoutRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutRunInput[]
   connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutRunInput[]
   createMany?: Prisma.AgentEvaluationCreateManyRunInputEnvelope
+  connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+}
+
+export type AgentEvaluationUncheckedCreateNestedManyWithoutCoalescedRunInput = {
+  create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput> | Prisma.AgentEvaluationCreateWithoutCoalescedRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput[]
+  connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput[]
+  createMany?: Prisma.AgentEvaluationCreateManyCoalescedRunInputEnvelope
   connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
 }
 
@@ -799,6 +837,20 @@ export type AgentEvaluationUpdateManyWithoutRunNestedInput = {
   deleteMany?: Prisma.AgentEvaluationScalarWhereInput | Prisma.AgentEvaluationScalarWhereInput[]
 }
 
+export type AgentEvaluationUpdateManyWithoutCoalescedRunNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput> | Prisma.AgentEvaluationCreateWithoutCoalescedRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput[]
+  connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput[]
+  upsert?: Prisma.AgentEvaluationUpsertWithWhereUniqueWithoutCoalescedRunInput | Prisma.AgentEvaluationUpsertWithWhereUniqueWithoutCoalescedRunInput[]
+  createMany?: Prisma.AgentEvaluationCreateManyCoalescedRunInputEnvelope
+  set?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  disconnect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  delete?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  update?: Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutCoalescedRunInput | Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutCoalescedRunInput[]
+  updateMany?: Prisma.AgentEvaluationUpdateManyWithWhereWithoutCoalescedRunInput | Prisma.AgentEvaluationUpdateManyWithWhereWithoutCoalescedRunInput[]
+  deleteMany?: Prisma.AgentEvaluationScalarWhereInput | Prisma.AgentEvaluationScalarWhereInput[]
+}
+
 export type AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput = {
   create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutRunInput> | Prisma.AgentEvaluationCreateWithoutRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutRunInput[]
   connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutRunInput[]
@@ -810,6 +862,20 @@ export type AgentEvaluationUncheckedUpdateManyWithoutRunNestedInput = {
   connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
   update?: Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutRunInput | Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutRunInput[]
   updateMany?: Prisma.AgentEvaluationUpdateManyWithWhereWithoutRunInput | Prisma.AgentEvaluationUpdateManyWithWhereWithoutRunInput[]
+  deleteMany?: Prisma.AgentEvaluationScalarWhereInput | Prisma.AgentEvaluationScalarWhereInput[]
+}
+
+export type AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput> | Prisma.AgentEvaluationCreateWithoutCoalescedRunInput[] | Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput[]
+  connectOrCreate?: Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput | Prisma.AgentEvaluationCreateOrConnectWithoutCoalescedRunInput[]
+  upsert?: Prisma.AgentEvaluationUpsertWithWhereUniqueWithoutCoalescedRunInput | Prisma.AgentEvaluationUpsertWithWhereUniqueWithoutCoalescedRunInput[]
+  createMany?: Prisma.AgentEvaluationCreateManyCoalescedRunInputEnvelope
+  set?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  disconnect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  delete?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  connect?: Prisma.AgentEvaluationWhereUniqueInput | Prisma.AgentEvaluationWhereUniqueInput[]
+  update?: Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutCoalescedRunInput | Prisma.AgentEvaluationUpdateWithWhereUniqueWithoutCoalescedRunInput[]
+  updateMany?: Prisma.AgentEvaluationUpdateManyWithWhereWithoutCoalescedRunInput | Prisma.AgentEvaluationUpdateManyWithWhereWithoutCoalescedRunInput[]
   deleteMany?: Prisma.AgentEvaluationScalarWhereInput | Prisma.AgentEvaluationScalarWhereInput[]
 }
 
@@ -877,6 +943,7 @@ export type AgentEvaluationCreateWithoutAgentDefinitionInput = {
   event: Prisma.AgentEventCreateNestedOneWithoutEvaluationsInput
   trigger: Prisma.AgentTriggerCreateNestedOneWithoutEvaluationsInput
   run?: Prisma.AgentRunCreateNestedOneWithoutEvaluationsInput
+  coalescedRun?: Prisma.AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput
 }
 
 export type AgentEvaluationUncheckedCreateWithoutAgentDefinitionInput = {
@@ -895,6 +962,7 @@ export type AgentEvaluationUncheckedCreateWithoutAgentDefinitionInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -945,6 +1013,7 @@ export type AgentEvaluationScalarWhereInput = {
   configurationSnapshot?: Prisma.JsonFilter<"AgentEvaluation">
   classifier?: Prisma.JsonNullableFilter<"AgentEvaluation">
   runId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
+  coalescedRunId?: Prisma.StringNullableFilter<"AgentEvaluation"> | string | null
   expiresAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   createdAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentEvaluation"> | Date | string
@@ -968,6 +1037,7 @@ export type AgentEvaluationCreateWithoutTriggerInput = {
   event: Prisma.AgentEventCreateNestedOneWithoutEvaluationsInput
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutEvaluationsInput
   run?: Prisma.AgentRunCreateNestedOneWithoutEvaluationsInput
+  coalescedRun?: Prisma.AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput
 }
 
 export type AgentEvaluationUncheckedCreateWithoutTriggerInput = {
@@ -985,6 +1055,7 @@ export type AgentEvaluationUncheckedCreateWithoutTriggerInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1033,6 +1104,7 @@ export type AgentEvaluationCreateWithoutRunInput = {
   event: Prisma.AgentEventCreateNestedOneWithoutEvaluationsInput
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutEvaluationsInput
   trigger: Prisma.AgentTriggerCreateNestedOneWithoutEvaluationsInput
+  coalescedRun?: Prisma.AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput
 }
 
 export type AgentEvaluationUncheckedCreateWithoutRunInput = {
@@ -1049,6 +1121,7 @@ export type AgentEvaluationUncheckedCreateWithoutRunInput = {
   nextAttemptAt?: Date | string | null
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1061,6 +1134,57 @@ export type AgentEvaluationCreateOrConnectWithoutRunInput = {
 
 export type AgentEvaluationCreateManyRunInputEnvelope = {
   data: Prisma.AgentEvaluationCreateManyRunInput | Prisma.AgentEvaluationCreateManyRunInput[]
+}
+
+export type AgentEvaluationCreateWithoutCoalescedRunInput = {
+  id?: string
+  definitionRevision: number
+  triggerRevision: number
+  activationGeneration: number
+  status: $Enums.AgentEvaluationStatus
+  reasonCode: string
+  explanation: string
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  expiresAt: Date | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  event: Prisma.AgentEventCreateNestedOneWithoutEvaluationsInput
+  agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutEvaluationsInput
+  trigger: Prisma.AgentTriggerCreateNestedOneWithoutEvaluationsInput
+  run?: Prisma.AgentRunCreateNestedOneWithoutEvaluationsInput
+}
+
+export type AgentEvaluationUncheckedCreateWithoutCoalescedRunInput = {
+  id?: string
+  eventId: string
+  connectionId: string
+  triggerId: string
+  definitionRevision: number
+  triggerRevision: number
+  activationGeneration: number
+  status: $Enums.AgentEvaluationStatus
+  reasonCode: string
+  explanation: string
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  runId?: string | null
+  expiresAt: Date | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type AgentEvaluationCreateOrConnectWithoutCoalescedRunInput = {
+  where: Prisma.AgentEvaluationWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput>
+}
+
+export type AgentEvaluationCreateManyCoalescedRunInputEnvelope = {
+  data: Prisma.AgentEvaluationCreateManyCoalescedRunInput | Prisma.AgentEvaluationCreateManyCoalescedRunInput[]
 }
 
 export type AgentEvaluationUpsertWithWhereUniqueWithoutRunInput = {
@@ -1077,6 +1201,22 @@ export type AgentEvaluationUpdateWithWhereUniqueWithoutRunInput = {
 export type AgentEvaluationUpdateManyWithWhereWithoutRunInput = {
   where: Prisma.AgentEvaluationScalarWhereInput
   data: Prisma.XOR<Prisma.AgentEvaluationUpdateManyMutationInput, Prisma.AgentEvaluationUncheckedUpdateManyWithoutRunInput>
+}
+
+export type AgentEvaluationUpsertWithWhereUniqueWithoutCoalescedRunInput = {
+  where: Prisma.AgentEvaluationWhereUniqueInput
+  update: Prisma.XOR<Prisma.AgentEvaluationUpdateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedUpdateWithoutCoalescedRunInput>
+  create: Prisma.XOR<Prisma.AgentEvaluationCreateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedCreateWithoutCoalescedRunInput>
+}
+
+export type AgentEvaluationUpdateWithWhereUniqueWithoutCoalescedRunInput = {
+  where: Prisma.AgentEvaluationWhereUniqueInput
+  data: Prisma.XOR<Prisma.AgentEvaluationUpdateWithoutCoalescedRunInput, Prisma.AgentEvaluationUncheckedUpdateWithoutCoalescedRunInput>
+}
+
+export type AgentEvaluationUpdateManyWithWhereWithoutCoalescedRunInput = {
+  where: Prisma.AgentEvaluationScalarWhereInput
+  data: Prisma.XOR<Prisma.AgentEvaluationUpdateManyMutationInput, Prisma.AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunInput>
 }
 
 export type AgentEvaluationCreateWithoutEventInput = {
@@ -1097,6 +1237,7 @@ export type AgentEvaluationCreateWithoutEventInput = {
   agentDefinition: Prisma.AgentDefinitionCreateNestedOneWithoutEvaluationsInput
   trigger: Prisma.AgentTriggerCreateNestedOneWithoutEvaluationsInput
   run?: Prisma.AgentRunCreateNestedOneWithoutEvaluationsInput
+  coalescedRun?: Prisma.AgentRunCreateNestedOneWithoutCoalescedEvaluationsInput
 }
 
 export type AgentEvaluationUncheckedCreateWithoutEventInput = {
@@ -1114,6 +1255,7 @@ export type AgentEvaluationUncheckedCreateWithoutEventInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1160,6 +1302,7 @@ export type AgentEvaluationCreateManyAgentDefinitionInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1183,6 +1326,7 @@ export type AgentEvaluationUpdateWithoutAgentDefinitionInput = {
   event?: Prisma.AgentEventUpdateOneRequiredWithoutEvaluationsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneRequiredWithoutEvaluationsNestedInput
   run?: Prisma.AgentRunUpdateOneWithoutEvaluationsNestedInput
+  coalescedRun?: Prisma.AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput
 }
 
 export type AgentEvaluationUncheckedUpdateWithoutAgentDefinitionInput = {
@@ -1201,6 +1345,7 @@ export type AgentEvaluationUncheckedUpdateWithoutAgentDefinitionInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1222,6 +1367,7 @@ export type AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1242,6 +1388,7 @@ export type AgentEvaluationCreateManyTriggerInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1265,6 +1412,7 @@ export type AgentEvaluationUpdateWithoutTriggerInput = {
   event?: Prisma.AgentEventUpdateOneRequiredWithoutEvaluationsNestedInput
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutEvaluationsNestedInput
   run?: Prisma.AgentRunUpdateOneWithoutEvaluationsNestedInput
+  coalescedRun?: Prisma.AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput
 }
 
 export type AgentEvaluationUncheckedUpdateWithoutTriggerInput = {
@@ -1282,6 +1430,7 @@ export type AgentEvaluationUncheckedUpdateWithoutTriggerInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1302,6 +1451,7 @@ export type AgentEvaluationUncheckedUpdateManyWithoutTriggerInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1321,6 +1471,28 @@ export type AgentEvaluationCreateManyRunInput = {
   nextAttemptAt?: Date | string | null
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  coalescedRunId?: string | null
+  expiresAt: Date | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type AgentEvaluationCreateManyCoalescedRunInput = {
+  id?: string
+  eventId: string
+  connectionId: string
+  triggerId: string
+  definitionRevision: number
+  triggerRevision: number
+  activationGeneration: number
+  status: $Enums.AgentEvaluationStatus
+  reasonCode: string
+  explanation: string
+  attemptCount?: number
+  nextAttemptAt?: Date | string | null
+  configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  runId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1344,6 +1516,7 @@ export type AgentEvaluationUpdateWithoutRunInput = {
   event?: Prisma.AgentEventUpdateOneRequiredWithoutEvaluationsNestedInput
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutEvaluationsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneRequiredWithoutEvaluationsNestedInput
+  coalescedRun?: Prisma.AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput
 }
 
 export type AgentEvaluationUncheckedUpdateWithoutRunInput = {
@@ -1360,6 +1533,7 @@ export type AgentEvaluationUncheckedUpdateWithoutRunInput = {
   nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1379,6 +1553,70 @@ export type AgentEvaluationUncheckedUpdateManyWithoutRunInput = {
   nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type AgentEvaluationUpdateWithoutCoalescedRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAgentEvaluationStatusFieldUpdateOperationsInput | $Enums.AgentEvaluationStatus
+  reasonCode?: Prisma.StringFieldUpdateOperationsInput | string
+  explanation?: Prisma.StringFieldUpdateOperationsInput | string
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  event?: Prisma.AgentEventUpdateOneRequiredWithoutEvaluationsNestedInput
+  agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutEvaluationsNestedInput
+  trigger?: Prisma.AgentTriggerUpdateOneRequiredWithoutEvaluationsNestedInput
+  run?: Prisma.AgentRunUpdateOneWithoutEvaluationsNestedInput
+}
+
+export type AgentEvaluationUncheckedUpdateWithoutCoalescedRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  eventId?: Prisma.StringFieldUpdateOperationsInput | string
+  connectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  triggerId?: Prisma.StringFieldUpdateOperationsInput | string
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAgentEvaluationStatusFieldUpdateOperationsInput | $Enums.AgentEvaluationStatus
+  reasonCode?: Prisma.StringFieldUpdateOperationsInput | string
+  explanation?: Prisma.StringFieldUpdateOperationsInput | string
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type AgentEvaluationUncheckedUpdateManyWithoutCoalescedRunInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  eventId?: Prisma.StringFieldUpdateOperationsInput | string
+  connectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  triggerId?: Prisma.StringFieldUpdateOperationsInput | string
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  triggerRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  activationGeneration?: Prisma.IntFieldUpdateOperationsInput | number
+  status?: Prisma.EnumAgentEvaluationStatusFieldUpdateOperationsInput | $Enums.AgentEvaluationStatus
+  reasonCode?: Prisma.StringFieldUpdateOperationsInput | string
+  explanation?: Prisma.StringFieldUpdateOperationsInput | string
+  attemptCount?: Prisma.IntFieldUpdateOperationsInput | number
+  nextAttemptAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1399,6 +1637,7 @@ export type AgentEvaluationCreateManyEventInput = {
   configurationSnapshot: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: string | null
+  coalescedRunId?: string | null
   expiresAt: Date | string
   createdAt?: Date | string
   updatedAt?: Date | string
@@ -1422,6 +1661,7 @@ export type AgentEvaluationUpdateWithoutEventInput = {
   agentDefinition?: Prisma.AgentDefinitionUpdateOneRequiredWithoutEvaluationsNestedInput
   trigger?: Prisma.AgentTriggerUpdateOneRequiredWithoutEvaluationsNestedInput
   run?: Prisma.AgentRunUpdateOneWithoutEvaluationsNestedInput
+  coalescedRun?: Prisma.AgentRunUpdateOneWithoutCoalescedEvaluationsNestedInput
 }
 
 export type AgentEvaluationUncheckedUpdateWithoutEventInput = {
@@ -1439,6 +1679,7 @@ export type AgentEvaluationUncheckedUpdateWithoutEventInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1459,6 +1700,7 @@ export type AgentEvaluationUncheckedUpdateManyWithoutEventInput = {
   configurationSnapshot?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   classifier?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   runId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  coalescedRunId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   expiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -1483,6 +1725,7 @@ export type AgentEvaluationSelect<ExtArgs extends runtime.Types.Extensions.Inter
   configurationSnapshot?: boolean
   classifier?: boolean
   runId?: boolean
+  coalescedRunId?: boolean
   expiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1490,6 +1733,7 @@ export type AgentEvaluationSelect<ExtArgs extends runtime.Types.Extensions.Inter
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }, ExtArgs["result"]["agentEvaluation"]>
 
 export type AgentEvaluationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1509,6 +1753,7 @@ export type AgentEvaluationSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   configurationSnapshot?: boolean
   classifier?: boolean
   runId?: boolean
+  coalescedRunId?: boolean
   expiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1516,6 +1761,7 @@ export type AgentEvaluationSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }, ExtArgs["result"]["agentEvaluation"]>
 
 export type AgentEvaluationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1535,6 +1781,7 @@ export type AgentEvaluationSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   configurationSnapshot?: boolean
   classifier?: boolean
   runId?: boolean
+  coalescedRunId?: boolean
   expiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
@@ -1542,6 +1789,7 @@ export type AgentEvaluationSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }, ExtArgs["result"]["agentEvaluation"]>
 
 export type AgentEvaluationSelectScalar = {
@@ -1561,29 +1809,33 @@ export type AgentEvaluationSelectScalar = {
   configurationSnapshot?: boolean
   classifier?: boolean
   runId?: boolean
+  coalescedRunId?: boolean
   expiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AgentEvaluationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "eventId" | "connectionId" | "agentDefinitionId" | "triggerId" | "definitionRevision" | "triggerRevision" | "activationGeneration" | "status" | "reasonCode" | "explanation" | "attemptCount" | "nextAttemptAt" | "configurationSnapshot" | "classifier" | "runId" | "expiresAt" | "createdAt" | "updatedAt", ExtArgs["result"]["agentEvaluation"]>
+export type AgentEvaluationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "eventId" | "connectionId" | "agentDefinitionId" | "triggerId" | "definitionRevision" | "triggerRevision" | "activationGeneration" | "status" | "reasonCode" | "explanation" | "attemptCount" | "nextAttemptAt" | "configurationSnapshot" | "classifier" | "runId" | "coalescedRunId" | "expiresAt" | "createdAt" | "updatedAt", ExtArgs["result"]["agentEvaluation"]>
 export type AgentEvaluationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   event?: boolean | Prisma.AgentEventDefaultArgs<ExtArgs>
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }
 export type AgentEvaluationIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   event?: boolean | Prisma.AgentEventDefaultArgs<ExtArgs>
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }
 export type AgentEvaluationIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   event?: boolean | Prisma.AgentEventDefaultArgs<ExtArgs>
   agentDefinition?: boolean | Prisma.AgentDefinitionDefaultArgs<ExtArgs>
   trigger?: boolean | Prisma.AgentTriggerDefaultArgs<ExtArgs>
   run?: boolean | Prisma.AgentEvaluation$runArgs<ExtArgs>
+  coalescedRun?: boolean | Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>
 }
 
 export type $AgentEvaluationPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1593,6 +1845,7 @@ export type $AgentEvaluationPayload<ExtArgs extends runtime.Types.Extensions.Int
     agentDefinition: Prisma.$AgentDefinitionPayload<ExtArgs>
     trigger: Prisma.$AgentTriggerPayload<ExtArgs>
     run: Prisma.$AgentRunPayload<ExtArgs> | null
+    coalescedRun: Prisma.$AgentRunPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1611,6 +1864,7 @@ export type $AgentEvaluationPayload<ExtArgs extends runtime.Types.Extensions.Int
     configurationSnapshot: runtime.JsonValue
     classifier: runtime.JsonValue | null
     runId: string | null
+    coalescedRunId: string | null
     expiresAt: Date
     createdAt: Date
     updatedAt: Date
@@ -2012,6 +2266,7 @@ export interface Prisma__AgentEvaluationClient<T, Null = never, ExtArgs extends 
   agentDefinition<T extends Prisma.AgentDefinitionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinitionDefaultArgs<ExtArgs>>): Prisma.Prisma__AgentDefinitionClient<runtime.Types.Result.GetResult<Prisma.$AgentDefinitionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   trigger<T extends Prisma.AgentTriggerDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentTriggerDefaultArgs<ExtArgs>>): Prisma.Prisma__AgentTriggerClient<runtime.Types.Result.GetResult<Prisma.$AgentTriggerPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   run<T extends Prisma.AgentEvaluation$runArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvaluation$runArgs<ExtArgs>>): Prisma.Prisma__AgentRunClient<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  coalescedRun<T extends Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvaluation$coalescedRunArgs<ExtArgs>>): Prisma.Prisma__AgentRunClient<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2057,6 +2312,7 @@ export interface AgentEvaluationFieldRefs {
   readonly configurationSnapshot: Prisma.FieldRef<"AgentEvaluation", 'Json'>
   readonly classifier: Prisma.FieldRef<"AgentEvaluation", 'Json'>
   readonly runId: Prisma.FieldRef<"AgentEvaluation", 'String'>
+  readonly coalescedRunId: Prisma.FieldRef<"AgentEvaluation", 'String'>
   readonly expiresAt: Prisma.FieldRef<"AgentEvaluation", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"AgentEvaluation", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"AgentEvaluation", 'DateTime'>
@@ -2462,6 +2718,25 @@ export type AgentEvaluationDeleteManyArgs<ExtArgs extends runtime.Types.Extensio
  * AgentEvaluation.run
  */
 export type AgentEvaluation$runArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentRun
+   */
+  select?: Prisma.AgentRunSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentRun
+   */
+  omit?: Prisma.AgentRunOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentRunInclude<ExtArgs> | null
+  where?: Prisma.AgentRunWhereInput
+}
+
+/**
+ * AgentEvaluation.coalescedRun
+ */
+export type AgentEvaluation$coalescedRunArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
    * Select specific fields to fetch from the AgentRun
    */

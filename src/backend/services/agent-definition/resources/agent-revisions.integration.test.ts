@@ -333,3 +333,79 @@ it.each(['GITHUB', 'SLACK', 'SCHEDULE'] as const)(
     });
   }
 );
+
+it('accepts a proposal with reaction settings, then pauses active rules when those settings change', async () => {
+  const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({
+    where: { id: fixture.definitionId },
+  });
+  const { id: connectionId } = await db.prisma.agentConnection.create({
+    data: {
+      provider: 'SLACK',
+      externalId: 'T-reactions',
+      name: 'Company',
+      credentialsEncrypted: 'bot',
+    },
+  });
+  const workspace = await db.prisma.workspace.create({ data: { projectId, name: 'Author' } });
+  const proposal = await service.propose({
+    workspaceId: workspace.id,
+    specification: {
+      name: 'Support reactions',
+      slackReactionSettings: { version: 1, defaultReplyPolicy: 'THREAD', notifyQuestion: true },
+      triggers: [
+        {
+          id: 'diagnose',
+          type: 'SLACK_REACTION',
+          connectionId,
+          description: 'Diagnose',
+          config: {
+            version: 1,
+            channelIds: ['C1'],
+            emoji: 'mag',
+            promptTemplate: 'Diagnose the issue',
+          },
+        },
+      ],
+    },
+  });
+  const accepted = await service.create({
+    workspaceId: workspace.id,
+    proposalId: proposal.id,
+    revision: proposal.revision,
+    specification: proposal.specification,
+  });
+  const agentId = accepted.agentDefinitionId;
+  if (!agentId) {
+    throw new Error('Expected an accepted proposal');
+  }
+  const created = await new runtime.AgentManagementService().get({ projectId, agentId });
+  expect(created.specification).toMatchObject({
+    instructions: 'Use the matched Slack rule’s task prompt.',
+    slackReactionSettings: {
+      defaultReplyPolicy: 'THREAD',
+      notifyOutcome: true,
+      notifyQuestion: true,
+    },
+  });
+  await db.prisma.agentTrigger.updateMany({
+    where: { agentDefinitionId: agentId },
+    data: { isEnabled: true, activationState: 'ACTIVE' },
+  });
+  await service.update({
+    workspaceId: workspace.id,
+    proposalId: proposal.id,
+    revision: accepted.revision,
+    specification: {
+      ...accepted.specification,
+      slackReactionSettings: { version: 1, defaultReplyPolicy: 'READ_ONLY' },
+    },
+  });
+  expect(await new runtime.AgentManagementService().get({ projectId, agentId })).toMatchObject({
+    definitionRevision: 2,
+    managementRevision: 2,
+    specification: {
+      slackReactionSettings: { defaultReplyPolicy: 'READ_ONLY', notifyQuestion: false },
+    },
+    configuredTriggers: [{ activationState: 'PAUSED', isEnabled: false }],
+  });
+});

@@ -157,6 +157,7 @@ enum AgentConnectionProvider {
 enum AgentTriggerType {
   SCHEDULE
   SLACK_MESSAGE
+  SLACK_REACTION
   GITHUB_ISSUE
 }
 
@@ -705,6 +706,7 @@ model AgentDefinition {
   instructions       String
   isEnabled          Boolean           @default(false)
   executionConfig    Json              @default("{\"version\":1}") // agentExecutionConfigSchema
+  slackReactionSettings Json? // slackReactionSettingsSchema
   definitionRevision Int               @default(1)
   managementRevision Int               @default(1)
   validatedIntent    Json? // agentValidatedIntentSchema; activation/admission gate for definitionRevision
@@ -811,8 +813,10 @@ model AgentRun {
   expiresAt            DateTime?
   reasonCode           String?
   result               Json? // agentRunResultSchema; retained independently of the workspace/event
-  evaluations          AgentEvaluation[]
+  evaluations          AgentEvaluation[] @relation("EventEvaluationRun")
+  coalescedEvaluations AgentEvaluation[] @relation("CoalescedSlackEvaluationRun")
   initialDelivery      AgentInitialDelivery?
+  slackThreadBinding   AgentSlackThreadBinding?
   effectiveExecution   Json? // eventAgentExecutionSchema; immutable account and launch binding
   launchPreparation    Json? // eventLaunchPreparationSchema; safe boundary vs owned physical work
   contextExpiredAt     DateTime? // Opt-in terminal context expiry; null retains full frozen context
@@ -829,6 +833,7 @@ model AgentRun {
   @@unique([agentDefinitionId, idempotencyKey])
   @@unique([agentDefinitionId, eventId])
   @@unique([id, agentDefinitionId, eventId])
+  @@unique([id, agentDefinitionId])
   @@index([eventId])
   @@index([agentDefinitionId, createdAt])
   @@index([triggerId, agentDefinitionId])
@@ -837,6 +842,56 @@ model AgentRun {
   // Raw-SQL partial expression index "AgentRun_latest_terminal_idx" (migration
   // 20261103120000_navigation_summary_indexes) serves the navigation summary.
   // Prisma cannot express or see it; recreate it after any table redefinition.
+}
+
+/// Slack routing for a reaction run, retained after its event and prompt expire.
+model AgentSlackThreadBinding {
+  id            String @id @default(cuid())
+  runId         String @unique
+  run           AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  threadKey     String
+  attempt       Int
+  connectionId  String
+  workspaceId   String
+  appId         String
+  channelId     String
+  threadRootTs  String
+  messageTs     String
+  reactionTs    String
+  emoji         String
+  reactorId     String
+  canReply      Boolean
+  notifyOutcome Boolean
+  notifyQuestion Boolean
+  deliveries    AgentSlackDelivery[]
+
+  @@unique([threadKey, attempt])
+}
+
+model AgentSlackDelivery {
+  id                String @id @default(cuid())
+  bindingId         String
+  binding           AgentSlackThreadBinding @relation(fields: [bindingId], references: [id], onDelete: Cascade)
+  lane              String
+  deliveryKey       String
+  contentDigest     String?
+  kind              String
+  status            String
+  attemptGeneration Int @default(0)
+  deadlineAt        DateTime?
+  nextAttemptAt     DateTime?
+  slackChannelId    String?
+  slackMessageTs    String?
+  permalink         String?
+  reviewedAt        DateTime?
+  reasonCode        String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([bindingId, lane, deliveryKey])
+  @@index([status, nextAttemptAt, id])
+  @@index([status, deadlineAt, id])
+  @@index([lane, kind, status, createdAt, id])
 }
 
 model AgentSourceState {
@@ -981,7 +1036,9 @@ model AgentEvaluation {
   configurationSnapshot Json // agentEvaluationSnapshotSchema or agentEvaluationFailureSnapshotSchema
   classifier            Json? // agentClassifierIdentitySchema
   runId                 String?
-  run                   AgentRun?             @relation(fields: [runId, agentDefinitionId, eventId], references: [id, agentDefinitionId, eventId], onDelete: NoAction, onUpdate: NoAction)
+  run                   AgentRun?             @relation("EventEvaluationRun", fields: [runId, agentDefinitionId, eventId], references: [id, agentDefinitionId, eventId], onDelete: NoAction, onUpdate: NoAction)
+  coalescedRunId        String?
+  coalescedRun          AgentRun?             @relation("CoalescedSlackEvaluationRun", fields: [coalescedRunId, agentDefinitionId], references: [id, agentDefinitionId], onDelete: NoAction, onUpdate: NoAction)
   expiresAt             DateTime
   createdAt             DateTime              @default(now())
   updatedAt             DateTime              @updatedAt
@@ -991,6 +1048,7 @@ model AgentEvaluation {
   @@index([triggerId, agentDefinitionId])
   @@index([agentDefinitionId, createdAt])
   @@index([runId, agentDefinitionId, eventId])
+  @@index([coalescedRunId, agentDefinitionId])
   @@index([expiresAt])
 }
 

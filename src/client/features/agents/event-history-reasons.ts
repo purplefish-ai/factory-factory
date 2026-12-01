@@ -9,6 +9,7 @@ const REASON_PHRASES: Readonly<Record<string, string>> = {
   DETERMINISTIC_MATCH: 'The event matched this trigger.',
   LABEL_MISMATCH: "The event's label doesn't match this trigger.",
   ACTION_MISMATCH: "The event's action isn't one this trigger selects.",
+  ACTOR_MISMATCH: 'The person who reacted is outside the rule’s allowed Slack users.',
   TEXT_MISMATCH: "The message doesn't contain this trigger's text.",
   UNSUPPORTED_ACTION: "This kind of GitHub event can't start a run.",
   UNSUPPORTED_MESSAGE: 'Only ordinary messages from people can start a run.',
@@ -77,6 +78,7 @@ const REASON_PHRASES: Readonly<Record<string, string>> = {
   // Queueing and capacity.
   QUEUE_OVERFLOW: 'Too many runs were already waiting for this automation.',
   QUEUE_EXPIRED: 'It waited too long for a free run slot.',
+  REACTION_COALESCED: 'This thread is already handled by this rule.',
   CAPACITY: 'Waiting for a free run slot.',
   WAITING: 'Waiting for a free run slot.',
   // Workspace setup and the first message.

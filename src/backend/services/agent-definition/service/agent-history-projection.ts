@@ -6,7 +6,9 @@ import { agentRunResultSchema } from '@/shared/agent-runtime';
 import { initialDeliveryEvidenceSchema } from '@/shared/event-agent-delivery';
 import { eventAgentExecutionSchema } from '@/shared/event-agent-launch';
 import { eventLaunchPreparationSchema } from '@/shared/event-agent-preparation';
+import { slackDeliveryReceiptSchema } from '@/shared/slack-delivery';
 import { turnLimitMs } from '@/shared/turn-limit';
+import { slackMessagePermalink } from './slack/slack-event-message';
 
 export function publicReason(reason: string | null) {
   return reason === null
@@ -69,6 +71,17 @@ export function runHistoryProjection(
       : null,
     initialOutcome: outcome ? { result: outcome.result, stopReason: outcome.stopReason } : null,
     result: result.success ? result.data : null,
+    ...(row.slackThreadBinding && {
+      slackSourceUrl: slackMessagePermalink(
+        row.slackThreadBinding.channelId,
+        row.slackThreadBinding.messageTs,
+        row.slackThreadBinding.threadRootTs
+      ),
+      slackDeliveries: row.slackThreadBinding.deliveries.flatMap((receipt) => {
+        const parsed = slackDeliveryReceiptSchema.safeParse(receipt);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    }),
     reservedWorkspaceId: row.reservedWorkspaceId,
     reservedSessionId: row.reservedSessionId,
     workspaceId: row.workspaceId,

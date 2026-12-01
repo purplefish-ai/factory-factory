@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect, userEvent, within } from 'storybook/test';
 import { agentProposalSchema, type AgentProposal } from '@/shared/agent-proposal';
 import { AgentProposalEditor } from './agent-proposal-card';
 
@@ -81,6 +82,59 @@ export const PacketReview: Story = {
       },
     })
   ),
+};
+
+export const SlackEmojiRules: Story = {
+  args: proposalArgs(
+    agentProposalSchema.parse({
+      ...proposal,
+      specification: {
+        name: 'Feedback workspace triage',
+        slackReactionSettings: {
+          version: 1,
+          defaultReplyPolicy: 'THREAD',
+          notifyOutcome: true,
+          notifyQuestion: false,
+        },
+        triggers: [
+          {
+            type: 'SLACK_REACTION',
+            connectionId: 'slack-1',
+            description: 'Investigate a report',
+            config: {
+              version: 1,
+              channelIds: ['C-feedback'],
+              emoji: 'mag',
+              promptTemplate: 'Find the cause and post a short finding.',
+            },
+          },
+          {
+            type: 'SLACK_REACTION',
+            connectionId: 'slack-1',
+            description: 'Build a reproduction',
+            config: {
+              version: 1,
+              channelIds: ['C-feedback'],
+              emoji: 'test_tube',
+              promptTemplate: 'Write a minimal regression test.',
+              reactorIds: ['U123'],
+              replyPolicy: 'READ_ONLY',
+            },
+          },
+        ],
+      },
+    })
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('#customer-feedback')).toBeVisible();
+    await expect(canvas.getByLabelText('Prompt template 1')).toHaveValue(
+      'Find the cause and post a short finding.'
+    );
+    await expect(canvas.getByLabelText('Thread replies for rule 2')).toHaveValue('READ_ONLY');
+    await userEvent.click(canvas.getByRole('button', { name: 'Create automation' }));
+    await expect(await canvas.findByText('Automation created')).toBeVisible();
+  },
 };
 export const GitHub: Story = {
   args: proposalArgs(

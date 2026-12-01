@@ -76,6 +76,40 @@ channel shows Received at the next refresh, and the trigger reads Listening once
 every channel has it. If the ten minutes pass first, the trigger returns to
 Paused; select **Enable** again for a new message.
 
+### Start a workspace with an emoji
+
+Subscribe the bot to `reaction_added` and add the `reactions:read` bot scope.
+Keep the message subscriptions above for verification. Add `chat:write` if the
+automation can reply in a thread or DM the reactor. Reinstall the app after
+changing bot scopes.
+
+Ask from a workspace in the project where the investigations should run. For
+example, “Create a Slack reaction automation for #bugs. Use :mag: to investigate
+and :test_tube: to reproduce.” Review the proposal, select a channel, and edit
+each emoji rule and its prompt. Provider, model, reasoning, and shared
+instructions apply to all rules in that automation. Enter an emoji by its Slack
+name. A rule can limit who activates it using Slack user IDs.
+
+Create the automation, then select **Enable**. For each rule, post the displayed
+test message as a new channel message and add the rule's emoji to it within ten
+minutes. If the rule restricts reactors, have an allowed reactor add the emoji.
+The test reaction proves delivery and creates no workspace. Once the rule is
+listening, reacting to a report or to a reply starts the session. Further
+reactions to that thread reuse the run for that rule.
+
+Each session starts with the marked message and, by default, nearby context from
+its thread through the reaction. It can call **Read Slack thread** to catch up.
+The automation starts with read-only access. Select **Reply in thread** in the
+channel settings or rule to let the session send a reply there. Pausing the rule
+or moving it to another channel revokes that session's Slack access. Previously
+read-only sessions retain that limit.
+
+By default FF DMs the reactor when the run finishes or fails. You can also
+enable a DM when the agent posts a question. The DM has a workspace link when FF
+runs with a configured `ff tailscale` origin, or the run ID otherwise. The
+**Runs** tab shows delivery receipts. When a reply is marked uncertain, check
+the Slack thread and use **Mark reviewed** to let the agent send another reply.
+
 ## Current event automation limits
 
 - GitHub triggers run on `labeled` and `reopened` issue events, read by polling
@@ -89,12 +123,14 @@ Paused; select **Enable** again for a new message.
   title and body, or the Slack message), not thread or channel context.
 - Logical export and import restore automation bodies paused and Slack
   connections without tokens, but omit GitHub connections, event configuration,
-  activation and run and event history. The complete backup is the database file
-  together with the server's `encryption.key`, which saved tokens need.
+  activation, Slack reaction settings and delivery receipts, and run and event
+  history. The complete backup is the database file together with the server's
+  `encryption.key`, which saved tokens need.
 - Slack intake is off unless the server starts with
   `AGENT_SLACK_INTAKE_ENABLED=true`, and stays off by default until a live check
   against a dedicated Slack app passes.
-- Runs never reply on the source issue or Slack thread.
+- Slack reaction rules can allow replies in their linked thread. GitHub runs and
+  Slack message rules do not post back to the source.
 
 ## Appearance
 

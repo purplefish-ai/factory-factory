@@ -207,6 +207,7 @@ export type AgentConnectionProvider = (typeof AgentConnectionProvider)[keyof typ
 export const AgentTriggerType = {
   SCHEDULE: 'SCHEDULE',
   SLACK_MESSAGE: 'SLACK_MESSAGE',
+  SLACK_REACTION: 'SLACK_REACTION',
   GITHUB_ISSUE: 'GITHUB_ISSUE'
 } as const
 

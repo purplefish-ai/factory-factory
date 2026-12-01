@@ -24,6 +24,10 @@ import { AcpRuntimeSupervisor } from './acp-runtime-supervisor';
 import { AcpSteeringNotSentError, AcpSteeringTimeoutError, steerAcpPrompt } from './acp-steering';
 import { AcpSubagentBrowser } from './acp-subagent-browser';
 import { stopAcpTarget } from './acp-targeted-stop';
+import {
+  createClientWithWorkspaceMcpGrant,
+  type PrepareWorkspaceMcpGrant,
+} from './acp-workspace-mcp-grant';
 import type { AcpClientOptions } from './types';
 
 export type { AcpRuntimeCreatedCallback } from './acp-runtime-contracts';
@@ -62,6 +66,7 @@ export class AcpRuntimeManager {
   private readonly configController = new AcpRuntimeConfigController();
   private readonly subagentBrowser = new AcpSubagentBrowser();
   private readonly supervisor: AcpRuntimeSupervisor;
+  private prepareWorkspaceMcpGrant?: PrepareWorkspaceMcpGrant;
   private admission: AcpWorkAdmission = {
     run: (operation) => operation(),
     assertOpen: () => undefined,
@@ -82,7 +87,12 @@ export class AcpRuntimeManager {
       stopClient: (sessionId) => supervisor.stopClient(sessionId),
     });
     supervisor = new AcpRuntimeSupervisor({
-      clientFactory: this.clientFactory,
+      clientFactory: {
+        createClient: (params) =>
+          createClientWithWorkspaceMcpGrant(params, (input) =>
+            this.clientFactory.createClient(input)
+          ),
+      },
       cancelPrompt: (sessionId, handle) => this.promptController.cancelPrompt(sessionId, handle),
     });
     this.supervisor = supervisor;
@@ -102,6 +112,10 @@ export class AcpRuntimeManager {
 
   configureEnvironment(options: { childProcessEnvProvider: () => NodeJS.ProcessEnv }): void {
     this.clientFactory.configureEnvironment(options);
+  }
+
+  configureWorkspaceMcpGrant(prepare: PrepareWorkspaceMcpGrant): void {
+    this.prepareWorkspaceMcpGrant = prepare;
   }
 
   setOnClientCreated(callback: AcpRuntimeCreatedCallback): void {
@@ -213,8 +227,29 @@ export class AcpRuntimeManager {
     handlers: AcpRuntimeEventHandlers,
     context: AcpRuntimeContext
   ): Promise<AcpProcessHandle> {
+    const prepare = this.prepareWorkspaceMcpGrant;
+    const clientOptions = prepare
+      ? {
+          ...options,
+          prepareWorkspaceMcpGrant: (incarnationId: string) =>
+            prepare({
+              sessionId,
+              workspaceId: context.workspaceId,
+              incarnationId,
+              isActive: () => {
+                const handle = this.supervisor.getClient(sessionId);
+                return Boolean(
+                  handle &&
+                  !this.supervisor.isStopInProgress(sessionId) &&
+                  !handle.configurationReady &&
+                  this.supervisor.getRuntimeIncarnation(sessionId, handle) === incarnationId
+                );
+              },
+            }),
+        }
+      : options;
     return this.admission.run(() =>
-      this.supervisor.getOrCreateClient(sessionId, options, handlers, context)
+      this.supervisor.getOrCreateClient(sessionId, clientOptions, handlers, context)
     );
   }
 

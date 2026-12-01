@@ -26,6 +26,7 @@ let queryClient: QueryClient;
 let requests: z.infer<typeof historyInput>[];
 let pages: Record<string, { items: EventRun[]; nextCursor: string | null }>;
 let failure: string | null;
+let reviewDelivery: ReturnType<typeof vi.fn<(input: unknown) => unknown>>;
 
 function render(renderRunActions?: (run: EventRun) => React.ReactNode) {
   const client = createStoryTrpcClient({
@@ -38,6 +39,7 @@ function render(renderRunActions?: (run: EventRun) => React.ReactNode) {
         }
         return pages[parsed.cursor ?? 'first'];
       },
+      'automation.reviewSlackDelivery': (input) => reviewDelivery(input),
     },
   });
   act(() =>
@@ -84,6 +86,7 @@ beforeEach(() => {
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   requests = [];
   failure = null;
+  reviewDelivery = vi.fn();
   pages = { first: { items: eventRunPageFixture(), nextCursor: null } };
 });
 
@@ -95,6 +98,75 @@ afterEach(() => {
 });
 
 describe('EventRunHistory', () => {
+  it('shows Slack receipts and lets the owning project review an uncertain thread reply', async () => {
+    const run = eventRunFixture({
+      slackSourceUrl: 'https://slack.com/archives/C1/p0',
+      slackDeliveries: [
+        {
+          id: 'sent',
+          lane: 'THREAD',
+          kind: 'FINDING',
+          status: 'SENT',
+          permalink: 'https://slack.com/archives/C1/p1',
+          reasonCode: null,
+        },
+        {
+          id: 'uncertain',
+          lane: 'THREAD',
+          kind: 'FINAL',
+          status: 'UNCERTAIN',
+          permalink: null,
+          reasonCode: null,
+        },
+        {
+          id: 'failed',
+          lane: 'OUTCOME_DM',
+          kind: 'OUTCOME',
+          status: 'FAILED',
+          permalink: null,
+          reasonCode: 'SLACK_POST_MISSING_SCOPE',
+        },
+      ],
+    });
+    pages.first = { items: [run], nextCursor: null };
+    reviewDelivery.mockImplementation(() => {
+      pages.first = {
+        items: [
+          {
+            ...run,
+            slackDeliveries: run.slackDeliveries?.map((receipt) =>
+              receipt.id === 'uncertain' ? { ...receipt, status: 'REVIEWED' } : receipt
+            ),
+          },
+        ],
+        nextCursor: null,
+      };
+      return undefined;
+    });
+    render();
+
+    await waitForCheck(() =>
+      expect(runArticle(run.id).textContent).toContain('Unable to confirm delivery')
+    );
+    const article = runArticle(run.id);
+    expect(
+      article.querySelector('a[href="https://slack.com/archives/C1/p0"]')?.textContent
+    ).toContain('View Slack message');
+    expect(
+      article.querySelector('a[href="https://slack.com/archives/C1/p1"]')?.textContent
+    ).toContain('View Slack reply');
+    expect(article.textContent).toContain('Outcome DM');
+    expect(article.textContent).toContain('Delivery failed');
+    expect(article.textContent).toContain('Add the chat:write scope');
+    await act(() => button('Mark reviewed').click());
+    expect(reviewDelivery).toHaveBeenCalledWith({
+      projectId: 'owner',
+      agentId: 'event-agent',
+      runId: run.id,
+      deliveryId: 'uncertain',
+    });
+    await waitForCheck(() => expect(article.textContent).toContain('Reviewed'));
+  });
   it('labels an archived workspace while keeping its run outcome and pull request', async () => {
     pages.first = {
       items: [eventRunFixture({ workspaceStatus: 'ARCHIVED' })],

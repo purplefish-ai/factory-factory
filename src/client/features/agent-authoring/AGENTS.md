@@ -22,7 +22,8 @@ revisions. It does not own:
 ## Public surface
 
 `index.ts` exports `AgentProposalCard`, `extractAgentProposal` and
-`AgentTriggerEditor`.
+`AgentTriggerEditor`, plus the Slack reaction fields and draft helpers shared
+with the saved event editor.
 
 ## Invariants
 
@@ -41,6 +42,8 @@ revisions. It does not own:
 - `agent-proposal-result.ts`: finding a proposal reference in a tool result.
 - `agent-proposal-card.tsx`, `agent-trigger-editor.tsx`: the card and its event
   editor; `agent-proposal-draft.ts`: drafts and reconciliation.
+- `slack-reaction-fields.tsx`, `slack-reaction-draft.ts`: editing the shared
+  Slack channel and per-emoji rules in both proposal and saved forms.
 - `src/backend/services/session/service/acp/agent-authoring.manual.integration.test.ts`
   evaluates the server authoring flow against live Codex and runs only with
   `RUN_AGENT_AUTHORING_EVAL=1`.

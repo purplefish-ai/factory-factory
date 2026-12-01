@@ -108,6 +108,18 @@ function evaluator() {
       contextReads.push(event.id);
       return Promise.resolve({ status: 'RESOLVED', context: [] });
     },
+    resolveSlackReactionContext: (event) => {
+      contextReads.push(event.id);
+      return Promise.resolve({
+        status: 'RESOLVED',
+        sourceUrl: event.payload.sourceUrl,
+        context: [{ id: event.id, text: 'Reacted-to Slack message' }],
+        slackReaction: {
+          threadRootTs: `${second - 60}.000100`,
+          lastContextTs: event.payload.messageTs,
+        },
+      });
+    },
     now: () => clock,
   });
 }
@@ -232,7 +244,7 @@ it('stores a ten-minute code before listening and shows the exact message for ea
   });
   // The listener now targets this trigger's channels.
   expect(await listSlackTargets(connectionId)).toEqual([
-    { connectionId, channelIds: ['C1', 'C2'] },
+    { connectionId, messageChannelIds: new Set(['C1', 'C2']), reactionChannelIds: new Set() },
   ]);
 });
 
@@ -639,4 +651,322 @@ it('starts no Slack trigger while intake is off or without the expected app', as
     (await db.prisma.agentDefinition.findUniqueOrThrow({ where: { id: definitionId } }))
       .validatedIntent
   ).toBeNull();
+});
+
+async function startReactionRule() {
+  await db.prisma.agentDefinition.update({
+    where: { id: definitionId },
+    data: {
+      slackReactionSettings: {
+        version: 1,
+        defaultReplyPolicy: 'THREAD',
+        notifyOutcome: true,
+        notifyQuestion: false,
+      },
+    },
+  });
+  await db.prisma.agentTrigger.update({
+    where: { id: triggerId },
+    data: {
+      type: 'SLACK_REACTION',
+      description: 'Investigate this thread',
+      config: {
+        version: 1,
+        channelIds: ['C1'],
+        emoji: 'mag',
+        promptTemplate: 'Explain the cause',
+        reactorIds: ['U-human'],
+        replyPolicy: 'INHERIT',
+      },
+    },
+  });
+  clock = new Date(Math.floor(clock.getTime() / 1000) * 1000);
+  second = clock.getTime() / 1000;
+  await begin();
+}
+
+function advance(seconds: number) {
+  clock = new Date((second + seconds) * 1000 + 500);
+}
+
+function react(
+  offset: number,
+  messageTs: string,
+  payload: Record<string, unknown> = {},
+  providerEventId = `Ev-react-${crypto.randomUUID()}`
+) {
+  return runtime.ingestEvent({
+    connectionId,
+    providerEventId,
+    payload: {
+      version: 1,
+      provider: 'SLACK',
+      workspaceId: 'T1',
+      appId: 'A1',
+      channelId: 'C1',
+      action: 'reaction_added',
+      actorId: 'U-human',
+      emoji: 'mag',
+      reactionTs: `${second + offset}.000200`,
+      messageTs,
+      occurredAt: new Date((second + offset) * 1000).toISOString(),
+      observedAt: clock.toISOString(),
+      sourceUrl: `https://slack.com/archives/C1/p${messageTs.replace('.', '')}`,
+      ...payload,
+    },
+  });
+}
+
+it.each([true, false])(
+  'uses reaction and challenge evidence in either delivery order (reaction first: %s)',
+  async (reactionFirst) => {
+    await startReactionRule();
+    expect((await projected()).pendingVerification?.reactionEmoji).toBe('mag');
+    const challenge = await message();
+    advance(2);
+    const target = `${second + 1}.000100`;
+    if (reactionFirst) {
+      await react(2, target);
+    } else {
+      await post('C1', 1, challenge);
+    }
+    await complete();
+    expect((await trigger()).activationState).toBe('STARTING');
+    if (reactionFirst) {
+      await post('C1', 1, challenge);
+    } else {
+      await react(2, target);
+    }
+    await complete();
+    expect(await trigger()).toMatchObject({
+      activationState: 'ACTIVE',
+      activationBoundary: { channels: [{ channelId: 'C1', eventTs: `${second + 2}.000200` }] },
+    });
+    await evaluate();
+    expect(contextReads).toEqual([]);
+    expect(await db.prisma.agentRun.count()).toBe(0);
+  }
+);
+
+it('rejects an incorrect emoji, reactor, channel and provider time for activation', async () => {
+  await startReactionRule();
+  const challenge = await message();
+  advance(3);
+  const target = `${second + 1}.000100`;
+  await post('C1', 1, challenge);
+  await react(2, target, { emoji: 'bug' });
+  await react(2, target, { actorId: 'U-other' });
+  await react(2, target, { channelId: 'C2' });
+  await react(0, target);
+  await react(2, `${second}.000100`);
+  await complete();
+  expect((await trigger()).activationState).toBe('STARTING');
+  await react(2, target);
+  await complete();
+  expect((await trigger()).activationState).toBe('ACTIVE');
+});
+
+it('reserves one run per thread and rule and retains its original reactor and permission ceiling', async () => {
+  await startReactionRule();
+  advance(2);
+  const challengeTarget = `${second + 1}.000100`;
+  await post('C1', 1, await message());
+  await react(2, challengeTarget);
+  await complete();
+  await db.prisma.agentTrigger.update({
+    where: { id: triggerId },
+    data: {
+      config: {
+        version: 1,
+        channelIds: ['C1'],
+        emoji: 'mag',
+        promptTemplate: 'Explain the cause',
+        replyPolicy: 'INHERIT',
+      },
+    },
+  });
+
+  advance(6);
+  const first = await react(3, `${second - 50}.000100`, {}, 'Ev-first');
+  expect((await react(3, `${second - 50}.000100`, {}, 'Ev-first')).duplicate).toBe(true);
+  await evaluate();
+  const secondEvent = await react(4, `${second - 40}.000100`, { actorId: 'U-second' });
+  const verification = await react(5, challengeTarget);
+  await evaluate();
+
+  const run = await db.prisma.agentRun.findFirstOrThrow({ include: { slackThreadBinding: true } });
+  expect(await db.prisma.agentRun.count()).toBe(1);
+  expect(run).toMatchObject({
+    status: 'QUEUED',
+    eventId: first.eventId,
+    triggerSnapshot: { config: { promptTemplate: 'Explain the cause' } },
+    slackThreadBinding: {
+      reactorId: 'U-human',
+      channelId: 'C1',
+      canReply: true,
+      notifyOutcome: true,
+      notifyQuestion: false,
+    },
+  });
+  expect(await evaluations(secondEvent.eventId)).toMatchObject([
+    {
+      status: 'SKIPPED',
+      reasonCode: 'REACTION_COALESCED',
+      runId: null,
+      coalescedRunId: run.id,
+    },
+  ]);
+  expect(await evaluations(verification.eventId)).toMatchObject([
+    { reasonCode: 'VERIFICATION_MESSAGE' },
+  ]);
+  expect(contextReads).toEqual([first.eventId, secondEvent.eventId]);
+
+  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(run.id)).toMatchObject({
+    canReply: true,
+    ffWorkspaceId: null,
+  });
+  await db.prisma.agentDefinition.update({
+    where: { id: definitionId },
+    data: { slackReactionSettings: { version: 1, defaultReplyPolicy: 'READ_ONLY' } },
+  });
+  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(run.id)).toMatchObject({
+    canReply: false,
+  });
+});
+
+it('permits a fresh reaction after a never-claimed cancellation and retains original delivery identity', async () => {
+  await startReactionRule();
+  advance(2);
+  await post('C1', 1, await message());
+  await react(2, `${second + 1}.000100`);
+  await complete();
+
+  advance(4);
+  const originalTarget = `${second - 50}.000100`;
+  const first = await react(3, originalTarget, {}, 'Ev-first-attempt');
+  await evaluate();
+  const original = await db.prisma.agentRun.findFirstOrThrow();
+
+  const definition = await db.prisma.agentDefinition.findUniqueOrThrow({
+    where: { id: definitionId },
+  });
+  await activation().pause({
+    projectId,
+    agentId: definitionId,
+    expectedManagementRevision: definition.managementRevision,
+  });
+  await begin();
+  advance(6);
+  await post('C1', 5, await message());
+  await react(6, `${second + 5}.000100`);
+  await complete();
+
+  advance(9);
+  const duplicate = await react(3, originalTarget, {}, 'Ev-first-attempt');
+  const other = await react(8, originalTarget);
+  await evaluate();
+  expect(duplicate).toEqual({ eventId: first.eventId, duplicate: true });
+  expect(await db.prisma.agentRun.findUniqueOrThrow({ where: { id: original.id } })).toMatchObject({
+    status: 'CANCELLED',
+    reasonCode: 'STALE_REVISION',
+    workerGeneration: 0,
+  });
+  expect(
+    await db.prisma.agentRun.findMany({
+      where: { eventId: other.eventId },
+      include: { slackThreadBinding: true },
+    })
+  ).toMatchObject([{ status: 'QUEUED', slackThreadBinding: { attempt: 2 } }]);
+});
+
+it('treats distinct emoji and independently enabled definitions as independent rules', async () => {
+  await startReactionRule();
+  advance(2);
+  await post('C1', 1, await message());
+  await react(2, `${second + 1}.000100`);
+  await complete();
+  const active = await trigger();
+  const boundary = runtime.agentActivationBoundarySchema.parse(active.activationBoundary);
+  const otherDefinition = await db.prisma.agentDefinition.create({
+    data: {
+      projectId,
+      name: 'Other automation',
+      instructions: 'Report separately',
+      isEnabled: true,
+      validatedIntent: validatedIntent(),
+    },
+  });
+  const [directRule, readOnlyRule] = await Promise.all([
+    db.prisma.agentTrigger.create({
+      data: {
+        agentDefinitionId: otherDefinition.id,
+        connectionId,
+        type: 'SLACK_REACTION',
+        description: 'Also investigate',
+        config: {
+          version: 1,
+          channelIds: ['C1'],
+          emoji: 'mag',
+          promptTemplate: 'Investigate separately',
+        },
+        activationBoundary: boundary,
+        activationGeneration: 1,
+        activationState: 'ACTIVE',
+        isEnabled: true,
+        isConfigured: true,
+      },
+    }),
+    db.prisma.agentTrigger.create({
+      data: {
+        agentDefinitionId: definitionId,
+        connectionId,
+        type: 'SLACK_REACTION',
+        description: 'Summarize',
+        config: {
+          version: 1,
+          channelIds: ['C1'],
+          emoji: 'memo',
+          promptTemplate: 'Summarize',
+          replyPolicy: 'READ_ONLY',
+        },
+        activationBoundary: boundary,
+        activationGeneration: 1,
+        activationState: 'ACTIVE',
+        isEnabled: true,
+        isConfigured: true,
+      },
+    }),
+  ]);
+
+  advance(5);
+  const target = `${second - 50}.000100`;
+  const initial = await react(3, target);
+  const separate = await react(4, target, { emoji: 'memo' });
+  await evaluate();
+
+  expect(
+    await db.prisma.agentRun.findMany({
+      where: { eventId: initial.eventId },
+      select: { triggerId: true },
+    })
+  ).toEqual(expect.arrayContaining([{ triggerId }, { triggerId: directRule.id }]));
+  const readOnly = await db.prisma.agentRun.findFirstOrThrow({
+    where: { eventId: separate.eventId, triggerId: readOnlyRule.id },
+  });
+  await db.prisma.agentTrigger.update({
+    where: { id: readOnlyRule.id },
+    data: {
+      config: {
+        version: 1,
+        channelIds: ['C1'],
+        emoji: 'memo',
+        promptTemplate: 'Summarize',
+        replyPolicy: 'THREAD',
+      },
+    },
+  });
+  expect(await runtime.agentSlackThreadBinding.readCurrentForRun(readOnly.id)).toMatchObject({
+    canReply: false,
+  });
+  expect(await db.prisma.agentRun.count()).toBe(3);
 });

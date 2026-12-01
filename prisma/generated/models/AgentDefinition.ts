@@ -67,6 +67,7 @@ export type AgentDefinitionCountAggregateOutputType = {
   instructions: number
   isEnabled: number
   executionConfig: number
+  slackReactionSettings: number
   definitionRevision: number
   managementRevision: number
   validatedIntent: number
@@ -117,6 +118,7 @@ export type AgentDefinitionCountAggregateInputType = {
   instructions?: true
   isEnabled?: true
   executionConfig?: true
+  slackReactionSettings?: true
   definitionRevision?: true
   managementRevision?: true
   validatedIntent?: true
@@ -218,6 +220,7 @@ export type AgentDefinitionGroupByOutputType = {
   instructions: string
   isEnabled: boolean
   executionConfig: runtime.JsonValue
+  slackReactionSettings: runtime.JsonValue | null
   definitionRevision: number
   managementRevision: number
   validatedIntent: runtime.JsonValue | null
@@ -255,6 +258,7 @@ export type AgentDefinitionWhereInput = {
   instructions?: Prisma.StringFilter<"AgentDefinition"> | string
   isEnabled?: Prisma.BoolFilter<"AgentDefinition"> | boolean
   executionConfig?: Prisma.JsonFilter<"AgentDefinition">
+  slackReactionSettings?: Prisma.JsonNullableFilter<"AgentDefinition">
   definitionRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   managementRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   validatedIntent?: Prisma.JsonNullableFilter<"AgentDefinition">
@@ -274,6 +278,7 @@ export type AgentDefinitionOrderByWithRelationInput = {
   instructions?: Prisma.SortOrder
   isEnabled?: Prisma.SortOrder
   executionConfig?: Prisma.SortOrder
+  slackReactionSettings?: Prisma.SortOrderInput | Prisma.SortOrder
   definitionRevision?: Prisma.SortOrder
   managementRevision?: Prisma.SortOrder
   validatedIntent?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -296,6 +301,7 @@ export type AgentDefinitionWhereUniqueInput = Prisma.AtLeast<{
   instructions?: Prisma.StringFilter<"AgentDefinition"> | string
   isEnabled?: Prisma.BoolFilter<"AgentDefinition"> | boolean
   executionConfig?: Prisma.JsonFilter<"AgentDefinition">
+  slackReactionSettings?: Prisma.JsonNullableFilter<"AgentDefinition">
   definitionRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   managementRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   validatedIntent?: Prisma.JsonNullableFilter<"AgentDefinition">
@@ -315,6 +321,7 @@ export type AgentDefinitionOrderByWithAggregationInput = {
   instructions?: Prisma.SortOrder
   isEnabled?: Prisma.SortOrder
   executionConfig?: Prisma.SortOrder
+  slackReactionSettings?: Prisma.SortOrderInput | Prisma.SortOrder
   definitionRevision?: Prisma.SortOrder
   managementRevision?: Prisma.SortOrder
   validatedIntent?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -337,6 +344,7 @@ export type AgentDefinitionScalarWhereWithAggregatesInput = {
   instructions?: Prisma.StringWithAggregatesFilter<"AgentDefinition"> | string
   isEnabled?: Prisma.BoolWithAggregatesFilter<"AgentDefinition"> | boolean
   executionConfig?: Prisma.JsonWithAggregatesFilter<"AgentDefinition">
+  slackReactionSettings?: Prisma.JsonNullableWithAggregatesFilter<"AgentDefinition">
   definitionRevision?: Prisma.IntWithAggregatesFilter<"AgentDefinition"> | number
   managementRevision?: Prisma.IntWithAggregatesFilter<"AgentDefinition"> | number
   validatedIntent?: Prisma.JsonNullableWithAggregatesFilter<"AgentDefinition">
@@ -350,6 +358,7 @@ export type AgentDefinitionCreateInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -369,6 +378,7 @@ export type AgentDefinitionUncheckedCreateInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -386,6 +396,7 @@ export type AgentDefinitionUpdateInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -405,6 +416,7 @@ export type AgentDefinitionUncheckedUpdateInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -423,6 +435,7 @@ export type AgentDefinitionCreateManyInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -436,6 +449,7 @@ export type AgentDefinitionUpdateManyMutationInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -450,6 +464,7 @@ export type AgentDefinitionUncheckedUpdateManyInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -474,6 +489,7 @@ export type AgentDefinitionCountOrderByAggregateInput = {
   instructions?: Prisma.SortOrder
   isEnabled?: Prisma.SortOrder
   executionConfig?: Prisma.SortOrder
+  slackReactionSettings?: Prisma.SortOrder
   definitionRevision?: Prisma.SortOrder
   managementRevision?: Prisma.SortOrder
   validatedIntent?: Prisma.SortOrder
@@ -631,6 +647,7 @@ export type AgentDefinitionCreateWithoutProjectInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -648,6 +665,7 @@ export type AgentDefinitionUncheckedCreateWithoutProjectInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -694,6 +712,7 @@ export type AgentDefinitionScalarWhereInput = {
   instructions?: Prisma.StringFilter<"AgentDefinition"> | string
   isEnabled?: Prisma.BoolFilter<"AgentDefinition"> | boolean
   executionConfig?: Prisma.JsonFilter<"AgentDefinition">
+  slackReactionSettings?: Prisma.JsonNullableFilter<"AgentDefinition">
   definitionRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   managementRevision?: Prisma.IntFilter<"AgentDefinition"> | number
   validatedIntent?: Prisma.JsonNullableFilter<"AgentDefinition">
@@ -707,6 +726,7 @@ export type AgentDefinitionCreateWithoutProposalInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -725,6 +745,7 @@ export type AgentDefinitionUncheckedCreateWithoutProposalInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -757,6 +778,7 @@ export type AgentDefinitionUpdateWithoutProposalInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -775,6 +797,7 @@ export type AgentDefinitionUncheckedUpdateWithoutProposalInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -791,6 +814,7 @@ export type AgentDefinitionCreateWithoutTriggersInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -809,6 +833,7 @@ export type AgentDefinitionUncheckedCreateWithoutTriggersInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -841,6 +866,7 @@ export type AgentDefinitionUpdateWithoutTriggersInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -859,6 +885,7 @@ export type AgentDefinitionUncheckedUpdateWithoutTriggersInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -875,6 +902,7 @@ export type AgentDefinitionCreateWithoutRunsInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -893,6 +921,7 @@ export type AgentDefinitionUncheckedCreateWithoutRunsInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -925,6 +954,7 @@ export type AgentDefinitionUpdateWithoutRunsInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -943,6 +973,7 @@ export type AgentDefinitionUncheckedUpdateWithoutRunsInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -959,6 +990,7 @@ export type AgentDefinitionCreateWithoutEvaluationsInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -977,6 +1009,7 @@ export type AgentDefinitionUncheckedCreateWithoutEvaluationsInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1009,6 +1042,7 @@ export type AgentDefinitionUpdateWithoutEvaluationsInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1027,6 +1061,7 @@ export type AgentDefinitionUncheckedUpdateWithoutEvaluationsInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1043,6 +1078,7 @@ export type AgentDefinitionCreateManyProjectInput = {
   instructions: string
   isEnabled?: boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: number
   managementRevision?: number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1056,6 +1092,7 @@ export type AgentDefinitionUpdateWithoutProjectInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1073,6 +1110,7 @@ export type AgentDefinitionUncheckedUpdateWithoutProjectInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1090,6 +1128,7 @@ export type AgentDefinitionUncheckedUpdateManyWithoutProjectInput = {
   instructions?: Prisma.StringFieldUpdateOperationsInput | string
   isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
   executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
   managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
   validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
@@ -1153,6 +1192,7 @@ export type AgentDefinitionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   instructions?: boolean
   isEnabled?: boolean
   executionConfig?: boolean
+  slackReactionSettings?: boolean
   definitionRevision?: boolean
   managementRevision?: boolean
   validatedIntent?: boolean
@@ -1173,6 +1213,7 @@ export type AgentDefinitionSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   instructions?: boolean
   isEnabled?: boolean
   executionConfig?: boolean
+  slackReactionSettings?: boolean
   definitionRevision?: boolean
   managementRevision?: boolean
   validatedIntent?: boolean
@@ -1188,6 +1229,7 @@ export type AgentDefinitionSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   instructions?: boolean
   isEnabled?: boolean
   executionConfig?: boolean
+  slackReactionSettings?: boolean
   definitionRevision?: boolean
   managementRevision?: boolean
   validatedIntent?: boolean
@@ -1203,6 +1245,7 @@ export type AgentDefinitionSelectScalar = {
   instructions?: boolean
   isEnabled?: boolean
   executionConfig?: boolean
+  slackReactionSettings?: boolean
   definitionRevision?: boolean
   managementRevision?: boolean
   validatedIntent?: boolean
@@ -1210,7 +1253,7 @@ export type AgentDefinitionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AgentDefinitionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "instructions" | "isEnabled" | "executionConfig" | "definitionRevision" | "managementRevision" | "validatedIntent" | "createdAt" | "updatedAt", ExtArgs["result"]["agentDefinition"]>
+export type AgentDefinitionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "instructions" | "isEnabled" | "executionConfig" | "slackReactionSettings" | "definitionRevision" | "managementRevision" | "validatedIntent" | "createdAt" | "updatedAt", ExtArgs["result"]["agentDefinition"]>
 export type AgentDefinitionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
   triggers?: boolean | Prisma.AgentDefinition$triggersArgs<ExtArgs>
@@ -1242,6 +1285,7 @@ export type $AgentDefinitionPayload<ExtArgs extends runtime.Types.Extensions.Int
     instructions: string
     isEnabled: boolean
     executionConfig: runtime.JsonValue
+    slackReactionSettings: runtime.JsonValue | null
     definitionRevision: number
     managementRevision: number
     validatedIntent: runtime.JsonValue | null
@@ -1681,6 +1725,7 @@ export interface AgentDefinitionFieldRefs {
   readonly instructions: Prisma.FieldRef<"AgentDefinition", 'String'>
   readonly isEnabled: Prisma.FieldRef<"AgentDefinition", 'Boolean'>
   readonly executionConfig: Prisma.FieldRef<"AgentDefinition", 'Json'>
+  readonly slackReactionSettings: Prisma.FieldRef<"AgentDefinition", 'Json'>
   readonly definitionRevision: Prisma.FieldRef<"AgentDefinition", 'Int'>
   readonly managementRevision: Prisma.FieldRef<"AgentDefinition", 'Int'>
   readonly validatedIntent: Prisma.FieldRef<"AgentDefinition", 'Json'>

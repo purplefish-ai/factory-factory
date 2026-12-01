@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
+import { createSlackThreadActions } from '@/backend/orchestration/agents/slack-thread.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
@@ -65,7 +66,13 @@ import { getWorkspaceLinearContext } from './orchestration/linear-config.helper'
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
-import { agentProposalService, slackConnectionService } from './services/agent-definition';
+import {
+  agentProposalService,
+  agentSlackThreadBinding,
+  readSlackThread,
+  slackConnectionService,
+  slackDeliveryService,
+} from './services/agent-definition';
 import { applicationReleaseService } from './services/application-update';
 import { applicationUpdateAdmission } from './services/application-update-admission.service';
 import { codexAccountService } from './services/codex-accounts';
@@ -202,6 +209,8 @@ export type ApplicationServices = BridgeServices & {
   codexAccountService: typeof codexAccountService;
   cryptoService: typeof cryptoService;
   slackConnectionService: typeof slackConnectionService;
+  slackDeliveryService: typeof slackDeliveryService;
+  slackThread: ReturnType<typeof createSlackThreadActions>;
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
   dataBackupService: typeof dataBackupService;
@@ -413,6 +422,15 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     triggerAdversarialReview,
     cryptoService,
     slackConnectionService,
+    slackDeliveryService,
+    slackThread: createSlackThreadActions({
+      readBinding: (sessionId) =>
+        services.configService.getAgentRuntimeLimits().slackIntakeEnabled
+          ? agentSlackThreadBinding.readCurrent(sessionId)
+          : Promise.resolve(null),
+      readThread: readSlackThread,
+      reply: (input) => services.slackDeliveryService.replyToThread(input),
+    }),
     agentProposalService,
     agentAuthoring: createAgentAuthoring(() => services),
     agentManagementService,
@@ -673,6 +691,9 @@ export function createApplication(
     services.configService.getAcpSessionCreationTimeoutMs()
   );
   services.acpRuntimeManager.configureAdmission?.(services.applicationUpdateAdmission);
+  if (services.slackThread) {
+    services.acpRuntimeManager.configureWorkspaceMcpGrant?.(services.slackThread.prepareMcpGrant);
+  }
   services.acpRuntimeManager.configureEnvironment?.({
     childProcessEnvProvider: () => services.configService.getChildProcessEnv(),
   });
