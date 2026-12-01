@@ -1,10 +1,18 @@
 import { z } from 'zod';
-import { WidgetPublicationSchema } from '@/shared/acp-protocol/protocol/widget-surface';
+import {
+  A2UI_TEST_RUN_CATALOG_ID,
+  WidgetPublicationSchema,
+} from '@/shared/acp-protocol/protocol/widget-surface';
 
 const tool = {
   name: 'publish_widget',
   description:
-    'Publish a compact read-only inline card for this Factory Factory chat. Send an A2UI v1.0 createSurface using Text, Column, Row and Card from the Basic catalog, and a plain-text fallback. Reuse the publicationId only when retrying the same card.',
+    'Publish a compact inline card for this Factory Factory chat. Send an A2UI v1.0 createSurface and a plain-text fallback. ' +
+    'Use Text, Column, Row and Card from the Basic catalog for read-only cards. ' +
+    `Use ${A2UI_TEST_RUN_CATALOG_ID} for test results with one TestRunReview root component. ` +
+    'Supply a title, the displayed test command, durationMs, and suites with distinct IDs, names, passed and failed counts, durationMs, and optional failure details. ' +
+    'Factory Factory provides filtering, selection, and follow-up drafts that the user can review before sending. ' +
+    'Reuse the publicationId only when retrying the same card.',
   inputSchema: z.toJSONSchema(WidgetPublicationSchema, { io: 'input' }),
 };
 

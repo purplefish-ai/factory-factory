@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { useChatWebSocket } from '@/client/features/chat';
 import {
   AgentErrorStrip,
@@ -18,6 +18,7 @@ import {
   useSubagentTimelineMessages,
 } from '@/client/features/subagents';
 import { VoiceModeToggle } from '@/client/features/voice';
+import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
 import type { CommandInfo, TokenStats } from '@/lib/chat-protocol';
 import type { PendingRequestType } from '@/shared/pending-request-types';
@@ -231,6 +232,38 @@ export const ChatContent = memo(function ChatContent(props: ChatContentProps) {
   const displayStartingState = shouldShowStartingState(props.sessionStatus.phase, autoStartPending);
   const loadingSession = props.sessionStatus.phase === 'loading';
   const inputDisabled = !props.connected || loadingSession;
+  const draftSessionId =
+    !inputDisabled &&
+    props.controlsHydrated === true &&
+    props.transcriptScroll.active &&
+    props.transcriptScroll.ready
+      ? props.sessionId
+      : null;
+  // A widget action is valid only for the visit that rendered it.
+  const draftTarget = useMemo(() => (draftSessionId ? { draftSessionId } : null), [draftSessionId]);
+  const currentDraftTarget = useRef(draftTarget);
+  const inputDraftRef = useLatestRef(props.inputDraft);
+  const { setInputDraft } = props;
+  useLayoutEffect(() => {
+    currentDraftTarget.current = draftTarget;
+    return () => {
+      currentDraftTarget.current = null;
+    };
+  }, [draftTarget]);
+  const onDraftFollowup = useCallback(
+    (text: string) => {
+      if (!draftTarget || currentDraftTarget.current !== draftTarget) {
+        return;
+      }
+      const current = inputDraftRef.current;
+      const separator =
+        !current || current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n';
+      const next = `${current}${separator}${text}`;
+      inputDraftRef.current = next;
+      setInputDraft(next);
+    },
+    [draftTarget, setInputDraft]
+  );
 
   const permissionRequestId =
     props.pendingRequest.type === 'permission' ? props.pendingRequest.request.requestId : null;
@@ -336,6 +369,7 @@ export const ChatContent = memo(function ChatContent(props: ChatContentProps) {
         isCompacting={props.isCompacting}
         resolveWorkspaceFileLink={props.resolveWorkspaceFileLink}
         onWorkspaceFileLink={props.onWorkspaceFileLink}
+        onDraftFollowup={draftTarget ? onDraftFollowup : undefined}
         initBanner={props.initBanner}
       />
       <div className="z-20 flex max-h-full min-h-0 flex-col border-t bg-background pb-safe">

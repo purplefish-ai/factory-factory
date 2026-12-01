@@ -1,14 +1,27 @@
-import { A2uiSurface, createComponentImplementation } from '@a2ui/react';
-import { Catalog, MessageProcessor, type ResolvedChildRef } from '@a2ui/web_core';
+import {
+  A2uiSurface,
+  createBinderlessComponentImplementation,
+  createComponentImplementation,
+} from '@a2ui/react';
+import {
+  Catalog,
+  type ComponentContext,
+  MessageProcessor,
+  type ResolvedChildRef,
+} from '@a2ui/web_core';
 import { CardApi, ColumnApi, RowApi, TextApi } from '@a2ui/web_core/catalogs/basic/v1';
-import { Fragment, type ReactNode, useLayoutEffect, useState } from 'react';
+import { createContext, Fragment, type ReactNode, use, useLayoutEffect, useState } from 'react';
+import { z } from 'zod';
 import { logProtocolError } from '@/lib/debug';
 import { cn } from '@/lib/utils';
 import {
   A2UI_BASIC_CATALOG_ID,
+  A2UI_TEST_RUN_CATALOG_ID,
+  TestRunReviewSchema,
   type WidgetPublication,
   type WidgetSurface,
 } from '@/shared/acp-protocol/protocol/widget-surface';
+import { TestRunReviewCard } from './test-run-review-card';
 
 const Text = createComponentImplementation(TextApi, ({ props }) => (
   <p
@@ -48,10 +61,35 @@ const Card = createComponentImplementation(CardApi, ({ props, buildChild }) => (
   <div className="min-w-0">{props.child && buildChild(props.child)}</div>
 ));
 
-const catalog = new Catalog(A2UI_BASIC_CATALOG_ID, '1.0', [Text, Column, Row, Card], []);
+const basicCatalog = new Catalog(A2UI_BASIC_CATALOG_ID, '1.0', [Text, Column, Row, Card], []);
+const WidgetDraftContext = createContext<((text: string) => void) | undefined>(undefined);
+
+function TestRunReviewView({ context }: { context: ComponentContext }) {
+  const onDraftFollowup = use(WidgetDraftContext);
+  const report = TestRunReviewSchema.parse(context.componentModel.componentTree);
+  return <TestRunReviewCard report={report} onDraftFollowup={onDraftFollowup} />;
+}
+
+function createTestRunCatalog() {
+  // Derive the SDK schema from the shared boundary validator. The JSON Schema
+  // keeps this independent of the Zod version bundled inside the A2UI SDK.
+  const catalog = Catalog.fromJson({
+    catalogId: A2UI_TEST_RUN_CATALOG_ID,
+    protocolVersion: '1.0',
+    components: { TestRunReview: z.toJSONSchema(TestRunReviewSchema, { io: 'input' }) },
+  });
+  const api = catalog.components.get('TestRunReview');
+  if (!api) {
+    throw new Error('Missing test run widget catalog entry');
+  }
+  const TestRunReview = createBinderlessComponentImplementation(api, TestRunReviewView);
+  return new Catalog(A2UI_TEST_RUN_CATALOG_ID, '1.0', [TestRunReview], []);
+}
+
+const testRunCatalog = createTestRunCatalog();
 
 function createWidgetProcessor(message: WidgetSurface) {
-  const processor = new MessageProcessor([catalog]);
+  const processor = new MessageProcessor([basicCatalog, testRunCatalog]);
   if (processor.processMessagesWithErrors(message).length > 0) {
     processor.dispose();
     throw new Error('Unable to process the widget surface');
@@ -63,10 +101,14 @@ function WidgetSurfaceView({
   processor,
   surfaceId,
   fallback,
+  testRun,
+  onDraftFollowup,
 }: {
   processor: ReturnType<typeof createWidgetProcessor> | null;
   surfaceId: string;
   fallback: string;
+  testRun: boolean;
+  onDraftFollowup?: (text: string) => void;
 }) {
   const surface = processor?.model.surfacesMap.get(surfaceId);
   if (!surface) {
@@ -76,15 +118,28 @@ function WidgetSurfaceView({
     <section
       aria-label="Agent widget"
       data-testid="agent-widget-surface"
-      className="max-h-72 max-w-lg min-w-0 space-y-2 overflow-auto rounded-lg border border-border/70 bg-muted/35 px-3 py-2.5 text-sm"
+      className={cn(
+        'min-w-0 text-sm',
+        testRun
+          ? 'max-w-2xl'
+          : 'max-h-72 max-w-lg space-y-2 overflow-auto rounded-lg border border-border/70 bg-muted/35 px-3 py-2.5'
+      )}
     >
-      <p className="m-0 text-xs font-medium text-muted-foreground">Agent widget</p>
-      <A2uiSurface surface={surface} />
+      {!testRun && <p className="m-0 text-xs font-medium text-muted-foreground">Agent widget</p>}
+      <WidgetDraftContext value={onDraftFollowup}>
+        <A2uiSurface surface={surface} />
+      </WidgetDraftContext>
     </section>
   );
 }
 
-export function WidgetSurfaceRenderer({ widget }: { widget: WidgetPublication }) {
+export function WidgetSurfaceRenderer({
+  widget,
+  onDraftFollowup,
+}: {
+  widget: WidgetPublication;
+  onDraftFollowup?: (text: string) => void;
+}) {
   const surfaceMessage = widget.surface;
   const [resolved, setResolved] = useState<{
     message: WidgetSurface;
@@ -112,6 +167,8 @@ export function WidgetSurfaceRenderer({ widget }: { widget: WidgetPublication })
       processor={resolved?.message === surfaceMessage ? resolved.processor : null}
       surfaceId={surfaceMessage.createSurface.surfaceId}
       fallback={widget.fallback}
+      testRun={surfaceMessage.createSurface.catalogId === A2UI_TEST_RUN_CATALOG_ID}
+      onDraftFollowup={onDraftFollowup}
     />
   );
 }

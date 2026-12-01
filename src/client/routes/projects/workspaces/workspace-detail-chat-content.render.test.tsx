@@ -10,7 +10,7 @@ import type { WorkspaceInitBanner } from '@/shared/workspace-init';
 import { ChatContent, type ChatContentProps } from './workspace-detail-chat-content';
 
 const spies = vi.hoisted(() => ({
-  rows: vi.fn(),
+  rows: vi.fn<(_display: { onDraftFollowup?: (text: string) => void }) => void>(),
   scroll: vi.fn(),
   input: vi.fn((_props: { value: string }) => null),
   retry: () => undefined,
@@ -56,7 +56,7 @@ vi.mock('@/client/features/chat/transcript-rows', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/client/features/chat/transcript-rows')>();
   return {
     TranscriptRows: (props: Parameters<typeof actual.TranscriptRows>[0]) => {
-      spies.rows();
+      spies.rows(props.display);
       return actual.TranscriptRows(props);
     },
   };
@@ -198,6 +198,81 @@ it('does not re-render the transcript while typing in the composer', () => {
   expect(spies.scroll).toHaveBeenCalledTimes(transcriptRenders);
   expect(spies.rows).toHaveBeenCalledTimes(rowRenders);
 });
+
+it('appends follow-ups to the current draft without sending or changing the transcript handler while typing', () => {
+  const sendMessage = vi.fn();
+  const setInputDraft = vi.fn();
+  const ready = {
+    controlsHydrated: true,
+    transcriptScroll: { ...baseProps.transcriptScroll, ready: true },
+    sendMessage,
+    setInputDraft,
+  };
+  render({ ...ready, inputDraft: 'Still editing' });
+  const draftFollowup = spies.rows.mock.lastCall?.[0].onDraftFollowup;
+  expect(draftFollowup).toBeTypeOf('function');
+  const renders = spies.rows.mock.calls.length;
+
+  render({ ...ready, inputDraft: 'I wrote this myself.\n' });
+  expect(spies.rows).toHaveBeenCalledTimes(renders);
+  draftFollowup?.('Investigate the replay failure.');
+  draftFollowup?.('Rerun the chat suite.');
+
+  expect(setInputDraft).toHaveBeenLastCalledWith(
+    'I wrote this myself.\n\nInvestigate the replay failure.\n\nRerun the chat suite.'
+  );
+  expect(sendMessage).not.toHaveBeenCalled();
+});
+
+it('does not let an old widget action write into a different or revisited session', () => {
+  const setInputDraft = vi.fn();
+  const ready = {
+    controlsHydrated: true,
+    transcriptScroll: { ...baseProps.transcriptScroll, ready: true },
+    setInputDraft,
+  };
+  render(ready);
+  const previousAction = spies.rows.mock.lastCall?.[0].onDraftFollowup;
+  expect(previousAction).toBeTypeOf('function');
+
+  render({
+    ...ready,
+    sessionId: 'session-2',
+    transcriptScroll: { ...ready.transcriptScroll, identity: 'workspace-1/main/session-2' },
+  });
+  previousAction?.('Ignored by the second session.');
+  render(ready);
+  previousAction?.('Ignored even when revisiting the first session.');
+  expect(setInputDraft).not.toHaveBeenCalled();
+
+  spies.rows.mock.lastCall?.[0].onDraftFollowup?.('Investigate the current session.');
+  expect(setInputDraft).toHaveBeenCalledExactlyOnceWith('Investigate the current session.');
+});
+
+it.each([
+  { connected: false },
+  { controlsHydrated: false },
+  { sessionStatus: { phase: 'loading' } },
+  { transcriptScroll: { ...baseProps.transcriptScroll, ready: true, active: false } },
+] satisfies Partial<ChatContentProps>[])(
+  'removes widget draft actions when chat is unavailable %#',
+  (unavailable) => {
+    const setInputDraft = vi.fn();
+    const ready = {
+      controlsHydrated: true,
+      transcriptScroll: { ...baseProps.transcriptScroll, ready: true },
+      setInputDraft,
+    };
+    render(ready);
+    const previousAction = spies.rows.mock.lastCall?.[0].onDraftFollowup;
+    expect(previousAction).toBeTypeOf('function');
+
+    render({ ...ready, ...unavailable });
+    expect(spies.rows.mock.lastCall?.[0].onDraftFollowup).toBeUndefined();
+    previousAction?.('Ignored when chat is unavailable.');
+    expect(setInputDraft).not.toHaveBeenCalled();
+  }
+);
 
 it('still updates the running sub-agent list and header when their inputs change', () => {
   render({ inputDraft: 'draft' });

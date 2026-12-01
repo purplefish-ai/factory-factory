@@ -20,9 +20,54 @@ const publication = {
   },
 };
 
+const failedSuite = {
+  id: 'replay',
+  name: 'Transcript replay',
+  passed: 18,
+  failed: 1,
+  durationMs: 8200,
+  failure: {
+    test: 'restores a streamed message after reconnect',
+    detail: 'Expected one assistant row. Found two.',
+  },
+};
+
+const passingSuite = {
+  id: 'catalog',
+  name: 'Widget catalog',
+  passed: 24,
+  failed: 0,
+  durationMs: 3100,
+};
+
+const testRunReview = {
+  id: 'root',
+  component: 'TestRunReview',
+  title: 'Chat test results',
+  command: 'pnpm test',
+  durationMs: 18_000,
+  suites: [failedSuite, passingSuite],
+};
+
+const testRunPublication = {
+  publicationId: 'test-run-review',
+  fallback: 'Chat tests: 42 passed and 1 failed.',
+  surface: {
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'chat-test-review',
+      catalogId: 'urn:factory-factory:widgets:test-run-review:v1',
+      components: [testRunReview],
+    },
+  },
+};
+
 describe('widget publication', () => {
-  it('keeps the validated surface in both live agent events and archived transcript rows', () => {
-    const data = { type: 'widget_surface', widget: WidgetPublicationSchema.parse(publication) };
+  it.each([
+    { catalog: 'Basic', input: publication },
+    { catalog: 'TestRunReview', input: testRunPublication },
+  ])('keeps the $catalog surface in live events and archived rows', ({ input }) => {
+    const data = { type: 'widget_surface', widget: input };
     const delta = { type: 'agent_message', data, messageId: 'widget:test-results', order: 2 };
     const archived = {
       id: delta.messageId,
@@ -32,6 +77,7 @@ describe('widget publication', () => {
       message: data,
     };
 
+    expect(WidgetPublicationSchema.parse(input)).toEqual(input);
     expect(SessionDeltaEventSchema.parse(delta)).toEqual(delta);
     expect(ArchivedChatMessageSchema.parse(archived)).toEqual(archived);
   });
@@ -116,5 +162,57 @@ describe('widget publication', () => {
     };
 
     expect(WidgetPublicationSchema.safeParse({ ...publication, surface }).success).toBe(false);
+  });
+});
+
+describe('TestRunReview surface', () => {
+  it.each([
+    { name: 'an empty suite list', suites: [] },
+    { name: 'duplicate suite IDs', suites: [failedSuite, failedSuite] },
+    {
+      name: 'too many suites',
+      suites: Array.from({ length: 13 }, (_, index) => ({ ...passingSuite, id: `suite-${index}` })),
+    },
+    { name: 'negative counts', suites: [{ ...passingSuite, passed: -1 }] },
+    { name: 'fractional counts', suites: [{ ...passingSuite, failed: 0.5 }] },
+    { name: 'unbounded counts', suites: [{ ...passingSuite, failed: 100_001 }] },
+    { name: 'non-finite durations', suites: [{ ...passingSuite, durationMs: Infinity }] },
+    { name: 'overlong durations', suites: [{ ...passingSuite, durationMs: 86_400_001 }] },
+    { name: 'failure details on passing suites', suites: [{ ...failedSuite, failed: 0 }] },
+    { name: 'agent-defined actions', suites: [{ ...failedSuite, action: 'execute' }] },
+    {
+      name: 'an oversized UTF-8 payload',
+      suites: Array.from({ length: 12 }, (_, index) => ({
+        ...failedSuite,
+        id: `suite-${index}`,
+        failure: { ...failedSuite.failure, detail: '✓'.repeat(1024) },
+      })),
+    },
+  ])('rejects $name', ({ suites }) => {
+    const surface = {
+      ...testRunPublication.surface,
+      createSurface: {
+        ...testRunPublication.surface.createSurface,
+        components: [{ ...testRunReview, suites }],
+      },
+    };
+    expect(WidgetPublicationSchema.safeParse({ ...testRunPublication, surface }).success).toBe(
+      false
+    );
+  });
+
+  it.each([
+    { name: 'multiple components', components: [testRunReview, testRunReview] },
+    { name: 'a non-root component', components: [{ ...testRunReview, id: 'child' }] },
+    { name: 'a Basic component', components: [{ id: 'root', component: 'Text', text: 'Results' }] },
+    { name: 'a renderer function', components: [{ ...testRunReview, action: 'execute' }] },
+  ])('rejects $name in the TestRunReview catalog', ({ components }) => {
+    const surface = {
+      ...testRunPublication.surface,
+      createSurface: { ...testRunPublication.surface.createSurface, components },
+    };
+    expect(WidgetPublicationSchema.safeParse({ ...testRunPublication, surface }).success).toBe(
+      false
+    );
   });
 });
