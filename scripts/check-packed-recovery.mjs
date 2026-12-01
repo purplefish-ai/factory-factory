@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { once } from 'node:events';
 import {
   existsSync,
   mkdtempSync,
@@ -13,8 +12,7 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join, sep } from 'node:path';
-import { createInterface } from 'node:readline';
-import { setTimeout as delay } from 'node:timers/promises';
+import { waitForPackedDatabase, withPackedServer } from './packed-server-process.mjs';
 import { stopProcessGroup } from './sandbox/process-group.mjs';
 
 const [cacheArg, packageArg, tarball, cwd, databaseArg] = process.argv.slice(2);
@@ -126,72 +124,30 @@ const repaired = spawn('npm', relaunch, {
   detached: true,
   stdio: ['ignore', 'pipe', 'inherit'],
 });
-const exited = once(repaired, 'exit');
-let origin;
-createInterface({ input: repaired.stdout }).on('line', (line) => {
-  console.log(line);
-  const match = /^BACKEND_PORT:(\d+)$/.exec(line);
-  if (match) {
-    origin = `http://127.0.0.1:${match[1]}`;
-  }
-});
-async function verifyRelaunch() {
+await withPackedServer(repaired, {
   // A cold dependency reinstall can take longer than the server's own startup.
-  const deadline = Date.now() + 180_000;
-  while (Date.now() < deadline && repaired.exitCode === null && repaired.signalCode === null) {
-    if (!origin) {
-      await delay(500);
-      continue;
+  startupTimeoutMs: 180_000,
+  probeReady: (origin, signal) => waitForPackedDatabase(origin, signal, app('zod')),
+  verify: async (origin, signal) => {
+    const ui = await fetch(origin, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    assert.equal(ui.status, 200);
+    assert.match(await ui.text(), /id="root"/);
+    const db = new Database(databasePath, { readonly: true, fileMustExist: true });
+    try {
+      assert.ok(db.prepare("SELECT value FROM recovery_sentinel WHERE value = 'keep'").get());
+    } finally {
+      db.close();
     }
-    const health = await fetch(`${origin}/health/database`, {
-      signal: AbortSignal.timeout(1500),
-    }).catch(() => undefined);
-    if (health?.status === 200) {
-      app('zod')
-        .object({ database: app('zod').literal('connected') })
-        .parse(await health.json());
-      const ui = await fetch(origin, { signal: AbortSignal.timeout(5000) });
-      assert.equal(ui.status, 200);
-      assert.match(await ui.text(), /id="root"/);
-      const db = new Database(databasePath, { readonly: true, fileMustExist: true });
-      try {
-        assert.ok(db.prepare("SELECT value FROM recovery_sentinel WHERE value = 'keep'").get());
-      } finally {
-        db.close();
-      }
-      assert.deepEqual(readFileSync(join(unrelated, 'package.json')), sentinel);
-      return;
+    assert.deepEqual(readFileSync(join(unrelated, 'package.json')), sentinel);
+  },
+  stop: async (child) => {
+    if (child.pid) {
+      await stopProcessGroup(child.pid, { baseDir: dirname(databasePath), graceMs: 5000 });
     }
-    await delay(500);
-  }
-  throw new Error('Timed out waiting for the printed relaunch command');
-}
-const cancellation = new AbortController();
-const interrupt = () => cancellation.abort(new Error('Packed recovery check interrupted'));
-const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-for (const signal of signals) {
-  process.on(signal, interrupt);
-}
-try {
-  await Promise.race([
-    once(cancellation.signal, 'abort').then(() => cancellation.signal.throwIfAborted()),
-    verifyRelaunch(),
-    exited.then(([code, signal]) => {
-      throw new Error(`Repaired serve exited: ${code ?? signal}`);
-    }),
-  ]);
-  console.log(
-    'The printed relaunch command served the UI and connected database with both sentinels intact.'
-  );
-} finally {
-  try {
-    if (repaired.pid) {
-      await stopProcessGroup(repaired.pid, { baseDir: dirname(databasePath), graceMs: 5000 });
-    }
-  } finally {
-    for (const signal of signals) {
-      process.off(signal, interrupt);
-    }
-  }
-}
-cancellation.signal.throwIfAborted();
+  },
+});
+console.log(
+  'The printed relaunch command served the UI and connected database with both sentinels intact.'
+);
