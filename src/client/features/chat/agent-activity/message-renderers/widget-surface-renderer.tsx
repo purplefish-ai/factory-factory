@@ -1,7 +1,7 @@
 import { A2uiSurface, createComponentImplementation } from '@a2ui/react';
 import { Catalog, MessageProcessor, type ResolvedChildRef } from '@a2ui/web_core';
 import { CardApi, ColumnApi, RowApi, TextApi } from '@a2ui/web_core/catalogs/basic/v1';
-import { Fragment, type ReactNode, useEffect, useState } from 'react';
+import { Fragment, type ReactNode, useLayoutEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
 import {
   A2UI_BASIC_CATALOG_ID,
@@ -90,7 +90,9 @@ export function WidgetSurfaceRenderer({ widget }: { widget: WidgetPublication })
     processor: ReturnType<typeof createWidgetProcessor>;
   } | null>(null);
 
-  useEffect(() => {
+  // Once the lazy chunk is loaded, initialize the bounded surface before paint
+  // so the transcript does not briefly size the row for its plain-text fallback.
+  useLayoutEffect(() => {
     let processor: ReturnType<typeof createWidgetProcessor>;
     try {
       processor = createWidgetProcessor(surfaceMessage);

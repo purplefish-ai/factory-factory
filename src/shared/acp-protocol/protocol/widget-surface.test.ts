@@ -41,7 +41,18 @@ describe('widget publication', () => {
     ['missing data binding', { dataModel: { unrelated: 'summary' } }],
     ['reserved model key', { dataModel: { summary: 'ok', constructor: 'no' } }],
     ['unknown field', { sendDataModel: true }],
-    ['links', { components: [{ id: 'root', component: 'Image', url: 'https://example.com' }] }],
+    [
+      'an unsupported Image component',
+      { components: [{ id: 'root', component: 'Image', url: 'https://example.com' }] },
+    ],
+    [
+      'a URL property on a supported Text component',
+      {
+        components: [
+          { id: 'root', component: 'Text', text: 'Example', url: 'https://example.com' },
+        ],
+      },
+    ],
     ['cycle', { components: [{ id: 'root', component: 'Column', children: ['root'] }] }],
     ['missing child', { components: [{ id: 'root', component: 'Card', child: 'missing' }] }],
     [

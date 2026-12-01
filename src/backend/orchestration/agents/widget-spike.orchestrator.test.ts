@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -57,6 +57,7 @@ function createTest(beforeIdentityRead = () => Promise.resolve()) {
     domain,
     widgets,
     authorization,
+    storedFiles: () => readdirSync(join(baseDir, 'widget-spike')),
     revoke: grant.revoke,
     restart,
     changeProviderIdentity(id = 'provider-2') {
@@ -158,13 +159,27 @@ describe('widget prototype publication', () => {
     expect(restarted.domain.getTranscriptSnapshot('session-1')).toEqual([]);
   });
 
-  it('does not attach a previous provider conversation widget to a new one', async () => {
-    const { widgets, authorization, restart, changeProviderIdentity } = createTest();
+  it('drops the retired sidecar after loading the replacement provider conversation', async () => {
+    const { widgets, authorization, restart, changeProviderIdentity, storedFiles } = createTest();
     await widgets.publish(authorization, publication);
     changeProviderIdentity();
     const restarted = restart();
     await restarted.widgets.hydrate('session-1');
     expect(restarted.domain.getTranscriptSnapshot('session-1')).toEqual([]);
+    expect(storedFiles()).toEqual([]);
+  });
+
+  it('removes its sidecar and revokes its grant at permanent session deletion', async () => {
+    const { domain, widgets, authorization, storedFiles } = createTest();
+    await widgets.publish(authorization, publication);
+    expect(storedFiles()).toHaveLength(1);
+
+    domain.clearSession('session-1', { permanentlyDeleted: true });
+
+    expect(storedFiles()).toEqual([]);
+    await expect(widgets.publish(authorization, publication)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
   it('does not hydrate a stale identity read that crosses provider rollover', async () => {

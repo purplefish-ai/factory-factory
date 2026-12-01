@@ -722,7 +722,12 @@ export function createApplication(
   const { slackThread, widgetSpike } = services;
   if (widgetSpike) {
     services.acpRuntimeManager.configureWorkspaceMcpGrant?.(async (runtime) => {
-      const slackGrant = await slackThread?.prepareMcpGrant(runtime);
+      const slackGrant = await slackThread?.prepareMcpGrant(runtime).catch(() => {
+        services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
+          sessionId: runtime.sessionId,
+        });
+        return null;
+      });
       const widgetGrant = widgetSpike.prepareMcpGrant(runtime, slackGrant?.token);
       return {
         token: widgetGrant.token,

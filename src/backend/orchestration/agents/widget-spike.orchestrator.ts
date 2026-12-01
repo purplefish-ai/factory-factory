@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -19,7 +19,10 @@ const StoredWidgetSchema = z.object({
   timestamp: z.iso.datetime(),
   widget: WidgetPublicationSchema,
 });
-const StoredWidgetsSchema = z.array(StoredWidgetSchema).max(maxWidgets);
+const StoredWidgetsSchema = z.object({
+  identityKey: z.string(),
+  records: z.array(StoredWidgetSchema).max(maxWidgets),
+});
 type StoredWidget = z.infer<typeof StoredWidgetSchema>;
 type Runtime = { sessionId: string; workspaceId: string; isActive(): boolean };
 type Identity = { workspaceId: string; providerSessionId: string | null };
@@ -43,7 +46,7 @@ function unavailable(): ApplicationError {
   return new ApplicationError('NOT_FOUND', 'Widget publication is unavailable for this runtime.');
 }
 
-function readWidgets(path: string): StoredWidget[] {
+function readWidgets(path: string, identityKey: string): StoredWidget[] {
   let raw: string;
   try {
     raw = readFileSync(path, 'utf8');
@@ -53,12 +56,23 @@ function readWidgets(path: string): StoredWidget[] {
     }
     throw error;
   }
-  return StoredWidgetsSchema.parse(JSON.parse(raw));
+  const state = StoredWidgetsSchema.parse(JSON.parse(raw));
+  if (state.identityKey !== identityKey) {
+    // The provider fence has confirmed the currently owning identity. Keep
+    // only its history in this sandbox sidecar after observing a rollover.
+    rmSync(path, { force: true });
+    return [];
+  }
+  return state.records;
 }
 
-function persistWidget(directory: string, identityKey: string, widget: WidgetPublication) {
-  const path = join(directory, `${identityKey}.json`);
-  const records = readWidgets(path);
+function persistWidget(
+  directory: string,
+  path: string,
+  identityKey: string,
+  widget: WidgetPublication
+) {
+  const records = readWidgets(path, identityKey);
   const existing = records.find((entry) => entry.widget.publicationId === widget.publicationId);
   if (existing) {
     if (!isDeepStrictEqual(existing.widget, widget)) {
@@ -80,9 +94,13 @@ function persistWidget(directory: string, identityKey: string, widget: WidgetPub
   // provider history fences. Rename exposes either the previous or the new file.
   const record = { timestamp: new Date().toISOString(), widget };
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const staging = join(directory, `${randomUUID()}.tmp`);
+  const staging = `${path}.tmp`;
   try {
-    writeFileSync(staging, JSON.stringify([...records, record]), { mode: 0o600, flag: 'wx' });
+    rmSync(staging, { force: true });
+    writeFileSync(staging, JSON.stringify({ identityKey, records: [...records, record] }), {
+      mode: 0o600,
+      flag: 'wx',
+    });
     renameSync(staging, path);
   } finally {
     rmSync(staging, { force: true });
@@ -90,17 +108,33 @@ function persistWidget(directory: string, identityKey: string, widget: WidgetPub
   return record;
 }
 
-/** Prototype only. Store a bounded sidecar per provider conversation in the isolated app data. */
+/** Prototype only. Bound each live session to one provider-scoped sandbox sidecar. */
 export function createWidgetSpike(deps: {
   baseDir: string;
   readIdentity(sessionId: string): Promise<Identity | null>;
   domain: Pick<
     SessionDomainService,
-    'createProviderHistoryFence' | 'upsertLifecycleMessage' | 'emitSessionSnapshot'
+    'createProviderHistoryFence' | 'upsertLifecycleMessage' | 'emitSessionSnapshot' | 'on'
   >;
 }) {
   const directory = join(deps.baseDir, 'widget-spike');
   const grants = new Map<string, Runtime>();
+  const sessionPath = (sessionId: string) => join(directory, `${digest(sessionId)}.json`);
+
+  deps.domain.on('session_permanently_deleted', (sessionId) => {
+    for (const [key, runtime] of grants) {
+      if (runtime.sessionId === sessionId) {
+        grants.delete(key);
+      }
+    }
+    try {
+      const path = sessionPath(sessionId);
+      rmSync(path, { force: true });
+      rmSync(`${path}.tmp`, { force: true });
+    } catch {
+      logger.warn('Unable to remove widget prototype sidecar', { sessionId });
+    }
+  });
 
   return {
     prepareMcpGrant(runtime: Runtime, workspaceMcpToken?: string) {
@@ -142,7 +176,7 @@ export function createWidgetSpike(deps: {
       }
 
       const identityKey = digest(JSON.stringify([runtime.sessionId, identity.providerSessionId]));
-      const record = persistWidget(directory, identityKey, widget);
+      const record = persistWidget(directory, sessionPath(runtime.sessionId), identityKey, widget);
       deps.domain.upsertLifecycleMessage(runtime.sessionId, toChatMessage(record, identityKey));
       // A retry also repairs delivery when the original snapshot was missed.
       deps.domain.emitSessionSnapshot(runtime.sessionId);
@@ -162,7 +196,7 @@ export function createWidgetSpike(deps: {
         if (!isCurrent?.()) {
           return;
         }
-        for (const record of readWidgets(join(directory, `${identityKey}.json`))) {
+        for (const record of readWidgets(sessionPath(sessionId), identityKey)) {
           deps.domain.upsertLifecycleMessage(sessionId, toChatMessage(record, identityKey));
         }
       } catch {

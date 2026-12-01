@@ -24,7 +24,8 @@ export async function callWidgetTool(
   name: string,
   args: unknown,
   apiBase: string,
-  token: string | undefined
+  token: string | undefined,
+  fetcher: typeof fetch = fetch
 ) {
   if (name !== tool.name) {
     return null;
@@ -39,7 +40,7 @@ export async function callWidgetTool(
     return widgetError(`Invalid widget at ${path}: ${issue?.message ?? 'Invalid surface'}`);
   }
   try {
-    const response = await fetch(new URL('/api/trpc/widget.publish', apiBase), {
+    const response = await fetcher(new URL('/api/trpc/widget.publish', apiBase), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ json: publication.data }),

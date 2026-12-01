@@ -46,17 +46,6 @@ A2UI Web Core and React SDK, Vitest, Playwright.
 [Official SDKs](https://a2ui.org/concepts/sdks/) ·
 [ACP extensibility](https://agentclientprotocol.com/protocol/v1/extensibility)
 
-## Prototype and evidence
-
-The prototype runs only in the dev sandbox with `FF_A2UI_SPIKE=1` and uses a
-single-process JSON sidecar in the isolated app data directory, with at most 16
-widgets per provider conversation. It sorts by timestamp, uses the dedicated
-`widget_surface` row type for a matching client and server, and uses a live
-snapshot followed by normal replay. Archive snapshots can include a hydrated
-card. The prototype exercises the actual workspace MCP tool and the official
-React renderer. Its scripted provider fixtures stand in for real models. The
-production tasks below specify the storage, ordering, and compatibility work.
-
 ## Review focus
 
 - Lost acknowledgment must leave a single durable row, and a conflicting retry
@@ -185,9 +174,10 @@ fallback visible during lazy loading or if renderer processing fails.
 - [ ] Drive both scripted provider scenarios in
       `pnpm dev:sandbox --restartable`. Confirm tool availability, successful
       publication, one visible widget, identical row on browser reload, new
-      viewer and server process restart, and a retained plain-text archival
-      representation. Exercise aggregate replay and paging with a long
-      transcript containing the maximum allowed number of widget rows.
+      viewer and server process restart. Verify the rich card in current archive
+      readers and its plain-text fallback in older readers. Exercise aggregate
+      replay and paging with a long transcript containing the maximum allowed
+      number of widget rows.
 - [ ] Verify a representative prompt with the pinned Claude Code and Codex
       adapters where credentials and provider access are available. Record exact
       provider/fixture boundaries, package versions, size measurements and

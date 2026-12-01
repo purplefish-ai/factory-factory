@@ -59,7 +59,7 @@ export async function publishSandboxWidget(rawConfig) {
 
   const child = spawn(command, args, {
     env: { ...process.env, ...env },
-    stdio: ['pipe', 'pipe', 'ignore'],
+    stdio: ['pipe', 'pipe', 'inherit'],
   });
   const lines = createInterface({ input: child.stdout });
   const output = lines[Symbol.asyncIterator]();

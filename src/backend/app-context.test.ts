@@ -12,6 +12,7 @@ vi.mock('@/backend/orchestration/agents/agent-runtime.orchestrator', () => ({
 }));
 import type { RenamedWorkspace } from '@/backend/orchestration/workspace-lifecycle/workspace-rename.orchestrator';
 import type { AcpProcessHandle } from '@/backend/services/session';
+import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { createFakeApplicationGraph } from '@/test-utils/application-graph';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import {
@@ -21,6 +22,114 @@ import {
   disposeApplication,
 } from './app-context';
 import { serverInstanceService } from './services/server-instance.service';
+
+function workspaceMcpGrantFixture(enableWidgets = true) {
+  const graph = createFakeApplicationGraph();
+  const configure = vi.fn<typeof graph.services.acpRuntimeManager.configureWorkspaceMcpGrant>();
+  graph.services.acpRuntimeManager.configureWorkspaceMcpGrant = configure;
+  const logger = graph.services.createLogger('app-context');
+  graph.services.createLogger = vi.fn(() => logger);
+  const prepareSlack = vi.fn<typeof graph.services.slackThread.prepareMcpGrant>();
+  prepareSlack.mockResolvedValue(null);
+  graph.services.slackThread = { prepareMcpGrant: prepareSlack, read: vi.fn(), reply: vi.fn() };
+  const revokeWidget = vi.fn();
+  const prepareWidget = vi.fn<NonNullable<typeof graph.services.widgetSpike>['prepareMcpGrant']>(
+    (_runtime, sharedToken) => {
+      const token = sharedToken ?? 'widget-only-token';
+      return { token, environment: { FF_WIDGET_MCP_GRANT: token }, revoke: revokeWidget };
+    }
+  );
+  graph.services.widgetSpike = enableWidgets
+    ? { prepareMcpGrant: prepareWidget, publish: vi.fn(), hydrate: vi.fn() }
+    : undefined;
+
+  createApplication(graph);
+  const prepare = configure.mock.lastCall?.[0];
+  if (!prepare) {
+    throw new Error('Expected an ACP workspace MCP grant callback');
+  }
+  const runtime = {
+    sessionId: 'session-1',
+    workspaceId: 'workspace-1',
+    incarnationId: 'incarnation-1',
+    isActive: () => true,
+  };
+  return {
+    runtime,
+    prepare,
+    prepareSlack,
+    prepareWidget,
+    revokeWidget,
+    warn: vi.mocked(logger.warn),
+  };
+}
+
+describe('ACP workspace MCP grants', () => {
+  it('shares one token across Slack and widget tools and revokes both capabilities', async () => {
+    const { runtime, prepare, prepareSlack, prepareWidget, revokeWidget } =
+      workspaceMcpGrantFixture();
+    const revokeSlack = vi.fn();
+    const token = 'shared-token';
+    prepareSlack.mockResolvedValue({
+      token,
+      canReply: true,
+      environment: { [slackThreadMcpGrantEnv]: token, [slackThreadMcpReplyEnv]: '1' },
+      revoke: revokeSlack,
+    });
+
+    const grant = await prepare(runtime);
+    expect(prepareSlack).toHaveBeenCalledExactlyOnceWith(runtime);
+    expect(prepareWidget).toHaveBeenCalledExactlyOnceWith(runtime, token);
+    expect(grant).toMatchObject({
+      token,
+      environment: {
+        [slackThreadMcpGrantEnv]: token,
+        [slackThreadMcpReplyEnv]: '1',
+        FF_WIDGET_MCP_GRANT: token,
+      },
+    });
+    grant?.revoke();
+    expect(revokeSlack).toHaveBeenCalledTimes(1);
+    expect(revokeWidget).toHaveBeenCalledTimes(1);
+  });
+
+  it('issues a widget-only grant without a Slack binding', async () => {
+    const { runtime, prepare, prepareWidget, revokeWidget } = workspaceMcpGrantFixture();
+
+    const grant = await prepare(runtime);
+    expect(prepareWidget).toHaveBeenCalledExactlyOnceWith(runtime, undefined);
+    expect(grant?.token).toBe('widget-only-token');
+    expect(grant?.environment).toEqual({ FF_WIDGET_MCP_GRANT: 'widget-only-token' });
+    grant?.revoke();
+    expect(revokeWidget).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps widget publication available when Slack grant lookup fails', async () => {
+    const { runtime, prepare, prepareSlack, warn } = workspaceMcpGrantFixture();
+    const lookupDetail = 'private-slack-lookup-detail';
+    prepareSlack.mockRejectedValue(new Error(lookupDetail));
+
+    const grant = await prepare(runtime);
+    expect(grant?.token).toBe('widget-only-token');
+    expect(grant?.environment).toEqual({ FF_WIDGET_MCP_GRANT: 'widget-only-token' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), { sessionId: 'session-1' });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(lookupDetail);
+  });
+
+  it('keeps the Slack-only grant callback when widgets are disabled', async () => {
+    const { runtime, prepare, prepareSlack, prepareWidget } = workspaceMcpGrantFixture(false);
+    const grant = {
+      token: 'slack-only-token',
+      canReply: false,
+      environment: { [slackThreadMcpGrantEnv]: 'slack-only-token', [slackThreadMcpReplyEnv]: '0' },
+      revoke: vi.fn(),
+    };
+    prepareSlack.mockResolvedValue(grant);
+
+    await expect(prepare(runtime)).resolves.toBe(grant);
+    expect(prepareWidget).not.toHaveBeenCalled();
+  });
+});
 
 describe('createApplication', () => {
   it('injects its admission capability into the ACP runtime before startup', () => {
@@ -310,6 +419,10 @@ describe('createApplication', () => {
 
   it('configures ACP from the supplied fake config service', () => {
     const dependencies = createFakeApplicationGraph('supplied');
+    vi.mocked(dependencies.services.configService.getChildProcessEnv).mockReturnValue({
+      APPLICATION_LABEL: 'supplied',
+      FF_A2UI_SPIKE: '1',
+    });
 
     createApplication(dependencies);
 
@@ -325,7 +438,10 @@ describe('createApplication', () => {
 
     const environment = vi.mocked(dependencies.services.acpRuntimeManager.configureEnvironment).mock
       .calls[0]?.[0];
-    expect(environment?.childProcessEnvProvider()).toEqual({ APPLICATION_LABEL: 'supplied' });
+    expect(environment?.childProcessEnvProvider()).toEqual({
+      APPLICATION_LABEL: 'supplied',
+      FF_A2UI_SPIKE: '1',
+    });
     expect(dependencies.services.configService.getChildProcessEnv).toHaveBeenCalledTimes(1);
   });
 

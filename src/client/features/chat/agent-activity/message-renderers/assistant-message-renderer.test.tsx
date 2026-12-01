@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 
-import { createElement } from 'react';
+import { A2uiSurface } from '@a2ui/react';
+import { act, createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
+import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
+import { waitForCheck } from '@/test-utils/react-act';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
+
+vi.mock('@a2ui/react', { spy: true });
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -126,6 +131,88 @@ it('renders questions with duplicate IDs and duplicate text without duplicate Re
     root.unmount();
     consoleError.mockRestore();
   }
+});
+
+function widgetMessage(
+  publicationId: string,
+  text: string
+): Extract<AgentMessage, { type: 'widget_surface' }> {
+  return {
+    type: 'widget_surface',
+    widget: {
+      publicationId,
+      fallback: '<img src=x> Plain widget fallback',
+      surface: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: publicationId,
+          catalogId: A2UI_BASIC_CATALOG_ID,
+          components: [{ id: 'root', component: 'Text', text }],
+        },
+      },
+    },
+  };
+}
+
+describe('assistant widget rendering', () => {
+  it('renders a valid widget and commits an already loaded widget synchronously', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(() =>
+        root.render(
+          <AssistantMessageRenderer message={widgetMessage('first-widget', 'Two suites passed')} />
+        )
+      );
+      await waitForCheck(() => {
+        expect(
+          container.querySelector('[data-testid="agent-widget-surface"]')?.textContent
+        ).toContain('Two suites passed');
+      });
+
+      await act(() => {
+        flushSync(() =>
+          root.render(
+            <AssistantMessageRenderer
+              message={widgetMessage('second-widget', 'Three suites passed')}
+            />
+          )
+        );
+        expect(container.textContent).toContain('Three suites passed');
+        expect(container.textContent).not.toContain('Plain widget fallback');
+      });
+    } finally {
+      await act(() => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('catches an SDK rendering error and shows the literal widget fallback', async () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('reportError', vi.fn());
+    const error = new Error('Widget renderer failed');
+    const renderer = vi.mocked(A2uiSurface);
+    renderer.mockImplementation(() => {
+      throw error;
+    });
+    const container = document.createElement('div');
+    const onCaughtError = vi.fn();
+    const root = createRoot(container, { onCaughtError });
+    const message = widgetMessage('broken-widget', 'Widget text');
+    try {
+      await act(() => root.render(<AssistantMessageRenderer message={message} />));
+      await waitForCheck(() => {
+        expect(onCaughtError).toHaveBeenCalledWith(error, expect.anything());
+        expect(container.textContent).toBe(message.widget.fallback);
+      });
+      expect(container.querySelector('img')).toBeNull();
+    } finally {
+      await act(() => root.unmount());
+      renderer.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('LoadingIndicator', () => {

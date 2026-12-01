@@ -20,10 +20,10 @@
 // application's disposable inference) always answers with structured output instead.
 //
 // Isolation. The fake refuses to start unless CLAUDE_CONFIG_DIR is set inside the OS temporary
-// directory, and it writes nothing but its call log. FF_SANDBOX_CLAUDE_LOG, when set (also inside
+// directory. FF_SANDBOX_CLAUDE_LOG, when set (also inside
 // the temporary directory), receives one JSON line per invocation (`argv`) and one per control
 // request the fake answers (`control`), so a sandbox run can show that every Claude launch reached
-// the fake. With the widget spike enabled, the fake writes prose in the Claude history format.
+// the fake. The widget spike also writes prose in the Claude history format.
 // This standalone fixture still refuses CLI resume requests.
 //
 // Guesses. The recording scrubs these values, so the fake uses plausible ones:
