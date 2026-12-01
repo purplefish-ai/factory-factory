@@ -31,11 +31,38 @@ export function matchAgentEvent(event: AgentEventPayload, trigger: AgentTriggerI
   }
   if (trigger.type === 'GITHUB_ISSUE' && event.provider === 'GITHUB') {
     return matchGithub(event, trigger);
-  } else if (trigger.type === 'SLACK_MESSAGE' && event.provider === 'SLACK') {
-    return matchSlack(event, trigger);
-  } else {
-    return skip('SOURCE_IDENTITY_MISMATCH', evaluationExplanations.providerMismatch);
   }
+  if (
+    trigger.type === 'SLACK_MESSAGE' &&
+    event.provider === 'SLACK' &&
+    event.action === 'message'
+  ) {
+    return matchSlack(event, trigger);
+  }
+  if (
+    trigger.type === 'SLACK_REACTION' &&
+    event.provider === 'SLACK' &&
+    event.action === 'reaction_added'
+  ) {
+    return matchSlackReaction(event, trigger);
+  }
+  return skip('SOURCE_IDENTITY_MISMATCH', evaluationExplanations.providerMismatch);
+}
+
+function matchSlackReaction(
+  event: Extract<AgentEventPayload, { action: 'reaction_added' }>,
+  trigger: Extract<AgentTriggerInput, { type: 'SLACK_REACTION' }>
+): MatchResult {
+  if (!trigger.config.channelIds.includes(event.channelId)) {
+    return skip('SOURCE_IDENTITY_MISMATCH', evaluationExplanations.channelOutsideScope);
+  }
+  if (event.emoji !== trigger.config.emoji) {
+    return skip('ACTION_MISMATCH', evaluationExplanations.emojiMismatch);
+  }
+  if (trigger.config.reactorIds && !trigger.config.reactorIds.includes(event.actorId)) {
+    return skip('ACTOR_MISMATCH', evaluationExplanations.reactorMismatch);
+  }
+  return matched();
 }
 
 function matched(): MatchResult {
@@ -74,7 +101,7 @@ function matchGithub(
 }
 
 function matchSlack(
-  event: Extract<AgentEventPayload, { provider: 'SLACK' }>,
+  event: Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>,
   trigger: Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>
 ): MatchResult {
   if (

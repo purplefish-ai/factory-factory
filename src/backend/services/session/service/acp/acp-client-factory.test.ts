@@ -418,6 +418,34 @@ describe('AcpClientFactory', () => {
   });
 
   it.each(['CLAUDE', 'CODEX'] as const)(
+    'passes the workspace MCP credential as an environment entry on %s new and load',
+    async (provider) => {
+      const name = 'FF_SLACK_THREAD_MCP_GRANT';
+      const token = 'test-workspace-mcp-grant';
+      const command = {
+        name: 'factory-factory-child-workspace',
+        command: 'node',
+        args: ['workspace-mcp-server.js'],
+      };
+      for (const resume of [false, true]) {
+        setupSuccessfulSpawn(undefined, { loadSession: true });
+        const params = createParams({
+          options: defaultOptions({
+            provider,
+            resumeProviderSessionId: resume ? 'stored-provider-1' : undefined,
+            mcpServers: [{ ...command, env: { [name]: token } }],
+          }),
+        });
+        await new AcpClientFactory().createClient({ ...params, workspaceMcpSecret: token });
+        expect(resume ? mocks.loadSession : mocks.newSession).toHaveBeenLastCalledWith(
+          expect.objectContaining({ mcpServers: [{ ...command, env: [{ name, value: token }] }] })
+        );
+        expect(mocks.spawn.mock.lastCall?.[2]?.env).not.toHaveProperty(name);
+      }
+    }
+  );
+
+  it.each(['CLAUDE', 'CODEX'] as const)(
     'requires the existing %s conversation for background delivery',
     async (provider) => {
       for (const failure of ['missing', 'unsupported', 'failed']) {

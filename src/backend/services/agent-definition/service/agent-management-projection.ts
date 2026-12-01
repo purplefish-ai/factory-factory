@@ -25,6 +25,7 @@ import type { SessionProvider } from '@/shared/core/enums';
 import {
   agentExecutionConfigSchema,
   agentTriggerInputSchema,
+  isSlackAgentTriggerType,
   type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
 import { semanticFilterSupported } from './semantic-filter-gate';
@@ -57,9 +58,9 @@ export function triggerCapability(
     reasonCode = 'UNSUPPORTED_SEMANTIC_FILTER';
   } else if (trigger.type === 'SCHEDULE') {
     reasonCode = 'UNSUPPORTED_SCHEDULE';
-  } else if (trigger.type === 'SLACK_MESSAGE' && slack === 'INTAKE_OFF') {
+  } else if (isSlackAgentTriggerType(trigger.type) && slack === 'INTAKE_OFF') {
     reasonCode = 'SLACK_INTAKE_UNAVAILABLE';
-  } else if (trigger.type === 'SLACK_MESSAGE' && slack === 'APP_TOKEN_REQUIRED') {
+  } else if (isSlackAgentTriggerType(trigger.type) && slack === 'APP_TOKEN_REQUIRED') {
     reasonCode = 'SLACK_APP_TOKEN_REQUIRED';
   } else if (
     trigger.type === 'GITHUB_ISSUE' &&
@@ -187,6 +188,7 @@ export function managementProjection(
     name: definition.name,
     instructions: definition.instructions,
     executionConfig: definition.executionConfig,
+    slackReactionSettings: definition.slackReactionSettings ?? undefined,
     triggers: configuredTriggers.map((row) => ({ ...row.configuration, id: row.id })),
   });
   return managedAgentSchema.parse({
@@ -247,6 +249,7 @@ function pendingVerification(row: TriggerRow): AgentPendingVerification | null {
   }
   return {
     message: slackVerificationMessage(pending.data.nonce),
+    ...(pending.data.reaction ? { reactionEmoji: pending.data.reaction.emoji } : {}),
     expiresAt: pending.data.expiresAt,
     channels: pending.data.channels.map((channel) => ({
       channelId: channel.channelId,

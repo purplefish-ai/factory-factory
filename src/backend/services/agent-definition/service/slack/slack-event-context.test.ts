@@ -9,7 +9,7 @@ import {
 } from './slack-event-context';
 
 const TOKEN = 'xoxb-secret-bot-token';
-type SlackPayload = Extract<AgentEventPayload, { provider: 'SLACK' }>;
+type SlackPayload = Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>;
 
 const root: SlackPayload = {
   version: 1,

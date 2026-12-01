@@ -357,6 +357,9 @@ const exportColumns: Record<string, ModelColumns> = {
       instructions: exported(),
       isEnabled: exported(),
       executionConfig: exported(),
+      slackReactionSettings: excluded(
+        'Reaction routing and posting settings are part of the omitted Slack rules.'
+      ),
       definitionRevision: exported(),
       managementRevision: exported(),
       validatedIntent: excluded(

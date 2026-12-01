@@ -13,7 +13,7 @@ import { waitForReact } from '@/test-utils/react-act';
 import { EventAgentInspection } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';
 import { RetainedContinuation } from './event-agent-selection';
-import { eventAgentFixture } from './event-agent.test-support';
+import { eventAgentFixture, slackReactionAgentFixture } from './event-agent.test-support';
 import type { EventAgent } from './types';
 
 let root: Root;
@@ -97,6 +97,47 @@ const noPreview = () =>
       explanation: 'Fixture only',
     },
   });
+
+it('validates and saves shared channel edits with the original saved rule identities', async () => {
+  const agent = slackReactionAgentFixture();
+  const save = vi.fn(noSave);
+  const validate = vi.fn(noPreview);
+  const discover = vi.fn(async (input: { connectionId?: string; cursor?: string }) =>
+    sources(input.connectionId, input.cursor)
+  );
+  await mount(
+    <EventAgentEditor
+      agent={agent}
+      onCancel={vi.fn()}
+      onSave={save}
+      onValidate={validate}
+      onSources={discover}
+    />
+  );
+  await click('Refresh project sources');
+  expect(discover).toHaveBeenCalledWith({ connectionId: 'slack-connection' });
+  await edit('[aria-label="Slack channel ID"]', 'C2');
+  await click('Validate draft');
+  const expected = expect.objectContaining({
+    slackReactionSettings: expect.objectContaining({ defaultReplyPolicy: 'THREAD' }),
+    triggers: [
+      expect.objectContaining({
+        id: 'saved-rule:mag',
+        config: expect.objectContaining({ channelIds: ['C2'], promptTemplate: 'Find the cause.' }),
+      }),
+      expect.objectContaining({
+        id: 'saved-rule:test_tube',
+        config: expect.objectContaining({
+          channelIds: ['C2'],
+          promptTemplate: 'Write a minimal repro.',
+        }),
+      }),
+    ],
+  });
+  expect(validate).toHaveBeenCalledWith(expected);
+  await click('Save changes');
+  expect(save).toHaveBeenCalledWith(expected, agent.managementRevision);
+});
 it('keeps three explicit Slack channel pages accessible in server order without duplicate IDs', async () => {
   const discover = vi.fn(async (input: { connectionId?: string; cursor?: string }) =>
     sources(input.connectionId, input.cursor)

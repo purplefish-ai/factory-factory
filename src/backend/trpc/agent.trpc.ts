@@ -105,6 +105,14 @@ export const agentRouter = router({
     .input(agentHistoryQueryInputSchema)
     .output(agentRunPageSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagement.runs(input)),
+  reviewSlackDelivery: trustedLocalProcedure
+    .input(
+      agentOwnerInputSchema.extend({
+        runId: z.string().min(1).max(256),
+        deliveryId: z.string().min(1).max(256),
+      })
+    )
+    .mutation(({ ctx, input }) => ctx.appContext.services.slackDeliveryService.markReviewed(input)),
   navigationSummary: trustedLocalProcedure
     .input(agentOwnerInputSchema.pick({ projectId: true }))
     .output(agentNavigationSummarySchema)

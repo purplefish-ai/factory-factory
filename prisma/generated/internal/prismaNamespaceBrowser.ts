@@ -72,8 +72,11 @@ export const ModelName = {
   AgentDefinition: 'AgentDefinition',
   AgentProposal: 'AgentProposal',
   AgentConnection: 'AgentConnection',
+  AgentSlackVerificationTarget: 'AgentSlackVerificationTarget',
   AgentTrigger: 'AgentTrigger',
   AgentRun: 'AgentRun',
+  AgentSlackThreadBinding: 'AgentSlackThreadBinding',
+  AgentSlackDelivery: 'AgentSlackDelivery',
   AgentSourceState: 'AgentSourceState',
   AgentSourcePage: 'AgentSourcePage',
   AgentSourceCheckpoint: 'AgentSourceCheckpoint',
@@ -444,6 +447,7 @@ export const AgentDefinitionScalarFieldEnum = {
   instructions: 'instructions',
   isEnabled: 'isEnabled',
   executionConfig: 'executionConfig',
+  slackReactionSettings: 'slackReactionSettings',
   definitionRevision: 'definitionRevision',
   managementRevision: 'managementRevision',
   validatedIntent: 'validatedIntent',
@@ -482,6 +486,17 @@ export const AgentConnectionScalarFieldEnum = {
 } as const
 
 export type AgentConnectionScalarFieldEnum = (typeof AgentConnectionScalarFieldEnum)[keyof typeof AgentConnectionScalarFieldEnum]
+
+
+export const AgentSlackVerificationTargetScalarFieldEnum = {
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  messageTs: 'messageTs'
+} as const
+
+export type AgentSlackVerificationTargetScalarFieldEnum = (typeof AgentSlackVerificationTargetScalarFieldEnum)[keyof typeof AgentSlackVerificationTargetScalarFieldEnum]
 
 
 export const AgentTriggerScalarFieldEnum = {
@@ -543,6 +558,51 @@ export const AgentRunScalarFieldEnum = {
 } as const
 
 export type AgentRunScalarFieldEnum = (typeof AgentRunScalarFieldEnum)[keyof typeof AgentRunScalarFieldEnum]
+
+
+export const AgentSlackThreadBindingScalarFieldEnum = {
+  id: 'id',
+  runId: 'runId',
+  threadKey: 'threadKey',
+  attempt: 'attempt',
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  threadRootTs: 'threadRootTs',
+  messageTs: 'messageTs',
+  reactionTs: 'reactionTs',
+  emoji: 'emoji',
+  reactorId: 'reactorId',
+  canReply: 'canReply',
+  notifyOutcome: 'notifyOutcome',
+  notifyQuestion: 'notifyQuestion'
+} as const
+
+export type AgentSlackThreadBindingScalarFieldEnum = (typeof AgentSlackThreadBindingScalarFieldEnum)[keyof typeof AgentSlackThreadBindingScalarFieldEnum]
+
+
+export const AgentSlackDeliveryScalarFieldEnum = {
+  id: 'id',
+  bindingId: 'bindingId',
+  lane: 'lane',
+  deliveryKey: 'deliveryKey',
+  contentDigest: 'contentDigest',
+  kind: 'kind',
+  status: 'status',
+  attemptGeneration: 'attemptGeneration',
+  deadlineAt: 'deadlineAt',
+  nextAttemptAt: 'nextAttemptAt',
+  slackChannelId: 'slackChannelId',
+  slackMessageTs: 'slackMessageTs',
+  permalink: 'permalink',
+  reviewedAt: 'reviewedAt',
+  reasonCode: 'reasonCode',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type AgentSlackDeliveryScalarFieldEnum = (typeof AgentSlackDeliveryScalarFieldEnum)[keyof typeof AgentSlackDeliveryScalarFieldEnum]
 
 
 export const AgentSourceStateScalarFieldEnum = {
@@ -658,6 +718,7 @@ export const AgentEvaluationScalarFieldEnum = {
   configurationSnapshot: 'configurationSnapshot',
   classifier: 'classifier',
   runId: 'runId',
+  coalescedRunId: 'coalescedRunId',
   expiresAt: 'expiresAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'

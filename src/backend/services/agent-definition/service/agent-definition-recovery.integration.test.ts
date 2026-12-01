@@ -173,8 +173,12 @@ it('roundtrips actual proposal/create/edit bodies then publicly inspects and exp
     }),
   ]);
   const reexport = await dataBackupService.exportData('disabled-truth');
-  // Validated intent is activation authority and is never exported.
-  const { validatedIntent: _sourceIntent, ...exportedRow } = sourceRow;
+  // Logical backups omit activation authority and reaction routing settings.
+  const {
+    validatedIntent: _sourceIntent,
+    slackReactionSettings: _sourceReactionSettings,
+    ...exportedRow
+  } = sourceRow;
   expect(reexport.data).toHaveProperty('recovery.automationDefinitions.definitions', [
     {
       ...exportedRow,
@@ -438,7 +442,11 @@ it('exports one complete earlier readonly snapshot while a concurrent body/prefe
   try {
     const file = await dataBackupService.exportData('snapshot');
     expect(committed).toBe(true);
-    const { validatedIntent: _oldIntent, ...exported } = old;
+    const {
+      validatedIntent: _oldIntent,
+      slackReactionSettings: _oldReactionSettings,
+      ...exported
+    } = old;
     expect(file.data).toHaveProperty('recovery.automationDefinitions.definitions', [
       {
         ...exported,

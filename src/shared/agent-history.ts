@@ -13,6 +13,7 @@ import {
   agentActivationGenerationSchema,
   agentRunStatusSchema,
 } from './schemas/agent-definition.schema';
+import { slackDeliveryReceiptSchema } from './slack-delivery';
 
 const id = agentManagementIdSchema;
 const time = z.iso.datetime().nullable();
@@ -57,6 +58,8 @@ export const agentRunHistorySchema = z.strictObject({
     })
     .nullable(),
   result: agentRunResultSchema.nullable(),
+  slackSourceUrl: z.url({ protocol: /^https$/, hostname: /^slack\.com$/ }).optional(),
+  slackDeliveries: z.array(slackDeliveryReceiptSchema).max(100).optional(),
   reservedWorkspaceId: id.nullable(),
   reservedSessionId: id.nullable(),
   workspaceId: id.nullable(),

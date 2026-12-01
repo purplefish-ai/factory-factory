@@ -40,6 +40,7 @@ export function EventAgentHistory({
           projectId={agent.projectId}
           agentId={agent.id}
           projectSlug={projectSlug}
+          archived={archived}
           renderRunActions={(run) => (
             <EventRunRecovery
               run={run}

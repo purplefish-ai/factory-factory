@@ -54,6 +54,9 @@ function eventContext(event: AgentEventPayload) {
       body: boundedText(event.issue.body, 12_000),
     };
   }
+  if (event.action === 'reaction_added') {
+    throw new Error('Slack reaction rules do not use semantic filters.');
+  }
   return {
     source: 'Slack message',
     isThreadReply: event.threadTs !== null && event.threadTs !== event.eventTs,

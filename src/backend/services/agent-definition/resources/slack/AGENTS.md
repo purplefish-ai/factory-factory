@@ -1,10 +1,10 @@
 # Agent-definition Slack resources
 
-What Slack stores: tokens, listener health and test-message activation. The
-[resources guide](../AGENTS.md) covers the ledger and GitHub proof, and the
-[capsule guide](../../AGENTS.md) the models and the public surface. Bare file
-names are in this directory; paths starting with `src/` are from the repository
-root.
+Slack tokens, listener health, activation proof, thread bindings, and
+notification and reply deliveries. The [resources guide](../AGENTS.md) covers
+the ledger and GitHub proof, and the [capsule guide](../../AGENTS.md) the models
+and the public surface. Bare file names are in this directory; paths starting
+with `src/` are from the repository root.
 
 ## Owns, and does not own
 
@@ -33,6 +33,10 @@ This directory owns what Slack stores. It does not own:
   to `PAUSED` with `SOURCE_ERROR`, and one unverified at its expiry with
   `ACTIVATION_EXPIRED`.
   `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
+- The message identity of a Slack verification target outlives event retention.
+  Reactions to a verified target are excluded even if its Slack text was later
+  edited.
+  `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
 
 ## Hazards
 
@@ -43,7 +47,13 @@ connection is open, and nothing recovers them.
 
 - `slack-connection.accessor.ts` (tokens), `slack-source-health.ts` (health and
   gaps), `slack-activation.accessor.ts` and `slack-verification.ts` (test
-  messages), `slack-connection-recovery.ts` (export and restore of connections).
+  messages), `slack-verification-target.accessor.ts` (retained message
+  identity), `slack-reaction-reservation.accessor.ts` (reaction admission and
+  coalescing), `slack-connection-recovery.ts` (export and restore of
+  connections).
+- `slack-thread-binding.accessor.ts` (current routing),
+  `slack-thread-delivery.accessor.ts` (notification and reply claims and
+  receipts).
 
 ## Decisions
 

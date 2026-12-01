@@ -19,10 +19,10 @@ skill holds no procedure; the check fails a recipe without its skill, a skill
 without that front matter or with more than the pointer line, a skill that does
 not point at its own recipe, and a file in either place that no rule would read.
 
-| Recipe                                                  | Use when                                                        |
-| ------------------------------------------------------- | --------------------------------------------------------------- |
-| [verify-in-app](verify-in-app.md)                       | A change is visible to a user and must be driven                |
-| [verify-event-automations](verify-event-automations.md) | You changed the event automation runtime, jobs or GitHub source |
-| [add-lint-rule](add-lint-rule.md)                       | You add a custom `factory/` Oxlint rule                         |
-| [add-background-job](add-background-job.md)             | You add recurring backend work run by `jobRunner`               |
-| [add-service-capsule](add-service-capsule.md)           | You add a backend domain under `src/backend/services/`          |
+| Recipe                                                  | Use when                                                                   |
+| ------------------------------------------------------- | -------------------------------------------------------------------------- |
+| [verify-in-app](verify-in-app.md)                       | A change is visible to a user and must be driven                           |
+| [verify-event-automations](verify-event-automations.md) | You changed the event automation runtime, jobs, or GitHub or Slack sources |
+| [add-lint-rule](add-lint-rule.md)                       | You add a custom `factory/` Oxlint rule                                    |
+| [add-background-job](add-background-job.md)             | You add recurring backend work run by `jobRunner`                          |
+| [add-service-capsule](add-service-capsule.md)           | You add a backend domain under `src/backend/services/`                     |

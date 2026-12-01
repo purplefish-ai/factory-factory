@@ -217,7 +217,13 @@ export const slackConnectionsModelCoverage = {
   AgentEvaluation: excluded('frozen automation decisions absent.'),
   AgentInitialDelivery: excluded('initial automation effect evidence absent.'),
 } as const;
+const slackReactionModelCoverage = {
+  AgentSlackThreadBinding: excluded('linked Slack thread provenance and tool authority absent.'),
+  AgentSlackDelivery: excluded('Slack send reservations and delivery receipts absent.'),
+  AgentSlackVerificationTarget: excluded('Slack activation verification target identities absent.'),
+};
 export const questionResponsesModelCoverage = {
+  ...slackReactionModelCoverage,
   ...slackConnectionsModelCoverage,
   SessionQuestionResponse: partial(
     'local answer summaries retain session, provider session and tool identities; restored for newly imported sessions; raw tool content and secret answer values excluded.'
@@ -344,6 +350,17 @@ export const recoveryMetadataSchema = z
         }[metadata.profile]
       )
     );
+    // Existing envelopes of this profile predate the excluded Slack reaction models.
+    // Their absence carries no restore authority and remains compatible.
+    const slackReactionModels = Object.keys(slackReactionModelCoverage);
+    if (
+      metadata.profile === questionResponsesRecoveryProfile &&
+      !metadata.coverage.some(({ model }) => slackReactionModels.includes(model))
+    ) {
+      for (const model of slackReactionModels) {
+        expected.delete(model);
+      }
+    }
     for (const entry of metadata.coverage) {
       const canonical = expected.get(entry.model);
       if (

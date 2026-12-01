@@ -1,5 +1,11 @@
 import { useId, useState } from 'react';
-import { AgentTriggerEditor } from '@/client/features/agent-authoring';
+import {
+  AgentTriggerEditor,
+  firstSlackReaction,
+  moveSlackReactionRules,
+  newSlackReactionRule,
+  SlackReactionGroupFields,
+} from '@/client/features/agent-authoring';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -99,6 +105,16 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
   if (!draft) {
     return null;
   }
+  const reaction = firstSlackReaction(draft.triggers);
+  const sourceNames =
+    reaction && editor.sources?.slack.channels
+      ? Object.fromEntries(
+          editor.sources.slack.channels.map(({ id: channelId, name }) => [
+            `${reaction.connectionId}:${channelId}`,
+            name,
+          ])
+        )
+      : {};
   return (
     <>
       <div className="space-y-2">
@@ -111,7 +127,9 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor={`${id}-instructions`}>Instructions</Label>
+        <Label htmlFor={`${id}-instructions`}>
+          {reaction ? 'Shared instructions (optional)' : 'Instructions'}
+        </Label>
         <Textarea
           id={`${id}-instructions`}
           aria-label="Instructions"
@@ -120,6 +138,24 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
           onChange={(event) => updateDraft({ ...draft, instructions: event.target.value })}
         />
       </div>
+      {reaction && (
+        <SlackReactionGroupFields
+          id={id}
+          source={reaction}
+          sourceNames={sourceNames}
+          connections={editor.sources?.slack.connections}
+          settings={draft.slackReactionSettings}
+          onSourceChange={(connectionId, channelId) =>
+            updateDraft({
+              ...draft,
+              triggers: moveSlackReactionRules(draft.triggers, connectionId, channelId),
+            })
+          }
+          onSettingsChange={(slackReactionSettings) =>
+            updateDraft({ ...draft, slackReactionSettings })
+          }
+        />
+      )}
       {draft.triggers.map((trigger, index) => (
         <div key={trigger.key} className="min-w-0 space-y-2">
           <AgentTriggerEditor
@@ -156,12 +192,13 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
                 updateDraft({ ...draft, triggers: next });
               }}
             >
-              Move event {index + 1} up
+              Move {reaction ? 'rule' : 'event'} {index + 1} up
             </Button>
             <Button
               type="button"
               variant="outline"
               size="sm"
+              disabled={Boolean(reaction && draft.triggers.length === 1)}
               onClick={() =>
                 updateDraft({
                   ...draft,
@@ -169,7 +206,7 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
                 })
               }
             >
-              Remove event {index + 1}
+              Remove {reaction ? 'rule' : 'event'} {index + 1}
             </Button>
           </div>
         </div>
@@ -177,23 +214,26 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
       <Button
         type="button"
         variant="outline"
+        disabled={draft.triggers.length >= 20}
         onClick={() =>
           updateDraft({
             ...draft,
             triggers: [
               ...draft.triggers,
-              {
-                key: crypto.randomUUID(),
-                savedId: undefined,
-                description: '',
-                filterInstructions: '',
-                event: '{}',
-              },
+              reaction
+                ? { ...newSlackReactionRule(reaction), savedId: undefined }
+                : {
+                    key: crypto.randomUUID(),
+                    savedId: undefined,
+                    description: '',
+                    filterInstructions: '',
+                    event: '{}',
+                  },
             ],
           })
         }
       >
-        Add event
+        {reaction ? 'Add emoji rule' : 'Add event'}
       </Button>
       <div className="space-y-2">
         <Label htmlFor={`${id}-execution`}>Execution settings JSON</Label>
@@ -214,19 +254,25 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
   );
 }
 function SourceControls({ editor, id }: { editor: Editor; id: string }) {
-  const [connectionId, setConnectionId] = useState('');
+  const [selectedConnectionId, setConnectionId] = useState('');
+  const reaction = firstSlackReaction(editor.draft?.triggers ?? []);
+  const connectionId = reaction?.connectionId ?? selectedConnectionId;
   return (
     <div className="min-w-0 space-y-2">
-      <Label htmlFor={`${id}-connection`}>Slack connection ID (optional)</Label>
-      <Input
-        id={`${id}-connection`}
-        disabled={editor.busy === 'save' || editor.busy === 'reload'}
-        value={connectionId}
-        onChange={(event) => {
-          editor.sourceSelectionChanged();
-          setConnectionId(event.target.value);
-        }}
-      />
+      {!reaction && (
+        <>
+          <Label htmlFor={`${id}-connection`}>Slack connection ID (optional)</Label>
+          <Input
+            id={`${id}-connection`}
+            disabled={editor.busy === 'save' || editor.busy === 'reload'}
+            value={connectionId}
+            onChange={(event) => {
+              editor.sourceSelectionChanged();
+              setConnectionId(event.target.value);
+            }}
+          />
+        </>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"

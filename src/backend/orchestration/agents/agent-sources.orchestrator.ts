@@ -8,6 +8,7 @@ import {
   type SavedAgentSpecification,
 } from '@/shared/agent-management';
 import { agentProjectSourcesSchema } from '@/shared/agent-validation';
+import { isSlackAgentTriggerType } from '@/shared/schemas/agent-definition.schema';
 
 export type AgentSourceProject = {
   id: string;
@@ -110,11 +111,11 @@ export async function resolveProjectAgentSources(
     { id: string; provider: 'GITHUB' | 'SLACK'; externalId: string }
   >();
   let github: Awaited<ReturnType<typeof githubAgentSource>> | undefined;
-  const slack = spec.triggers.some((trigger) => trigger.type === 'SLACK_MESSAGE')
+  const slack = spec.triggers.some((trigger) => isSlackAgentTriggerType(trigger.type))
     ? await services.slackConnectionService.list()
     : [];
   for (const trigger of spec.triggers) {
-    if (trigger.type === 'SLACK_MESSAGE') {
+    if (trigger.type === 'SLACK_MESSAGE' || trigger.type === 'SLACK_REACTION') {
       const connection = await resolveSlackTrigger(trigger, slack, services, sourceNames);
       connections.set(connection.id, connection);
     } else if (trigger.type === 'GITHUB_ISSUE') {
@@ -151,7 +152,10 @@ export async function resolveProjectAgentSources(
 }
 
 async function resolveSlackTrigger(
-  trigger: Extract<SavedAgentSpecification['triggers'][number], { type: 'SLACK_MESSAGE' }>,
+  trigger: Extract<
+    SavedAgentSpecification['triggers'][number],
+    { type: 'SLACK_MESSAGE' | 'SLACK_REACTION' }
+  >,
   slack: Awaited<ReturnType<AgentSourceServices['slackConnectionService']['list']>>,
   services: AgentSourceServices,
   names: Record<string, string>

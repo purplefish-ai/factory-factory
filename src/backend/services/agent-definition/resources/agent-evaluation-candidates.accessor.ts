@@ -29,9 +29,11 @@ async function pending(cursor: EvaluationCursor | null) {
     SELECT t.id AS triggerId, e.id AS eventId
     FROM AgentTrigger t JOIN AgentEvent e ON e.connectionId = t.connectionId
     WHERE t.type != 'SCHEDULE' AND t.activationState != 'STARTING'
-      AND (e.sourceOrder IS NOT NULL OR t.type = 'SLACK_MESSAGE')
       AND e.payload IS NOT NULL
       AND ((t.isConfigured = 1
+          AND ((t.type = 'GITHUB_ISSUE' AND e.sourceOrder IS NOT NULL)
+            OR (t.type = 'SLACK_MESSAGE' AND CASE WHEN json_valid(e.payload, 9) THEN json_extract(e.payload, '$.action') IS NOT 'reaction_added' ELSE 1 END)
+            OR (t.type = 'SLACK_REACTION' AND CASE WHEN json_valid(e.payload, 9) THEN json_extract(e.payload, '$.action') = 'reaction_added' ELSE 1 END))
           AND NOT EXISTS (SELECT 1 FROM AgentEvaluation a WHERE a.eventId = e.id AND a.triggerId = t.id))
         OR EXISTS (SELECT 1 FROM AgentEvaluation a WHERE a.eventId = e.id AND a.triggerId = t.id
           AND ((a.status = 'ERROR' AND a.nextAttemptAt IS NOT NULL) OR (a.status = 'MATCHED' AND a.runId IS NULL))))

@@ -5,4 +5,4 @@ export {
   supportsAgentClockTime,
 } from './agent-schedule';
 export { AgentScheduleFields, type AgentScheduleFieldsProps } from './agent-schedule-fields';
-export { EventRunItem } from './event-run-history';
+export { EventRunItem } from './lazy-event-run-item';

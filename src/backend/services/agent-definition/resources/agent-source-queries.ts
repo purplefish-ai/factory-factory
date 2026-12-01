@@ -75,7 +75,7 @@ export async function listTargets(tx: Tx = prisma) {
   }));
 }
 const slackTriggerWhere = {
-  type: 'SLACK_MESSAGE' as const,
+  type: { in: ['SLACK_MESSAGE' as const, 'SLACK_REACTION' as const] },
   isConfigured: true,
   agentDefinition: { project: { isArchived: false } },
   OR: [
@@ -113,20 +113,26 @@ export async function listSlackTargets(connectionId?: string) {
     },
   });
   return connections
-    .map((connection) => ({
-      connectionId: connection.id,
-      channelIds: [
-        ...new Set(
-          connection.triggers.flatMap((trigger) => {
-            const parsed = agentTriggerInputSchema.safeParse(trigger);
-            return parsed.success && parsed.data.type === 'SLACK_MESSAGE'
-              ? parsed.data.config.channelIds
-              : [];
-          })
-        ),
-      ],
-    }))
-    .filter((target) => target.channelIds.length > 0);
+    .map((connection) => {
+      const messageChannelIds = new Set<string>();
+      const reactionChannelIds = new Set<string>();
+      for (const trigger of connection.triggers) {
+        const parsed = agentTriggerInputSchema.safeParse(trigger);
+        if (parsed.success && parsed.data.type === 'SLACK_MESSAGE') {
+          for (const channelId of parsed.data.config.channelIds) {
+            messageChannelIds.add(channelId);
+          }
+        } else if (parsed.success && parsed.data.type === 'SLACK_REACTION') {
+          reactionChannelIds.add(parsed.data.config.channelIds[0]);
+        }
+      }
+      return {
+        connectionId: connection.id,
+        messageChannelIds,
+        reactionChannelIds,
+      };
+    })
+    .filter((target) => target.messageChannelIds.size > 0 || target.reactionChannelIds.size > 0);
 }
 /**
  * No trigger targets the source any more, for example because its automation

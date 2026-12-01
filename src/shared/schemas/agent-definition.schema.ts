@@ -10,6 +10,19 @@ import { normalizeSessionModelForProvider } from '@/shared/session-model';
 
 const identifier = z.string().trim().min(1);
 const instructions = z.string().trim().min(1);
+export const SLACK_REACTION_DEFAULT_INSTRUCTIONS = 'Use the matched Slack rule’s task prompt.';
+export const slackProviderTimestampSchema = z.string().regex(/^\d{1,20}\.\d{1,20}$/);
+export const slackEmojiNameSchema = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[a-z0-9_+-]+(?:::skin-tone-[2-6])?$/);
+export const slackReactionSettingsSchema = z.strictObject({
+  version: z.literal(1),
+  defaultReplyPolicy: z.enum(['READ_ONLY', 'THREAD']).default('READ_ONLY'),
+  notifyOutcome: z.boolean().default(true),
+  notifyQuestion: z.boolean().default(false),
+});
 
 export const agentConnectionProviderSchema = z.enum(AgentConnectionProvider);
 export const agentTriggerTypeSchema = z.enum(AgentTriggerType);
@@ -51,6 +64,7 @@ export const agentDefinitionInputSchema = z.strictObject({
   instructions,
   isEnabled: z.boolean().default(false),
   executionConfig: agentExecutionConfigSchema.default({ version: 1 }),
+  slackReactionSettings: slackReactionSettingsSchema.optional(),
 });
 
 export const agentConnectionInputSchema = z.strictObject({
@@ -104,44 +118,78 @@ const triggerFields = {
   isEnabled: z.boolean().default(false),
 };
 
-export const agentTriggerInputSchema = z.discriminatedUnion('type', [
-  z.strictObject({
-    ...triggerFields,
-    type: z.literal('SCHEDULE'),
-    connectionId: z.null().default(null),
-    config: scheduleConfigSchema,
-  }),
-  z.strictObject({
-    ...triggerFields,
-    type: z.literal('SLACK_MESSAGE'),
-    connectionId: identifier,
-    config: z.strictObject({
-      version: z.literal(1),
-      channelIds: z.array(identifier).min(1),
-      senderIds: z.array(identifier).min(1).optional(),
-      messageContains: instructions.optional(),
-      context: contextConfigSchema.default({ includeThread: true, nearbyMessageCount: 0 }),
+export const agentTriggerInputSchema = z
+  .discriminatedUnion('type', [
+    z.strictObject({
+      ...triggerFields,
+      type: z.literal('SCHEDULE'),
+      connectionId: z.null().default(null),
+      config: scheduleConfigSchema,
     }),
-  }),
-  z.strictObject({
-    ...triggerFields,
-    type: z.literal('GITHUB_ISSUE'),
-    connectionId: identifier,
-    config: z.strictObject({
-      version: z.literal(1),
-      repositoryIds: z.array(identifier).min(1),
-      actions: z.array(z.enum(['opened', 'labeled', 'reopened', 'edited'])).min(1),
-      labels: z.array(identifier).min(1).optional(),
-      creatorIds: z.array(identifier).min(1).optional(),
+    z.strictObject({
+      ...triggerFields,
+      type: z.literal('SLACK_MESSAGE'),
+      connectionId: identifier,
+      config: z.strictObject({
+        version: z.literal(1),
+        channelIds: z.array(identifier).min(1),
+        senderIds: z.array(identifier).min(1).optional(),
+        messageContains: instructions.optional(),
+        context: contextConfigSchema.default({ includeThread: true, nearbyMessageCount: 0 }),
+      }),
     }),
-  }),
-]);
+    z.strictObject({
+      ...triggerFields,
+      type: z.literal('GITHUB_ISSUE'),
+      connectionId: identifier,
+      config: z.strictObject({
+        version: z.literal(1),
+        repositoryIds: z.array(identifier).min(1),
+        actions: z.array(z.enum(['opened', 'labeled', 'reopened', 'edited'])).min(1),
+        labels: z.array(identifier).min(1).optional(),
+        creatorIds: z.array(identifier).min(1).optional(),
+      }),
+    }),
+    z.strictObject({
+      ...triggerFields,
+      type: z.literal('SLACK_REACTION'),
+      connectionId: identifier,
+      config: z.strictObject({
+        version: z.literal(1),
+        channelIds: z.tuple([identifier]),
+        emoji: slackEmojiNameSchema,
+        promptTemplate: instructions.max(50_000),
+        reactorIds: z.array(identifier.max(256)).min(1).max(100).optional(),
+        includeThread: z.boolean().default(true),
+        replyPolicy: z.enum(['INHERIT', 'READ_ONLY', 'THREAD']).default('INHERIT'),
+      }),
+    }),
+  ])
+  .superRefine((trigger, ctx) => {
+    if (trigger.type === 'SLACK_REACTION' && trigger.filterInstructions !== null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['filterInstructions'],
+        message: 'Slack reaction rules do not use semantic filters.',
+      });
+    }
+  });
+
+export function isSlackAgentTriggerType(type: string): type is 'SLACK_MESSAGE' | 'SLACK_REACTION' {
+  return type === 'SLACK_MESSAGE' || type === 'SLACK_REACTION';
+}
 
 // Provider payloads must be normalized before becoming agent input.
 export const agentRunInputSchema = z.strictObject({
   version: z.literal(1),
   eventId: identifier.optional(),
   sourceUrl: z.url().optional(),
+  slackReaction: z
+    .strictObject({
+      threadRootTs: slackProviderTimestampSchema,
+      lastContextTs: slackProviderTimestampSchema,
+    })
+    .optional(),
   context: z
     .array(
       z.strictObject({

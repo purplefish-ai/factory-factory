@@ -103,6 +103,7 @@ export type AgentCapability = z.infer<typeof agentCapabilitySchema>;
  */
 export const agentPendingVerificationSchema = z.strictObject({
   message: z.string().min(1).max(200),
+  reactionEmoji: z.string().max(128).optional(),
   expiresAt: z.iso.datetime(),
   channels: z
     .array(

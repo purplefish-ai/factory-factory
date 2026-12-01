@@ -19,6 +19,7 @@ export const evaluationExplanations = {
   pendingIneligible: 'The pending decision is no longer eligible for execution.',
   eventOverflowed: 'This event already exceeded the waiting-run limit.',
   queueOverflow: 'The waiting-run limit was reached.',
+  reactionCoalesced: 'This thread already has a run for the Slack reaction rule.',
   // Deterministic matching.
   deterministicMatch: 'The deterministic trigger filters match.',
   schedule: 'Schedules use PeriodicTask.',
@@ -32,6 +33,9 @@ export const evaluationExplanations = {
   unsupportedMessage: 'Only ordinary human messages are supported.',
   channelOutsideScope: 'Channel is outside the trigger scope.',
   textMismatch: 'Message does not contain the literal filter text.',
+  emojiMismatch: 'The emoji does not match this reaction rule.',
+  reactorMismatch: 'The person who reacted is outside this rule’s scope.',
+  slackVerificationMessage: 'Slack verification messages cannot start runs.',
   // Natural-language filter.
   semanticMatch: 'The trigger filters and the natural-language filter match.',
   semanticSkip: 'The event does not meet the natural-language filter.',
@@ -57,6 +61,8 @@ export const evaluationExplanations = {
     'Slack returned an unexpected response for the message context. The event was not run.',
   slackContextNotSelected:
     'The message is in a channel this trigger does not select, so its context was not read.',
+  slackReactionMissingScope:
+    'The Slack bot cannot read reactions. Add the reactions:read bot scope and reinstall the app.',
 } as const;
 
 /** The only explanation that names something: one of the fixed provider names. */

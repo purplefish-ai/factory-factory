@@ -18,6 +18,7 @@ import {
   triggerRevisions,
   type RuntimeTrigger,
 } from './agent-runtime-guards';
+import { prepareSlackReactionReservation } from './slack/slack-reaction-reservation.accessor';
 
 type Decision = Prisma.AgentEvaluationGetPayload<{ include: { event: true } }>;
 type AdmissionContext = { requested: Decision; trigger: RuntimeTrigger };
@@ -135,6 +136,74 @@ async function expireWaitingRuns(tx: Prisma.TransactionClient, agentDefinitionId
   });
 }
 
+async function reserveRun(tx: Prisma.TransactionClient, selected: Owner): Promise<AdmissionResult> {
+  const { owner, ownerTrigger } = selected;
+  const snapshot = agentEvaluationSnapshotSchema.safeParse(owner.configurationSnapshot);
+  if (!snapshot.success || snapshot.data.input.eventId !== owner.eventId) {
+    return { status: 'REJECTED', reason: 'INVALID_STORED_DATA' };
+  }
+  const limits = configService.getAgentRuntimeLimits();
+  await expireWaitingRuns(tx, owner.agentDefinitionId);
+  const reaction = await prepareSlackReactionReservation(tx, owner, snapshot.data);
+  if (reaction.status === 'INVALID') {
+    return { status: 'REJECTED', reason: 'INVALID_STORED_DATA' };
+  }
+  if (reaction.status === 'COALESCED') {
+    return reaction;
+  }
+  const waiting = await tx.agentRun.count({
+    where: { agentDefinitionId: owner.agentDefinitionId, status: 'QUEUED' },
+  });
+  if (waiting >= limits.waitingPerDefinition) {
+    await tx.agentEvaluation.updateMany({
+      where: {
+        agentDefinitionId: owner.agentDefinitionId,
+        eventId: owner.eventId,
+        status: 'MATCHED',
+      },
+      data: {
+        status: 'SKIPPED',
+        reasonCode: 'QUEUE_OVERFLOW',
+        explanation: evaluationExplanations.queueOverflow,
+      },
+    });
+    return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
+  }
+  const initialMessageId = randomUUID();
+  const run = await tx.agentRun.create({
+    data: {
+      agentDefinitionId: owner.agentDefinitionId,
+      triggerId: ownerTrigger.id,
+      eventId: owner.eventId,
+      idempotencyKey: reaction.status === 'READY' ? reaction.key : `event:${owner.eventId}`,
+      // A launch continues the successful evaluation attempt; prior retries consume
+      // the same end-to-end budget. The initial claim increments this counter.
+      attemptCount: owner.attemptCount - 1,
+      definitionRevision: owner.definitionRevision,
+      triggerRevision: owner.triggerRevision,
+      activationGeneration: owner.activationGeneration,
+      definitionSnapshot: snapshot.data.definition,
+      triggerSnapshot: snapshot.data.trigger,
+      input: snapshot.data.input,
+      reservedWorkspaceId: randomUUID(),
+      reservedSessionId: randomUUID(),
+      initialMessageId,
+      expiresAt: new Date(Date.now() + limits.waitingExpiryMs),
+      initialDelivery: { create: { sendAttemptId: randomUUID(), messageId: initialMessageId } },
+      ...(reaction.status === 'READY' ? { slackThreadBinding: { create: reaction.binding } } : {}),
+    },
+  });
+  await tx.agentEvaluation.updateMany({
+    where: {
+      agentDefinitionId: owner.agentDefinitionId,
+      eventId: owner.eventId,
+      status: 'MATCHED',
+    },
+    data: { runId: run.id },
+  });
+  return { status: 'ADMITTED', runId: run.id };
+}
+
 async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
   const input = agentAdmissionInputSchema.parse(value);
   return await ledgerTransaction(async (tx) => {
@@ -177,67 +246,14 @@ async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
       });
       return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
     }
-    const selected = await firstMatchedEvaluation(tx, requested, trigger);
+    const selected =
+      trigger.type === 'SLACK_REACTION'
+        ? { owner: requested, ownerTrigger: trigger }
+        : await firstMatchedEvaluation(tx, requested, trigger);
     if ('reason' in selected) {
       return { status: 'DEFERRED', reason: selected.reason };
     }
-    const { owner, ownerTrigger } = selected;
-    const snapshot = agentEvaluationSnapshotSchema.safeParse(owner.configurationSnapshot);
-    if (!snapshot.success || snapshot.data.input.eventId !== owner.eventId) {
-      return { status: 'REJECTED', reason: 'INVALID_STORED_DATA' };
-    }
-    const limits = configService.getAgentRuntimeLimits();
-    await expireWaitingRuns(tx, owner.agentDefinitionId);
-    const waiting = await tx.agentRun.count({
-      where: { agentDefinitionId: owner.agentDefinitionId, status: 'QUEUED' },
-    });
-    if (waiting >= limits.waitingPerDefinition) {
-      await tx.agentEvaluation.updateMany({
-        where: {
-          agentDefinitionId: owner.agentDefinitionId,
-          eventId: owner.eventId,
-          status: 'MATCHED',
-        },
-        data: {
-          status: 'SKIPPED',
-          reasonCode: 'QUEUE_OVERFLOW',
-          explanation: evaluationExplanations.queueOverflow,
-        },
-      });
-      return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
-    }
-    const initialMessageId = randomUUID();
-    const run = await tx.agentRun.create({
-      data: {
-        agentDefinitionId: owner.agentDefinitionId,
-        triggerId: ownerTrigger.id,
-        eventId: owner.eventId,
-        idempotencyKey: `event:${owner.eventId}`,
-        // A launch continues the successful evaluation attempt; prior retries consume
-        // the same end-to-end budget. The initial claim increments this counter.
-        attemptCount: owner.attemptCount - 1,
-        definitionRevision: owner.definitionRevision,
-        triggerRevision: owner.triggerRevision,
-        activationGeneration: owner.activationGeneration,
-        definitionSnapshot: snapshot.data.definition,
-        triggerSnapshot: snapshot.data.trigger,
-        input: snapshot.data.input,
-        reservedWorkspaceId: randomUUID(),
-        reservedSessionId: randomUUID(),
-        initialMessageId,
-        expiresAt: new Date(Date.now() + limits.waitingExpiryMs),
-        initialDelivery: { create: { sendAttemptId: randomUUID(), messageId: initialMessageId } },
-      },
-    });
-    await tx.agentEvaluation.updateMany({
-      where: {
-        agentDefinitionId: owner.agentDefinitionId,
-        eventId: owner.eventId,
-        status: 'MATCHED',
-      },
-      data: { runId: run.id },
-    });
-    return { status: 'ADMITTED', runId: run.id };
+    return reserveRun(tx, selected);
   });
 }
 
