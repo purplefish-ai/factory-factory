@@ -55,7 +55,9 @@ sources, and need the checks that cover them.
    Repeat while the session is busy. Send a reply while it is stopped, then
    resume that session in FF within 24 hours and confirm delivery. Pause the
    automation and confirm a late reply reaches neither the original session nor
-   a new workspace. Check **Admin → Integrations → Slack** for its status.
+   a new workspace. In **Admin → Integrations → Slack**, check that the held
+   reply moves from **Queued** to **Sent to session** and the late reply shows
+   **Skipped**.
 
 ## Mistakes this prevents
 

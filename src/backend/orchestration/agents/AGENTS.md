@@ -48,9 +48,9 @@ Each runs at start, then waits its interval after a run ends:
   persisted run outcomes and posted questions, reconcile expired sends, and post
   reply forwarding notices for eligible linked threads.
 - `agent-slack-followups`, 5 seconds: maintain inbox retention. With intake on,
-  renew claims and dispatch pending replies to their original sessions. Shutdown
-  closes admission before stopping sessions and drains receipts before closing
-  the database.
+  renew claims and dispatch pending replies to their original sessions. The
+  agent runtime stops intake before session shutdown. Follow-up dispatch then
+  drains in-flight work before the database closes.
 
 There is no separate activation or retention job.
 

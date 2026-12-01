@@ -1,3 +1,4 @@
+import { ApplicationError } from '@/backend/lib/application-error';
 import type {
   slackDeliveryService,
   SlackFollowupInbox,
@@ -14,31 +15,34 @@ type Ports = {
 
 export function createSlackFollowupRouting(ports: Ports) {
   let noticeCursor: string | undefined;
+
+  async function postNotice(bindingId: string, deliveryKey: string, signal: AbortSignal) {
+    const authorize = async () => {
+      const route = await ports.inbox.noticeRoute(bindingId);
+      if (!route || route.deliveryKey !== deliveryKey) {
+        return null;
+      }
+      return { ...route, ffWorkspaceId: route.workspaceLink.workspaceId };
+    };
+    const binding = await authorize();
+    if (binding) {
+      await ports.postFollowupNotice({ binding, deliveryKey, authorize, signal });
+    }
+  }
+
   async function postNotices(signal: AbortSignal) {
     const page = await ports.inbox.dueNotices(new Date(), noticeCursor);
     for (const candidate of page.candidates) {
       if (signal.aborted) {
         return;
       }
-      const authorize = async () => {
-        const route = await ports.inbox.noticeRoute(candidate.id);
-        if (!route || route.deliveryKey !== candidate.deliveryKey) {
-          return null;
-        }
-        return { ...route, ffWorkspaceId: route.workspaceLink.workspaceId };
-      };
       try {
-        const binding = await authorize();
-        if (binding) {
-          await ports.postFollowupNotice({
-            binding,
-            deliveryKey: candidate.deliveryKey,
-            authorize,
-            signal,
-          });
-        }
-      } catch {
-        logger.warn('Slack forwarding notice reconciliation failed', { bindingId: candidate.id });
+        await postNotice(candidate.id, candidate.deliveryKey, signal);
+      } catch (error) {
+        logger.warn('Slack forwarding notice reconciliation failed', {
+          bindingId: candidate.id,
+          reason: error instanceof ApplicationError ? error.code : 'NOTICE_RECONCILIATION_FAILED',
+        });
       }
     }
     noticeCursor = page.nextCursor ?? undefined;

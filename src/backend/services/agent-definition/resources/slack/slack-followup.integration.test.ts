@@ -227,6 +227,55 @@ it('only routes exact registered threads and exposes the verified disclosure rec
   });
 });
 
+it('keeps unready workspaces from filling a notice page and still requires launch provenance', async () => {
+  const unready = Array.from({ length: 20 }, (_, index) => `0-unready-${index}`);
+  await db.prisma.workspace.createMany({
+    data: unready.map((id) => ({ id, projectId, name: id, status: 'NEW' })),
+  });
+  await db.prisma.agentRun.createMany({
+    data: unready.map((id) => ({
+      id,
+      agentDefinitionId: definitionId,
+      triggerId,
+      idempotencyKey: id,
+      definitionSnapshot: {},
+      input: {},
+      workspaceId: id,
+      reservedWorkspaceId: id,
+      reservedSessionId: id,
+    })),
+  });
+  await db.prisma.agentSlackThreadBinding.createMany({
+    data: unready.map((id) => ({
+      ...address,
+      id,
+      runId: id,
+      threadKey: id,
+      attempt: 1,
+      messageTs: address.threadRootTs,
+      reactionTs: '101.0001',
+      emoji: 'mag',
+      reactorId: 'U1',
+      canReply: false,
+      notifyOutcome: true,
+      notifyQuestion: false,
+    })),
+  });
+  const now = new Date();
+  expect(await inbox.dueNotices(now)).toMatchObject({
+    candidates: [{ id: bindingId }],
+    nextCursor: null,
+  });
+
+  const denyOrigin = vi.fn(async () => false);
+  const denyingInbox = runtime.createSlackFollowupInbox(denyOrigin);
+  expect(await denyingInbox.dueNotices(now)).toEqual({ candidates: [], nextCursor: null });
+  expect(denyOrigin).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: bindingId }),
+    expect.anything()
+  );
+});
+
 it('retries a reviewed current notice and fences old notice attempts and revisions', async () => {
   const { slackThreadDeliveryAccessor: delivery } = await vi.importActual<
     typeof import('./slack-thread-delivery.accessor')

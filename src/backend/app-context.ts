@@ -462,7 +462,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     }),
     slackFollowupDispatch: createSlackFollowupDispatch({
       inbox: slackFollowupInbox,
-      readyRuntime: readReadyBackgroundPromptRuntime,
+      readyRuntime: (id) => readReadyBackgroundPromptRuntime(id, services),
       send: (id, message, guard) => services.sessionService.sendSessionMessage(id, message, guard),
     }),
     slackThread: createSlackThreadActions({

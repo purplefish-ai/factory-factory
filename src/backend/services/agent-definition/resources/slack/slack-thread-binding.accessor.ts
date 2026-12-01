@@ -320,6 +320,7 @@ export function listSlackFollowupNotices(
 ) {
   const limit = 20;
   return prisma.$transaction(async (tx) => {
+    // READY filters the page. matchesLiveOrigin still verifies the workspace and session origins.
     const ids = z.array(z.object({ id: z.string() })).parse(
       await tx.$queryRaw`
       SELECT b."id" FROM "AgentSlackThreadBinding" b
@@ -328,6 +329,7 @@ export function listSlackFollowupNotices(
       JOIN "AgentDefinition" a ON a."id" = t."agentDefinitionId"
       JOIN "Project" p ON p."id" = a."projectId"
       JOIN "AgentConnection" c ON c."id" = b."connectionId"
+      JOIN "Workspace" w ON w."id" = r."workspaceId" AND w."status" = 'READY'
       WHERE b."id" > ${after ?? ''}
         AND r."workspaceId" = r."reservedWorkspaceId" AND r."reservedSessionId" IS NOT NULL
         AND t."type" = 'SLACK_REACTION'

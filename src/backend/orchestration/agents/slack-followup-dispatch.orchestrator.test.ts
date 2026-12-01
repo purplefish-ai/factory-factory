@@ -253,7 +253,26 @@ it('logs a classified settlement failure without including the error or Slack te
     })
   );
   expect(JSON.stringify(warn.mock.calls)).not.toContain('Local receipt failure');
-  expect(JSON.stringify(warn.mock.calls)).not.toContain(h.item.text);
+  expect(JSON.stringify(warn.mock.calls)).not.toContain('Can you check the retry?');
+});
+
+it('returns an unsent claim to the inbox if it completes during shutdown', async () => {
+  const h = fixture();
+  const claim = Promise.withResolvers<typeof h.item>();
+  h.inbox.claimNext.mockReset().mockReturnValueOnce(claim.promise);
+  const poll = h.dispatcher.run(h.signal);
+  await vi.waitFor(() => expect(h.inbox.claimNext).toHaveBeenCalledOnce());
+
+  const drained = h.dispatcher.drain();
+  claim.resolve(h.item);
+  await Promise.all([poll, drained]);
+
+  expect(h.send).not.toHaveBeenCalled();
+  expect(h.inbox.settle).toHaveBeenCalledExactlyOnceWith(
+    h.item,
+    expect.objectContaining({ status: 'RETRY', reason: 'SESSION_NOT_READY' }),
+    expect.any(Date)
+  );
 });
 
 it('drains the active turn and its receipt without claiming new work', async () => {

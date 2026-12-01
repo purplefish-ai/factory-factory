@@ -125,6 +125,7 @@ async function deliver<Item extends FollowupItem>(
 /** The inbox holds queued work across restarts. Only live sessions can consume it. */
 export function createSlackFollowupDispatch<Item extends FollowupItem>(ports: Ports<Item>) {
   const active = new Map<string, { work: Active<Item>; done: Promise<void> }>();
+  const polls = new Set<Promise<void>>();
   const settlements = new Set<Promise<unknown>>();
   let accepting = true;
   let settlementsOpen = true;
@@ -153,10 +154,13 @@ export function createSlackFollowupDispatch<Item extends FollowupItem>(ports: Po
   }
 
   async function drainActive() {
-    const turns = [...active.values()];
-    for (const { work } of turns) {
+    for (const { work } of active.values()) {
       work.current = false;
     }
+    // A claim that completes after intake closes still needs a safe retry
+    // disposition. The poll never waits on the detached provider turn.
+    await Promise.allSettled([...polls]);
+    const turns = [...active.values()];
     if (turns.length > 0) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -179,6 +183,56 @@ export function createSlackFollowupDispatch<Item extends FollowupItem>(ports: Po
     await Promise.allSettled([...settlements]);
   }
 
+  async function poll(signal: AbortSignal) {
+    if (!accepting || signal.aborted) {
+      return;
+    }
+    await Promise.all(
+      [...active.values()].map(async ({ work }) => {
+        if (work.current) {
+          try {
+            const renewed = await ports.inbox.renew(work.item, new Date());
+            work.current = accepting && renewed;
+          } catch (error) {
+            work.current = false;
+            throw error;
+          }
+        }
+      })
+    );
+
+    const slots = MAX_ACTIVE_TURNS - active.size;
+    for (let index = 0; index < slots && accepting && !signal.aborted; index++) {
+      const item = await ports.inbox.claimNext(new Date());
+      if (!item) {
+        return;
+      }
+      if (!accepting || signal.aborted) {
+        const now = new Date();
+        await ports.inbox.settle(
+          item,
+          { status: 'RETRY', reason: 'SESSION_NOT_READY', retryAt: now },
+          now
+        );
+        return;
+      }
+      const work: Active<Item> = { item, current: true };
+      // The provider call may last longer than the poll. Do not hold up the
+      // intake loop or prevent the app from reaching session shutdown.
+      const done = dispatch(work, signal)
+        .catch(() =>
+          logger.warn('Slack follow-up settlement deferred', {
+            followupId: item.id,
+            reason: 'SETTLEMENT_FAILED',
+          })
+        )
+        .finally(() => {
+          active.delete(item.id);
+        });
+      active.set(item.id, { work, done });
+    }
+  }
+
   return {
     drain() {
       accepting = false;
@@ -186,45 +240,12 @@ export function createSlackFollowupDispatch<Item extends FollowupItem>(ports: Po
       return draining;
     },
 
-    async run(signal: AbortSignal) {
-      if (!accepting || signal.aborted) {
-        return;
-      }
-      await Promise.all(
-        [...active.values()].map(async ({ work }) => {
-          if (work.current) {
-            try {
-              const renewed = await ports.inbox.renew(work.item, new Date());
-              work.current = accepting && renewed;
-            } catch (error) {
-              work.current = false;
-              throw error;
-            }
-          }
-        })
-      );
-
-      const slots = MAX_ACTIVE_TURNS - active.size;
-      for (let index = 0; index < slots && accepting && !signal.aborted; index++) {
-        const item = await ports.inbox.claimNext(new Date());
-        if (!(accepting && item)) {
-          return;
-        }
-        const work: Active<Item> = { item, current: true };
-        // The provider call may last longer than the poll. Do not hold up the
-        // intake loop or prevent the app from reaching session shutdown.
-        const done = dispatch(work, signal)
-          .catch(() =>
-            logger.warn('Slack follow-up settlement deferred', {
-              followupId: item.id,
-              reason: 'SETTLEMENT_FAILED',
-            })
-          )
-          .finally(() => {
-            active.delete(item.id);
-          });
-        active.set(item.id, { work, done });
-      }
+    run(signal: AbortSignal) {
+      const pending = poll(signal);
+      polls.add(pending);
+      return pending.finally(() => {
+        polls.delete(pending);
+      });
     },
   };
 }
