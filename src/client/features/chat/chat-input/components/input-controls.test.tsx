@@ -55,6 +55,7 @@ it.each([
         <TooltipProvider>
           <RightControls
             pendingMessageCount={0}
+            hasDraft
             running
             promptInFlight={promptInFlight}
             stopping={false}
@@ -72,8 +73,8 @@ it.each([
     expect(send?.className).not.toContain('hover:text-accent-foreground');
     send?.click();
     expect(onSendClick).toHaveBeenCalledWith(inputRef);
-    rootElement.querySelector<HTMLButtonElement>('[aria-label="Stop agent"]')?.click();
-    expect(onStop).toHaveBeenCalledOnce();
+    expect(rootElement.querySelector('[aria-label="Stop agent"]')).toBeNull();
+    expect(onStop).not.toHaveBeenCalled();
   } finally {
     flushSync(() => root.unmount());
   }

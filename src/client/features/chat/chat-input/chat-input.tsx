@@ -120,6 +120,7 @@ export const ChatInput = memo(function ChatInput({
   // State for file attachments (uncontrolled mode only)
   const [internalAttachments, setInternalAttachments] = useState<MessageAttachment[]>([]);
   const [quickActionsOpen, setQuickActionsOpen] = useState(false);
+  const [hasDraftText, setHasDraftText] = useState(() => Boolean(value?.trim()));
   const fallbackInputRef = useRef<HTMLTextAreaElement | null>(null);
   const resolvedInputRef = inputRef ?? fallbackInputRef;
 
@@ -132,13 +133,21 @@ export const ChatInput = memo(function ChatInput({
   // later edits, so only the owner of the state can resolve them against its latest value.
   const setAttachments = onAttachmentsChange ?? setInternalAttachments;
 
+  const handleDraftChange = useCallback(
+    (draft: string) => {
+      setHasDraftText(Boolean(draft.trim()));
+      onChange?.(draft);
+    },
+    [onChange]
+  );
+
   // Slash commands hook
   const slash = useSlashCommands({
     enabled: capabilities?.slashCommands.enabled === true,
     slashCommands,
     commandsLoaded: slashCommandsLoaded,
     inputRef: resolvedInputRef,
-    onChange,
+    onChange: handleDraftChange,
   });
 
   // File mentions hook
@@ -147,7 +156,7 @@ export const ChatInput = memo(function ChatInput({
     scope: { workspaceId: workspaceId ?? '' },
     scopeReady: !!workspaceId,
     inputRef: resolvedInputRef,
-    onChange,
+    onChange: handleDraftChange,
   });
 
   // Combined input change handler for both slash commands and file mentions
@@ -170,7 +179,7 @@ export const ChatInput = memo(function ChatInput({
     onStop,
     onOpenQuickActions: openQuickActions,
     onCloseSlashMenu: slash.handleSlashMenuClose,
-    onChange,
+    onChange: handleDraftChange,
     onSettingsChange,
     disabled,
     running,
@@ -233,6 +242,7 @@ export const ChatInput = memo(function ChatInput({
     if (resolvedInputRef.current && value !== undefined && value !== prevValueRef.current) {
       resolvedInputRef.current.value = value;
       prevValueRef.current = value;
+      setHasDraftText(Boolean(value.trim()));
     }
   }, [value, resolvedInputRef]);
 
@@ -320,7 +330,7 @@ export const ChatInput = memo(function ChatInput({
         {/* Controls row */}
         <InputGroupAddon
           align="block-end"
-          className="flex shrink-0 flex-wrap items-center gap-1 border-t !pt-1 !pb-1"
+          className="flex shrink-0 flex-wrap items-center gap-1 border-t !pt-1 !pb-1 @max-sm/composer:px-1.5"
           data-testid="chat-input-controls"
         >
           {leadingControls}
@@ -348,9 +358,9 @@ export const ChatInput = memo(function ChatInput({
             onSetConfigOption={onSetConfigOption}
           />
 
-          {/* Right side: Sending indicator + Stop button (when running) + Send button */}
           <RightControls
             pendingMessageCount={pendingMessageCount}
+            hasDraft={hasDraftText || attachments.length > 0}
             running={running}
             promptInFlight={promptInFlight}
             stopping={stopping}
