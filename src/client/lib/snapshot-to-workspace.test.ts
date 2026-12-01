@@ -178,6 +178,21 @@ describe('workspace snapshot cache projections', () => {
     });
   });
 
+  it('preserves a setup-failed status reason when projecting a legacy PR entry', () => {
+    const entry = makeEntry({
+      status: 'FAILED',
+      prs: [],
+      prState: 'MERGED',
+      statusReason: {
+        code: 'SETUP_FAILED',
+        label: 'Setup failed',
+        tone: 'danger',
+        needsUser: true,
+      },
+    });
+    expect(projectSnapshotToWorkspace(entry).statusReason.code).toBe('SETUP_FAILED');
+  });
+
   it('synthesizes a legacy PR association for both cache projections', () => {
     const entry = makeEntry({
       prs: [],

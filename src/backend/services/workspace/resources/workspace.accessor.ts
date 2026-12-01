@@ -156,9 +156,11 @@ export type WorkspaceWithRatchet = Flattened<
  * 10 MB per image) and `initOutput` up to 50 KB of startup log, and session
  * `providerMetadata` carries provider config snapshots. Callers that need one
  * use a separately named finder in `workspace-detail-read.accessor.ts` or the
- * session capsule's own reads.
+ * session capsule's own reads. The archive attempt ID is internal ownership
+ * state and is read by archive code through findByIdWithProject or findRawById.
  */
 const workspaceBlobOmit = {
+  archiveAttemptId: true,
   initOutput: true,
   creationMetadata: true,
 } satisfies Prisma.WorkspaceOmit;
@@ -585,10 +587,35 @@ class WorkspaceAccessor {
   ): Promise<{ count: number }> {
     return withWorkspaceInitGuard(id, guard, (transaction) =>
       transaction.workspace.updateMany({
-        where: { id, status: fromStatus },
+        where: {
+          id,
+          status: fromStatus,
+          ...(fromStatus === 'FAILED' && { archiveIncomplete: false }),
+        },
         data,
       })
     );
+  }
+
+  async transitionArchiveWithCas(
+    id: string,
+    fromStatus: WorkspaceStatus,
+    expectedAttemptId: string | null,
+    data: Pick<
+      Prisma.WorkspaceUpdateManyMutationInput,
+      'status' | 'archiveAttemptId' | 'archiveIncomplete' | 'initErrorMessage'
+    >
+  ): Promise<Workspace | null> {
+    const [row] = await prisma.workspace.updateManyAndReturn({
+      where: {
+        id,
+        status: fromStatus,
+        archiveAttemptId: expectedAttemptId,
+        ...(data.status === 'READY' && { archiveIncomplete: false }),
+      },
+      data,
+    });
+    return row ?? null;
   }
 
   /**
@@ -757,20 +784,6 @@ class WorkspaceAccessor {
       orderBy: { createdAt: 'asc' },
     });
     return rows.map(withProjectAndPR);
-  }
-
-  /**
-   * IDs of the oldest ARCHIVING workspaces last written at or before `cutoff`.
-   * Polled, so identifiers only; the archive reads each row it takes over.
-   */
-  async findStaleArchivingIds(cutoff: Date, take: number): Promise<string[]> {
-    const rows = await prisma.workspace.findMany({
-      where: { status: 'ARCHIVING', updatedAt: { lte: cutoff } },
-      select: { id: true },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
-    return rows.map((row) => row.id);
   }
 
   /**

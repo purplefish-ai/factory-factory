@@ -28,6 +28,7 @@ export const SERVICE_INTERVAL_MS = Object.freeze({
   agentSourcePoll: 60_000,
   agentEventEvaluation: 5000,
   agentSlackNotifications: 5000,
+  agentSlackFollowups: 5000,
   agentSlackIntake: 15_000,
   workspaceMetadata: 10_000,
   prEventPoll: 2 * 60_000, // Increased from 1min to 2min to reduce GitHub API pressure

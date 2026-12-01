@@ -1,5 +1,6 @@
-import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import pLimit, { type LimitFunction } from 'p-limit';
+import { writeFileAtomic } from '@/backend/lib/atomic-file';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   projectManagementService,
@@ -52,8 +53,72 @@ function commandsEqual(a: RunScriptCommandCache, b: RunScriptCommandCache): bool
   );
 }
 
+function writeFactoryConfig(directory: string, content: string): Promise<void> {
+  return writeFileAtomic(join(directory, FACTORY_CONFIG_FILENAME), content, {
+    createParent: false,
+  });
+}
+
 class RunScriptConfigPersistenceService {
+  private readonly configWrites = new Map<string, LimitFunction>();
+
+  private async serializeConfigWrite<T>(repoPath: string, write: () => Promise<T>): Promise<T> {
+    let limit = this.configWrites.get(repoPath);
+    if (!limit) {
+      limit = pLimit(1);
+      this.configWrites.set(repoPath, limit);
+    }
+    try {
+      return await limit(write);
+    } finally {
+      if (
+        limit.activeCount === 0 &&
+        limit.pendingCount === 0 &&
+        this.configWrites.get(repoPath) === limit
+      ) {
+        this.configWrites.delete(repoPath);
+      }
+    }
+  }
+
+  async saveProjectFactoryConfig(projectId: string, config: FactoryConfig): Promise<void> {
+    const project = await projectManagementService.findById(projectId);
+    if (!project) {
+      throw new Error('Project not found');
+    }
+
+    await this.serializeConfigWrite(project.repoPath, async () => {
+      await writeFactoryConfig(project.repoPath, JSON.stringify(config, null, 2));
+      const { errors } = await this.applyProjectConfig(projectId, config);
+      if (errors.length > 0) {
+        const noun = errors.length === 1 ? 'workspace' : 'workspaces';
+        throw new Error(
+          `Saved the project file, but updating ${errors.length} ${noun} failed. Use Refresh Workspaces to retry.`
+        );
+      }
+    });
+  }
+
   async refreshFactoryConfigs(projectId: string): Promise<{
+    updatedCount: number;
+    totalWorkspaces: number;
+    errors: Array<{ workspaceId: string; error: string }>;
+  }> {
+    const project = await projectManagementService.findById(projectId);
+    if (!project) {
+      throw new Error('Project not found');
+    }
+
+    return this.serializeConfigWrite(project.repoPath, async () => {
+      const config = await FactoryConfigService.readConfig(project.repoPath);
+      return this.applyProjectConfig(projectId, config);
+    });
+  }
+
+  private async applyProjectConfig(
+    projectId: string,
+    config: FactoryConfig | null
+  ): Promise<{
     updatedCount: number;
     totalWorkspaces: number;
     errors: Array<{ workspaceId: string; error: string }>;
@@ -63,22 +128,31 @@ class RunScriptConfigPersistenceService {
     const errors: Array<{ workspaceId: string; error: string }> = [];
 
     for (const workspace of workspaces) {
-      if (!workspace.worktreePath) {
+      if (
+        !workspace.worktreePath ||
+        workspace.status === 'ARCHIVING' ||
+        workspace.status === 'ARCHIVED'
+      ) {
         continue;
       }
 
       try {
-        await this.syncWorkspaceCommandsFromWorktreeConfig({
+        const input = {
           workspaceId: workspace.id,
           worktreePath: workspace.worktreePath,
-          persistWorkspaceCommands: (id, commands) =>
+          persistWorkspaceCommands: (id: string, commands: RunScriptCommandCache) =>
             workspaceRunScriptService.setCommands(id, commands),
-        });
+        };
+        if (config) {
+          await this.writeWorkspaceConfig({ ...input, config });
+        } else {
+          await this.syncWorkspaceCommandsFromWorktreeConfig(input);
+        }
         updatedCount++;
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         errors.push({ workspaceId: workspace.id, error: message });
-        logger.error('Failed to refresh factory config for workspace', {
+        logger.error('Failed to apply factory config to workspace', {
           workspaceId: workspace.id,
           error: message,
         });
@@ -128,26 +202,39 @@ class RunScriptConfigPersistenceService {
     });
   }
 
-  async writeFactoryConfigAndSyncWorkspace(input: {
+  writeFactoryConfigAndSyncWorkspace(input: {
     workspaceId: string;
     worktreePath: string;
     projectRepoPath?: string | null;
     config: FactoryConfig;
     persistWorkspaceCommands: PersistWorkspaceCommands;
   }): Promise<RunScriptCommandCache> {
-    const configContent = JSON.stringify(input.config, null, 2);
-
-    await writeFile(join(input.worktreePath, FACTORY_CONFIG_FILENAME), configContent, 'utf-8');
-
-    if (input.projectRepoPath) {
-      await writeFile(join(input.projectRepoPath, FACTORY_CONFIG_FILENAME), configContent, 'utf-8');
+    const { projectRepoPath } = input;
+    if (!projectRepoPath) {
+      return this.writeWorkspaceConfig(input);
     }
 
-    return this.syncWorkspaceCommandsFromFactoryConfig({
-      workspaceId: input.workspaceId,
-      factoryConfig: input.config,
-      persistWorkspaceCommands: input.persistWorkspaceCommands,
-    });
+    return this.serializeConfigWrite(projectRepoPath, () =>
+      this.writeWorkspaceConfig(input, projectRepoPath)
+    );
+  }
+
+  private async writeWorkspaceConfig(
+    input: {
+      workspaceId: string;
+      worktreePath: string;
+      config: FactoryConfig;
+      persistWorkspaceCommands: PersistWorkspaceCommands;
+    },
+    projectRepoPath?: string
+  ): Promise<RunScriptCommandCache> {
+    const content = JSON.stringify(input.config, null, 2);
+    await writeFactoryConfig(input.worktreePath, content);
+    if (projectRepoPath && projectRepoPath !== input.worktreePath) {
+      await writeFactoryConfig(projectRepoPath, content);
+    }
+
+    return this.syncWorkspaceCommandsFromFactoryConfig({ ...input, factoryConfig: input.config });
   }
 
   async reconcileWorkspaceCommandCache(input: {

@@ -127,6 +127,10 @@ const ACCESSOR_POLICIES = {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/slack/slack-thread-binding.accessor',
   },
+  slackFollowupAccessor: {
+    owner: 'agent-definition',
+    module: 'src/backend/services/agent-definition/resources/slack/slack-followup.accessor',
+  },
   slackThreadDeliveryAccessor: {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor',

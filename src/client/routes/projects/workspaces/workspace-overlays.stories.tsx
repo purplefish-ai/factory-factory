@@ -44,6 +44,24 @@ export const ScriptFailedLongMessage: Story = {
   ),
 };
 
+export const SetupFailureWithArchivePrefix: Story = {
+  render: () => (
+    <ScriptFailedBanner
+      workspaceId="test-workspace"
+      archiveIncomplete={false}
+      initErrorMessage="Archive incomplete: bootstrap could not unpack dependencies"
+      initOutput={null}
+      hasStartupScript
+      retryAvailability={{ status: 'AVAILABLE' }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(/^Init script failed: Archive incomplete:/)).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
+  },
+};
+
 export const DismissibleScriptFailure: Story = {
   parameters: {
     docs: {
@@ -118,6 +136,7 @@ export const ArchiveIncomplete: Story = {
   render: () => (
     <ScriptFailedBanner
       workspaceId="test-workspace"
+      archiveIncomplete
       initErrorMessage="Archive incomplete: Failed to delete worktree: git worktree remove timed out after 300000ms. Archive again to finish."
       initOutput="Saved setup output"
       hasStartupScript

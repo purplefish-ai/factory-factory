@@ -125,11 +125,15 @@ function fakeServer({
   finalStatus = 'READY',
   provisioningPolls = 2,
   worktrees = [REPO, WORKTREE],
+  git,
+  onSocket,
 }: {
   frames?: unknown[];
   finalStatus?: string;
   provisioningPolls?: number;
   worktrees?: string[];
+  git?: (args: string[], signal: AbortSignal) => string | Promise<string>;
+  onSocket?: (socket: FakeChatSocket) => void;
 } = {}) {
   const calls: { path: string; origin: string | null; input: Record<string, unknown> }[] = [];
   const sockets: FakeChatSocket[] = [];
@@ -164,7 +168,7 @@ function fakeServer({
     }
   };
   const fetch = (url: string, init: RequestInit) => Promise.resolve(respond(url, init));
-  const drive = (timeouts = { request: 1000, ready: 1000, reply: 1000 }) =>
+  const drive = (timeouts = { request: 1000, ready: 1000, reply: 1000 }, signal?: AbortSignal) =>
     driveWorkspace({
       origin: ORIGIN,
       repoPath: REPO,
@@ -173,15 +177,19 @@ function fakeServer({
       openSocket: (url: string) => {
         const socket = new FakeChatSocket(url, frames);
         sockets.push(socket);
+        onSocket?.(socket);
         return socket;
       },
-      git: (args: string[]) => {
-        expect(args).toEqual(['worktree', 'list', '--porcelain']);
-        return worktrees
-          .map((path) => `worktree ${path}\nHEAD abc\nbranch refs/heads/x\n`)
-          .join('\n');
-      },
+      git:
+        git ??
+        ((args: string[]) => {
+          expect(args).toEqual(['worktree', 'list', '--porcelain']);
+          return worktrees
+            .map((path) => `worktree ${path}\nHEAD abc\nbranch refs/heads/x\n`)
+            .join('\n');
+        }),
       realpath: (path: string) => path,
+      signal,
       timeouts,
       pollMs: 5,
     });
@@ -263,6 +271,72 @@ describe('driveWorkspace', () => {
     await expect(fakeServer({ worktrees: [REPO] }).drive()).rejects.toThrow(
       `Packed workspace: "find the worktree on disk" failed: ${WORKTREE} is not among the repository's worktrees: ${REPO}`
     );
+  });
+
+  it('does not start project creation when verification is already cancelled', async () => {
+    const server = fakeServer();
+    const reason = new Error('interrupted before workspace verification');
+    await expect(server.drive(undefined, AbortSignal.abort(reason))).rejects.toBe(reason);
+    expect(server.calls).toEqual([]);
+  });
+
+  it('cancels and joins an active git worktree check', async () => {
+    const cancellation = new AbortController();
+    const running = Promise.withResolvers<AbortSignal>();
+    const stopped = Promise.withResolvers<void>();
+    const server = fakeServer({
+      git: (_args, signal) => {
+        running.resolve(signal);
+        if (!signal) {
+          return `worktree ${WORKTREE}\n`;
+        }
+        return new Promise<string>((_, reject) =>
+          signal.addEventListener(
+            'abort',
+            () => void stopped.promise.then(() => reject(signal.reason)),
+            { once: true }
+          )
+        );
+      },
+    });
+    const verified = server.drive(undefined, cancellation.signal);
+    const signal = await Promise.race([running.promise, verified]);
+    const reason = new Error('interrupted with git running');
+    try {
+      expect(signal).toBeInstanceOf(AbortSignal);
+      cancellation.abort(reason);
+      expect(signal).toMatchObject({ aborted: true });
+      await expect(Promise.race([verified, Promise.resolve('still joining')])).resolves.toBe(
+        'still joining'
+      );
+    } finally {
+      stopped.resolve();
+    }
+    await expect(verified).rejects.toBe(reason);
+  });
+
+  it('closes the chat socket when caller cancellation interrupts the reply', async () => {
+    const cancellation = new AbortController();
+    const connected = Promise.withResolvers<FakeChatSocket>();
+    let closed = false;
+    const server = fakeServer({
+      frames: NO_REPLY,
+      onSocket: (socket) => {
+        socket.once('open', () => connected.resolve(socket));
+        socket.once('close', () => {
+          closed = true;
+        });
+      },
+    });
+    const checked = server.drive({ request: 1000, ready: 1000, reply: 100 }, cancellation.signal);
+    const socket = await Promise.race([connected.promise, checked]);
+    const reason = new Error('caller interrupted chat');
+    cancellation.abort(reason);
+
+    await expect(checked).rejects.toBe(reason);
+    expect(closed).toBe(true);
+    expect(socket).toBeInstanceOf(FakeChatSocket);
+    expect(server.sockets[0]?.listenerCount('message')).toBe(0);
   });
 
   it('reads the worktree paths from porcelain output', () => {

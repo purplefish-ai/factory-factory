@@ -189,6 +189,10 @@ export class AcpClientFactory {
         if (replayingHistory && handlers.consumeReplayEvent?.(sid, event)) {
           return;
         }
+        if (replayingHistory && event.type === 'acp_session_update') {
+          handlers.onAcpEvent?.(sid, { ...event, isHistoryReplay: true });
+          return;
+        }
         handlers.onAcpEvent?.(sid, event);
       };
       const nativeSessionTracker = new AcpNativeSessionTracker({

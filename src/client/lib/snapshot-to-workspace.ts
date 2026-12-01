@@ -6,7 +6,6 @@ import {
   findWorkspaceSessionRuntimeError,
   hasStartingSessionSummary,
 } from '@/shared/session-runtime';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSelection, type WorkspacePullRequest } from '@/shared/workspace-pr';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
@@ -102,31 +101,31 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
     prUpdatedAt: entry.prUpdatedAt ? new Date(entry.prUpdatedAt) : null,
     ratchetEnabled: entry.ratchetEnabled,
   });
-  const statusReason = deriveWorkspaceStatusReason({
-    lifecycle: entry.status,
-    initQueuePosition: entry.initQueuePosition,
-    archiveIncomplete:
-      entry.statusReason.code === 'ARCHIVE_INCOMPLETE' ||
-      hasArchiveIncompleteMarker(entry.initErrorMessage),
-    hasHadSessions: entry.hasHadSessions,
-    isWorking: entry.isWorking,
-    isSessionStarting:
-      entry.statusReason.code === 'STARTING_SESSION' ||
-      hasStartingSessionSummary(entry.sessionSummaries),
-    pendingRequestType: entry.pendingRequestType,
-    hasSessionRuntimeError:
-      entry.statusReason.code === 'SESSION_ERROR' ||
-      Boolean(findWorkspaceSessionRuntimeError(entry.sessionSummaries)),
-    flowPhase: flow.phase,
-    ciObservation: flow.ciObservation,
-    prState,
-    prCiStatus,
-    ratchetState,
-    ratchetEnabled: entry.ratchetEnabled,
-    hasMergeConflict: prSummary.hasMergeConflict,
-    dispatchStalled: false,
-    prMonitoring: entry.prMonitoring,
-  });
+  const statusReason =
+    entry.statusReason.code === 'SETUP_FAILED' || entry.statusReason.code === 'ARCHIVE_INCOMPLETE'
+      ? entry.statusReason
+      : deriveWorkspaceStatusReason({
+          lifecycle: entry.status,
+          initQueuePosition: entry.initQueuePosition,
+          hasHadSessions: entry.hasHadSessions,
+          isWorking: entry.isWorking,
+          isSessionStarting:
+            entry.statusReason.code === 'STARTING_SESSION' ||
+            hasStartingSessionSummary(entry.sessionSummaries),
+          pendingRequestType: entry.pendingRequestType,
+          hasSessionRuntimeError:
+            entry.statusReason.code === 'SESSION_ERROR' ||
+            Boolean(findWorkspaceSessionRuntimeError(entry.sessionSummaries)),
+          flowPhase: flow.phase,
+          ciObservation: flow.ciObservation,
+          prState,
+          prCiStatus,
+          ratchetState,
+          ratchetEnabled: entry.ratchetEnabled,
+          hasMergeConflict: prSummary.hasMergeConflict,
+          dispatchStalled: false,
+          prMonitoring: entry.prMonitoring,
+        });
   return {
     prSummary,
     prUrl,

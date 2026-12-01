@@ -3,7 +3,11 @@ import type { AskUserQuestion } from './protocol/interaction';
 import { questionValidationSchema } from './question-validation';
 
 export type { AskUserQuestion };
-export { compileQuestionPattern, getStringAnswerError } from './question-validation';
+export {
+  compileQuestionPattern,
+  getStringAnswerError,
+  questionValidationSchema,
+} from './question-validation';
 
 export const companionNoteSchema = z.object({
   questionId: z.string().min(1),

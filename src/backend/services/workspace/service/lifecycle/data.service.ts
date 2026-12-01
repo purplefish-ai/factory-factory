@@ -51,14 +51,18 @@ class WorkspaceDataService {
     return result?.origin ?? null;
   }
 
-  readEventOriginWithWorkspaceStatus(input: { projectId: string; workspaceId: string }) {
+  readEventOriginWithWorkspaceStatus(
+    input: { projectId: string; workspaceId: string; originalSessionId?: string },
+    tx?: Prisma.TransactionClient
+  ) {
     const parsed = z
       .strictObject({
         projectId: z.string().min(1).max(256),
         workspaceId: z.string().min(1).max(256),
+        originalSessionId: z.string().min(1).max(256).optional(),
       })
       .parse(input);
-    return workspaceLaunchOriginAccessor.read(parsed);
+    return workspaceLaunchOriginAccessor.read(parsed, tx);
   }
 
   findById(id: string) {

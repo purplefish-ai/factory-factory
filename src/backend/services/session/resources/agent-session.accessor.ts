@@ -12,6 +12,7 @@ export type AgentSessionRecord = AgentSession;
 const sessionWorkspaceSelect = {
   status: true,
   worktreePath: true,
+  archiveIncomplete: true,
   initErrorMessage: true,
 } satisfies Prisma.WorkspaceSelect;
 
@@ -145,7 +146,7 @@ export interface AgentSessionAccessor {
   findConfigSnapshotState(
     id: string
   ): Promise<(ProviderIdentityExpectation & { model: string }) | null>;
-  findWorkspaceIdForSession(id: string): Promise<string | null>;
+  findWorkspaceIdForSession(id: string, tx?: Prisma.TransactionClient): Promise<string | null>;
   findDispatchWorkspace(id: string): Promise<AgentSessionRecordWithWorkspace['workspace'] | null>;
   findById(id: string): Promise<AgentSessionRecordWithWorkspace | null>;
   findByIds(ids: string[]): Promise<AgentSessionRecord[]>;
@@ -235,8 +236,8 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     });
   }
 
-  async findWorkspaceIdForSession(id: string) {
-    const session = await prisma.agentSession.findUnique({
+  async findWorkspaceIdForSession(id: string, tx: Prisma.TransactionClient = prisma) {
+    const session = await tx.agentSession.findUnique({
       where: { id },
       select: { workspaceId: true },
     });
@@ -247,7 +248,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     // Drive the lookup from the session PK. A nested Prisma select takes two queries,
     // and the inverse relation filter scans Workspace for a matching session.
     const rows = await prisma.$queryRaw<AgentSessionRecordWithWorkspace['workspace'][]>`
-      SELECT w.status, w.worktreePath, w.initErrorMessage
+      SELECT w.status, w.worktreePath, w.initErrorMessage, w.archiveIncomplete
       FROM AgentSession AS s JOIN Workspace AS w ON w.id = s.workspaceId
       WHERE s.id = ${id}
     `;

@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { slackRouter } from './slack.trpc';
 
 const services = {
+  slackFollowupInbox: { recentReasons: vi.fn() },
   slackConnectionService: {
     list: vi.fn(),
     connect: vi.fn(),
@@ -20,6 +21,7 @@ it('blocks remote clients from reading or managing Slack credentials', async () 
   } as never);
   for (const operation of [
     () => caller.list(),
+    () => caller.followupHistory(),
     () => caller.connect({ botToken: 'xoxb-secret' }),
     () => caller.test({ id: 'slack-1' }),
     () => caller.disconnect({ id: 'slack-1' }),
@@ -29,6 +31,31 @@ it('blocks remote clients from reading or managing Slack credentials', async () 
     await expect(operation()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }
   expect(services.slackConnectionService.setAppToken).not.toHaveBeenCalled();
+  expect(services.slackFollowupInbox.recentReasons).not.toHaveBeenCalled();
+});
+
+it('shows only the status fields from the inbox in Slack diagnostics', async () => {
+  services.slackFollowupInbox.recentReasons.mockResolvedValue([
+    {
+      id: 'one',
+      channelId: 'C1',
+      status: 'SKIPPED',
+      reason: 'SLACK_FOLLOWUP_AMBIGUOUS',
+      createdAt: new Date('2026-12-01T14:00:00.000Z'),
+      actorId: 'U-should-not-leak',
+      text: 'Slack content that must stay out of diagnostics',
+    },
+  ]);
+  const caller = slackRouter.createCaller({ appContext: { services } } as never);
+  await expect(caller.followupHistory()).resolves.toEqual([
+    {
+      id: 'one',
+      channelId: 'C1',
+      status: 'SKIPPED',
+      reason: 'SLACK_FOLLOWUP_AMBIGUOUS',
+      createdAt: '2026-12-01T14:00:00.000Z',
+    },
+  ]);
 });
 
 it('rejects unexpected credential fields at the trusted API boundary', async () => {

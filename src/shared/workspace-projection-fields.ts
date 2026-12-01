@@ -106,6 +106,7 @@ export const workspaceProjectionPolicy = {
   },
   worktreePath: { group: 'metadata', required: true, drift: 'metadata' },
   defaultSessionProvider: { group: 'metadata', required: false, drift: 'metadata' },
+  archiveIncomplete: { group: 'metadata', required: false, drift: 'metadata' },
   initErrorMessage: { group: 'metadata', required: true, drift: 'metadata' },
   githubIssueNumber: { group: 'metadata', required: true, drift: 'metadata' },
   githubIssueUrl: { group: 'metadata', required: true, drift: 'metadata' },

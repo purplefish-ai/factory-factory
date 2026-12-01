@@ -20,6 +20,7 @@ import {
   readMailInputSchema,
   workspaceMailSendMetadataSchema,
 } from '@/shared/workspace-mail';
+import { publicWorkspace } from './workspace-helpers';
 
 export const workspaceChildrenRouter = router({
   createChild: trustedLocalProcedure
@@ -230,10 +231,12 @@ export const workspaceChildrenRouter = router({
           message: 'The specified child workspace does not belong to this parent',
         });
       }
-      return archiveWorkspace(
-        child,
-        input.removeGitIndexLock ? { removeGitIndexLock: true } : {},
-        ctx.appContext.services
+      return publicWorkspace(
+        await archiveWorkspace(
+          child,
+          input.removeGitIndexLock ? { removeGitIndexLock: true } : {},
+          ctx.appContext.services
+        )
       );
     }),
 

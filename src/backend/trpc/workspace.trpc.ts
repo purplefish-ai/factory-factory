@@ -27,7 +27,7 @@ import { workspaceGitRouter } from './workspace/git.trpc';
 import { workspaceIdeRouter } from './workspace/ide.trpc';
 import { workspaceInitRouter } from './workspace/init.trpc';
 import { workspaceRunScriptRouter } from './workspace/run-script.trpc';
-import { getWorkspaceWithProjectOrThrow } from './workspace/workspace-helpers';
+import { getWorkspaceWithProjectOrThrow, publicWorkspace } from './workspace/workspace-helpers';
 
 const loggerName = 'workspace-trpc';
 const getLogger = (ctx: Context) => ctx.appContext.services.createLogger(loggerName);
@@ -182,7 +182,7 @@ export const workspaceCoreRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { workspace } = await ctx.appContext.services.launchWorkspace(input);
 
-      return workspace;
+      return publicWorkspace(workspace);
     }),
 
   // Rename a workspace
@@ -295,9 +295,11 @@ export const workspaceCoreRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       try {
-        return await ctx.appContext.services.workspaceDataService.update(input.workspaceId, {
-          defaultSessionProvider: input.defaultSessionProvider,
-        });
+        return publicWorkspace(
+          await ctx.appContext.services.workspaceDataService.update(input.workspaceId, {
+            defaultSessionProvider: input.defaultSessionProvider,
+          })
+        );
       } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === 'P2025') {
           throw new TRPCError({
@@ -315,10 +317,12 @@ export const workspaceCoreRouter = router({
     .mutation(async ({ ctx, input }) => {
       const { archiveWorkspace, workspaceDataService } = ctx.appContext.services;
       const workspace = await getWorkspaceWithProjectOrThrow(workspaceDataService, input.id);
-      return archiveWorkspace(
-        workspace,
-        input.removeGitIndexLock ? { removeGitIndexLock: true } : {},
-        ctx.appContext.services
+      return publicWorkspace(
+        await archiveWorkspace(
+          workspace,
+          input.removeGitIndexLock ? { removeGitIndexLock: true } : {},
+          ctx.appContext.services
+        )
       );
     }),
 
@@ -414,7 +418,7 @@ export const workspaceCoreRouter = router({
             await ctx.appContext.services.sessionDataService.findAgentSessionsByWorkspaceId(
               input.id
             );
-          const result = await workspaceDataService.delete(input.id);
+          const result = publicWorkspace(await workspaceDataService.delete(input.id));
           for (const session of deletedSessions) {
             ctx.appContext.services.sessionDomainService.forgetProviderHistoryIdentity(session.id);
           }
@@ -426,7 +430,7 @@ export const workspaceCoreRouter = router({
   }),
 
   // Refresh factory-factory.json configuration for all workspaces
-  refreshFactoryConfigs: publicProcedure
+  refreshFactoryConfigs: trustedLocalProcedure
     .input(z.object({ projectId: z.string() }))
     .mutation(({ ctx, input }) =>
       ctx.appContext.services.runScriptConfigPersistenceService.refreshFactoryConfigs(

@@ -669,3 +669,91 @@ it('retains incomplete unbound frozen evidence without making it claimable or re
     )
   ).toBeNull();
 });
+
+it('round trips the archive checkpoint and conservatively restores backups without it', async () => {
+  const cases = [
+    {
+      id: 'legacy-failed',
+      status: 'FAILED',
+      flag: undefined,
+      message: 'Archive incomplete: old removal',
+      expected: true,
+    },
+    {
+      id: 'current-setup',
+      status: 'FAILED',
+      flag: false,
+      message: 'Archive incomplete: setup output',
+      expected: false,
+    },
+    {
+      id: 'legacy-marker',
+      status: 'ARCHIVING',
+      flag: undefined,
+      message: 'Archive incomplete: old removal',
+      expected: true,
+    },
+    { id: 'legacy-unknown', status: 'ARCHIVING', flag: undefined, message: null, expected: true },
+    { id: 'upgraded-unknown', status: 'ARCHIVING', flag: false, message: null, expected: true },
+    {
+      id: 'upgraded-marker',
+      status: 'ARCHIVING',
+      flag: true,
+      message: 'Archive incomplete: removal',
+      expected: true,
+    },
+    { id: 'current-preparation', status: 'ARCHIVING', flag: false, message: null, expected: false },
+    { id: 'current-removal', status: 'ARCHIVING', flag: true, message: null, expected: true },
+  ] as const;
+  for (const row of cases) {
+    await db.prisma.workspace.create({
+      data: {
+        id: row.id,
+        projectId: 'p',
+        name: row.id,
+        status: row.status,
+        initErrorMessage: row.message,
+        archiveIncomplete: row.flag ?? false,
+        archiveAttemptId:
+          row.status === 'ARCHIVING' && row.id.startsWith('current-') ? 'current lease' : null,
+      },
+    });
+  }
+  const backup = await dataBackupService.exportData('checkpoint');
+  for (const row of cases) {
+    const exported = backup.data.workspaces.find((w) => w.id === row.id);
+    if (row.status === 'ARCHIVING' && !row.id.startsWith('current-') && !row.flag) {
+      expect(exported).not.toHaveProperty('archiveIncomplete');
+    } else {
+      expect(exported).toMatchObject({ archiveIncomplete: row.flag ?? false });
+    }
+    expect(exported).not.toHaveProperty('archiveAttemptId');
+  }
+  const file = exportDataSchema.parse({
+    ...backup,
+    data: {
+      ...backup.data,
+      workspaces: backup.data.workspaces.map((row) => {
+        if (!row.id.startsWith('legacy-')) {
+          return row;
+        }
+        const { archiveIncomplete: _legacyOmission, ...legacy } = row;
+        return legacy;
+      }),
+    },
+  });
+  await clearIntegrationDatabase(db.prisma);
+  await dataBackupService.importData(file);
+  const roundTrip = await dataBackupService.exportData('checkpoint');
+  for (const row of cases) {
+    expect(await db.prisma.workspace.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({
+      status: 'FAILED',
+      archiveIncomplete: row.expected,
+      archiveAttemptId: null,
+    });
+    expect(roundTrip.data.workspaces.find((w) => w.id === row.id)).toMatchObject({
+      status: 'FAILED',
+      archiveIncomplete: row.expected,
+    });
+  }
+});

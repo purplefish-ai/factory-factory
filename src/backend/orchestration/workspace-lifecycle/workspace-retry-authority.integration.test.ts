@@ -416,12 +416,26 @@ it('projects the same retry budget enforced by the writer', async () => {
   );
   expect(initialize).not.toHaveBeenCalled();
 });
+it('allows setup retry when a fresh setup failure quotes the historical archive prefix', async () => {
+  await finished();
+  await db.prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { status: 'FAILED', initErrorMessage: 'Archive incomplete: setup command failed' },
+  });
+  expect(await caller.getInitStatus({ id: workspaceId })).toMatchObject({
+    archiveIncomplete: false,
+    retryAvailability: { status: 'AVAILABLE' },
+  });
+  await caller.retryInit({ id: workspaceId });
+  expect(initialize).toHaveBeenCalled();
+});
 it('offers no setup retry once an archive has started removing the worktree', async () => {
   await finished();
   await db.prisma.workspace.update({
     where: { id: workspaceId },
     data: {
       status: 'FAILED',
+      archiveIncomplete: true,
       initErrorMessage: 'Archive incomplete: remove failed. Archive again to finish.',
     },
   });

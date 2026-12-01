@@ -4,6 +4,7 @@ import { createLogger } from '@/backend/services/logger.service';
 import { sessionLifecycleEventAccessor } from '@/backend/services/session/resources/session-lifecycle-event.accessor';
 import {
   acpRuntimeManager,
+  type AcpProcessHandle,
   fetchClaudeModelCatalogFromAcp,
   fetchCodexModelCatalogFromAppServer,
 } from '@/backend/services/session/service/acp';
@@ -53,6 +54,39 @@ import { sessionDomainService } from '@/backend/services/session/service/store/s
 import { workspaceDataService, workspaceNotificationService } from '@/backend/services/workspace';
 
 const logger = createLogger('session');
+
+type BackgroundPromptReadinessPorts = {
+  acpRuntimeManager: {
+    getClient(
+      sessionId: string
+    ):
+      | Pick<
+          AcpProcessHandle,
+          'isRunning' | 'configurationReady' | 'pendingConfigUpdates' | 'isPromptInFlight'
+        >
+      | undefined;
+    isStopInProgress(sessionId: string): boolean;
+  };
+  sessionDomainService: {
+    getQueueLength(sessionId: string, options: { includeDispatching: true }): number;
+  };
+};
+
+/** Capture a live runtime without displacing local queued or preparing work. */
+export function readReadyBackgroundPromptRuntime(
+  sessionId: string,
+  ports: BackgroundPromptReadinessPorts
+): object | null {
+  const runtime = ports.acpRuntimeManager.getClient(sessionId);
+  return runtime?.isRunning() &&
+    !runtime.configurationReady &&
+    !runtime.pendingConfigUpdates &&
+    !runtime.isPromptInFlight &&
+    !ports.acpRuntimeManager.isStopInProgress(sessionId) &&
+    ports.sessionDomainService.getQueueLength(sessionId, { includeDispatching: true }) === 0
+    ? runtime
+    : null;
+}
 
 function cancelTimedOutToolPrompt(sessionId: string, toolUseId: string, toolName: string): void {
   if (!acpRuntimeManager.isSessionRunning(sessionId)) {

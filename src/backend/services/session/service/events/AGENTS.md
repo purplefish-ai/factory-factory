@@ -67,6 +67,10 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   reach the session, so one attached after a backend restart shows its context
   occupancy and can compact. `acp-event-processor.replay-suppression.test.ts`,
   `acp-event-processor.notices.test.ts`.
+- Provider history replay can rebuild the transcript when local hydration is
+  unavailable. Replayed tool updates never reach interceptors or start live tool
+  timers, including when startup buffers them until resume finishes.
+  `../acp/acp-client-factory.test.ts`.
 - Structured provider warnings retain their identity and revision in the
   transcript. Reconnect revisions update one row, and nonempty response text,
   reasoning, tool updates, plan updates or successful prompt completion can mark

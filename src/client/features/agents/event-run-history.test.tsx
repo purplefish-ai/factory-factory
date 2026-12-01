@@ -217,6 +217,71 @@ describe('EventRunHistory', () => {
     });
     await waitForCheck(() => expect(article.textContent).toContain('Reviewed'));
   });
+
+  it('shows reply forwarding notices and explains how to repair missing Slack scope', async () => {
+    const run = eventRunFixture({
+      slackDeliveries: [
+        {
+          id: 'notice-sent',
+          lane: 'FOLLOWUP_NOTICE',
+          kind: 'FOLLOWUP_NOTICE',
+          status: 'SENT',
+          permalink: 'https://slack.com/archives/C1/p1',
+          reasonCode: null,
+        },
+        {
+          id: 'notice-failed',
+          lane: 'FOLLOWUP_NOTICE',
+          kind: 'FOLLOWUP_NOTICE',
+          status: 'FAILED',
+          permalink: null,
+          reasonCode: 'SLACK_POST_MISSING_SCOPE',
+        },
+      ],
+    });
+    pages.first = { items: [run], nextCursor: null };
+    render();
+
+    await waitForCheck(() => {
+      expect(runArticle(run.id).textContent).toContain('Slack reply forwarding notice');
+      expect(runArticle(run.id).textContent).toContain(
+        'Add the chat:write scope to the Slack app, then reinstall it. Reconnect the bot in Factory Factory. Reply forwarding starts after the bot posts the notice.'
+      );
+      expect(
+        runArticle(run.id).querySelector('a[href="https://slack.com/archives/C1/p1"]')?.textContent
+      ).toContain('View Slack notice');
+    });
+  });
+
+  it('lets the owning project post a new forwarding notice after checking Slack', async () => {
+    const run = eventRunFixture({
+      slackDeliveries: [
+        {
+          id: 'notice-uncertain',
+          lane: 'FOLLOWUP_NOTICE',
+          kind: 'FOLLOWUP_NOTICE',
+          status: 'UNCERTAIN',
+          permalink: null,
+          reasonCode: 'SLACK_POST_UNCONFIRMED',
+        },
+      ],
+    });
+    pages.first = { items: [run], nextCursor: null };
+    render();
+
+    await waitForCheck(() => {
+      expect(runArticle(run.id).textContent).toContain('Check the Slack thread first.');
+      expect(runArticle(run.id).textContent).toContain('This posts a new forwarding notice.');
+    });
+    await act(() => button('Post a new notice').click());
+    expect(reviewDelivery).toHaveBeenCalledWith({
+      projectId: 'owner',
+      agentId: 'event-agent',
+      runId: run.id,
+      deliveryId: 'notice-uncertain',
+    });
+  });
+
   it('labels an archived workspace while keeping its run outcome and pull request', async () => {
     pages.first = {
       items: [eventRunFixture({ workspaceStatus: 'ARCHIVED' })],

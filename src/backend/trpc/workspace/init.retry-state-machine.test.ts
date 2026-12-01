@@ -94,6 +94,7 @@ describe('setup retry of a workspace whose archive did not finish', () => {
     ...readyWithWarningButNoWorktree,
     status: 'FAILED' as const,
     worktreePath: '/tmp/worktrees/w1',
+    archiveIncomplete: true,
     initErrorMessage: 'Archive incomplete: remove failed. Archive again to finish.',
   };
 
@@ -125,6 +126,7 @@ describe('setup retry of a workspace whose archive did not finish', () => {
   });
 
   it.each([
+    ['transition', () => workspaceStateMachine.transition('w1', 'PROVISIONING')],
     ['startProvisioning', () => workspaceStateMachine.startProvisioning('w1')],
     ['resetToNew', () => workspaceStateMachine.resetToNew('w1')],
   ])('is refused by the state machine in %s', async (_name, retry) => {

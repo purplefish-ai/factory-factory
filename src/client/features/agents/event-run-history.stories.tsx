@@ -100,6 +100,22 @@ export const SlackDeliveries: Story = {
                   permalink: null,
                   reasonCode: 'SLACK_POST_MISSING_SCOPE',
                 },
+                {
+                  id: 'receipt-4',
+                  lane: 'FOLLOWUP_NOTICE',
+                  kind: 'FOLLOWUP_NOTICE',
+                  status: 'SENT',
+                  permalink: 'https://slack.com/archives/C123/p1700000002000000',
+                  reasonCode: null,
+                },
+                {
+                  id: 'receipt-5',
+                  lane: 'FOLLOWUP_NOTICE',
+                  kind: 'FOLLOWUP_NOTICE',
+                  status: 'UNCERTAIN',
+                  permalink: null,
+                  reasonCode: 'SLACK_POST_UNCONFIRMED',
+                },
               ],
             }),
           ],
@@ -112,7 +128,11 @@ export const SlackDeliveries: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: /View Slack message/ })).toBeVisible();
     await expect(canvas.getByRole('link', { name: /View Slack reply/ })).toBeVisible();
-    await expect(canvas.getByText('Unable to confirm delivery')).toBeVisible();
+    await expect(canvas.getAllByText('Slack reply forwarding notice')).toHaveLength(2);
+    await expect(canvas.getByRole('link', { name: /View Slack notice/ })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Post a new notice' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Mark reviewed' })).toBeVisible();
+    await expect(canvas.getAllByText('Unable to confirm delivery')).toHaveLength(2);
     await expect(canvas.getByText('Delivery failed')).toBeVisible();
   },
 };

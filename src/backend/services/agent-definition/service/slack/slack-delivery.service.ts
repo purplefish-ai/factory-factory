@@ -95,7 +95,7 @@ export function createSlackDeliveryService(
     attempt: AgentSlackDelivery,
     address: DeliveryAddress,
     authorize: () => Promise<DeliveryAddress | null>,
-    reasons: { notConnected: string; revoked: string }
+    reasons: { notConnected: string; revoked: string; releaseWhenRevoked?: boolean }
   ) {
     const token = await currentToken(address);
     if (!token) {
@@ -107,7 +107,10 @@ export function createSlackDeliveryService(
     }
     const current = await authorize();
     if (current?.id !== address.id) {
-      return { ready: false as const, row: await settleUnsent(attempt, reasons.revoked) };
+      const row = reasons.releaseWhenRevoked
+        ? await delivery.releaseUnsentFollowupNotice(attempt)
+        : await settleUnsent(attempt, reasons.revoked);
+      return { ready: false as const, row };
     }
     if (Date.now() + slackPostTimeoutMs >= deadline.getTime()) {
       return { ready: false as const, row: await settleUnsent(attempt, 'SLACK_ATTEMPT_EXPIRED') };
@@ -169,6 +172,63 @@ export function createSlackDeliveryService(
   }
 
   return {
+    async postFollowupNotice({
+      binding,
+      deliveryKey,
+      authorize,
+      signal,
+    }: {
+      binding: DeliveryAddress;
+      deliveryKey: string;
+      authorize: () => Promise<DeliveryAddress | null>;
+      signal: AbortSignal;
+    }) {
+      if (signal.aborted) {
+        return;
+      }
+      const attempt = await delivery.claimFollowupNotice(binding.id, deliveryKey, new Date());
+      if (!attempt) {
+        return;
+      }
+      const prepared = await prepareSend(attempt, binding, authorize, {
+        notConnected: 'SLACK_THREAD_NOT_CONNECTED',
+        revoked: 'SLACK_FOLLOWUP_REVOKED',
+        releaseWhenRevoked: true,
+      });
+      if (!prepared.ready) {
+        return;
+      }
+      const result = signal.aborted
+        ? {
+            status: 'RETRYABLE' as const,
+            reasonCode: 'SLACK_FOLLOWUP_DEFERRED',
+            retryAfterMs: 5000,
+          }
+        : await postSlackMessage(
+            request,
+            prepared.token,
+            {
+              channel: prepared.current.channelId,
+              threadTs: prepared.current.threadRootTs,
+              text: 'Factory Factory is linked to this thread. Eligible replies continue the existing workspace and may be sent to its configured AI provider.',
+            },
+            signal
+          );
+      await delivery.settle(
+        attempt,
+        result.status === 'SENT'
+          ? {
+              ...result,
+              permalink: slackMessagePermalink(
+                result.slackChannelId,
+                result.slackMessageTs,
+                prepared.current.threadRootTs
+              ),
+            }
+          : result,
+        new Date()
+      );
+    },
     async replyToThread({
       binding,
       input,

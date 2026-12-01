@@ -7,6 +7,8 @@ import { rebuildTranscriptIndex, setNextOrderFromTranscript } from './session-tr
 
 const MAX_TRACKED_HISTORY_RETRY_SESSIONS = 1024;
 
+export type QueueLengthOptions = { includeDispatching?: boolean };
+
 export class SessionStoreRegistry {
   private readonly stores = new Map<string, SessionStore>();
   private readonly nextHistoryRetryAtBySession = new Map<string, number>();
@@ -102,8 +104,10 @@ export class SessionStoreRegistry {
     return [...this.stores.values()].some((store) => store.queue.length > 0);
   }
 
-  getQueueLength(sessionId: string): number {
-    return this.getExisting(sessionId)?.queue.length ?? 0;
+  getQueueLength(sessionId: string, options?: QueueLengthOptions): number {
+    const store = this.getExisting(sessionId);
+    const queued = store?.queue.length ?? 0;
+    return options?.includeDispatching ? queued + (store?.dispatching?.size ?? 0) : queued;
   }
 
   getQueueSnapshot(sessionId: string): QueuedMessage[] {

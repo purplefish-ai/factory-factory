@@ -5,16 +5,23 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
-import { waitForCheck } from '@/test-utils/react-act';
 import { AssistantMessageRenderer } from './assistant-message-renderer';
 
-const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
+const chunk = vi.hoisted(() => ({
+  fail: true,
+  attempts: 0,
+  retryFinished: Promise.withResolvers<void>(),
+}));
 vi.mock('./widget-surface-renderer', async (importOriginal) => {
   chunk.attempts++;
   if (chunk.fail) {
     throw new Error('Widget chunk unavailable');
   }
-  return await importOriginal();
+  try {
+    return await importOriginal();
+  } finally {
+    chunk.retryFinished.resolve();
+  }
 });
 
 function widgetMessage(id: string, text: string): AgentMessage {
@@ -45,7 +52,8 @@ it('keeps a failed widget readable and retries the lazy chunk for the next widge
   const second = widgetMessage('second-widget', 'Second widget');
   try {
     await act(() => root.render(<AssistantMessageRenderer key="first" message={first} />));
-    await waitForCheck(() => expect(reportError).toHaveBeenCalledOnce());
+    await act(() => vi.dynamicImportSettled());
+    expect(reportError).toHaveBeenCalledOnce();
     expect(reportError.mock.calls[0]?.[0]).toHaveProperty(
       'cause.cause.message',
       expect.any(String)
@@ -60,7 +68,12 @@ it('keeps a failed widget readable and retries the lazy chunk for the next widge
         <AssistantMessageRenderer key="second" message={second} />,
       ])
     );
-    await waitForCheck(() => expect(container.textContent).toContain('Second widget'));
+    await act(async () => {
+      // Vitest can report settled imports before the async mock starts importOriginal.
+      await chunk.retryFinished.promise;
+      await vi.dynamicImportSettled();
+    });
+    expect(container.textContent).toContain('Second widget');
     expect(container.textContent).toContain('Fallback for first-widget');
     expect(chunk.attempts).toBe(2);
     expect(reportError).toHaveBeenCalledOnce();

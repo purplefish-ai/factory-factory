@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { workspaceArchiveRecoveryAccessor } from './workspace-archive-recovery.accessor';
 
 const mockCreate = vi.fn();
 const mockFindMany = vi.fn();
@@ -190,7 +191,7 @@ describe('workspaceAccessor', () => {
     expect(mockFindMany).toHaveBeenCalledWith({
       where: { projectId: 'project-1', status: { notIn: ['ARCHIVING', 'ARCHIVED'] } },
       orderBy: { updatedAt: 'desc' },
-      omit: { initOutput: true, creationMetadata: true },
+      omit: { initOutput: true, creationMetadata: true, archiveAttemptId: true },
       include: {
         agentSessions: { omit: { providerMetadata: true } },
         terminalSessions: true,
@@ -228,7 +229,7 @@ describe('workspaceAccessor', () => {
   });
 
   describe('hot-path reads leave out large blob columns', () => {
-    const blobOmit = { initOutput: true, creationMetadata: true };
+    const blobOmit = { initOutput: true, creationMetadata: true, archiveAttemptId: true };
     const sessionsWithoutBlobs = {
       agentSessions: { omit: { providerMetadata: true } },
       terminalSessions: true,
@@ -381,7 +382,7 @@ describe('workspaceAccessor', () => {
       const cutoff = new Date('2024-01-15T11:58:00Z');
       mockFindMany.mockResolvedValue([{ id: 'ws-archiving' }]);
 
-      const result = await workspaceAccessor.findStaleArchivingIds(cutoff, 10);
+      const result = await workspaceArchiveRecoveryAccessor.findStaleArchivingIds(cutoff, 10);
 
       expect(result).toEqual(['ws-archiving']);
       expect(mockFindMany).toHaveBeenCalledWith({

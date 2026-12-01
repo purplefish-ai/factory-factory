@@ -482,7 +482,10 @@ describe('workspaceChildrenRouter', () => {
 
   it('archives a validated child and counts pending notifications', async () => {
     mockFindByIdWithProject.mockResolvedValue(child);
-    mockArchiveWorkspace.mockResolvedValue({ archived: true });
+    mockArchiveWorkspace.mockResolvedValue({
+      archived: true,
+      archiveAttemptId: 'internal-attempt',
+    });
     mockCountPending.mockResolvedValue(3);
     const { caller, services } = createCaller();
 

@@ -20,8 +20,18 @@ export type AgentConnectionModel = runtime.Types.Result.DefaultSelection<Prisma.
 
 export type AggregateAgentConnection = {
   _count: AgentConnectionCountAggregateOutputType | null
+  _avg: AgentConnectionAvgAggregateOutputType | null
+  _sum: AgentConnectionSumAggregateOutputType | null
   _min: AgentConnectionMinAggregateOutputType | null
   _max: AgentConnectionMaxAggregateOutputType | null
+}
+
+export type AgentConnectionAvgAggregateOutputType = {
+  slackFollowupRevision: number | null
+}
+
+export type AgentConnectionSumAggregateOutputType = {
+  slackFollowupRevision: number | null
 }
 
 export type AgentConnectionMinAggregateOutputType = {
@@ -33,6 +43,7 @@ export type AgentConnectionMinAggregateOutputType = {
   credentialsEncrypted: string | null
   appCredentialsEncrypted: string | null
   appId: string | null
+  slackFollowupRevision: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -46,6 +57,7 @@ export type AgentConnectionMaxAggregateOutputType = {
   credentialsEncrypted: string | null
   appCredentialsEncrypted: string | null
   appId: string | null
+  slackFollowupRevision: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -59,11 +71,20 @@ export type AgentConnectionCountAggregateOutputType = {
   credentialsEncrypted: number
   appCredentialsEncrypted: number
   appId: number
+  slackFollowupRevision: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
+
+export type AgentConnectionAvgAggregateInputType = {
+  slackFollowupRevision?: true
+}
+
+export type AgentConnectionSumAggregateInputType = {
+  slackFollowupRevision?: true
+}
 
 export type AgentConnectionMinAggregateInputType = {
   id?: true
@@ -74,6 +95,7 @@ export type AgentConnectionMinAggregateInputType = {
   credentialsEncrypted?: true
   appCredentialsEncrypted?: true
   appId?: true
+  slackFollowupRevision?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -87,6 +109,7 @@ export type AgentConnectionMaxAggregateInputType = {
   credentialsEncrypted?: true
   appCredentialsEncrypted?: true
   appId?: true
+  slackFollowupRevision?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -100,6 +123,7 @@ export type AgentConnectionCountAggregateInputType = {
   credentialsEncrypted?: true
   appCredentialsEncrypted?: true
   appId?: true
+  slackFollowupRevision?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -143,6 +167,18 @@ export type AgentConnectionAggregateArgs<ExtArgs extends runtime.Types.Extension
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: AgentConnectionAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: AgentConnectionSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: AgentConnectionMinAggregateInputType
@@ -173,6 +209,8 @@ export type AgentConnectionGroupByArgs<ExtArgs extends runtime.Types.Extensions.
   take?: number
   skip?: number
   _count?: AgentConnectionCountAggregateInputType | true
+  _avg?: AgentConnectionAvgAggregateInputType
+  _sum?: AgentConnectionSumAggregateInputType
   _min?: AgentConnectionMinAggregateInputType
   _max?: AgentConnectionMaxAggregateInputType
 }
@@ -186,9 +224,12 @@ export type AgentConnectionGroupByOutputType = {
   credentialsEncrypted: string | null
   appCredentialsEncrypted: string | null
   appId: string | null
+  slackFollowupRevision: number
   createdAt: Date
   updatedAt: Date
   _count: AgentConnectionCountAggregateOutputType | null
+  _avg: AgentConnectionAvgAggregateOutputType | null
+  _sum: AgentConnectionSumAggregateOutputType | null
   _min: AgentConnectionMinAggregateOutputType | null
   _max: AgentConnectionMaxAggregateOutputType | null
 }
@@ -220,12 +261,14 @@ export type AgentConnectionWhereInput = {
   credentialsEncrypted?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
   appCredentialsEncrypted?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
   appId?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
+  slackFollowupRevision?: Prisma.IntFilter<"AgentConnection"> | number
   createdAt?: Prisma.DateTimeFilter<"AgentConnection"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentConnection"> | Date | string
   triggers?: Prisma.AgentTriggerListRelationFilter
   sourceState?: Prisma.XOR<Prisma.AgentSourceStateNullableScalarRelationFilter, Prisma.AgentSourceStateWhereInput> | null
   events?: Prisma.AgentEventListRelationFilter
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetListRelationFilter
+  slackFollowups?: Prisma.AgentSlackFollowupListRelationFilter
 }
 
 export type AgentConnectionOrderByWithRelationInput = {
@@ -237,12 +280,14 @@ export type AgentConnectionOrderByWithRelationInput = {
   credentialsEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   appCredentialsEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   appId?: Prisma.SortOrderInput | Prisma.SortOrder
+  slackFollowupRevision?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   triggers?: Prisma.AgentTriggerOrderByRelationAggregateInput
   sourceState?: Prisma.AgentSourceStateOrderByWithRelationInput
   events?: Prisma.AgentEventOrderByRelationAggregateInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetOrderByRelationAggregateInput
+  slackFollowups?: Prisma.AgentSlackFollowupOrderByRelationAggregateInput
 }
 
 export type AgentConnectionWhereUniqueInput = Prisma.AtLeast<{
@@ -258,12 +303,14 @@ export type AgentConnectionWhereUniqueInput = Prisma.AtLeast<{
   credentialsEncrypted?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
   appCredentialsEncrypted?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
   appId?: Prisma.StringNullableFilter<"AgentConnection"> | string | null
+  slackFollowupRevision?: Prisma.IntFilter<"AgentConnection"> | number
   createdAt?: Prisma.DateTimeFilter<"AgentConnection"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgentConnection"> | Date | string
   triggers?: Prisma.AgentTriggerListRelationFilter
   sourceState?: Prisma.XOR<Prisma.AgentSourceStateNullableScalarRelationFilter, Prisma.AgentSourceStateWhereInput> | null
   events?: Prisma.AgentEventListRelationFilter
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetListRelationFilter
+  slackFollowups?: Prisma.AgentSlackFollowupListRelationFilter
 }, "id" | "provider_externalId">
 
 export type AgentConnectionOrderByWithAggregationInput = {
@@ -275,11 +322,14 @@ export type AgentConnectionOrderByWithAggregationInput = {
   credentialsEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   appCredentialsEncrypted?: Prisma.SortOrderInput | Prisma.SortOrder
   appId?: Prisma.SortOrderInput | Prisma.SortOrder
+  slackFollowupRevision?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.AgentConnectionCountOrderByAggregateInput
+  _avg?: Prisma.AgentConnectionAvgOrderByAggregateInput
   _max?: Prisma.AgentConnectionMaxOrderByAggregateInput
   _min?: Prisma.AgentConnectionMinOrderByAggregateInput
+  _sum?: Prisma.AgentConnectionSumOrderByAggregateInput
 }
 
 export type AgentConnectionScalarWhereWithAggregatesInput = {
@@ -294,6 +344,7 @@ export type AgentConnectionScalarWhereWithAggregatesInput = {
   credentialsEncrypted?: Prisma.StringNullableWithAggregatesFilter<"AgentConnection"> | string | null
   appCredentialsEncrypted?: Prisma.StringNullableWithAggregatesFilter<"AgentConnection"> | string | null
   appId?: Prisma.StringNullableWithAggregatesFilter<"AgentConnection"> | string | null
+  slackFollowupRevision?: Prisma.IntWithAggregatesFilter<"AgentConnection"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgentConnection"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"AgentConnection"> | Date | string
 }
@@ -307,12 +358,14 @@ export type AgentConnectionCreateInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateInput = {
@@ -324,12 +377,14 @@ export type AgentConnectionUncheckedCreateInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUpdateInput = {
@@ -341,12 +396,14 @@ export type AgentConnectionUpdateInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateInput = {
@@ -358,12 +415,14 @@ export type AgentConnectionUncheckedUpdateInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateManyInput = {
@@ -375,6 +434,7 @@ export type AgentConnectionCreateManyInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -388,6 +448,7 @@ export type AgentConnectionUpdateManyMutationInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -401,6 +462,7 @@ export type AgentConnectionUncheckedUpdateManyInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -419,8 +481,13 @@ export type AgentConnectionCountOrderByAggregateInput = {
   credentialsEncrypted?: Prisma.SortOrder
   appCredentialsEncrypted?: Prisma.SortOrder
   appId?: Prisma.SortOrder
+  slackFollowupRevision?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type AgentConnectionAvgOrderByAggregateInput = {
+  slackFollowupRevision?: Prisma.SortOrder
 }
 
 export type AgentConnectionMaxOrderByAggregateInput = {
@@ -432,6 +499,7 @@ export type AgentConnectionMaxOrderByAggregateInput = {
   credentialsEncrypted?: Prisma.SortOrder
   appCredentialsEncrypted?: Prisma.SortOrder
   appId?: Prisma.SortOrder
+  slackFollowupRevision?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -445,8 +513,13 @@ export type AgentConnectionMinOrderByAggregateInput = {
   credentialsEncrypted?: Prisma.SortOrder
   appCredentialsEncrypted?: Prisma.SortOrder
   appId?: Prisma.SortOrder
+  slackFollowupRevision?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type AgentConnectionSumOrderByAggregateInput = {
+  slackFollowupRevision?: Prisma.SortOrder
 }
 
 export type AgentConnectionScalarRelationFilter = {
@@ -493,6 +566,20 @@ export type AgentConnectionUpdateOneWithoutTriggersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentConnectionUpdateToOneWithWhereWithoutTriggersInput, Prisma.AgentConnectionUpdateWithoutTriggersInput>, Prisma.AgentConnectionUncheckedUpdateWithoutTriggersInput>
 }
 
+export type AgentConnectionCreateNestedOneWithoutSlackFollowupsInput = {
+  create?: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackFollowupsInput>
+  connectOrCreate?: Prisma.AgentConnectionCreateOrConnectWithoutSlackFollowupsInput
+  connect?: Prisma.AgentConnectionWhereUniqueInput
+}
+
+export type AgentConnectionUpdateOneRequiredWithoutSlackFollowupsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackFollowupsInput>
+  connectOrCreate?: Prisma.AgentConnectionCreateOrConnectWithoutSlackFollowupsInput
+  upsert?: Prisma.AgentConnectionUpsertWithoutSlackFollowupsInput
+  connect?: Prisma.AgentConnectionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentConnectionUpdateToOneWithWhereWithoutSlackFollowupsInput, Prisma.AgentConnectionUpdateWithoutSlackFollowupsInput>, Prisma.AgentConnectionUncheckedUpdateWithoutSlackFollowupsInput>
+}
+
 export type AgentConnectionCreateNestedOneWithoutSourceStateInput = {
   create?: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSourceStateInput, Prisma.AgentConnectionUncheckedCreateWithoutSourceStateInput>
   connectOrCreate?: Prisma.AgentConnectionCreateOrConnectWithoutSourceStateInput
@@ -530,11 +617,13 @@ export type AgentConnectionCreateWithoutSlackVerificationTargetsInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput = {
@@ -546,11 +635,13 @@ export type AgentConnectionUncheckedCreateWithoutSlackVerificationTargetsInput =
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutSlackVerificationTargetsInput = {
@@ -578,11 +669,13 @@ export type AgentConnectionUpdateWithoutSlackVerificationTargetsInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput = {
@@ -594,11 +687,13 @@ export type AgentConnectionUncheckedUpdateWithoutSlackVerificationTargetsInput =
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateWithoutTriggersInput = {
@@ -610,11 +705,13 @@ export type AgentConnectionCreateWithoutTriggersInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutTriggersInput = {
@@ -626,11 +723,13 @@ export type AgentConnectionUncheckedCreateWithoutTriggersInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutTriggersInput = {
@@ -658,11 +757,13 @@ export type AgentConnectionUpdateWithoutTriggersInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutTriggersInput = {
@@ -674,8 +775,98 @@ export type AgentConnectionUncheckedUpdateWithoutTriggersInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
+  events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedUpdateManyWithoutConnectionNestedInput
+}
+
+export type AgentConnectionCreateWithoutSlackFollowupsInput = {
+  id?: string
+  provider: $Enums.AgentConnectionProvider
+  externalId: string
+  name: string
+  isEnabled?: boolean
+  credentialsEncrypted?: string | null
+  appCredentialsEncrypted?: string | null
+  appId?: string | null
+  slackFollowupRevision?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
+  sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
+  events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
+}
+
+export type AgentConnectionUncheckedCreateWithoutSlackFollowupsInput = {
+  id?: string
+  provider: $Enums.AgentConnectionProvider
+  externalId: string
+  name: string
+  isEnabled?: boolean
+  credentialsEncrypted?: string | null
+  appCredentialsEncrypted?: string | null
+  appId?: string | null
+  slackFollowupRevision?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
+  sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
+  events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
+}
+
+export type AgentConnectionCreateOrConnectWithoutSlackFollowupsInput = {
+  where: Prisma.AgentConnectionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackFollowupsInput>
+}
+
+export type AgentConnectionUpsertWithoutSlackFollowupsInput = {
+  update: Prisma.XOR<Prisma.AgentConnectionUpdateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedUpdateWithoutSlackFollowupsInput>
+  create: Prisma.XOR<Prisma.AgentConnectionCreateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedCreateWithoutSlackFollowupsInput>
+  where?: Prisma.AgentConnectionWhereInput
+}
+
+export type AgentConnectionUpdateToOneWithWhereWithoutSlackFollowupsInput = {
+  where?: Prisma.AgentConnectionWhereInput
+  data: Prisma.XOR<Prisma.AgentConnectionUpdateWithoutSlackFollowupsInput, Prisma.AgentConnectionUncheckedUpdateWithoutSlackFollowupsInput>
+}
+
+export type AgentConnectionUpdateWithoutSlackFollowupsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.EnumAgentConnectionProviderFieldUpdateOperationsInput | $Enums.AgentConnectionProvider
+  externalId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
+  sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
+  events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
+  slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
+}
+
+export type AgentConnectionUncheckedUpdateWithoutSlackFollowupsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  provider?: Prisma.EnumAgentConnectionProviderFieldUpdateOperationsInput | $Enums.AgentConnectionProvider
+  externalId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
@@ -690,11 +881,13 @@ export type AgentConnectionCreateWithoutSourceStateInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   events?: Prisma.AgentEventCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutSourceStateInput = {
@@ -706,11 +899,13 @@ export type AgentConnectionUncheckedCreateWithoutSourceStateInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   events?: Prisma.AgentEventUncheckedCreateNestedManyWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutSourceStateInput = {
@@ -738,11 +933,13 @@ export type AgentConnectionUpdateWithoutSourceStateInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   events?: Prisma.AgentEventUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutSourceStateInput = {
@@ -754,11 +951,13 @@ export type AgentConnectionUncheckedUpdateWithoutSourceStateInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   events?: Prisma.AgentEventUncheckedUpdateManyWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionCreateWithoutEventsInput = {
@@ -770,11 +969,13 @@ export type AgentConnectionCreateWithoutEventsInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateCreateNestedOneWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionUncheckedCreateWithoutEventsInput = {
@@ -786,11 +987,13 @@ export type AgentConnectionUncheckedCreateWithoutEventsInput = {
   credentialsEncrypted?: string | null
   appCredentialsEncrypted?: string | null
   appId?: string | null
+  slackFollowupRevision?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutConnectionInput
   sourceState?: Prisma.AgentSourceStateUncheckedCreateNestedOneWithoutConnectionInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedCreateNestedManyWithoutConnectionInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedCreateNestedManyWithoutConnectionInput
 }
 
 export type AgentConnectionCreateOrConnectWithoutEventsInput = {
@@ -818,11 +1021,13 @@ export type AgentConnectionUpdateWithoutEventsInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUpdateOneWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUpdateManyWithoutConnectionNestedInput
 }
 
 export type AgentConnectionUncheckedUpdateWithoutEventsInput = {
@@ -834,11 +1039,13 @@ export type AgentConnectionUncheckedUpdateWithoutEventsInput = {
   credentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appCredentialsEncrypted?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   appId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  slackFollowupRevision?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutConnectionNestedInput
   sourceState?: Prisma.AgentSourceStateUncheckedUpdateOneWithoutConnectionNestedInput
   slackVerificationTargets?: Prisma.AgentSlackVerificationTargetUncheckedUpdateManyWithoutConnectionNestedInput
+  slackFollowups?: Prisma.AgentSlackFollowupUncheckedUpdateManyWithoutConnectionNestedInput
 }
 
 
@@ -850,12 +1057,14 @@ export type AgentConnectionCountOutputType = {
   triggers: number
   events: number
   slackVerificationTargets: number
+  slackFollowups: number
 }
 
 export type AgentConnectionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   triggers?: boolean | AgentConnectionCountOutputTypeCountTriggersArgs
   events?: boolean | AgentConnectionCountOutputTypeCountEventsArgs
   slackVerificationTargets?: boolean | AgentConnectionCountOutputTypeCountSlackVerificationTargetsArgs
+  slackFollowups?: boolean | AgentConnectionCountOutputTypeCountSlackFollowupsArgs
 }
 
 /**
@@ -889,6 +1098,13 @@ export type AgentConnectionCountOutputTypeCountSlackVerificationTargetsArgs<ExtA
   where?: Prisma.AgentSlackVerificationTargetWhereInput
 }
 
+/**
+ * AgentConnectionCountOutputType without action
+ */
+export type AgentConnectionCountOutputTypeCountSlackFollowupsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentSlackFollowupWhereInput
+}
+
 
 export type AgentConnectionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -899,12 +1115,14 @@ export type AgentConnectionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   credentialsEncrypted?: boolean
   appCredentialsEncrypted?: boolean
   appId?: boolean
+  slackFollowupRevision?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   triggers?: boolean | Prisma.AgentConnection$triggersArgs<ExtArgs>
   sourceState?: boolean | Prisma.AgentConnection$sourceStateArgs<ExtArgs>
   events?: boolean | Prisma.AgentConnection$eventsArgs<ExtArgs>
   slackVerificationTargets?: boolean | Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>
+  slackFollowups?: boolean | Prisma.AgentConnection$slackFollowupsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentConnectionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentConnection"]>
 
@@ -917,6 +1135,7 @@ export type AgentConnectionSelectCreateManyAndReturn<ExtArgs extends runtime.Typ
   credentialsEncrypted?: boolean
   appCredentialsEncrypted?: boolean
   appId?: boolean
+  slackFollowupRevision?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["agentConnection"]>
@@ -930,6 +1149,7 @@ export type AgentConnectionSelectUpdateManyAndReturn<ExtArgs extends runtime.Typ
   credentialsEncrypted?: boolean
   appCredentialsEncrypted?: boolean
   appId?: boolean
+  slackFollowupRevision?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["agentConnection"]>
@@ -943,16 +1163,18 @@ export type AgentConnectionSelectScalar = {
   credentialsEncrypted?: boolean
   appCredentialsEncrypted?: boolean
   appId?: boolean
+  slackFollowupRevision?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AgentConnectionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "provider" | "externalId" | "name" | "isEnabled" | "credentialsEncrypted" | "appCredentialsEncrypted" | "appId" | "createdAt" | "updatedAt", ExtArgs["result"]["agentConnection"]>
+export type AgentConnectionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "provider" | "externalId" | "name" | "isEnabled" | "credentialsEncrypted" | "appCredentialsEncrypted" | "appId" | "slackFollowupRevision" | "createdAt" | "updatedAt", ExtArgs["result"]["agentConnection"]>
 export type AgentConnectionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   triggers?: boolean | Prisma.AgentConnection$triggersArgs<ExtArgs>
   sourceState?: boolean | Prisma.AgentConnection$sourceStateArgs<ExtArgs>
   events?: boolean | Prisma.AgentConnection$eventsArgs<ExtArgs>
   slackVerificationTargets?: boolean | Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>
+  slackFollowups?: boolean | Prisma.AgentConnection$slackFollowupsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentConnectionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentConnectionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -965,6 +1187,7 @@ export type $AgentConnectionPayload<ExtArgs extends runtime.Types.Extensions.Int
     sourceState: Prisma.$AgentSourceStatePayload<ExtArgs> | null
     events: Prisma.$AgentEventPayload<ExtArgs>[]
     slackVerificationTargets: Prisma.$AgentSlackVerificationTargetPayload<ExtArgs>[]
+    slackFollowups: Prisma.$AgentSlackFollowupPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -975,6 +1198,7 @@ export type $AgentConnectionPayload<ExtArgs extends runtime.Types.Extensions.Int
     credentialsEncrypted: string | null
     appCredentialsEncrypted: string | null
     appId: string | null
+    slackFollowupRevision: number
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["agentConnection"]>
@@ -1375,6 +1599,7 @@ export interface Prisma__AgentConnectionClient<T, Null = never, ExtArgs extends 
   sourceState<T extends Prisma.AgentConnection$sourceStateArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$sourceStateArgs<ExtArgs>>): Prisma.Prisma__AgentSourceStateClient<runtime.Types.Result.GetResult<Prisma.$AgentSourceStatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   events<T extends Prisma.AgentConnection$eventsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$eventsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   slackVerificationTargets<T extends Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$slackVerificationTargetsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentSlackVerificationTargetPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  slackFollowups<T extends Prisma.AgentConnection$slackFollowupsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnection$slackFollowupsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentSlackFollowupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1412,6 +1637,7 @@ export interface AgentConnectionFieldRefs {
   readonly credentialsEncrypted: Prisma.FieldRef<"AgentConnection", 'String'>
   readonly appCredentialsEncrypted: Prisma.FieldRef<"AgentConnection", 'String'>
   readonly appId: Prisma.FieldRef<"AgentConnection", 'String'>
+  readonly slackFollowupRevision: Prisma.FieldRef<"AgentConnection", 'Int'>
   readonly createdAt: Prisma.FieldRef<"AgentConnection", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"AgentConnection", 'DateTime'>
 }
@@ -1893,6 +2119,30 @@ export type AgentConnection$slackVerificationTargetsArgs<ExtArgs extends runtime
   take?: number
   skip?: number
   distinct?: Prisma.AgentSlackVerificationTargetScalarFieldEnum | Prisma.AgentSlackVerificationTargetScalarFieldEnum[]
+}
+
+/**
+ * AgentConnection.slackFollowups
+ */
+export type AgentConnection$slackFollowupsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentSlackFollowup
+   */
+  select?: Prisma.AgentSlackFollowupSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentSlackFollowup
+   */
+  omit?: Prisma.AgentSlackFollowupOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentSlackFollowupInclude<ExtArgs> | null
+  where?: Prisma.AgentSlackFollowupWhereInput
+  orderBy?: Prisma.AgentSlackFollowupOrderByWithRelationInput | Prisma.AgentSlackFollowupOrderByWithRelationInput[]
+  cursor?: Prisma.AgentSlackFollowupWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentSlackFollowupScalarFieldEnum | Prisma.AgentSlackFollowupScalarFieldEnum[]
 }
 
 /**

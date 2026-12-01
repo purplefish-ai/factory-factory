@@ -98,6 +98,7 @@ function harness(
   vi.spyOn(sessionDataService, 'findDispatchWorkspace').mockResolvedValue({
     status: 'READY' as const,
     worktreePath: '/tmp/workspace',
+    archiveIncomplete: false,
     initErrorMessage: null,
   });
   return {
@@ -885,6 +886,7 @@ it.each([
         return Promise.resolve({
           status: 'READY' as const,
           worktreePath: '/tmp/workspace',
+          archiveIncomplete: false,
           initErrorMessage: null,
         });
       });

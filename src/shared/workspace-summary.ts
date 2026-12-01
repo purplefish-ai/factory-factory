@@ -94,6 +94,7 @@ export const WorkspaceSummarySchema = z.object({
   branchName: z.string().nullable(),
   worktreePath: z.string().nullable(),
   initErrorMessage: z.string().nullable(),
+  archiveIncomplete: z.boolean().optional(),
   prs: z.array(WorkspacePullRequestSchema),
   /** Sum of revision + 1 across retained associations, including detached tombstones. */
   prCollectionRevision: z.number().int().nonnegative().optional(),

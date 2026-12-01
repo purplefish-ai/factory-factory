@@ -12,6 +12,12 @@ type WorkspaceDataService = Pick<
   'findByIdWithProject' | 'findWorktreeContext'
 >;
 
+/** Mutation results can carry a full storage row. Archive fencing stays on the server. */
+export function publicWorkspace<T extends { archiveAttemptId: string | null }>(row: T) {
+  const { archiveAttemptId: _attempt, ...workspace } = row;
+  return workspace;
+}
+
 function notFound(workspaceId: string): TRPCError {
   return new TRPCError({
     code: 'NOT_FOUND',

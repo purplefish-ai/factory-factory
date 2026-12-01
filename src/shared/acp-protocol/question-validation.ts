@@ -1,24 +1,43 @@
 import { RE2JS } from 're2js';
 import { z } from 'zod';
 
+function boundsAreOrdered(minimum: number | undefined, maximum: number | undefined): boolean {
+  return minimum === undefined || maximum === undefined || minimum <= maximum;
+}
+
 export const questionValidationSchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.enum(['number', 'integer']),
-    minimum: z.number().optional(),
-    maximum: z.number().optional(),
-  }),
-  z.object({
-    type: z.literal('string'),
-    minLength: z.number().int().nonnegative().optional(),
-    maxLength: z.number().int().nonnegative().optional(),
-    pattern: z.string().optional(),
-    format: z.enum(['email', 'uri', 'date', 'date-time']).optional(),
-  }),
-  z.object({
-    type: z.literal('array'),
-    minItems: z.number().int().nonnegative().optional(),
-    maxItems: z.number().int().nonnegative().optional(),
-  }),
+  z
+    .object({
+      type: z.enum(['number', 'integer']),
+      minimum: z.number().optional(),
+      maximum: z.number().optional(),
+    })
+    .refine(({ minimum, maximum }) => boundsAreOrdered(minimum, maximum), {
+      path: ['maximum'],
+      message: 'Maximum must be greater than or equal to minimum.',
+    }),
+  z
+    .object({
+      type: z.literal('string'),
+      minLength: z.number().int().nonnegative().optional(),
+      maxLength: z.number().int().nonnegative().optional(),
+      pattern: z.string().optional(),
+      format: z.enum(['email', 'uri', 'date', 'date-time']).optional(),
+    })
+    .refine(({ minLength, maxLength }) => boundsAreOrdered(minLength, maxLength), {
+      path: ['maxLength'],
+      message: 'Maximum length must be greater than or equal to minimum length.',
+    }),
+  z
+    .object({
+      type: z.literal('array'),
+      minItems: z.number().int().nonnegative().optional(),
+      maxItems: z.number().int().nonnegative().optional(),
+    })
+    .refine(({ minItems, maxItems }) => boundsAreOrdered(minItems, maxItems), {
+      path: ['maxItems'],
+      message: 'Maximum item count must be greater than or equal to minimum item count.',
+    }),
 ]);
 
 export type QuestionValidation = z.infer<typeof questionValidationSchema>;

@@ -19,7 +19,7 @@ import {
 
 type WorkspaceDetailRow = FlattenedWorkspaceRow<
   Prisma.WorkspaceGetPayload<{
-    omit: { initOutput: true };
+    omit: { initOutput: true; archiveAttemptId: true };
     include: typeof workspaceSessionsWithoutBlobs & WorkspaceSideTableInclude;
   }>
 >;
@@ -41,6 +41,7 @@ const workspaceInitStatusSelect = {
   status: true,
   creationSource: true,
   worktreePath: true,
+  archiveIncomplete: true,
   initErrorMessage: true,
   initOutput: true,
   initStartedAt: true,
@@ -70,7 +71,7 @@ class WorkspaceDetailReadAccessor {
   async findDetailById(id: string): Promise<WorkspaceDetail | null> {
     const row = await prisma.workspace.findUnique({
       where: { id },
-      omit: { initOutput: true },
+      omit: { initOutput: true, archiveAttemptId: true },
       include: { ...workspaceSessionsWithoutBlobs, ...workspaceSideTables },
     });
     if (!row) {

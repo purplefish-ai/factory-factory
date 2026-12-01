@@ -6,6 +6,7 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import type { PrismaClient } from '@prisma-gen/client';
+import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { agentSessionAccessor } from './agent-session.accessor';
 import { prDedicatedSessionAccessor } from './pr-dedicated-session.accessor';
 
@@ -61,6 +62,7 @@ it('joins only the workspace fields session reads use', async () => {
     status: 'READY',
     worktreePath: '/tmp/w/w',
     initErrorMessage: null,
+    archiveIncomplete: false,
   });
   expect(session?.providerMetadata).toEqual(providerMetadata);
 });
@@ -101,12 +103,29 @@ it('resolves a follow-up workspace ID in one query without reading session metad
   await expect(agentSessionAccessor.findWorkspaceIdForSession('missing')).resolves.toBeNull();
 });
 
+it('reads the original session identity and workspace within the caller transaction', async () => {
+  await db.prisma.$transaction(async (tx) => {
+    const sessionId = 'transaction-session';
+    await tx.agentSession.create({
+      data: { id: sessionId, workspaceId: 'w', workflow: 'event', provider: 'CLAUDE' },
+    });
+    const identity = { sessionId, runId: 'run', workspaceId: 'w' };
+    await tx.agentSessionLaunchOrigin.create({ data: { ...identity, execution: {} } });
+
+    await expect(agentSessionAccessor.findWorkspaceIdForSession(sessionId, tx)).resolves.toBe('w');
+    await expect(
+      agentSessionLaunchOriginAccessor.findIdentityBySessionId(sessionId, tx)
+    ).resolves.toEqual(identity);
+  });
+});
+
 it('reads current dispatch policy in one query without reading session metadata', async () => {
   const read = () => expectSingleNarrowRead(() => agentSessionAccessor.findDispatchWorkspace('s'));
   await expect(read()).resolves.toEqual({
     status: 'READY',
     worktreePath: '/tmp/w/w',
     initErrorMessage: null,
+    archiveIncomplete: false,
   });
   onTestFinished(async () => {
     await db.prisma.workspace.update({ where: { id: 'w' }, data: { status: 'READY' } });

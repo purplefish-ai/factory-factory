@@ -10,7 +10,7 @@ import {
 } from '@/backend/services/agent-definition/resources/slack/slack-source-health';
 import { isSlackVerificationText } from '@/backend/services/agent-definition/resources/slack/slack-verification';
 import { createLogger } from '@/backend/services/logger.service';
-import type { AgentEventInput } from '@/shared/agent-runtime';
+import type { AgentEventInput, AgentEventPayload } from '@/shared/agent-runtime';
 import { classifySlackEnvelope } from './slack-event-message';
 
 const logger = createLogger('slack-event-source');
@@ -36,11 +36,18 @@ type SlackAppCredentials = {
   appId: string;
   appToken: string;
 };
+export type SlackThreadReplyEvent = Omit<AgentEventInput, 'payload'> & {
+  payload: Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }> & {
+    threadTs: string;
+  };
+};
 type SlackEventSourcePorts = {
   createSocket(appToken: string, handlers: SlackSocketHandlers): SlackSocket;
   getAppCredentials(connectionId: string): Promise<SlackAppCredentials | null>;
   isEnabled(): boolean;
   ingestEvent(input: AgentEventInput): Promise<{ eventId: string; duplicate: boolean }>;
+  /** True means the follow-up lane durably handled this reply, including skipped routes. */
+  persistThreadReply?(event: SlackThreadReplyEvent): Promise<boolean>;
   connectTimeoutMs?: number;
 };
 type Link = {
@@ -75,7 +82,8 @@ const AUTH_ERRORS = new Set([
  * Holds one Slack Socket Mode connection per eligible Slack connection. The
  * listener fails closed on identity: the socket's `hello` must name the stored
  * app, and every events_api envelope must carry the stored app and workspace.
- * A supported message is acknowledged only after its ledger insert commits.
+ * A supported message is acknowledged after its ledger or follow-up inbox
+ * write commits.
  * Reconnection happens through `reconcileConnections`, run under jobRunner.
  */
 export class SlackEventSource {
@@ -291,8 +299,21 @@ export class SlackEventSource {
       return;
     }
     try {
-      const [target] = await listSlackTargets(link.connectionId);
       const { payload } = decision.event;
+      if (
+        payload.provider === 'SLACK' &&
+        payload.action === 'message' &&
+        payload.threadTs &&
+        payload.threadTs !== payload.eventTs &&
+        (await this.ports.persistThreadReply?.({
+          ...decision.event,
+          payload: { ...payload, threadTs: payload.threadTs },
+        }))
+      ) {
+        await acknowledge(envelope);
+        return;
+      }
+      const [target] = await listSlackTargets(link.connectionId);
       if (
         target &&
         payload.provider === 'SLACK' &&

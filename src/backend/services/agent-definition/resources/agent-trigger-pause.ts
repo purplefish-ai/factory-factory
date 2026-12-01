@@ -1,4 +1,5 @@
 import { Prisma } from '@prisma-gen/client';
+import { retainRegisteredSlackThreads } from './slack/slack-followup.accessor';
 
 type Tx = Prisma.TransactionClient;
 
@@ -35,11 +36,15 @@ export async function cancelQueuedRuns(tx: Tx, where: Prisma.AgentRunWhereInput)
  * new generation fences every earlier evaluation, admission and claim.
  */
 export async function pauseTriggers(tx: Tx, where: Prisma.AgentTriggerWhereInput) {
-  const triggers = await tx.agentTrigger.findMany({ where, select: { id: true } });
+  const triggers = await tx.agentTrigger.findMany({ where, select: { id: true, type: true } });
   const ids = triggers.map((trigger) => trigger.id);
   if (!ids.length) {
     return { pausedTriggerCount: 0, cancelledRunCount: 0 };
   }
+  await retainRegisteredSlackThreads(
+    tx,
+    triggers.filter(({ type }) => type === 'SLACK_REACTION').map(({ id }) => id)
+  );
   await tx.agentTrigger.updateMany({
     where: { id: { in: ids } },
     data: {

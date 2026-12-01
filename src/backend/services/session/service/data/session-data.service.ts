@@ -69,6 +69,7 @@ function toAgentSessionRecordWithWorkspace(
       status: session.workspace.status,
       worktreePath: session.workspace.worktreePath,
       initErrorMessage: session.workspace.initErrorMessage,
+      archiveIncomplete: session.workspace.archiveIncomplete,
     },
   };
 }
@@ -88,8 +89,8 @@ class SessionDataImplementation {
     return agentSessionAccessor.findWorkspaceMetadataContext(id);
   }
 
-  findWorkspaceIdForSession(id: string) {
-    return agentSessionAccessor.findWorkspaceIdForSession(id);
+  findWorkspaceIdForSession(id: string, tx?: Prisma.TransactionClient) {
+    return agentSessionAccessor.findWorkspaceIdForSession(id, tx);
   }
 
   findDispatchWorkspace(id: string) {
@@ -136,6 +137,10 @@ class SessionDataImplementation {
 
   findEventSessionOrigin(sessionId: string) {
     return agentSessionLaunchOriginAccessor.findBySessionId(sessionId);
+  }
+
+  findEventSessionOriginIdentity(sessionId: string, tx?: Prisma.TransactionClient) {
+    return agentSessionLaunchOriginAccessor.findIdentityBySessionId(sessionId, tx);
   }
 
   async createAgentSession(data: {

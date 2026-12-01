@@ -124,6 +124,7 @@ const exportedWorkspaceSchema = z.object({
   creationSource: WorkspaceCreationSource,
   creationMetadata: z.unknown().nullable(),
   initErrorMessage: z.string().nullable(),
+  archiveIncomplete: z.boolean().optional(),
   initOutput: z.string().nullable(),
   initStartedAt: z.string().nullable(),
   initCompletedAt: z.string().nullable(),

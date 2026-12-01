@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Prisma } from '@prisma-gen/client';
 
 const { mockResetPRDiscoveryBackoff, mockUpdate, mockSetBranchName, mockPublicationError } =
   vi.hoisted(() => ({
@@ -32,6 +33,54 @@ beforeEach(() => {
 });
 
 describe('workspaceDataService', () => {
+  it('requires the original session in live workspace creation metadata when requested', async () => {
+    const input = { projectId: 'project', workspaceId: 'workspace' };
+    const tx = {
+      workspaceLaunchOrigin: {
+        findUnique: vi.fn().mockResolvedValue({ runId: 'run', ...input }),
+      },
+      workspace: {
+        findUnique: vi.fn().mockResolvedValue({
+          projectId: input.projectId,
+          creationSource: 'EVENT_AGENT',
+          creationMetadata: {
+            version: 1,
+            runId: 'run',
+            reservedSessionId: 'session',
+            initialMessageId: 'first',
+          },
+          status: 'READY',
+        }),
+      },
+    } as unknown as Prisma.TransactionClient;
+
+    await expect(
+      workspaceDataService.readEventOriginWithWorkspaceStatus(
+        {
+          ...input,
+          originalSessionId: 'session',
+        },
+        tx
+      )
+    ).resolves.toMatchObject({
+      origin: { ...input, runId: 'run', workspaceState: 'LIVE' },
+      workspaceStatus: 'READY',
+    });
+    await expect(
+      workspaceDataService.readEventOriginWithWorkspaceStatus(
+        {
+          ...input,
+          originalSessionId: 'other-session',
+        },
+        tx
+      )
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      workspaceDataService.readEventOriginWithWorkspaceStatus(input, tx)
+    ).resolves.toMatchObject({
+      origin: { workspaceState: 'LIVE' },
+    });
+  });
   it('refuses deletion when result capture has not been configured', () => {
     expect(() => workspaceDataService.delete('workspace-1')).toThrowError(
       expect.objectContaining({ code: 'PRECONDITION_FAILED' })

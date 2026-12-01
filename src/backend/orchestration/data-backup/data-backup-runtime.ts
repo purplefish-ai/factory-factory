@@ -1,4 +1,5 @@
 import type { ExportData } from '@/shared/schemas/export-data.schema';
+import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 
 export function createInertImportReport() {
   return {
@@ -51,6 +52,11 @@ export function inertWorkspaceRuntime(
   }
   const explanation = `Restored from ${workspace.status}; workflow was not resumed. Review and recover manually.`;
   return {
+    // An old backup has no repository ref to distinguish the removal phase.
+    archiveIncomplete:
+      workspace.archiveIncomplete ??
+      (workspace.status === 'ARCHIVING' ||
+        (workspace.status === 'FAILED' && hasArchiveIncompleteMarker(workspace.initErrorMessage))),
     status: unfinished ? ('FAILED' as const) : workspace.status,
     initErrorMessage: unfinished
       ? [workspace.initErrorMessage, explanation].filter(Boolean).join('\n')

@@ -152,7 +152,8 @@ describe('runScriptConfigPersistenceService', () => {
     expect(mockPersistWorkspaceCommands).not.toHaveBeenCalled();
   });
 
-  it('refreshes workspace commands and reports per-workspace config errors', async () => {
+  it('refreshes from worktrees and reports per-workspace config errors when the repo has no config', async () => {
+    mockFindProjectById.mockResolvedValueOnce({ id: 'p1', repoPath: join(repoDir, 'project') });
     mockFindWorkspacesByProjectId.mockResolvedValue([
       { id: 'w1', worktreePath: workspaceDir },
       { id: 'w2', worktreePath: repoDir },
