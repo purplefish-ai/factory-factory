@@ -64,11 +64,12 @@ Prisma model. It does not own:
 - `startup-script.service.ts`: workspace setup and startup scripts;
   `event-startup-script.ts`: the event-workspace variant.
 - `run-script-config-persistence.service.ts`: saves the admin project config to
-  the repo and applies it to initialized worktrees and their command caches.
-  Refresh Workspaces reapplies the repo config, or refreshes from each worktree
-  if the repo has no config. Runtime reconciliation reads the worktree file
-  before a script starts or stops. `factory-config.service.ts` reads and
-  validates the file.
+  the repo and applies it to workspaces with a worktree path, skipping archiving
+  and archived workspaces. It also updates their command caches. Refresh
+  Workspaces reapplies the repo config, or refreshes from each worktree if the
+  repo has no config. Runtime reconciliation reads the worktree file before a
+  script starts or stops. `factory-config.service.ts` reads and validates the
+  file.
 - `port-allocation.service.ts`, `run-script-proxy.service.ts`: ports and
   tunnels.
 - `bridges.ts`: the workspace capabilities orchestration injects.
