@@ -64,9 +64,11 @@ afterEach(() => {
 describe('AutomationOriginPanel', () => {
   it('shows the automation and the run that started this workspace, linking to the automation', async () => {
     render();
-    await waitForCheck(() => expect(container.textContent).toContain('Investigate labeled issues'));
+    await waitForCheck(() => {
+      expect(container.textContent).toContain('Investigate labeled issues');
+      expect(container.textContent).toContain('PR created');
+    });
     expect(container.textContent).toContain('Event-triggered');
-    expect(container.textContent).toContain('PR created');
     expect(
       container.querySelector('a[href="https://github.com/example/repo/pull/42"]')
     ).not.toBeNull();

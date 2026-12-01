@@ -38,6 +38,9 @@ export const prismaModelNames = [
   'AgentEvent',
   'AgentEvaluation',
   'AgentInitialDelivery',
+  'AgentSlackThreadBinding',
+  'AgentSlackDelivery',
+  'AgentSlackVerificationTarget',
 ] as const;
 
 export type PrismaModelName = (typeof prismaModelNames)[number];
@@ -165,6 +168,9 @@ export const serviceRegistry = {
       'AgentEvent',
       'AgentEvaluation',
       'AgentInitialDelivery',
+      'AgentSlackThreadBinding',
+      'AgentSlackDelivery',
+      'AgentSlackVerificationTarget',
     ],
   },
   'codex-accounts': { dependsOn: [], ownsModels: ['CodexAccount'] },

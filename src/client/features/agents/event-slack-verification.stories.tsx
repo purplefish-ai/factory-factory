@@ -132,6 +132,56 @@ export const ExpiredBeforeEveryChannel: Story = {
     await expect(canvas.queryByText(/Factory Factory check/)).not.toBeInTheDocument();
   },
 };
+export const WaitingForTestReaction: Story = {
+  args: {
+    agent: managedAgentSchema.parse({
+      ...waiting,
+      specification: {
+        ...waiting.specification,
+        triggers: [
+          {
+            type: 'SLACK_REACTION',
+            connectionId: 'slack-connection',
+            description: 'Investigate marked messages',
+            config: {
+              version: 1,
+              channelIds: ['C1'],
+              emoji: 'mag',
+              promptTemplate: 'Investigate the report.',
+            },
+          },
+        ],
+      },
+      configuredTriggers: waiting.configuredTriggers.map((trigger) => ({
+        ...trigger,
+        configuration: {
+          type: 'SLACK_REACTION',
+          connectionId: 'slack-connection',
+          description: 'Investigate marked messages',
+          config: {
+            version: 1,
+            channelIds: ['C1'],
+            emoji: 'mag',
+            promptTemplate: 'Investigate the report.',
+          },
+        },
+        pendingVerification: {
+          ...trigger.pendingVerification,
+          reactionEmoji: 'mag',
+          channels: [{ channelId: 'C1', name: '#support', verified: false }],
+        },
+      })),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Connected; waiting for test reaction')).toBeVisible();
+    const message = within(canvas.getByRole('region', { name: 'Slack test message' }));
+    await expect(message.getByText(':mag:')).toBeVisible();
+    await expect(message.getByRole('button', { name: 'Copy message' })).toBeEnabled();
+  },
+};
+
 export const WaitingDark: Story = { args: { agent: oneReceived }, globals: { theme: 'dark' } };
 export const PhoneWaiting: Story = {
   args: { agent: oneReceived },

@@ -1,5 +1,6 @@
-import { z } from 'zod';
 import { agentSpecificationSchema, type AgentProposal } from '@/shared/agent-proposal';
+import { SLACK_REACTION_DEFAULT_INSTRUCTIONS } from '@/shared/schemas/agent-definition.schema';
+import { eventFieldsFromDraft } from './slack-reaction-draft';
 
 export function draftFrom(proposal: AgentProposal) {
   return {
@@ -7,7 +8,12 @@ export function draftFrom(proposal: AgentProposal) {
     baseline: proposal.specification,
     executionConfig: JSON.stringify(proposal.specification.executionConfig, null, 2),
     name: proposal.specification.name,
-    instructions: proposal.specification.instructions,
+    instructions:
+      proposal.specification.triggers[0]?.type === 'SLACK_REACTION' &&
+      proposal.specification.instructions === SLACK_REACTION_DEFAULT_INSTRUCTIONS
+        ? ''
+        : proposal.specification.instructions,
+    slackReactionSettings: proposal.specification.slackReactionSettings,
     triggers: proposal.specification.triggers.map(
       ({ id, description, filterInstructions, isEnabled: _enabled, ...event }) => ({
         key: id ?? crypto.randomUUID(),
@@ -22,7 +28,7 @@ export type AgentProposalDraft = ReturnType<typeof draftFrom>;
 
 export function specificationFromDraft(draft: AgentProposalDraft) {
   const triggers = draft.triggers.map((trigger) => ({
-    ...z.record(z.string(), z.unknown()).parse(JSON.parse(trigger.event)),
+    ...eventFieldsFromDraft(trigger.event),
     id: trigger.key,
     description: trigger.description,
     filterInstructions: trigger.filterInstructions.trim() || null,
@@ -32,6 +38,7 @@ export function specificationFromDraft(draft: AgentProposalDraft) {
   return agentSpecificationSchema.parse({
     name: draft.name,
     instructions: draft.instructions,
+    ...(draft.slackReactionSettings && { slackReactionSettings: draft.slackReactionSettings }),
     executionConfig,
     triggers,
   });
@@ -59,6 +66,11 @@ export function reconcileDraft(
     if (draft[field] !== baseline[field]) {
       next[field] = draft[field];
     }
+  }
+  if (
+    JSON.stringify(draft.slackReactionSettings) !== JSON.stringify(baseline.slackReactionSettings)
+  ) {
+    next.slackReactionSettings = draft.slackReactionSettings;
   }
   if (localEventsChanged && !discardLocalEvents) {
     next.triggers = draft.triggers;

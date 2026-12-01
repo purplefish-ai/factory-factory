@@ -120,13 +120,31 @@ for (const width of [320, 360, 390]) {
     await preview.click();
     await expect(page.getByLabel('Thinking preview', { exact: true })).toBeVisible();
   });
+}
 
+test('running composer shows Stop without a pending send at 320px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/__mobile-baseline?running=1');
+  const controls = page.getByTestId('chat-input-controls');
+  await expect(controls.getByRole('button', { name: 'Stop agent', exact: true })).toBeVisible();
+  await expect(controls.getByText('Sending…', { exact: true })).toHaveCount(0);
+});
+
+for (const width of [320, 360, 390, 434]) {
   test(`running composer actions do not overlap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
-    await page.goto('/__mobile-baseline?running=1');
+    await page.goto('/__mobile-baseline?running=1&pendingSend=1');
     const controls = page.getByTestId('chat-input-controls');
     await controls.scrollIntoViewIfNeeded();
-    await expect(controls.getByRole('button', { name: 'Stop agent', exact: true })).toBeVisible();
+    await expect(controls.getByText('Sending…', { exact: true })).toHaveCount(1);
+    const stop = controls.getByRole('button', { name: 'Stop agent', exact: true });
+    const queue = controls.getByRole('button', { name: 'Queue message', exact: true });
+    await expect(stop).toBeVisible();
+    await expect(queue).toHaveCount(0);
+    // The narrowest containers may wrap to preserve 36px touch targets.
+    if (width >= 390) {
+      expect((await controls.boundingBox())?.height).toBeLessThanOrEqual(45);
+    }
     const boxes = await controls.locator('button').evaluateAll((buttons) =>
       buttons
         .map((button) => {
@@ -146,5 +164,20 @@ for (const width of [320, 360, 390]) {
         ).toBe(true);
       }
     }
+    const input = page.getByRole('textbox', { name: 'Message', exact: true });
+    await input.fill('Next message');
+    await expect(queue).toBeVisible();
+    await expect(stop).toHaveCount(0);
+    if (width >= 390) {
+      expect((await controls.boundingBox())?.height).toBeLessThanOrEqual(45);
+    }
+    await queue.tap();
+    await expect(input).toHaveValue('');
+    await expect(page.getByTestId('mobile-chat-demo')).toHaveAttribute(
+      'data-sent-commands',
+      '["Next message"]'
+    );
+    await stop.tap();
+    await expect(controls.getByRole('button', { name: 'Send message' })).toBeVisible();
   });
 }

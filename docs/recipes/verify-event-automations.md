@@ -2,8 +2,8 @@
 
 ## Use when
 
-You changed the event automation runtime, its jobs or its GitHub source, and
-need the checks that cover them.
+You changed the event automation runtime, its jobs or its GitHub or Slack
+sources, and need the checks that cover them.
 
 ## Steps
 
@@ -26,8 +26,31 @@ need the checks that cover them.
    AGENT_LIVE_GITHUB_REPO=owner/name pnpm test:integration src/backend/services/github/service/github-cli-agent-issue-events.manual.integration.test.ts
    ```
 
+3. Check Slack reactions in a dedicated test Slack app and channel with
+   permission to post test messages. Use the scopes in
+   [Slack automations](../admin-settings.md#slack-automations). Run a separate
+   FF instance for the live pilot. The scripted sandbox blocks live network
+   calls.
+
+   ```sh
+   ff_slack_pilot_dir=$(mktemp -d)
+   BASE_DIR="$ff_slack_pilot_dir" DATABASE_PATH="$ff_slack_pilot_dir/data.db" AGENT_SLACK_INTAKE_ENABLED=true pnpm dev
+   ```
+
+   In the pilot's test channel, verify that the bot resolves a reaction to a
+   reply and fetches its root thread. Check posting only for a pilot rule with
+   reply access, using its test thread. In FF, enable the rule with its test
+   reaction. React to separate roots and replies and confirm the target, thread
+   context, and per-rule deduplication. During a run, add a Slack reply and
+   verify the thread tool reads it. Enable thread posting for the pilot rule,
+   check the agent's reply receipt and the reactor DM, then pause the rule and
+   verify no further sends. Repeat session startup and resume with each
+   supported provider. Verify an existing Slack message rule in the same app.
+   Record verified channel types and providers separately from the mocked
+   integration tests.
+
 ## Mistakes this prevents
 
 - Running the live GitHub check in CI, or against a repository you care about.
-- Looking for a live Slack check: there is none. Slack is checked only against
-  the fake socket and web client in the agent-definition capsule's tests.
+- Inferring real Slack permissions or provider tool availability from the fake
+  socket and web client integration tests.

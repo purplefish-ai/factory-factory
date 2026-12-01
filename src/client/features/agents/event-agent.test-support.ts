@@ -55,6 +55,34 @@ export function eventAgentFixture() {
   });
 }
 
+export function slackReactionAgentFixture() {
+  const base = eventAgentFixture();
+  const rules = [
+    { emoji: 'mag', description: 'Investigate', promptTemplate: 'Find the cause.' },
+    { emoji: 'test_tube', description: 'Reproduce', promptTemplate: 'Write a minimal repro.' },
+  ].map(({ emoji, description, promptTemplate }) => ({
+    id: `saved-rule:${emoji}`,
+    type: 'SLACK_REACTION',
+    connectionId: 'slack-connection',
+    description,
+    config: { version: 1, channelIds: ['C1'], emoji, promptTemplate },
+  }));
+  return managedAgentSchema.parse({
+    ...base,
+    specification: {
+      ...base.specification,
+      triggers: rules,
+      slackReactionSettings: { version: 1, defaultReplyPolicy: 'THREAD' },
+    },
+    configuredTriggers: rules.map(({ id, ...configuration }) => ({
+      ...base.configuredTriggers[0],
+      id,
+      configuration,
+      sourceName: 'Company Slack',
+    })),
+  });
+}
+
 type EventAgentFixture = ReturnType<typeof eventAgentFixture>;
 type EventTriggerFixture = EventAgentFixture['configuredTriggers'][number];
 

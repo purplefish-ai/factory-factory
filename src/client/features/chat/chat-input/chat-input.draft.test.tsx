@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('ChatInput drafts', () => {
-  function setup(value?: string) {
+  function setup(value?: string, running = false) {
     const container = document.createElement('div');
     document.body.appendChild(container);
     const root = createRoot(container);
@@ -28,6 +28,7 @@ describe('ChatInput drafts', () => {
     const client = trpc.createClient({ links: [] });
     const onChange = vi.fn();
     const onSend = vi.fn();
+    const onStop = vi.fn();
     const render = async (draft?: string, placeholder = 'Message') => {
       await act(() =>
         root.render(
@@ -38,6 +39,8 @@ describe('ChatInput drafts', () => {
                   value={draft}
                   onChange={onChange}
                   onSend={onSend}
+                  onStop={onStop}
+                  running={running}
                   placeholder={placeholder}
                 />
               </TooltipProvider>
@@ -69,6 +72,10 @@ describe('ChatInput drafts', () => {
       textarea,
       type,
       onChange,
+      onSend,
+      onStop,
+      action: (name: string) =>
+        container.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`),
       mount: () => render(value),
       cleanup: async () => {
         await act(() => root.unmount());
@@ -116,6 +123,32 @@ describe('ChatInput drafts', () => {
       await view.render(undefined, 'Updated placeholder');
       expect(view.textarea().value).toBe('New message');
       expect(view.onChange).toHaveBeenLastCalledWith('New message');
+    } finally {
+      await view.cleanup();
+    }
+  });
+
+  it('switches between stopping and queuing as the draft changes', async () => {
+    const view = setup(undefined, true);
+    try {
+      await view.mount();
+      expect(view.action('Queue message')).toBeNull();
+      await act(() => view.action('Stop agent')?.click());
+      expect(view.onStop).toHaveBeenCalledOnce();
+
+      await view.type('  ');
+      expect(view.action('Stop agent')).not.toBeNull();
+      await view.type('Next message');
+      expect(view.action('Stop agent')).toBeNull();
+      await act(() => view.action('Queue message')?.click());
+      expect(view.onSend).toHaveBeenCalledWith('Next message');
+      expect(view.textarea().value).toBe('');
+      expect(view.action('Stop agent')).not.toBeNull();
+
+      await view.render('Restored draft');
+      expect(view.action('Queue message')).not.toBeNull();
+      await view.render('');
+      expect(view.action('Stop agent')).not.toBeNull();
     } finally {
       await view.cleanup();
     }

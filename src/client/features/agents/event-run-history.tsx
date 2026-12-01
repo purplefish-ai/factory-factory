@@ -2,6 +2,7 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOu
 import type { ReactNode } from 'react';
 import { useEventRunPages } from '@/client/lib/agent-query-cache';
 import { formatDateTime } from '@/client/lib/date-time';
+import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 import {
   EventHistoryDetails,
@@ -9,6 +10,7 @@ import {
   EventReason,
   EventTime,
 } from './event-history-frame';
+import { EventRunSlackDeliveries, slackPermalink } from './event-run-slack-deliveries';
 import { RunHistoryCard, RunHistoryWorkspace } from './run-history-card';
 import type { EventRun } from './types';
 
@@ -100,6 +102,11 @@ export interface EventRunItemProps {
   /** Off where the run's own workspace is already open. */
   showWorkspaceLink?: boolean;
   actions?: ReactNode;
+  reviewSlackDelivery?: {
+    onReview: (deliveryId: string) => void;
+    pending: boolean;
+    error?: string;
+  };
 }
 
 /** One event run: status, why, its workspace and retained PR links. */
@@ -108,9 +115,11 @@ export function EventRunItem({
   projectSlug,
   showWorkspaceLink = true,
   actions,
+  reviewSlackDelivery,
 }: EventRunItemProps) {
   const status = runStatus(run);
   const workspaceId = liveWorkspaceId(run);
+  const slackSource = slackPermalink(run.slackSourceUrl);
   const pullRequests = run.result?.pullRequests ?? [];
   return (
     <RunHistoryCard
@@ -154,6 +163,18 @@ export function EventRunItem({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {slackSource && (
+          <a
+            href={slackSource}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-primary hover:underline"
+          >
+            View Slack message
+            <ArrowSquareOutIcon className="size-3" />
+            <span className="sr-only"> (opens in new tab)</span>
+          </a>
+        )}
         {showWorkspaceLink && (
           <RunHistoryWorkspace
             runId={run.id}
@@ -177,6 +198,9 @@ export function EventRunItem({
           </a>
         ))}
       </div>
+      {!!run.slackDeliveries?.length && (
+        <EventRunSlackDeliveries deliveries={run.slackDeliveries} {...reviewSlackDelivery} />
+      )}
       {actions}
       <EventHistoryDetails rows={runDetails(run)} />
     </RunHistoryCard>
@@ -189,6 +213,7 @@ export interface EventRunHistoryProps {
   projectSlug: string;
   /** Per-run controls, such as recovery for a run that needs attention. */
   renderRunActions?: (run: EventRun) => ReactNode;
+  archived?: boolean;
 }
 
 /** The Runs view of an event-triggered automation. */
@@ -197,8 +222,14 @@ export function EventRunHistory({
   agentId,
   projectSlug,
   renderRunActions,
+  archived = false,
 }: EventRunHistoryProps) {
   const query = useEventRunPages({ projectId, agentId });
+  const utils = trpc.useUtils();
+  const review = trpc.automation.reviewSlackDelivery.useMutation({
+    meta: { errorToast: false },
+    onSuccess: () => utils.automation.runs.invalidate({ projectId, agentId }),
+  });
   const runs = query.data?.pages.flatMap((page) => page.items);
   return (
     <EventHistoryFrame
@@ -215,6 +246,16 @@ export function EventRunHistory({
             run={run}
             projectSlug={projectSlug}
             actions={renderRunActions?.(run)}
+            reviewSlackDelivery={
+              archived
+                ? undefined
+                : {
+                    onReview: (deliveryId) =>
+                      review.mutate({ projectId, agentId, runId: run.id, deliveryId }),
+                    pending: review.isPending,
+                    error: review.variables?.runId === run.id ? review.error?.message : undefined,
+                  }
+            }
           />
         ))}
       </div>

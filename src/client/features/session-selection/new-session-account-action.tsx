@@ -13,6 +13,7 @@ import type { CodexAccountSummary } from '@/shared/codex-accounts';
 
 interface ActionProps {
   onCreate: (codexAccountId?: string) => void;
+  size?: 'icon-xs' | 'icon-compact';
   disabled?: boolean;
   /** A new session is being created: the button shows a spinner. */
   pending?: boolean;
@@ -23,6 +24,7 @@ interface ActionViewProps extends ActionProps {
 export function NewSessionAccountActionView({
   accounts,
   onCreate,
+  size = 'icon-compact',
   disabled,
   pending = false,
 }: ActionViewProps) {
@@ -30,7 +32,7 @@ export function NewSessionAccountActionView({
   const button = (
     <Button
       variant="ghost"
-      size="icon-compact"
+      size={size}
       className="shrink-0 text-muted-foreground"
       aria-label="New session"
       disabled={disabled}

@@ -2,7 +2,46 @@ import { z } from 'zod';
 import {
   agentDefinitionInputSchema,
   agentTriggerInputSchema,
+  SLACK_REACTION_DEFAULT_INSTRUCTIONS,
+  type AgentTriggerInput,
 } from './schemas/agent-definition.schema';
+
+function validateReactionRules(
+  specification: {
+    triggers: AgentTriggerInput[];
+    instructions: string;
+    slackReactionSettings?: unknown;
+  },
+  ctx: z.RefinementCtx
+) {
+  const reactions = specification.triggers.filter((trigger) => trigger.type === 'SLACK_REACTION');
+  const first = reactions[0];
+  if (!first) {
+    if (!specification.instructions || specification.slackReactionSettings) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Instructions are required and Slack reaction settings require reaction rules.',
+      });
+    }
+    return;
+  }
+  if (
+    reactions.length !== specification.triggers.length ||
+    reactions.some(
+      (reaction) =>
+        reaction.connectionId !== first.connectionId ||
+        reaction.config.channelIds[0] !== first.config.channelIds[0]
+    )
+  ) {
+    ctx.addIssue({ code: 'custom', message: 'Reaction rules must use the same Slack channel.' });
+  }
+  if (new Set(reactions.map((reaction) => reaction.config.emoji)).size !== reactions.length) {
+    ctx.addIssue({ code: 'custom', message: 'Each Slack reaction rule needs a different emoji.' });
+  }
+  if (reactions.some((trigger) => trigger.filterInstructions !== null)) {
+    ctx.addIssue({ code: 'custom', message: 'Slack reaction rules do not use semantic filters.' });
+  }
+}
 
 export function createAgentSpecificationSchema(idLimit: number) {
   const paused = {
@@ -20,13 +59,14 @@ export function createAgentSpecificationSchema(idLimit: number) {
     agentTriggerInputSchema.options[0].extend(paused),
     agentTriggerInputSchema.options[1].extend(paused),
     agentTriggerInputSchema.options[2].extend(paused),
+    agentTriggerInputSchema.options[3].extend(paused),
   ]);
 
   return agentDefinitionInputSchema
     .omit({ isEnabled: true })
     .extend({
       name: z.string().trim().min(1).max(200),
-      instructions: z.string().trim().min(1).max(50_000),
+      instructions: z.string().trim().max(50_000).default(''),
       triggers: z.array(authoringTriggerSchema).min(1).max(20),
     })
     .superRefine((specification, ctx) => {
@@ -34,6 +74,7 @@ export function createAgentSpecificationSchema(idLimit: number) {
       if (new Set(ids).size !== ids.length) {
         ctx.addIssue({ code: 'custom', message: 'Each event needs a unique stable ID.' });
       }
+      validateReactionRules(specification, ctx);
       if (
         specification.triggers.some(
           (trigger) =>
@@ -47,7 +88,11 @@ export function createAgentSpecificationSchema(idLimit: number) {
             'Actor-specific restrictions require actor discovery, which is not available yet. Use channels, repositories, labels, and semantic filters.',
         });
       }
-    });
+    })
+    .overwrite((specification) => ({
+      ...specification,
+      instructions: specification.instructions || SLACK_REACTION_DEFAULT_INSTRUCTIONS,
+    }));
 }
 export const agentSpecificationSchema = createAgentSpecificationSchema(128);
 

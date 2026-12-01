@@ -12,6 +12,7 @@ import { prReviewRouter } from './pr-review.trpc';
 import { projectRouter } from './project.trpc';
 import { searchRouter } from './search.trpc';
 import { sessionRouter } from './session.trpc';
+import { slackThreadRouter } from './slack-thread.trpc';
 import { slackRouter } from './slack.trpc';
 import { router } from './trpc';
 import { userSettingsRouter } from './user-settings.trpc';
@@ -37,6 +38,7 @@ export const appRouter = router({
   portShare: portShareRouter,
   voice: voiceRouter,
   slack: slackRouter,
+  slackThread: slackThreadRouter,
 });
 
 // Export type for use in frontend

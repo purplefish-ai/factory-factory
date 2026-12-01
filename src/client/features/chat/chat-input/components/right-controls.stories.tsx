@@ -17,10 +17,12 @@ const meta = {
   ],
   args: {
     pendingMessageCount: 1,
+    hasDraft: false,
     running: true,
     stopping: true,
     disabled: true,
     onSendClick: fn(),
+    onStop: fn(),
     inputRef: createRef<HTMLTextAreaElement>(),
   },
 } satisfies Meta<typeof RightControls>;
@@ -69,7 +71,7 @@ export const ReadyToSend: Story = {
 export const ReadyToSendDark: Story = { ...ReadyToSend, globals: { theme: 'dark' } };
 export const ReadyToQueue: Story = {
   ...ReadyToSend,
-  args: { ...ReadyToSend.args, promptInFlight: true },
+  args: { ...ReadyToSend.args, running: true, promptInFlight: true, hasDraft: true },
   play: async ({ canvasElement }) => {
     const queue = within(canvasElement).getByRole('button', { name: 'Queue message' });
     await expect(queue).toHaveAttribute('data-variant', 'default');

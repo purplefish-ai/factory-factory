@@ -48,7 +48,7 @@ export function ClosedSessionsDropdown({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="compact"
+              size="xs"
               disabled={disabled}
               className={cn(
                 'text-muted-foreground hover:text-foreground',

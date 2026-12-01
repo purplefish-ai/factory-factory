@@ -82,7 +82,7 @@ function unreachable() {
 }
 
 /** Slack sends whole seconds; an HTTP date is accepted too. */
-function retryAfterMs(header: string | null) {
+export function retryAfterMs(header: string | null) {
   if (!header) {
     return undefined;
   }

@@ -15,13 +15,15 @@ import {
   agentExecutionConfigSchema,
   agentRunInputSchema,
   agentTriggerInputSchema,
+  slackEmojiNameSchema,
+  slackProviderTimestampSchema,
 } from './schemas/agent-definition.schema';
 
 const id = z.string().trim().min(1).max(256);
 const revision = agentDefinitionRevisionSchema;
 const generation = agentActivationGenerationSchema;
 const timestamp = z.iso.datetime();
-const providerTimestamp = z.string().regex(/^\d{1,20}\.\d{1,20}$/);
+const providerTimestamp = slackProviderTimestampSchema;
 const reasonCode = z.string().regex(/^[A-Z][A-Z0-9_]{0,99}$/);
 export const agentSourceOrderSchema = revision;
 export const agentActivationStateSchema = z.enum(AgentActivationState);
@@ -45,6 +47,15 @@ export const agentGithubExecutableActions = ['labeled', 'reopened'] as const;
 export function isAgentGithubExecutableAction(action: string) {
   return agentGithubExecutableActions.some((supported) => supported === action);
 }
+const slackEventFields = {
+  ...eventFields,
+  provider: z.literal('SLACK'),
+  actorId: id,
+  workspaceId: id,
+  appId: id,
+  channelId: id,
+};
+
 export const agentEventPayloadSchema = z.discriminatedUnion('provider', [
   z.strictObject({
     ...eventFields,
@@ -63,20 +74,25 @@ export const agentEventPayloadSchema = z.discriminatedUnion('provider', [
       labels: z.array(z.string().min(1).max(256)).max(100).default([]),
     }),
   }),
-  z.strictObject({
-    ...eventFields,
-    provider: z.literal('SLACK'),
-    actorId: id,
-    workspaceId: id,
-    appId: id,
-    channelId: id,
-    action: z.literal('message'),
-    eventTs: providerTimestamp,
-    threadTs: providerTimestamp.nullable(),
-    actorType: z.enum(['HUMAN', 'BOT', 'SYSTEM']),
-    subtype: z.string().max(100).nullable(),
-    text: z.string().max(100_000),
-  }),
+  z.discriminatedUnion('action', [
+    z.strictObject({
+      ...slackEventFields,
+      action: z.literal('message'),
+      eventTs: providerTimestamp,
+      threadTs: providerTimestamp.nullable(),
+      actorType: z.enum(['HUMAN', 'BOT', 'SYSTEM']),
+      subtype: z.string().max(100).nullable(),
+      text: z.string().max(100_000),
+    }),
+    z.strictObject({
+      ...slackEventFields,
+      action: z.literal('reaction_added'),
+      emoji: slackEmojiNameSchema,
+      reactionTs: providerTimestamp,
+      messageTs: providerTimestamp,
+      messageAuthorId: id.optional(),
+    }),
+  ]),
 ]);
 export const agentEventInputSchema = z.strictObject({
   connectionId: id,
@@ -146,6 +162,13 @@ export const agentSlackPendingActivationSchema = z.strictObject({
   workspaceId: id,
   appId: id,
   nonce: agentSlackVerificationCodeSchema,
+  reaction: z
+    .strictObject({
+      emoji: slackEmojiNameSchema,
+      startedAt: timestamp,
+      reactorIds: z.array(id).min(1).max(100).optional(),
+    })
+    .optional(),
   channels: z
     .array(
       z.strictObject({

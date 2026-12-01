@@ -34,13 +34,22 @@ an envelope stores and what context a run reads. They do not own:
 - A `hello` naming another app, or an `events_api` envelope naming another app
   or workspace, stores nothing, is not acknowledged and stops listening until
   the credentials change or a restart. `slack-event-source.integration.test.ts`.
-- A stored message is acknowledged only after its insert commits.
+- A stored message or reaction is acknowledged only after its insert commits.
+  Reaction-only channels store reference events and human verification roots.
   `slack-event-source.integration.test.ts`.
 - Stopping the listener disconnects every socket, then waits for envelopes in
   flight before it records the stop. `slack-event-source.integration.test.ts`.
-- Context reads only a selected channel, nothing after the triggering message,
-  and fails whole. `slack-event-context.test.ts`,
+- Startup context stays in the selected channel. Message runs stop before the
+  triggering message. Reaction runs retain the marked message and, when enabled,
+  bound thread context by reaction time. Required reads fail whole.
+  `slack-event-context.test.ts`, `slack-reaction-context.test.ts`,
   `src/backend/services/agent-definition/service/agent-event-slack-context.integration.test.ts`.
+- Live thread reads use the current bound Slack app and channel. The cursor
+  defaults to reaction time and may be set earlier to read retained replies in
+  the same thread. `slack-reaction-context.test.ts`.
+- Clearing the app token removes the verified app identity and disables thread
+  tools and notifications even if the bot token remains.
+  `slack-activation.integration.test.ts`.
 
 ## Hazards
 
@@ -52,4 +61,9 @@ commercially distributed non-Marketplace apps would rate-limit them.
 - `slack-connection.service.ts`, `slack-app-identity.ts` (tokens),
   `slack-api.ts`, `slack-sources.ts` (channels), `slack-event-source.ts`
   (listener), `slack-event-message.ts`, `slack-event-context.ts` (run context),
+  `slack-reaction-context.ts` (reacted-to message and live thread reads),
   `slack-connection-recovery.ts` (recovery).
+- `slack-thread-binding.service.ts` reads routes from thread bindings, runs,
+  triggers, and Slack connections.
+  `src/backend/orchestration/agents/slack-thread.orchestrator.ts` verifies
+  workspace and session provenance through those capsules.

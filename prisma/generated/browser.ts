@@ -165,6 +165,11 @@ export type AgentProposal = Prisma.AgentProposalModel
  */
 export type AgentConnection = Prisma.AgentConnectionModel
 /**
+ * Model AgentSlackVerificationTarget
+ * A Slack test message stays reserved after its event payload and delivery identity expire.
+ */
+export type AgentSlackVerificationTarget = Prisma.AgentSlackVerificationTargetModel
+/**
  * Model AgentTrigger
  * 
  */
@@ -174,6 +179,16 @@ export type AgentTrigger = Prisma.AgentTriggerModel
  * 
  */
 export type AgentRun = Prisma.AgentRunModel
+/**
+ * Model AgentSlackThreadBinding
+ * Slack routing for a reaction run, retained after its event and prompt expire.
+ */
+export type AgentSlackThreadBinding = Prisma.AgentSlackThreadBindingModel
+/**
+ * Model AgentSlackDelivery
+ * 
+ */
+export type AgentSlackDelivery = Prisma.AgentSlackDeliveryModel
 /**
  * Model AgentSourceState
  * 

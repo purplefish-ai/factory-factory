@@ -15,6 +15,7 @@ import {
   rawTriggerInput,
   triggerRevisions,
 } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
+import { isRecordedSlackVerificationTarget } from '@/backend/services/agent-definition/resources/slack/slack-verification-target.accessor';
 import {
   agentEventPayloadSchema,
   agentResolvedExecutionConfigSchema,
@@ -27,6 +28,7 @@ import type { SessionProvider } from '@/shared/core/enums';
 import {
   agentExecutionConfigSchema,
   agentTriggerInputSchema,
+  type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
 import { matchAgentEvent } from './agent-event-matcher';
 import {
@@ -44,6 +46,11 @@ import {
   type SlackContextOutcome,
   slackMessageItems,
 } from './slack/slack-event-context';
+import type {
+  SlackReactionContextConfig,
+  SlackReactionContextEvent,
+  SlackReactionContextOutcome,
+} from './slack/slack-reaction-context';
 
 export interface AgentEvaluationPorts {
   resolveExecution(config: AgentExecutionConfig): Promise<AgentResolvedExecutionConfig>;
@@ -62,6 +69,11 @@ export interface AgentEvaluationPorts {
     config: SlackContextConfig,
     signal: AbortSignal
   ) => Promise<SlackContextOutcome>;
+  resolveSlackReactionContext?: (
+    event: SlackReactionContextEvent,
+    config: SlackReactionContextConfig,
+    signal: AbortSignal
+  ) => Promise<SlackReactionContextOutcome>;
 }
 type Decided = { decision: AgentEvaluationInput; retryable?: boolean; retryAfterMs?: number };
 type Candidate = Awaited<
@@ -179,28 +191,101 @@ export class AgentEventEvaluationService {
     if (decision.status !== 'MATCHED') {
       return { decision };
     }
-    const resolved = await this.resolveMatch(decision, payload.data, execution.data);
+    return await this.finishMatched(decision, payload.data, settings.data, execution.data, signal);
+  }
+
+  private async finishMatched(
+    decision: AgentEvaluationInput,
+    payload: AgentEventPayload,
+    settings: AgentTriggerInput,
+    execution: AgentExecutionConfig,
+    signal: AbortSignal
+  ): Promise<Decided> {
+    if (
+      settings.type === 'SLACK_REACTION' &&
+      payload.provider === 'SLACK' &&
+      payload.action === 'reaction_added'
+    ) {
+      return this.finishSlackReaction(
+        decision,
+        { id: decision.eventId, connectionId: settings.connectionId, payload },
+        settings.config,
+        execution,
+        signal
+      );
+    }
+    const resolved = await this.resolveMatch(decision, payload, execution);
     if (decision.status !== 'MATCHED') {
       return resolved;
     }
     // Context comes before the classifier: a run never starts, and no classifier
     // call is spent, on an event whose required context cannot be read.
-    if (payload.data.provider === 'SLACK' && settings.data.type === 'SLACK_MESSAGE') {
+    if (
+      settings.type === 'SLACK_MESSAGE' &&
+      payload.provider === 'SLACK' &&
+      payload.action === 'message'
+    ) {
       const context = await this.slackContext(
         decision,
-        { id: event.id, connectionId: event.connectionId, payload: payload.data },
-        settings.data.config,
+        { id: decision.eventId, connectionId: settings.connectionId, payload },
+        settings.config,
         signal
       );
       if (decision.status !== 'MATCHED') {
         return context;
       }
     }
-    const filterInstructions = settings.data.filterInstructions;
+    const filterInstructions = settings.filterInstructions;
     if (!filterInstructions) {
       return resolved;
     }
-    return await this.filterMatch(decision, filterInstructions, payload.data, signal);
+    return await this.filterMatch(decision, filterInstructions, payload, signal);
+  }
+
+  private async finishSlackReaction(
+    decision: AgentEvaluationInput,
+    event: SlackReactionContextEvent,
+    config: SlackReactionContextConfig,
+    execution: AgentExecutionConfig,
+    signal: AbortSignal
+  ): Promise<Decided> {
+    try {
+      if (await isRecordedSlackVerificationTarget(event.connectionId, event.payload)) {
+        return skipSlackVerification(decision);
+      }
+    } catch {
+      return markSlackContextFailure(decision, contextFailure('SLACK_CONTEXT_RETRY', true));
+    }
+    const resolved = await this.resolveMatch(decision, event.payload, execution);
+    return decision.status === 'MATCHED'
+      ? this.slackReactionContext(decision, event, config, signal)
+      : resolved;
+  }
+
+  private async slackReactionContext(
+    decision: AgentEvaluationInput,
+    event: SlackReactionContextEvent,
+    config: SlackReactionContextConfig,
+    signal: AbortSignal
+  ): Promise<Decided> {
+    const outcome: SlackReactionContextOutcome = this.ports.resolveSlackReactionContext
+      ? await this.ports
+          .resolveSlackReactionContext(event, config, signal)
+          .catch(() => contextFailure('SLACK_CONTEXT_RETRY', true))
+      : contextFailure('SLACK_CONTEXT_UNAVAILABLE', false);
+    if (outcome.status === 'VERIFICATION_MESSAGE') {
+      return skipSlackVerification(decision);
+    }
+    if (outcome.status === 'RESOLVED') {
+      decision.input = {
+        ...decision.input,
+        context: outcome.context,
+        slackReaction: outcome.slackReaction,
+        sourceUrl: outcome.sourceUrl,
+      };
+      return { decision };
+    }
+    return markSlackContextFailure(decision, outcome);
   }
 
   /** Appends the trigger's Slack context to the run input, or turns the match into an ERROR. */
@@ -302,7 +387,7 @@ export class AgentEventEvaluationService {
 function contextFailure(
   reasonCode: 'SLACK_CONTEXT_RETRY' | 'SLACK_CONTEXT_UNAVAILABLE',
   retryable: boolean
-): SlackContextOutcome {
+): Extract<SlackContextOutcome, { status: 'FAILED' }> {
   return {
     status: 'FAILED',
     reasonCode,
@@ -312,6 +397,28 @@ function contextFailure(
     retryable,
   };
 }
+
+function skipSlackVerification(decision: AgentEvaluationInput): Decided {
+  Object.assign(decision, {
+    status: 'SKIPPED',
+    reasonCode: 'VERIFICATION_MESSAGE',
+    explanation: evaluationExplanations.slackVerificationMessage,
+  });
+  return { decision };
+}
+
+function markSlackContextFailure(
+  decision: AgentEvaluationInput,
+  {
+    reasonCode,
+    explanation,
+    retryable,
+    retryAfterMs,
+  }: Extract<SlackContextOutcome, { status: 'FAILED' }>
+): Decided {
+  Object.assign(decision, { status: 'ERROR', reasonCode, explanation });
+  return { decision, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
+}
 function eventInput(eventId: string, payload: AgentEventPayload) {
   const context =
     payload.provider === 'GITHUB'
@@ -320,7 +427,9 @@ function eventInput(eventId: string, payload: AgentEventPayload) {
           { id: `${eventId}:title`, text: payload.issue.title, url: payload.sourceUrl },
           { id: `${eventId}:body`, text: payload.issue.body, url: payload.sourceUrl },
         ]
-      : slackMessageItems(eventId, payload);
+      : payload.action === 'message'
+        ? slackMessageItems(eventId, payload)
+        : [];
   return { version: 1 as const, eventId, sourceUrl: payload.sourceUrl, context };
 }
 /**

@@ -67,6 +67,56 @@ export const PopulatedPhone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
+export const SlackDeliveries: Story = {
+  parameters: {
+    trpc: {
+      handlers: {
+        'automation.runs': () => ({
+          items: [
+            eventRunFixture({
+              slackSourceUrl: 'https://slack.com/archives/C123/p1700000000000000',
+              slackDeliveries: [
+                {
+                  id: 'receipt-1',
+                  lane: 'THREAD',
+                  kind: 'FINDING',
+                  status: 'SENT',
+                  permalink: 'https://slack.com/archives/C123/p1700000001000000',
+                  reasonCode: null,
+                },
+                {
+                  id: 'receipt-2',
+                  lane: 'THREAD',
+                  kind: 'FINAL',
+                  status: 'UNCERTAIN',
+                  permalink: null,
+                  reasonCode: 'SLACK_POST_UNCONFIRMED',
+                },
+                {
+                  id: 'receipt-3',
+                  lane: 'OUTCOME_DM',
+                  kind: 'OUTCOME',
+                  status: 'FAILED',
+                  permalink: null,
+                  reasonCode: 'SLACK_POST_MISSING_SCOPE',
+                },
+              ],
+            }),
+          ],
+          nextCursor: null,
+        }),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('link', { name: /View Slack message/ })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: /View Slack reply/ })).toBeVisible();
+    await expect(canvas.getByText('Unable to confirm delivery')).toBeVisible();
+    await expect(canvas.getByText('Delivery failed')).toBeVisible();
+  },
+};
+
 /** Runs that finished while child workspaces were still working. */
 export const ChildWork: Story = {
   parameters: {

@@ -3,12 +3,17 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useEffect, useRef, useState } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
 import { trpc } from '@/client/lib/trpc';
 import { agentGetInputSchema, managedTriggerSchema } from '@/shared/agent-management';
 import { EventAgentDetail } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';
 import { RetainedContinuation as RetainedInspection } from './event-agent-selection';
-import { eventAgentFixture, eventProjectSourcesFixture } from './event-agent.test-support';
+import {
+  eventAgentFixture,
+  eventProjectSourcesFixture,
+  slackReactionAgentFixture,
+} from './event-agent.test-support';
 import type { EventAgent } from './types';
 
 function retainedRecord(id: string) {
@@ -39,11 +44,11 @@ function ContinuationSession({
   surface = 'slack',
   failOnce = false,
 }: {
-  surface?: 'slack' | 'retained';
+  surface?: 'slack' | 'reaction' | 'retained';
   failOnce?: boolean;
 }) {
   const [agent] = useState(() => ({
-    ...eventAgentFixture(),
+    ...(surface === 'reaction' ? slackReactionAgentFixture() : eventAgentFixture()),
     retainedTriggers: [retainedRecord('first')],
     retainedNextCursor: 'retained-page-2',
   }));
@@ -76,7 +81,7 @@ function ContinuationSession({
     <trpc.Provider client={client} queryClient={queryClient}>
       <QueryClientProvider client={queryClient}>
         <div className="min-w-0 max-w-2xl space-y-5 p-4">
-          {surface === 'slack' ? (
+          {surface !== 'retained' ? (
             <EventAgentEditor
               agent={agent}
               onCancel={() => undefined}
@@ -113,7 +118,10 @@ function ContinuationSession({
     </trpc.Provider>
   );
 }
-function ContinuationStory(props: { surface?: 'slack' | 'retained'; failOnce?: boolean }) {
+function ContinuationStory(props: {
+  surface?: 'slack' | 'reaction' | 'retained';
+  failOnce?: boolean;
+}) {
   return <ContinuationSession key={`${props.surface}:${props.failOnce}`} {...props} />;
 }
 const meta = {
@@ -125,5 +133,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const SlackPages: Story = { args: { surface: 'slack' } };
 export const SlackPageFailure: Story = { args: { surface: 'slack', failOnce: true } };
+export const SlackReactionEditor: Story = {
+  args: { surface: 'reaction' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Slack channel ID')).toHaveValue('C1');
+    await expect(canvas.getByLabelText('Default thread replies')).toHaveValue('THREAD');
+    await expect(canvas.getByLabelText('Prompt template 2')).toHaveValue('Write a minimal repro.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Add emoji rule' }));
+    await expect(canvas.getByLabelText('Emoji name 3')).toBeVisible();
+  },
+};
 export const RetainedPages: Story = { args: { surface: 'retained' } };
 export const RetainedPageFailure: Story = { args: { surface: 'retained', failOnce: true } };

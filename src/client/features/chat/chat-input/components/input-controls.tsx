@@ -15,7 +15,6 @@ import { ProviderModelPicker } from '@/client/features/session-selection';
 import { ShortcutKeys } from '@/client/features/shortcuts';
 import { formatShortcut } from '@/client/lib/keyboard-shortcuts';
 import { Button } from '@/components/ui/button';
-import { InputGroupButton } from '@/components/ui/input-group';
 import {
   Sheet,
   SheetContent,
@@ -301,7 +300,7 @@ const MobileSettingsSheet = memo(function MobileSettingsSheet(props: RuntimeOpti
           data-testid="chat-options-trigger"
         >
           <SlidersHorizontalIcon />
-          <span className="@max-[22rem]/composer:sr-only">Options</span>
+          <span className="@max-sm/composer:sr-only">Options</span>
         </Button>
       </SheetTrigger>
       <SheetContent
@@ -396,6 +395,7 @@ export const LeftControls = memo(function LeftControls(props: LeftControlsProps)
 
 export const RightControls = memo(function RightControls({
   pendingMessageCount,
+  hasDraft,
   running,
   promptInFlight = running,
   stopping,
@@ -407,6 +407,7 @@ export const RightControls = memo(function RightControls({
 }: {
   children?: React.ReactNode;
   pendingMessageCount: number;
+  hasDraft: boolean;
   running: boolean;
   promptInFlight?: boolean;
   stopping: boolean;
@@ -415,38 +416,32 @@ export const RightControls = memo(function RightControls({
   disabled: boolean;
   inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
+  const showStop = !hasDraft && (stopping || (running && Boolean(onStop)));
+  const sendLabel = promptInFlight ? 'Queue message' : 'Send message';
+
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
       {children}
       {pendingMessageCount > 0 && (
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <Spinner aria-hidden="true" className="size-3" />
-          <span className="@max-[22rem]/composer:sr-only">Sending…</span>
+          <span className="@max-sm/composer:sr-only">Sending…</span>
         </div>
       )}
-      {running && (
-        <IconButton
-          label="Stop agent"
-          tooltip={`Stop agent (${formatShortcut('composer.stop')})`}
-          tooltipWhileDisabled
-          size="icon-compact"
-          onClick={onStop}
-          pending={stopping}
-          pendingLabel="Stopping…"
-        >
-          <SquareIcon weight="fill" />
-        </IconButton>
-      )}
-      <InputGroupButton
-        onClick={() => onSendClick(inputRef)}
-        disabled={disabled}
-        size="icon-sm"
-        className="size-7"
+      <IconButton
+        type="button"
+        label={showStop ? 'Stop agent' : sendLabel}
+        tooltip={showStop ? `Stop agent (${formatShortcut('composer.stop')})` : sendLabel}
+        tooltipWhileDisabled
+        onClick={showStop ? onStop : () => onSendClick(inputRef)}
+        pending={showStop && stopping}
+        pendingLabel="Stopping…"
+        disabled={!showStop && disabled}
+        size="icon-compact"
         variant="default"
-        aria-label={promptInFlight ? 'Queue message' : 'Send message'}
       >
-        <PaperPlaneTiltIcon />
-      </InputGroupButton>
+        {showStop ? <SquareIcon weight="fill" /> : <PaperPlaneTiltIcon />}
+      </IconButton>
     </div>
   );
 });

@@ -10,6 +10,7 @@ import {
   agentGithubPendingActivationSchema,
   type AgentGithubPendingActivation,
 } from '@/shared/agent-runtime';
+import { isSlackAgentTriggerType } from '@/shared/schemas/agent-definition.schema';
 import { Prisma, type AgentTrigger } from '@prisma-gen/client';
 import {
   activationSourceHealth,
@@ -61,7 +62,7 @@ function startable(trigger: AgentTrigger, slackSources: SlackActivationSource[])
     return true;
   }
   return (
-    trigger.type === 'SLACK_MESSAGE' &&
+    isSlackAgentTriggerType(trigger.type) &&
     slackSources.some((source) => source.connectionId === trigger.connectionId)
   );
 }
@@ -194,7 +195,7 @@ async function begin(input: BeginActivationInput, now: Date, expiry: ActivationE
  * the new app would fail its identity check, so it needs a fresh test message.
  */
 function listensAs(trigger: AgentTrigger, slack: SlackActivationSource | undefined) {
-  if (trigger.type !== 'SLACK_MESSAGE') {
+  if (!isSlackAgentTriggerType(trigger.type)) {
     return true;
   }
   const boundary = agentActivationBoundarySchema.safeParse(trigger.activationBoundary);
@@ -218,12 +219,13 @@ async function startSupported(
     if (trigger.activationState === 'ACTIVE' && trigger.isEnabled && listensAs(trigger, slack)) {
       continue;
     }
-    if (trigger.type === 'SLACK_MESSAGE' && slack) {
+    if (isSlackAgentTriggerType(trigger.type) && slack) {
       // Slack needs no baseline: each channel's test message becomes its boundary.
       await slackActivationAccessor.start(tx, trigger, {
         definitionRevision: input.definitionRevision,
         source: slack,
         sourceNames: input.sourceNames,
+        startedAt: input.now,
         expiresAt: new Date(input.now.getTime() + input.expiry.slackMs),
       });
       continue;

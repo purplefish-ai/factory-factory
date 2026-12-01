@@ -28,6 +28,7 @@ import {
   agentRecoveryInspectionSchema,
   agentRecoveryResultSchema,
 } from '@/shared/event-agent-recovery';
+import { isSlackAgentTriggerType } from '@/shared/schemas/agent-definition.schema';
 import {
   validateAgentExecution,
   type AgentNativeValidationServices,
@@ -86,8 +87,11 @@ async function slackReadiness(
   services: Services
 ): Promise<SlackIntakeReadiness> {
   if (
-    trigger.type !== 'SLACK_MESSAGE' ||
-    !configService.getAgentRuntimeLimits().slackIntakeEnabled
+    !(
+      isSlackAgentTriggerType(trigger.type) &&
+      trigger.connectionId &&
+      configService.getAgentRuntimeLimits().slackIntakeEnabled
+    )
   ) {
     return 'INTAKE_OFF';
   }
@@ -200,7 +204,11 @@ function activationSources(
   const slackSources = new Map<string, SlackApp>();
   for (const result of validation.results) {
     const trigger = specification.triggers[result.index];
-    const app = trigger?.type === 'SLACK_MESSAGE' && validation.slackApps.get(trigger.connectionId);
+    const app =
+      trigger &&
+      isSlackAgentTriggerType(trigger.type) &&
+      trigger.connectionId &&
+      validation.slackApps.get(trigger.connectionId);
     if (result.capability.status === 'SUPPORTED' && app) {
       slackSources.set(app.connectionId, app);
     }

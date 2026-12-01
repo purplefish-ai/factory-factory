@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { prismaModelNames } from '@/backend/services/registry';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
+import { recoveryMetadataSchema } from '@/shared/schemas/recovery-envelope.schema';
 import fixed from '@/shared/testing/recovery-slack-connections-v8.fixture.json';
 import { assertRecoveryModelCoverage, createBaseRecoveryManifest } from './data-backup-manifest';
 
@@ -11,6 +12,21 @@ it('declares question response recovery in the current manifest', () => {
     profile: 'base-json-question-responses-1',
     capabilities: { ...fixed.meta.recovery.capabilities, questionResponses: 1 },
     coverage: [
+      {
+        model: 'AgentSlackThreadBinding',
+        status: 'EXCLUDED',
+        limitation: 'linked Slack thread provenance and tool authority absent.',
+      },
+      {
+        model: 'AgentSlackDelivery',
+        status: 'EXCLUDED',
+        limitation: 'Slack send reservations and delivery receipts absent.',
+      },
+      {
+        model: 'AgentSlackVerificationTarget',
+        status: 'EXCLUDED',
+        limitation: 'Slack activation verification target identities absent.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'SessionQuestionResponse',
@@ -45,4 +61,23 @@ it('rejects the question response section in the frozen Slack profile', () => {
 it('fails closed when the live registry gains or loses a model', () => {
   expect(() => assertRecoveryModelCoverage([...prismaModelNames, 'FutureModel'])).toThrow();
   expect(() => assertRecoveryModelCoverage(prismaModelNames.slice(1))).toThrow();
+});
+
+it('accepts the earlier question-response profile and rejects partial reaction model coverage', () => {
+  const manifest = createBaseRecoveryManifest();
+  const reactionModels = new Set([
+    'AgentSlackThreadBinding',
+    'AgentSlackDelivery',
+    'AgentSlackVerificationTarget',
+  ]);
+  const legacy = {
+    ...manifest,
+    coverage: manifest.coverage.filter(({ model }) => !reactionModels.has(model)),
+  };
+  const mixed = {
+    ...manifest,
+    coverage: manifest.coverage.filter(({ model }) => model !== 'AgentSlackVerificationTarget'),
+  };
+  expect(recoveryMetadataSchema.safeParse(legacy).success).toBe(true);
+  expect(recoveryMetadataSchema.safeParse(mixed).success).toBe(false);
 });

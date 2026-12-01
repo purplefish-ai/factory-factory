@@ -200,6 +200,12 @@ export async function createRuntimeFlow(db: IntegrationDatabase) {
         planMode: { supported: true, selected: false },
       }),
     },
+    slackDeliveryService: {
+      reconcileNotifications: () => Promise.resolve(),
+    },
+    slackThreadBindingReader: {
+      readCurrentForRun: () => Promise.resolve(null),
+    },
     agentManagementService: new m.owner.AgentManagementService(),
     agentProposalService: new m.owner.AgentProposalService(),
     projectManagementService: m.workspace.projectManagementService,

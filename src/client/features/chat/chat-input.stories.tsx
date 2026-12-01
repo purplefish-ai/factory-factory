@@ -50,7 +50,7 @@ const CLAUDE_CAPABILITIES: ChatBarCapabilities = {
 };
 
 // No-op function for composite stories
-function noop(_text: string): void {
+function noop(): void {
   // Intentionally empty - used for visual-only stories
 }
 
@@ -99,8 +99,8 @@ type Story = StoryObj<typeof meta>;
 
 const checkCompactToolbar: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
-  const send = canvas.getByRole('button', { name: /^(Send|Queue) message$/ });
-  await expect(send.getBoundingClientRect().height).toBe(28);
+  const action = canvas.getByRole('button', { name: /^(Send message|Queue message|Stop agent)$/ });
+  await expect(action.getBoundingClientRect().height).toBe(28);
   await expect(
     canvas.getByTestId('chat-input-controls').getBoundingClientRect().height
   ).toBeLessThanOrEqual(37);
@@ -148,6 +148,7 @@ export const LoadingCapabilities: Story = {
 export const Running: Story = {
   args: {
     onSend: onSendAction,
+    onStop: fn(),
     running: true,
     promptInFlight: true,
     placeholder: 'Message will be queued…',
@@ -155,9 +156,26 @@ export const Running: Story = {
   play: checkCompactToolbar,
 };
 
+export const RunningOnPhone: Story = {
+  ...Running,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async (context) => {
+    const canvas = within(context.canvasElement);
+    const input = canvas.getByRole('textbox', { name: 'Message' });
+    await expect(canvas.getByRole('button', { name: 'Stop agent' })).toBeVisible();
+    await userEvent.type(input, 'Follow-up message');
+    await expect(canvas.getByRole('button', { name: 'Queue message' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Stop agent' })).not.toBeInTheDocument();
+    await checkCompactToolbar(context);
+    await userEvent.clear(input);
+    await expect(canvas.getByRole('button', { name: 'Stop agent' })).toBeVisible();
+  },
+};
+
 export const BackgroundProcessRunning: Story = {
   args: {
     onSend: onSendAction,
+    onStop: fn(),
     running: true,
     promptInFlight: false,
   },
@@ -198,6 +216,7 @@ export const AllStates: Story = {
           <h3 className="text-sm font-medium mb-2">Running (Loading)</h3>
           <ChatInput
             onSend={noop}
+            onStop={noop}
             capabilities={CLAUDE_CAPABILITIES}
             running
             inputRef={runningRef}
@@ -222,6 +241,17 @@ export const WithImageAttachment: Story = {
     onSend: onSendAction,
     attachments: [sampleImageAttachment],
     onAttachmentsChange: fn(),
+  },
+};
+
+export const QueueAttachmentOnly: Story = {
+  args: { ...Running.args, ...WithImageAttachment.args, onSend: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('textbox', { name: 'Message' })).toHaveValue('');
+    await expect(canvas.queryByRole('button', { name: 'Stop agent' })).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Queue message' }));
+    await expect(args.onSend).toHaveBeenCalledWith('');
   },
 };
 

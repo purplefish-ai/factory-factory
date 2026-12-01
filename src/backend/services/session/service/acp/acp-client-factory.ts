@@ -5,6 +5,7 @@ import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-prot
 import { AcpClientHandler } from './acp-client-handler';
 import { createAcpConnection, type AcpConnection } from './acp-connection';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
+import { observeAcpStderr, redactWorkspaceMcpOutput } from './acp-mcp-output';
 import { applyAcpStartupModel } from './acp-model-selection';
 import { AcpNativeSessionTracker } from './acp-native-session-tracker';
 import { stopOwnedRuntimeGroup } from './acp-owned-group';
@@ -55,6 +56,7 @@ export type CreateAcpClientParams = {
   metadata: AcpRuntimeMetadata;
   shutdownSignal: AcpStartupSignal;
   stopSignal: AcpStartupSignal;
+  workspaceMcpSecret?: string;
   shouldDispatchRuntimeError(child: ChildProcess): boolean;
   discardFailedResumeReplay?(): void;
   onOwnedProcessSpawned?(
@@ -159,12 +161,14 @@ export class AcpClientFactory {
       params.shouldDispatchRuntimeError(child)
     );
 
-    child.stderr?.on('data', (chunk: Buffer) => {
+    const mcpGrant = params.workspaceMcpSecret;
+    const logStderr = (data: string) => {
       handlers.onAcpLog?.(options.sessionId, {
         eventType: 'acp_stderr',
-        data: chunk.toString(),
+        data,
       });
-    });
+    };
+    observeAcpStderr(child.stderr, logStderr, mcpGrant);
 
     try {
       if (!(child.stdout && child.stdin)) {
@@ -172,7 +176,10 @@ export class AcpClientFactory {
       }
       const input = Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>;
       const output = Writable.toWeb(child.stdin) as WritableStream<Uint8Array>;
-      const stream = ndJsonStream(output, input);
+      const stream = ndJsonStream(
+        output,
+        mcpGrant ? redactWorkspaceMcpOutput(input, mcpGrant) : input
+      );
       let replayingHistory = Boolean(options.resumeProviderSessionId);
       const onEvent = (sid: string, event: AcpRuntimeEvent) => {
         // Raw tracking can read ahead of SDK notifications; use their delivered marker.

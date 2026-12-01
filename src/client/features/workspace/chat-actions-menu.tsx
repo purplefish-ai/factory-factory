@@ -37,7 +37,7 @@ export function ChatActionsMenu({
       <DropdownMenuTrigger asChild>
         <IconButton
           label="Chat actions"
-          size="icon-compact"
+          size="icon-xs"
           tooltipSide="bottom"
           // Selecting Restart closes the menu, so the trigger carries the spinner.
           pending={restartPending}

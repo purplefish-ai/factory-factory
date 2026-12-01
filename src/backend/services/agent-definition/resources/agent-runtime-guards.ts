@@ -97,7 +97,7 @@ function slackEligibility(
   boundary: AgentActivationBoundary
 ): AgentRuntimeReason | null {
   if (
-    config.type !== 'SLACK_MESSAGE' ||
+    (config.type !== 'SLACK_MESSAGE' && config.type !== 'SLACK_REACTION') ||
     boundary.provider !== 'SLACK' ||
     trigger.connection?.externalId !== payload.workspaceId ||
     boundary.workspaceId !== payload.workspaceId ||
@@ -106,12 +106,24 @@ function slackEligibility(
   ) {
     return 'SOURCE_IDENTITY_MISMATCH';
   }
+  if (
+    (config.type === 'SLACK_MESSAGE' && payload.action !== 'message') ||
+    (config.type === 'SLACK_REACTION' &&
+      (payload.action !== 'reaction_added' ||
+        trigger.connection.appId !== payload.appId ||
+        compareSlackTimestamps(payload.reactionTs, payload.messageTs) < 0))
+  ) {
+    return 'SOURCE_IDENTITY_MISMATCH';
+  }
   const channel = boundary.channels.find((entry) => entry.channelId === payload.channelId);
-  if (!channel || compareSlackTimestamps(payload.eventTs, channel.eventTs) <= 0) {
+  const eventTs = payload.action === 'reaction_added' ? payload.reactionTs : payload.eventTs;
+  if (!channel || compareSlackTimestamps(eventTs, channel.eventTs) <= 0) {
     return 'BEFORE_ACTIVATION';
   }
   // A test message posted to turn on any Slack automation never starts a run.
-  return isSlackVerificationText(payload.text) ? 'VERIFICATION_MESSAGE' : null;
+  return payload.action === 'message' && isSlackVerificationText(payload.text)
+    ? 'VERIFICATION_MESSAGE'
+    : null;
 }
 
 export function eventEligibility(

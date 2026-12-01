@@ -8,6 +8,7 @@ import {
   slackUncleanExit,
   slackUnavailable,
 } from '@/backend/services/agent-definition/resources/slack/slack-source-health';
+import { isSlackVerificationText } from '@/backend/services/agent-definition/resources/slack/slack-verification';
 import { createLogger } from '@/backend/services/logger.service';
 import type { AgentEventInput } from '@/shared/agent-runtime';
 import { classifySlackEnvelope } from './slack-event-message';
@@ -291,7 +292,18 @@ export class SlackEventSource {
     }
     try {
       const [target] = await listSlackTargets(link.connectionId);
-      if (target?.channelIds.includes(decision.channelId)) {
+      const { payload } = decision.event;
+      if (
+        target &&
+        payload.provider === 'SLACK' &&
+        (payload.action === 'reaction_added'
+          ? target.reactionChannelIds.has(decision.channelId)
+          : target.messageChannelIds.has(decision.channelId) ||
+            (target.reactionChannelIds.has(decision.channelId) &&
+              payload.subtype === null &&
+              payload.threadTs === null &&
+              isSlackVerificationText(payload.text)))
+      ) {
         await this.ports.ingestEvent(decision.event);
       }
     } catch {

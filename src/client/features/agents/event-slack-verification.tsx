@@ -14,19 +14,41 @@ type PendingVerification = NonNullable<
  * selected channel before it expires. The trigger starts listening once every
  * channel has it; the detail refreshes on its own, so no action is needed here.
  */
-export function SlackVerification({ pending }: { pending: PendingVerification }) {
+export function SlackVerification({
+  pending,
+  reactionEmoji,
+  reactorRestricted,
+}: {
+  pending: PendingVerification;
+  reactionEmoji?: string;
+  reactorRestricted?: boolean;
+}) {
   const { copied, copy } = useCopyToClipboard();
   const CopyStateIcon = copied ? CheckIcon : CopyIcon;
   const received = pending.channels.filter((channel) => channel.verified).length;
   return (
     <section aria-label="Slack test message" className="space-y-2 rounded-md bg-muted/50 p-3">
-      <p>
-        Post this message in{' '}
-        {pending.channels.length === 1
-          ? 'the channel'
-          : `each of the ${pending.channels.length} channels`}{' '}
-        below. Factory Factory starts listening once it sees the message, and never runs it.
-      </p>
+      {reactionEmoji ? (
+        <div className="space-y-1">
+          <p>
+            Post this as a new message in the channel below, then add <code>:{reactionEmoji}:</code>{' '}
+            to that message. This test starts no run.
+          </p>
+          {reactorRestricted && (
+            <p className="text-xs text-muted-foreground">
+              An allowed Slack user must add the reaction.
+            </p>
+          )}
+        </div>
+      ) : (
+        <p>
+          Post this message in{' '}
+          {pending.channels.length === 1
+            ? 'the channel'
+            : `each of the ${pending.channels.length} channels`}{' '}
+          below. Factory Factory starts listening once it sees the message, and never runs it.
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <code className="min-w-0 break-all rounded border bg-background px-2 py-1 font-mono text-sm">
           {pending.message}
