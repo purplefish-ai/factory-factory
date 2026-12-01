@@ -708,6 +708,9 @@ export function createApplication(
   if (typeof services.acpRuntimeManager.configureWorkspaceMcpGrant !== 'function') {
     throw new TypeError('The application graph must provide configureWorkspaceMcpGrant');
   }
+  if (typeof services.slackThread?.prepareMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide slackThread.prepareMcpGrant');
+  }
   if (!services.widgetSpike && services.configService.isA2uiSpikeEnabled?.()) {
     services.widgetSpike = createWidgetSpike({
       baseDir: services.configService.getBaseDir(),

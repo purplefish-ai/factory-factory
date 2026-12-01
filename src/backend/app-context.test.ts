@@ -170,6 +170,16 @@ describe('createApplication', () => {
     expect(graph.lifecycle.eventCollector.start).not.toHaveBeenCalled();
   });
 
+  it('rejects a graph without a Slack grant handler before starting services', () => {
+    const graph = createFakeApplicationGraph();
+    graph.services.slackThread = { prepareMcpGrant: vi.fn(), reply: vi.fn(), read: vi.fn() };
+    Reflect.deleteProperty(graph.services.slackThread, 'prepareMcpGrant');
+
+    expect(() => createApplication(graph)).toThrow(/slackThread.prepareMcpGrant/);
+    expect(graph.services.acpRuntimeManager.setAcpStartupTimeoutMs).not.toHaveBeenCalled();
+    expect(graph.lifecycle.eventCollector.start).not.toHaveBeenCalled();
+  });
+
   it('binds each ACP runtime to its own workspace MCP grant handler', () => {
     const first = createFakeApplicationGraph('first');
     const second = createFakeApplicationGraph('second');
