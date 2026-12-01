@@ -68,7 +68,11 @@ it('keeps a failed widget readable and retries the lazy chunk for the next widge
         <AssistantMessageRenderer key="second" message={second} />,
       ])
     );
-    await act(() => chunk.retryFinished.promise);
+    await act(async () => {
+      // Vitest can report settled imports before the async mock starts importOriginal.
+      await chunk.retryFinished.promise;
+      await vi.dynamicImportSettled();
+    });
     expect(container.textContent).toContain('Second widget');
     expect(container.textContent).toContain('Fallback for first-widget');
     expect(chunk.attempts).toBe(2);
