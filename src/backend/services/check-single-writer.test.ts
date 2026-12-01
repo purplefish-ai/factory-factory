@@ -21,11 +21,14 @@ describe('check-single-writer', () => {
     tempDirs.length = 0;
   });
 
-  function createTempBackend(sourceFiles: Array<{ relPath: string; content: string }>): string {
+  function createTempBackend(
+    sourceFiles: Array<{ relPath: string; content: string }>,
+    schemaContent?: string
+  ): string {
     const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'single-writer-'));
     tempDirs.push(tempRoot);
 
-    writeBackendFixtureFiles(tempRoot);
+    writeBackendFixtureFiles(tempRoot, { schemaContent });
     writeSourceFiles(tempRoot, sourceFiles);
 
     return tempRoot;
@@ -107,6 +110,128 @@ describe('check-single-writer', () => {
   });
 
   describe('owned side tables', () => {
+    const otherAccessor = 'src/backend/services/workspace/resources/other.accessor.ts';
+
+    it.each([
+      ['call argument', 'tx.workspace.update(({ data: { prs: { create: {} } } }));'],
+      ['data payload', 'tx.workspace.update({ data: { prs: { create: {} } } as const });'],
+      [
+        'relation operations',
+        'tx.workspace.update({ data: { prs: ({ create: {} } satisfies RelationOperations) } });',
+      ],
+      ['delegate key', "tx['workspace'].update({ data: { prs: { create: {} } } });"],
+      ['method key', "tx.workspace['update']({ data: { prs: { create: {} } } });"],
+      [
+        'nested operation payload',
+        'tx.project.update({ data: { workspaces: { create: ({ prs: { create: {} } } as const) } } });',
+      ],
+    ])('checks nested writes with an inline %s', (_form, content) => {
+      const rootDir = createTempBackend([{ relPath: otherAccessor, content }]);
+
+      expect(collectSingleWriterViolations({ rootDir })).toEqual([
+        `${otherAccessor}: unauthorized nested create of the workspacePR relation; workspacePR is written only by src/backend/services/workspace/resources/workspace-pr.accessor.ts`,
+      ]);
+    });
+
+    it('checks direct writes with literal delegate and method keys', () => {
+      const rootDir = createTempBackend([
+        { relPath: otherAccessor, content: "tx['workspacePR']['update']({ data: {} });" },
+      ]);
+
+      expect(collectSingleWriterViolations({ rootDir })).toEqual([
+        `${otherAccessor}: unauthorized write to workspacePR via update(); workspacePR is written only by src/backend/services/workspace/resources/workspace-pr.accessor.ts`,
+      ]);
+    });
+
+    it.each([
+      ['create', "{ create: { workspaceId: 'w' } }"],
+      ['createMany', "{ createMany: { data: [{ workspaceId: 'w' }, { workspaceId: 'w2' }] } }"],
+    ])('checks a new inbound relation from the fixture schema via %s', (operation, nested) => {
+      const schemaContent = schemaSource
+        .replace('model Project {', 'model Project {\n  archiveRunScripts WorkspaceRunScript[]')
+        .replace(
+          'model WorkspaceRunScript {',
+          'model WorkspaceRunScript {\n  archiveProjectId String?\n  archiveProject Project? @relation(fields: [archiveProjectId], references: [id])'
+        );
+      const rootDir = createTempBackend(
+        [
+          {
+            relPath: otherAccessor,
+            content: `tx.project.update({ where: { id: 'p' }, data: { archiveRunScripts: ${nested} } });`,
+          },
+        ],
+        schemaContent
+      );
+
+      expect(collectSingleWriterViolations({ rootDir })).toEqual([
+        `${otherAccessor}: unauthorized nested ${operation} of the workspaceRunScript relation; workspaceRunScript is written only by src/backend/services/workspace/resources/workspace-run-script.accessor.ts`,
+      ]);
+    });
+
+    it('resolves identical relation field names against their own parent models', () => {
+      const rootDir = createTempBackend([
+        {
+          relPath: otherAccessor,
+          content:
+            "tx.workspacePR.update({ where: { id: 'p' }, data: { events: { create: {} } } });",
+        },
+        {
+          relPath: 'src/backend/services/agent-definition/resources/agent-event.accessor.ts',
+          content:
+            "tx.agentConnection.update({ where: { id: 'c' }, data: { events: { create: {} } } });",
+        },
+      ]);
+      const violations = collectSingleWriterViolations({ rootDir });
+
+      expect(violations).toContain(
+        `${otherAccessor}: unauthorized nested create of the workspacePREvent relation; workspacePREvent is written only by src/backend/services/workspace/resources/workspace-pr-event.accessor.ts`
+      );
+      expect(violations).toHaveLength(2);
+    });
+
+    it.each([
+      ['create', `{ create: { prs: { create: {} } } }`],
+      ['update envelope', `{ update: { where: { id: 'w' }, data: { prs: { create: {} } } } }`],
+      ['update array', `{ update: [{ where: { id: 'w' }, data: { prs: { create: {} } } }] }`],
+      [
+        'upsert create arm',
+        `{ upsert: { where: { id: 'w' }, create: { prs: { create: {} } }, update: {} } }`,
+      ],
+      [
+        'upsert array update arm',
+        `{ upsert: [{ where: { id: 'w' }, create: {}, update: { prs: { create: {} } } }] }`,
+      ],
+      [
+        'connectOrCreate create arm',
+        `{ connectOrCreate: { where: { id: 'w' }, create: { prs: { create: {} } } } }`,
+      ],
+    ])('checks side-table writes through an unowned model via %s', (_shape, nested) => {
+      const rootDir = createTempBackend([
+        {
+          relPath: otherAccessor,
+          content: `tx.project.update({ where: { id: 'p' }, data: { workspaces: ${nested} } });`,
+        },
+      ]);
+
+      expect(collectSingleWriterViolations({ rootDir })).toEqual([
+        `${otherAccessor}: unauthorized nested create of the workspacePR relation; workspacePR is written only by src/backend/services/workspace/resources/workspace-pr.accessor.ts`,
+      ]);
+    });
+
+    it('checks nested writes in a top-level upsert create arm', () => {
+      const rootDir = createTempBackend([
+        {
+          relPath: otherAccessor,
+          content:
+            "tx.workspace.upsert({ where: { id: 'w' }, create: { prs: { create: {} } }, update: {} });",
+        },
+      ]);
+
+      expect(collectSingleWriterViolations({ rootDir })).toEqual([
+        `${otherAccessor}: unauthorized nested create of the workspacePR relation; workspacePR is written only by src/backend/services/workspace/resources/workspace-pr.accessor.ts`,
+      ]);
+    });
+
     it.each([
       `tx.workspacePRDelivery.update({where:{id:'receipt'},data:{state:'PENDING'}});`,
       `tx.workspace.update({where:{id:'w'},data:{prDeliveries:{create:{id:'receipt'}}}});`,
@@ -309,9 +434,8 @@ describe('check-single-writer', () => {
       );
     });
 
-    // All three rows are created with their workspace and have to be, or the
-    // row-guarded writes would skip it. Restoring a backup creates them the same
-    // way, before any accessor could reach the rows.
+    // Restoring a backup creates paired rows before their respective
+    // accessors can reach them.
     it.each(['object', 'array'] as const)(
       'rejects nested event creation inside exempt PR creation (%s)',
       (shape) => {
@@ -333,7 +457,7 @@ describe('check-single-writer', () => {
       }
     );
 
-    it('allows nested creation of all three rows alongside a workspace', () => {
+    it('allows nested creation of paired rows alongside a workspace', () => {
       const tempRoot = createTempBackend([
         {
           relPath: 'src/backend/orchestration/data-backup/data-backup.service.ts',
@@ -345,6 +469,7 @@ describe('check-single-writer', () => {
                   name: 'x',
                   prs: { create: { url: null } },
                   prMonitoring: { create: { enabled: true } },
+                  prDiscovery: { create: {} },
                   runScript: { create: { command: 'pnpm dev' } },
                 },
               });
@@ -592,15 +717,17 @@ describe('check-single-writer', () => {
     expect(result.output).not.toContain('TypeError');
   });
 
-  it('fails when a new workspace mutator is missing checker coverage rules', () => {
-    const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'single-writer-'));
-    tempDirs.push(tempRoot);
+  it.each(['updateMany', 'updateManyAndReturn'])(
+    'fails when a new %s workspace mutator is missing checker coverage rules',
+    (method) => {
+      const tempRoot = mkdtempSync(path.join(os.tmpdir(), 'single-writer-'));
+      tempDirs.push(tempRoot);
 
-    const accessorWithNewMutator = accessorSource.replace(
-      '\n}\n\nexport const workspaceAccessor = new WorkspaceAccessor();\n',
-      `
+      const accessorWithNewMutator = accessorSource.replace(
+        '\n}\n\nexport const workspaceAccessor = new WorkspaceAccessor();\n',
+        `
   async unsafeExtraMutator(id: string): Promise<void> {
-    await prisma.workspace.updateMany({
+    await prisma.workspace.${method}({
       where: { id },
       data: { prReviewLastCommentId: null },
     });
@@ -609,23 +736,24 @@ describe('check-single-writer', () => {
 
 export const workspaceAccessor = new WorkspaceAccessor();
 `
-    );
+      );
 
-    writeBackendFixtureFiles(tempRoot, { accessorContent: accessorWithNewMutator });
-    writeSourceFiles(tempRoot, [
-      {
-        relPath: 'src/backend/services/session/service/prompt/session.service.ts',
-        content: 'export const marker = "noop";\n',
-      },
-    ]);
+      writeBackendFixtureFiles(tempRoot, { accessorContent: accessorWithNewMutator });
+      writeSourceFiles(tempRoot, [
+        {
+          relPath: 'src/backend/services/session/service/prompt/session.service.ts',
+          content: 'export const marker = "noop";\n',
+        },
+      ]);
 
-    const result = runChecker(tempRoot);
+      const result = runChecker(tempRoot);
 
-    expect(result.status).toBe(1);
-    expect(result.output).toContain(
-      'workspace mutator(s) missing from checker rules: unsafeExtraMutator'
-    );
-  });
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(
+        'workspace mutator(s) missing from checker rules: unsafeExtraMutator'
+      );
+    }
+  );
 
   it('fails when a Workspace scalar field is missing ownership policy coverage', () => {
     const tempRoot = createTempBackend([

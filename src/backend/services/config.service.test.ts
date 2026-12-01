@@ -629,3 +629,28 @@ describe('sandbox crash point configuration', () => {
     }
   );
 });
+
+describe('A2UI prototype configuration', () => {
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    configService.reload();
+  });
+
+  it.each([
+    ['echo', '1', true],
+    ['echo', '0', false],
+    [undefined, '1', false],
+    ['echo', undefined, false],
+  ])('uses sandbox scenario %j and prototype flag %j', (scenario, flag, enabled) => {
+    Reflect.deleteProperty(process.env, 'FF_SANDBOX_SCENARIO');
+    Reflect.deleteProperty(process.env, 'FF_A2UI_SPIKE');
+    if (scenario) {
+      process.env.FF_SANDBOX_SCENARIO = scenario;
+    }
+    if (flag) {
+      process.env.FF_A2UI_SPIKE = flag;
+    }
+    configService.reload();
+    expect(configService.isA2uiSpikeEnabled()).toBe(enabled);
+  });
+});

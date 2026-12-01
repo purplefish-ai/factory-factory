@@ -255,6 +255,37 @@ describe('ff backup', () => {
     expect(existsSync(`${destination}.partial`)).toBe(false);
   });
 
+  it.each(['default', 'custom'])(
+    'keeps the completed backup when another invocation claims the same %s output',
+    async (location) => {
+      const destination = location === 'custom' ? join(root, 'out') : undefined;
+      const backup = () =>
+        createBackup({
+          databasePath,
+          baseDir,
+          applicationVersion: '1.2.3',
+          now: () => FIXED_NOW,
+          destination,
+        });
+
+      const results = await Promise.allSettled([backup(), backup()]);
+      expect(results.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
+      const loser = results.find((result) => result.status === 'rejected');
+      expect(loser?.reason).toMatchObject({
+        message: expect.stringMatching(/already exists|a backup was interrupted while finishing/),
+      });
+      const winner = results.find((result) => result.status === 'fulfilled');
+      if (!winner) {
+        throw new Error('Expected a completed backup');
+      }
+      const { directory } = winner.value;
+      const completed = await readBackup(directory);
+      expect(completed.manifest.applicationVersion).toBe('1.2.3');
+      expect((await readdir(directory)).sort()).toEqual(['database.db', 'manifest.json']);
+      expect(existsSync(`${directory}.partial`)).toBe(false);
+    }
+  );
+
   it('refuses a destination that is the absent accounts directory in another case', async () => {
     await expect(
       createBackup({

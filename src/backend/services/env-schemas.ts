@@ -121,6 +121,7 @@ export const ConfigEnvSchema = z.object({
   FF_PROJECT_ROOT: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   // Set by the dev sandbox (`pnpm dev:sandbox`) for its fake Codex: marks a sandboxed server.
   FF_SANDBOX_SCENARIO: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  FF_A2UI_SPIKE: z.preprocess(parseOneZeroBoolean, z.boolean()).catch(false),
   FF_SANDBOX_CRASH_POINT_DIR: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   NODE_ENV: z.preprocess(toLowerString, NodeEnvSchema).catch('development'),
   WS_LOGS_PATH: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),

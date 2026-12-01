@@ -1,6 +1,7 @@
 pnpm exec lint-staged
 pnpm run typecheck
 pnpm run check:migrations
+node scripts/check-single-writer.mjs
 pnpm run check:imports
 pnpm run deps:check
 pnpm run knip

@@ -7,6 +7,7 @@ import {
   createSlackThreadActions,
   createSlackThreadBindingReader,
 } from '@/backend/orchestration/agents/slack-thread.orchestrator';
+import { createWidgetSpike } from '@/backend/orchestration/agents/widget-spike.orchestrator';
 import { dataBackupService } from '@/backend/orchestration/data-backup/data-backup.service';
 import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-requests/pr-monitoring.orchestrator';
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
@@ -222,6 +223,7 @@ export type ApplicationServices = BridgeServices & {
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
+  widgetSpike?: Omit<ReturnType<typeof createWidgetSpike>, 'dispose'> & { dispose?(): void };
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
   dataBackupService: typeof dataBackupService;
@@ -417,7 +419,10 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         getSessionConfigProjection: (id) =>
           services.sessionConfigService.getSessionConfigProjection(id),
       },
-      hydrateLifecycleEvents: (id) => services.sessionLifecycleEventService.hydrate(id),
+      hydrateLifecycleEvents: async (id) => {
+        await services.sessionLifecycleEventService.hydrate(id);
+        await services.widgetSpike?.hydrate(id);
+      },
       getRuntimeSnapshot: (id) => services.sessionLifecycleService.getRuntimeSnapshot(id),
       tryDispatchNextMessage: (id) => services.sessionDispatchService.tryDispatchNextMessage(id),
     }),
@@ -711,6 +716,19 @@ export function createApplication(
   dependencies: ApplicationDependencies = createDefaultApplicationDependencies()
 ): Application {
   const { services, lifecycle } = dependencies;
+  if (typeof services.acpRuntimeManager.configureWorkspaceMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide configureWorkspaceMcpGrant');
+  }
+  if (typeof services.slackThread?.prepareMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide slackThread.prepareMcpGrant');
+  }
+  if (!services.widgetSpike && services.configService.isA2uiSpikeEnabled?.()) {
+    services.widgetSpike = createWidgetSpike({
+      baseDir: services.configService.getBaseDir(),
+      domain: services.sessionDomainService,
+      readIdentity: (id) => services.sessionDataService.findAgentSessionById(id),
+    });
+  }
   services.acpRuntimeManager.setAcpStartupTimeoutMs?.(
     services.configService.getAcpStartupTimeoutMs()
   );
@@ -718,8 +736,33 @@ export function createApplication(
     services.configService.getAcpSessionCreationTimeoutMs()
   );
   services.acpRuntimeManager.configureAdmission?.(services.applicationUpdateAdmission);
-  if (services.slackThread) {
-    services.acpRuntimeManager.configureWorkspaceMcpGrant?.(services.slackThread.prepareMcpGrant);
+  const { slackThread, widgetSpike } = services;
+  if (widgetSpike) {
+    services.acpRuntimeManager.configureWorkspaceMcpGrant(async (runtime) => {
+      const slackGrant = await slackThread.prepareMcpGrant(runtime).catch(() => {
+        services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
+          sessionId: runtime.sessionId,
+        });
+        return null;
+      });
+      let widgetGrant: ReturnType<typeof widgetSpike.prepareMcpGrant>;
+      try {
+        widgetGrant = widgetSpike.prepareMcpGrant(runtime, slackGrant?.token);
+      } catch (error) {
+        slackGrant?.revoke();
+        throw error;
+      }
+      return {
+        token: widgetGrant.token,
+        environment: { ...slackGrant?.environment, ...widgetGrant.environment },
+        revoke: () => {
+          widgetGrant.revoke();
+          slackGrant?.revoke();
+        },
+      };
+    });
+  } else {
+    services.acpRuntimeManager.configureWorkspaceMcpGrant(slackThread.prepareMcpGrant);
   }
   services.acpRuntimeManager.configureEnvironment?.({
     childProcessEnvProvider: () => services.configService.getChildProcessEnv(),

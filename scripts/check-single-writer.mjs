@@ -200,61 +200,38 @@ function getPropertyName(nameNode) {
   return null;
 }
 
-function normalizePrismaType(typeText) {
-  return typeText.replace(/[?\[\]]/g, '');
-}
-
-function collectPrismaEnums(schemaText) {
+function readPrismaSchema(schemaText) {
+  const models = new Map();
   const enums = new Set();
-  const enumPattern = /^enum\s+(\w+)\s+\{/gm;
-  let match;
-  while ((match = enumPattern.exec(schemaText)) !== null) {
-    enums.add(match[1]);
-  }
-  return enums;
-}
-
-function extractPrismaModelBody(schemaText, modelName) {
-  const modelStart = schemaText.match(new RegExp(`^model\\s+${modelName}\\s+\\{`, 'm'));
-  if (!modelStart || modelStart.index === undefined) {
-    return null;
-  }
-
-  const bodyStart = modelStart.index + modelStart[0].length;
-  const bodyEnd = schemaText.indexOf('\n}', bodyStart);
-  if (bodyEnd === -1) {
-    return null;
-  }
-
-  return schemaText.slice(bodyStart, bodyEnd);
-}
-
-function collectPrismaModelScalarFields(schemaText, modelName) {
-  const enumNames = collectPrismaEnums(schemaText);
-  const modelBody = extractPrismaModelBody(schemaText, modelName);
-  if (modelBody === null) {
-    return null;
-  }
-
-  const fields = new Set();
-  for (const rawLine of modelBody.split('\n')) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('//') || line.startsWith('@@')) {
+  // Prisma model fields occupy one line. Ignore comments and block attributes
+  // by matching only an identifier followed by a field type.
+  const blocks = schemaText.matchAll(/^[ \t]*(model|enum)\s+(\w+)[ \t]*\{([\s\S]*?)^[ \t]*\}/gm);
+  for (const [, kind, name, body] of blocks) {
+    if (kind === 'enum') {
+      enums.add(name);
       continue;
     }
-
-    const [fieldName, fieldType] = line.split(/\s+/);
-    if (!fieldName || !fieldType || line.includes('@relation')) {
-      continue;
+    const fields = new Map();
+    for (const [, field, type, modifier] of body.matchAll(/^[ \t]*(\w+)[ \t]+(\w+)(\?|\[\])?/gm)) {
+      fields.set(field, { type, list: modifier === '[]' });
     }
-
-    const normalizedType = normalizePrismaType(fieldType);
-    if (PRISMA_SCALAR_TYPES.has(normalizedType) || enumNames.has(normalizedType)) {
-      fields.add(fieldName);
-    }
+    models.set(name, fields);
   }
+  return { models, enums };
+}
 
-  return fields;
+function prismaDelegate(model) {
+  return model[0].toLowerCase() + model.slice(1);
+}
+
+function collectPrismaRelations(models) {
+  const relations = new Map();
+  const delegates = new Map();
+  for (const [model, fields] of models) {
+    delegates.set(prismaDelegate(model), model);
+    relations.set(model, new Map(Array.from(fields).filter(([, field]) => models.has(field.type))));
+  }
+  return { delegates, relations };
 }
 
 function mergeExtraction(into, next) {
@@ -265,15 +242,19 @@ function mergeExtraction(into, next) {
   return into;
 }
 
+function unwrapTransparentExpression(expression) {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isSatisfiesExpression(expression)
+  ) {
+    expression = expression.expression;
+  }
+  return expression;
+}
+
 function extractObjectFields(expression) {
-  if (ts.isParenthesizedExpression(expression)) {
-    return extractObjectFields(expression.expression);
-  }
-
-  if (ts.isAsExpression(expression) || ts.isSatisfiesExpression(expression)) {
-    return extractObjectFields(expression.expression);
-  }
-
+  expression = unwrapTransparentExpression(expression);
   if (ts.isConditionalExpression(expression)) {
     const whenTrue = extractObjectFields(expression.whenTrue);
     const whenFalse = extractObjectFields(expression.whenFalse);
@@ -432,7 +413,9 @@ function collectWorkspaceMutatingMethods(
           (methodTarget.expression.text === 'prisma' ||
             methodTarget.expression.text === 'transaction') &&
           methodTarget.name.text === 'workspace' &&
-          (inner.expression.name.text === 'update' || inner.expression.name.text === 'updateMany')
+          (inner.expression.name.text === 'update' ||
+            inner.expression.name.text === 'updateMany' ||
+            inner.expression.name.text === 'updateManyAndReturn')
         ) {
           writes = true;
           return;
@@ -557,22 +540,6 @@ const SIDE_TABLE_WRITE_METHODS = new Set([
   'deleteMany',
 ]);
 
-/** Relation field names matched in any nested data payload, including dependent models. */
-const SIDE_TABLE_RELATIONS = {
-  dedicatedSession: 'workspacePRDedicatedSession',
-  dedicatedPRBinding: 'workspacePRDedicatedSession',
-  prMonitoring: 'workspacePRMonitoring',
-  prEvents: 'workspacePREvent',
-  prDeliveries: 'workspacePRDelivery',
-  batch: 'workspacePRDelivery',
-  events: 'workspacePREvent',
-  prs: 'workspacePR',
-  prDiscovery: 'workspacePRDiscovery',
-  runScript: 'workspaceRunScript',
-  sessionLifecycleEvents: 'sessionLifecycleEvent',
-  questionResponses: 'sessionQuestionResponse',
-};
-
 /** Paired rows that are initialized as part of every workspace creation. */
 const WORKSPACE_CREATION_SIDE_TABLES = new Set([
   'workspacePRMonitoring',
@@ -581,21 +548,9 @@ const WORKSPACE_CREATION_SIDE_TABLES = new Set([
   'workspaceRunScript',
 ]);
 
-/**
- * Nested relation operations that reach a side-table row.
- *
- * `create` is here, but only enforced outside a `workspace.create()` payload:
- * all three rows are created with their workspace, and they have to be, or the
- * row-guarded writes would skip a workspace. That exemption used to be blanket —
- * `create` was simply absent from this set — which also permitted the one nested
- * write Prisma allows that is not a creation at all:
- * `workspace.update({ data: { runScript: { create: { status: 'RUNNING' } } } })`
- * inserts a row with caller-chosen column values for a workspace whose row was
- * deleted, from any file. Creating the paired rows is part of creating a
- * workspace; reaching them afterwards belongs to the owning accessor.
- */
 const NESTED_MUTATION_KEYS = new Set([
   'create',
+  'createMany',
   'update',
   'updateMany',
   'upsert',
@@ -607,141 +562,173 @@ const NESTED_MUTATION_KEYS = new Set([
   'set',
 ]);
 
-/** Nested operations a `workspace.create()` payload may legitimately carry. */
-const NESTED_CREATION_KEYS = new Set(['create']);
+function inlineProperty(object, key) {
+  for (const property of object.properties) {
+    if (ts.isPropertyAssignment(property) && getPropertyName(property.name) === key) {
+      return property.initializer;
+    }
+  }
+}
+
+function staticMember(expression) {
+  const access = unwrapTransparentExpression(expression);
+  if (ts.isPropertyAccessExpression(access)) {
+    return { receiver: access.expression, name: access.name.text };
+  }
+  if (ts.isElementAccessExpression(access)) {
+    const key = unwrapTransparentExpression(access.argumentExpression);
+    if (ts.isStringLiteralLike(key)) {
+      return { receiver: access.expression, name: key.text };
+    }
+  }
+}
+
+function forEachInlineObject(expression, check) {
+  if (!expression) {
+    return;
+  }
+  expression = unwrapTransparentExpression(expression);
+  if (ts.isObjectLiteralExpression(expression)) {
+    check(expression);
+  } else if (ts.isArrayLiteralExpression(expression)) {
+    for (const element of expression.elements) {
+      forEachInlineObject(element, check);
+    }
+  }
+}
 
 /**
- * Flag `prisma.<table>.<write>()` / `transaction.<table>.<write>()` outside the
- * one file that owns the table. Reads are unrestricted; any accessor may join a
- * side table to reproduce the flat workspace shape.
+ * Follow inline object and array literals in Prisma write payloads, including
+ * literals wrapped in parentheses, `as` or `satisfies`. Resolve each relation
+ * against its parent model. Nested create, bulk data envelopes, to-one updates,
+ * list update envelopes, upserts and connect-or-create reach model data.
+ * Selectors such as `where` stay outside the traversal. Dot and literal bracket
+ * access identify delegates and methods. The check does not resolve variables,
+ * computed keys or spreads.
  */
-function checkOwnedSideTableWrites(relPath, sourceFile, violations) {
-  // The `data:` assignments that are a `workspace.create()` call's own payload.
-  // Exempting those specific nodes rather than carrying a flag down the subtree
-  // is the difference between "this creation may bring its paired rows" and
-  // "anything textually inside a creation is exempt" -- an argument expression
-  // can contain a whole `workspace.update()`, which must stay policed.
-  const creationPayloads = new Set();
-
-  const visit = (node) => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isPropertyAccessExpression(node.expression) &&
-      ts.isPropertyAccessExpression(node.expression.expression)
-    ) {
-      const method = node.expression.name.text;
-      const table = node.expression.expression.name.text;
-      const owner = OWNED_SIDE_TABLES[table];
-      if (owner && SIDE_TABLE_WRITE_METHODS.has(method) && relPath !== owner) {
-        violations.push(
-          `${relPath}: unauthorized write to ${table} via ${method}(); ${table} is written only by ${owner}`
-        );
+function checkNestedSideTableWrites(context, model, expression, workspaceCreation = false) {
+  const fields = context.relations.get(model);
+  forEachInlineObject(expression, (data) => {
+    for (const property of data.properties) {
+      if (!ts.isPropertyAssignment(property)) {
+        continue;
       }
-      if (table === 'workspace' && method === 'create') {
-        const payload = ownDataPayload(node);
-        if (payload) {
-          creationPayloads.add(payload);
-        }
+      const relation = fields?.get(getPropertyName(property.name));
+      if (!relation) {
+        continue;
+      }
+      const operations = unwrapTransparentExpression(property.initializer);
+      if (ts.isObjectLiteralExpression(operations)) {
+        checkRelationOperations(context, relation, operations, workspaceCreation);
       }
     }
+  });
+}
 
-    // A nested relation write reaches the same rows without naming the table:
-    // `prisma.workspace.update({ data: { pr: { update: ... } } })`. Only `data:`
-    // payloads count -- `pr: { url: null }` under `where:` is a relation filter.
-    // Calls are visited before their arguments, so a creation's payload is
-    // already registered by the time this reaches it.
-    if (ts.isPropertyAssignment(node) && propertyName(node) === 'data') {
-      checkNestedSideTableMutation(
-        relPath,
-        node.initializer,
-        violations,
-        creationPayloads.has(node)
+function checkRelationOperations(context, relation, operations, workspaceCreation) {
+  const table = prismaDelegate(relation.type);
+  const owner = OWNED_SIDE_TABLES[table];
+
+  for (const operation of operations.properties) {
+    if (!ts.isPropertyAssignment(operation) && !ts.isShorthandPropertyAssignment(operation)) {
+      continue;
+    }
+    const method = getPropertyName(operation.name);
+    if (!NESTED_MUTATION_KEYS.has(method)) {
+      continue;
+    }
+    const exempt =
+      workspaceCreation && method === 'create' && WORKSPACE_CREATION_SIDE_TABLES.has(table);
+    if (owner && context.relPath !== owner && !exempt) {
+      context.violations.push(
+        `${context.relPath}: unauthorized nested ${method} of the ${table} relation; ${table} is written only by ${owner}`
       );
     }
-
-    ts.forEachChild(node, visit);
-  };
-  visit(sourceFile);
-}
-
-/**
- * The `data:` assignment in a Prisma call's own first argument, when that
- * argument is written as an object literal. A payload assembled elsewhere and
- * spread in has no node to exempt, so it stays policed.
- */
-function ownDataPayload(call) {
-  const [argument] = call.arguments;
-  if (!argument || !ts.isObjectLiteralExpression(argument)) {
-    return null;
-  }
-  return (
-    argument.properties.find(
-      (property) => ts.isPropertyAssignment(property) && propertyName(property) === 'data'
-    ) ?? null
-  );
-}
-
-function propertyName(assignment) {
-  const name = assignment.name;
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
-    return name.text;
-  }
-  return null;
-}
-
-function checkNestedSideTableMutation(relPath, dataExpression, violations, insideWorkspaceCreate) {
-  if (ts.isArrayLiteralExpression(dataExpression)) {
-    for (const element of dataExpression.elements) {
-      checkNestedSideTableMutation(relPath, element, violations, false);
+    if (ts.isPropertyAssignment(operation)) {
+      checkNestedOperationPayload(context, relation, method, operation.initializer);
     }
+  }
+}
+
+function checkNestedOperationPayload(context, relation, method, expression) {
+  const model = relation.type;
+  forEachInlineObject(expression, (payload) => {
+    switch (method) {
+      case 'create':
+        checkNestedSideTableWrites(context, model, payload);
+        break;
+      case 'createMany':
+      case 'updateMany':
+        checkNestedSideTableWrites(context, model, inlineProperty(payload, 'data'));
+        break;
+      case 'update': {
+        const data = inlineProperty(payload, 'data');
+        const direct = !relation.list && !data ? payload : data;
+        checkNestedSideTableWrites(context, model, direct);
+        break;
+      }
+      case 'upsert':
+      case 'connectOrCreate':
+        checkNestedSideTableWrites(context, model, inlineProperty(payload, 'create'));
+        if (method === 'upsert') {
+          checkNestedSideTableWrites(context, model, inlineProperty(payload, 'update'));
+        }
+        break;
+    }
+  });
+}
+
+function checkOwnedSideTableWrite(context, call) {
+  const member = staticMember(call.expression);
+  if (!member || !SIDE_TABLE_WRITE_METHODS.has(member.name)) {
     return;
   }
-  if (!ts.isObjectLiteralExpression(dataExpression)) {
+  const delegate = staticMember(member.receiver);
+  if (!delegate) {
     return;
   }
-  for (const property of dataExpression.properties) {
-    if (!ts.isPropertyAssignment(property)) {
-      continue;
-    }
-    const table = SIDE_TABLE_RELATIONS[propertyName(property) ?? ''];
-    if (!table || !ts.isObjectLiteralExpression(property.initializer)) {
-      continue;
-    }
-    const owner = OWNED_SIDE_TABLES[table];
-    for (const operation of property.initializer.properties) {
-      if (!ts.isPropertyAssignment(operation) && !ts.isShorthandPropertyAssignment(operation)) {
-        continue;
-      }
-      const key = ts.isPropertyAssignment(operation)
-        ? propertyName(operation)
-        : operation.name.text;
-      if (!key || !NESTED_MUTATION_KEYS.has(key)) {
-        continue;
-      }
-      const exemptCreation =
-        insideWorkspaceCreate &&
-        WORKSPACE_CREATION_SIDE_TABLES.has(table) &&
-        NESTED_CREATION_KEYS.has(key);
-      if (relPath !== owner && !exemptCreation) {
-        violations.push(
-          `${relPath}: unauthorized nested ${key} of the ${table} relation; ${table} is written only by ${owner}`
-        );
-      }
-      // Creating a paired PR does not grant ownership of its event ledger.
-      if (ts.isPropertyAssignment(operation)) {
-        checkNestedSideTableMutation(relPath, operation.initializer, violations, false);
-      }
-    }
+  const { name: method } = member;
+  const { name: table } = delegate;
+  const owner = OWNED_SIDE_TABLES[table];
+  if (owner && context.relPath !== owner) {
+    context.violations.push(
+      `${context.relPath}: unauthorized write to ${table} via ${method}(); ${table} is written only by ${owner}`
+    );
+  }
+  const model = context.delegates.get(table);
+  const [firstArgument] = call.arguments;
+  if (!model || !firstArgument) {
+    return;
+  }
+  const argument = unwrapTransparentExpression(firstArgument);
+  if (!ts.isObjectLiteralExpression(argument)) {
+    return;
+  }
+
+  if (method === 'upsert') {
+    checkNestedSideTableWrites(context, model, inlineProperty(argument, 'create'));
+    checkNestedSideTableWrites(context, model, inlineProperty(argument, 'update'));
+  } else if (method !== 'delete' && method !== 'deleteMany') {
+    checkNestedSideTableWrites(
+      context,
+      model,
+      inlineProperty(argument, 'data'),
+      model === 'Workspace' && method === 'create'
+    );
   }
 }
 
-function checkWorkspaceSchemaCoverage({ rootDir, violations }) {
-  const schemaPath = path.join(rootDir, PRISMA_SCHEMA_REL_PATH);
-  const schemaText = readFileSync(schemaPath, 'utf8');
-  const workspaceFields = collectPrismaModelScalarFields(schemaText, 'Workspace');
-  if (workspaceFields === null) {
+function checkWorkspaceSchemaCoverage({ models, enums, violations }) {
+  const workspaceModel = models.get('Workspace');
+  if (!workspaceModel) {
     violations.push(`${PRISMA_SCHEMA_REL_PATH}: missing Workspace model.`);
     return;
+  }
+  const workspaceFields = new Set();
+  for (const [field, { type }] of workspaceModel) {
+    if (PRISMA_SCALAR_TYPES.has(type) || enums.has(type)) {
+      workspaceFields.add(field);
+    }
   }
 
   const policyFields = new Set([
@@ -768,7 +755,7 @@ function checkWorkspaceSchemaCoverage({ rootDir, violations }) {
   }
 }
 
-function checkSourceText(relPath, sourceText, violations) {
+function checkSourceText(relPath, sourceText, violations, prismaRelations) {
   checkRestrictedProcedures(relPath, sourceText, violations);
 
   const sourceFile = ts.createSourceFile(
@@ -779,9 +766,11 @@ function checkSourceText(relPath, sourceText, violations) {
     getScriptKind(relPath)
   );
 
-  checkOwnedSideTableWrites(relPath, sourceFile, violations);
-
+  const context = { ...prismaRelations, relPath, violations };
   function visit(node) {
+    if (ts.isCallExpression(node)) {
+      checkOwnedSideTableWrite(context, node);
+    }
     const mutationCall = getWorkspaceMutationCall(node);
     if (mutationCall) {
       if (mutationCall.rule.type === 'payload') {
@@ -814,14 +803,14 @@ function checkSourceText(relPath, sourceText, violations) {
   visit(sourceFile);
 }
 
-function checkFile(filePath, rootDir, violations) {
+function checkFile(filePath, rootDir, violations, prismaRelations) {
   const relPath = path.relative(rootDir, filePath).replaceAll(path.sep, '/');
   if (isTestPath(relPath)) {
     return;
   }
 
   const sourceText = readFileSync(filePath, 'utf8');
-  checkSourceText(relPath, sourceText, violations);
+  checkSourceText(relPath, sourceText, violations, prismaRelations);
 }
 
 export function collectSingleWriterViolations({
@@ -829,12 +818,15 @@ export function collectSingleWriterViolations({
   backendDir = path.join(rootDir, 'src/backend'),
 } = {}) {
   const violations = [];
-  checkWorkspaceSchemaCoverage({ rootDir, violations });
+  const schemaPath = path.join(rootDir, PRISMA_SCHEMA_REL_PATH);
+  const { models, enums } = readPrismaSchema(readFileSync(schemaPath, 'utf8'));
+  const prismaRelations = collectPrismaRelations(models);
+  checkWorkspaceSchemaCoverage({ models, enums, violations });
   checkWorkspaceMutatorCoverage({ rootDir, violations });
 
   const sourceFiles = collectSourceFiles(backendDir);
   for (const filePath of sourceFiles) {
-    checkFile(filePath, rootDir, violations);
+    checkFile(filePath, rootDir, violations, prismaRelations);
   }
 
   return violations;

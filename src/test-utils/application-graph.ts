@@ -293,7 +293,7 @@ vi.mock('@/backend/services/session', async () => {
   return withAutoStubs('session', {
     sessionBackgroundDeliveryService: { configure: vi.fn() },
     findPRDeliveryReceipt: vi.fn(),
-    acpRuntimeManager: {},
+    acpRuntimeManager: { configureWorkspaceMcpGrant: vi.fn() },
     acpTraceLogger: { cleanup: vi.fn() },
     chatEventForwarderService: {},
     createSessionLoadService: vi.fn(
@@ -494,6 +494,7 @@ export function createFakeApplicationGraph(label = 'test'): FakeApplicationGraph
       setAcpStartupTimeoutMs: vi.fn(),
       setAcpSessionCreationTimeoutMs: vi.fn(),
       configureEnvironment: vi.fn(),
+      configureWorkspaceMcpGrant: vi.fn(),
     }) satisfies typeof acpRuntimeManager,
     chatEventForwarderService: Object.assign({}, chatEventForwarderService, {
       getAllPendingRequests: vi.fn(() => new Map()),

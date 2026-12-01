@@ -62,6 +62,7 @@ function TranscriptMessage({
       }
       resolveWorkspaceFileLink={display.resolveWorkspaceFileLink}
       onWorkspaceFileLink={display.onWorkspaceFileLink}
+      onDraftFollowup={display.onDraftFollowup}
       getToolExpansionState={display.workspaceId ? getExpansionState : undefined}
       setToolExpansionState={display.workspaceId ? setExpansionState : undefined}
     />
