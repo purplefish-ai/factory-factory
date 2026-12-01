@@ -25,6 +25,12 @@ const workspaceFieldOwners = {
   name: new Set(['src/backend/services/workspace/service/lifecycle/data.service.ts']),
   description: new Set(['src/backend/services/workspace/service/lifecycle/data.service.ts']),
   status: new Set(['src/backend/services/workspace/service/lifecycle/state-machine.service.ts']),
+  archiveAttemptId: new Set([
+    'src/backend/services/workspace/service/lifecycle/state-machine.service.ts',
+  ]),
+  archiveIncomplete: new Set([
+    'src/backend/services/workspace/service/lifecycle/state-machine.service.ts',
+  ]),
   initErrorMessage: new Set([
     'src/backend/services/workspace/service/lifecycle/state-machine.service.ts',
   ]),
@@ -122,6 +128,12 @@ const workspaceMutationRules = {
       'worktreePath',
       'branchName',
     ],
+  },
+  transitionArchiveWithCas: {
+    type: 'payload',
+    payloadIndex: 3,
+    requireStaticPayload: false,
+    fields: ['status', 'archiveAttemptId', 'archiveIncomplete', 'initErrorMessage'],
   },
   startProvisioningRetryIfAllowed: {
     type: 'static',

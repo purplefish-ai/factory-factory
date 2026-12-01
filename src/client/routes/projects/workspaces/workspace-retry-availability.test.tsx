@@ -79,6 +79,29 @@ it.each(['warning', 'sessionless', 'chat'] as const)(
     }
   }
 );
+it.each([true, false])(
+  'uses the sessionless removal checkpoint %s when the banner is missing',
+  (archiveIncomplete) => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      flushSync(() =>
+        root.render(
+          createElement(SessionlessSetupFailure, {
+            workspaceId: 'workspace',
+            banner: null,
+            archiveIncomplete,
+            errorMessage: 'Archive incomplete: setup output',
+            retryAvailability: { status: 'AVAILABLE' },
+          })
+        )
+      );
+      expect(container.textContent?.includes('Retry')).toBe(!archiveIncomplete);
+    } finally {
+      root.unmount();
+    }
+  }
+);
 it('offers no sessionless retry when the init policy hides it after an incomplete archive', () => {
   const container = document.createElement('div');
   const root = createRoot(container);

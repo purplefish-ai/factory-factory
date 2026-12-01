@@ -5,9 +5,9 @@ import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useState } from 'react';
 import { StatusCallout } from '@/client/components/status-callout';
+import { isInitArchiveIncomplete } from '@/client/lib/workspace-archive';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import { InitOutputPanel } from './init-output-panel';
 import { useRetryWorkspaceInit } from './use-retry-workspace-init';
@@ -20,6 +20,7 @@ interface ScriptFailedBannerProps {
   retryAvailability?: WorkspaceRetryAvailability;
   workspaceId: string;
   initErrorMessage: string | null;
+  archiveIncomplete?: boolean;
   initOutput: string | null;
   hasStartupScript: boolean;
   showPlay?: boolean;
@@ -32,6 +33,7 @@ export function ScriptFailedBanner({
   workspaceId,
   retryAvailability,
   initErrorMessage,
+  archiveIncomplete: persistedIncomplete,
   initOutput,
   hasStartupScript,
   showPlay = false,
@@ -42,7 +44,11 @@ export function ScriptFailedBanner({
   const [expanded, setExpanded] = useState(false);
   const { retry, retryInit } = useRetryWorkspaceInit(workspaceId, retryAvailability);
   // An unfinished archive is not a setup failure, and setup cannot run on its worktree again.
-  const archiveIncomplete = hasArchiveIncompleteMarker(initErrorMessage);
+  const archiveIncomplete = isInitArchiveIncomplete(
+    persistedIncomplete,
+    retryAvailability,
+    initErrorMessage
+  );
 
   return (
     <StatusCallout

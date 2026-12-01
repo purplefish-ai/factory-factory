@@ -56,6 +56,7 @@ describe('getWorkspaceInitPolicy', () => {
     const policy = getWorkspaceInitPolicy({
       status: 'FAILED',
       worktreePath: '/tmp/worktree',
+      archiveIncomplete: true,
       initErrorMessage: message,
     });
 

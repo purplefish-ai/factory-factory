@@ -713,6 +713,11 @@ class DataBackupService {
           periodicTaskId: w.periodicTaskId,
           creationMetadata: w.creationMetadata,
           initErrorMessage: w.initErrorMessage,
+          // A tokenless legacy attempt may have snapshotted before upgrade. Only Git
+          // knows its phase. Omit an unproven false so inert import preserves its worktree.
+          ...(w.status !== 'ARCHIVING' || w.archiveAttemptId !== null || w.archiveIncomplete
+            ? { archiveIncomplete: w.archiveIncomplete }
+            : {}),
           initOutput: w.initOutput,
           initStartedAt: toISOString(w.initStartedAt),
           initCompletedAt: toISOString(w.initCompletedAt),

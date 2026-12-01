@@ -5,6 +5,7 @@ const mockFindUnique = vi.fn();
 const mockFindUniqueOrThrow = vi.fn();
 const mockUpdate = vi.fn();
 const mockUpdateMany = vi.fn();
+const mockUpdateManyAndReturn = vi.fn();
 
 vi.mock('@/backend/db', () => ({
   prisma: {
@@ -12,6 +13,7 @@ vi.mock('@/backend/db', () => ({
       findUnique: (...args: unknown[]) => mockFindUnique(...args),
       findUniqueOrThrow: (...args: unknown[]) => mockFindUniqueOrThrow(...args),
       update: (...args: unknown[]) => mockUpdate(...args),
+      updateManyAndReturn: (...args: unknown[]) => mockUpdateManyAndReturn(...args),
       updateMany: (...args: unknown[]) => mockUpdateMany(...args),
     },
   },
@@ -27,7 +29,6 @@ vi.mock('@/backend/services/logger.service', () => ({
 }));
 
 // Import after mocks are set up
-import { withoutArchiveIncompleteMarker } from '@/backend/services/workspace/resources/workspace-archive-incomplete';
 import {
   WORKSPACE_STATE_CHANGED,
   type WorkspaceStateChangedEvent,
@@ -41,6 +42,7 @@ describe('WorkspaceStateMachineService', () => {
     mockFindUniqueOrThrow.mockReset();
     mockUpdate.mockReset();
     mockUpdateMany.mockReset();
+    mockUpdateManyAndReturn.mockReset();
   });
 
   describe('isValidTransition', () => {
@@ -272,14 +274,13 @@ describe('WorkspaceStateMachineService', () => {
       const updatedWorkspace = { ...workspace, status: 'ARCHIVING' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
 
       const result = await workspaceStateMachine.transition('ws-1', 'ARCHIVING');
 
       expect(result.status).toBe('ARCHIVING');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { id: 'ws-1', status: 'READY' },
+      expect(mockUpdateManyAndReturn).toHaveBeenCalledWith({
+        where: { id: 'ws-1', status: 'READY', archiveAttemptId: null },
         data: expect.objectContaining({ status: 'ARCHIVING' }),
       });
     });
@@ -289,25 +290,11 @@ describe('WorkspaceStateMachineService', () => {
       const updatedWorkspace = { ...workspace, status: 'ARCHIVING' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
 
       const result = await workspaceStateMachine.transition('ws-1', 'ARCHIVING');
 
       expect(result.status).toBe('ARCHIVING');
-    });
-
-    it('should transition from ARCHIVING to ARCHIVED', async () => {
-      const workspace = { id: 'ws-1', status: 'ARCHIVING' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVED' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await workspaceStateMachine.transition('ws-1', 'ARCHIVED');
-
-      expect(result.status).toBe('ARCHIVED');
     });
 
     it('should not set initCompletedAt when rolling back ARCHIVING to READY', async () => {
@@ -315,14 +302,20 @@ describe('WorkspaceStateMachineService', () => {
       const updatedWorkspace = { ...workspace, status: 'READY' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
 
-      const result = await workspaceStateMachine.transition('ws-1', 'READY');
+      const result = await workspaceStateMachine.transition('ws-1', 'READY', {
+        archiveAttemptId: 'attempt',
+      });
 
       expect(result.status).toBe('READY');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { id: 'ws-1', status: 'ARCHIVING' },
+      expect(mockUpdateManyAndReturn).toHaveBeenCalledWith({
+        where: {
+          id: 'ws-1',
+          status: 'ARCHIVING',
+          archiveAttemptId: 'attempt',
+          archiveIncomplete: false,
+        },
         data: expect.not.objectContaining({
           initCompletedAt: expect.any(Date),
         }),
@@ -334,14 +327,15 @@ describe('WorkspaceStateMachineService', () => {
       const updatedWorkspace = { ...workspace, status: 'FAILED' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
 
-      const result = await workspaceStateMachine.transition('ws-1', 'FAILED');
+      const result = await workspaceStateMachine.transition('ws-1', 'FAILED', {
+        archiveAttemptId: 'attempt',
+      });
 
       expect(result.status).toBe('FAILED');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { id: 'ws-1', status: 'ARCHIVING' },
+      expect(mockUpdateManyAndReturn).toHaveBeenCalledWith({
+        where: { id: 'ws-1', status: 'ARCHIVING', archiveAttemptId: 'attempt' },
         data: expect.not.objectContaining({
           initCompletedAt: expect.any(Date),
         }),
@@ -388,7 +382,7 @@ describe('WorkspaceStateMachineService', () => {
           id: 'ws-1',
           status: 'FAILED',
           initRetryCount: { lt: 3 },
-          ...withoutArchiveIncompleteMarker,
+          archiveIncomplete: false,
         },
         data: expect.objectContaining({
           status: 'PROVISIONING',
@@ -635,39 +629,27 @@ describe('WorkspaceStateMachineService', () => {
       );
     });
 
-    it('should return previous READY status when starting archiving', async () => {
-      const workspace = { id: 'ws-1', status: 'READY' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVING' };
+    it.each(['READY', 'FAILED'] as const)(
+      'captures the previous %s status and the token installed at admission',
+      async (status) => {
+        mockFindUnique.mockResolvedValue({ id: 'ws-1', status });
+        mockUpdateManyAndReturn.mockImplementation(async ({ data }) => [{ id: 'ws-1', ...data }]);
 
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+        const result = await workspaceStateMachine.startArchivingWithSourceStatus('ws-1');
 
-      const result = await workspaceStateMachine.startArchivingWithSourceStatus('ws-1');
-
-      expect(result.previousStatus).toBe('READY');
-      expect(result.workspace.status).toBe('ARCHIVING');
-    });
-
-    it('should return previous FAILED status when starting archiving', async () => {
-      const workspace = { id: 'ws-1', status: 'FAILED' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVING' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await workspaceStateMachine.startArchivingWithSourceStatus('ws-1');
-
-      expect(result.previousStatus).toBe('FAILED');
-      expect(result.workspace.status).toBe('ARCHIVING');
-    });
+        expect(result.previousStatus).toBe(status);
+        expect(result.workspace).toMatchObject({
+          status: 'ARCHIVING',
+          archiveAttemptId: result.attemptId,
+        });
+      }
+    );
 
     it('should fail when status changes during start archiving CAS', async () => {
       const workspace = { id: 'ws-1', status: 'READY' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 0 });
+      mockUpdateManyAndReturn.mockResolvedValue([]);
 
       await expect(workspaceStateMachine.startArchivingWithSourceStatus('ws-1')).rejects.toThrow(
         /Transition failed: status changed by another process/
@@ -676,24 +658,31 @@ describe('WorkspaceStateMachineService', () => {
   });
 
   describe('markArchived', () => {
-    it('should transition workspace to ARCHIVED from ARCHIVING', async () => {
-      const workspace = { id: 'ws-1', status: 'ARCHIVING' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVED' };
+    it.each([
+      ['markArchived', () => workspaceStateMachine.markArchived('ws-1', 'attempt')],
+      [
+        'transition',
+        () => workspaceStateMachine.transition('ws-1', 'ARCHIVED', { archiveAttemptId: 'attempt' }),
+      ],
+    ] as const)(
+      'fences %s by the current archive token and clears the checkpoint',
+      async (_method, archive) => {
+        mockUpdateManyAndReturn.mockResolvedValue([{ id: 'ws-1', status: 'ARCHIVED' }]);
 
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await workspaceStateMachine.markArchived('ws-1');
-
-      expect(result.status).toBe('ARCHIVED');
-    });
+        expect((await archive()).status).toBe('ARCHIVED');
+        expect(mockUpdateManyAndReturn).toHaveBeenCalledExactlyOnceWith({
+          where: { id: 'ws-1', status: 'ARCHIVING', archiveAttemptId: 'attempt' },
+          data: { status: 'ARCHIVED', archiveAttemptId: null, archiveIncomplete: false },
+        });
+      }
+    );
 
     it('should throw error when trying to mark archived from READY', async () => {
       const workspace = { id: 'ws-1', status: 'READY' };
       mockFindUnique.mockResolvedValue(workspace);
 
-      await expect(workspaceStateMachine.markArchived('ws-1')).rejects.toThrow(
+      mockUpdateManyAndReturn.mockResolvedValue([]);
+      await expect(workspaceStateMachine.markArchived('ws-1', 'attempt')).rejects.toThrow(
         WorkspaceStateMachineError
       );
     });
@@ -715,7 +704,7 @@ describe('WorkspaceStateMachineService', () => {
           id: 'ws-1',
           status: 'FAILED',
           initRetryCount: { lt: 3 },
-          ...withoutArchiveIncompleteMarker,
+          archiveIncomplete: false,
         },
         data: expect.objectContaining({
           status: 'NEW',
@@ -871,8 +860,7 @@ describe('WorkspaceStateMachineService', () => {
       const updatedWorkspace = { ...workspace, status: 'ARCHIVING' };
 
       mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
+      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
 
       const events: WorkspaceStateChangedEvent[] = [];
       workspaceStateMachine.on(WORKSPACE_STATE_CHANGED, (event: WorkspaceStateChangedEvent) => {

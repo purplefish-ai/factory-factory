@@ -52,6 +52,7 @@ export interface SessionInitPolicyBridge {
 export interface SessionInitPolicyInput {
   status: string;
   worktreePath?: string | null;
+  archiveIncomplete?: boolean;
   initErrorMessage?: string | null;
 }
 

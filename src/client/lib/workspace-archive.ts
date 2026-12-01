@@ -1,4 +1,6 @@
 import type { KanbanColumn, PRState, RatchetState, WorkspaceSidebarCiState } from '@/shared/core';
+import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
+import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import type { WorkspaceStatusReasonCode } from '@/shared/workspace-status-reason';
 
 interface ArchiveWorkspaceStateLike {
@@ -26,14 +28,28 @@ export function isArchiveGitIndexLockedError(error: unknown): boolean {
 
 /**
  * Whether the workspace's last archive stopped after worktree removal began.
- * The server derives this status reason from the FAILED row's marker (see
- * `src/shared/workspace-archive-incomplete.ts`), so snapshots carry it even
+ * The server derives this status reason from the persisted checkpoint, so snapshots carry it even
  * when the cached row's `initErrorMessage` is stale.
  */
 export function isWorkspaceArchiveIncomplete(
   workspace: { statusReason?: { code: WorkspaceStatusReasonCode } | null } | null | undefined
 ): boolean {
   return workspace?.statusReason?.code === 'ARCHIVE_INCOMPLETE';
+}
+
+/** Older init responses may carry only the archive failure's historical message. */
+export function isInitArchiveIncomplete(
+  checkpoint: boolean | undefined,
+  availability: WorkspaceRetryAvailability | undefined,
+  message: string | null
+): boolean {
+  if (checkpoint !== undefined) {
+    return checkpoint;
+  }
+  if (availability) {
+    return availability.status === 'BLOCKED' && availability.reason === 'ARCHIVE_INCOMPLETE';
+  }
+  return hasArchiveIncompleteMarker(message);
 }
 
 /**

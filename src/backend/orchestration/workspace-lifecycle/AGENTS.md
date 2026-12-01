@@ -70,12 +70,11 @@ collector is given `fireLifecycleNotification` (typed from
   workspace's own branch only (otherwise aside, moving no branch, HEAD or
   index), and points `refs/factory-factory/archive/<id>` at it.
   `src/backend/services/workspace/service/worktree/archive-snapshot.integration.test.ts`.
-- Archive rolls back to the previous status only before worktree removal starts
-  (a taken-over row has none, so it fails). Once removal may have started, in
-  this attempt or an earlier one (the "Archive incomplete:" marker, or an
-  interrupted ARCHIVING row whose ref exists), a failure moves it to FAILED with
-  the marker, never READY; nothing snapshots it again and setup retry refuses
-  it. `workspace-archive-concurrency.test.ts`,
+- Before removal, an archive failure rolls back when the prior status is known.
+  With `archiveIncomplete` set, the row stays FAILED on failure, skips snapshots
+  on archive retry, and refuses setup retry. Only the current `archiveAttemptId`
+  can renew, checkpoint or settle the row. Successful archival clears both
+  fields. `workspace-archive-concurrency.test.ts`,
   `workspace-retry-authority.integration.test.ts`.
 - Startup marks stale PROVISIONING workspaces FAILED unless their init script is
   still running, and initializes leftover NEW workspaces one at a time; periodic

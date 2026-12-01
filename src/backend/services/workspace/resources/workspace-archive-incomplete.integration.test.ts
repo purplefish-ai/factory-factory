@@ -22,14 +22,14 @@ afterAll(async () => {
   await destroyIntegrationDatabase(db);
 });
 
-async function createFailedWorkspace(initErrorMessage: string | null) {
+async function createFailedWorkspace(initErrorMessage: string | null, archiveIncomplete = false) {
   const project = await db.prisma.project.create({
     data: { name: 'P', slug: `p-${Math.random()}`, repoPath: '/repo', worktreeBasePath: '/wt' },
   });
   const workspace = await workspaceAccessor.create({ projectId: project.id, name: 'W' });
   await db.prisma.workspace.update({
     where: { id: workspace.id },
-    data: { status: 'FAILED', initErrorMessage },
+    data: { status: 'FAILED', initErrorMessage, archiveIncomplete },
   });
   return workspace.id;
 }
@@ -39,10 +39,11 @@ it.each([
   ['recreate the worktree', 'resetToNewIfAllowed'],
 ] as const)('a racing %s cannot restart an incomplete archive', async (_name, method) => {
   const incomplete = await createFailedWorkspace(
-    'Archive incomplete: remove failed. Archive again to finish.'
+    'Archive incomplete: remove failed. Archive again to finish.',
+    true
   );
   const withoutMessage = await createFailedWorkspace(null);
-  const setupFailure = await createFailedWorkspace('Setup script failed');
+  const setupFailure = await createFailedWorkspace('Archive incomplete: setup script failed');
 
   await expect(workspaceAccessor[method](incomplete, 3)).resolves.toEqual({ count: 0 });
   await expect(workspaceAccessor[method](withoutMessage, 3)).resolves.toEqual({

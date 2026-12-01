@@ -24,9 +24,8 @@ minutes before a restart stayed ARCHIVING, read-only, until a later restart.
   from the value the claimer read to a later one, only while the row is
   ARCHIVING. Of several processes that read the same value, one wins. A row this
   process abandoned after a failed status write resumes at once, still through a
-  claim, but only while `updatedAt` is the value its own lease last wrote; any
-  other ARCHIVING row is claimed only once stale, and a fresh one is
-  acknowledged as before.
+  claim, while its saved attempt ID still owns the row. Any other ARCHIVING row
+  is claimed only once stale, and a fresh one is acknowledged as before.
 - The `archive-recovery` job runs at start and every 2 minutes. It resumes up to
   10 stale rows, oldest first, through `archiveWorkspace`, so a user's request
   for the same row joins it and `withArchiveExcluded` refuses it during a
@@ -34,9 +33,12 @@ minutes before a restart stayed ARCHIVING, read-only, until a later restart.
   archive of a stale row claims it the same way.
 - A takeover goes forward under the rules of
   [archive moves forward after its snapshot](2026-11-25-archive-moves-forward-after-its-snapshot.md):
-  no snapshot once the ref exists, and a failure after removal may have started
-  leaves FAILED with the marker. A taken-over row has no known previous status,
-  so any other failure also leaves FAILED, as startup recovery did.
+  the removal checkpoint precedes removal even without a commit or ref. Recovery
+  can repeat a snapshot after an earlier crash before the checkpoint, when
+  removal could never have started. A checkpoint skips the snapshot. For a
+  pre-upgrade row, the claim carries legacy ref evidence atomically. An
+  unreadable ref stops the claim so recovery cannot remove an unsnapshotted
+  worktree. A taken-over row has no prior status, so a failure leaves it FAILED.
 - At most every 30 minutes the job also removes up to 20 Git registrations left
   for ARCHIVED workspaces: registered at `<canonical base>/workspace-<id>` of
   the workspace's own project, unlocked, with nothing at that path. Each goes by
@@ -48,26 +50,26 @@ minutes before a restart stayed ARCHIVING, read-only, until a later restart.
   at the path between the check and the removal. A directory there stays with
   the admin orphaned-worktree cleanup.
 
-Rejected: an owner column (process ID or instance token). It needs a migration
-and still cannot tell a live owner from a dead one without a heartbeat, which
-`updatedAt` already provides.
+On 2026-12-01 the archive added a fresh attempt ID on admission and takeover.
+The heartbeat determines when takeover is allowed. The ID fences the previous
+owner after takeover: renewal, the removal checkpoint and settlement all require
+it. An unrelated workspace update can move `updatedAt` while leaving the owning
+attempt free to finish. Successful archive clears the token and checkpoint, and
+a failed archive clears the token while preserving removal evidence.
 
-Rejected: renewing as a compare-and-swap on the lease's own last value, so an
-owner notices a takeover. Any other write to the row also moves `updatedAt`, and
-would abort a healthy archive.
-
-Rejected: renewing from the recovery job. A run that resumes an archive can last
-longer than the threshold, and the leases of archives running meanwhile would go
-stale.
+The recovery job can take longer than the lease threshold, so each active
+archive renews independently.
 
 ## Consequences
 
 - An interrupted archive finishes within about 4 minutes of its last renewal
   once any process is running, without a restart.
 - A process suspended for more than 2 minutes (a sleeping laptop, with a second
-  process on the same database) can be overtaken mid-archive. Both then run;
-  removal converges and status writes are compare-and-swap on status, so the row
-  ends ARCHIVED, or FAILED for the user to archive again.
+  process on the same database) can be overtaken mid-archive. A losing attempt
+  checks ownership again after runtime cleanup and before snapshotting. A Git
+  command already in flight can overlap takeover because SQLite cannot fence
+  Git. The losing attempt skips removal if its checkpoint fails. Removal already
+  in flight converges, and only a successful owner publishes completion effects.
 - Held by `workspace-archive-concurrency.test.ts`,
   `workspace-archive.orchestrator.test.ts` and
   `workspace-archive-recovery.orchestrator.test.ts` in

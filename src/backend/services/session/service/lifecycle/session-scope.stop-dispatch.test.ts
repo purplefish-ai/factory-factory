@@ -87,6 +87,7 @@ function stopHarness() {
   vi.spyOn(sessionDataService, 'findDispatchWorkspace').mockResolvedValue({
     status: 'READY' as const,
     worktreePath: '/tmp/workspace',
+    archiveIncomplete: false,
     initErrorMessage: null,
   });
   return { termination, dispatcher, sendSessionMessage };

@@ -60,6 +60,31 @@ describe('ScriptFailedBanner', () => {
     root.unmount();
   });
 
+  it('offers setup retry for an explicit false checkpoint with historical marker text', () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    flushSync(() =>
+      root.render(
+        createElement(ScriptFailedBanner, {
+          workspaceId: 'workspace-1',
+          archiveIncomplete: false,
+          initErrorMessage: 'Archive incomplete: setup command failed',
+          initOutput: null,
+          hasStartupScript: false,
+          retryAvailability: { status: 'AVAILABLE' },
+        })
+      )
+    );
+    expect(container.textContent).toContain(
+      'Init script failed: Archive incomplete: setup command failed'
+    );
+    const retry = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Retry'
+    );
+    expect(retry?.disabled).toBe(false);
+    root.unmount();
+  });
+
   it('shows an incomplete archive on its own, without a setup failure or retry', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);

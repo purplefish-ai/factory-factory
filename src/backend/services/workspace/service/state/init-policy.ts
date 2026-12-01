@@ -1,10 +1,10 @@
 import type { WorkspaceStatus } from '@/shared/core';
-import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceInitBanner, WorkspaceInitPhase } from '@/shared/workspace-init';
 
 export interface WorkspaceInitPolicyInput {
   status: WorkspaceStatus;
   worktreePath?: string | null;
+  archiveIncomplete?: boolean;
   initErrorMessage?: string | null;
 }
 
@@ -52,7 +52,7 @@ export function getWorkspaceInitPolicy(input: WorkspaceInitPolicyInput): Workspa
         kind: 'error',
         message: getBlockedFailedMessage(input),
         // An incomplete archive's worktree may be partly gone; only archiving may follow.
-        showRetry: !hasArchiveIncompleteMarker(input.initErrorMessage),
+        showRetry: !input.archiveIncomplete,
         showPlay: false,
         showDismiss: false,
       },
@@ -112,9 +112,7 @@ function deriveWorkspaceInitPhase(input: WorkspaceInitPolicyInput): WorkspaceIni
   // Legacy compatibility: FAILED with a worktree means script failed after worktree creation,
   // unless an archive started removing that worktree.
   if (input.status === 'FAILED') {
-    return hasWorktree && !hasArchiveIncompleteMarker(input.initErrorMessage)
-      ? 'READY_WITH_WARNING'
-      : 'BLOCKED_FAILED';
+    return hasWorktree && !input.archiveIncomplete ? 'READY_WITH_WARNING' : 'BLOCKED_FAILED';
   }
 
   if (!hasWorktree) {
