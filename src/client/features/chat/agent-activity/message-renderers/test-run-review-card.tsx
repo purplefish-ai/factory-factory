@@ -53,10 +53,12 @@ function TestRunTotals({ report }: { report: TestRunReview }) {
 
 function TestSuiteRow({
   suite,
+  label,
   selected,
   onSelect,
 }: {
   suite: TestSuite;
+  label: string;
   selected: boolean;
   onSelect?: (checked: boolean) => void;
 }) {
@@ -67,7 +69,7 @@ function TestSuiteRow({
           {onSelect && (
             <Checkbox
               checked={selected}
-              aria-label={`Select ${suite.name}`}
+              aria-label={`Select ${label}`}
               className="relative after:absolute after:-inset-2"
               onCheckedChange={(checked) => onSelect(checked === true)}
             />
@@ -81,7 +83,7 @@ function TestSuiteRow({
                   variant="ghost"
                   className="-ms-2 h-auto min-h-7 max-w-[calc(100%+0.5rem)] justify-start text-start whitespace-normal"
                 >
-                  <span className="min-w-0 [overflow-wrap:anywhere]">{suite.name}</span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
                   <CaretDownIcon
                     aria-hidden="true"
                     className="text-muted-foreground transition-transform group-data-[state=open]/suite:rotate-180 motion-reduce:transition-none"
@@ -89,7 +91,7 @@ function TestSuiteRow({
                 </Button>
               </CollapsibleTrigger>
             ) : (
-              <div className="py-1 text-xs font-medium [overflow-wrap:anywhere]">{suite.name}</div>
+              <div className="py-1 text-xs font-medium [overflow-wrap:anywhere]">{label}</div>
             )}
             <div className="text-xs text-muted-foreground">
               {suite.passed.toLocaleString()} passed
@@ -128,6 +130,14 @@ export function TestRunReviewCard({ report, onDraftFollowup }: TestRunReviewCard
   const selectedSuites = report.suites.filter((suite) => selected.has(suite.id));
   const selectedFailures = selectedSuites.filter((suite) => suite.failed > 0);
   const shownSuites = filter === 'failed' ? failedSuites : report.suites;
+  const suiteNameCounts = new Map<string, number>();
+  for (const { name } of report.suites) {
+    suiteNameCounts.set(name, (suiteNameCounts.get(name) ?? 0) + 1);
+  }
+
+  function suiteLabel({ id, name }: TestSuite) {
+    return (suiteNameCounts.get(name) ?? 0) > 1 ? `${name} (${id})` : name;
+  }
 
   function selectSuite(id: string, checked: boolean) {
     setSelected((current) => {
@@ -148,7 +158,7 @@ export function TestRunReviewCard({ report, onDraftFollowup }: TestRunReviewCard
       return;
     }
     const names = new Intl.ListFormat(undefined, { type: 'conjunction' }).format(
-      chosenSuites.map((suite) => suite.name)
+      chosenSuites.map(suiteLabel)
     );
     const draft =
       kind === 'investigate'
@@ -196,6 +206,7 @@ export function TestRunReviewCard({ report, onDraftFollowup }: TestRunReviewCard
               <TestSuiteRow
                 key={suite.id}
                 suite={suite}
+                label={suiteLabel(suite)}
                 selected={selected.has(suite.id)}
                 onSelect={onDraftFollowup ? (checked) => selectSuite(suite.id, checked) : undefined}
               />

@@ -10,7 +10,8 @@ const tool = {
     'Publish a compact inline card for this Factory Factory chat. Send an A2UI v1.0 createSurface and a plain-text fallback. ' +
     'Use Text, Column, Row and Card from the Basic catalog for read-only cards. ' +
     `Use ${A2UI_TEST_RUN_CATALOG_ID} for test results with one TestRunReview root component. ` +
-    'Supply a title, the displayed test command, durationMs, and suites with distinct IDs, names, passed and failed counts, durationMs, and optional failure details. ' +
+    'Supply a title, the displayed test command, durationMs, and suites with distinct IDs, names, passed and failed counts, and durationMs. ' +
+    'A suite may include failure details only when failed is greater than 0. Include both test and detail when supplying failure. ' +
     'Factory Factory provides filtering, selection, and follow-up drafts that the user can review before sending. ' +
     'Reuse the publicationId only when retrying the same card.',
   inputSchema: z.toJSONSchema(WidgetPublicationSchema, { io: 'input' }),

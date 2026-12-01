@@ -124,6 +124,51 @@ describe('inline widget renderer', () => {
       }
     );
   });
+
+  it('distinguishes suites sharing a name in their controls and the resulting draft', async () => {
+    const [report] = testRunReviewWidget.surface.createSurface.components;
+    if (!report) {
+      throw new Error('Missing test run fixture');
+    }
+    const widget = {
+      ...testRunReviewWidget,
+      surface: {
+        ...testRunReviewWidget.surface,
+        createSurface: {
+          ...testRunReviewWidget.surface.createSurface,
+          components: [
+            {
+              ...report,
+              suites: report.suites.map((suite) =>
+                suite.id === 'catalog' ? { ...suite, name: 'Transcript replay' } : suite
+              ),
+            },
+          ],
+        },
+      },
+    };
+    const drafts: string[] = [];
+    await checkRender(
+      <WidgetSurfaceRenderer widget={widget} onDraftFollowup={(draft) => drafts.push(draft)} />,
+      async (container) => {
+        const card = within(container);
+        const firstSelection = card.getByRole('checkbox', {
+          name: 'Select Transcript replay (replay)',
+        });
+        expect(firstSelection.getAttribute('aria-checked')).toBe('true');
+        expect(card.getByRole('checkbox', { name: 'Select Queue recovery' })).toBeTruthy();
+        await act(() => card.getByRole('button', { name: 'All suites (3)' }).click());
+        await act(() => firstSelection.click());
+        await act(() =>
+          card.getByRole('checkbox', { name: 'Select Transcript replay (catalog)' }).click()
+        );
+        await act(() => card.getByRole('button', { name: 'Draft rerun' }).click());
+        expect(drafts).toEqual([
+          'Rerun Transcript replay (catalog). Report which tests still fail and whether their output changed.',
+        ]);
+      }
+    );
+  });
 });
 
 async function checkRender(

@@ -45,11 +45,20 @@ export const TestSummary: Story = {
 export const InteractiveTestRun: Story = {
   args: { widget: testRunReviewWidget },
   render: function InteractiveTestRunStory(args) {
-    const [draft, setDraft] = useState('');
+    const [draft, setDraft] = useState('Check the queue logs before changing behavior.');
     const draftId = useId();
+
+    function appendDraft(followup: string) {
+      setDraft((current) => {
+        const separator =
+          !current || current.endsWith('\n\n') ? '' : current.endsWith('\n') ? '\n' : '\n\n';
+        return `${current}${separator}${followup}`;
+      });
+    }
+
     return (
       <div className="max-w-2xl space-y-3">
-        <WidgetSurfaceRenderer {...args} onDraftFollowup={setDraft} />
+        <WidgetSurfaceRenderer {...args} onDraftFollowup={appendDraft} />
         <div className="space-y-2 rounded-lg border border-border bg-card p-3">
           <label htmlFor={draftId} className="text-sm font-medium">
             Follow-up draft
@@ -74,7 +83,7 @@ export const InteractiveTestRun: Story = {
     await userEvent.click(widget.getByRole('checkbox', { name: 'Select Queue recovery' }));
     await userEvent.click(widget.getByRole('button', { name: 'Draft investigation' }));
     await expect(canvas.getByRole('textbox', { name: 'Follow-up draft' })).toHaveValue(
-      'Investigate the failures in Transcript replay and Queue recovery. Explain the first concrete cause you find and suggest the smallest fix.'
+      'Check the queue logs before changing behavior.\n\nInvestigate the failures in Transcript replay and Queue recovery. Explain the first concrete cause you find and suggest the smallest fix.'
     );
   },
 };
