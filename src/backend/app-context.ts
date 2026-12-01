@@ -705,6 +705,12 @@ export function createApplication(
   dependencies: ApplicationDependencies = createDefaultApplicationDependencies()
 ): Application {
   const { services, lifecycle } = dependencies;
+  if (typeof services.acpRuntimeManager.configureWorkspaceMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide configureWorkspaceMcpGrant');
+  }
+  if (typeof services.slackThread?.prepareMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide slackThread.prepareMcpGrant');
+  }
   if (!services.widgetSpike && services.configService.isA2uiSpikeEnabled?.()) {
     services.widgetSpike = createWidgetSpike({
       baseDir: services.configService.getBaseDir(),
@@ -721,8 +727,8 @@ export function createApplication(
   services.acpRuntimeManager.configureAdmission?.(services.applicationUpdateAdmission);
   const { slackThread, widgetSpike } = services;
   if (widgetSpike) {
-    services.acpRuntimeManager.configureWorkspaceMcpGrant?.(async (runtime) => {
-      const slackGrant = await slackThread?.prepareMcpGrant(runtime).catch(() => {
+    services.acpRuntimeManager.configureWorkspaceMcpGrant(async (runtime) => {
+      const slackGrant = await slackThread.prepareMcpGrant(runtime).catch(() => {
         services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
           sessionId: runtime.sessionId,
         });
@@ -744,8 +750,8 @@ export function createApplication(
         },
       };
     });
-  } else if (slackThread) {
-    services.acpRuntimeManager.configureWorkspaceMcpGrant?.(slackThread.prepareMcpGrant);
+  } else {
+    services.acpRuntimeManager.configureWorkspaceMcpGrant(slackThread.prepareMcpGrant);
   }
   services.acpRuntimeManager.configureEnvironment?.({
     childProcessEnvProvider: () => services.configService.getChildProcessEnv(),
