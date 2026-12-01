@@ -705,6 +705,9 @@ export function createApplication(
   dependencies: ApplicationDependencies = createDefaultApplicationDependencies()
 ): Application {
   const { services, lifecycle } = dependencies;
+  if (typeof services.acpRuntimeManager.configureWorkspaceMcpGrant !== 'function') {
+    throw new TypeError('The application graph must provide configureWorkspaceMcpGrant');
+  }
   if (!services.widgetSpike && services.configService.isA2uiSpikeEnabled?.()) {
     services.widgetSpike = createWidgetSpike({
       baseDir: services.configService.getBaseDir(),

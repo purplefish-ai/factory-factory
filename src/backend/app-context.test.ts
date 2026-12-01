@@ -161,8 +161,12 @@ describe('createApplication', () => {
   it('rejects a graph without workspace MCP grant wiring before starting the collector', () => {
     const graph = createFakeApplicationGraph();
     Reflect.deleteProperty(graph.services.acpRuntimeManager, 'configureWorkspaceMcpGrant');
+    graph.services.widgetSpike = undefined;
+    graph.services.configService.isA2uiSpikeEnabled = vi.fn(() => true);
 
     expect(() => createApplication(graph)).toThrow(/configureWorkspaceMcpGrant/);
+    expect(graph.services.configService.isA2uiSpikeEnabled).not.toHaveBeenCalled();
+    expect(graph.services.acpRuntimeManager.setAcpStartupTimeoutMs).not.toHaveBeenCalled();
     expect(graph.lifecycle.eventCollector.start).not.toHaveBeenCalled();
   });
 
