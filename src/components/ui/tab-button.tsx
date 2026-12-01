@@ -39,7 +39,7 @@ export function TabList({ className, ...props }: TabListProps) {
 
 const SIZE_CLASSES = {
   default: { wrapper: 'text-sm', tab: 'gap-1.5 py-1 pl-2', close: 'mr-2' },
-  sm: { wrapper: 'text-xs', tab: 'gap-1 py-1 pl-2', close: 'mr-1' },
+  sm: { wrapper: 'text-xs', tab: 'min-h-6 gap-1 py-1 pl-2', close: 'mr-1' },
 } as const;
 
 interface TabButtonProps {
@@ -57,7 +57,7 @@ interface TabButtonProps {
   onClose?: () => void;
   /** Truncate long labels at 120px. */
   truncate?: boolean;
-  /** `sm` is the compact text-xs tab (terminal tabs, log sources). */
+  /** `sm` is the compact text-xs tab used in workspace toolbars. */
   size?: keyof typeof SIZE_CLASSES;
   /** Dims the tab and ignores selection and close. */
   disabled?: boolean;

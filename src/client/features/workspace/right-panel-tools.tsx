@@ -72,18 +72,20 @@ export function TopPanelArea({
         aria-label="Workspace tools"
         hidden={compact}
         className={cn(
-          'gap-0.5 p-1 bg-shell border-b overflow-x-auto shrink-0',
+          'gap-0.5 px-1.5 py-0.5 bg-shell border-b overflow-x-auto shrink-0',
           compact && 'hidden'
         )}
         data-testid="workspace-tools-toolbar"
       >
         <TabButton
+          size="sm"
           label="Changes"
           icon={<FileDashedIcon className="h-3.5 w-3.5" />}
           isActive={showChanges}
           onSelect={() => onTopTabChange('changes')}
         />
         <TabButton
+          size="sm"
           label="Files"
           icon={<FilesIcon className="h-3.5 w-3.5" />}
           isActive={showFiles}
@@ -91,6 +93,7 @@ export function TopPanelArea({
         />
         {hasRuns && (
           <TabButton
+            size="sm"
             label="Runs"
             icon={<RobotIcon className="h-3.5 w-3.5" />}
             isActive={showRuns}
@@ -98,6 +101,7 @@ export function TopPanelArea({
           />
         )}
         <TabButton
+          size="sm"
           label="Subagents"
           icon={<TreeStructureIcon className="h-3.5 w-3.5" />}
           isActive={showAgents}
@@ -105,11 +109,12 @@ export function TopPanelArea({
         />
 
         <TabButton
+          size="sm"
           label="Inbox"
           icon={
             <span className="inline-flex items-center gap-1">
               <EnvelopeSimpleIcon className="h-3.5 w-3.5" />
-              <UnreadMailBadge count={unreadCount} icon={false} />
+              <UnreadMailBadge count={unreadCount} icon={false} className="py-0" />
             </span>
           }
           isActive={showInbox}
@@ -121,6 +126,7 @@ export function TopPanelArea({
           <TooltipTrigger asChild>
             <span className="shrink-0">
               <TabButton
+                size="sm"
                 label="Screenshots"
                 hideLabel
                 icon={<CameraIcon className="h-3.5 w-3.5" />}

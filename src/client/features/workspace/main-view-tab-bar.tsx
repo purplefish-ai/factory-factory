@@ -150,6 +150,7 @@ function TabItem({ tab, isActive, tabStop, onSelect, onClose }: TabItemProps) {
   const Icon = getTabIcon(tab.type);
   return (
     <TabButton
+      size="sm"
       icon={<Icon className="h-3.5 w-3.5 shrink-0" />}
       label={tab.label}
       isActive={isActive}
@@ -191,6 +192,7 @@ function SubagentTabItem({
 
   return (
     <TabButton
+      size="sm"
       icon={
         <span
           role="img"
@@ -243,6 +245,7 @@ function SessionTabItem({
 }: SessionTabItemProps) {
   return (
     <TabButton
+      size="sm"
       icon={
         <SessionTabStatus
           sessionSummary={sessionSummary}
@@ -371,11 +374,11 @@ export function MainViewTabBar({
   const currentSessionLabel = selectedChatLabel(sessions, currentSessionId);
 
   return (
-    <div ref={tabBarRef} className={cn('flex items-center bg-shell', className)}>
+    <div ref={tabBarRef} className={cn('flex items-center bg-shell py-0.5', className)}>
       {/* Scrollable tab area. Chats and open files are separate tablists, each
           one Tab stop with arrow-key navigation; the menus between them are
           ordinary buttons, which a tablist may not contain. */}
-      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hide p-1">
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto scrollbar-hide px-1.5">
         {/* Session tabs (Chat 1, Chat 2, etc.) */}
         {sessions && sessions.length > 0 && (
           <TabList aria-label="Chats" className="shrink-0 gap-0.5">
@@ -463,11 +466,12 @@ export function MainViewTabBar({
 
       {/* New session button: inherits the workspace's provider and model */}
       {onCreateSession && (
-        <div className="mx-1 flex shrink-0 items-center py-1">
+        <div className="mx-1 flex shrink-0 items-center">
           <Tooltip>
             <TooltipTrigger asChild>
               <span>
                 <NewSessionAccountAction
+                  size="icon-xs"
                   provider={sessions?.[0]?.provider}
                   onCreate={onCreateSession}
                   disabled={isButtonDisabled}
