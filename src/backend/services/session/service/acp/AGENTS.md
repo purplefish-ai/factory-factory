@@ -63,9 +63,9 @@ files.
 - A prompt or a background task other than a shell keeps a session working, but
   only the prompt holds its prompt slot; a browse-only runtime is never working.
   `acp-runtime-supervisor.status.test.ts`.
-- A form or URL elicitation (`acp-elicitation.ts`) is accepted only when the
-  user picks its accept option, a form only with answers its schema accepts (an
-  unsupported pattern fails closed), and stopping the session cancels it.
+- Elicitation requires explicit acceptance and valid form answers. Inverted
+  bounds or unsupported patterns cancel a form before it is shown. Stopping the
+  session cancels pending elicitation (`acp-elicitation.ts`).
   `acp-elicitation.test.ts`.
 - The model catalog loaders and the launch options probe never start a turn:
   Claude's loader opens a session with no tools and closes it, Codex's only
