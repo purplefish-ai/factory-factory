@@ -71,8 +71,15 @@ describe('ChatInput file controls', () => {
     const root = createRoot(container);
     const onSend = vi.fn();
     try {
-      flushSync(() => root.render(createElement(ChatInput, { onSend, placeholder: 'First' })));
-      flushSync(() => root.render(createElement(ChatInput, { onSend, placeholder: 'Second' })));
+      for (const placeholder of ['First', 'Second']) {
+        flushSync(() =>
+          root.render(
+            <TooltipProvider>
+              <ChatInput onSend={onSend} placeholder={placeholder} />
+            </TooltipProvider>
+          )
+        );
+      }
       expect(container.querySelector('textarea')?.getAttribute('enterkeyhint')).toBe('send');
       expect(mocks.callbacks).toHaveLength(2);
       expect(mocks.callbacks[1]).toBe(mocks.callbacks[0]);
@@ -87,8 +94,15 @@ describe('ChatInput file controls', () => {
     const root = createRoot(container);
     const onSend = vi.fn();
     try {
-      flushSync(() => root.render(createElement(ChatInput, { onSend, placeholder: 'First' })));
-      flushSync(() => root.render(createElement(ChatInput, { onSend, placeholder: 'Second' })));
+      for (const placeholder of ['First', 'Second']) {
+        flushSync(() =>
+          root.render(
+            <TooltipProvider>
+              <ChatInput onSend={onSend} placeholder={placeholder} />
+            </TooltipProvider>
+          )
+        );
+      }
       expect(mocks.quickActionOpeners).toHaveLength(2);
       expect(mocks.quickActionOpeners[0]).toBeTypeOf('function');
       expect(mocks.quickActionOpeners[1]).toBe(mocks.quickActionOpeners[0]);
@@ -102,7 +116,13 @@ it.each([false, true])('keeps the message field named while connecting (%s)', (d
   const container = document.createElement('div');
   const root = createRoot(container);
   try {
-    flushSync(() => root.render(<ChatInput onSend={vi.fn()} disabled={disabled} />));
+    flushSync(() =>
+      root.render(
+        <TooltipProvider>
+          <ChatInput onSend={vi.fn()} disabled={disabled} />
+        </TooltipProvider>
+      )
+    );
     const textarea = container.querySelector('textarea');
     expect(textarea?.getAttribute('aria-label')).toBe('Message');
     expect(textarea?.getAttribute('placeholder')).toBe(
@@ -125,12 +145,18 @@ it.each([
       flushSync(() =>
         root.render(
           <TooltipProvider>
-            <ChatInput onSend={vi.fn()} running promptInFlight={promptInFlight} />
+            <ChatInput
+              onSend={vi.fn()}
+              onStop={vi.fn()}
+              value="Next message"
+              running
+              promptInFlight={promptInFlight}
+            />
           </TooltipProvider>
         )
       );
       expect(container.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
-      expect(container.querySelector('[aria-label="Stop agent"]')).not.toBeNull();
+      expect(container.querySelector('[aria-label="Stop agent"]')).toBeNull();
     } finally {
       flushSync(() => root.unmount());
     }
@@ -160,25 +186,27 @@ it.each([true, false])(
     try {
       flushSync(() =>
         root.render(
-          createElement(ChatInput, {
-            onSend,
-            onCompact: hasCompactCallback ? onCompact : undefined,
-            onChange,
-            onAttachmentsChange,
-            capabilities,
-            value: 'Keep my draft',
-            tokenStats: createEmptyTokenStats(),
-            attachments: [
-              {
-                id: 'image-1',
-                name: 'image.png',
-                type: 'image/png',
-                data: 'abc',
-                size: 3,
-                contentType: 'image',
-              },
-            ],
-          })
+          <TooltipProvider>
+            {createElement(ChatInput, {
+              onSend,
+              onCompact: hasCompactCallback ? onCompact : undefined,
+              onChange,
+              onAttachmentsChange,
+              capabilities,
+              value: 'Keep my draft',
+              tokenStats: createEmptyTokenStats(),
+              attachments: [
+                {
+                  id: 'image-1',
+                  name: 'image.png',
+                  type: 'image/png',
+                  data: 'abc',
+                  size: 3,
+                  contentType: 'image',
+                },
+              ],
+            })}
+          </TooltipProvider>
         )
       );
       const textarea = container.querySelector('textarea');
@@ -241,15 +269,17 @@ it('keeps the saved account out of the composer while retaining usage controls',
   try {
     flushSync(() =>
       root.render(
-        <ChatInput
-          onSend={vi.fn()}
-          codexAccountId="work"
-          capabilities={{
-            ...EMPTY_CHAT_BAR_CAPABILITIES,
-            provider: 'CODEX',
-            usageStats: { enabled: true, contextWindow: true },
-          }}
-        />
+        <TooltipProvider>
+          <ChatInput
+            onSend={vi.fn()}
+            codexAccountId="work"
+            capabilities={{
+              ...EMPTY_CHAT_BAR_CAPABILITIES,
+              provider: 'CODEX',
+              usageStats: { enabled: true, contextWindow: true },
+            }}
+          />
+        </TooltipProvider>
       )
     );
     expect(container.querySelector('[aria-label^="Saved Codex account"]')).toBeNull();

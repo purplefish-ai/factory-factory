@@ -126,7 +126,7 @@ export function UsageControl({
               )}
             </svg>
           )}
-          <span className="@max-[22rem]/composer:hidden">
+          <span className="@max-sm/composer:hidden">
             {percent === null ? 'Usage' : `${Math.round(percent)}%`}
           </span>
           {planWarning && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-warning" />}

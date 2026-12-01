@@ -186,6 +186,9 @@ function GeneralMobileBaselinePage() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [running, setRunning] = useState(
+    () => new URLSearchParams(location.search).get('running') === '1'
+  );
   const [sentCommands, setSentCommands] = useState<string[]>([]);
   const recordCommand = (command: string) => {
     setSentCommands((commands) => [...commands, command]);
@@ -308,7 +311,9 @@ function GeneralMobileBaselinePage() {
                 onSend={recordCommand}
                 onCompact={() => recordCommand('/compact')}
                 disabled={false}
-                running={new URLSearchParams(location.search).get('running') === '1'}
+                running={running}
+                onStop={() => setRunning(false)}
+                pendingMessageCount={running ? 1 : 0}
                 value={draft}
                 onChange={setDraft}
                 settings={chatSettings}
