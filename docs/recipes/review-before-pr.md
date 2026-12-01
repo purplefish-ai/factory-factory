@@ -13,19 +13,20 @@ You are preparing a Factory Factory pull request and have run the checks in
    differs. Commit every change intended for the PR. Confirm
    `git status --short` is empty, then inspect `git diff origin/main...HEAD`
    against that verified target and read the applicable `AGENTS.md` files.
-2. Ask an independent reviewer to read the same diff and relevant callers for
-   changes to lifecycle, persistence, permissions, providers, or capsule
-   boundaries during the advisory pilot. Use `cubic review --base origin/main`
-   when Cubic is available, substituting the same target ref if needed. If the
-   CLI or network is unavailable, use an independent subagent or peer. If one is
-   unavailable, perform the focused pass yourself and note the fallback. Ask for
-   concrete failure paths and the tests that would expose them.
+2. The advisory pilot recommends an independent reviewer for changes to
+   lifecycle, persistence, permissions, providers, or capsule boundaries. Ask
+   them to read the same diff and relevant callers. Use
+   `cubic review --base origin/main` when Cubic is available, substituting the
+   same target ref if needed. If the CLI or network is unavailable, use an
+   independent subagent or peer. If one is unavailable, perform the focused pass
+   yourself and note the fallback. Ask for concrete failure paths and the tests
+   that would expose them.
 3. Validate findings against the code and fixtures. Seed the precondition, drive
    the real entry point, and assert a new outcome after the transition it
    depends on. For restart recovery, run
    `pnpm test:e2e:sandbox e2e/sandbox/crash-points.spec.ts` and confirm a fresh
    prompt receives a reply over the replacement chat connection. After a fix run
-   `pnpm check` and the affected tests from
+   `pnpm typecheck`, the affected tests, and `pnpm check` as described in
    [Verification](../../CONTRIBUTING.md#verification). Check the revised diff
    against the original finding before proceeding.
 4. Open the PR using the
