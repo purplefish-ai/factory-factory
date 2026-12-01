@@ -146,7 +146,7 @@ export interface AgentSessionAccessor {
   findConfigSnapshotState(
     id: string
   ): Promise<(ProviderIdentityExpectation & { model: string }) | null>;
-  findWorkspaceIdForSession(id: string): Promise<string | null>;
+  findWorkspaceIdForSession(id: string, tx?: Prisma.TransactionClient): Promise<string | null>;
   findDispatchWorkspace(id: string): Promise<AgentSessionRecordWithWorkspace['workspace'] | null>;
   findById(id: string): Promise<AgentSessionRecordWithWorkspace | null>;
   findByIds(ids: string[]): Promise<AgentSessionRecord[]>;
@@ -236,8 +236,8 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     });
   }
 
-  async findWorkspaceIdForSession(id: string) {
-    const session = await prisma.agentSession.findUnique({
+  async findWorkspaceIdForSession(id: string, tx: Prisma.TransactionClient = prisma) {
+    const session = await tx.agentSession.findUnique({
       where: { id },
       select: { workspaceId: true },
     });

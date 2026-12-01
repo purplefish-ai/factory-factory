@@ -8,6 +8,7 @@ import type {
   SlackThreadReplyResult,
 } from '@/shared/slack-thread';
 import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
+import type { Prisma } from '@prisma-gen/client';
 
 type Runtime = {
   sessionId: string;
@@ -20,11 +21,15 @@ type Grant = Runtime & { bindingId: string; canReply: boolean };
 
 type SlackThreadAddress = Omit<CurrentSlackThreadRoute, 'workspaceLink'>;
 type CurrentSlackThreadBinding = SlackThreadAddress & { ffWorkspaceId: string };
+type WorkspaceRoute = Pick<CurrentSlackThreadRoute, 'runId' | 'workspaceLink'>;
 
 type BindingPorts = {
   readRouteForSession: (sessionId: string) => Promise<CurrentSlackThreadRoute | null>;
   readRouteForRun: (runId: string) => Promise<CurrentSlackThreadRoute | null>;
-  readWorkspaceOrigin: (input: { projectId: string; workspaceId: string }) => Promise<{
+  readWorkspaceOrigin: (
+    input: { projectId: string; workspaceId: string; originalSessionId?: string },
+    tx?: Prisma.TransactionClient
+  ) => Promise<{
     origin: {
       projectId: string;
       workspaceId: string;
@@ -33,8 +38,14 @@ type BindingPorts = {
     };
     workspaceStatus: string | null;
   } | null>;
-  findSessionWorkspaceId: (sessionId: string) => Promise<string | null>;
-  findSessionOrigin: (sessionId: string) => Promise<{
+  findSessionWorkspaceId: (
+    sessionId: string,
+    tx?: Prisma.TransactionClient
+  ) => Promise<string | null>;
+  findSessionOrigin: (
+    sessionId: string,
+    tx?: Prisma.TransactionClient
+  ) => Promise<{
     sessionId: string;
     runId: string;
     workspaceId: string;
@@ -42,13 +53,20 @@ type BindingPorts = {
 };
 
 export function createSlackThreadBindingReader(ports: BindingPorts) {
-  async function liveWorkspaceId(route: CurrentSlackThreadRoute) {
+  async function liveWorkspaceId(
+    route: WorkspaceRoute,
+    originalSessionId?: string,
+    tx?: Prisma.TransactionClient
+  ) {
     if (!route.workspaceLink) {
       return null;
     }
     const { projectId, workspaceId } = route.workspaceLink;
     try {
-      const workspace = await ports.readWorkspaceOrigin({ projectId, workspaceId });
+      const workspace = await ports.readWorkspaceOrigin(
+        { projectId, workspaceId, originalSessionId },
+        tx
+      );
       return workspace?.workspaceStatus === 'READY' &&
         workspace.origin.workspaceState === 'LIVE' &&
         workspace.origin.runId === route.runId &&
@@ -64,26 +82,33 @@ export function createSlackThreadBindingReader(ports: BindingPorts) {
     }
   }
 
+  async function matchesLiveOrigin(
+    route: WorkspaceRoute,
+    sessionId: string,
+    tx?: Prisma.TransactionClient
+  ): Promise<boolean> {
+    const workspaceId = route.workspaceLink?.workspaceId;
+    if (!workspaceId || (await ports.findSessionWorkspaceId(sessionId, tx)) !== workspaceId) {
+      return false;
+    }
+    const origin = await ports.findSessionOrigin(sessionId, tx);
+    return (
+      origin?.sessionId === sessionId &&
+      origin.runId === route.runId &&
+      origin.workspaceId === workspaceId &&
+      (await liveWorkspaceId(route, sessionId, tx)) === workspaceId
+    );
+  }
+
   return {
+    matchesLiveOrigin,
     async readCurrent(sessionId: string): Promise<CurrentSlackThreadBinding | null> {
       const route = await ports.readRouteForSession(sessionId);
-      if (!route?.workspaceLink) {
+      if (!(route?.workspaceLink && (await matchesLiveOrigin(route, sessionId)))) {
         return null;
       }
       const { workspaceLink, ...address } = route;
-      if ((await ports.findSessionWorkspaceId(sessionId)) !== workspaceLink.workspaceId) {
-        return null;
-      }
-      const origin = await ports.findSessionOrigin(sessionId);
-      if (
-        origin?.sessionId !== sessionId ||
-        origin.runId !== address.runId ||
-        origin.workspaceId !== workspaceLink.workspaceId
-      ) {
-        return null;
-      }
-      const ffWorkspaceId = await liveWorkspaceId(route);
-      return ffWorkspaceId ? { ...address, ffWorkspaceId } : null;
+      return { ...address, ffWorkspaceId: workspaceLink.workspaceId };
     },
 
     async readCurrentForRun(runId: string) {

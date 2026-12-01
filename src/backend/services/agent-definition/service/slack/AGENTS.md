@@ -37,6 +37,10 @@ an envelope stores and what context a run reads. They do not own:
 - A stored message or reaction is acknowledged only after its insert commits.
   Reaction-only channels store reference events and human verification roots.
   `slack-event-source.integration.test.ts`.
+- Eligible human thread replies reach the dedicated follow-up inbox before
+  legacy Slack message triggers. A handled reply is acknowledged after the inbox
+  commits, even when its destination was skipped.
+  `slack-event-source.integration.test.ts`.
 - Stopping the listener disconnects every socket, then waits for envelopes in
   flight before it records the stop. `slack-event-source.integration.test.ts`.
 - Startup context stays in the selected channel. Message runs stop before the

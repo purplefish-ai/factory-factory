@@ -24,6 +24,7 @@ import {
   type AgentNativeValidationServices,
 } from './agent-native-validation';
 import { createEventRunConsumer } from './event-run/event-run-consumer.orchestrator';
+import type { createSlackFollowupRouting } from './slack-followup-routing.orchestrator';
 import { createSlackIntake } from './slack-intake.orchestrator';
 import {
   createSlackNotifications,
@@ -34,6 +35,7 @@ const logger = createLogger('agent-runtime');
 const JOB = 'agent-source-poll';
 const EVALUATION_JOB = 'agent-event-evaluation';
 const LAUNCH_JOB = 'agent-launch-maintenance';
+const SLACK_FOLLOWUP_JOB = 'agent-slack-followups';
 type LaunchLifetime = Pick<
   ReturnType<typeof createEventRunConsumer>,
   'maintain' | 'closeAdmission' | 'stop'
@@ -64,6 +66,9 @@ type AgentRuntimeServices = AgentNativeValidationServices &
       getAgentRuntimeLimits(): { githubPagesPerCycle: number; slackIntakeEnabled: boolean };
     } & Partial<Pick<typeof configService, 'getTailscaleConfig'>>;
     classifyAgentEvent: typeof classifyAgentEvent;
+    slackFollowupRouting?: ReturnType<typeof createSlackFollowupRouting>;
+    slackFollowupDispatch?: { run(signal: AbortSignal): Promise<void> };
+    slackFollowupInbox?: { maintain(now: Date): Promise<void> };
   };
 
 /** Composition owns provider wiring and intake lifecycle; the capsule owns persistence. */
@@ -120,6 +125,21 @@ export function createAgentRuntime(
   );
   const slackIntake = createSlackIntake(getServices);
   const slackNotifications = createSlackNotifications(getServices);
+  jobRunner.register({
+    name: SLACK_FOLLOWUP_JOB,
+    intervalMs: SERVICE_INTERVAL_MS.agentSlackFollowups,
+    runImmediately: true,
+    run: async (signal) => {
+      const services = getServices();
+      if (signal.aborted) {
+        return;
+      }
+      await services.slackFollowupInbox?.maintain(new Date());
+      if (!signal.aborted && services.configService.getAgentRuntimeLimits().slackIntakeEnabled) {
+        await services.slackFollowupDispatch?.run(signal);
+      }
+    },
+  });
   return {
     ...lifecycle,
     activation,
@@ -127,9 +147,15 @@ export function createAgentRuntime(
       lifecycle.start();
       slackIntake.start();
       slackNotifications.start();
+      jobRunner.start(SLACK_FOLLOWUP_JOB);
     },
     stop: async () => {
-      await Promise.all([slackIntake.stop(), slackNotifications.stop(), lifecycle.stop()]);
+      await Promise.all([
+        slackIntake.stop(),
+        slackNotifications.stop(),
+        jobRunner.stop(SLACK_FOLLOWUP_JOB),
+        lifecycle.stop(),
+      ]);
     },
     hasWork: () => launcher?.hasWork() ?? false,
     /**

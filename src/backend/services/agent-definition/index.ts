@@ -11,6 +11,7 @@ export {
   SlackEventSource,
   type SlackSocket,
   type SlackSocketHandlers,
+  type SlackThreadReplyEvent,
 } from './service/slack/slack-event-source';
 export const agentProposalService = new AgentProposalService();
 
@@ -23,6 +24,11 @@ export {
 export const slackDeliveryService = createSlackDeliveryService((value) =>
   cryptoService.decrypt(value)
 );
+export {
+  createSlackFollowupInbox,
+  type SlackFollowupInbox,
+  type SlackFollowupRoute,
+} from './service/slack/slack-followup.service';
 
 // Durable primitives and injectable source intake; no activation or execution worker starts here.
 export {

@@ -57,6 +57,19 @@ describe('createShutdownPlan', () => {
     expect(stopStoreRetention).toHaveBeenCalledOnce();
   });
 
+  it('drains Slack follow-ups after stopping sessions and before closing the database', async () => {
+    const drain = vi.fn().mockResolvedValue(undefined);
+    const { steps } = createShutdownPlan(
+      unsafeCoerce<ShutdownGraph>({ services: { slackFollowupDispatch: { drain } } })
+    );
+    const names = steps.map((step) => step.name);
+    const slack = names.indexOf('slack-followup-dispatch');
+    expect(slack).toBeGreaterThan(names.indexOf('sessions'));
+    expect(slack).toBeLessThan(names.indexOf('database'));
+    await steps[slack]?.stop();
+    expect(drain).toHaveBeenCalledOnce();
+  });
+
   it('holds teardown of what archive recovery uses until its run has drained', () => {
     const { steps } = createShutdownPlan(graph);
     const serverWork = steps.findIndex((step) => step.name === 'server-work');

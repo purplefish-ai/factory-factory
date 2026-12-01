@@ -77,6 +77,7 @@ export const ModelName = {
   AgentRun: 'AgentRun',
   AgentSlackThreadBinding: 'AgentSlackThreadBinding',
   AgentSlackDelivery: 'AgentSlackDelivery',
+  AgentSlackFollowup: 'AgentSlackFollowup',
   AgentSourceState: 'AgentSourceState',
   AgentSourcePage: 'AgentSourcePage',
   AgentSourceCheckpoint: 'AgentSourceCheckpoint',
@@ -483,6 +484,7 @@ export const AgentConnectionScalarFieldEnum = {
   credentialsEncrypted: 'credentialsEncrypted',
   appCredentialsEncrypted: 'appCredentialsEncrypted',
   appId: 'appId',
+  slackFollowupRevision: 'slackFollowupRevision',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -605,6 +607,36 @@ export const AgentSlackDeliveryScalarFieldEnum = {
 } as const
 
 export type AgentSlackDeliveryScalarFieldEnum = (typeof AgentSlackDeliveryScalarFieldEnum)[keyof typeof AgentSlackDeliveryScalarFieldEnum]
+
+
+export const AgentSlackFollowupScalarFieldEnum = {
+  id: 'id',
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  threadRootTs: 'threadRootTs',
+  replyTs: 'replyTs',
+  actorId: 'actorId',
+  sourceUrl: 'sourceUrl',
+  text: 'text',
+  bindingId: 'bindingId',
+  runId: 'runId',
+  sessionId: 'sessionId',
+  definitionRevision: 'definitionRevision',
+  triggerRevision: 'triggerRevision',
+  activationGeneration: 'activationGeneration',
+  installationRevision: 'installationRevision',
+  status: 'status',
+  reason: 'reason',
+  attemptGeneration: 'attemptGeneration',
+  nextAttemptAt: 'nextAttemptAt',
+  deadlineAt: 'deadlineAt',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentSlackFollowupScalarFieldEnum = (typeof AgentSlackFollowupScalarFieldEnum)[keyof typeof AgentSlackFollowupScalarFieldEnum]
 
 
 export const AgentSourceStateScalarFieldEnum = {

@@ -3,6 +3,7 @@ import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { ledgerTransaction } from '@/backend/services/agent-definition/resources/agent-ledger-transaction';
 import type { AgentSlackDelivery, Prisma } from '@prisma-gen/client';
+import { readSlackFollowupNoticeKey } from './slack-thread-binding.accessor';
 
 const SEND_DEADLINE_MS = 30_000;
 const MAX_ATTEMPTS = 3;
@@ -116,6 +117,49 @@ function prepareDispatch(attempt: Attempt) {
     });
     return reserved.count === 1 ? deadlineAt : null;
   });
+}
+
+/** A forwarding notice is an independent, once-per-route-revision Slack write. */
+function claimFollowupNotice(bindingId: string, deliveryKey: string, now: Date) {
+  return ledgerTransaction(async (tx) => {
+    const lane = 'FOLLOWUP_NOTICE';
+    await expireSending(tx, now, bindingId);
+    const where = { bindingId_lane_deliveryKey: { bindingId, lane, deliveryKey } };
+    const previous = await tx.agentSlackDelivery.findUnique({ where });
+    if (previous) {
+      if (
+        previous.status !== 'RETRYABLE' ||
+        !previous.nextAttemptAt ||
+        previous.nextAttemptAt > now
+      ) {
+        return null;
+      }
+      return tx.agentSlackDelivery.update({ where, data: nextAttempt(now) });
+    }
+    return tx.agentSlackDelivery.create({
+      data: {
+        bindingId,
+        lane,
+        kind: 'FOLLOWUP_NOTICE',
+        deliveryKey,
+        status: 'SENDING',
+        attemptGeneration: 1,
+        deadlineAt: new Date(now.getTime() + SEND_DEADLINE_MS),
+      },
+    });
+  });
+}
+
+async function releaseUnsentFollowupNotice(attempt: Attempt) {
+  await prisma.agentSlackDelivery.deleteMany({
+    where: {
+      id: attempt.id,
+      attemptGeneration: attempt.attemptGeneration,
+      lane: 'FOLLOWUP_NOTICE',
+      status: 'SENDING',
+    },
+  });
+  return null;
 }
 
 function settle(attempt: Attempt, result: Result, now: Date) {
@@ -262,7 +306,7 @@ function markReviewed(input: {
   deliveryId: string;
 }) {
   return ledgerTransaction(async (tx) => {
-    const result = await tx.agentSlackDelivery.updateMany({
+    const receipt = await tx.agentSlackDelivery.findFirst({
       where: {
         id: input.deliveryId,
         status: 'UNCERTAIN',
@@ -274,16 +318,37 @@ function markReviewed(input: {
           },
         },
       },
-      data: { status: 'REVIEWED', reviewedAt: new Date() },
+      select: { id: true, lane: true, bindingId: true, deliveryKey: true },
     });
-    if (result.count !== 1) {
+    if (!receipt) {
       throw new ApplicationError('NOT_FOUND', 'The uncertain Slack delivery was not found.');
     }
+    if (
+      receipt.lane === 'FOLLOWUP_NOTICE' &&
+      (await readSlackFollowupNoticeKey(tx, receipt.bindingId)) !== receipt.deliveryKey
+    ) {
+      throw new ApplicationError('CONFLICT', 'Slack forwarding changed. Check the current notice.');
+    }
+    const now = new Date();
+    await tx.agentSlackDelivery.update({
+      where: { id: receipt.id },
+      data:
+        receipt.lane === 'FOLLOWUP_NOTICE'
+          ? {
+              status: 'RETRYABLE',
+              reviewedAt: now,
+              nextAttemptAt: now,
+              reasonCode: null,
+            }
+          : { status: 'REVIEWED', reviewedAt: now },
+    });
   });
 }
 
 export const slackThreadDeliveryAccessor = {
   claimThread,
+  claimFollowupNotice,
+  releaseUnsentFollowupNotice,
   prepareDispatch,
   settle,
   expireSending: (now: Date) => ledgerTransaction((tx) => expireSending(tx, now)),

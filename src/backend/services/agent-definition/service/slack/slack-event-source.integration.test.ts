@@ -96,7 +96,9 @@ class FakeSocket {
 }
 
 let autoHello: string | null;
-function createSource(options: { connectTimeoutMs?: number } = {}) {
+function createSource(
+  options: Partial<ConstructorParameters<typeof runtime.SlackEventSource>[0]> = {}
+) {
   return new runtime.SlackEventSource({
     createSocket: (appToken, handlers) => {
       const socket = new FakeSocket(appToken, handlers, autoHello);
@@ -110,6 +112,32 @@ function createSource(options: { connectTimeoutMs?: number } = {}) {
     ...options,
   });
 }
+
+it('persists a routed reply before ACK and skips legacy message triggers for it', async () => {
+  const persistThreadReply = vi.fn(async () => true);
+  source = createSource({ persistThreadReply });
+  source.start();
+  const socket = await connected();
+  const reply = message({ ts: '1700000001.000200', thread_ts: '1700000000.000100' });
+  const seenAtAck: Array<{ inboxCalls: number; ledgerRows: number }> = [];
+  const ack = vi.fn(async () => {
+    seenAtAck.push({
+      inboxCalls: persistThreadReply.mock.calls.length,
+      ledgerRows: await db.prisma.agentEvent.count(),
+    });
+  });
+
+  await socket.handlers.onEnvelope({ ...reply, ack });
+
+  expect(ack).toHaveBeenCalledOnce();
+  expect(seenAtAck).toEqual([{ inboxCalls: 1, ledgerRows: 0 }]);
+  expect(persistThreadReply).toHaveBeenCalledWith(
+    expect.objectContaining({
+      connectionId,
+      payload: expect.objectContaining({ channelId: 'C1', threadTs: '1700000000.000100' }),
+    })
+  );
+});
 
 function message(overrides: Record<string, unknown> = {}, outer: Record<string, unknown> = {}) {
   return {

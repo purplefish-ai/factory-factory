@@ -24,4 +24,10 @@ export const agentSessionLaunchOriginAccessor = {
       ? { ...origin, execution: eventAgentExecutionSchema.parse(origin.execution) }
       : null;
   },
+  findIdentityBySessionId(sessionId: string, tx: Prisma.TransactionClient = prisma) {
+    return tx.agentSessionLaunchOrigin.findUnique({
+      where: { sessionId },
+      select: { sessionId: true, runId: true, workspaceId: true },
+    });
+  },
 };

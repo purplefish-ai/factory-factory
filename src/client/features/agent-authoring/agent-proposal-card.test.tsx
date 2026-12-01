@@ -112,6 +112,17 @@ it('creates a paused Slack reaction proposal with channel settings shared across
 
   expect(document.body.textContent).toContain('#customer-feedback');
   expect(document.querySelector('[aria-label="Filter 1"]')).toBeNull();
+  const forwardReplies = document.querySelector<HTMLInputElement>(
+    '[id$="-slack-forward-thread-replies"]'
+  );
+  expect(forwardReplies).toMatchObject({ checked: false });
+  const forwardingHelp = document.getElementById(
+    forwardReplies?.getAttribute('aria-describedby') ?? ''
+  );
+  expect(forwardingHelp?.textContent).toContain(
+    'reinstall it and reconnect the bot in Factory Factory'
+  );
+  await act(() => forwardReplies?.click());
   edit('Slack connection ID', 'slack-2');
   expect(document.querySelector<HTMLInputElement>('[aria-label="Slack channel ID"]')?.value).toBe(
     ''
@@ -133,6 +144,7 @@ it('creates a paused Slack reaction proposal with channel settings shared across
         slackReactionSettings: {
           version: 1,
           defaultReplyPolicy: 'THREAD',
+          forwardThreadReplies: true,
           notifyOutcome: true,
           notifyQuestion: false,
         },

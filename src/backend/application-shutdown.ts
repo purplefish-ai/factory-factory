@@ -27,6 +27,7 @@ export type ShutdownGraph = {
     readonly sessionConfigService?: { stopLaunchOptions(): Promise<void> };
     readonly sessionLifecycleService: { stopAllClients(timeoutMs?: number): Promise<void> };
     readonly sessionDispatchService: { shutdown(): Promise<void> };
+    readonly slackFollowupDispatch?: { drain(): Promise<void> };
     readonly widgetSpike?: { dispose?(): void };
     readonly sessionDomainService?: { stopStoreRetention(): void };
     readonly codexAccountService: { shutdown(): Promise<void> };
@@ -117,6 +118,9 @@ export function createShutdownPlan(
     // Stopping every client skips per-session stops, which own queue retries;
     // cancel the retries the teardown itself armed before the database closes.
     { name: 'session-dispatch', stop: () => services.sessionDispatchService.shutdown() },
+    // Let canceled Slack turns settle before closing SQLite. Waiting before
+    // session shutdown would hold teardown behind provider turns.
+    { name: 'slack-followup-dispatch', stop: () => services.slackFollowupDispatch?.drain() },
     { name: 'widget-spike', stop: () => services.widgetSpike?.dispose?.() },
     // Closing transports releases idle stores; clear them now rather than after a grace period.
     { name: 'session-stores', stop: () => services.sessionDomainService?.stopStoreRetention() },

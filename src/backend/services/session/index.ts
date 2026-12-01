@@ -52,6 +52,7 @@ export {
   dispatchAgentInitialPrompt,
   eventOwnedWork,
   interruptEventInitial,
+  readReadyBackgroundPromptRuntime,
 } from './service/composition/session-core-services';
 export {
   acpEventProcessor,
@@ -103,6 +104,7 @@ export { findPRDeliveryReceipt } from './service/delivery/session-pr-receipt';
 export { EventInitialDispatchInterrupted } from './service/dispatch/event-initial-dispatch';
 export { SessionDispatchService } from './service/dispatch/session-dispatch.service';
 export type { DispatchOptions } from './service/dispatch/session-dispatch.types';
+export { SessionPromptNotSentError } from './service/prompt/session-prompt-not-sent-error';
 
 // Event-owned sessions
 export { withEventEvidenceDeadline } from './service/event-agent/event-evidence-deadline';

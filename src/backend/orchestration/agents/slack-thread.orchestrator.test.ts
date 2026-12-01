@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApplicationError } from '@/backend/lib/application-error';
+import type { Prisma } from '@prisma-gen/client';
 import {
   createSlackThreadActions,
   createSlackThreadBindingReader,
@@ -208,11 +209,15 @@ describe('Slack thread workspace provenance', () => {
     } = routingFixture();
     await expect(reader.readCurrent('session')).resolves.toMatchObject({ ffWorkspaceId });
     expect(readRouteForSession).toHaveBeenCalledExactlyOnceWith('session');
-    expect(readWorkspaceOrigin).toHaveBeenCalledWith({
-      projectId: 'project',
-      workspaceId: ffWorkspaceId,
-    });
-    expect(findSessionOrigin).toHaveBeenCalledWith('session');
+    expect(readWorkspaceOrigin).toHaveBeenCalledWith(
+      {
+        projectId: 'project',
+        workspaceId: ffWorkspaceId,
+        originalSessionId: 'session',
+      },
+      undefined
+    );
+    expect(findSessionOrigin).toHaveBeenCalledWith('session', undefined);
     readWorkspaceOrigin.mockResolvedValue({ ...workspace, workspaceStatus: 'ARCHIVED' });
     await expect(reader.readCurrent('session')).resolves.toBeNull();
     readWorkspaceOrigin.mockResolvedValue({
@@ -224,6 +229,35 @@ describe('Slack thread workspace provenance', () => {
       new ApplicationError('NOT_FOUND', 'Workspace origin mismatch')
     );
     await expect(reader.readCurrent('session')).resolves.toBeNull();
+  });
+
+  it('uses the same workspace and session authority inside an existing transaction', async () => {
+    const {
+      reader,
+      route,
+      ffWorkspaceId,
+      findSessionWorkspaceId,
+      findSessionOrigin,
+      readWorkspaceOrigin,
+    } = routingFixture();
+    const tx = {} as Prisma.TransactionClient;
+
+    await expect(reader.matchesLiveOrigin(route, 'session', tx)).resolves.toBe(true);
+    expect(findSessionWorkspaceId).toHaveBeenCalledWith('session', tx);
+    expect(findSessionOrigin).toHaveBeenCalledWith('session', tx);
+    expect(readWorkspaceOrigin).toHaveBeenCalledWith(
+      {
+        projectId: 'project',
+        workspaceId: ffWorkspaceId,
+        originalSessionId: 'session',
+      },
+      tx
+    );
+
+    readWorkspaceOrigin.mockRejectedValueOnce(
+      new ApplicationError('NOT_FOUND', 'Original session changed')
+    );
+    await expect(reader.matchesLiveOrigin(route, 'session', tx)).resolves.toBe(false);
   });
 
   it('rejects a session assigned elsewhere and a retained session origin with the wrong identity', async () => {

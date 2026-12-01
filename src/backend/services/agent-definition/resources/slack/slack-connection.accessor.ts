@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
+import { ledgerTransaction } from '@/backend/services/agent-definition/resources/agent-ledger-transaction';
 import { slackConnectionSummarySchema } from '@/shared/slack-connection';
 import { Prisma } from '@prisma-gen/client';
+import { retainRegisteredSlackThreads } from './slack-followup.accessor';
 
 const sqliteBoolean = z
   .union([z.boolean(), z.literal(0), z.literal(1), z.literal(0n), z.literal(1n)])
@@ -31,6 +33,17 @@ async function summary(id: string) {
   return (await summaries(id))[0] ?? null;
 }
 
+async function retainConnectionThreads(tx: Prisma.TransactionClient, id: string) {
+  const triggers = await tx.agentTrigger.findMany({
+    where: { connectionId: id, type: 'SLACK_REACTION' },
+    select: { id: true },
+  });
+  await retainRegisteredSlackThreads(
+    tx,
+    triggers.map((trigger) => trigger.id)
+  );
+}
+
 export const slackConnectionAccessor = {
   list() {
     return summaries();
@@ -56,11 +69,23 @@ export const slackConnectionAccessor = {
     credentialsEncrypted: string,
     keepAppId: string | null
   ) {
-    const connection = await prisma.$transaction(async (tx) => {
+    const connection = await ledgerTransaction(async (tx) => {
+      const previous = await tx.agentConnection.findUnique({
+        where: { provider_externalId: { provider: 'SLACK', externalId: workspaceId } },
+        select: { id: true, appId: true },
+      });
+      if (previous?.appId && previous.appId !== keepAppId) {
+        await retainConnectionThreads(tx, previous.id);
+      }
       const saved = await tx.agentConnection.upsert({
         where: { provider_externalId: { provider: 'SLACK', externalId: workspaceId } },
         create: { provider: 'SLACK', externalId: workspaceId, name, credentialsEncrypted },
-        update: { name, credentialsEncrypted, isEnabled: true },
+        update: {
+          name,
+          credentialsEncrypted,
+          isEnabled: true,
+          slackFollowupRevision: { increment: 1 },
+        },
         select: { id: true },
       });
       await tx.agentConnection.updateMany({
@@ -85,6 +110,7 @@ export const slackConnectionAccessor = {
   async saveAppCredentials(input: {
     id: string;
     validatedBotCredentials: string;
+    validatedFollowupRevision: number;
     appCredentialsEncrypted: string;
     appId: string;
   }) {
@@ -94,27 +120,43 @@ export const slackConnectionAccessor = {
         provider: 'SLACK',
         isEnabled: true,
         credentialsEncrypted: input.validatedBotCredentials,
+        slackFollowupRevision: input.validatedFollowupRevision,
       },
-      data: { appCredentialsEncrypted: input.appCredentialsEncrypted, appId: input.appId },
+      data: {
+        appCredentialsEncrypted: input.appCredentialsEncrypted,
+        appId: input.appId,
+        slackFollowupRevision: { increment: 1 },
+      },
     });
     return result.count ? summary(input.id) : null;
   },
   async clearAppCredentials(id: string) {
-    const result = await prisma.agentConnection.updateMany({
-      where: { id, provider: 'SLACK' },
-      data: { appCredentialsEncrypted: null, appId: null },
+    const result = await ledgerTransaction(async (tx) => {
+      await retainConnectionThreads(tx, id);
+      return tx.agentConnection.updateMany({
+        where: { id, provider: 'SLACK' },
+        data: {
+          appCredentialsEncrypted: null,
+          appId: null,
+          slackFollowupRevision: { increment: 1 },
+        },
+      });
     });
     return result.count ? summary(id) : null;
   },
   disconnect(id: string) {
-    return prisma.agentConnection.updateMany({
-      where: { id, provider: 'SLACK' },
-      data: {
-        credentialsEncrypted: null,
-        appCredentialsEncrypted: null,
-        appId: null,
-        isEnabled: false,
-      },
+    return ledgerTransaction(async (tx) => {
+      await retainConnectionThreads(tx, id);
+      return tx.agentConnection.updateMany({
+        where: { id, provider: 'SLACK' },
+        data: {
+          credentialsEncrypted: null,
+          appCredentialsEncrypted: null,
+          appId: null,
+          isEnabled: false,
+          slackFollowupRevision: { increment: 1 },
+        },
+      });
     });
   },
 };

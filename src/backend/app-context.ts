@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
+import { createSlackFollowupDispatch } from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
+import { createSlackFollowupRouting } from '@/backend/orchestration/agents/slack-followup-routing.orchestrator';
 import {
   createSlackThreadActions,
   createSlackThreadBindingReader,
@@ -73,8 +75,10 @@ import { agentManagementService, type AgentManagementService } from './services/
 import {
   agentProposalService,
   agentSlackThreadBinding,
+  createSlackFollowupInbox,
   slackConnectionService,
   slackDeliveryService,
+  type SlackFollowupInbox,
 } from './services/agent-definition';
 import { applicationReleaseService } from './services/application-update';
 import { applicationUpdateAdmission } from './services/application-update-admission.service';
@@ -125,6 +129,7 @@ import {
   claudeModelCatalogService,
   codexModelCatalogService,
   providerUsageService,
+  readReadyBackgroundPromptRuntime,
   type SessionFileLogger,
   sessionBackgroundDeliveryService,
   findPRDeliveryReceipt,
@@ -213,6 +218,9 @@ export type ApplicationServices = BridgeServices & {
   cryptoService: typeof cryptoService;
   slackConnectionService: typeof slackConnectionService;
   slackDeliveryService: typeof slackDeliveryService;
+  slackFollowupInbox: SlackFollowupInbox;
+  slackFollowupRouting: ReturnType<typeof createSlackFollowupRouting>;
+  slackFollowupDispatch: { run(signal: AbortSignal): Promise<void>; drain(): Promise<void> };
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
@@ -373,6 +381,9 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     bindMonitoringSession: (workspaceId: string, sessionId: string) =>
       bindIssueMonitoringSession(workspaceId, sessionId, services),
   });
+  const slackFollowupInbox = createSlackFollowupInbox((route, tx) =>
+    services.slackThreadBindingReader.matchesLiveOrigin(route, route.sessionId, tx)
+  );
   const services: ApplicationServices = {
     applicationUpdateAdmission,
     applicationUpdateService,
@@ -432,17 +443,27 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     cryptoService,
     slackConnectionService,
     slackDeliveryService,
+    slackFollowupInbox,
     agentSlackThreadBinding,
     slackThreadBindingReader: createSlackThreadBindingReader({
       readRouteForSession: (sessionId) =>
         services.agentSlackThreadBinding.routeForSession(sessionId),
       readRouteForRun: (runId) => services.agentSlackThreadBinding.routeForRun(runId),
-      readWorkspaceOrigin: (input) =>
-        services.workspaceDataService.readEventOriginWithWorkspaceStatus(input),
-      findSessionWorkspaceId: (sessionId) =>
-        services.sessionDataService.findWorkspaceIdForSession(sessionId),
-      findSessionOrigin: (sessionId) =>
-        services.sessionDataService.findEventSessionOrigin(sessionId),
+      readWorkspaceOrigin: (input, tx) =>
+        services.workspaceDataService.readEventOriginWithWorkspaceStatus(input, tx),
+      findSessionWorkspaceId: (sessionId, tx) =>
+        services.sessionDataService.findWorkspaceIdForSession(sessionId, tx),
+      findSessionOrigin: (sessionId, tx) =>
+        services.sessionDataService.findEventSessionOriginIdentity(sessionId, tx),
+    }),
+    slackFollowupRouting: createSlackFollowupRouting({
+      inbox: slackFollowupInbox,
+      postFollowupNotice: (input) => services.slackDeliveryService.postFollowupNotice(input),
+    }),
+    slackFollowupDispatch: createSlackFollowupDispatch({
+      inbox: slackFollowupInbox,
+      readyRuntime: (id) => readReadyBackgroundPromptRuntime(id, services),
+      send: (id, message, guard) => services.sessionService.sendSessionMessage(id, message, guard),
     }),
     slackThread: createSlackThreadActions({
       readBinding: (sessionId) =>

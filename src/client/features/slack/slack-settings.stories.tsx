@@ -37,6 +37,33 @@ export const AppTokenSavedPhone: Story = {
   args: { connections: [withAppToken] },
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
+export const RecentThreadReplies: Story = {
+  args: {
+    connections: [withAppToken],
+    followupHistory: [
+      {
+        id: 'reply-1',
+        channelId: 'C123',
+        status: 'SKIPPED',
+        reason: 'SLACK_FOLLOWUP_AMBIGUOUS',
+        createdAt: '2026-12-01T16:03:00.000Z',
+      },
+      {
+        id: 'reply-2',
+        channelId: 'C321',
+        status: 'DELIVERED',
+        reason: null,
+        createdAt: '2026-12-01T16:02:00.000Z',
+      },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const history = within(canvas.getByRole('region', { name: 'Recent Slack thread replies' }));
+    await expect(history.getByText(/Multiple FF workspaces match/)).toBeVisible();
+    await expect(history.getByText('Sent to session')).toBeVisible();
+  },
+};
 export const EnteringAppToken: Story = {
   args: {
     connections: [{ ...withAppToken, hasAppToken: false, appId: null }],

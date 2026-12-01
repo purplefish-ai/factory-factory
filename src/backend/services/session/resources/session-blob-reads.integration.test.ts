@@ -6,6 +6,7 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import type { PrismaClient } from '@prisma-gen/client';
+import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { agentSessionAccessor } from './agent-session.accessor';
 import { prDedicatedSessionAccessor } from './pr-dedicated-session.accessor';
 
@@ -100,6 +101,22 @@ it('resolves a follow-up workspace ID in one query without reading session metad
     expectSingleNarrowRead(() => agentSessionAccessor.findWorkspaceIdForSession('s'))
   ).resolves.toBe('w');
   await expect(agentSessionAccessor.findWorkspaceIdForSession('missing')).resolves.toBeNull();
+});
+
+it('reads the original session identity and workspace within the caller transaction', async () => {
+  await db.prisma.$transaction(async (tx) => {
+    const sessionId = 'transaction-session';
+    await tx.agentSession.create({
+      data: { id: sessionId, workspaceId: 'w', workflow: 'event', provider: 'CLAUDE' },
+    });
+    const identity = { sessionId, runId: 'run', workspaceId: 'w' };
+    await tx.agentSessionLaunchOrigin.create({ data: { ...identity, execution: {} } });
+
+    await expect(agentSessionAccessor.findWorkspaceIdForSession(sessionId, tx)).resolves.toBe('w');
+    await expect(
+      agentSessionLaunchOriginAccessor.findIdentityBySessionId(sessionId, tx)
+    ).resolves.toEqual(identity);
+  });
 });
 
 it('reads current dispatch policy in one query without reading session metadata', async () => {

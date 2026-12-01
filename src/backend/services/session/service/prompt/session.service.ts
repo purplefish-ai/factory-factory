@@ -28,6 +28,7 @@ import type { ContentBlock } from '@/shared/acp-protocol/sdk-types';
 import { SessionLifecycleEventKind, SessionLifecycleEventReason } from '@/shared/core';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { turnLimitMs, turnLimitMessage } from '@/shared/turn-limit';
+import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 
 const logger = createLogger('session');
 export type SessionServiceDependencies = {
@@ -119,6 +120,9 @@ export class SessionService {
       return this.sendAcpMessage(sessionId, prompt, generation, guard)
         .then(() => undefined)
         .catch((error) => {
+          if (error instanceof SessionPromptNotSentError) {
+            throw error;
+          }
           const errorMessage = toErrorMessage(error);
           if (isTurnAlreadyInProgressError(error)) {
             logger.debug('ACP prompt deferred because a turn is already in progress', {
@@ -319,7 +323,7 @@ export class SessionService {
       });
       return result.stopReason;
     } catch (error) {
-      if (error instanceof WorkspaceInitFenceError) {
+      if (error instanceof WorkspaceInitFenceError || error instanceof SessionPromptNotSentError) {
         this.abandonRejectedPrompt(sessionId, attemptKey, stopGeneration, promptHandle);
         throw error;
       }
