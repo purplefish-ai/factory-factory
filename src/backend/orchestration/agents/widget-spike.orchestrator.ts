@@ -76,8 +76,8 @@ function persistWidget(directory: string, identityKey: string, widget: WidgetPub
     );
   }
 
-  // These bounded operations commit synchronously under the current
-  // incarnation fence. Rename exposes either the previous or the new file.
+  // These bounded operations commit synchronously under the incarnation and
+  // provider history fences. Rename exposes either the previous or the new file.
   const record = { timestamp: new Date().toISOString(), widget };
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const staging = join(directory, `${randomUUID()}.tmp`);
@@ -130,6 +130,14 @@ export function createWidgetSpike(deps: {
         grants.get(key) !== runtime ||
         !runtime.isActive()
       ) {
+        throw unavailable();
+      }
+
+      const isCurrentProvider = deps.domain.createProviderHistoryFence(
+        runtime.sessionId,
+        identity.providerSessionId
+      );
+      if (!isCurrentProvider?.()) {
         throw unavailable();
       }
 

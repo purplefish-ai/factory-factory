@@ -59,8 +59,8 @@ function createTest(beforeIdentityRead = () => Promise.resolve()) {
     authorization,
     revoke: grant.revoke,
     restart,
-    changeProviderIdentity() {
-      providerSessionId = 'provider-2';
+    changeProviderIdentity(id = 'provider-2') {
+      providerSessionId = id;
     },
     stop() {
       isActive = false;
@@ -137,6 +137,25 @@ describe('widget prototype publication', () => {
     identityRead.resolve();
     await expect(publishing).rejects.toMatchObject({ code: 'NOT_FOUND' });
     expect(domain.getTranscriptSnapshot('session-1')).toEqual([]);
+  });
+
+  it('rejects a publication when its identity read crosses provider rollover', async () => {
+    const identityRead = Promise.withResolvers<void>();
+    const { domain, widgets, authorization, restart, changeProviderIdentity } = createTest(
+      () => identityRead.promise
+    );
+    const publishing = widgets.publish(authorization, publication);
+    changeProviderIdentity();
+    domain.resetProviderHistory('session-1', 'provider-2');
+    identityRead.resolve();
+
+    await expect(publishing).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(domain.getTranscriptSnapshot('session-1')).toEqual([]);
+
+    changeProviderIdentity('provider-1');
+    const restarted = restart();
+    await restarted.widgets.hydrate('session-1');
+    expect(restarted.domain.getTranscriptSnapshot('session-1')).toEqual([]);
   });
 
   it('does not attach a previous provider conversation widget to a new one', async () => {
