@@ -125,9 +125,11 @@ for (const width of [320, 360, 390]) {
 for (const width of [320, 360, 390, 434]) {
   test(`running composer actions do not overlap at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
-    await page.goto('/__mobile-baseline?running=1');
+    const pendingSend = width !== 320;
+    await page.goto(`/__mobile-baseline?running=1&pendingSend=${pendingSend ? '1' : '0'}`);
     const controls = page.getByTestId('chat-input-controls');
     await controls.scrollIntoViewIfNeeded();
+    await expect(controls.getByText('Sending…', { exact: true })).toHaveCount(pendingSend ? 1 : 0);
     const stop = controls.getByRole('button', { name: 'Stop agent', exact: true });
     const queue = controls.getByRole('button', { name: 'Queue message', exact: true });
     await expect(stop).toBeVisible();

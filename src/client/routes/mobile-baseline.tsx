@@ -179,6 +179,7 @@ function MobileBaselineSurface() {
 }
 
 function GeneralMobileBaselinePage() {
+  const [searchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState('all');
   const [repoPath, setRepoPath] = useState('/Users/example/repos/mobile-app');
   const [startupScript, setStartupScript] = useState('pnpm install && pnpm dev');
@@ -186,9 +187,8 @@ function GeneralMobileBaselinePage() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [draft, setDraft] = useState('');
-  const [running, setRunning] = useState(
-    () => new URLSearchParams(location.search).get('running') === '1'
-  );
+  const [running, setRunning] = useState(() => searchParams.get('running') === '1');
+  const pendingMessageCount = searchParams.get('pendingSend') === '1' ? 1 : 0;
   const [sentCommands, setSentCommands] = useState<string[]>([]);
   const recordCommand = (command: string) => {
     setSentCommands((commands) => [...commands, command]);
@@ -313,7 +313,7 @@ function GeneralMobileBaselinePage() {
                 disabled={false}
                 running={running}
                 onStop={() => setRunning(false)}
-                pendingMessageCount={running ? 1 : 0}
+                pendingMessageCount={pendingMessageCount}
                 value={draft}
                 onChange={setDraft}
                 settings={chatSettings}
