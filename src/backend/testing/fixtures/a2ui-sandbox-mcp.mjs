@@ -25,6 +25,58 @@ const publication = {
   },
 };
 
+const reviewPublication = {
+  publicationId: 'chat-test-run-review',
+  fallback: 'Chat test results: 42 passed, 2 failed in 18 seconds.',
+  surface: {
+    version: '1.0',
+    createSurface: {
+      surfaceId: 'chat-test-review',
+      catalogId: 'urn:factory-factory:widgets:test-run-review:v1',
+      components: [
+        {
+          id: 'root',
+          component: 'TestRunReview',
+          title: 'Chat test results',
+          command: 'pnpm test',
+          durationMs: 18_000,
+          suites: [
+            {
+              id: 'replay',
+              name: 'Transcript replay',
+              passed: 18,
+              failed: 1,
+              durationMs: 8200,
+              failure: {
+                test: 'restores a streamed message after reconnect',
+                detail: 'Expected one assistant row after replay.',
+              },
+            },
+            {
+              id: 'queue',
+              name: 'Queue recovery',
+              passed: 8,
+              failed: 1,
+              durationMs: 6700,
+              failure: {
+                test: 'preserves FIFO order when restoring a queued turn',
+                detail: 'The recovered queue returned the newer prompt first.',
+              },
+            },
+            {
+              id: 'catalog',
+              name: 'Widget catalog',
+              passed: 16,
+              failed: 0,
+              durationMs: 3100,
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
 const configSchema = z.object({
   command: z.string(),
   args: z.array(z.string()),
@@ -42,12 +94,12 @@ const resultSchema = z.object({
   content: z.array(z.object({ type: z.literal('text'), text: z.string() })),
 });
 
-export function publishClaudeSandboxWidget(inlineConfig) {
+export function publishClaudeSandboxWidget(inlineConfig, kind) {
   const { mcpServers } = claudeConfigSchema.parse(JSON.parse(inlineConfig ?? '{}'));
-  return publishSandboxWidget(mcpServers[serverName]);
+  return publishSandboxWidget(mcpServers[serverName], kind);
 }
 
-export async function publishSandboxWidget(rawConfig) {
+export async function publishSandboxWidget(rawConfig, kind) {
   const { command, args, env } = configSchema.parse(rawConfig);
   const api = new URL(env.FF_API_BASE_URL ?? '');
   if (
@@ -126,7 +178,7 @@ export async function publishSandboxWidget(rawConfig) {
       throw new Error('Workspace MCP did not return a repairable invalid-widget error.');
     }
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      const result = await publish(publication);
+      const result = await publish(kind === 'review' ? reviewPublication : publication);
       if (result.isError) {
         throw new Error(result.content.map(({ text }) => text).join(' '));
       }

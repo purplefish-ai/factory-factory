@@ -70,6 +70,7 @@ const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
 const a2uiEnabled = process.env.FF_A2UI_SPIKE === '1';
 const require = createRequire(import.meta.url);
 const widgetPrompt = 'Show the latest chat test results.';
+const reviewWidgetPrompt = 'Review the latest chat test results.';
 
 /** True when `path`, or where it would be made, is strictly inside the OS temp dir. */
 function insideTempDir(path) {
@@ -196,11 +197,11 @@ function answerCommandLine() {
   };
 }
 
-async function publishWidget(turn) {
+async function publishWidget(turn, kind) {
   await turn.reply('I ran the chat suite.');
   try {
     const { publishClaudeSandboxWidget } = require('./a2ui-sandbox-mcp.mjs');
-    await publishClaudeSandboxWidget(options.get('mcp-config'));
+    await publishClaudeSandboxWidget(options.get('mcp-config'), kind);
     await new Promise((resolve) => setTimeout(resolve, 25));
     await turn.reply('Two failures need attention.');
   } catch (error) {
@@ -234,6 +235,9 @@ const scenarioName = process.env.FF_SANDBOX_SCENARIO;
 function chooseScenario(text) {
   if (a2uiEnabled && text.trim() === widgetPrompt) {
     return { play: publishWidget };
+  }
+  if (a2uiEnabled && text.trim() === reviewWidgetPrompt) {
+    return { play: (turn) => publishWidget(turn, 'review') };
   }
   const [, token, argument] = scenarioToken.exec(text) ?? [];
   const name = token ?? scenarioName;

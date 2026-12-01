@@ -31,6 +31,7 @@ const gateDir = process.env.FF_SANDBOX_GATE_DIR?.trim() || null;
 const a2uiEnabled = process.env.FF_A2UI_SPIKE === '1';
 const require = createRequire(import.meta.url);
 const widgetPrompt = 'Show the latest chat test results.';
+const reviewWidgetPrompt = 'Review the latest chat test results.';
 // How often a waiting gate looks for its file.
 const gatePollMs = 50;
 const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
@@ -228,11 +229,11 @@ async function playRetries(turn) {
   return turn.wait(chunkDelayMs);
 }
 
-async function publishWidget(turn) {
+async function publishWidget(turn, kind) {
   await turn.reply(['I ran the chat suite.']);
   try {
     const { publishSandboxWidget } = require('./a2ui-sandbox-mcp.mjs');
-    await publishSandboxWidget(turn.workspaceMcpServer);
+    await publishSandboxWidget(turn.workspaceMcpServer, kind);
     await turn.wait(25);
     await turn.reply(['Two failures need attention.']);
   } catch (error) {
@@ -402,6 +403,9 @@ let serverRequestCount = 0;
 function chooseScenario(text) {
   if (a2uiEnabled && text.trim() === widgetPrompt) {
     return { play: publishWidget };
+  }
+  if (a2uiEnabled && text.trim() === reviewWidgetPrompt) {
+    return { play: (turn) => publishWidget(turn, 'review') };
   }
   const [, name, argument] = scenarioToken.exec(text) ?? [];
   if (name === undefined) {

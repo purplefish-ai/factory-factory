@@ -73,6 +73,7 @@ interface AssistantMessageRendererProps {
   className?: string;
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
+  onDraftFollowup?: (text: string) => void;
 }
 
 function renderTranscriptCard({
@@ -80,6 +81,7 @@ function renderTranscriptCard({
   className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
+  onDraftFollowup,
 }: AssistantMessageRendererProps) {
   if (message.type === 'session_lifecycle') {
     return <SessionLifecycleMessageRenderer message={message} className={className} />;
@@ -99,7 +101,7 @@ function renderTranscriptCard({
       <div className={className}>
         <WidgetErrorBoundary key={message.widget.publicationId} fallback={fallback}>
           <Suspense fallback={fallback}>
-            <WidgetSurfaceRenderer widget={message.widget} />
+            <WidgetSurfaceRenderer widget={message.widget} onDraftFollowup={onDraftFollowup} />
           </Suspense>
         </WidgetErrorBoundary>
       </div>
@@ -129,12 +131,14 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
   className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
+  onDraftFollowup,
 }: AssistantMessageRendererProps) {
   const transcriptCard = renderTranscriptCard({
     message,
     className,
     resolveWorkspaceFileLink,
     onWorkspaceFileLink,
+    onDraftFollowup,
   });
   if (transcriptCard) {
     return transcriptCard;

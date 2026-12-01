@@ -123,15 +123,11 @@ for (const provider of ['Codex', 'Claude'] as const) {
   }) => {
     const sandbox = readSandbox();
     await openBoard(page, sandbox);
-    const workspace = `${provider} chat test report`;
-    const conversation = await launchWorkspace(
-      page,
-      workspace,
-      new RegExp(`^${provider}[- ]`, 'i'),
-      {
-        provider,
-      }
-    );
+    const prefix = `widgetreplay${provider.toLowerCase()}`;
+    const workspace = `${prefix} chat test report`;
+    const conversation = await launchWorkspace(page, workspace, new RegExp(`^${prefix}[- ]`, 'i'), {
+      provider,
+    });
     const widget = conversation.getByTestId('agent-widget-surface');
     const beforeWidget = reply(conversation, introduction);
     const afterWidget = reply(conversation, conclusion);
