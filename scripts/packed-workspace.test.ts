@@ -273,7 +273,7 @@ describe('driveWorkspace', () => {
     );
   });
 
-  it('does not start another request when cancellation precedes the workspace check', async () => {
+  it('does not start project creation when verification is already cancelled', async () => {
     const server = fakeServer();
     const reason = new Error('interrupted before workspace verification');
     await expect(server.drive(undefined, AbortSignal.abort(reason))).rejects.toBe(reason);

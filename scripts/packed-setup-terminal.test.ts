@@ -82,10 +82,17 @@ describe('verifySetupTerminal', () => {
       timeoutMs: 50,
       signal: cancellation.signal,
     });
+    let settled = false;
+    const markSettled = () => {
+      settled = true;
+    };
+    void checked.then(markSettled, markSettled);
     const reason = new Error('server interrupted');
     cancellation.abort(reason);
     try {
       await Promise.race([terminated.promise, checked]);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(settled).toBe(false);
       // ws emits an error before close when terminate aborts the handshake.
       expect(() => socket.emit('error', new Error('handshake aborted'))).not.toThrow();
     } finally {

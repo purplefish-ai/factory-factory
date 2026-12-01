@@ -8,7 +8,9 @@ const ORIGIN = 'http://127.0.0.1:4311';
 
 class FakeChild extends EventEmitter {
   readonly stdout = new PassThrough();
-  readonly pid = 321;
+  constructor(readonly pid: number | undefined) {
+    super();
+  }
   exitCode: number | null = null;
   signalCode: string | null = null;
 
@@ -33,8 +35,7 @@ function untilAbort(signal: AbortSignal) {
   });
 }
 
-function fixture() {
-  const child = new FakeChild();
+function fixture(child = new FakeChild(321)) {
   const probeReady = vi.fn<(origin: string, signal: AbortSignal) => Promise<void>>(
     async () => undefined
   );
@@ -80,6 +81,28 @@ describe('withPackedServer', () => {
 
     await expect(checked).rejects.toBe(failure);
     expect(options.stop).toHaveBeenCalledExactlyOnceWith(child);
+  });
+
+  it('handles a late spawn error from a child without a pid during cancellation', async () => {
+    const { child, options } = fixture(new FakeChild(undefined));
+    const observed = Promise.withResolvers<boolean>();
+    options.stop.mockImplementation((failedChild) => {
+      setImmediate(() => {
+        const listening = failedChild.listenerCount('error') > 0;
+        if (listening) {
+          failedChild.emit('error', new Error('late spawn error'));
+        }
+        observed.resolve(listening);
+      });
+      return Promise.resolve();
+    });
+
+    const reason = new Error('caller cancelled before spawn');
+    await expect(
+      withPackedServer(child, { ...options, signal: AbortSignal.abort(reason) })
+    ).rejects.toBe(reason);
+    await expect(observed.promise).resolves.toBe(true);
+    expect(child.listenerCount('error')).toBe(0);
   });
 
   it('does not probe a child when the caller signal is already aborted', async () => {
