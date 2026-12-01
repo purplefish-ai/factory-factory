@@ -82,6 +82,13 @@ describe('workspace snapshot cache projections', () => {
     ).toBeNull();
   });
 
+  it('clears a cached queue position when a snapshot no longer carries one', () => {
+    const waiting = projectSnapshotToWorkspace({ ...makeEntry(), initQueuePosition: 2 });
+    expect(waiting.initQueuePosition).toBe(2);
+    expect(projectSnapshotToWorkspace(makeEntry(), waiting).initQueuePosition).toBeNull();
+    expect(projectSnapshotToWorkspace(makeEntry())).not.toHaveProperty('initQueuePosition');
+  });
+
   it('reuses an unchanged creation date but replaces changed or invalid date values', () => {
     const snapshot = makeEntry();
     const before = projectSnapshotToWorkspace(snapshot);

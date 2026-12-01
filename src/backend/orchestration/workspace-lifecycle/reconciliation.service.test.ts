@@ -32,6 +32,7 @@ vi.mock('@/backend/services/terminal', () => ({
 const mockInitializeWorktree = vi.fn();
 const mockRecoverStaleProvisioningWorkspace = vi.fn();
 const mockReleaseArchivedBlobs = vi.fn();
+const mockIsInitializationPending = vi.fn();
 
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import { terminalSessionService } from '@/backend/services/terminal';
@@ -47,9 +48,11 @@ describe('ReconciliationService', () => {
     mockReleaseArchivedBlobs
       .mockReset()
       .mockResolvedValue({ released: 0, batches: 1, complete: true });
+    mockIsInitializationPending.mockReset().mockReturnValue(false);
     reconciliationService.configure({
       workspace: {
         initializeWorktree: (...args: unknown[]) => mockInitializeWorktree(...args),
+        isInitializationPending: (workspaceId: string) => mockIsInitializationPending(workspaceId),
         findNeedingWorktree: () => workspaceMaintenanceService.findNeedingWorktree(),
         releaseArchivedBlobs: (signal: AbortSignal) => mockReleaseArchivedBlobs(signal),
         recoverStaleProvisioningWorkspace: (workspaceId: string, reason: string) =>
@@ -88,6 +91,20 @@ describe('ReconciliationService', () => {
       expect(mockInitializeWorktree).toHaveBeenCalledWith('ws-1', {
         branchName: 'feature/test',
       });
+    });
+
+    it('skips a NEW workspace whose initialization is already queued', async () => {
+      mockFindMany.mockResolvedValue([
+        { id: 'ws-queued', status: 'NEW', branchName: null, project: { id: 'proj-1' } },
+        { id: 'ws-new', status: 'NEW', branchName: null, project: { id: 'proj-1' } },
+      ]);
+      mockIsInitializationPending.mockImplementation((id: string) => id === 'ws-queued');
+      mockInitializeWorktree.mockResolvedValue(undefined);
+
+      await reconciliationService.reconcile();
+
+      expect(mockInitializeWorktree).toHaveBeenCalledTimes(1);
+      expect(mockInitializeWorktree).toHaveBeenCalledWith('ws-new', { branchName: undefined });
     });
 
     it('should recover stale PROVISIONING workspaces', async () => {

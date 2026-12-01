@@ -159,6 +159,8 @@ export const ConfigEnvSchema = z.object({
   DEBUG_CHAT_WS: z.preprocess(parseBoolean, z.boolean()).catch(false),
   EVENT_COMPRESSION_ENABLED: z.preprocess(parseBoolean, z.boolean()).catch(true),
   WORKSPACE_METADATA_ENABLED: z.preprocess(parseBoolean, z.boolean()).catch(true),
+  // How many workspaces may provision (worktree, setup scripts, agent start) at once.
+  WORKSPACE_INIT_CONCURRENCY: PositiveIntEnvSchema.catch(1),
   WORKSPACE_METADATA_CODEX_MODEL: z
     .preprocess(toTrimmedString, z.string().min(1))
     .catch('gpt-6-luna'),

@@ -28,7 +28,9 @@ stop-and-prove step of recovery. It does not own:
 - `event-run-consumer.orchestrator.ts`: committed claims, capacity, lease
   renewal, observation adoption, recovery reservation and shutdown.
 - `event-run-launch.orchestrator.ts`: one claim from resources to the initial
-  prompt, and the disposition of a failed launch.
+  prompt, and the disposition of a failed launch. It waits for the shared
+  provisioning slot before recording SETUP, so queue time never counts against
+  the setup deadline and an abort while waiting has confirmed cleanup.
 - `event-run-resources.orchestrator.ts`: freezes the execution settings and
   creates the workspace and session rows.
 - `event-workspace-init.orchestrator.ts`: worktree, factory config and startup

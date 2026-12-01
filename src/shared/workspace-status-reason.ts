@@ -2,6 +2,7 @@ import type { CIStatus, PRState, RatchetState, WorkspaceStatus } from '@/shared/
 import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
+import { formatQueuePositionShort } from './workspace-init-queue-copy';
 
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
 
@@ -24,6 +25,7 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'NEEDS_PLAN_APPROVAL',
   'NEEDS_ANSWER',
   'SESSION_ERROR',
+  'WAITING_FOR_SETUP',
   'SETTING_UP',
   'SETUP_FAILED',
   'ARCHIVE_INCOMPLETE',
@@ -66,6 +68,8 @@ export interface WorkspaceStatusReasonInput {
    * The archive reached its durable pre-removal checkpoint and did not finish.
    */
   archiveIncomplete?: boolean;
+  /** Initializations ahead in the provisioning queue; null or absent when not waiting. */
+  initQueuePosition?: number | null;
   hasHadSessions: boolean;
   isWorking: boolean;
   isSessionStarting: boolean;
@@ -152,6 +156,22 @@ function deriveArchiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspa
 }
 
 function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
+  // A position exists only while queued; a retry may already be PROVISIONING or
+  // READY, where a working agent still reports its own activity.
+  if (
+    typeof input.initQueuePosition === 'number' &&
+    (input.lifecycle === 'NEW' ||
+      input.lifecycle === 'PROVISIONING' ||
+      input.lifecycle === 'READY') &&
+    !input.isWorking &&
+    !input.isSessionStarting
+  ) {
+    return reason(
+      'WAITING_FOR_SETUP',
+      `Waiting to set up (${formatQueuePositionShort(input.initQueuePosition)})`,
+      'neutral'
+    );
+  }
   if (input.lifecycle === 'NEW' || input.lifecycle === 'PROVISIONING') {
     return reason('SETTING_UP', 'Setting up workspace', 'working');
   }

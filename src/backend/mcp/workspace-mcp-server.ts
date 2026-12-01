@@ -29,6 +29,7 @@ import {
   listSlackThreadTools,
   type SlackThreadToolAccess,
 } from './slack-thread-tools';
+import { describeSpawnedChild } from './spawn-child-result';
 import { callWidgetTool, listWidgetTools } from './widget-tools';
 import { callWorkspaceMailTool, WORKSPACE_MAIL_TOOLS } from './workspace-mail-tools';
 
@@ -224,18 +225,10 @@ async function handleSpawnTool(
       result: { content: [{ type: 'text', text: `Error: ${error}` }], isError: true },
     });
   } else {
-    const r = result as { workspaceId?: string };
     send({
       jsonrpc: '2.0',
       id: req.id,
-      result: {
-        content: [
-          {
-            type: 'text',
-            text: `Child workspace created successfully. Workspace ID: ${r?.workspaceId ?? 'unknown'}`,
-          },
-        ],
-      },
+      result: { content: [{ type: 'text', text: describeSpawnedChild(result) }] },
     });
   }
 }

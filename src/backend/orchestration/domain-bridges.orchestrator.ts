@@ -14,6 +14,7 @@ import type { reconciliationService } from '@/backend/orchestration/workspace-li
 import { captureWorkspaceRunResults } from '@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator';
 import type {
   initializeWorkspaceWorktree,
+  isWorkspaceInitializationPending,
   recoverStaleProvisioningWorkspace,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import type {
@@ -78,6 +79,7 @@ export type BridgeServices = PRMonitoringServices & {
   getWorkspaceInitPolicy: typeof getWorkspaceInitPolicy;
   githubCLIService: typeof githubCLIService;
   initializeWorkspaceWorktree: typeof initializeWorkspaceWorktree;
+  isWorkspaceInitializationPending: typeof isWorkspaceInitializationPending;
   periodicTaskService: typeof periodicTaskService;
   prFetchCoordinator: typeof prFetchCoordinator;
   prSnapshotService: typeof prSnapshotService;
@@ -115,6 +117,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     getWorkspaceInitPolicy,
     githubCLIService,
     initializeWorkspaceWorktree,
+    isWorkspaceInitializationPending,
     periodicTaskService,
     prSnapshotService,
     recoverStaleProvisioningWorkspace,
@@ -153,6 +156,7 @@ export function configureDomainBridges(services: BridgeServices): void {
   reconciliationService.configure({
     workspace: {
       initializeWorktree: (id, options) => initializeWorkspaceWorktree(id, options),
+      isInitializationPending: (id) => isWorkspaceInitializationPending(id),
       findNeedingWorktree: () => workspaceMaintenanceService.findNeedingWorktree(),
       releaseArchivedBlobs: (signal) => workspaceMaintenanceService.releaseArchivedBlobs(signal),
       recoverStaleProvisioningWorkspace: (id, reason) =>

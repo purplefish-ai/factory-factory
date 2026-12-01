@@ -19,6 +19,7 @@ const mockReadMail = vi.hoisted(() => vi.fn());
 const mockAckMail = vi.hoisted(() => vi.fn());
 const mockRecoverWorkspaceMail = vi.hoisted(() => vi.fn());
 const mockRetryWake = vi.hoisted(() => vi.fn());
+const mockGetQueuePosition = vi.hoisted(() => vi.fn());
 
 import { workspaceChildrenRouter } from './children.trpc';
 
@@ -36,6 +37,7 @@ function createCaller(requestTrust?: {
       }),
     },
     createChildWorkspace: (...args: unknown[]) => mockCreateChildWorkspace(...args),
+    getWorkspaceInitQueuePosition: (id: string) => mockGetQueuePosition(id),
     deliverWorkspaceNotification: (input: DeliverWorkspaceNotificationInput) =>
       mockDeliverWorkspaceNotification(input),
     workspaceDataService: {
@@ -91,12 +93,23 @@ describe('workspaceChildrenRouter', () => {
     vi.clearAllMocks();
     mockDeliverWorkspaceNotification.mockResolvedValue({ delivered: true });
     mockGetAllPendingRequests.mockReturnValue(new Map());
+    mockGetQueuePosition.mockReturnValue(null);
     mockGetRuntimeSnapshot.mockReturnValue({
       phase: 'idle',
       processState: 'alive',
       activity: 'IDLE',
       updatedAt: '2026-01-01T00:00:00.000Z',
     });
+  });
+
+  it('reports the queue position of a child that has to wait to set up', async () => {
+    mockCreateChildWorkspace.mockResolvedValue('child-queued');
+    mockGetQueuePosition.mockImplementation((id: string) => (id === 'child-queued' ? 2 : null));
+    const { caller } = createCaller();
+
+    await expect(
+      caller.createChild({ parentWorkspaceId: 'parent-1', projectId: 'project-1', name: 'Queued' })
+    ).resolves.toEqual({ workspaceId: 'child-queued', initQueuePosition: 2 });
   });
 
   it('creates child workspaces through the child orchestration use case', async () => {
@@ -112,7 +125,7 @@ describe('workspaceChildrenRouter', () => {
         initialPrompt: 'start here',
         reportBackOn: 'PR ready',
       })
-    ).resolves.toEqual({ workspaceId: 'child-created' });
+    ).resolves.toEqual({ workspaceId: 'child-created', initQueuePosition: null });
 
     expect(mockCreateChildWorkspace).toHaveBeenCalledWith({
       parentWorkspaceId: 'parent-1',

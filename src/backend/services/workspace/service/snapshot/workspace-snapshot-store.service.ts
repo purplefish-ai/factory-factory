@@ -244,6 +244,12 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   private readonly prFreshness = new PrProjectionFreshness();
   /** Name freshness is independent of unrelated workspace/lifecycle observations. */
   private readonly nameTimestamps = new Map<string, number>();
+  /**
+   * Provisioning queue positions from the in-process initialization queue. Kept
+   * apart from entries so a position published before the entry exists still
+   * applies when it is created. No clock: the single publisher is synchronous.
+   */
+  private readonly initQueuePositions = new Map<string, number>();
   private deriveFns: SnapshotDerivationFns | null = null;
   /**
    * Removal timestamps per workspace. An upsert whose timestamp is not newer
@@ -322,7 +328,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   private createDefaultEntry(workspaceId: string, projectId: string): WorkspaceSnapshotEntry {
     this.rawSessionIsWorkingByWorkspaceId.set(workspaceId, false);
     this.hydratedFields.set(workspaceId, new Set());
+    const initQueuePosition = this.initQueuePositions.get(workspaceId);
     return {
+      ...(initQueuePosition !== undefined && { initQueuePosition }),
       workspaceId,
       projectId,
       version: 0,
@@ -730,6 +738,31 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     return result;
   }
 
+  /**
+   * Publish a workspace's provisioning queue position, or null once it leaves
+   * the queue. Applies only to live entries; never creates or revives one.
+   */
+  publishInitQueuePosition(workspaceId: string, position: number | null): SnapshotUpsertResult {
+    if (position === null) {
+      this.initQueuePositions.delete(workspaceId);
+    } else {
+      this.initQueuePositions.set(workspaceId, position);
+    }
+    const entry = this.entries.get(workspaceId);
+    if (!entry || entry.status === 'ARCHIVING' || entry.status === 'ARCHIVED') {
+      return { accepted: false, changed: false, emitted: false };
+    }
+    if ((entry.initQueuePosition ?? null) === position) {
+      return { accepted: true, changed: false, emitted: false };
+    }
+    entry.initQueuePosition = position;
+    const previousColumn = entry.kanbanColumn;
+    this.recomputeDerivedState(entry);
+    this.updateWaitingSince(entry, previousColumn, false, Date.now());
+    this.publishEntry(workspaceId, entry, 'init_queue', entry.projectId);
+    return { accepted: true, changed: true, emitted: true };
+  }
+
   /** Equal DB milliseconds are allowed only from the serialized branch writer. */
   publishAcceptedBranch(
     workspaceId: string,
@@ -805,6 +838,8 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     timer.unref();
     this.removalTimestamps.set(workspaceId, { removedAt, expiresAt, timer });
     this.nameTimestamps.delete(workspaceId);
+    // Queue positions mirror the provisioning queue, whose publisher clears them;
+    // keep one here so a recreated entry still shows it.
     this.branches.remove(workspaceId);
     this.prFreshness.remove(workspaceId);
 
@@ -897,6 +932,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     this.projectIndex.clear();
     this.rawSessionIsWorkingByWorkspaceId.clear();
     this.nameTimestamps.clear();
+    this.initQueuePositions.clear();
     this.branches.clear();
     this.prFreshness.clear();
     for (const tombstone of this.removalTimestamps.values()) {

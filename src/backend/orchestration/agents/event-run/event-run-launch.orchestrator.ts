@@ -16,6 +16,7 @@ import {
 } from './event-workspace-init.orchestrator';
 
 type Run = Awaited<ReturnType<typeof eventRunLaunch.read>>;
+const OWNERSHIP_POLL_MS = 1000;
 
 export async function launchEventRun(
   claim: EventLaunchClaim,
@@ -104,19 +105,46 @@ class EventRunLaunch {
     this.physicalStage(false);
   }
   private async initialize() {
-    this.stage = 'SETUP';
-    const preparation = await eventRunLaunch.preparation(this.claim, 'SETUP');
-    this.check();
-    if (!preparation.setupStartedAt) {
-      throw new Error('Event setup deadline is missing');
+    // SETUP and its durable deadline are recorded only once the shared provisioning
+    // slot is held, so queue time never counts against the deadline. Until then no
+    // physical work exists: an abort or lost ownership while waiting leaves the
+    // stage DURABLE, with confirmed cleanup. The wait also ends within a second of
+    // losing ownership, which need not abort the signal.
+    const ownershipLost = new AbortController();
+    const watch = setInterval(() => {
+      try {
+        this.assertOwned();
+      } catch (error) {
+        ownershipLost.abort(error);
+      }
+    }, OWNERSHIP_POLL_MS);
+    let result: EventWorkspaceInitializationResult;
+    try {
+      result = await initializeEventWorkspaceWorktree(
+        {
+          claim: this.claim,
+          signal: this.signal,
+          assertCurrent: this.assertOwned,
+          physicalStage: this.physicalStage,
+        },
+        {
+          signal: AbortSignal.any([this.signal, ownershipLost.signal]),
+          admitted: async () => {
+            clearInterval(watch);
+            this.check();
+            this.stage = 'SETUP';
+            const preparation = await eventRunLaunch.preparation(this.claim, 'SETUP');
+            this.check();
+            if (!preparation.setupStartedAt) {
+              throw new Error('Event setup deadline is missing');
+            }
+            return Date.parse(preparation.setupStartedAt) + SERVICE_TIMEOUT_MS.eventWorkspaceSetup;
+          },
+        }
+      );
+    } finally {
+      clearInterval(watch);
     }
-    const result = await initializeEventWorkspaceWorktree({
-      claim: this.claim,
-      signal: this.signal,
-      assertCurrent: this.assertOwned,
-      physicalStage: this.physicalStage,
-      deadlineAt: Date.parse(preparation.setupStartedAt) + SERVICE_TIMEOUT_MS.eventWorkspaceSetup,
-    });
     if (result.status !== 'READY') {
       await this.failedSetup(result);
       return false;

@@ -3,6 +3,7 @@ import { toError } from '@/backend/lib/error-utils';
 import {
   enqueueWorkspaceInitializationTask,
   resolveWorkspaceWorktree,
+  workspaceInitQueue,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import { SERVICE_TIMEOUT_MS } from '@/backend/services/constants';
 import {
@@ -44,12 +45,41 @@ type EventWorkspace = Awaited<ReturnType<typeof eventWorkspaceInitService.read>>
 type Worktree = Awaited<ReturnType<typeof resolveWorkspaceWorktree>>;
 type Cleanup = 'CONFIRMED' | 'UNKNOWN';
 
+/**
+ * Admission to the shared provisioning queue. The slot is taken inside the
+ * workspace's tail, like every other initializer, and `admitted` then records
+ * the setup start and returns its deadline, so queue time never counts against
+ * it. A rejection while waiting (abort or lost ownership) happens before any
+ * physical work.
+ */
+export type EventWorkspaceAdmission = {
+  signal: AbortSignal;
+  /** Resolves the setup deadline; undefined keeps the default from admission. */
+  admitted: () => Promise<number | undefined>;
+};
+
+/** Every event initialization is admitted through the queue; there is no bypass. */
 export function initializeEventWorkspaceWorktree(
-  input: EventWorkspaceInitializationInput
+  input: EventWorkspaceInitializationInput,
+  admission: EventWorkspaceAdmission
 ): Promise<EventWorkspaceInitializationResult> {
-  return enqueueWorkspaceInitializationTask(input.claim.reservedWorkspaceId, () =>
-    new EventWorkspaceInitialization(input).run()
-  );
+  const workspaceId = input.claim.reservedWorkspaceId;
+  return enqueueWorkspaceInitializationTask(workspaceId, async () => {
+    const slot = await workspaceInitQueue.acquire({
+      workspaceId,
+      priority: 'background',
+      signal: admission.signal,
+    });
+    try {
+      const deadlineAt = await admission.admitted();
+      return await new EventWorkspaceInitialization({
+        ...input,
+        ...(deadlineAt !== undefined && { deadlineAt }),
+      }).run();
+    } finally {
+      slot.release();
+    }
+  });
 }
 /** One owned operation inside the shared workspace initializer tail. */
 class EventWorkspaceInitialization {

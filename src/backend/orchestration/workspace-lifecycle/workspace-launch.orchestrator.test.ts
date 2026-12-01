@@ -131,6 +131,7 @@ describe.each(sources)(
       expect(ports.initializeWorktree).toHaveBeenCalledWith('w-created', {
         branchName,
         useExistingBranch,
+        priority: 'interactive',
       });
     });
 
@@ -191,6 +192,7 @@ describe.each(sources)(
       expect(ports.initializeWorktree).toHaveBeenCalledWith('w-created', {
         branchName,
         useExistingBranch,
+        priority: 'interactive',
       });
     });
 

@@ -31,6 +31,7 @@ import {
   type RatchetToggledEvent,
   type RatchetService,
 } from '@/backend/orchestration/pull-requests/ratchet.service';
+import type { InitializationSlotPool } from '@/backend/orchestration/workspace-lifecycle/init-queue/workspace-init-slots';
 import type { fireLifecycleNotification } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
 import { SERVICE_LIMITS } from '@/backend/services/constants';
 import {
@@ -70,6 +71,7 @@ import {
 } from '@/backend/services/workspace';
 import { isOpenPrState, type PRState } from '@/shared/core';
 import { projectWorkspaceSnapshotMetadata } from '@/shared/workspace-snapshot';
+import { subscribeInitQueuePublication } from './init-queue-publication.orchestrator';
 import { LinearMergeCompletion } from './linear-merge-completion.orchestrator';
 import { shouldRefreshRatchetForPrSwitch } from './pr-event-projection';
 import { RatchetProjectionWorker } from './ratchet-projection.worker';
@@ -151,6 +153,8 @@ export type EventCollectorDependencies = {
   workspaceDataService: typeof workspaceDataService;
   workspaceSnapshotStore: typeof workspaceSnapshotStore;
   workspaceStateMachine: typeof workspaceStateMachine;
+  /** Absent in graphs that never initialize workspaces. */
+  workspaceInitQueue?: Pick<InitializationSlotPool, 'onChange' | 'snapshot'>;
 };
 
 function requestImmediateRatchetCheck(state: EventCollectorState, workspaceId: string): void {
@@ -544,6 +548,14 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       dependencies.workspaceSnapshotStore
     )
   );
+  if (dependencies.workspaceInitQueue) {
+    state.teardownListeners.push(
+      subscribeInitQueuePublication(
+        dependencies.workspaceInitQueue,
+        dependencies.workspaceSnapshotStore
+      )
+    );
+  }
   const ratchetProjection = new RatchetProjectionWorker({
     read: (workspaceId) => dependencies.workspaceDataService.findRatchetProjection(workspaceId),
     publish: (workspaceId, fields, reasons) => {

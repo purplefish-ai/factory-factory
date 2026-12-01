@@ -26,6 +26,74 @@ function makeInput(
 }
 
 describe('deriveWorkspaceStatusReason', () => {
+  it('keeps a working or starting agent ahead of a queued setup rerun', () => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ initQueuePosition: 1, isWorking: true }))
+    ).toMatchObject({ code: 'AGENT_WORKING' });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ initQueuePosition: 1, isSessionStarting: true }))
+    ).toMatchObject({ code: 'STARTING_SESSION' });
+  });
+
+  it.each([
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: 0,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (next)',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: 3,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (3 ahead)',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: null,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: undefined,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+    {
+      lifecycle: 'PROVISIONING',
+      initQueuePosition: null,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+    // A retry can wait for its slot after it has left NEW.
+    {
+      lifecycle: 'PROVISIONING',
+      initQueuePosition: 2,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (2 ahead)',
+    },
+    {
+      lifecycle: 'READY',
+      initQueuePosition: 0,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (next)',
+    },
+  ] as const)(
+    'reports $lifecycle with queue position $initQueuePosition as $code',
+    ({ lifecycle, initQueuePosition, code, label }) => {
+      expect(
+        deriveWorkspaceStatusReason(
+          makeInput({ lifecycle, initQueuePosition, hasHadSessions: false })
+        )
+      ).toEqual({
+        code,
+        label,
+        tone: code === 'WAITING_FOR_SETUP' ? 'neutral' : 'working',
+        needsUser: false,
+      });
+    }
+  );
   it('prioritizes pending user action', () => {
     expect(
       deriveWorkspaceStatusReason(makeInput({ pendingRequestType: 'permission_request' }))

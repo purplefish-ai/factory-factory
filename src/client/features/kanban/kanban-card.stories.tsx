@@ -265,6 +265,29 @@ export const Provisioning: Story = {
   },
 };
 
+export const WaitingToSetUp: Story = {
+  args: {
+    workspace: {
+      ...baseWorkspace,
+      name: 'Queued child workspace',
+      status: 'NEW',
+      branchName: null,
+      initQueuePosition: 2,
+      statusReason: {
+        code: 'WAITING_FOR_SETUP',
+        label: 'Waiting to set up (2 ahead)',
+        tone: 'neutral',
+        needsUser: false,
+      },
+    },
+    projectSlug: 'my-project',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Waiting to set up (2 ahead)')).toBeInTheDocument();
+  },
+};
+
 export const SetupFailed: Story = {
   args: {
     workspace: {

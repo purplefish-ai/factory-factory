@@ -77,8 +77,8 @@ collector is given `fireLifecycleNotification` (typed from
   fields. `workspace-archive-concurrency.test.ts`,
   `workspace-retry-authority.integration.test.ts`.
 - Startup marks stale PROVISIONING workspaces FAILED unless their init script is
-  still running, and initializes leftover NEW workspaces one at a time; periodic
-  reconciliation waits for that pass. `reconciliation.service.test.ts`.
+  still running, and queues leftover NEW workspaces not already pending;
+  periodic reconciliation waits for that pass. `reconciliation.service.test.ts`.
 - A setup retry of an event workspace is refused before any session, script or
   run linkage unless its initial delivery finished and no initial work is
   active, and also when its owner facts are missing.
@@ -88,10 +88,10 @@ collector is given `fireLifecycleNotification` (typed from
 
 - `workspace-launch.orchestrator.ts`: source policy for interactive, child and
   periodic-task launches.
-- `workspace-init.orchestrator.ts`: worktree, then setup and startup phases
-  (`workspace-init-script-pipeline.ts`) while the initial prompt is prepared
-  (`workspace-init-issue-prompts.ts`) and queued, READY, then the default agent
-  session; `workspace-init-cleanup.ts` handles failures.
+- `workspace-init.orchestrator.ts`: once `init-queue/` admits it, worktree,
+  setup and startup (`workspace-init-script-pipeline.ts`) while the first prompt
+  is prepared (`workspace-init-initial-message.ts`), READY, the default session;
+  `workspace-init-cleanup.ts` handles failures.
 - `workspace-retry-authority.ts`: whether and how a failed or warned workspace
   may retry setup.
 - `workspace-rename.orchestrator.ts`: accepted renames and their publication.

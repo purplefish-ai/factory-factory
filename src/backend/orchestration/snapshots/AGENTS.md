@@ -76,6 +76,8 @@ its first full snapshot only when the store has no entries for the project.
   once per merged PR and collector lifetime.
 - `workspace-branch-publication.orchestrator.ts`: publishes accepted branches
   straight to the store, skipping coalescing.
+- `init-queue-publication.orchestrator.ts`: publishes provisioning queue
+  positions straight to the store when the queue changes.
 - `snapshot-reconciliation.orchestrator.ts`: a `jobRunner` job that runs at
   start, then 60 seconds after each run completes, Git included. It is a repair
   path, not a staleness bound: slow Git work, the next database read or a failed

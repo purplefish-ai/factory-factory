@@ -26,6 +26,8 @@ export interface WorkspaceDerivedStateInput {
   lifecycle: WorkspaceStatus;
   /** The persisted pre-removal checkpoint. */
   archiveIncomplete: boolean;
+  /** Snapshot-only provisioning queue position; HTTP reads leave it absent. */
+  initQueuePosition?: number | null;
   prSummary?: WorkspacePRSummary;
   prUrl: string | null;
   prState: PRState;
@@ -75,6 +77,7 @@ export function assembleWorkspaceDerivedState(
   const statusReason = deriveWorkspaceStatusReason({
     lifecycle: input.lifecycle,
     archiveIncomplete: input.archiveIncomplete,
+    initQueuePosition: input.initQueuePosition,
     hasHadSessions: input.hasHadSessions,
     isWorking,
     isSessionStarting: input.isSessionStarting,

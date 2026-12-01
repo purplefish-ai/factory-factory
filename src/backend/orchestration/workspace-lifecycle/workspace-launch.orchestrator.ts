@@ -283,6 +283,7 @@ async function launchInteractiveWorkspace(
       branchName:
         source.type === 'MANUAL' || source.type === 'RESUME_BRANCH' ? source.branchName : undefined,
       useExistingBranch: source.type === 'RESUME_BRANCH',
+      priority: 'interactive',
     })
     .catch((error: unknown) => {
       const initError = error instanceof Error ? error : new Error(String(error));

@@ -372,6 +372,11 @@ function loadSystemConfig(): SystemConfig {
   return config;
 }
 
+/** Read apart from `SystemConfig`, like release checks: tests construct that shape directly. */
+function loadWorkspaceInitConcurrency(): number {
+  return ConfigEnvSchema.parse(process.env).WORKSPACE_INIT_CONCURRENCY;
+}
+
 /** Release checks, like event-agent limits, stay out of the public configuration shape. */
 function loadReleaseCheckConfig(): ReleaseCheckConfig {
   const env = ConfigEnvSchema.parse(process.env);
@@ -458,6 +463,7 @@ class ConfigService {
   private config: SystemConfig;
   private agentRuntimeLimits = loadAgentRuntimeLimits();
   private releaseCheck = loadReleaseCheckConfig();
+  private workspaceInitConcurrency = loadWorkspaceInitConcurrency();
   private projectRoot = loadProjectRoot();
   private sandboxCrashPointDir = loadSandboxCrashPointDir();
   private sandboxClaudeCodeExecutable = loadSandboxClaudeCodeExecutable();
@@ -789,6 +795,11 @@ class ConfigService {
     return { ...this.config.workspaceMetadata };
   }
 
+  /** How many workspace initializations may provision at once; at least 1. */
+  getWorkspaceInitConcurrency(): number {
+    return this.workspaceInitConcurrency;
+  }
+
   /** Event-filter classifier settings, separate from automation execution settings. */
   getAgentEventClassifierConfig() {
     return { ...AGENT_EVENT_CLASSIFIER };
@@ -815,6 +826,7 @@ class ConfigService {
     this.config = loadSystemConfig();
     this.agentRuntimeLimits = loadAgentRuntimeLimits();
     this.releaseCheck = loadReleaseCheckConfig();
+    this.workspaceInitConcurrency = loadWorkspaceInitConcurrency();
     this.projectRoot = loadProjectRoot();
     this.sandboxCrashPointDir = loadSandboxCrashPointDir();
     this.sandboxClaudeCodeExecutable = loadSandboxClaudeCodeExecutable();
