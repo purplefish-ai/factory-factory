@@ -1,6 +1,5 @@
 // Run via npm exec in an isolated consumer directory, with the tarball on PATH.
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -13,9 +12,9 @@ import {
 } from 'node:fs';
 import { createRequire } from 'node:module';
 import { delimiter, dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
-import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { waitForPackedDatabase, withPackedServer } from './packed-server-process.mjs';
 import { verifySetupTerminal } from './packed-setup-terminal.mjs';
 import { driveWorkspace } from './packed-workspace.mjs';
 import { stopProcessGroup } from './sandbox/process-group.mjs';
@@ -52,13 +51,10 @@ if (phase === 'upgrade') {
 }
 writeFileSync('installed-package.txt', packageRoot);
 
-async function verifyTerminal(origin) {
+async function verifyTerminal(origin, signal) {
+  signal.throwIfAborted();
   const socket = new WebSocket(`${origin.replace('http:', 'ws:')}/setup-terminal`, { origin });
-  try {
-    await verifySetupTerminal(socket, { z, windows });
-  } finally {
-    socket.terminate();
-  }
+  await verifySetupTerminal(socket, { z, windows, signal });
 }
 
 function stopWindowsTree(pid) {
@@ -112,22 +108,34 @@ if (drivesWorkspace) {
   git('commit', '--quiet', '-m', 'Initial commit');
 }
 
-async function verifyWorkspace(origin) {
+const execGit = promisify(execFile);
+
+async function verifyWorkspace(origin, signal) {
   await driveWorkspace({
     origin,
     repoPath: projectRepo,
     z,
     fetch,
     openSocket: (url) => new WebSocket(url, { origin }),
-    // Synchronous, so the step's signal cannot stop it: bound it here.
-    git: (args) =>
-      execFileSync('git', args, {
+    git: async (args, signal) => {
+      const command = execGit('git', args, {
         cwd: projectRepo,
         env: gitEnv,
         encoding: 'utf8',
         timeout: 15_000,
-      }),
+        killSignal: 'SIGKILL',
+        signal,
+      });
+      // The abort can reject execFile before the child has actually closed.
+      const closed = new Promise((resolve) => command.child.once('close', resolve));
+      try {
+        return (await command).stdout;
+      } finally {
+        await closed;
+      }
+    },
     realpath: realpathSync,
+    signal,
     log: (line) => console.log(line),
   });
 }
@@ -172,64 +180,23 @@ const child = spawn(
     },
   }
 );
-// The backend reports the port it actually bound, including after a collision.
-const lines = createInterface({ input: child.stdout });
-let origin;
-lines.on('line', (line) => {
-  console.log(line);
-  const match = /^BACKEND_PORT:(\d+)$/.exec(line);
-  if (match) {
-    origin = `http://127.0.0.1:${match[1]}`;
-  }
-});
-const exited = once(child, 'exit');
-async function verifyServer() {
-  for (let attempt = 0; attempt < 90; attempt++) {
-    if (child.exitCode !== null || child.signalCode !== null) {
-      throw new Error('Server exited during startup');
-    }
-    if (!origin) {
-      await delay(500);
-      continue;
-    }
-    const response = await fetch(`${origin}/health/database`, {
-      signal: AbortSignal.timeout(1500),
-    }).catch(() => undefined);
-    if (response?.status === 200) {
-      z.object({ database: z.literal('connected') }).parse(await response.json());
-      const page = await fetch(origin, { signal: AbortSignal.timeout(5000) });
-      if (page.status !== 200 || !(await page.text()).includes('id="root"')) {
-        throw new Error('Missing packed UI');
-      }
-      await verifyTerminal(origin);
-      if (drivesWorkspace) {
-        await verifyWorkspace(origin);
-      }
-      return;
-    }
-    await delay(500);
-  }
-  throw new Error('Timeout waiting for packed database and UI');
-}
 
-const cancellation = new AbortController();
-const signals = ['SIGTERM', 'SIGINT', 'SIGHUP'];
-const onCancel = (signal) =>
-  cancellation.abort(new Error(`Consumer check interrupted by ${signal}`));
-for (const signal of signals) {
-  process.on(signal, onCancel);
-}
-
-try {
-  await Promise.race([
-    once(cancellation.signal, 'abort').then(() => cancellation.signal.throwIfAborted()),
-    verifyServer(),
-    exited.then(([code, signal]) => {
-      throw new Error(`serve exited: ${code ?? signal}`);
-    }),
-  ]);
-} finally {
-  try {
+await withPackedServer(child, {
+  startupTimeoutMs: 45_000,
+  probeReady: (origin, signal) => waitForPackedDatabase(origin, signal, z),
+  verify: async (origin, signal) => {
+    const page = await fetch(origin, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    if (page.status !== 200 || !(await page.text()).includes('id="root"')) {
+      throw new Error('Missing packed UI');
+    }
+    await verifyTerminal(origin, signal);
+    if (drivesWorkspace) {
+      await verifyWorkspace(origin, signal);
+    }
+  },
+  stop: async (child) => {
     if (child.pid) {
       if (windows) {
         if (child.exitCode === null && child.signalCode === null) {
@@ -239,13 +206,8 @@ try {
         await stopProcessGroup(child.pid, { baseDir, graceMs: 5000 });
       }
     }
-  } finally {
-    for (const signal of signals) {
-      process.off(signal, onCancel);
-    }
-  }
-}
-cancellation.signal.throwIfAborted();
+  },
+});
 console.log(
   drivesWorkspace
     ? `Packed UI, database, setup terminal and a workspace turn passed on Node ${process.version}`

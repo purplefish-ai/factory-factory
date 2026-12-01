@@ -43,6 +43,10 @@ class FakeSetupTerminal extends EventEmitter {
     }
   }
 
+  terminate(): void {
+    setImmediate(() => this.emit('close'));
+  }
+
   private deliver(message: Record<string, unknown>): void {
     setImmediate(() => this.emit('message', Buffer.from(JSON.stringify(message))));
   }
@@ -62,5 +66,33 @@ describe('verifySetupTerminal', () => {
     await expect(verifySetupTerminal(socket, { z, windows: false })).rejects.toThrow(
       'Setup terminal: {"type":"exit","exitCode":0}'
     );
+  });
+
+  it('waits for a cancelled connection to close and removes socket listeners', async () => {
+    const cancellation = new AbortController();
+    const terminated = Promise.withResolvers<void>();
+    const socket = Object.assign(new EventEmitter(), {
+      terminate() {
+        terminated.resolve();
+      },
+    });
+    const checked = verifySetupTerminal(socket, {
+      z,
+      windows: false,
+      timeoutMs: 50,
+      signal: cancellation.signal,
+    });
+    const reason = new Error('server interrupted');
+    cancellation.abort(reason);
+    try {
+      await Promise.race([terminated.promise, checked]);
+      // ws emits an error before close when terminate aborts the handshake.
+      expect(() => socket.emit('error', new Error('handshake aborted'))).not.toThrow();
+    } finally {
+      socket.emit('close');
+    }
+
+    await expect(checked).rejects.toBe(reason);
+    expect(socket.eventNames()).toEqual([]);
   });
 });
