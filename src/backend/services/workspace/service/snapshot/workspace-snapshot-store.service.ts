@@ -838,7 +838,8 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     timer.unref();
     this.removalTimestamps.set(workspaceId, { removedAt, expiresAt, timer });
     this.nameTimestamps.delete(workspaceId);
-    this.initQueuePositions.delete(workspaceId);
+    // Queue positions mirror the provisioning queue, whose publisher clears them;
+    // keep one here so a recreated entry still shows it.
     this.branches.remove(workspaceId);
     this.prFreshness.remove(workspaceId);
 

@@ -52,7 +52,8 @@ async function notifyParentOfInitFailure(workspaceId: string, error: Error): Pro
   try {
     await fireLifecycleNotification(
       workspaceId,
-      `Workspace setup failed: ${error.message}. The workspace is marked failed and can be retried from the app.`
+      `Workspace setup failed: ${error.message}. The workspace is marked failed and can be retried from the app.`,
+      'BLOCKER'
     );
   } catch (notifyError) {
     logger.warn('Failed to notify parent of child workspace setup failure', {

@@ -127,19 +127,24 @@ it('waits for the provisioning slot before recording the setup deadline', async 
     workspaceId: 'child-setting-up',
     priority: 'background',
   });
-  const task = launchEventRun(h.claim, new AbortController().signal);
-  tasks.push(task);
-  void task.catch(() => undefined);
-  await vi.waitFor(() =>
-    expect(workspaceInitQueue.snapshot().waiting).toEqual([
-      { workspaceId: h.claim.reservedWorkspaceId, priority: 'background' },
-    ])
-  );
-  expect(setupRecordedAt).toEqual([]);
-  expect(h.workspace.gitOpsService.createWorktree).not.toHaveBeenCalled();
-
-  const releasedAt = Date.now();
-  holder.release();
+  let releasedAt: number;
+  let task: Promise<unknown>;
+  try {
+    task = launchEventRun(h.claim, new AbortController().signal);
+    tasks.push(task);
+    void task.catch(() => undefined);
+    await vi.waitFor(() =>
+      expect(workspaceInitQueue.snapshot().waiting).toEqual([
+        { workspaceId: h.claim.reservedWorkspaceId, priority: 'background' },
+      ])
+    );
+    expect(setupRecordedAt).toEqual([]);
+    expect(h.workspace.gitOpsService.createWorktree).not.toHaveBeenCalled();
+  } finally {
+    // A failed assertion must not leak the held slot into later tests.
+    releasedAt = Date.now();
+    holder.release();
+  }
   await providerCollection.waitForProviders(1, task);
   expect(setupRecordedAt).toHaveLength(1);
   expect(setupRecordedAt[0]).toBeGreaterThanOrEqual(releasedAt);

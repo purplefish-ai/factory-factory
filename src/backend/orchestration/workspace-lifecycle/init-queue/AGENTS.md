@@ -31,7 +31,8 @@ waiting positions and the pending check. It does not own:
 
 - At most `WORKSPACE_INIT_CONCURRENCY` (default 1) initializations provision at
   once, ordinary, retry and event alike; people's launches and retries go before
-  child, periodic, event and recovery work, FIFO within each.
+  child, periodic, event and reconciliation work, FIFO within each. Stale
+  PROVISIONING recovery only cleans up and takes no slot.
   `workspace-init-slots.test.ts`, `../workspace-init-queue.test.ts`.
 - An ordinary initialization waits while NEW, and an event run before it records
   SETUP, so neither the stale PROVISIONING sweep nor the event setup deadline

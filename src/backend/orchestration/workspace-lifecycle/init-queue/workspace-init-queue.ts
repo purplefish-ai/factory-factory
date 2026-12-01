@@ -5,9 +5,9 @@ import { type InitializationPriority, InitializationSlotPool } from './workspace
 /** Serializes initializations of one workspace; a retry never overlaps its first attempt. */
 const workspaceInitializationTails = new Map<string, Promise<unknown>>();
 // Process-wide, like the tails above: every initializer in this process shares it.
-const initializationSlots = new InitializationSlotPool(() =>
-  configService.getWorkspaceInitConcurrency()
-);
+const createInitializationSlots = () =>
+  new InitializationSlotPool(() => configService.getWorkspaceInitConcurrency());
+let initializationSlots = createInitializationSlots();
 
 /** The shared provisioning queue: ordinary, retry and event initializations wait here. */
 export const workspaceInitQueue = {
@@ -18,8 +18,10 @@ export const workspaceInitQueue = {
     initializationSlots.onChange(listener),
 };
 
+/** Tests only: a fresh pool, so a slot leaked by a failed test cannot block the next. */
 export function clearWorkspaceInitQueueForTests(): void {
   workspaceInitializationTails.clear();
+  initializationSlots = createInitializationSlots();
 }
 
 export function enqueueWorkspaceInitializationTask<T>(

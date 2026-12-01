@@ -86,4 +86,19 @@ describe('provisioning queue position', () => {
     expect(store.publishInitQueuePosition('removed', 0).accepted).toBe(false);
     expect(store.getByWorkspaceId('removed')).toBeUndefined();
   });
+
+  it('keeps a position across removal until the queue clears it', () => {
+    const store = createStore();
+    store.upsert('ws', { projectId: 'project', status: 'NEW' }, 'seed', 100);
+    store.publishInitQueuePosition('ws', 1);
+    store.remove('ws', 200);
+
+    store.upsert('ws', { projectId: 'project', status: 'NEW' }, 'seed', 300);
+    expect(store.getByWorkspaceId('ws')?.initQueuePosition).toBe(1);
+
+    store.publishInitQueuePosition('ws', null);
+    store.remove('ws', 400);
+    store.upsert('ws', { projectId: 'project', status: 'NEW' }, 'seed', 500);
+    expect(store.getByWorkspaceId('ws')?.initQueuePosition).toBeUndefined();
+  });
 });

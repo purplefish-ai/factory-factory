@@ -1,4 +1,5 @@
 import { workspaceDataService } from '@/backend/services/workspace';
+import type { WorkspaceMailKind } from '@/shared/workspace-mail';
 import { deliverWorkspaceNotification } from './workspace-notification-delivery.orchestrator';
 
 /**
@@ -8,7 +9,8 @@ import { deliverWorkspaceNotification } from './workspace-notification-delivery.
  */
 export async function fireLifecycleNotification(
   childWorkspaceId: string,
-  message: string
+  message: string,
+  kind: WorkspaceMailKind = 'COMPLETION'
 ): Promise<void> {
   const child = await workspaceDataService.findByIdWithProject(childWorkspaceId);
   if (!child?.parentWorkspaceId) {
@@ -20,7 +22,7 @@ export async function fireLifecycleNotification(
     targetWorkspaceId: child.parentWorkspaceId,
     sourceWorkspace: { id: child.id, name: child.name, projectName: child.project.name },
     message,
-    kind: 'COMPLETION',
+    kind,
     subject: 'Workspace lifecycle update',
     buildUiEvent: ({ timestamp }) => ({
       type: 'child_workspace_update',

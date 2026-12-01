@@ -131,7 +131,8 @@ describe('workspace initialization queue', () => {
     expect(fireLifecycleNotification).toHaveBeenCalledOnce();
     expect(fireLifecycleNotification).toHaveBeenCalledWith(
       'ws-child',
-      expect.stringContaining('git failed')
+      expect.stringContaining('git failed'),
+      'BLOCKER'
     );
   });
 

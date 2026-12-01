@@ -284,8 +284,10 @@ READY. Nothing retries automatically: a person retries, up to three times
 
 The queue adds two rules:
 
-- **A failure always frees its slot.** The `finally` release covers every exit,
-  so a Git error, a crash or a script timeout lets the next waiter start.
+- **A failure always frees its slot.** The `finally` release covers every
+  in-process exit, so a Git error, a thrown exception or a script timeout lets
+  the next waiter start. A process crash loses the in-memory queue, and restart
+  recovery takes over as described in section 2.
 - **A retry queues again.** It acquires a slot like any other initialization, at
   `interactive` priority.
 
