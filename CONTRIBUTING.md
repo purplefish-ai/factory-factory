@@ -287,7 +287,10 @@ diagnostic, not a check; nothing runs it.
    it lists changes, and the nearest guide only when ownership, an invariant, a
    public surface or the map changes; record a decision when a later reader
    could not infer the reason. Inspect the final diff.
-4. Open the pull request ready for review, with a body that follows the
+4. Follow the [pre-PR review recipe](docs/recipes/review-before-pr.md) before
+   opening the pull request. The independent pass for higher-risk diffs is
+   advisory during the pilot. Use the checks and review evidence in the body.
+5. Open the pull request ready for review, with a body that follows the
    [pull request template](.github/pull_request_template.md); GitHub fills the
    template only when no body is given, so a body passed with `--body-file` must
    follow it too. Cubic does not run on drafts. Use `--body-file` for multiline

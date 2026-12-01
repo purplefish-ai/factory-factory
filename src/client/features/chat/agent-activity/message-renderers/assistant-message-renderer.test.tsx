@@ -159,12 +159,17 @@ describe('assistant widget rendering', () => {
     const container = document.createElement('div');
     const root = createRoot(container);
     try {
-      await act(() =>
-        root.render(
-          <AssistantMessageRenderer message={widgetMessage('first-widget', 'Two suites passed')} />
-        )
-      );
-      await act(() => vi.dynamicImportSettled());
+      await act(() => {
+        flushSync(() =>
+          root.render(
+            <AssistantMessageRenderer
+              message={widgetMessage('first-widget', 'Two suites passed')}
+            />
+          )
+        );
+        // Let React retry Suspense after the module requested by the render has loaded.
+        return import('./widget-surface-renderer');
+      });
       expect(
         container.querySelector('[data-testid="agent-widget-surface"]')?.textContent
       ).toContain('Two suites passed');
@@ -199,8 +204,10 @@ describe('assistant widget rendering', () => {
     const root = createRoot(container, { onCaughtError });
     const message = widgetMessage('broken-widget', 'Widget text');
     try {
-      await act(() => root.render(<AssistantMessageRenderer message={message} />));
-      await act(() => vi.dynamicImportSettled());
+      await act(() => {
+        flushSync(() => root.render(<AssistantMessageRenderer message={message} />));
+        return import('./widget-surface-renderer');
+      });
       expect(onCaughtError).toHaveBeenCalledWith(error, expect.anything());
       expect(container.textContent).toBe(message.widget.fallback);
       expect(container.querySelector('img')).toBeNull();
