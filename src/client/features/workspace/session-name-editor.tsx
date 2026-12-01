@@ -66,7 +66,7 @@ export function SessionNameEditor({
   return (
     <Popover open={error}>
       <PopoverAnchor asChild>
-        <div className="relative shrink-0 p-1">
+        <div className="relative shrink-0 px-1">
           <Input
             aria-label="Chat name"
             value={value}
@@ -91,7 +91,7 @@ export function SessionNameEditor({
                 onDone();
               }
             }}
-            className={cn('h-7 w-40 text-sm', saving && 'pr-7')}
+            className={cn('h-6 w-40 text-sm', saving && 'pr-7')}
           />
           {saving && (
             <Spinner

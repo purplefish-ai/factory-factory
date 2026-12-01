@@ -425,7 +425,7 @@ export const EventRunOriginPhone: Story = {
 };
 
 export const AlignedToolbars: Story = {
-  args: { showChatToolbar: true },
+  args: { showChatToolbar: true, showUnread: true },
   globals: { theme: 'dark' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -436,6 +436,17 @@ export const AlignedToolbars: Story = {
     const changesBounds = changesToolbar.getBoundingClientRect();
     await expect(chatBounds.top).toBe(changesBounds.top);
     await expect(chatBounds.bottom).toBe(changesBounds.bottom);
+
+    const logSources = canvas.getByRole('tablist', { name: 'Log source' });
+    await expect(chatBounds.height).toBeCloseTo(logSources.parentElement?.offsetHeight ?? 0);
+    const terminal = canvas.getByRole('tab', { name: 'Terminal' });
+    for (const toolbar of [chatToolbar, changesToolbar]) {
+      for (const tab of within(toolbar).getAllByRole('tab')) {
+        await expect(tab.getBoundingClientRect().height).toBeCloseTo(
+          terminal.getBoundingClientRect().height
+        );
+      }
+    }
   },
 };
 
