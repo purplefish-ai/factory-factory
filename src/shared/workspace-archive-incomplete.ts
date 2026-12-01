@@ -1,4 +1,4 @@
-/** Historical prefix used to recover pre-checkpoint backups and client payloads. */
+/** Prefix for archive failure messages and for reading legacy backups and client payloads. */
 export const ARCHIVE_INCOMPLETE_PREFIX = 'Archive incomplete:';
 
 const MAX_REASON_LENGTH = 500;

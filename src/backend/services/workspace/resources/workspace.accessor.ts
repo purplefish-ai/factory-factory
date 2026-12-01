@@ -156,7 +156,8 @@ export type WorkspaceWithRatchet = Flattened<
  * 10 MB per image) and `initOutput` up to 50 KB of startup log, and session
  * `providerMetadata` carries provider config snapshots. Callers that need one
  * use a separately named finder in `workspace-detail-read.accessor.ts` or the
- * session capsule's own reads.
+ * session capsule's own reads. The archive attempt ID is internal ownership
+ * state and is read by archive code through findByIdWithProject or findRawById.
  */
 const workspaceBlobOmit = {
   archiveAttemptId: true,

@@ -78,7 +78,10 @@ describe('ScriptFailedBanner', () => {
     expect(container.textContent).toContain(
       'Init script failed: Archive incomplete: setup command failed'
     );
-    expect(container.querySelector('button')?.disabled).toBe(false);
+    const retry = Array.from(container.querySelectorAll('button')).find(
+      (button) => button.textContent?.trim() === 'Retry'
+    );
+    expect(retry?.disabled).toBe(false);
     root.unmount();
   });
 

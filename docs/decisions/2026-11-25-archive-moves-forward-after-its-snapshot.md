@@ -5,9 +5,9 @@ Decided on 2026-11-25, after 48 concurrent archives timed out in the middle of
 
 The
 [archive lease decision](2026-11-25-interrupted-archives-are-taken-over-by-lease.md)
-superseded the marker and ref policy on 2026-12-01 with a persisted removal
-checkpoint. The snapshot and forward-recovery behavior below motivated that
-change.
+changed how the removal phase is recorded on 2026-12-01. The persisted
+checkpoint replaced the marker and ref as evidence of that phase for new
+attempts. The snapshot ref and forward recovery still apply.
 
 ## Context
 
@@ -48,12 +48,10 @@ The ref rule applies only to ARCHIVING rows: a READY or FAILED row without the
 marker is always snapshotted, so a ref left by an older attempt can never stop a
 later snapshot of an active workspace.
 
-Rejected: a schema column recording that removal started. The marker and the ref
-answer the same question without a migration, and the marker is already what the
-user sees. The cost is that the marker shares `initErrorMessage`: a setup
-failure whose own message began with `Archive incomplete:` would be read as one.
-Every writer of that column is application code, and no setup failure path
-builds a message with that prefix.
+Initially rejected, adopted on 2026-12-01: a persisted removal checkpoint. The
+initial marker and ref policy avoided a migration, but reused the setup error
+column. A setup failure with the same prefix could therefore look like an
+incomplete archive.
 
 Rejected: committing deletions only below a threshold. Agents delete files
 legitimately; the snapshot must instead never run on a worktree that removal may
