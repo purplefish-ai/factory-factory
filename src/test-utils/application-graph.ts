@@ -285,7 +285,7 @@ vi.mock('@/backend/services/session', async () => {
   return withAutoStubs('session', {
     sessionBackgroundDeliveryService: { configure: vi.fn() },
     findPRDeliveryReceipt: vi.fn(),
-    acpRuntimeManager: {},
+    acpRuntimeManager: { configureWorkspaceMcpGrant: vi.fn() },
     acpTraceLogger: { cleanup: vi.fn() },
     chatEventForwarderService: {},
     createSessionLoadService: vi.fn(
