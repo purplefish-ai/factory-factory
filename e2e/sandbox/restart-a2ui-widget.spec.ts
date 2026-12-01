@@ -17,7 +17,7 @@ function transcriptPosition(locator: Locator) {
   return locator.evaluate((element) => {
     const row = element.closest('[data-transcript-key]');
     const id = row?.getAttribute('data-transcript-key');
-    if (!row || !id) {
+    if (!(row && id)) {
       throw new Error('Expected a virtual transcript row with a key');
     }
     return {
