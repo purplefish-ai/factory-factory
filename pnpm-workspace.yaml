@@ -74,8 +74,9 @@ overrides:
   yaml: 2.9.1
 
   # Security fixes pending upstream dependency range updates.
-  minimatch: 11.0.3
-  glob: 14.0.2
+  cross-spawn: 7.1.0
+  minimatch: 11.0.8
+  glob: 14.0.6
   # Mermaid 12 still requests the older vulnerable KaTeX line.
   katex: 0.19.1
   source-map-js: 1.2.2
@@ -88,3 +89,5 @@ patchedDependencies:
   # Keep selector-error snapshots stable; remove after the upstream timestamp fix.
   '@tanstack/query-core@5.106.0': patches/@tanstack__query-core@5.106.0.patch
   braces@3.0.3: patches/braces@3.0.3.patch
+  # A2UI still requires Zod 3. Backport the collection size guard from GHSA-mrhx-c7xc-m3w5.
+  zod@3.25.76: patches/zod@3.25.76.patch
