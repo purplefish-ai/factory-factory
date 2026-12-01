@@ -75,7 +75,7 @@ export const InteractiveTestRun: Story = {
   },
   play: async ({ canvasElement, userEvent }) => {
     const canvas = within(canvasElement);
-    const widget = within(await canvas.findByRole('region', { name: 'Agent widget' }));
+    const widget = within(await canvas.findByRole('region', { name: 'Chat test results' }));
     const suite = await widget.findByRole('button', { name: 'Transcript replay' });
     suite.focus();
     await userEvent.keyboard('{Enter}');

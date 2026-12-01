@@ -166,6 +166,28 @@ describe('widget publication', () => {
 });
 
 describe('TestRunReview surface', () => {
+  it('accepts the maximum suite count, test counts, and durations', () => {
+    const suites = Array.from({ length: 12 }, (_, index) => ({
+      ...failedSuite,
+      id: `suite-${index}`,
+      passed: 100_000,
+      failed: 100_000,
+      durationMs: 86_400_000,
+    }));
+    const input = {
+      ...testRunPublication,
+      surface: {
+        ...testRunPublication.surface,
+        createSurface: {
+          ...testRunPublication.surface.createSurface,
+          components: [{ ...testRunReview, durationMs: 86_400_000, suites }],
+        },
+      },
+    };
+
+    expect(WidgetPublicationSchema.parse(input)).toEqual(input);
+  });
+
   it.each([
     { name: 'an empty suite list', suites: [] },
     { name: 'duplicate suite IDs', suites: [failedSuite, failedSuite] },

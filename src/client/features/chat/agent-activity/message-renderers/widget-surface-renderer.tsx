@@ -101,22 +101,23 @@ function WidgetSurfaceView({
   processor,
   surfaceId,
   fallback,
-  testRun,
+  testRunTitle,
   onDraftFollowup,
 }: {
   processor: ReturnType<typeof createWidgetProcessor> | null;
   surfaceId: string;
   fallback: string;
-  testRun: boolean;
+  testRunTitle?: string;
   onDraftFollowup?: (text: string) => void;
 }) {
   const surface = processor?.model.surfacesMap.get(surfaceId);
   if (!surface) {
     return <p className="m-0 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{fallback}</p>;
   }
+  const testRun = testRunTitle !== undefined;
   return (
     <section
-      aria-label="Agent widget"
+      aria-label={testRunTitle ?? 'Agent widget'}
       data-testid="agent-widget-surface"
       className={cn(
         'min-w-0 text-sm',
@@ -141,6 +142,7 @@ export function WidgetSurfaceRenderer({
   onDraftFollowup?: (text: string) => void;
 }) {
   const surfaceMessage = widget.surface;
+  const { createSurface } = surfaceMessage;
   const [resolved, setResolved] = useState<{
     message: WidgetSurface;
     processor: ReturnType<typeof createWidgetProcessor>;
@@ -165,9 +167,13 @@ export function WidgetSurfaceRenderer({
   return (
     <WidgetSurfaceView
       processor={resolved?.message === surfaceMessage ? resolved.processor : null}
-      surfaceId={surfaceMessage.createSurface.surfaceId}
+      surfaceId={createSurface.surfaceId}
       fallback={widget.fallback}
-      testRun={surfaceMessage.createSurface.catalogId === A2UI_TEST_RUN_CATALOG_ID}
+      testRunTitle={
+        createSurface.catalogId === A2UI_TEST_RUN_CATALOG_ID
+          ? (createSurface.components[0]?.title ?? 'Test run review')
+          : undefined
+      }
       onDraftFollowup={onDraftFollowup}
     />
   );

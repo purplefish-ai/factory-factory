@@ -35,7 +35,7 @@ describe('inline widget renderer', () => {
       (container) => {
         expect(container.textContent).toContain(boundSummary);
         expect(container.querySelector('a, img')).toBeNull();
-        expect(container.querySelector('[data-testid="agent-widget-surface"]')).not.toBeNull();
+        expect(within(container).getByRole('region', { name: 'Agent widget' })).toBeTruthy();
       }
     );
   });
@@ -66,7 +66,7 @@ describe('inline widget renderer', () => {
 
   it('shows failures first and lets users inspect the full report without a composer', async () => {
     await checkRender(<WidgetSurfaceRenderer widget={testRunReviewWidget} />, async (container) => {
-      const card = within(container);
+      const card = within(within(container).getByRole('region', { name: 'Chat test results' }));
       expect(card.getByRole('heading', { name: 'Chat test results' })).toBeTruthy();
       expect(card.queryByText('Widget catalog')).toBeNull();
       expect(card.queryByRole('button', { name: 'Draft investigation' })).toBeNull();
