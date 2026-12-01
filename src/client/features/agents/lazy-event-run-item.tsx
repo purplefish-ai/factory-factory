@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Loading } from '@/client/components/loading';
+import { ErrorBoundary } from '@/client/error-boundary';
 import type { EventRunItemProps } from './event-run-history';
 
 // The board imports scheduling controls from this feature. The workspace's
@@ -10,8 +11,10 @@ const RunItem = lazy(() =>
 
 export function EventRunItem(props: EventRunItemProps) {
   return (
-    <Suspense fallback={<Loading size="compact" message="Loading run…" />}>
-      <RunItem {...props} />
-    </Suspense>
+    <ErrorBoundary variant="compact" title="Couldn't load automation run">
+      <Suspense fallback={<Loading size="compact" message="Loading run…" />}>
+        <RunItem {...props} />
+      </Suspense>
+    </ErrorBoundary>
   );
 }

@@ -166,8 +166,12 @@ function routingFixture() {
     workspaceStatus: 'READY',
   };
   const sessionOrigin = { runId: binding.runId, workspaceId: ffWorkspaceId, sessionId: 'session' };
-  const readRouteForSession = vi.fn(async () => route);
-  const readRouteForRun = vi.fn(async () => ({ ...route, workspaceLink: null }));
+  const readRouteForSession = vi.fn(async (sessionId: string) =>
+    sessionId === sessionOrigin.sessionId ? route : null
+  );
+  const readRouteForRun = vi.fn(async (runId: string) =>
+    runId === route.runId ? { ...route, workspaceLink: null } : null
+  );
   const readWorkspaceOrigin = vi.fn(async () => workspace);
   const findSessionWorkspaceId = vi.fn(async () => ffWorkspaceId);
   const findSessionOrigin = vi.fn(async () => sessionOrigin);
@@ -184,6 +188,8 @@ function routingFixture() {
     ffWorkspaceId,
     workspace,
     sessionOrigin,
+    readRouteForSession,
+    readRouteForRun,
     readWorkspaceOrigin,
     findSessionWorkspaceId,
     findSessionOrigin,
@@ -192,9 +198,16 @@ function routingFixture() {
 
 describe('Slack thread workspace provenance', () => {
   it('uses the live READY workspace and exact retained workspace and session origins', async () => {
-    const { reader, ffWorkspaceId, workspace, readWorkspaceOrigin, findSessionOrigin } =
-      routingFixture();
+    const {
+      reader,
+      ffWorkspaceId,
+      workspace,
+      readRouteForSession,
+      readWorkspaceOrigin,
+      findSessionOrigin,
+    } = routingFixture();
     await expect(reader.readCurrent('session')).resolves.toMatchObject({ ffWorkspaceId });
+    expect(readRouteForSession).toHaveBeenCalledExactlyOnceWith('session');
     expect(readWorkspaceOrigin).toHaveBeenCalledWith({
       projectId: 'project',
       workspaceId: ffWorkspaceId,
@@ -224,12 +237,22 @@ describe('Slack thread workspace provenance', () => {
   });
 
   it('keeps a current run address available for outcome DMs before workspace creation', async () => {
-    const { reader, route, readWorkspaceOrigin, findSessionOrigin } = routingFixture();
+    const { reader, route, readRouteForRun, readWorkspaceOrigin, findSessionOrigin } =
+      routingFixture();
     await expect(reader.readCurrentForRun('run')).resolves.toMatchObject({
       runId: route.runId,
       reactorId: route.reactorId,
       ffWorkspaceId: null,
     });
+    expect(readRouteForRun).toHaveBeenCalledExactlyOnceWith('run');
+    expect(readWorkspaceOrigin).not.toHaveBeenCalled();
+    expect(findSessionOrigin).not.toHaveBeenCalled();
+  });
+
+  it('does not reuse the route for a different session or run', async () => {
+    const { reader, readWorkspaceOrigin, findSessionOrigin } = routingFixture();
+    await expect(reader.readCurrent('unrelated-session')).resolves.toBeNull();
+    await expect(reader.readCurrentForRun('unrelated-run')).resolves.toBeNull();
     expect(readWorkspaceOrigin).not.toHaveBeenCalled();
     expect(findSessionOrigin).not.toHaveBeenCalled();
   });

@@ -288,6 +288,12 @@ it('uses the application graph GitHub reads and page limit lazily', async () => 
     sessionConfigService: {
       getLaunchOptions: () => Promise.reject(new Error('No execution is resolved here')),
     },
+    slackDeliveryService: {
+      reconcileNotifications: () => Promise.resolve(),
+    },
+    slackThreadBindingReader: {
+      readCurrentForRun: () => Promise.resolve(null),
+    },
     classifyAgentEvent: () => Promise.reject(new Error('No natural-language filters here')),
   };
   const runtime = createAgentRuntime(() => graph);

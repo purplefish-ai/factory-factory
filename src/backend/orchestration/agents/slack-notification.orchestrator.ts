@@ -7,8 +7,8 @@ import type { createSlackThreadBindingReader } from './slack-thread.orchestrator
 const JOB = 'agent-slack-notifications';
 
 export type SlackNotificationPorts = {
-  slackDeliveryService?: Pick<typeof slackDeliveryService, 'reconcileNotifications'>;
-  slackThreadBindingReader?: Pick<
+  slackDeliveryService: Pick<typeof slackDeliveryService, 'reconcileNotifications'>;
+  slackThreadBindingReader: Pick<
     ReturnType<typeof createSlackThreadBindingReader>,
     'readCurrentForRun'
   >;
@@ -19,9 +19,10 @@ export function createSlackNotifications(
     configService: { getAgentRuntimeLimits(): { slackIntakeEnabled: boolean } } & Partial<
       Pick<typeof configService, 'getTailscaleConfig'>
     >;
-  }
+  },
+  runner = jobRunner
 ) {
-  jobRunner.register({
+  runner.register({
     name: JOB,
     intervalMs: SERVICE_INTERVAL_MS.agentSlackNotifications,
     runImmediately: true,
@@ -31,12 +32,7 @@ export function createSlackNotifications(
         slackDeliveryService: delivery,
         slackThreadBindingReader,
       } = getServices();
-      if (
-        signal.aborted ||
-        !config.getAgentRuntimeLimits().slackIntakeEnabled ||
-        !delivery ||
-        !slackThreadBindingReader
-      ) {
+      if (signal.aborted || !config.getAgentRuntimeLimits().slackIntakeEnabled) {
         return;
       }
       await delivery.reconcileNotifications({
@@ -46,5 +42,5 @@ export function createSlackNotifications(
       });
     },
   });
-  return { start: () => jobRunner.start(JOB), stop: () => jobRunner.stop(JOB) };
+  return { start: () => runner.start(JOB), stop: () => runner.stop(JOB) };
 }

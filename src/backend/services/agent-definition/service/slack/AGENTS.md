@@ -63,6 +63,7 @@ commercially distributed non-Marketplace apps would rate-limit them.
   (listener), `slack-event-message.ts`, `slack-event-context.ts` (run context),
   `slack-reaction-context.ts` (reacted-to message and live thread reads),
   `slack-connection-recovery.ts` (recovery).
-- `slack-thread-binding.service.ts` reads current Slack routes from the event
-  ledger. `src/backend/orchestration/agents/slack-thread.orchestrator.ts`
-  verifies workspace and session provenance through those capsules.
+- `slack-thread-binding.service.ts` reads routes from thread bindings, runs,
+  triggers, and Slack connections.
+  `src/backend/orchestration/agents/slack-thread.orchestrator.ts` verifies
+  workspace and session provenance through those capsules.

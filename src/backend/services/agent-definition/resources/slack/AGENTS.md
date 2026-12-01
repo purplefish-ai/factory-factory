@@ -1,10 +1,10 @@
 # Agent-definition Slack resources
 
-What Slack stores: tokens, listener health and test-message activation. The
-[resources guide](../AGENTS.md) covers the ledger and GitHub proof, and the
-[capsule guide](../../AGENTS.md) the models and the public surface. Bare file
-names are in this directory; paths starting with `src/` are from the repository
-root.
+Slack tokens, listener health, activation proof, thread bindings, and
+notification and reply deliveries. The [resources guide](../AGENTS.md) covers
+the ledger and GitHub proof, and the [capsule guide](../../AGENTS.md) the models
+and the public surface. Bare file names are in this directory; paths starting
+with `src/` are from the repository root.
 
 ## Owns, and does not own
 
@@ -51,6 +51,9 @@ connection is open, and nothing recovers them.
   identity), `slack-reaction-reservation.accessor.ts` (reaction admission and
   coalescing), `slack-connection-recovery.ts` (export and restore of
   connections).
+- `slack-thread-binding.accessor.ts` (current routing),
+  `slack-thread-delivery.accessor.ts` (notification and reply claims and
+  receipts).
 
 ## Decisions
 

@@ -174,7 +174,7 @@ records how far the included thread context was read.
       `conversations.replies` for the root. With posting explicitly enabled for
       the pilot rule, check `chat.postMessage` using the test root as
       `thread_ts`. No posting occurs in source threads as a verification probe.
-      Check public and private channel support individually.
+      Release only channel types whose reads and enabled posting pass the pilot.
       [Reaction lookup](https://docs.slack.dev/reference/methods/reactions.get/)
       ·
       [Thread lookup](https://docs.slack.dev/reference/methods/conversations.replies/)
