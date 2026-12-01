@@ -14,6 +14,7 @@ import {
   workspaceStateMachine,
 } from '@/backend/services/workspace';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import { fireLifecycleNotification } from './workspace-lifecycle-notification';
 const logger = createLogger('workspace-init-cleanup');
 export type CapturedDefaultTerminal = {
   terminalId: string;
@@ -28,18 +29,35 @@ async function markFailedAfterInitFailure(
   workspaceId: string,
   error: Error,
   guard?: WorkspaceInitGuard
-): Promise<void> {
+): Promise<boolean> {
   try {
     await workspaceStateMachine.markFailed(
       workspaceId,
       error.message,
       ...(guard ? ([guard] as const) : [])
     );
+    return true;
   } catch (markFailedError) {
     // The workspace may have been deleted mid-provisioning; cleanup must still run.
     logger.warn('Failed to mark workspace FAILED after init failure', {
       workspaceId,
       error: toError(markFailedError).message,
+    });
+    return false;
+  }
+}
+
+/** Best-effort: a child's parent otherwise has no signal that the child never started. */
+async function notifyParentOfInitFailure(workspaceId: string, error: Error): Promise<void> {
+  try {
+    await fireLifecycleNotification(
+      workspaceId,
+      `Workspace setup failed: ${error.message}. The workspace is marked failed and can be retried from the app.`
+    );
+  } catch (notifyError) {
+    logger.warn('Failed to notify parent of child workspace setup failure', {
+      workspaceId,
+      error: toError(notifyError).message,
     });
   }
 }
@@ -58,7 +76,7 @@ export async function handleWorkspaceInitFailure(
     return;
   }
   logger.error('Failed to initialize workspace worktree', error, { workspaceId });
-  await markFailedAfterInitFailure(workspaceId, error, guard);
+  const markedFailed = await markFailedAfterInitFailure(workspaceId, error, guard);
   if (unregisteredWorktreeCleanupCandidate) {
     await cleanupUnregisteredWorktreeAfterInitFailure(
       workspaceId,
@@ -73,6 +91,11 @@ export async function handleWorkspaceInitFailure(
     return;
   }
   await cleanupDefaultTerminal(workspaceId, autoCreatedTerminal, guard);
+  if (markedFailed) {
+    // Not awaited: delivery may wake the parent's turn, which must not wait on this
+    // initialization's provisioning slot.
+    void notifyParentOfInitFailure(workspaceId, error);
+  }
   // Guarded initialization starts providers only after READY; startup owns its own cleanup.
   if (guard) {
     return;

@@ -235,6 +235,25 @@ describe('configService environment accessors', () => {
     });
   });
 
+  it.each([undefined, '', 'abc', '0', '-1'])(
+    'provisions one workspace at a time for absent or invalid concurrency %s',
+    (value) => {
+      if (value === undefined) {
+        Reflect.deleteProperty(process.env, 'WORKSPACE_INIT_CONCURRENCY');
+      } else {
+        process.env.WORKSPACE_INIT_CONCURRENCY = value;
+      }
+      configService.reload();
+      expect(configService.getWorkspaceInitConcurrency()).toBe(1);
+    }
+  );
+
+  it('reads a positive workspace initialization concurrency', () => {
+    process.env.WORKSPACE_INIT_CONCURRENCY = '3';
+    configService.reload();
+    expect(configService.getWorkspaceInitConcurrency()).toBe(3);
+  });
+
   it('reads migrations path from validated config', () => {
     process.env.MIGRATIONS_PATH = '/tmp/migrations';
     configService.reload();

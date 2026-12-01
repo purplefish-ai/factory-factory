@@ -9,6 +9,14 @@ interface SetupLogsPanelProps {
   className?: string;
 }
 
+function waitingText(queuePosition: number): string {
+  const ahead =
+    queuePosition === 0
+      ? 'This workspace is next.'
+      : `${queuePosition} ${queuePosition === 1 ? 'workspace is' : 'workspaces are'} ahead of this one.`;
+  return `Waiting for another workspace to finish setting up. ${ahead}`;
+}
+
 export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) {
   const followOutputRef = useFollowOutput();
 
@@ -29,6 +37,7 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
 
   const output = initStatus?.initOutput ?? '';
   const status = initStatus?.status;
+  const queuePosition = status === 'NEW' ? (initStatus?.initQueuePosition ?? null) : null;
 
   const statusLabel = status === 'PROVISIONING' ? 'Running…' : status === 'FAILED' ? 'Failed' : '';
   const showStatusBanner = status === 'PROVISIONING' || status === 'FAILED';
@@ -36,7 +45,9 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
   const archived = status === 'ARCHIVED';
   const emptyText = archived
     ? 'Setup logs are not kept for archived workspaces.'
-    : 'No setup logs yet.';
+    : queuePosition !== null
+      ? waitingText(queuePosition)
+      : 'No setup logs yet.';
 
   return (
     <div className={cn('h-full bg-background flex flex-col', className)}>

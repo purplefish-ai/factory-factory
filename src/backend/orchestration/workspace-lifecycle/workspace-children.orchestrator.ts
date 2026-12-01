@@ -1,12 +1,12 @@
 import { ApplicationError } from '@/backend/lib/application-error';
 import { createLogger } from '@/backend/services/logger.service';
-import { type projectManagementService, workspaceDataService } from '@/backend/services/workspace';
+import type { projectManagementService } from '@/backend/services/workspace';
 import type { UserSettings } from '@prisma-gen/client';
 import type {
   ChildWorkspaceLaunchSource,
   WorkspaceLauncher,
 } from './workspace-launch.orchestrator';
-import { deliverWorkspaceNotification } from './workspace-notification-delivery.orchestrator';
+export { fireLifecycleNotification } from './workspace-lifecycle-notification';
 export {
   persistChildNotification,
   persistParentNotification,
@@ -73,36 +73,4 @@ export async function createChildWorkspace(
   });
 
   return workspace.id;
-}
-
-/**
- * Fire a lifecycle notification from a child workspace to its parent.
- * Used by orchestration layer for automatic events (PR opened/merged, archived).
- * No-op if the child has no parent.
- */
-export async function fireLifecycleNotification(
-  childWorkspaceId: string,
-  message: string
-): Promise<void> {
-  const child = await workspaceDataService.findByIdWithProject(childWorkspaceId);
-  if (!child?.parentWorkspaceId) {
-    return;
-  }
-
-  await deliverWorkspaceNotification({
-    direction: 'CHILD_TO_PARENT',
-    targetWorkspaceId: child.parentWorkspaceId,
-    sourceWorkspace: { id: child.id, name: child.name, projectName: child.project.name },
-    message,
-    kind: 'COMPLETION',
-    subject: 'Workspace lifecycle update',
-    buildUiEvent: ({ timestamp }) => ({
-      type: 'child_workspace_update',
-      childWorkspaceId: child.id,
-      childWorkspaceName: child.name,
-      childProjectName: child.project.name,
-      text: message,
-      timestamp,
-    }),
-  });
 }

@@ -22,6 +22,8 @@ export interface WorkspaceDerivedStateSource extends Pick<
   status: WorkspaceDerivedStateInput['lifecycle'];
   /** Optional because a snapshot entry may not have hydrated its metadata yet. */
   initErrorMessage?: string | null;
+  /** Present only on snapshot entries; see `WorkspaceSummary.initQueuePosition`. */
+  initQueuePosition?: number | null;
 }
 
 export interface WorkspaceDerivedRuntimeInput {
@@ -40,6 +42,9 @@ export function toWorkspaceDerivedStateInput(
   return {
     lifecycle: source.status,
     archiveIncomplete: hasArchiveIncompleteMarker(source.initErrorMessage),
+    ...(source.initQueuePosition !== undefined && {
+      initQueuePosition: source.initQueuePosition,
+    }),
     prSummary: source.prSummary,
     prUrl: source.prUrl,
     prState: source.prState,

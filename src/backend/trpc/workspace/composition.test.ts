@@ -116,6 +116,7 @@ describe('workspace router composition', () => {
     expect(initializeWorkspaceWorktree).toHaveBeenCalledWith('workspace-1', {
       branchName: 'feature/resume',
       useExistingBranch: true,
+      priority: 'interactive',
     });
     resolveProviderForWorkspaceCreation.mockRejectedValueOnce(new Error('Mismatched model'));
     await expect(

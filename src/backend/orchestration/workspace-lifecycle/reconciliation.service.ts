@@ -21,6 +21,8 @@ export interface ReconciliationWorkspaceBridge {
     workspaceId: string,
     options?: { branchName?: string; useExistingBranch?: boolean }
   ): Promise<void>;
+  /** A queued initialization may legitimately leave a workspace NEW for minutes. */
+  isInitializationPending(workspaceId: string): boolean;
   findNeedingWorktree(): Promise<WorkspaceNeedingWorktree[]>;
   /** One bounded run of the archived-workspace attachment and setup-log release. */
   releaseArchivedBlobs(
@@ -285,6 +287,12 @@ class ReconciliationService {
   }
 
   private async initializeNewWorkspace(workspace: WorkspaceNeedingWorktree): Promise<void> {
+    if (this.workspace.isInitializationPending(workspace.id)) {
+      logger.debug('Skipping NEW workspace with an initialization already queued', {
+        workspaceId: workspace.id,
+      });
+      return;
+    }
     try {
       await this.workspace.initializeWorktree(workspace.id, {
         branchName: workspace.branchName ?? undefined,

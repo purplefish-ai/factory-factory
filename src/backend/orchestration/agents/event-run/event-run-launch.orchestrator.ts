@@ -1,5 +1,6 @@
 import { stat } from 'node:fs/promises';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { workspaceInitQueue } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import { eventRunLaunch, type EventLaunchClaim } from '@/backend/services/agent-definition';
 import { SERVICE_TIMEOUT_MS } from '@/backend/services/constants';
 import {
@@ -104,6 +105,22 @@ class EventRunLaunch {
     this.physicalStage(false);
   }
   private async initialize() {
+    // Wait for the shared provisioning slot before SETUP records the durable setup
+    // deadline, so queue time never counts against it. Until then no physical work
+    // exists: an abort while waiting leaves the stage DURABLE, with confirmed cleanup.
+    const slot = await workspaceInitQueue.acquire({
+      workspaceId: this.claim.reservedWorkspaceId,
+      priority: 'background',
+      signal: this.signal,
+    });
+    try {
+      return await this.initializeInSlot();
+    } finally {
+      slot.release();
+    }
+  }
+  private async initializeInSlot() {
+    this.check();
     this.stage = 'SETUP';
     const preparation = await eventRunLaunch.preparation(this.claim, 'SETUP');
     this.check();

@@ -31,8 +31,11 @@ import { executeStartupScriptPipeline } from '@/backend/orchestration/workspace-
 import {
   initializeWorkspaceWorktree,
   enqueueWorkspaceInitializationTask,
+  getWorkspaceInitQueuePosition,
+  isWorkspaceInitializationPending,
   recoverStaleProvisioningWorkspace,
   retryQueuedDispatchAfterWorkspaceReady,
+  workspaceInitQueue,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import { launchWorkspace } from '@/backend/orchestration/workspace-lifecycle/workspace-launch.orchestrator';
 import { WorkspaceMetadataOrchestrator } from '@/backend/orchestration/workspace-lifecycle/workspace-metadata.orchestrator';
@@ -161,6 +164,8 @@ import {
 import { workspaceGitStateService } from './services/workspace-git-state.service';
 
 export type ApplicationServices = BridgeServices & {
+  workspaceInitQueue: typeof workspaceInitQueue;
+  getWorkspaceInitQueuePosition: typeof getWorkspaceInitQueuePosition;
   applicationUpdateAdmission: Pick<typeof applicationUpdateAdmission, 'run' | 'assertOpen'>;
   applicationUpdateService: Pick<
     ApplicationUpdateService,
@@ -480,6 +485,9 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     prObservationService,
     ratchetService: createRatchetService(() => services),
     rateLimiter,
+    workspaceInitQueue,
+    getWorkspaceInitQueuePosition,
+    isWorkspaceInitializationPending,
     recoverStaleProvisioningWorkspace,
     runScriptConfigPersistenceService,
     reconciliationService,

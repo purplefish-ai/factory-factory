@@ -14,6 +14,7 @@ const mockInitializeWorkspaceWorktree = vi.hoisted(() => vi.fn());
 const mockRetryQueuedDispatchAfterWorkspaceReady = vi.hoisted(() => vi.fn());
 const mockExecuteStartupScriptPipeline = vi.hoisted(() => vi.fn());
 const mockReadConfig = vi.hoisted(() => vi.fn());
+const mockGetQueuePosition = vi.hoisted(() => vi.fn());
 
 vi.mock('@/backend/services/workspace', () => ({
   getWorkspaceInitPolicy: (...args: unknown[]) => mockGetWorkspaceInitPolicy(...args),
@@ -62,6 +63,7 @@ function createCaller(requestTrust?: {
         executeStartupScriptPipeline: (...args: unknown[]) =>
           mockExecuteStartupScriptPipeline(...args),
         factoryConfigService: { readConfig: (...args: unknown[]) => mockReadConfig(...args) },
+        getWorkspaceInitQueuePosition: (id: string) => mockGetQueuePosition(id),
       },
     },
   } as never);
@@ -72,6 +74,7 @@ describe('workspaceInitRouter', () => {
     vi.clearAllMocks();
     mockInitializeWorkspaceWorktree.mockResolvedValue(undefined);
     mockRetryQueuedDispatchAfterWorkspaceReady.mockResolvedValue(undefined);
+    mockGetQueuePosition.mockReturnValue(null);
   });
 
   it('returns initialization status with policy fields', async () => {
@@ -99,6 +102,27 @@ describe('workspaceInitRouter', () => {
       chatBanner: 'retry',
       hasStartupScript: true,
       hasWorktreePath: false,
+      initQueuePosition: null,
+    });
+  });
+
+  it('reports how many initializations are ahead of a waiting workspace', async () => {
+    mockFindInitStatus.mockResolvedValue({
+      id: 'w1',
+      status: 'NEW',
+      initErrorMessage: null,
+      initOutput: null,
+      initStartedAt: null,
+      initCompletedAt: null,
+      worktreePath: null,
+      project: { startupScriptCommand: null, startupScriptPath: null },
+    });
+    mockGetWorkspaceInitPolicy.mockReturnValue({ phase: 'PROVISIONING', banner: null });
+    mockGetQueuePosition.mockImplementation((id: string) => (id === 'w1' ? 1 : null));
+
+    await expect(createCaller().getInitStatus({ id: 'w1' })).resolves.toMatchObject({
+      status: 'NEW',
+      initQueuePosition: 1,
     });
   });
 
@@ -124,6 +148,7 @@ describe('workspaceInitRouter', () => {
     expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w1', {
       branchName: 'feature/x',
       useExistingBranch: true,
+      priority: 'interactive',
     });
   });
 
@@ -154,6 +179,7 @@ describe('workspaceInitRouter', () => {
     expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w1', {
       branchName: 'feature/x',
       useExistingBranch: undefined,
+      priority: 'interactive',
       provisioningAlreadyStarted: true,
     });
   });
@@ -223,6 +249,7 @@ describe('workspaceInitRouter', () => {
     expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w2', {
       branchName: 'feature/w2',
       provisioningAlreadyStarted: true,
+      priority: 'interactive',
     });
     deferredInit.resolve();
     await deferredInit.promise;

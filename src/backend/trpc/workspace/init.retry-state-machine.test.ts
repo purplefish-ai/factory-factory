@@ -84,6 +84,7 @@ describe('workspaceInitRouter.retryInit with the workspace state machine', () =>
       branchName: 'feature/x',
       useExistingBranch: undefined,
       provisioningAlreadyStarted: true,
+      priority: 'interactive',
     });
   });
 });

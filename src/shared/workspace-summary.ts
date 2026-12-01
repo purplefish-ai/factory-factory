@@ -127,6 +127,11 @@ export const WorkspaceSummarySchema = z.object({
   lastActivityAt: z.string().nullable(),
   /** Observed WAITING transition; unknown on server hydration/restart. */
   waitingSince: z.string().datetime({ offset: true }).nullable().optional(),
+  /**
+   * Initializations ahead of this one in the provisioning queue (0 = next); null
+   * or absent when not waiting. In-memory, published only through snapshots.
+   */
+  initQueuePosition: z.number().int().nonnegative().nullable().optional(),
   isWorking: z.boolean(),
   kanbanColumn: z.nativeEnum(KanbanColumn).nullable(),
   sidebarStatus: WorkspaceSidebarStatusSchema,

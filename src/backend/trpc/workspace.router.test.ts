@@ -400,6 +400,7 @@ describe('workspaceCoreRouter', () => {
     expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w-created', {
       branchName: 'feature/x',
       useExistingBranch: false,
+      priority: 'interactive',
     });
     expect(mockCreateAgentSession).toHaveBeenCalledWith({
       workspaceId: 'w-created',
@@ -723,6 +724,7 @@ describe('workspaceCoreRouter', () => {
         expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w-created', {
           branchName,
           useExistingBranch,
+          priority: 'interactive',
         });
         expect(mockCreateAgentSession.mock.invocationCallOrder[0]).toBeLessThan(
           mockInitializeWorkspaceWorktree.mock.invocationCallOrder[0]!
@@ -742,6 +744,7 @@ describe('workspaceCoreRouter', () => {
         expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w-created', {
           branchName,
           useExistingBranch,
+          priority: 'interactive',
         });
       });
 
@@ -802,6 +805,7 @@ describe('workspaceCoreRouter', () => {
         expect(mockInitializeWorkspaceWorktree).toHaveBeenCalledWith('w-created', {
           branchName,
           useExistingBranch,
+          priority: 'interactive',
         });
       });
     }

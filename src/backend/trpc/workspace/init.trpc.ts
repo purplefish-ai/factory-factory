@@ -38,6 +38,7 @@ async function retryFailedWorkspaceWithExistingWorktree(
   initializeWorkspaceWorktree(workspace.id, {
     branchName: workspace.branchName ?? undefined,
     provisioningAlreadyStarted: true,
+    priority: 'interactive',
     ...(guard && { guard }),
   }).catch((error) => {
     logger.error(
@@ -96,6 +97,7 @@ async function retryWorkspaceWithoutWorktree(
     useExistingBranch: resumeMode,
     ...(guard && { guard }),
     ...(!isFailed && { provisioningAlreadyStarted: true }),
+    priority: 'interactive',
   }).catch((error) => {
     logger.error('Unexpected error during background workspace initialization', toError(error), {
       workspaceId: workspace.id,
@@ -182,6 +184,8 @@ export const workspaceInitRouter = router({
           workspace.project.startupScriptCommand || workspace.project.startupScriptPath
         ),
         hasWorktreePath: !!workspace.worktreePath,
+        /** Initializations ahead in the provisioning queue; null when not waiting. */
+        initQueuePosition: ctx.appContext.services.getWorkspaceInitQueuePosition(workspace.id),
       };
     }),
 
@@ -246,22 +250,27 @@ export const workspaceInitRouter = router({
       // Retry by re-running the full startup script pipeline.
       if (isRetryableFromReadyWarning) {
         const worktreePath = workspace.worktreePath;
-        await ctx.appContext.services.enqueueWorkspaceInitializationTask(workspace.id, async () => {
-          await guard?.check();
-          guard?.assertCurrent();
-          const current = await workspaceDataService.findByIdWithProject(workspace.id);
-          if (
-            current?.status !== 'READY' ||
-            current.worktreePath !== worktreePath ||
-            current.initRetryCount !== workspace.initRetryCount ||
-            current.initErrorMessage !== workspace.initErrorMessage
-          ) {
-            return;
-          }
-          await guard?.check();
-          guard?.assertCurrent();
-          await retryReadyWorkspaceWithWarning(ctx, current, worktreePath, maxRetries, guard);
-        });
+        await ctx.appContext.services.enqueueWorkspaceInitializationTask(
+          workspace.id,
+          async () => {
+            await guard?.check();
+            guard?.assertCurrent();
+            const current = await workspaceDataService.findByIdWithProject(workspace.id);
+            if (
+              current?.status !== 'READY' ||
+              current.worktreePath !== worktreePath ||
+              current.initRetryCount !== workspace.initRetryCount ||
+              current.initErrorMessage !== workspace.initErrorMessage
+            ) {
+              return;
+            }
+            await guard?.check();
+            guard?.assertCurrent();
+            await retryReadyWorkspaceWithWarning(ctx, current, worktreePath, maxRetries, guard);
+          },
+          // The rerun runs the setup scripts, so it waits for a provisioning slot.
+          { slot: 'interactive' }
+        );
 
         return workspaceDataService.findById(input.id);
       }

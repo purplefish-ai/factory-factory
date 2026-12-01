@@ -25,21 +25,33 @@ import {
   workspaceStateMachine,
   worktreeLifecycleService,
 } from '@/backend/services/workspace';
-import { type MessageAttachment, MessageState, resolveSelectedModel } from '@/shared/acp-protocol';
 import { SessionStatus } from '@/shared/core';
 import { isPRMonitoringRecipient } from '@/shared/pr-monitoring';
-import { AttachmentSchema } from '@/shared/websocket';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
+import {
+  clearWorkspaceInitQueueForTests,
+  enqueueWorkspaceInitializationTask,
+  isWorkspaceInitializationPending,
+  workspaceInitQueue,
+} from './init-queue/workspace-init-queue';
+import type { InitializationPriority, InitializationSlot } from './init-queue/workspace-init-slots';
 import { handleWorkspaceInitFailure, type CapturedDefaultTerminal } from './workspace-init-cleanup';
 import { GitHubUsernameCache } from './workspace-init-github-username-cache';
 import {
-  buildInitialPromptFromGitHubIssue,
-  buildInitialPromptFromLinearIssue,
-} from './workspace-init-issue-prompts';
+  enqueueAutoMessage,
+  readStartupModePresetFromMetadata,
+  resolveInitialAutoMessageContent,
+} from './workspace-init-initial-message';
 import { executeStartupScriptPipeline } from './workspace-init-script-pipeline';
 
+export {
+  enqueueWorkspaceInitializationTask,
+  getWorkspaceInitQueuePosition,
+  isWorkspaceInitializationPending,
+  workspaceInitQueue,
+} from './init-queue/workspace-init-queue';
+
 const logger = createLogger('workspace-init-orchestrator');
-const initialAttachmentsSchema = AttachmentSchema.array();
 
 type CreatedWorktreeInfo = {
   worktreePath: string;
@@ -51,6 +63,8 @@ type WorkspaceInitializationOptions = {
   branchName?: string;
   useExistingBranch?: boolean;
   provisioningAlreadyStarted?: boolean;
+  /** Queue line for the provisioning slot; `background` unless a person asked. */
+  priority?: InitializationPriority;
 };
 
 interface WorkspaceDispatchDependencies {
@@ -64,15 +78,13 @@ const defaultWorkspaceDispatchDependencies: WorkspaceDispatchDependencies = {
 };
 
 const gitHubUsernameCache = new GitHubUsernameCache(githubCLIService);
-const workspaceInitializationTails = new Map<string, Promise<unknown>>();
-
 function getCachedGitHubUsername(): Promise<string | null> {
   return gitHubUsernameCache.getCachedUsername();
 }
 
 export function clearWorkspaceInitOrchestratorStateForTests(): void {
   gitHubUsernameCache.clear();
-  workspaceInitializationTails.clear();
+  clearWorkspaceInitQueueForTests();
 }
 
 async function startProvisioningOrLog(
@@ -149,155 +161,6 @@ async function markLinearIssueStartedIfApplicable(
       error: error instanceof Error ? error.message : String(error),
     });
   }
-}
-
-/**
- * Enqueue an auto-generated message through the session queue pipeline.
- * Used for rename instructions and initial prompts during workspace init.
- */
-function enqueueAutoMessage(
-  sessionId: string,
-  workspaceId: string,
-  text: string,
-  model: string,
-  attachments?: MessageAttachment[]
-): void {
-  const messageId = `auto-init-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-  const queued = {
-    id: messageId,
-    text,
-    ...(attachments && attachments.length > 0 ? { attachments } : {}),
-    timestamp: new Date().toISOString(),
-    settings: {
-      selectedModel: model,
-      reasoningEffort: null,
-      thinkingEnabled: false,
-      planModeEnabled: false,
-    },
-  };
-  const enqueueResult = sessionDomainService.enqueueInitialMessage(sessionId, queued);
-  if (!enqueueResult) {
-    return;
-  }
-  if ('error' in enqueueResult) {
-    logger.warn('Failed to enqueue auto message for session', {
-      workspaceId,
-      sessionId,
-      error: enqueueResult.error,
-    });
-  } else {
-    sessionDomainService.emitDelta(sessionId, {
-      type: 'message_state_changed',
-      id: messageId,
-      newState: MessageState.ACCEPTED,
-      queuePosition: enqueueResult.position,
-      userMessage: {
-        text: queued.text,
-        timestamp: queued.timestamp,
-        attachments: queued.attachments,
-        settings: {
-          ...queued.settings,
-          selectedModel: resolveSelectedModel(queued.settings.selectedModel),
-          reasoningEffort: queued.settings.reasoningEffort,
-        },
-      },
-    });
-  }
-}
-
-interface InitialAutoMessageContent {
-  text: string;
-  attachments?: MessageAttachment[];
-}
-
-type WorkspaceStartupModePreset = 'non_interactive' | 'plan';
-
-function readInitialAttachmentsFromMetadata(
-  metadata: Record<string, unknown> | null,
-  workspaceId: string
-): MessageAttachment[] | undefined {
-  if (!(metadata && 'initialAttachments' in metadata)) {
-    return undefined;
-  }
-
-  const parsedAttachments = initialAttachmentsSchema.safeParse(metadata.initialAttachments);
-  if (parsedAttachments.success) {
-    return parsedAttachments.data;
-  }
-
-  logger.warn('Invalid initial attachments in workspace creation metadata', {
-    workspaceId,
-  });
-  return undefined;
-}
-
-function readStartupModePresetFromMetadata(
-  metadata: Record<string, unknown> | null,
-  workspaceId: string
-): WorkspaceStartupModePreset {
-  if (!(metadata && 'startupModePreset' in metadata)) {
-    return 'non_interactive';
-  }
-
-  const startupModePreset = metadata.startupModePreset;
-  if (startupModePreset === 'non_interactive' || startupModePreset === 'plan') {
-    return startupModePreset;
-  }
-
-  logger.warn('Invalid startup mode preset in workspace creation metadata', {
-    workspaceId,
-  });
-  return 'non_interactive';
-}
-
-function readInitialPromptFromMetadata(
-  metadata: Record<string, unknown> | null,
-  workspaceId: string
-): { provided: boolean; text: string } {
-  if (!(metadata && Object.hasOwn(metadata, 'initialPrompt'))) {
-    return { provided: false, text: '' };
-  }
-
-  if (typeof metadata.initialPrompt === 'string') {
-    // Deliver saved prompts verbatim, including edited and legacy issue prompts.
-    return { provided: true, text: metadata.initialPrompt };
-  }
-
-  logger.warn('Invalid initial prompt in workspace creation metadata', {
-    workspaceId,
-  });
-  return { provided: false, text: '' };
-}
-
-async function resolveInitialAutoMessageContent(
-  workspaceId: string,
-  creationMetadata: Record<string, unknown> | null
-): Promise<InitialAutoMessageContent | null> {
-  const metadataPrompt = readInitialPromptFromMetadata(creationMetadata, workspaceId);
-  const metadataAttachments = readInitialAttachmentsFromMetadata(creationMetadata, workspaceId);
-
-  const hasAttachments = metadataAttachments !== undefined && metadataAttachments.length > 0;
-  if (metadataPrompt.provided || hasAttachments) {
-    // A provided-but-blank prompt means the user cleared it: send nothing rather
-    // than enqueueing an empty message the agent adapter would reject (#1689),
-    // and don't fall through to rebuilding the issue prompt.
-    if (!(metadataPrompt.text.trim() || hasAttachments)) {
-      return null;
-    }
-    return {
-      text: metadataPrompt.text,
-      ...(hasAttachments ? { attachments: metadataAttachments } : {}),
-    };
-  }
-
-  const issuePromptText =
-    (await buildInitialPromptFromGitHubIssue(workspaceId, logger)) ||
-    (await buildInitialPromptFromLinearIssue(workspaceId, logger));
-  if (issuePromptText) {
-    return { text: issuePromptText };
-  }
-
-  return null;
 }
 
 async function bindInitialMonitoringSession(
@@ -391,9 +254,11 @@ async function startDefaultAgentSession(
   workspaceId: string,
   preparedSession: Awaited<ReturnType<typeof prepareDefaultAgentSession>>,
   dependencies: WorkspaceDispatchDependencies,
+  slot: InitializationSlot,
   guard?: WorkspaceInitGuard
 ): Promise<string | null> {
   if (!preparedSession) {
+    slot.release();
     return null;
   }
   const { sessionId, startupModePreset, hasInitialPrompt, hasInitialAttachments } = preparedSession;
@@ -406,6 +271,8 @@ async function startDefaultAgentSession(
       startupModePreset,
       ...(guard && { assertCurrent: guard.check, assertCurrentSync: guard.assertCurrent }),
     });
+    // The first turn may spawn child workspaces, which need this slot.
+    slot.release();
     await guard?.check();
     guard?.assertCurrent();
     await bindInitialMonitoringSession(workspaceId, sessionId, dependencies);
@@ -427,6 +294,7 @@ async function startDefaultAgentSession(
     });
     return sessionId;
   } catch (error) {
+    slot.release();
     logger.warn('Failed to auto-start default Claude session for workspace', {
       workspaceId,
       error: error instanceof Error ? error.message : String(error),
@@ -754,6 +622,27 @@ async function runWorkspaceInitialization(
   const guard = options?.guard;
   await guard?.check();
   guard?.assertCurrent();
+  // Wait while still NEW, so the stale PROVISIONING sweep never sees a waiter.
+  const slot = await workspaceInitQueue.acquire({
+    workspaceId,
+    priority: options?.priority ?? 'background',
+  });
+  try {
+    await runWorkspaceInitializationInSlot(workspaceId, options, dependencies, slot);
+  } finally {
+    slot.release();
+  }
+}
+
+async function runWorkspaceInitializationInSlot(
+  workspaceId: string,
+  options: WorkspaceInitializationOptions | undefined,
+  dependencies: WorkspaceDispatchDependencies,
+  slot: InitializationSlot
+): Promise<void> {
+  const guard = options?.guard;
+  await guard?.check();
+  guard?.assertCurrent();
   if (!options?.provisioningAlreadyStarted) {
     const startedProvisioning = await startProvisioningOrLog(workspaceId, guard);
     if (!startedProvisioning) {
@@ -872,6 +761,7 @@ async function runWorkspaceInitialization(
       workspaceId,
       preparedSession ?? null,
       dependencies,
+      slot,
       guard
     ).catch((error) => {
       logger.error('Failed to start default Claude session', {
@@ -905,32 +795,12 @@ async function runWorkspaceInitialization(
   }
 }
 
-export function enqueueWorkspaceInitializationTask<T>(
-  workspaceId: string,
-  task: () => Promise<T>
-): Promise<T> {
-  return applicationUpdateAdmission.run(() => enqueueAdmittedInitialization(workspaceId, task));
-}
-
-function enqueueAdmittedInitialization<T>(workspaceId: string, task: () => Promise<T>): Promise<T> {
-  const previousInitialization = workspaceInitializationTails.get(workspaceId) ?? Promise.resolve();
-  const initialization = previousInitialization.catch(() => undefined).then(task);
-
-  workspaceInitializationTails.set(workspaceId, initialization);
-
-  return initialization.finally(() => {
-    if (workspaceInitializationTails.get(workspaceId) === initialization) {
-      workspaceInitializationTails.delete(workspaceId);
-    }
-  });
-}
-
 export function recoverStaleProvisioningWorkspace(
   workspaceId: string,
   reason: string
 ): Promise<boolean> {
   // A live initializer owns the path until it settles; the next poll can re-check it.
-  if (applicationUpdateAdmission.isClosed() || workspaceInitializationTails.has(workspaceId)) {
+  if (applicationUpdateAdmission.isClosed() || isWorkspaceInitializationPending(workspaceId)) {
     return Promise.resolve(false);
   }
 

@@ -128,6 +128,7 @@ vi.mock('@/backend/services/terminal', () => ({
 
 vi.mock('@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator', () => ({
   initializeWorkspaceWorktree: vi.fn(),
+  isWorkspaceInitializationPending: vi.fn(() => false),
   recoverStaleProvisioningWorkspace: vi.fn(),
 }));
 
@@ -145,6 +146,7 @@ import { resetStablePRBackoff } from '@/backend/orchestration/pull-requests/pr-o
 import { reconciliationService } from '@/backend/orchestration/workspace-lifecycle/reconciliation.service';
 import {
   initializeWorkspaceWorktree,
+  isWorkspaceInitializationPending,
   recoverStaleProvisioningWorkspace,
 } from '@/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator';
 import {
@@ -203,6 +205,7 @@ function createBridgeServices(
     periodicTaskService,
     prFetchCoordinator,
     prSnapshotService,
+    isWorkspaceInitializationPending,
     recoverStaleProvisioningWorkspace,
     reconciliationService,
     sessionLifecycleEventService,
@@ -354,6 +357,15 @@ describe('configureDomainBridges', () => {
 
       await bridge.workspace.recoverStaleProvisioningWorkspace('ws1', 'timed out');
       expect(recoverStaleProvisioningWorkspace).toHaveBeenCalledWith('ws1', 'timed out');
+    });
+
+    it('workspace bridge pending check delegates to isWorkspaceInitializationPending', () => {
+      vi.mocked(isWorkspaceInitializationPending).mockReturnValueOnce(true);
+      configureDomainBridges(createBridgeServices());
+      const bridge = getBridge(reconciliationService.configure);
+
+      expect(bridge.workspace.isInitializationPending('ws1')).toBe(true);
+      expect(isWorkspaceInitializationPending).toHaveBeenCalledWith('ws1');
     });
 
     it('workspace bridge initializeWorktree delegates to initializeWorkspaceWorktree', async () => {

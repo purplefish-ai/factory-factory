@@ -20,6 +20,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   KanbanColumn | null
 > = {
   // Automation owns the next action.
+  WAITING_FOR_SETUP: KanbanColumn.WORKING,
   SETTING_UP: KanbanColumn.WORKING,
   STARTING_SESSION: KanbanColumn.WORKING,
   AGENT_WORKING: KanbanColumn.WORKING,

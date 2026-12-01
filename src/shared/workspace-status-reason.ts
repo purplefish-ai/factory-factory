@@ -24,6 +24,7 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'NEEDS_PLAN_APPROVAL',
   'NEEDS_ANSWER',
   'SESSION_ERROR',
+  'WAITING_FOR_SETUP',
   'SETTING_UP',
   'SETUP_FAILED',
   'ARCHIVE_INCOMPLETE',
@@ -67,6 +68,8 @@ export interface WorkspaceStatusReasonInput {
    * worktree removal and did not finish. See `workspace-archive-incomplete.ts`.
    */
   archiveIncomplete?: boolean;
+  /** Initializations ahead in the provisioning queue; null or absent when not waiting. */
+  initQueuePosition?: number | null;
   hasHadSessions: boolean;
   isWorking: boolean;
   isSessionStarting: boolean;
@@ -153,6 +156,15 @@ function deriveArchiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspa
 }
 
 function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
+  if (input.lifecycle === 'NEW' && typeof input.initQueuePosition === 'number') {
+    return reason(
+      'WAITING_FOR_SETUP',
+      input.initQueuePosition === 0
+        ? 'Waiting to set up (next)'
+        : `Waiting to set up (${input.initQueuePosition} ahead)`,
+      'neutral'
+    );
+  }
   if (input.lifecycle === 'NEW' || input.lifecycle === 'PROVISIONING') {
     return reason('SETTING_UP', 'Setting up workspace', 'working');
   }

@@ -104,6 +104,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
   });
   const statusReason = deriveWorkspaceStatusReason({
     lifecycle: entry.status,
+    initQueuePosition: entry.initQueuePosition,
     archiveIncomplete:
       entry.statusReason.code === 'ARCHIVE_INCOMPLETE' ||
       hasArchiveIncompleteMarker(entry.initErrorMessage),
@@ -186,6 +187,9 @@ function projectSnapshotToLiveFields(
     isWorking: entry.isWorking,
     kanbanColumn: entry.kanbanColumn,
     ...(entry.waitingSince !== undefined ? { waitingSince: entry.waitingSince } : {}),
+    ...(entry.initQueuePosition !== undefined
+      ? { initQueuePosition: entry.initQueuePosition }
+      : {}),
     sidebarStatus: entry.sidebarStatus,
     ratchetButtonAnimated: entry.ratchetButtonAnimated,
     flowPhase: entry.flowPhase,

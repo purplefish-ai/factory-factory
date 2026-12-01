@@ -103,6 +103,10 @@ vi.mock('@/backend/services/workspace', () => ({
   },
 }));
 
+vi.mock('./workspace-lifecycle-notification', () => ({
+  fireLifecycleNotification: vi.fn(async () => undefined),
+}));
+
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => mockLogger,
 }));

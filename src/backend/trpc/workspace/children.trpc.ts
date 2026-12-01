@@ -35,7 +35,10 @@ export const workspaceChildrenRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const workspaceId = await ctx.appContext.services.createChildWorkspace(input);
-      return { workspaceId };
+      return {
+        workspaceId,
+        initQueuePosition: ctx.appContext.services.getWorkspaceInitQueuePosition(workspaceId),
+      };
     }),
 
   listChildren: publicProcedure

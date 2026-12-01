@@ -19,8 +19,14 @@ const failedTail = [
   'Startup script exited with code 1',
 ].join('\n');
 
-function initStatus(status: string, initOutput: string | null) {
-  return { trpc: { handlers: { 'workspace.getInitStatus': () => ({ status, initOutput }) } } };
+function initStatus(status: string, initOutput: string | null, initQueuePosition?: number) {
+  return {
+    trpc: {
+      handlers: {
+        'workspace.getInitStatus': () => ({ status, initOutput, initQueuePosition }),
+      },
+    },
+  };
 }
 
 const meta = {
@@ -44,6 +50,16 @@ export const Failed: Story = {
 };
 
 export const NoLogsYet: Story = { parameters: initStatus('NEW', null) };
+
+export const WaitingToSetUp: Story = {
+  parameters: initStatus('NEW', null, 2),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText(/Waiting for another workspace to finish setting up/)
+    ).toBeInTheDocument();
+  },
+};
 
 export const ArchivedLogNotKept: Story = {
   parameters: initStatus('ARCHIVED', null),

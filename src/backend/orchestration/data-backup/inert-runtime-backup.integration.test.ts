@@ -508,6 +508,7 @@ it('keeps actual startup and idle consumers away from imported process and workf
     workspace: {
       findNeedingWorktree: () => workspaceMaintenanceService.findNeedingWorktree(),
       initializeWorktree: forbidden,
+      isInitializationPending: () => false,
       recoverStaleProvisioningWorkspace: forbidden,
       releaseArchivedBlobs: forbidden,
     },

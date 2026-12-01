@@ -12,6 +12,7 @@ behavior.
 | [Clipboard screenshot paste](clipboard-screenshot-paste-unsupported-format.md) | Option A implemented; alternatives remain design context                     |
 | [GitHub webhook intake](github-webhook-intake.md)                              | Proposed; polling remains the shipped GitHub intake                          |
 | [Workspace rename display](workspace-rename-display.md)                        | Header fix implemented; the Kanban report is not reproduced and remains open |
+| [Workspace initialization queue](workspace-initialization-queue.md)            | Proposed                                                                     |
 
 Superseded designs (formerly `docs/design/archive/`), the top-level
 `docs/design-*.md` and `docs/workspace-notification-design*.md` records, and

@@ -21,6 +21,7 @@ import {
   callAutomationAuthoringTool,
 } from './automation-authoring-tools';
 import { callLinearIssueTool, LINEAR_ISSUE_TOOL } from './linear-issue-tool';
+import { describeSpawnedChild } from './spawn-child-result';
 import { callWorkspaceMailTool, WORKSPACE_MAIL_TOOLS } from './workspace-mail-tools';
 
 // ---------------------------------------------------------------------------
@@ -215,18 +216,10 @@ async function handleSpawnTool(
       result: { content: [{ type: 'text', text: `Error: ${error}` }], isError: true },
     });
   } else {
-    const r = result as { workspaceId?: string };
     send({
       jsonrpc: '2.0',
       id: req.id,
-      result: {
-        content: [
-          {
-            type: 'text',
-            text: `Child workspace created successfully. Workspace ID: ${r?.workspaceId ?? 'unknown'}`,
-          },
-        ],
-      },
+      result: { content: [{ type: 'text', text: describeSpawnedChild(result) }] },
     });
   }
 }

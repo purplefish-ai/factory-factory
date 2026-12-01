@@ -26,6 +26,52 @@ function makeInput(
 }
 
 describe('deriveWorkspaceStatusReason', () => {
+  it.each([
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: 0,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (next)',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: 3,
+      code: 'WAITING_FOR_SETUP',
+      label: 'Waiting to set up (3 ahead)',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: null,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+    {
+      lifecycle: 'NEW',
+      initQueuePosition: undefined,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+    {
+      lifecycle: 'PROVISIONING',
+      initQueuePosition: 2,
+      code: 'SETTING_UP',
+      label: 'Setting up workspace',
+    },
+  ] as const)(
+    'reports $lifecycle with queue position $initQueuePosition as $code',
+    ({ lifecycle, initQueuePosition, code, label }) => {
+      expect(
+        deriveWorkspaceStatusReason(
+          makeInput({ lifecycle, initQueuePosition, hasHadSessions: false })
+        )
+      ).toEqual({
+        code,
+        label,
+        tone: code === 'WAITING_FOR_SETUP' ? 'neutral' : 'working',
+        needsUser: false,
+      });
+    }
+  );
   it('prioritizes pending user action', () => {
     expect(
       deriveWorkspaceStatusReason(makeInput({ pendingRequestType: 'permission_request' }))

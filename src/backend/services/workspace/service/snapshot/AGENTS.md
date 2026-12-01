@@ -30,9 +30,9 @@ own:
 
 `workspaceSnapshotStore` and `WorkspaceSnapshotStore`, through the capsule
 barrel: `upsert`, `seedCreated` for committed creations, `publishAcceptedName`
-and `publishAcceptedBranch`, `remove`, the readers, and the `snapshot_changed`
-and `snapshot_removed` events. `configure` injects the derivation functions
-before the first upsert.
+and `publishAcceptedBranch`, `publishInitQueuePosition`, `remove`, the readers,
+and the `snapshot_changed` and `snapshot_removed` events. `configure` injects
+the derivation functions before the first upsert.
 
 ## Invariants
 
@@ -52,6 +52,10 @@ before the first upsert.
   accepted from an update, so defaults and values rejected by a clock never
   complete it. `workspace-snapshot-field-contract.test.ts`,
   `workspace-snapshot-store.summary.test.ts`.
+- `initQueuePosition` is store-managed, like `waitingSince`: only
+  `publishInitQueuePosition` writes it, into live entries; a position published
+  first is applied when the entry is created, and none revives a removed or
+  archiving entry. `workspace-snapshot-store.init-queue.test.ts`.
 - `waitingSince` is set only when an accepted update moves an existing entry
   into Waiting and is cleared when it leaves, so an entry first seen in Waiting
   has an unknown start. `workspace-waiting-since.test.ts`.

@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SetupLogsPanel } from './setup-logs-panel';
 
 const initStatus = vi.hoisted(() => ({
-  current: undefined as undefined | { status: string; initOutput: string | null },
+  current: undefined as
+    | undefined
+    | { status: string; initOutput: string | null; initQueuePosition?: number | null },
 }));
 
 vi.mock('@/client/lib/trpc', () => ({
@@ -33,8 +35,8 @@ afterEach(() => {
   initStatus.current = undefined;
 });
 
-function render(status: string, initOutput: string | null) {
-  initStatus.current = { status, initOutput };
+function render(status: string, initOutput: string | null, initQueuePosition?: number | null) {
+  initStatus.current = { status, initOutput, initQueuePosition };
   act(() => root.render(createElement(SetupLogsPanel, { workspaceId: 'ws-1' })));
   return container.textContent ?? '';
 }
@@ -56,4 +58,17 @@ it('labels the kept tail of a failed setup log on an archived workspace', () => 
 it('keeps the live empty state and shows no archive note before archive', () => {
   expect(render('READY', null)).toBe('No setup logs yet.');
   expect(render('READY', 'installed\n')).not.toContain('Archived workspaces');
+});
+
+it('explains that a queued workspace is waiting for another setup to finish', () => {
+  expect(render('NEW', null, 0)).toBe(
+    'Waiting for another workspace to finish setting up. This workspace is next.'
+  );
+  expect(render('NEW', null, 1)).toContain('1 workspace is ahead of this one.');
+  expect(render('NEW', null, 3)).toContain('3 workspaces are ahead of this one.');
+});
+
+it('keeps the empty state once the workspace is provisioning or not queued', () => {
+  expect(render('NEW', null, null)).toBe('No setup logs yet.');
+  expect(render('PROVISIONING', null, 2)).not.toContain('Waiting for another workspace');
 });
