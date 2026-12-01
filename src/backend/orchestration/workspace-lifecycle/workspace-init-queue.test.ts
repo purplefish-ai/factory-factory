@@ -244,6 +244,7 @@ describe('workspace initialization queue', () => {
   });
 
   it('reports a retry behind its own running attempt as waiting even with a free slot', async () => {
+    const previous = process.env.WORKSPACE_INIT_CONCURRENCY;
     process.env.WORKSPACE_INIT_CONCURRENCY = '2';
     configService.reload();
     try {
@@ -259,7 +260,11 @@ describe('workspace initialization queue', () => {
       gate.resolve();
       await Promise.all([first, retry]);
     } finally {
-      Reflect.deleteProperty(process.env, 'WORKSPACE_INIT_CONCURRENCY');
+      if (previous === undefined) {
+        Reflect.deleteProperty(process.env, 'WORKSPACE_INIT_CONCURRENCY');
+      } else {
+        process.env.WORKSPACE_INIT_CONCURRENCY = previous;
+      }
       configService.reload();
     }
   });
