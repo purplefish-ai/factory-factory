@@ -9,8 +9,19 @@ export const slackDeliveryStatusSchema = z.enum([
   'REVIEWED',
   'SUPPRESSED',
 ]);
-export const slackDeliveryKindSchema = z.enum(['QUESTION', 'FINDING', 'FINAL', 'OUTCOME']);
-export const slackDeliveryLaneSchema = z.enum(['THREAD', 'OUTCOME_DM', 'QUESTION_DM']);
+export const slackDeliveryKindSchema = z.enum([
+  'QUESTION',
+  'FINDING',
+  'FINAL',
+  'OUTCOME',
+  'FOLLOWUP_NOTICE',
+]);
+export const slackDeliveryLaneSchema = z.enum([
+  'THREAD',
+  'OUTCOME_DM',
+  'QUESTION_DM',
+  'FOLLOWUP_NOTICE',
+]);
 
 export const slackDeliveryReceiptSchema = z.strictObject({
   id: z.string().min(1),

@@ -20,6 +20,7 @@ export const slackEmojiNameSchema = z
 export const slackReactionSettingsSchema = z.strictObject({
   version: z.literal(1),
   defaultReplyPolicy: z.enum(['READ_ONLY', 'THREAD']).default('READ_ONLY'),
+  forwardThreadReplies: z.boolean().default(false),
   notifyOutcome: z.boolean().default(true),
   notifyQuestion: z.boolean().default(false),
 });

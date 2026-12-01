@@ -7,6 +7,7 @@ import {
 } from '@/shared/schemas/agent-definition.schema';
 import { type AgentTrigger, Prisma } from '@prisma-gen/client';
 import { cancelQueuedRuns, pauseTriggers } from './agent-trigger-pause';
+import { retainRegisteredSlackThreads } from './slack/slack-followup.accessor';
 
 async function pauseRemovedTriggers(
   tx: Prisma.TransactionClient,
@@ -51,6 +52,27 @@ function triggerSettingsChanged(
   );
 }
 
+function retiringSlackTriggers(
+  current: AgentTrigger[],
+  next: Array<AgentSpecification['triggers'][number] & { id: string }>,
+  executionChanged: boolean,
+  hadForwarding?: boolean
+) {
+  if (!hadForwarding) {
+    return [];
+  }
+  const nextById = new Map(next.map((trigger) => [trigger.id, trigger]));
+  return current
+    .filter((trigger) => {
+      const settings = nextById.get(trigger.id);
+      return (
+        trigger.type === 'SLACK_REACTION' &&
+        (executionChanged || !settings || triggerSettingsChanged(trigger, settings))
+      );
+    })
+    .map(({ id }) => id);
+}
+
 /** Authoring's literal paused flags are not runtime activation state. */
 async function reviseDefinition(
   tx: Prisma.TransactionClient,
@@ -73,6 +95,15 @@ async function reviseDefinition(
     JSON.stringify(previousExecution.data) !== JSON.stringify(definition.executionConfig) ||
     JSON.stringify(previousReaction.data) !==
       JSON.stringify(definition.slackReactionSettings ?? null);
+  await retainRegisteredSlackThreads(
+    tx,
+    retiringSlackTriggers(
+      current.triggers,
+      triggers,
+      executionChanged,
+      previousReaction.data?.forwardThreadReplies
+    )
+  );
   await tx.agentDefinition.update({
     where: { id: definitionId },
     data: {

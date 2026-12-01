@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { slackConnectInputSchema, type SlackConnectionSummary } from '@/shared/slack-connection';
 import { SlackAppTokenControls } from './slack-app-token';
+import { SlackFollowupHistory, type SlackFollowupHistoryEntry } from './slack-followup-history';
 
 /** The Slack operation in flight; the row or form that started it shows the spinner. */
 export type SlackPendingOperation =
@@ -25,6 +27,8 @@ interface SlackConnectionsViewProps {
   pending?: SlackPendingOperation;
   error?: string;
   notice?: string;
+  followupHistory?: readonly SlackFollowupHistoryEntry[];
+  followupHistoryError?: boolean;
   token: string;
   onTokenChange: (value: string) => void;
   onConnect: () => void;
@@ -171,6 +175,10 @@ export function SlackConnectionsView(props: SlackConnectionsViewProps) {
         <p className="text-xs text-muted-foreground">
           Saving credentials does not start event listeners or automations.
         </p>
+        <SlackFollowupHistory
+          entries={props.followupHistory}
+          hasError={props.followupHistoryError}
+        />
         <ConfirmDialog
           open={!!disconnectId}
           onOpenChange={(open) => {
@@ -246,6 +254,10 @@ function confirmOperation(
 
 export function SlackSettings() {
   const connections = trpc.slack.list.useQuery();
+  const followupHistory = trpc.slack.followupHistory.useQuery(undefined, {
+    refetchInterval: POLL_INTERVAL_MS.activity,
+    meta: { errorToast: false },
+  });
   const connect = trpc.slack.connect.useMutation({ gcTime: 0, meta: { errorToast: false } });
   const test = trpc.slack.test.useMutation({ meta: { errorToast: false } });
   const disconnect = trpc.slack.disconnect.useMutation({ meta: { errorToast: false } });
@@ -304,6 +316,8 @@ export function SlackSettings() {
       pending={pending}
       error={error ?? connections.error?.message}
       notice={notice}
+      followupHistory={followupHistory.data}
+      followupHistoryError={followupHistory.isError}
       token={token}
       onTokenChange={setToken}
       onConnect={() => {

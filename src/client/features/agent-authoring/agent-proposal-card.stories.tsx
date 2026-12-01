@@ -132,6 +132,13 @@ export const SlackEmojiRules: Story = {
       'Find the cause and post a short finding.'
     );
     await expect(canvas.getByLabelText('Thread replies for rule 2')).toHaveValue('READ_ONLY');
+    const followups = canvas.getByRole('checkbox', {
+      name: 'Continue in Factory Factory from Slack',
+    });
+    await expect(followups).not.toBeChecked();
+    await userEvent.click(followups);
+    await expect(followups).toBeChecked();
+    await expect(canvas.getByLabelText('Thread replies for rule 2')).toHaveValue('READ_ONLY');
     await userEvent.click(canvas.getByRole('button', { name: 'Create automation' }));
     await expect(await canvas.findByText('Automation created')).toBeVisible();
   },

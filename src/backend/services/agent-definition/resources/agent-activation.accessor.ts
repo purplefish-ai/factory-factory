@@ -384,11 +384,12 @@ async function activate(trigger: StartingTrigger, now: Date): Promise<Activation
 async function pause(input: AgentActivationInput) {
   return await ledgerTransaction(async (tx) => {
     const definition = await claimManagementRevision(tx, input);
+    const paused = await pauseTriggers(tx, { agentDefinitionId: definition.id });
     await tx.agentDefinition.update({
       where: { id: definition.id },
       data: { isEnabled: false, managementRevision: { increment: 1 } },
     });
-    return await pauseTriggers(tx, { agentDefinitionId: definition.id });
+    return paused;
   });
 }
 

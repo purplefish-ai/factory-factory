@@ -3,9 +3,19 @@ import {
   agentDefinitionInputSchema,
   agentRunInputSchema,
   agentTriggerInputSchema,
+  slackReactionSettingsSchema,
 } from './agent-definition.schema';
 
 describe('agent definitions', () => {
+  it('requires an opt-in to forward replies from Slack regardless of agent reply policy', () => {
+    expect(
+      slackReactionSettingsSchema.parse({ version: 1, defaultReplyPolicy: 'THREAD' })
+    ).toMatchObject({ defaultReplyPolicy: 'THREAD', forwardThreadReplies: false });
+    expect(
+      slackReactionSettingsSchema.parse({ version: 1, forwardThreadReplies: true })
+    ).toMatchObject({ defaultReplyPolicy: 'READ_ONLY', forwardThreadReplies: true });
+  });
+
   it.each([
     { version: 1, model: 'sonnet' },
     { version: 1, reasoningEffort: 'high' },

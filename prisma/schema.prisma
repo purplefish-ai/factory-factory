@@ -748,6 +748,8 @@ model AgentConnection {
   appCredentialsEncrypted String?
   // Slack only: the bot's app ID, resolved when the app-level token was validated
   appId                   String?
+  // Slack thread follow-ups must re-verify disclosure after a credential change.
+  slackFollowupRevision   Int @default(0)
   createdAt               DateTime                @default(now())
   updatedAt               DateTime                @updatedAt
   triggers                AgentTrigger[]
@@ -755,6 +757,7 @@ model AgentConnection {
   sourceState AgentSourceState?
   events      AgentEvent[]
   slackVerificationTargets AgentSlackVerificationTarget[]
+  slackFollowups AgentSlackFollowup[]
 
   @@unique([provider, externalId])
 }
@@ -879,6 +882,7 @@ model AgentSlackThreadBinding {
   deliveries    AgentSlackDelivery[]
 
   @@unique([threadKey, attempt])
+  @@index([connectionId, workspaceId, appId, channelId, threadRootTs])
 }
 
 model AgentSlackDelivery {
@@ -905,6 +909,43 @@ model AgentSlackDelivery {
   @@index([status, nextAttemptAt, id])
   @@index([status, deadlineAt, id])
   @@index([lane, kind, status, createdAt, id])
+}
+
+/// A received Slack reply has one immutable disposition and at most one original session.
+model AgentSlackFollowup {
+  id                   String   @id @default(cuid())
+  connectionId         String
+  connection           AgentConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  workspaceId          String
+  appId                String
+  channelId            String
+  threadRootTs         String
+  replyTs              String
+  actorId              String?
+  sourceUrl            String?
+  text                 String?
+  bindingId            String?
+  runId                String?
+  sessionId            String?
+  definitionRevision   Int?
+  triggerRevision      Int?
+  activationGeneration Int?
+  installationRevision Int?
+  status               String
+  reason               String?
+  attemptGeneration    Int      @default(0)
+  nextAttemptAt        DateTime?
+  deadlineAt           DateTime?
+  expiresAt            DateTime
+  createdAt            DateTime @default(now())
+
+  @@unique([connectionId, workspaceId, appId, channelId, replyTs])
+  @@index([connectionId, workspaceId, appId, channelId, threadRootTs])
+  @@index([status, nextAttemptAt, id])
+  @@index([status, deadlineAt, id])
+  @@index([sessionId, status, createdAt, id])
+  @@index([expiresAt, id])
+  @@index([createdAt, id])
 }
 
 model AgentSourceState {

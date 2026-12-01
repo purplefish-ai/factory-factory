@@ -27,6 +27,11 @@ it('declares question response recovery in the current manifest', () => {
         status: 'EXCLUDED',
         limitation: 'Slack activation verification target identities absent.',
       },
+      {
+        model: 'AgentSlackFollowup',
+        status: 'EXCLUDED',
+        limitation: 'Slack thread reply inbox and dispatch authority absent.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'SessionQuestionResponse',
@@ -69,6 +74,7 @@ it('accepts the earlier question-response profile and rejects partial reaction m
     'AgentSlackThreadBinding',
     'AgentSlackDelivery',
     'AgentSlackVerificationTarget',
+    'AgentSlackFollowup',
   ]);
   const legacy = {
     ...manifest,
@@ -80,4 +86,14 @@ it('accepts the earlier question-response profile and rejects partial reaction m
   };
   expect(recoveryMetadataSchema.safeParse(legacy).success).toBe(true);
   expect(recoveryMetadataSchema.safeParse(mixed).success).toBe(false);
+});
+
+it('accepts question-response backups with Slack reaction models and no follow-up inbox', () => {
+  const manifest = createBaseRecoveryManifest();
+  expect(
+    recoveryMetadataSchema.safeParse({
+      ...manifest,
+      coverage: manifest.coverage.filter(({ model }) => model !== 'AgentSlackFollowup'),
+    }).success
+  ).toBe(true);
 });

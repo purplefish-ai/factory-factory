@@ -53,6 +53,36 @@ describe('AcpRuntimeManager', () => {
       expect(handle.isPromptInFlight).toBe(false);
     });
 
+    it('reports the send boundary after the last guard and immediately before the provider call', async () => {
+      setupSuccessfulSpawn();
+      await manager.getOrCreateClient(
+        'session-1',
+        defaultOptions(),
+        defaultHandlers(),
+        defaultContext()
+      );
+      const order: string[] = [];
+      mockPrompt.mockResolvedValue({ stopReason: 'end_turn' });
+      const guard = {
+        check: () => {
+          order.push('check');
+          return Promise.resolve();
+        },
+        assertCurrent: () => {
+          order.push('assert');
+        },
+        onBeforePromptSend: () => {
+          expect(mockPrompt).not.toHaveBeenCalled();
+          order.push('send boundary');
+        },
+      };
+
+      await manager.sendPrompt('session-1', [], undefined, undefined, guard);
+
+      expect(order).toEqual(['check', 'assert', 'assert', 'send boundary']);
+      expect(mockPrompt).toHaveBeenCalledOnce();
+    });
+
     it('rejects a terminal provider failure returned with end_turn and releases the prompt slot', async () => {
       setupSuccessfulSpawn();
       mockPrompt.mockResolvedValue({

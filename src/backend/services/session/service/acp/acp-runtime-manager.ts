@@ -43,6 +43,12 @@ type AcpWorkAdmission = {
   assertOpen(): void;
 };
 
+type AcpPromptGuard = {
+  check(): Promise<void>;
+  assertCurrent?(): void;
+  onBeforePromptSend?(): void;
+};
+
 export class AcpRuntimeManager {
   /** Reads only an installed live runtime; never starts one to obtain identity. */
   getRuntimeSource(sessionId: string): ProviderSource | null {
@@ -266,7 +272,7 @@ export class AcpRuntimeManager {
     prompt: ContentBlock[],
     timeoutMs?: number,
     observed?: ObservedAcpPrompt,
-    guard?: { check(): Promise<void>; assertCurrent?(): void }
+    guard?: AcpPromptGuard
   ): Promise<{ stopReason: string }> {
     return this.admission.run(() =>
       this.sendAdmittedPrompt(sessionId, prompt, timeoutMs, observed, guard)
@@ -278,7 +284,7 @@ export class AcpRuntimeManager {
     prompt: ContentBlock[],
     timeoutMs?: number,
     observed?: ObservedAcpPrompt,
-    guard?: { check(): Promise<void>; assertCurrent?(): void }
+    guard?: AcpPromptGuard
   ): Promise<{ stopReason: string }> {
     const handle = this.requireInstalledHandle(sessionId);
     while (handle.configurationReady !== undefined || handle.pendingConfigUpdates !== undefined) {
@@ -332,6 +338,7 @@ export class AcpRuntimeManager {
       () => {
         assertCurrent();
         guard?.assertCurrent?.();
+        guard?.onBeforePromptSend?.();
       }
     );
   }

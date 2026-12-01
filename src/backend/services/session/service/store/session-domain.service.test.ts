@@ -622,6 +622,21 @@ describe('SessionDomainService additional behavior', () => {
     expect(sessionDomainService.getPendingInteractiveRequest('s1')).toBeNull();
   });
 
+  it('can count claimed messages alongside queued work', () => {
+    const preparing = queuedMessage('q1', 'preparing');
+    sessionDomainService.enqueue('s1', preparing);
+    sessionDomainService.enqueue('s1', queuedMessage('q2', 'waiting'));
+    expect(sessionDomainService.takeQueuedPrefix('s1', [preparing])).toBe(true);
+    const release = sessionDomainService.trackDispatchBatch('s1', [preparing]);
+
+    expect(sessionDomainService.getQueueLength('missing', { includeDispatching: true })).toBe(0);
+    expect(sessionDomainService.getQueueLength('s1')).toBe(1);
+    expect(sessionDomainService.getQueueLength('s1', { includeDispatching: true })).toBe(2);
+
+    release();
+    expect(sessionDomainService.getQueueLength('s1', { includeDispatching: true })).toBe(1);
+  });
+
   it.each(['duplicate', 'reordered', 'removed', 'replaced', 'middle insertion'])(
     'rejects a %s dispatch prefix without consuming any queued message',
     (change) => {

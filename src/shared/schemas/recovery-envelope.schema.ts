@@ -222,8 +222,12 @@ const slackReactionModelCoverage = {
   AgentSlackDelivery: excluded('Slack send reservations and delivery receipts absent.'),
   AgentSlackVerificationTarget: excluded('Slack activation verification target identities absent.'),
 };
+const slackFollowupModelCoverage = {
+  AgentSlackFollowup: excluded('Slack thread reply inbox and dispatch authority absent.'),
+};
 export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,
+  ...slackFollowupModelCoverage,
   ...slackConnectionsModelCoverage,
   SessionQuestionResponse: partial(
     'local answer summaries retain session, provider session and tool identities; restored for newly imported sessions; raw tool content and secret answer values excluded.'
@@ -353,13 +357,20 @@ export const recoveryMetadataSchema = z
     // Existing envelopes of this profile predate the excluded Slack reaction models.
     // Their absence carries no restore authority and remains compatible.
     const slackReactionModels = Object.keys(slackReactionModelCoverage);
+    const followupModel = 'AgentSlackFollowup';
+    const includesFollowup = metadata.coverage.some(({ model }) => model === followupModel);
     if (
       metadata.profile === questionResponsesRecoveryProfile &&
+      !includesFollowup &&
       !metadata.coverage.some(({ model }) => slackReactionModels.includes(model))
     ) {
       for (const model of slackReactionModels) {
         expected.delete(model);
       }
+    }
+    // Older envelopes never carried this inbox or its dispatch authority.
+    if (metadata.profile === questionResponsesRecoveryProfile && !includesFollowup) {
+      expected.delete(followupModel);
     }
     for (const entry of metadata.coverage) {
       const canonical = expected.get(entry.model);

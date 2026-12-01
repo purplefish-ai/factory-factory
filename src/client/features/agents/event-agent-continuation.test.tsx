@@ -117,9 +117,17 @@ it('validates and saves shared channel edits with the original saved rule identi
   await click('Refresh project sources');
   expect(discover).toHaveBeenCalledWith({ connectionId: 'slack-connection' });
   await edit('[aria-label="Slack channel ID"]', 'C2');
+  const forwardReplies = container.querySelector<HTMLInputElement>(
+    '[id$="-slack-forward-thread-replies"]'
+  );
+  expect(forwardReplies).toMatchObject({ checked: false });
+  await act(() => forwardReplies?.click());
   await click('Validate draft');
   const expected = expect.objectContaining({
-    slackReactionSettings: expect.objectContaining({ defaultReplyPolicy: 'THREAD' }),
+    slackReactionSettings: expect.objectContaining({
+      defaultReplyPolicy: 'THREAD',
+      forwardThreadReplies: true,
+    }),
     triggers: [
       expect.objectContaining({
         id: 'saved-rule:mag',

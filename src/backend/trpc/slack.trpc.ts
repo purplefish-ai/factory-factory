@@ -4,6 +4,7 @@ import {
   slackConnectInputSchema,
   slackConnectionSummarySchema,
   slackConnectionTestSchema,
+  slackFollowupHistoryItemSchema,
   slackSetAppTokenInputSchema,
 } from '@/shared/slack-connection';
 import { router, trustedLocalProcedure } from './trpc';
@@ -13,6 +14,18 @@ export const slackRouter = router({
   list: trustedLocalProcedure
     .output(z.array(slackConnectionSummarySchema))
     .query(({ ctx }) => ctx.appContext.services.slackConnectionService.list()),
+  followupHistory: trustedLocalProcedure
+    .output(z.array(slackFollowupHistoryItemSchema).max(20))
+    .query(async ({ ctx }) => {
+      const items = await ctx.appContext.services.slackFollowupInbox.recentReasons();
+      return items.map(({ id, channelId, status, reason, createdAt }) => ({
+        id,
+        channelId,
+        status,
+        reason,
+        createdAt: createdAt.toISOString(),
+      }));
+    }),
   connect: trustedLocalProcedure
     .input(slackConnectInputSchema)
     .output(slackConnectionSummarySchema)

@@ -38,7 +38,7 @@ There is no barrel. `src/backend/app-context.ts` composes `createAgentRuntime`
 
 ## Jobs
 
-`createAgentRuntime` runs five jobs, including Slack intake and notifications.
+`createAgentRuntime` runs six jobs, including Slack intake and notifications.
 Each runs at start, then waits its interval after a run ends:
 
 - `agent-source-poll`, 60 seconds: GitHub capture for each target, up to
@@ -50,7 +50,11 @@ Each runs at start, then waits its interval after a run ends:
   takeover of recoverable runs and adoption of their observation.
 - `agent-slack-intake`, 15 seconds: which Slack connections hold a socket.
 - `agent-slack-notifications`, 5 seconds: reserve and deliver reactor DMs from
-  persisted run outcomes and posted questions, and reconcile expired sends.
+  persisted run outcomes and posted questions, reconcile expired sends, and post
+  reply forwarding notices for eligible linked threads.
+- `agent-slack-followups`, 5 seconds: admit pending inbox items to their
+  original live sessions, renew in-flight claims, and maintain inbox retention
+  even while Slack intake is off.
 
 There is no separate activation or retention job.
 
@@ -100,6 +104,9 @@ There is no separate activation or retention job.
   Socket Mode client behind the capsule's adapter.
 - `slack-thread.orchestrator.ts`, `slack-notification.orchestrator.ts`: linked
   session tool grants and the durable outbound notification job.
+- `slack-followup-routing.orchestrator.ts`,
+  `slack-followup-dispatch.orchestrator.ts`: consent notice reconciliation,
+  unique original-session selection, and guarded inbox delivery.
 - `agent-event-classifier.orchestrator.ts`: the classifier port.
 - `event-run/`: the launch consumer; see [its guide](event-run/AGENTS.md).
 - `agent-management.orchestrator.ts`, `agent-authoring.orchestrator.ts`,

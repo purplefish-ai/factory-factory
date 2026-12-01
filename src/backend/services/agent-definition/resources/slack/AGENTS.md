@@ -1,10 +1,11 @@
 # Agent-definition Slack resources
 
-Slack tokens, listener health, activation proof, thread bindings, and
-notification and reply deliveries. The [resources guide](../AGENTS.md) covers
-the ledger and GitHub proof, and the [capsule guide](../../AGENTS.md) the models
-and the public surface. Bare file names are in this directory; paths starting
-with `src/` are from the repository root.
+Slack tokens, listener health, activation proof, thread bindings, inbound reply
+dispositions, and notification and reply deliveries. The
+[resources guide](../AGENTS.md) covers the ledger and GitHub proof, and the
+[capsule guide](../../AGENTS.md) the models and the public surface. Bare file
+names are in this directory; paths starting with `src/` are from the repository
+root.
 
 ## Owns, and does not own
 
@@ -37,6 +38,16 @@ This directory owns what Slack stores. It does not own:
   Reactions to a verified target are excluded even if its Slack text was later
   edited.
   `src/backend/services/agent-definition/service/slack/slack-activation.integration.test.ts`.
+- A forwarded Slack reply gets one immutable destination or skip disposition. A
+  current disclosure receipt determines the earliest acceptable Slack timestamp.
+  The inbox orders follow-ups per session, expires an unconfirmed dispatch
+  without retrying it, and clears message content on settlement or expiry.
+  `slack-followup.integration.test.ts`.
+- Pause, routing edits and deletion retain the opted-in thread address through
+  Slack's redelivery window, even when the first notice or reply had not yet
+  arrived. Inbox admission samples workspace and session launch provenance in
+  its transaction. An installation revision change invalidates old disclosures
+  and queued replies. `slack-followup.integration.test.ts`.
 
 ## Hazards
 
@@ -52,6 +63,7 @@ connection is open, and nothing recovers them.
   coalescing), `slack-connection-recovery.ts` (export and restore of
   connections).
 - `slack-thread-binding.accessor.ts` (current routing),
+  `slack-followup.accessor.ts` (inbound reply admission, dispatch and cleanup),
   `slack-thread-delivery.accessor.ts` (notification and reply claims and
   receipts).
 

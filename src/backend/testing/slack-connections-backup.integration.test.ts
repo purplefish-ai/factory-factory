@@ -552,6 +552,7 @@ it('persists and reexports meaningful padded workspace identities and raw metada
       credentialsEncrypted: null,
       appCredentialsEncrypted: null,
       appId: null,
+      slackFollowupRevision: 0,
       createdAt: new Date(row.createdAt),
       updatedAt: new Date(row.updatedAt),
     }))

@@ -38,7 +38,7 @@ import { buildReplayEvents } from './session-replay-builder';
 import { sessionResumeFences } from './session-resume-fence';
 import type { SessionRuntimeWriter } from './session-runtime-combinations';
 import { SessionRuntimeMachine } from './session-runtime-machine';
-import { SessionStoreRegistry } from './session-store-registry';
+import { type QueueLengthOptions, SessionStoreRegistry } from './session-store-registry';
 import { type RetainedStoreClaim, SessionStoreRetention } from './session-store-retention';
 import type {
   HistoryFileIdentity,
@@ -856,8 +856,8 @@ export class SessionDomainService extends EventEmitter {
     return this.registry.getAllPendingRequests();
   }
 
-  getQueueLength(sessionId: string): number {
-    return this.registry.getQueueLength(sessionId);
+  getQueueLength(sessionId: string, options?: QueueLengthOptions): number {
+    return this.registry.getQueueLength(sessionId, options);
   }
 
   captureStoreGuard(sessionId: string): () => boolean {

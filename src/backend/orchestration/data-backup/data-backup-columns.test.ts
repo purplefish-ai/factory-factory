@@ -385,6 +385,9 @@ const exportColumns: Record<string, ModelColumns> = {
       appId: excluded(
         'Describes the app-level token, which is not restored; resolved again when one is saved.'
       ),
+      slackFollowupRevision: excluded(
+        'Live Slack forwarding authority is reestablished on reconnect.'
+      ),
       createdAt: exported(),
       updatedAt: exported(),
     }

@@ -142,6 +142,7 @@ export class SlackConnectionService {
     const saved = await slackConnectionAccessor.saveAppCredentials({
       id: connection.id,
       validatedBotCredentials: connection.credentialsEncrypted,
+      validatedFollowupRevision: connection.slackFollowupRevision,
       appCredentialsEncrypted: this.crypto.encrypt(appToken),
       appId,
     });

@@ -118,6 +118,49 @@ function prepareDispatch(attempt: Attempt) {
   });
 }
 
+/** A forwarding notice is an independent, once-per-route-revision Slack write. */
+function claimFollowupNotice(bindingId: string, deliveryKey: string, now: Date) {
+  return ledgerTransaction(async (tx) => {
+    const lane = 'FOLLOWUP_NOTICE';
+    await expireSending(tx, now, bindingId);
+    const where = { bindingId_lane_deliveryKey: { bindingId, lane, deliveryKey } };
+    const previous = await tx.agentSlackDelivery.findUnique({ where });
+    if (previous) {
+      if (
+        previous.status !== 'RETRYABLE' ||
+        !previous.nextAttemptAt ||
+        previous.nextAttemptAt > now
+      ) {
+        return null;
+      }
+      return tx.agentSlackDelivery.update({ where, data: nextAttempt(now) });
+    }
+    return tx.agentSlackDelivery.create({
+      data: {
+        bindingId,
+        lane,
+        kind: 'FOLLOWUP_NOTICE',
+        deliveryKey,
+        status: 'SENDING',
+        attemptGeneration: 1,
+        deadlineAt: new Date(now.getTime() + SEND_DEADLINE_MS),
+      },
+    });
+  });
+}
+
+async function releaseUnsentFollowupNotice(attempt: Attempt) {
+  await prisma.agentSlackDelivery.deleteMany({
+    where: {
+      id: attempt.id,
+      attemptGeneration: attempt.attemptGeneration,
+      lane: 'FOLLOWUP_NOTICE',
+      status: 'SENDING',
+    },
+  });
+  return null;
+}
+
 function settle(attempt: Attempt, result: Result, now: Date) {
   const data =
     result.status === 'SENT'
@@ -284,6 +327,8 @@ function markReviewed(input: {
 
 export const slackThreadDeliveryAccessor = {
   claimThread,
+  claimFollowupNotice,
+  releaseUnsentFollowupNotice,
   prepareDispatch,
   settle,
   expireSending: (now: Date) => ledgerTransaction((tx) => expireSending(tx, now)),

@@ -276,6 +276,21 @@ it('does not save an app token over a bot credential that changed during validat
   ).toMatchObject({ appCredentialsEncrypted: null, appId: null });
 });
 
+it('does not save an app token after an explicit unlink during validation', async () => {
+  const saved = await connected();
+  request.mockImplementation(async (url, init) => {
+    if (String(url).includes('apps.connections.open')) {
+      await service.clearAppToken(saved.id);
+    }
+    return route(String(url), init);
+  });
+
+  await expect(service.setAppToken({ connectionId: saved.id, appToken })).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
+  expect(await service.getAppCredentials(saved.id)).toBeNull();
+});
+
 it('disconnect clears both credentials and the app identity', async () => {
   const saved = await connected();
   await service.setAppToken({ connectionId: saved.id, appToken });

@@ -33,6 +33,8 @@ export interface SessionCallerGuard {
   check(): Promise<void>;
   /** Present only when the caller also owns a synchronous local authority fence. */
   assertCurrent?(): void;
+  /** Called synchronously at the ACP provider send boundary, after all checks. */
+  onBeforePromptSend?(): void;
 }
 
 /** Queued message dispatch callback needed by session lifecycle service */

@@ -117,6 +117,28 @@ export function SlackReactionGroupFields({
         />
       </div>
       <div className="space-y-2">
+        <div className="space-y-1">
+          <label className="flex items-start gap-2 text-sm">
+            <input
+              id={`${id}-slack-forward-thread-replies`}
+              type="checkbox"
+              className="mt-0.5 size-4 shrink-0 accent-primary"
+              aria-describedby={`${id}-slack-forward-thread-replies-help`}
+              checked={current.forwardThreadReplies}
+              onChange={(event) =>
+                onSettingsChange({ ...current, forwardThreadReplies: event.target.checked })
+              }
+            />
+            Continue in Factory Factory from Slack
+          </label>
+          <p
+            id={`${id}-slack-forward-thread-replies-help`}
+            className="pl-6 text-xs text-muted-foreground"
+          >
+            After the bot posts a notice, human replies in a linked thread go to the original
+            session. The Slack app needs the <code>chat:write</code> scope to post the notice.
+          </p>
+        </div>
         <label className="flex items-start gap-2 text-sm">
           <input
             type="checkbox"

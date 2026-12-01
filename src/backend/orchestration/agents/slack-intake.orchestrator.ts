@@ -5,6 +5,7 @@ import {
 } from '@/backend/services/agent-definition';
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import { jobRunner } from '@/backend/services/job-runner.service';
+import type { createSlackFollowupRouting } from './slack-followup-routing.orchestrator';
 import { createSlackSocket } from './slack-socket';
 
 const JOB = 'agent-slack-intake';
@@ -12,6 +13,7 @@ const JOB = 'agent-slack-intake';
 type SlackIntakeServices = {
   slackConnectionService: Pick<typeof slackConnectionService, 'getAppCredentials'>;
   configService: { getAgentRuntimeLimits(): { slackIntakeEnabled: boolean } };
+  slackFollowupRouting?: Pick<ReturnType<typeof createSlackFollowupRouting>, 'persistThreadReply'>;
 };
 
 /**
@@ -29,6 +31,8 @@ export function createSlackIntake(
       getServices().slackConnectionService.getAppCredentials(connectionId),
     isEnabled: () => getServices().configService.getAgentRuntimeLimits().slackIntakeEnabled,
     ingestEvent,
+    persistThreadReply: async (event) =>
+      (await getServices().slackFollowupRouting?.persistThreadReply(event)) ?? false,
   });
   jobRunner.register({
     name: JOB,

@@ -41,4 +41,11 @@ export const slackConnectionTestSchema = z.strictObject({
   valid: z.literal(true),
   workspaceName: z.string(),
 });
+export const slackFollowupHistoryItemSchema = z.strictObject({
+  id: z.string().min(1),
+  channelId: z.string().min(1),
+  status: z.string().min(1),
+  reason: z.string().nullable(),
+  createdAt: z.iso.datetime(),
+});
 export type SlackConnectionSummary = z.infer<typeof slackConnectionSummarySchema>;

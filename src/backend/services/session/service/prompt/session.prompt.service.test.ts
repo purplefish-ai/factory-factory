@@ -10,6 +10,7 @@ import { AcpEventProcessor } from '@/backend/services/session/service/events/acp
 import { SessionLifecycleEventService } from '@/backend/services/session/service/lifecycle/session-lifecycle-event.service';
 import { createDeferredCall } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
 import { userSettingsService } from '@/backend/services/settings';
+import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 import { SessionService } from './session.service';
 
 vi.mock('@/backend/services/settings', () => ({
@@ -25,6 +26,7 @@ function createPromptService(eventAuthority?: EventSessionAuthority) {
   };
   const sessionDomainService = {
     setRuntimeSnapshot: vi.fn(),
+    markIdle: vi.fn(),
   };
   const acpEventProcessor = {
     getWorkspaceId: vi.fn().mockReturnValue('workspace-1'),
@@ -154,6 +156,33 @@ it('keeps preview details while becoming idle after a prompt and wakes queued pr
   );
   expect(sessionDomainService.setRuntimeSnapshot.mock.calls[0]?.[1].work.promptInFlight).toBe(true);
   expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1');
+});
+
+it('abandons a caller-revoked prompt at the ACP boundary without recording a provider failure', async () => {
+  const h = createPromptService();
+  const rejection = new SessionPromptNotSentError('Caller authorization changed');
+  const guard = {
+    check: vi
+      .fn<() => Promise<void>>()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValue(rejection),
+    assertCurrent: vi.fn(),
+  };
+  h.acpEventProcessor.abandonPromptTurn.mockReturnValue(true);
+  h.runtimeManager.sendPrompt.mockImplementation(
+    async (_id, _prompt, _timeout, _observation, currentGuard) => {
+      await currentGuard.check();
+    }
+  );
+
+  await expect(h.service.sendSessionMessage('session-1', 'Rejected update', guard)).rejects.toBe(
+    rejection
+  );
+  expect(guard.check).toHaveBeenCalledTimes(2);
+  expect(h.lifecycleEventService.record).not.toHaveBeenCalled();
+  expect(h.acpEventProcessor.abandonPromptTurn).toHaveBeenCalledWith('session-1', 'attempt-key');
+  expect(h.sessionDomainService.markIdle).toHaveBeenCalledWith('session-1', 'alive');
+  expect(h.promptTurnCompletionService.schedule).not.toHaveBeenCalled();
 });
 
 function createLifecyclePromptHarness() {

@@ -13,8 +13,15 @@ const STATUS: Record<Delivery['status'], string> = {
   REVIEWED: 'Reviewed',
   SUPPRESSED: 'Skipped',
 };
+const STATUS_VARIANT: Partial<Record<Delivery['status'], 'destructive' | 'warning'>> = {
+  FAILED: 'destructive',
+  UNCERTAIN: 'warning',
+};
 
 function labelFor(delivery: Delivery): string {
+  if (delivery.lane === 'FOLLOWUP_NOTICE') {
+    return 'Slack reply forwarding notice';
+  }
   if (delivery.lane === 'OUTCOME_DM') {
     return 'Outcome DM';
   }
@@ -57,8 +64,9 @@ export function EventRunSlackDeliveries({
       <p className="font-medium">Slack delivery</p>
       <ul aria-label="Slack delivery" className="space-y-2">
         {deliveries.map((delivery) => {
+          const isNotice = delivery.lane === 'FOLLOWUP_NOTICE';
           const permalink =
-            delivery.lane === 'THREAD' && delivery.status === 'SENT'
+            (delivery.lane === 'THREAD' || isNotice) && delivery.status === 'SENT'
               ? slackPermalink(delivery.permalink)
               : null;
           const mayReview =
@@ -68,13 +76,7 @@ export function EventRunSlackDeliveries({
               <div className="flex flex-wrap items-center gap-2">
                 <span>{labelFor(delivery)}</span>
                 <Badge
-                  variant={
-                    delivery.status === 'FAILED'
-                      ? 'destructive'
-                      : delivery.status === 'UNCERTAIN'
-                        ? 'warning'
-                        : 'outline'
-                  }
+                  variant={STATUS_VARIANT[delivery.status] ?? 'outline'}
                   title={delivery.reasonCode ?? undefined}
                 >
                   {STATUS[delivery.status]}
@@ -86,7 +88,8 @@ export function EventRunSlackDeliveries({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-primary hover:underline"
                   >
-                    View Slack reply <ArrowSquareOutIcon className="size-3" />
+                    {isNotice ? 'View Slack notice' : 'View Slack reply'}{' '}
+                    <ArrowSquareOutIcon className="size-3" />
                     <span className="sr-only"> (opens in new tab)</span>
                   </a>
                 )}
@@ -94,6 +97,8 @@ export function EventRunSlackDeliveries({
               {delivery.reasonCode === 'SLACK_POST_MISSING_SCOPE' && (
                 <p className="text-xs text-muted-foreground">
                   Add the chat:write scope to the Slack app, then reinstall it.
+                  {isNotice &&
+                    ' Reconnect the bot in Factory Factory. Reply forwarding starts after the bot posts the notice.'}
                 </p>
               )}
               {mayReview && (

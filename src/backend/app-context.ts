@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
+import { createSlackFollowupDispatch } from '@/backend/orchestration/agents/slack-followup-dispatch.orchestrator';
+import { createSlackFollowupRouting } from '@/backend/orchestration/agents/slack-followup-routing.orchestrator';
 import {
   createSlackThreadActions,
   createSlackThreadBindingReader,
@@ -74,6 +76,7 @@ import {
   agentSlackThreadBinding,
   slackConnectionService,
   slackDeliveryService,
+  slackFollowupInbox,
 } from './services/agent-definition';
 import { applicationReleaseService } from './services/application-update';
 import { applicationUpdateAdmission } from './services/application-update-admission.service';
@@ -212,6 +215,9 @@ export type ApplicationServices = BridgeServices & {
   cryptoService: typeof cryptoService;
   slackConnectionService: typeof slackConnectionService;
   slackDeliveryService: typeof slackDeliveryService;
+  slackFollowupInbox: typeof slackFollowupInbox;
+  slackFollowupRouting: ReturnType<typeof createSlackFollowupRouting>;
+  slackFollowupDispatch: { run(signal: AbortSignal): Promise<void> };
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
@@ -427,6 +433,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     cryptoService,
     slackConnectionService,
     slackDeliveryService,
+    slackFollowupInbox,
     agentSlackThreadBinding,
     slackThreadBindingReader: createSlackThreadBindingReader({
       readRouteForSession: (sessionId) =>
@@ -438,6 +445,30 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         services.sessionDataService.findWorkspaceIdForSession(sessionId),
       findSessionOrigin: (sessionId) =>
         services.sessionDataService.findEventSessionOrigin(sessionId),
+    }),
+    slackFollowupRouting: createSlackFollowupRouting({
+      inbox: slackFollowupInbox,
+      readCurrent: (id) => services.slackThreadBindingReader.readCurrent(id),
+      postFollowupNotice: (input) => services.slackDeliveryService.postFollowupNotice(input),
+    }),
+    slackFollowupDispatch: createSlackFollowupDispatch({
+      inbox: {
+        ...slackFollowupInbox,
+        authorize: (item) => services.slackFollowupRouting.authorizeReply(item),
+      },
+      readCurrent: (id) => services.slackThreadBindingReader.readCurrent(id),
+      readyRuntime: (id) => {
+        const runtime = services.acpRuntimeManager.getClient(id);
+        return runtime?.isRunning() &&
+          !runtime.configurationReady &&
+          !runtime.pendingConfigUpdates &&
+          !runtime.isPromptInFlight &&
+          !services.acpRuntimeManager.isStopInProgress(id) &&
+          services.sessionDomainService.getQueueLength(id, { includeDispatching: true }) === 0
+          ? runtime
+          : null;
+      },
+      send: (id, message, guard) => services.sessionService.sendSessionMessage(id, message, guard),
     }),
     slackThread: createSlackThreadActions({
       readBinding: (sessionId) =>

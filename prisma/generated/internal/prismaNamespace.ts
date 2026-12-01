@@ -423,6 +423,7 @@ export const ModelName = {
   AgentRun: 'AgentRun',
   AgentSlackThreadBinding: 'AgentSlackThreadBinding',
   AgentSlackDelivery: 'AgentSlackDelivery',
+  AgentSlackFollowup: 'AgentSlackFollowup',
   AgentSourceState: 'AgentSourceState',
   AgentSourcePage: 'AgentSourcePage',
   AgentSourceCheckpoint: 'AgentSourceCheckpoint',
@@ -453,7 +454,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2381,6 +2382,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AgentSlackFollowup: {
+      payload: Prisma.$AgentSlackFollowupPayload<ExtArgs>
+      fields: Prisma.AgentSlackFollowupFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentSlackFollowupFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentSlackFollowupFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentSlackFollowupFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentSlackFollowupFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        findMany: {
+          args: Prisma.AgentSlackFollowupFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>[]
+        }
+        create: {
+          args: Prisma.AgentSlackFollowupCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        createMany: {
+          args: Prisma.AgentSlackFollowupCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentSlackFollowupCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentSlackFollowupDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        update: {
+          args: Prisma.AgentSlackFollowupUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentSlackFollowupDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentSlackFollowupUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentSlackFollowupUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentSlackFollowupUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentSlackFollowupPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentSlackFollowupAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentSlackFollowup>
+        }
+        groupBy: {
+          args: Prisma.AgentSlackFollowupGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSlackFollowupGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentSlackFollowupCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentSlackFollowupCountAggregateOutputType> | number
+        }
+      }
+    }
     AgentSourceState: {
       payload: Prisma.$AgentSourceStatePayload<ExtArgs>
       fields: Prisma.AgentSourceStateFieldRefs
@@ -3901,6 +3976,7 @@ export const AgentConnectionScalarFieldEnum = {
   credentialsEncrypted: 'credentialsEncrypted',
   appCredentialsEncrypted: 'appCredentialsEncrypted',
   appId: 'appId',
+  slackFollowupRevision: 'slackFollowupRevision',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -4023,6 +4099,36 @@ export const AgentSlackDeliveryScalarFieldEnum = {
 } as const
 
 export type AgentSlackDeliveryScalarFieldEnum = (typeof AgentSlackDeliveryScalarFieldEnum)[keyof typeof AgentSlackDeliveryScalarFieldEnum]
+
+
+export const AgentSlackFollowupScalarFieldEnum = {
+  id: 'id',
+  connectionId: 'connectionId',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  threadRootTs: 'threadRootTs',
+  replyTs: 'replyTs',
+  actorId: 'actorId',
+  sourceUrl: 'sourceUrl',
+  text: 'text',
+  bindingId: 'bindingId',
+  runId: 'runId',
+  sessionId: 'sessionId',
+  definitionRevision: 'definitionRevision',
+  triggerRevision: 'triggerRevision',
+  activationGeneration: 'activationGeneration',
+  installationRevision: 'installationRevision',
+  status: 'status',
+  reason: 'reason',
+  attemptGeneration: 'attemptGeneration',
+  nextAttemptAt: 'nextAttemptAt',
+  deadlineAt: 'deadlineAt',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type AgentSlackFollowupScalarFieldEnum = (typeof AgentSlackFollowupScalarFieldEnum)[keyof typeof AgentSlackFollowupScalarFieldEnum]
 
 
 export const AgentSourceStateScalarFieldEnum = {
@@ -4717,6 +4823,7 @@ export type GlobalOmitConfig = {
   agentRun?: Prisma.AgentRunOmit
   agentSlackThreadBinding?: Prisma.AgentSlackThreadBindingOmit
   agentSlackDelivery?: Prisma.AgentSlackDeliveryOmit
+  agentSlackFollowup?: Prisma.AgentSlackFollowupOmit
   agentSourceState?: Prisma.AgentSourceStateOmit
   agentSourcePage?: Prisma.AgentSourcePageOmit
   agentSourceCheckpoint?: Prisma.AgentSourceCheckpointOmit

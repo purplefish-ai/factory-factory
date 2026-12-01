@@ -86,6 +86,49 @@ function claim(deliveryKey = 'answer', contentDigest = 'digest', at = now) {
   return accessor.claimThread({ bindingId, deliveryKey, contentDigest, kind: 'QUESTION', now: at });
 }
 
+it('posts a forwarding notice once even when the agent itself is read only', async () => {
+  const request = vi.fn<typeof fetch>(async () =>
+    Response.json({ ok: true, channel: 'C1', ts: '102.123456' })
+  );
+  const service = createSlackDeliveryService(() => 'xoxb-pilot', request);
+  const binding = {
+    id: bindingId,
+    connectionId: 'slack',
+    workspaceId: 'T1',
+    appId: 'A1',
+    channelId: 'C1',
+    threadRootTs: '100.001',
+    reactorId: 'U1',
+    canReply: false,
+    notifyOutcome: false,
+    notifyQuestion: false,
+    ffWorkspaceId: 'workspace',
+    triggerLabel: 'Investigate',
+  };
+  const input = {
+    binding,
+    deliveryKey: '1:1:0',
+    authorize: async () => binding,
+    signal: new AbortController().signal,
+  };
+
+  await service.postFollowupNotice({ ...input, authorize: () => Promise.resolve(null) });
+  expect(request).not.toHaveBeenCalled();
+  await service.postFollowupNotice(input);
+  await service.postFollowupNotice(input);
+
+  expect(request).toHaveBeenCalledOnce();
+  expect(request.mock.calls[0]?.[1]?.body).toEqual(
+    expect.stringContaining('"thread_ts":"100.001"')
+  );
+  expect(await db.prisma.agentSlackDelivery.findFirst({ where: { bindingId } })).toMatchObject({
+    lane: 'FOLLOWUP_NOTICE',
+    status: 'SENT',
+    slackChannelId: 'C1',
+    slackMessageTs: '102.123456',
+  });
+});
+
 it('claims a single attempt across concurrent calls and rejects a changed reply', async () => {
   const [a, b] = await Promise.all([claim(), claim()]);
   expect([a.claimed, b.claimed].filter(Boolean)).toHaveLength(1);

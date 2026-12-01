@@ -49,6 +49,14 @@ sources, and need the checks that cover them.
    Record verified channel types and providers separately from the mocked
    integration tests.
 
+   In the same isolated app, opt in to **Continue in Factory Factory from
+   Slack**, start a workspace, and wait for the forwarding notice. Add a human
+   reply to the Slack thread and confirm it reaches the original session once.
+   Repeat while the session is busy and while it is stopped. Then pause the
+   automation and confirm a late reply neither starts another workspace nor
+   reaches the original session. Use **Admin → Integrations → Slack** to check
+   the reply disposition.
+
 ## Mistakes this prevents
 
 - Running the live GitHub check in CI, or against a repository you care about.

@@ -2,6 +2,7 @@ import type { slackDeliveryService } from '@/backend/services/agent-definition';
 import type { configService } from '@/backend/services/config.service';
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import { jobRunner } from '@/backend/services/job-runner.service';
+import type { createSlackFollowupRouting } from './slack-followup-routing.orchestrator';
 import type { createSlackThreadBindingReader } from './slack-thread.orchestrator';
 
 const JOB = 'agent-slack-notifications';
@@ -12,6 +13,7 @@ export type SlackNotificationPorts = {
     ReturnType<typeof createSlackThreadBindingReader>,
     'readCurrentForRun'
   >;
+  slackFollowupRouting?: Pick<ReturnType<typeof createSlackFollowupRouting>, 'postNotices'>;
 };
 
 export function createSlackNotifications(
@@ -31,6 +33,7 @@ export function createSlackNotifications(
         configService: config,
         slackDeliveryService: delivery,
         slackThreadBindingReader,
+        slackFollowupRouting,
       } = getServices();
       if (signal.aborted || !config.getAgentRuntimeLimits().slackIntakeEnabled) {
         return;
@@ -40,6 +43,9 @@ export function createSlackNotifications(
         origin: config.getTailscaleConfig?.()?.origin,
         signal,
       });
+      if (!signal.aborted) {
+        await slackFollowupRouting?.postNotices(signal);
+      }
     },
   });
   return { start: () => runner.start(JOB), stop: () => runner.stop(JOB) };

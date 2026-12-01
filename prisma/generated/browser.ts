@@ -190,6 +190,11 @@ export type AgentSlackThreadBinding = Prisma.AgentSlackThreadBindingModel
  */
 export type AgentSlackDelivery = Prisma.AgentSlackDeliveryModel
 /**
+ * Model AgentSlackFollowup
+ * A received Slack reply has one immutable disposition and at most one original session.
+ */
+export type AgentSlackFollowup = Prisma.AgentSlackFollowupModel
+/**
  * Model AgentSourceState
  * 
  */
