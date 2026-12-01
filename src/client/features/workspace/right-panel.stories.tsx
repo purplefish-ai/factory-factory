@@ -432,6 +432,9 @@ export const AlignedToolbars: Story = {
     await canvas.findByText('No changes');
     const chatToolbar = canvas.getByTestId('chat-toolbar');
     const changesToolbar = canvas.getByTestId('workspace-tools-toolbar');
+    await expect(
+      await within(changesToolbar).findByRole('img', { name: '3 unread inbox messages' })
+    ).toBeVisible();
     const chatBounds = chatToolbar.getBoundingClientRect();
     const changesBounds = changesToolbar.getBoundingClientRect();
     await expect(chatBounds.top).toBe(changesBounds.top);
