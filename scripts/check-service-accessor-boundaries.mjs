@@ -123,6 +123,19 @@ const ACCESSOR_POLICIES = {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/slack/slack-connection.accessor',
   },
+  slackThreadBindingAccessor: {
+    owner: 'agent-definition',
+    module: 'src/backend/services/agent-definition/resources/slack/slack-thread-binding.accessor',
+  },
+  slackThreadDeliveryAccessor: {
+    owner: 'agent-definition',
+    module: 'src/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor',
+  },
+  isRecordedSlackVerificationTarget: {
+    owner: 'agent-definition',
+    module:
+      'src/backend/services/agent-definition/resources/slack/slack-verification-target.accessor',
+  },
   codexAccountBackupAccessor: {
     owner: 'codex-accounts',
     module: 'src/backend/services/codex-accounts/resources/codex-account-backup.accessor',
