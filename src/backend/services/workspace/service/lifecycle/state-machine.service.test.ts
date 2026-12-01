@@ -297,20 +297,6 @@ describe('WorkspaceStateMachineService', () => {
       expect(result.status).toBe('ARCHIVING');
     });
 
-    it('should transition from ARCHIVING to ARCHIVED', async () => {
-      const workspace = { id: 'ws-1', status: 'ARCHIVING' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVED' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
-
-      const result = await workspaceStateMachine.transition('ws-1', 'ARCHIVED', {
-        archiveAttemptId: 'attempt',
-      });
-
-      expect(result.status).toBe('ARCHIVED');
-    });
-
     it('should not set initCompletedAt when rolling back ARCHIVING to READY', async () => {
       const workspace = { id: 'ws-1', status: 'ARCHIVING' };
       const updatedWorkspace = { ...workspace, status: 'READY' };
@@ -672,17 +658,24 @@ describe('WorkspaceStateMachineService', () => {
   });
 
   describe('markArchived', () => {
-    it('should transition workspace to ARCHIVED from ARCHIVING', async () => {
-      const workspace = { id: 'ws-1', status: 'ARCHIVING' };
-      const updatedWorkspace = { ...workspace, status: 'ARCHIVED' };
+    it.each([
+      ['markArchived', () => workspaceStateMachine.markArchived('ws-1', 'attempt')],
+      [
+        'transition',
+        () => workspaceStateMachine.transition('ws-1', 'ARCHIVED', { archiveAttemptId: 'attempt' }),
+      ],
+    ] as const)(
+      'fences %s by the current archive token and clears the checkpoint',
+      async (_method, archive) => {
+        mockUpdateManyAndReturn.mockResolvedValue([{ id: 'ws-1', status: 'ARCHIVED' }]);
 
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateManyAndReturn.mockResolvedValue([updatedWorkspace]);
-
-      const result = await workspaceStateMachine.markArchived('ws-1', 'attempt');
-
-      expect(result.status).toBe('ARCHIVED');
-    });
+        expect((await archive()).status).toBe('ARCHIVED');
+        expect(mockUpdateManyAndReturn).toHaveBeenCalledExactlyOnceWith({
+          where: { id: 'ws-1', status: 'ARCHIVING', archiveAttemptId: 'attempt' },
+          data: { status: 'ARCHIVED', archiveAttemptId: null, archiveIncomplete: false },
+        });
+      }
+    );
 
     it('should throw error when trying to mark archived from READY', async () => {
       const workspace = { id: 'ws-1', status: 'READY' };

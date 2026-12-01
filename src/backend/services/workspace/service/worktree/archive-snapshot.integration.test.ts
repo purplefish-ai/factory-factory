@@ -165,18 +165,53 @@ describe('archive snapshot against real Git', () => {
   });
 
   it.each(['invalid-ref', 'a'.repeat(40)])(
-    'keeps a legacy archive claimable when its ref cannot resolve (%s)',
+    'refuses legacy worktree cleanup until its unreadable archive ref is repaired (%s)',
     async (contents) => {
+      const workspace = makeWorkspace({ status: 'ARCHIVING', archiveAttemptId: null });
+      await makeUncommittedChanges();
+      await worktreeLifecycleService.snapshotWorkspaceWorktree(workspace, {});
+      const saved = await archiveRef();
       const refFile = path.join(repoPath, '.git', ARCHIVE_REF);
-      await mkdir(path.dirname(refFile), { recursive: true });
       await writeFile(refFile, `${contents}\n`);
+
       await expect(
-        worktreeLifecycleService.archiveRemovalMayHaveStarted(
-          makeWorkspace({ status: 'ARCHIVING', archiveAttemptId: null })
-        )
-      ).rejects.toThrow(/ref/);
+        worktreeLifecycleService.cleanupWorkspaceWorktree(workspace, {})
+      ).rejects.toThrow(`Unable to verify archive ref ${ARCHIVE_REF}`);
+      expect(await readFile(path.join(worktreePath, 'untracked.txt'), 'utf8')).toBe('untracked\n');
+      expect(await readFile(refFile, 'utf8')).toBe(`${contents}\n`);
+
+      await writeFile(refFile, `${saved}\n`);
+      await expect(worktreeLifecycleService.archiveRemovalMayHaveStarted(workspace)).resolves.toBe(
+        true
+      );
     }
   );
+
+  it('can repeat a private snapshot before the removal checkpoint without losing worktree changes', async () => {
+    await git(worktreePath, 'checkout', '--detach');
+    await makeUncommittedChanges();
+    const workspace = makeWorkspace({
+      status: 'ARCHIVING',
+      archiveAttemptId: 'current',
+      archiveIncomplete: false,
+    });
+    const originalHead = await git(worktreePath, 'rev-parse', 'HEAD');
+    await worktreeLifecycleService.snapshotWorkspaceWorktree(workspace, {});
+    const first = await archiveRef();
+    // The process stopped after writing the ref and before checkpointing or removing anything.
+    await writeFile(path.join(worktreePath, 'after-crash.txt'), 'changed before recovery');
+    await expect(worktreeLifecycleService.archiveRemovalMayHaveStarted(workspace)).resolves.toBe(
+      false
+    );
+    await worktreeLifecycleService.snapshotWorkspaceWorktree(workspace, {});
+    const second = await archiveRef();
+    expect(second).not.toBe(first);
+    expect(await git(worktreePath, 'rev-parse', 'HEAD')).toBe(originalHead);
+    expect(await git(repoPath, 'show', `${second}:untracked.txt`)).toBe('untracked');
+    expect(await git(repoPath, 'show', `${second}:after-crash.txt`)).toBe(
+      'changed before recovery'
+    );
+  });
 
   it('never commits the deletions of a partly removed worktree when archive is retried', async () => {
     await makeUncommittedChanges();

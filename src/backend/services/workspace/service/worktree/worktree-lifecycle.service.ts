@@ -150,6 +150,8 @@ class WorktreeLifecycleService {
   /**
    * Only pre-upgrade ARCHIVING rows can lack an attempt token. For those rows
    * the old snapshot ref is evidence that removal may already have started.
+   * An unreadable ref must fail the claim: the worktree could still be the
+   * only recoverable copy, and returning true would authorize its removal.
    */
   async archiveRemovalMayHaveStarted(workspace: WorkspaceWithProject): Promise<boolean> {
     if (workspace.archiveIncomplete) {

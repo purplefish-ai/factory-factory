@@ -261,6 +261,9 @@ async function completeArchive(
       await assertArchiveOwnership(workspace.id, progress.attemptId);
       await worktreeLifecycleService.snapshotWorkspaceWorktree(workspace, options);
     }
+    // If the process dies after Git succeeds but before this write, recovery
+    // can repeat the snapshot of the intact worktree. This attempt cannot
+    // start removal until its checkpoint succeeds.
     if (!(await workspaceArchiveLeaseService.checkpointRemoval(workspace.id, progress.attemptId))) {
       throw new ArchiveOwnershipLostError();
     }

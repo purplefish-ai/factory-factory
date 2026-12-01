@@ -88,6 +88,11 @@ it('renews only an ARCHIVING row', async () => {
     where: { id: 'archiving' },
     data: { name: 'unrelated write' },
   });
+  // Supply a matching token on the archived row to isolate the status predicate.
+  await db.prisma.workspace.update({
+    where: { id: 'archived' },
+    data: { archiveAttemptId: claim.attemptId, updatedAt: old },
+  });
   const renewedAt = new Date();
 
   expect(await accessor.renewArchiving('archiving', claim.attemptId, renewedAt)).toBe(true);

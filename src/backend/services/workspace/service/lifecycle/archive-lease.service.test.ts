@@ -125,12 +125,12 @@ describe('workspaceArchiveLeaseService', () => {
     expect(released).toBe(true);
   });
 
-  it('drains the timer when a renewal fails or finds the row settled', async () => {
+  it('retries a transient renewal error and stops the timer once the token loses ownership', async () => {
     accessor.renewArchiving
       .mockRejectedValueOnce(new Error('database is locked'))
       .mockResolvedValueOnce(false);
     const lease = workspaceArchiveLeaseService.hold('ws', 'attempt');
-    await vi.advanceTimersByTimeAsync(2 * ARCHIVE_LEASE_RENEW_MS);
+    await vi.advanceTimersByTimeAsync(5 * ARCHIVE_LEASE_RENEW_MS);
     expect(accessor.renewArchiving).toHaveBeenCalledTimes(2);
     await lease.release();
   });

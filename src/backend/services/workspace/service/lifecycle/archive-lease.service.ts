@@ -59,13 +59,20 @@ class WorkspaceArchiveLeaseService {
     return workspaceArchiveRecoveryAccessor.checkpointRemoval(workspaceId, attemptId);
   }
 
-  /** Renew the row's lease every `ARCHIVE_LEASE_RENEW_MS` until released. */
+  /** Renew the row's lease every `ARCHIVE_LEASE_RENEW_MS` until released or ownership is lost. */
   hold(workspaceId: string, attemptId: string): ArchiveLease {
     let renewal: Promise<void> | null = null;
     const renew = async () => {
       const renewedAt = new Date();
       try {
-        await workspaceArchiveRecoveryAccessor.renewArchiving(workspaceId, attemptId, renewedAt);
+        const renewed = await workspaceArchiveRecoveryAccessor.renewArchiving(
+          workspaceId,
+          attemptId,
+          renewedAt
+        );
+        if (!renewed) {
+          clearInterval(timer);
+        }
       } catch (error) {
         logger.warn('Failed to renew archive lease', {
           workspaceId,

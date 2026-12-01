@@ -327,6 +327,29 @@ describe('gitOpsService', () => {
     );
   });
 
+  it.each([
+    { code: 128, stdout: '', stderr: '' },
+    { code: 0, stdout: '', stderr: 'warning: ignoring broken ref' },
+    { code: 0, stdout: 'refs/factory-factory/archive/ws-1\n', stderr: '' },
+  ])(
+    'rejects an unresolved archive ref when enumeration is inconclusive: %o',
+    async (enumeration) => {
+      const ref = 'refs/factory-factory/archive/ws-1';
+      mockGitCommand
+        .mockResolvedValueOnce({ code: 1, stdout: '', stderr: '' })
+        .mockResolvedValueOnce(enumeration);
+
+      await expect(gitOpsService.readPrivateRef('/repo', ref)).rejects.toMatchObject({
+        message: `Unable to verify archive ref ${ref}`,
+        cause: enumeration,
+      });
+      expect(mockGitCommand).toHaveBeenLastCalledWith(
+        ['for-each-ref', '--format=%(refname)', ref],
+        '/repo'
+      );
+    }
+  );
+
   describe('removeWorktree', () => {
     let onDisk: Set<string>;
 

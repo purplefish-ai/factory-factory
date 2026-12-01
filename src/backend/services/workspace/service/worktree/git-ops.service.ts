@@ -275,7 +275,7 @@ class GitOpsService {
       return commit;
     }
     // rev-parse also returns 1 for malformed refs and missing target objects.
-    // Only a clean enumeration with no matching ref proves it was never written.
+    // Only a clean enumeration with no matching ref establishes that it is absent.
     const refs = await gitCommand(['for-each-ref', '--format=%(refname)', ref], cwd);
     if (refs.code !== 0 || refs.stderr.trim() || refs.stdout.split(/\r?\n/).includes(ref)) {
       throw new ApplicationError('INTERNAL_ERROR', `Unable to verify archive ref ${ref}`, {

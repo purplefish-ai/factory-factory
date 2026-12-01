@@ -33,13 +33,12 @@ minutes before a restart stayed ARCHIVING, read-only, until a later restart.
   archive of a stale row claims it the same way.
 - A takeover goes forward under the rules of
   [archive moves forward after its snapshot](2026-11-25-archive-moves-forward-after-its-snapshot.md):
-  each attempt persists `archiveIncomplete` before removal, even when no commit
-  or ref exists. A takeover skips the snapshot when that flag is set. Before
-  claiming a pre-upgrade row with no token, recovery checks its legacy ref. The
-  timestamp-and-token CAS carries that evidence into the flag so it survives a
-  second crash immediately after the claim. An uncertain read leaves the row
-  available for recovery. A taken-over row has no known previous status, so a
-  failure leaves it FAILED.
+  the removal checkpoint precedes removal even without a commit or ref. Recovery
+  can repeat a snapshot after an earlier crash before the checkpoint, when
+  removal could never have started. A checkpoint skips the snapshot. For a
+  pre-upgrade row, the claim carries legacy ref evidence atomically. An
+  unreadable ref stops the claim so recovery cannot remove an unsnapshotted
+  worktree. A taken-over row has no prior status, so a failure leaves it FAILED.
 - At most every 30 minutes the job also removes up to 20 Git registrations left
   for ARCHIVED workspaces: registered at `<canonical base>/workspace-<id>` of
   the workspace's own project, unlocked, with nothing at that path. Each goes by
