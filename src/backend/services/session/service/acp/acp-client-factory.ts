@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
+import { z } from 'zod';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { AcpClientHandler } from './acp-client-handler';
@@ -77,6 +78,27 @@ function resolveSpawnCommand(options: AcpClientOptions): SpawnCommand {
   return resolveProviderAcpSpawnCommand(options.provider);
 }
 
+function createAdapterEnvironment(
+  options: AcpClientOptions,
+  runtimeEnv: NodeJS.ProcessEnv
+): NodeJS.ProcessEnv {
+  const isCodex = options.provider === 'CODEX';
+  const env = {
+    ...runtimeEnv,
+    BROWSER: 'none',
+    ELECTRON_RUN_AS_NODE: '1',
+    ...(isCodex ? { DOTENV_CONFIG_QUIET: 'true', DISABLE_MCP_CONFIG_FILTERING: 'true' } : {}),
+  };
+  if (isCodex && options.resumeProviderSessionId && options.model && options.model !== 'default') {
+    // Codex compares models during load, before ACP can set a session option.
+    const config = runtimeEnv.CODEX_CONFIG
+      ? z.record(z.string(), z.unknown()).nullable().parse(JSON.parse(runtimeEnv.CODEX_CONFIG))
+      : undefined;
+    return { ...env, CODEX_CONFIG: JSON.stringify({ ...config, model: options.model }) };
+  }
+  return env;
+}
+
 export class AcpClientFactory {
   private acpStartupTimeoutMs = DEFAULT_ACP_STARTUP_TIMEOUT_MS;
   private acpSessionCreationTimeoutMs = DEFAULT_ACP_SESSION_CREATION_TIMEOUT_MS;
@@ -131,12 +153,7 @@ export class AcpClientFactory {
     const child = spawn(spawnCommand.command, spawnCommand.args, {
       cwd: options.workingDir,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: {
-        ...runtimeEnv,
-        BROWSER: 'none',
-        ELECTRON_RUN_AS_NODE: '1',
-        ...(isCodex ? { DOTENV_CONFIG_QUIET: 'true', DISABLE_MCP_CONFIG_FILTERING: 'true' } : {}),
-      },
+      env: createAdapterEnvironment(options, runtimeEnv),
       detached: ownsGroup,
     });
 
