@@ -184,20 +184,20 @@ async function fetchReactionTarget(
     throw slackContextFailures.failed();
   }
   const { message } = parsed.data;
+  const rootTs = message.thread_ts ?? message.ts;
   if (
     message.type === 'message' &&
     message.user &&
     message.bot_id === undefined &&
     message.bot_profile === undefined &&
     message.subtype === undefined &&
-    message.thread_ts === undefined &&
+    message.ts === rootTs &&
     !message.hidden &&
     isSlackVerificationText(message.text ?? '')
   ) {
     return null;
   }
   const target = normalizeSlackContextMessage(message);
-  const rootTs = message.thread_ts ?? message.ts;
   if (!target || compareSlackTimestamps(rootTs, target.ts) > 0) {
     throw slackContextFailures.failed();
   }

@@ -94,7 +94,7 @@ it('fetches the exact target and captures the inclusive thread cutoff', async ()
   ]);
 });
 
-it('honors the thread toggle and blocks verification targets', async () => {
+it('honors the thread toggle', async () => {
   const request = responses(lookup());
   const result = await resolveSlackReactionContext(
     { event, config: { ...config, includeThread: false } },
@@ -107,12 +107,18 @@ it('honors the thread toggle and blocks verification targets', async () => {
     context: [{ text: expect.stringContaining('> Target as fetched') }],
   });
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['without replies', undefined],
+  ['with replies', target],
+])('blocks reactions to a verification root %s', async (_label, threadTs) => {
   const verification = await resolveSlackReactionContext(
-    { event, config },
+    { event, config: { ...config, includeThread: false } },
     {
       request: responses({
         ...lookup(),
-        message: message(target, 'Factory Factory check abcd-efgh-jkmn'),
+        message: message(target, 'Factory Factory check abcd-efgh-jkmn', threadTs),
       }),
       credentials,
     },
