@@ -180,7 +180,14 @@ export class SessionRuntimeExitCoordinator {
       this.dependencies.sessionDomainService.markProcessExit(
         event.sessionId,
         event.exitCode,
-        ...(deliberate ? [{ preserveQueuedInput: true }] : [])
+        ...(deliberate
+          ? [
+              {
+                preserveQueuedInput: true,
+                expectedExit: stopWillPersistIdle || bulkShutdownReserved,
+              },
+            ]
+          : [])
       );
       const session = await this.dependencies.repository.getSessionById(event.sessionId);
       if (!session) {

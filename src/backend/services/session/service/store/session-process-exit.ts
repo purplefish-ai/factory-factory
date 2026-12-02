@@ -3,6 +3,7 @@ import type { SessionStore, SnapshotReason } from './session-store.types';
 export function handleProcessExit(options: {
   store: SessionStore;
   code: number | null;
+  expectedExit?: boolean;
   preserveQueuedInput?: boolean;
   nowIso: () => string;
   markRuntime: (
@@ -18,9 +19,9 @@ export function handleProcessExit(options: {
     store: SessionStore,
     options: { reason: SnapshotReason; includeParitySnapshot: boolean }
   ) => void;
-}): void {
-  const { store, code, nowIso, markRuntime, forwardSnapshot } = options;
-  const unexpected = code === null || code !== 0;
+}): boolean {
+  const { store, code, expectedExit, nowIso, markRuntime, forwardSnapshot } = options;
+  const unexpected = !expectedExit && code !== 0;
 
   if (!options.preserveQueuedInput) {
     store.queue = [];
@@ -43,4 +44,6 @@ export function handleProcessExit(options: {
     reason: 'process_exit_reset',
     includeParitySnapshot: true,
   });
+
+  return unexpected;
 }

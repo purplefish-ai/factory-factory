@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionBackgroundDeliveryService } from '@/backend/services/session/service/delivery/session-background-delivery.service';
+import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { SessionStatus } from '@/shared/core';
 import { createLifecycleTestSession } from './session-lifecycle.test-helpers';
 import { SessionRuntimeExitCoordinator } from './session-runtime-exit.coordinator';
@@ -34,6 +35,7 @@ function createExitCoordinatorHarness(options?: {
   lifecycleStopping?: boolean;
   explicitStopReserved?: boolean;
   bulkShutdownReserved?: boolean;
+  domainService?: SessionDomainService;
 }) {
   const session = createLifecycleTestSession();
   const repository = {
@@ -86,7 +88,7 @@ function createExitCoordinatorHarness(options?: {
   const coordinator = new SessionRuntimeExitCoordinator({
     repository,
     providerIdentityService,
-    sessionDomainService: domain,
+    sessionDomainService: options?.domainService ?? domain,
     acpEventProcessor: processor,
     lifecycleEventService: lifecycleEvents,
     lifecycleGate,
@@ -301,15 +303,22 @@ describe('SessionRuntimeExitCoordinator', () => {
   );
 
   it.each([0, 1, null])(
-    'preserves idle status when an explicit lifecycle stop owns exit %s',
+    'publishes exit %s as expected when an explicit lifecycle stop owns it',
     async (exitCode) => {
+      const domainService = new SessionDomainService();
       const harness = createExitCoordinatorHarness({
         lifecycleStopping: true,
         explicitStopReserved: true,
+        domainService,
       });
 
       await harness.handlers.onRuntimeExit!(runtimeExit({ managed: true, exitCode }));
 
+      expect(domainService.getRuntimeSnapshot('session-1')).toMatchObject({
+        phase: 'idle',
+        processState: 'stopped',
+        lastExit: { code: exitCode, unexpected: false },
+      });
       expect(harness.repository.updateSession).not.toHaveBeenCalled();
       expect(harness.lifecycleEvents.record).not.toHaveBeenCalled();
       expect(harness.workflowFinalizer.finalizeRuntimeExit).toHaveBeenCalledOnce();
@@ -322,13 +331,19 @@ describe('SessionRuntimeExitCoordinator', () => {
   ] as const)(
     'persists the appropriate status for %s exits without an explicit stop reservation',
     async (_caseName, bulkShutdownReserved, status) => {
+      const domainService = new SessionDomainService();
       const harness = createExitCoordinatorHarness({
         lifecycleStopping: bulkShutdownReserved,
         bulkShutdownReserved,
+        domainService,
       });
 
       await harness.handlers.onRuntimeExit!(runtimeExit({ managed: true, exitCode: null }));
 
+      expect(domainService.getRuntimeSnapshot('session-1')).toMatchObject({
+        phase: bulkShutdownReserved ? 'idle' : 'error',
+        lastExit: { code: null, unexpected: !bulkShutdownReserved },
+      });
       expect(harness.repository.updateSession).toHaveBeenCalledWith('session-1', {
         status,
       });

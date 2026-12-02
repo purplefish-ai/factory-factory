@@ -669,7 +669,7 @@ export class SessionDomainService extends EventEmitter {
   markProcessExit(
     sessionId: string,
     code: number | null,
-    options?: { preserveQueuedInput?: boolean }
+    options?: { preserveQueuedInput?: boolean; expectedExit?: boolean }
   ): void {
     const store = this.registry.getOrCreateActive(sessionId);
     const pendingRequest = store.pendingInteractiveRequest;
@@ -682,10 +682,10 @@ export class SessionDomainService extends EventEmitter {
           (message) =>
             !(message.source || message.id.startsWith(WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX))
         );
-    handleProcessExit({
+    const unexpected = handleProcessExit({
       store,
       code,
-      preserveQueuedInput: options?.preserveQueuedInput,
+      ...options,
       nowIso: this.nowIso,
       markRuntime: (targetStore, updates) => {
         this.runtimeMachine.markRuntime(targetStore, updates, { caller: 'markProcessExit' });
@@ -695,10 +695,9 @@ export class SessionDomainService extends EventEmitter {
       },
     });
 
-    const notSentReason =
-      code === 0
-        ? 'Message was not sent because the agent process exited.'
-        : 'Message was not sent because the agent process exited unexpectedly.';
+    const notSentReason = unexpected
+      ? 'Message was not sent because the agent process exited unexpectedly.'
+      : 'Message was not sent because the agent process exited.';
     for (const message of discardedHumanMessages) {
       this.failMessage(sessionId, message, notSentReason);
     }
