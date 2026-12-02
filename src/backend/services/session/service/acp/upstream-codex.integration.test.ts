@@ -35,6 +35,10 @@ it('runs the released adapter with native config, image input and legacy identit
       HOME: dir,
       CODEX_HOME: dir,
       CODEX_PATH: fake,
+      CODEX_CONFIG: JSON.stringify({
+        model: 'native-default-model',
+        model_reasoning_effort: 'medium',
+      }),
       FF_ACP_PROBE_LOG: log,
     }),
   });
@@ -48,7 +52,11 @@ it('runs the released adapter with native config, image input and legacy identit
   };
   const childControls: Array<{ status: string; controllable: boolean }> = [];
   let observedHandle: AcpProcessHandle | undefined;
-  const create = async (resumeProviderSessionId?: string) => {
+  const create = async (
+    resumeProviderSessionId?: string,
+    model?: string,
+    purpose: 'active' | 'browse' = 'active'
+  ) => {
     const handle = await factory.createClient({
       sessionId: 'contract-session',
       options: {
@@ -56,6 +64,8 @@ it('runs the released adapter with native config, image input and legacy identit
         workingDir: dir,
         sessionId: 'contract-session',
         resumeProviderSessionId,
+        model,
+        purpose,
       },
       handlers: {
         onAcpEvent: (_id, event) => {
@@ -67,7 +77,7 @@ it('runs the released adapter with native config, image input and legacy identit
           }
         },
       },
-      metadata: { incarnationId: 'contract', purpose: 'active', installed: false },
+      metadata: { incarnationId: 'contract', purpose, installed: false },
       shutdownSignal: never,
       stopSignal: never,
       shouldDispatchRuntimeError: () => false,
@@ -99,9 +109,13 @@ it('runs the released adapter with native config, image input and legacy identit
   expect(childControls).toContainEqual({ status: 'running', controllable: false });
   expect(childControls).toContainEqual({ status: 'completed', controllable: false });
   const legacy = `sess_${handle.providerSessionId}`;
-  const resumed = await create(legacy);
-  expect(resumed.providerSessionId).toBe(legacy);
-  expect(resumed.sessionCreationOutcome.kind).toBe('resumed');
+  for (const purpose of ['active', 'browse'] as const) {
+    const resumed = await create(legacy, 'contract-model', purpose);
+    expect(resumed.providerSessionId).toBe(legacy);
+    expect(resumed.sessionCreationOutcome.kind).toBe('resumed');
+  }
+  const resumedWithDefault = await create(legacy, 'default');
+  expect(resumedWithDefault.sessionCreationOutcome.kind).toBe('resumed');
   const requests = z
     .array(z.object({ method: z.string(), params: z.record(z.string(), z.unknown()).optional() }))
     .parse(
@@ -111,9 +125,19 @@ it('runs the released adapter with native config, image input and legacy identit
         .map((line) => JSON.parse(line))
     );
   expect(requests.some((request) => request.method === 'config/value/write')).toBe(false);
-  expect(requests.find((request) => request.method === 'thread/resume')?.params?.threadId).toBe(
-    handle.providerSessionId
-  );
+  const resumes = requests.filter((request) => request.method === 'thread/resume');
+  const explicitModelResume = {
+    threadId: handle.providerSessionId,
+    config: { model: 'contract-model', model_reasoning_effort: 'medium' },
+  };
+  expect(resumes.map((request) => request.params)).toMatchObject([
+    explicitModelResume,
+    explicitModelResume,
+    {
+      threadId: handle.providerSessionId,
+      config: { model: 'native-default-model', model_reasoning_effort: 'medium' },
+    },
+  ]);
   const prompt = requests.find(
     (request) =>
       request.method === 'turn/start' && request.params?.threadId === handle.providerSessionId
