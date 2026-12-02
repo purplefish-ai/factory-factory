@@ -13,20 +13,27 @@ it.each([
   ['legacy dotenv override', 'true', undefined],
   ['current dotenv override', undefined, 'true'],
 ] as const)(
-  'disables inherited forwarded-header trust with %s for both tunnel modes',
+  'preserves browser trust checks and disables forwarded-header trust with %s',
   async (_name, legacyOverride, override) => {
     vi.stubEnv('TRUST_PROXY_HEADERS', 'true');
+    vi.stubEnv('DISABLE_CORS_CHECKS', 'true');
     vi.stubEnv('DOTENV_CONFIG_OVERRIDE', legacyOverride);
     vi.stubEnv('DOTENV_OVERRIDE', override);
     const projectRoot = await mkdtemp(join(tmpdir(), 'ff-proxy-startup-'));
-    await writeFile(join(projectRoot, '.env'), 'TRUST_PROXY_HEADERS=true\n');
+    await writeFile(
+      join(projectRoot, '.env'),
+      'TRUST_PROXY_HEADERS=true\nDISABLE_CORS_CHECKS=true\n'
+    );
     await mkdir(join(projectRoot, 'dist', 'client'), { recursive: true });
     await mkdir(join(projectRoot, 'dist', 'src', 'backend'), { recursive: true });
     await writeFile(
       join(projectRoot, 'dist', 'src', 'backend', 'index.js'),
       `require(${JSON.stringify(createRequire(import.meta.url).resolve('dotenv/config'))});
 const { createServer } = require('node:http');
-const server = createServer((_req, res) => res.end(process.env.TRUST_PROXY_HEADERS));
+const server = createServer((_req, res) => res.end(JSON.stringify({
+  trust: process.env.TRUST_PROXY_HEADERS,
+  disableChecks: process.env.DISABLE_CORS_CHECKS
+})));
 server.listen(0, '127.0.0.1', () => console.log('BACKEND_PORT:' + server.address().port));
 `
     );
@@ -38,7 +45,7 @@ server.listen(0, '127.0.0.1', () => console.log('BACKEND_PORT:' + server.address
         requestedPort: 3001,
       });
       const response = await fetch(`http://127.0.0.1:${backend.port}`);
-      expect(await response.text()).toBe('false');
+      expect(await response.json()).toEqual({ trust: 'false', disableChecks: 'false' });
     } finally {
       if (backend && backend.process.exitCode === null && backend.process.signalCode === null) {
         const exited = once(backend.process, 'exit');
