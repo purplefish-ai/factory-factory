@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 type PendingWorkspace =
   | { status: 'creating'; name: string }
-  | { status: 'created'; workspaceId: string }
+  | { status: 'created'; workspaceId: string; name: string }
   | { status: 'failed'; message: string };
 
 // Keep request outcomes across route changes, so returning to an optimistic

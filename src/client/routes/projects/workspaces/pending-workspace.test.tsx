@@ -1,10 +1,29 @@
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
+import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppHeaderProvider, useAppHeaderContext } from '@/client/components/app-header-context';
 import { setPendingWorkspace } from '@/client/lib/pending-workspace';
 import WorkspaceDetailPage from './detail';
+
+vi.mock('@/client/hooks/use-app-navigation-data', () => ({
+  getProjectSlugFromPath: () => 'project',
+  useAppNavigationDataContext: () => ({ selectedProjectSlug: 'project' }),
+}));
+vi.mock('@/client/lib/trpc', () => ({
+  trpc: {
+    project: {
+      getBySlug: {
+        useQuery: () => ({ data: { id: 'project-id', slug: 'project', name: 'Test project' } }),
+      },
+    },
+  },
+}));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+
+beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
+afterEach(() => vi.unstubAllGlobals());
 
 const renderDetail = vi.hoisted(() => vi.fn());
 vi.mock('./workspace-detail-container', () => ({
@@ -14,17 +33,38 @@ vi.mock('./workspace-detail-container', () => ({
   },
 }));
 
-async function fixture(id: string) {
+function TestHeader() {
+  const { setLeftStartSlot } = useAppHeaderContext();
+  return <header ref={setLeftStartSlot} />;
+}
+
+async function fixture(id: string, loadCreatedWorkspace?: () => Promise<null>) {
   const router = createMemoryRouter(
     [
-      { path: '/projects/:slug/workspaces/:id', element: createElement(WorkspaceDetailPage) },
-      { path: '/elsewhere', element: createElement('p', null, 'Elsewhere') },
+      {
+        element: (
+          <AppHeaderProvider>
+            <TestHeader />
+            <Outlet />
+          </AppHeaderProvider>
+        ),
+        children: [
+          {
+            path: '/projects/:slug/workspaces/:id',
+            loader: ({ params }) =>
+              params.id === 'real-id' ? (loadCreatedWorkspace?.() ?? null) : null,
+            hydrateFallbackElement: <p>Loading workspace…</p>,
+            element: <WorkspaceDetailPage />,
+          },
+          { path: '/elsewhere', element: <p>Elsewhere</p> },
+        ],
+      },
     ],
     { initialEntries: [`/projects/project/workspaces/${id}`] }
   );
   const container = document.createElement('div');
   const root = createRoot(container);
-  await act(async () => root.render(createElement(RouterProvider, { router })));
+  await act(async () => root.render(<RouterProvider router={router} />));
   return { router, container, root };
 }
 
@@ -63,15 +103,30 @@ describe('selected pending workspace', () => {
     }
   });
 
-  it('shows progress without mounting workspace queries and replaces the temporary route on success', async () => {
+  it('keeps workspace navigation visible until the real workspace takes over', async () => {
     const id = 'optimistic-success';
     setPendingWorkspace(id, { status: 'creating', name: 'My task' });
     renderDetail.mockClear();
-    const f = await fixture(id);
+    const detailReady = Promise.withResolvers<null>();
+    const f = await fixture(id, () => detailReady.promise);
     try {
       expect(f.container.textContent).toContain('Creating My task');
       expect(renderDetail).not.toHaveBeenCalled();
-      await act(async () => setPendingWorkspace(id, { status: 'created', workspaceId: 'real-id' }));
+      const header = f.container.querySelector('header');
+      expect(
+        header?.querySelector('[aria-label="Open project menu: Test project"]')
+      ).not.toBeNull();
+      expect(header?.textContent).toContain('My task');
+
+      await act(async () =>
+        setPendingWorkspace(id, { status: 'created', workspaceId: 'real-id', name: 'My task' })
+      );
+      expect(f.router.state.navigation.location?.pathname).toBe(
+        '/projects/project/workspaces/real-id'
+      );
+      expect(header?.textContent).toContain('My task');
+
+      await act(async () => detailReady.resolve(null));
       expect(f.router.state.location.pathname).toBe('/projects/project/workspaces/real-id');
       expect(f.router.state.historyAction).toBe('REPLACE');
       expect(renderDetail).toHaveBeenCalled();
@@ -87,7 +142,9 @@ describe('selected pending workspace', () => {
     const f = await fixture(id);
     try {
       await act(async () => f.router.navigate('/elsewhere'));
-      await act(async () => setPendingWorkspace(id, { status: 'created', workspaceId: 'real-id' }));
+      await act(async () =>
+        setPendingWorkspace(id, { status: 'created', workspaceId: 'real-id', name: 'My task' })
+      );
       expect(f.router.state.location.pathname).toBe('/elsewhere');
     } finally {
       await act(async () => f.root.unmount());

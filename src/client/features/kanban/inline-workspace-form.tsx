@@ -338,6 +338,7 @@ export function InlineWorkspaceForm({
         setPendingWorkspace(context.optimisticWorkspaceId, {
           status: 'created',
           workspaceId: workspace.id,
+          name: workspace.name,
         });
       }
       runInBackground(
