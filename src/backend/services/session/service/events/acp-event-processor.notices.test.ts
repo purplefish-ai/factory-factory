@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { AcpClientHandler } from '@/backend/services/session/service/acp/acp-client-handler';
 import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type { SessionUpdate } from '@/shared/acp-protocol/sdk-types';
 import { AcpEventProcessor, type AcpEventProcessorDependencies } from './acp-event-processor';
@@ -148,4 +149,90 @@ it('records recovery on thought output before a second disconnect in the same pr
     { id: 'turn-1:error', reconnect: 'recovered' },
     { id: 'turn-1:second-error', reconnect: 'ended' },
   ]);
+});
+
+it('keeps the active hook through a reconnect and publishes a failure for that hook', async () => {
+  const { domain, processor } = createNoticeSession();
+  const sessionId = 'notice-session';
+  const { onAcpEvent } = processor.createRuntimeEventHandler(sessionId);
+  const client = new AcpClientHandler(sessionId, (id, event) => onAcpEvent?.(id, event));
+  const run = {
+    id: 'setup',
+    eventName: 'SessionStart',
+    statusMessage: 'Setting up worktree',
+    startedAtMs: 1_795_000_000_000,
+    durationMs: null,
+    status: 'running',
+  };
+  await client.extNotification('_factoryfactory.ai/hook/run', run);
+  domain.markRunning(sessionId);
+  const replay = domain.prepareLoad(sessionId, domain.getRuntimeSnapshot(sessionId));
+  expect(replay.sessionRuntime.activeHook).toEqual({
+    eventName: 'SessionStart',
+    statusMessage: 'Setting up worktree',
+    startedAtMs: 1_795_000_000_000,
+  });
+
+  await client.extNotification('_factoryfactory.ai/hook/run', {
+    ...run,
+    status: 'failed',
+    durationMs: 135_000,
+  });
+  expect(domain.getRuntimeSnapshot(sessionId).activeHook).toBeUndefined();
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    {
+      message: {
+        notice: { title: 'SessionStart hook failed', details: 'Setting up worktree · 2m 15s' },
+      },
+    },
+  ]);
+});
+
+it('clears successful hooks quietly and records an interrupted hook only once', async () => {
+  const { domain, processor } = createNoticeSession();
+  const sessionId = 'notice-session';
+  const { onAcpEvent } = processor.createRuntimeEventHandler(sessionId);
+  const client = new AcpClientHandler(sessionId, (id, event) => onAcpEvent?.(id, event));
+  const run = { id: 'setup', eventName: 'SessionStart', startedAtMs: Date.now() };
+
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'running' });
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'completed' });
+  expect(domain.getRuntimeSnapshot(sessionId).activeHook).toBeUndefined();
+  expect(domain.getTranscriptSnapshot(sessionId)).toEqual([]);
+
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'running' });
+  processor.finishPromptTurn(sessionId, 'cancelled');
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'stopped' });
+  expect(domain.getRuntimeSnapshot(sessionId).activeHook).toBeUndefined();
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    { message: { notice: { title: 'SessionStart hook interrupted' } } },
+  ]);
+});
+
+it('replays a hook interruption after the inactive session is cleared', async () => {
+  const { domain, processor } = createNoticeSession();
+  const sessionId = 'notice-session';
+  const { onAcpEvent } = processor.createRuntimeEventHandler(sessionId);
+  const client = new AcpClientHandler(sessionId, (id, event) => onAcpEvent?.(id, event));
+  await client.extNotification('_factoryfactory.ai/hook/run', {
+    id: 'setup',
+    eventName: 'SessionStart',
+    startedAtMs: Date.now(),
+    status: 'running',
+  });
+
+  processor.clearSessionState(sessionId);
+  domain.clearSession(sessionId, { preserveRejections: true });
+  const replay = domain.prepareLoad(sessionId, domain.getRuntimeSnapshot(sessionId));
+
+  expect(replay.replayEvents).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'agent_message',
+        data: expect.objectContaining({
+          notice: expect.objectContaining({ title: 'SessionStart hook interrupted' }),
+        }),
+      }),
+    ])
+  );
 });

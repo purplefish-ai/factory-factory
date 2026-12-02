@@ -1,3 +1,4 @@
+import type { CodexHookRun } from '@/shared/acp-protocol/runtime-observation';
 import type {
   RequestPermissionRequest,
   SessionNotification,
@@ -101,7 +102,11 @@ export type AcpRuntimeEvent =
   | AcpPermissionRequestEvent
   | AcpSubagentsChangedEvent
   | AcpSubagentToolUpdateEvent
-  | AcpTaskStatusChangedEvent;
+  | AcpTaskStatusChangedEvent
+  | {
+      type: 'acp_hook_run';
+      run: CodexHookRun;
+    };
 
 export function isConversationActivity(event: AcpRuntimeEvent): boolean {
   if (event.type === 'acp_session_update') {

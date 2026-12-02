@@ -127,6 +127,8 @@ describe('AcpRuntimeManager', () => {
       const spawnArgs = mockSpawn.mock.calls[0]!;
       expect(spawnArgs[0]).toBe(process.execPath);
       expect(spawnArgs[1]).toEqual([
+        '--import',
+        new URL('./codex-hook-relay.mjs', import.meta.url).href,
         expect.stringMatching(/@agentclientprotocol[/\\]codex-acp[/\\]/),
       ]);
       expect((spawnArgs[2] as { env?: Record<string, string> }).env?.DOTENV_CONFIG_QUIET).toBe(
@@ -162,6 +164,8 @@ describe('AcpRuntimeManager', () => {
       const spawnArgs = mockSpawn.mock.calls[0]!;
       expect(spawnArgs[0]).toBe(process.execPath);
       expect(spawnArgs[1]).toEqual([
+        '--import',
+        new URL('./codex-hook-relay.mjs', import.meta.url).href,
         expect.stringMatching(/@agentclientprotocol[/\\]codex-acp[/\\]/),
       ]);
     });

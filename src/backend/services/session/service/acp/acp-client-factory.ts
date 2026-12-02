@@ -75,7 +75,15 @@ function resolveSpawnCommand(options: AcpClientOptions): SpawnCommand {
       commandLabel: options.adapterBinaryPath,
     };
   }
-  return resolveProviderAcpSpawnCommand(options.provider);
+  const spawnCommand = resolveProviderAcpSpawnCommand(options.provider);
+  if (options.provider === 'CODEX' && spawnCommand.args.length > 0) {
+    const relay = new URL('./codex-hook-relay.mjs', import.meta.url).href.replace(
+      /\.asar([/\\])/g,
+      '.asar.unpacked$1'
+    );
+    spawnCommand.args.unshift('--import', relay);
+  }
+  return spawnCommand;
 }
 
 function createAdapterEnvironment(

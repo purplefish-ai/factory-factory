@@ -1,10 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StatusIcon } from '@/client/components/status-indicators';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
+import {
+  formatHookDuration,
+  type SessionHookActivity,
+} from '@/shared/acp-protocol/runtime-observation';
 import type { PendingRequestType } from '@/shared/pending-request-types';
 import { LoadingIndicator } from './agent-activity';
 import { formatThinkingText, getLatestThinkingParagraph } from './thinking-preview';
@@ -30,21 +34,45 @@ function WaitingForUser({ type }: { type: PendingRequestType }) {
   );
 }
 
+function RunningHook({ hook }: { hook: SessionHookActivity }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const label = `Running ${hook.eventName} hook`;
+  const text = hook.statusMessage ? `${label} · ${hook.statusMessage}` : label;
+  return (
+    <div data-testid="thinking-footer" className={footerClassName}>
+      <div className="flex h-full min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        <Spinner aria-hidden="true" className="shrink-0" />
+        <span role="status" className="min-w-0 truncate" title={text}>
+          {text}
+        </span>
+        <span className="shrink-0 tabular-nums">{formatHookDuration(now - hook.startedAtMs)}</span>
+      </div>
+    </div>
+  );
+}
+
 /** Always occupies one line; activity changes cannot resize the transcript viewport. */
 export function ThinkingFooter({
   active,
   isCompacting = false,
   latestThinking,
+  activeHook,
   waitingFor = null,
 }: {
   active: boolean;
   isCompacting?: boolean;
   latestThinking?: string | null;
+  activeHook?: SessionHookActivity;
   /** The request the agent is blocked on; shown instead of "Agent is working". */
   waitingFor?: PendingRequestType | null;
 }) {
   const [open, setOpen] = useState(false);
-  if ((!active || isCompacting || waitingFor) && open) {
+  if ((!active || isCompacting || waitingFor || activeHook) && open) {
     setOpen(false);
   }
   if (isCompacting) {
@@ -59,6 +87,9 @@ export function ThinkingFooter({
   }
   if (active && waitingFor) {
     return <WaitingForUser type={waitingFor} />;
+  }
+  if (activeHook) {
+    return <RunningHook key={activeHook.startedAtMs} hook={activeHook} />;
   }
   const latestParagraph = getLatestThinkingParagraph(latestThinking);
   return (

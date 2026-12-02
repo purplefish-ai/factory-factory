@@ -1,7 +1,7 @@
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
-import { isPRUpdateOutcomeMessage } from './session-local-transcript';
+import { isHookOutcomeMessage, isPRUpdateOutcomeMessage } from './session-local-transcript';
 import type { SessionStore } from './session-store.types';
 import { rebuildTranscriptIndex, setNextOrderFromTranscript } from './session-transcript';
 
@@ -56,8 +56,13 @@ export class SessionStoreRegistry {
 
   clearSession(sessionId: string, options?: { preserveRejections?: boolean }): void {
     const existing = this.stores.get(sessionId);
+    const lastHookOutcome = options?.preserveRejections
+      ? existing?.transcript.findLast(isHookOutcomeMessage)
+      : undefined;
     const outcomesToPreserve = options?.preserveRejections
-      ? existing?.transcript.filter(isPRUpdateOutcomeMessage)
+      ? existing?.transcript.filter(
+          (message) => message === lastHookOutcome || isPRUpdateOutcomeMessage(message)
+        )
       : undefined;
     const rejectionsToPreserve = options?.preserveRejections
       ? existing?.recentRejections.filter((rejection) => rejection.expiresAt > Date.now())

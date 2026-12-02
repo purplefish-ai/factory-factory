@@ -9,6 +9,14 @@ export function isPRUpdateOutcomeMessage(message: ChatMessage): boolean {
   );
 }
 
+export function isHookOutcomeMessage(message: ChatMessage): boolean {
+  return (
+    message.source === 'agent' &&
+    message.message?.type === 'session_notice' &&
+    message.id.startsWith('provider-notice:hook:')
+  );
+}
+
 /** Local status cards must not block provider history hydration or take provider order slots. */
 export function isLocalTranscriptMessage(message: ChatMessage): boolean {
   return (

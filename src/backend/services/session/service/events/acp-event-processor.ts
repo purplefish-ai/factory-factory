@@ -18,6 +18,7 @@ import { slashCommandCacheService } from '@/backend/services/session/service/sto
 import { isWorkspaceScopedCommandName } from '@/backend/services/session/service/store/slash-command-disk-scanner';
 import type { AgentMessage, CommandInfo, SessionDeltaEvent } from '@/shared/acp-protocol';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
+import { AcpHookActivity } from './acp-hook-activity';
 import { AcpMessageStream } from './acp-message-stream';
 import { AcpProviderNotices } from './acp-provider-notices';
 import { isReplayExemptSessionUpdate, isTranscriptReplayEvent } from './acp-replay-policy';
@@ -84,6 +85,7 @@ export class AcpEventProcessor {
   /** Maps sessionId → provider for slash command caching */
   private readonly sessionToProvider = new Map<string, 'CLAUDE' | 'CODEX'>();
   private readonly sessionToWorkflow = new Map<string, string>();
+  private readonly hooks: AcpHookActivity;
   private readonly providerNotices: AcpProviderNotices;
   /** Maps sessionId → stable key for the currently executing prompt attempt. */
   private readonly activePromptAttemptKeys = new Map<string, string>();
@@ -96,6 +98,7 @@ export class AcpEventProcessor {
   constructor(options: AcpEventProcessorDependencies) {
     this.runtimeManager = options.runtimeManager;
     this.sessionDomainService = options.sessionDomainService;
+    this.hooks = new AcpHookActivity(this.sessionDomainService);
     this.providerNotices = new AcpProviderNotices(this.sessionDomainService);
     this.sessionPermissionService = options.sessionPermissionService;
     this.sessionConfigService = options.sessionConfigService;
@@ -233,6 +236,10 @@ export class AcpEventProcessor {
       return;
     }
 
+    if (event.type === 'acp_hook_run') {
+      this.hooks.observe(sid, event.run);
+      return;
+    }
     this.sessionPermissionService.handlePermissionRequest(sid, event);
   }
 
@@ -292,6 +299,7 @@ export class AcpEventProcessor {
   }
 
   clearSessionState(sessionId: string): void {
+    this.hooks.interrupt(sessionId);
     this.subagentChanges.flushSession(sessionId);
     this.clearStreamingState(sessionId);
     this.clearPendingToolCalls(sessionId);
@@ -310,6 +318,9 @@ export class AcpEventProcessor {
   }
 
   finishPromptTurn(sessionId: string, stopReason?: string): void {
+    if (stopReason !== 'end_turn') {
+      this.hooks.interrupt(sessionId);
+    }
     this.clearStreamingState(sessionId, stopReason === 'end_turn' ? 'recovered' : 'ended');
     this.activePromptAttemptKeys.delete(sessionId);
     for (const toolUseId of this.toolCallsBeforePromptTurn.get(sessionId) ?? []) {

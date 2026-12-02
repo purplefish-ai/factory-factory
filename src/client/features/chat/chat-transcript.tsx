@@ -1,6 +1,7 @@
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
 import { memo, type ReactNode, useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
+import type { SessionHookActivity } from '@/shared/acp-protocol/runtime-observation';
 import type { PendingRequestType } from '@/shared/pending-request-types';
 import { StickyUserMessage } from './sticky-user-message';
 import { ThinkingFooter } from './thinking-footer';
@@ -18,6 +19,7 @@ export interface ChatTranscriptProps extends TranscriptDisplayProps {
   thinkingInFooter?: boolean;
   /** Show context compaction in the thinking footer. */
   isCompacting?: boolean;
+  activeHook?: SessionHookActivity;
   /** A request blocking the agent on the user; the footer says so instead of "working". */
   pendingRequestType?: PendingRequestType | null;
   header?: ReactNode;
@@ -30,6 +32,7 @@ function TranscriptInstance({
   scroll,
   thinkingInFooter = false,
   isCompacting = false,
+  activeHook,
   pendingRequestType = null,
   header: banner,
   history,
@@ -130,6 +133,7 @@ function TranscriptInstance({
       {thinkingInFooter && (
         <ThinkingFooter
           active={thinkingActive}
+          activeHook={display.loadingSession ? undefined : activeHook}
           isCompacting={isCompacting && !display.loadingSession}
           latestThinking={props.latestThinking}
           waitingFor={pendingRequestType}

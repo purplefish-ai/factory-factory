@@ -151,3 +151,23 @@ export const PhoneLongPreview: Story = {
     ).toBeVisible();
   },
 };
+
+export const SessionStartHook: Story = {
+  render: (args) => {
+    const [startedAtMs] = useState(() => Date.now() - 134_000);
+    return (
+      <ThinkingFooter
+        {...args}
+        activeHook={{
+          eventName: 'SessionStart',
+          statusMessage: 'Setting up worktree (env, ports, deps)…',
+          startedAtMs,
+        }}
+      />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const status = within(canvasElement).getByRole('status');
+    await expect(status).toHaveTextContent('Setting up worktree (env, ports, deps)…');
+  },
+};

@@ -585,3 +585,29 @@ it('cancels a retry wait promptly without emitting a terminal connection error',
   expect(played.response._meta?.jetbrains).toBeUndefined();
   expect(played.chunks).toEqual([]);
 }, 20_000);
+
+it('relays native hook lifecycle through Codex ACP', async () => {
+  const home = await fakeHome();
+  const events: AcpRuntimeEvent[] = [];
+  const handle = await startClient(home, {
+    scenario: 'hook-activity',
+    onAcpEvent: (event) => events.push(event),
+  });
+
+  await handle.connection.prompt({
+    sessionId: handle.providerSessionId,
+    prompt: [{ type: 'text', text: 'Check the workspace' }],
+  });
+
+  expect(events.filter((event) => event.type === 'acp_hook_run')).toMatchObject([
+    {
+      run: {
+        id: 'worktree-setup',
+        eventName: 'SessionStart',
+        status: 'running',
+        statusMessage: 'Setting up worktree (env, ports, deps)…',
+      },
+    },
+    { run: { id: 'worktree-setup', status: 'failed' } },
+  ]);
+});
