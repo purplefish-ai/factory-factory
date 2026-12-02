@@ -313,6 +313,9 @@ const scenarios = {
     }
   },
   'hook-activity': async (turn) => {
+    if (turn.argument && !gateDir) {
+      return turn.fail('hook-activity needs FF_SANDBOX_GATE_DIR, the directory of gate files.');
+    }
     const startedAt = Math.floor(Date.now() / 1000);
     const run = {
       id: 'worktree-setup',
@@ -333,7 +336,7 @@ const scenarios = {
     const params = { threadId: turn.threadId, turnId: turn.id };
     turn.notify('hook/started', { ...params, run });
     const beganAt = Date.now();
-    if (turn.argument && gateDir && !(await turn.gate(join(gateDir, turn.argument)))) {
+    if (turn.argument && !(await turn.gate(join(gateDir, turn.argument)))) {
       return;
     }
     turn.notify('hook/completed', {

@@ -31,11 +31,15 @@ const hookRelay = `    if (notification.method === "hook/started" || notificatio
 registerHooks({
   load(url, context, nextLoad) {
     const loaded = nextLoad(url, context);
-    if (url !== entrypoint || loaded.format !== 'module' || !loaded.source) {
+    if (url !== entrypoint) {
       return loaded;
     }
     const source =
-      typeof loaded.source === 'string' ? loaded.source : new TextDecoder().decode(loaded.source);
+      loaded.format !== 'module' || !loaded.source
+        ? ''
+        : typeof loaded.source === 'string'
+          ? loaded.source
+          : new TextDecoder().decode(loaded.source);
     if (!source.includes(handlerStart)) {
       process.stderr.write('Hook activity is unavailable for this Codex ACP adapter build.\n');
       return loaded;

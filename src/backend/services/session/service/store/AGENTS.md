@@ -64,7 +64,8 @@ directly.
   for a runtime redesign decision, not a rule.
   `session-runtime-combinations.test.ts`.
 - Live provider notices keep the same transcript ID and ignore stale revisions.
-  The latest hook outcome also survives clearing an inactive session store.
+  The latest hook outcome survives clearing an inactive session store for ten
+  minutes after the warning was recorded.
   `../events/acp-event-processor.notices.test.ts`.
 - A human submission ID identifies one payload while it is queued, preparing for
   dispatch, or committed in the session store. Retries acknowledge its existing
