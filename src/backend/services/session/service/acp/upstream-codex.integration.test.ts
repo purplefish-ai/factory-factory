@@ -52,8 +52,11 @@ it('runs the released adapter with native config, image input and legacy identit
   };
   const childControls: Array<{ status: string; controllable: boolean }> = [];
   let observedHandle: AcpProcessHandle | undefined;
-  const create = async (resumeProviderSessionId?: string, model?: string) => {
-    const purpose = resumeProviderSessionId ? 'browse' : 'active';
+  const create = async (
+    resumeProviderSessionId?: string,
+    model?: string,
+    purpose: 'active' | 'browse' = 'active'
+  ) => {
     const handle = await factory.createClient({
       sessionId: 'contract-session',
       options: {
@@ -106,9 +109,11 @@ it('runs the released adapter with native config, image input and legacy identit
   expect(childControls).toContainEqual({ status: 'running', controllable: false });
   expect(childControls).toContainEqual({ status: 'completed', controllable: false });
   const legacy = `sess_${handle.providerSessionId}`;
-  const resumed = await create(legacy, 'contract-model');
-  expect(resumed.providerSessionId).toBe(legacy);
-  expect(resumed.sessionCreationOutcome.kind).toBe('resumed');
+  for (const purpose of ['active', 'browse'] as const) {
+    const resumed = await create(legacy, 'contract-model', purpose);
+    expect(resumed.providerSessionId).toBe(legacy);
+    expect(resumed.sessionCreationOutcome.kind).toBe('resumed');
+  }
   const resumedWithDefault = await create(legacy, 'default');
   expect(resumedWithDefault.sessionCreationOutcome.kind).toBe('resumed');
   const requests = z
@@ -121,11 +126,13 @@ it('runs the released adapter with native config, image input and legacy identit
     );
   expect(requests.some((request) => request.method === 'config/value/write')).toBe(false);
   const resumes = requests.filter((request) => request.method === 'thread/resume');
+  const explicitModelResume = {
+    threadId: handle.providerSessionId,
+    config: { model: 'contract-model', model_reasoning_effort: 'medium' },
+  };
   expect(resumes.map((request) => request.params)).toMatchObject([
-    {
-      threadId: handle.providerSessionId,
-      config: { model: 'contract-model', model_reasoning_effort: 'medium' },
-    },
+    explicitModelResume,
+    explicitModelResume,
     {
       threadId: handle.providerSessionId,
       config: { model: 'native-default-model', model_reasoning_effort: 'medium' },

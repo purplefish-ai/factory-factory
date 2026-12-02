@@ -41,12 +41,12 @@ files.
 - A session runtime's adapter is spawned only after its working directory is
   confirmed to exist and to be a directory.
   `acp-runtime-manager.working-dir.test.ts`, `acp-working-directory.test.ts`.
-- Active startups require the provider to confirm the requested model through
-  its model option. The model must be advertised or already current. Codex's
-  `default` uses its native model. Claude family aliases must resolve to one
-  advertised identity. Codex receives an explicit model at load, including for
-  browsing. Browse-only runtimes send no post-load configuration requests.
-  `acp-model-selection.test.ts`, `acp-runtime-manager.model-selection.test.ts`,
+- If a model is requested, active startup fails when the provider cannot confirm
+  it or when it is neither advertised nor current. Claude family aliases need
+  one advertised match. Codex's `default` uses its native model. Codex passes
+  non-`default` models into active and browse-only resumes. Browse-only runtimes
+  send no post-load configuration requests. `acp-model-selection.test.ts`,
+  `acp-runtime-manager.model-selection.test.ts`,
   `upstream-codex.integration.test.ts`.
 - The startup model configuration runs under the session creation deadline
   (`ACP_SESSION_CREATION_TIMEOUT_MS`), not the handshake's.
