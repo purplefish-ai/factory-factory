@@ -216,7 +216,7 @@ describe('AcpClientHandler', () => {
 
 describe('AcpClientHandler callbacks', () => {
   it('AcpEventCallback is a discriminated ACP runtime event union', () => {
-    expect.assertions(7);
+    expect.assertions(8);
     const onEvent: AcpEventCallback = (_sessionId, event) => {
       if (event.type === 'acp_session_update') {
         expect(event.update.sessionUpdate).toBe('agent_message_chunk');
@@ -236,6 +236,11 @@ describe('AcpClientHandler callbacks', () => {
       if (event.type === 'acp_subagent_tool_update') {
         expect(event.subagentId).toBe('child-1');
         expect(event.update.toolCallId).toBe('tc-1');
+        return;
+      }
+
+      if (event.type === 'acp_hook_run') {
+        expect(event.run.status).toBe('running');
         return;
       }
 
@@ -274,6 +279,16 @@ describe('AcpClientHandler callbacks', () => {
         toolCallId: 'tc-1',
         title: 'Terminal',
         rawInput: { command: 'gh pr create --fill' },
+      },
+    });
+
+    onEvent('test-session', {
+      type: 'acp_hook_run',
+      run: {
+        id: 'hook-1',
+        eventName: 'SessionStart',
+        startedAtMs: 1_795_000_000_000,
+        status: 'running',
       },
     });
 

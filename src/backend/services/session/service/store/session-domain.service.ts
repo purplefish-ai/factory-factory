@@ -207,21 +207,11 @@ export class SessionDomainService extends EventEmitter {
       store.initialized = true;
     }
 
-    this.runtimeMachine.markRuntime(
-      store,
-      {
-        phase: sessionRuntime.phase,
-        processState: sessionRuntime.processState,
-        activity: sessionRuntime.activity,
-        work: sessionRuntime.work,
-        ...(Object.hasOwn(sessionRuntime, 'lastExit') ? { lastExit: sessionRuntime.lastExit } : {}),
-        ...(Object.hasOwn(sessionRuntime, 'errorMessage')
-          ? { errorMessage: sessionRuntime.errorMessage }
-          : {}),
-        updatedAt: sessionRuntime.updatedAt,
-      },
-      { emitDelta: false, replace: true, caller: 'prepareLoad' }
-    );
+    this.runtimeMachine.markRuntime(store, sessionRuntime, {
+      emitDelta: false,
+      replace: true,
+      caller: 'prepareLoad',
+    });
 
     logger.info('Session load prepared', {
       sessionId,
@@ -328,19 +318,25 @@ export class SessionDomainService extends EventEmitter {
 
   setRuntimeSnapshot(sessionId: string, runtime: SessionRuntimeState, emitDelta = true): void {
     const store = this.registry.getOrCreateActive(sessionId);
-    this.runtimeMachine.markRuntime(
-      store,
-      {
-        phase: runtime.phase,
-        processState: runtime.processState,
-        activity: runtime.activity,
-        work: runtime.work,
-        ...(Object.hasOwn(runtime, 'lastExit') ? { lastExit: runtime.lastExit } : {}),
-        ...(Object.hasOwn(runtime, 'errorMessage') ? { errorMessage: runtime.errorMessage } : {}),
-        updatedAt: runtime.updatedAt,
-      },
-      { emitDelta, replace: true, caller: 'setRuntimeSnapshot' }
-    );
+    this.runtimeMachine.markRuntime(store, runtime, {
+      emitDelta,
+      replace: true,
+      caller: 'setRuntimeSnapshot',
+    });
+  }
+
+  /** Hook updates affect the chat runtime, without changing workspace activity. */
+  setActiveHook(sessionId: string, activeHook: SessionRuntimeState['activeHook']): void {
+    const store = this.registry.getOrCreateActive(sessionId);
+    if (activeHook === store.runtime.activeHook) {
+      return;
+    }
+    const { activeHook: _previous, ...runtime } = store.runtime;
+    store.runtime = activeHook ? { ...runtime, activeHook } : runtime;
+    this.publisher.emitDelta(sessionId, {
+      type: 'session_runtime_updated',
+      sessionRuntime: store.runtime,
+    });
   }
 
   getRuntimeSnapshot(sessionId: string): SessionRuntimeState {

@@ -78,3 +78,23 @@ it('queue cleanup does not activate a preservation-only store or prevent its exp
   expect(captured.registry.isCurrentStore('preserved', captured.store)).toBe(false);
   expect(publish).not.toHaveBeenCalled();
 });
+
+it('expires a hook warning retained after the runtime and viewers have left', () => {
+  vi.useFakeTimers();
+  const { domain } = fixture();
+  const sessionId = 'preserved-hook';
+  domain.upsertProviderNotice(sessionId, {
+    type: 'session_notice',
+    notice: {
+      id: 'hook:setup',
+      provider: 'CODEX',
+      revision: 1,
+      severity: 'warning',
+      title: 'SessionStart hook interrupted',
+    },
+  });
+  domain.clearSession(sessionId, { preserveRejections: true });
+  expect(domain.getTranscriptSnapshot(sessionId)).toHaveLength(1);
+  vi.advanceTimersByTime(10 * 60_000);
+  expect(domain.getTranscriptSnapshot(sessionId)).toHaveLength(0);
+});

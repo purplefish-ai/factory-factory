@@ -5,6 +5,28 @@ import { describe, expect, it } from 'vitest';
 import { ThinkingFooter } from './thinking-footer';
 
 describe('ThinkingFooter', () => {
+  it('shows hook activity and keeps the thinking footer available after it finishes', () => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const hook = {
+      eventName: 'SessionStart',
+      statusMessage: 'Setting up worktree…',
+      startedAtMs: Date.now() - 135_000,
+    };
+    try {
+      flushSync(() => root.render(<ThinkingFooter active={false} activeHook={hook} />));
+      expect(host.querySelector('[role="status"]:not([aria-hidden])')?.textContent).toContain(
+        'Running SessionStart hook'
+      );
+      expect(host.textContent).toContain('Setting up worktree…');
+      expect(host.textContent).toContain('2m 15s');
+      flushSync(() => root.render(<ThinkingFooter active latestThinking="Inspecting the code" />));
+      expect(host.querySelector('button')?.textContent).toContain('Inspecting the code');
+    } finally {
+      flushSync(() => root.unmount());
+    }
+  });
+
   it('does not announce a retained request when activity is inactive', () => {
     const host = document.createElement('div');
     const root = createRoot(host);

@@ -86,6 +86,7 @@ export class SessionRuntimeMachine {
     const {
       lastExit: _lastExit,
       errorMessage: _errorMessage,
+      activeHook,
       work: previousWork,
       ...previous
     } = store.runtime;
@@ -102,6 +103,7 @@ export class SessionRuntimeMachine {
       processState: updates.processState,
       activity: updates.activity,
       ...(work ? { work } : {}),
+      ...(activeHook ? { activeHook } : {}),
       ...(Object.hasOwn(updates, 'lastExit') ? { lastExit: updates.lastExit } : {}),
       ...(Object.hasOwn(updates, 'errorMessage') ? { errorMessage: updates.errorMessage } : {}),
       updatedAt: updates.updatedAt ?? this.nowIso(),

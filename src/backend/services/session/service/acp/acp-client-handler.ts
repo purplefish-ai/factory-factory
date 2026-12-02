@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { createLogger } from '@/backend/services/logger.service';
+import { codexHookRunSchema } from '@/shared/acp-protocol/runtime-observation';
 import type {
   CompleteElicitationNotification,
   CreateElicitationRequest,
@@ -135,6 +136,14 @@ export class AcpClientHandler implements AcpClientCallbacks {
       method,
       data: params,
     });
+
+    if (method === '_factoryfactory.ai/hook/run') {
+      const parsed = codexHookRunSchema.safeParse(params);
+      if (parsed.success) {
+        this.onEvent(this.sessionId, { type: 'acp_hook_run', run: parsed.data });
+      }
+      return Promise.resolve();
+    }
 
     if (method === TASK_STATUS_CHANGED_METHOD) {
       const parsed = taskStatusChangedParamsSchema.safeParse(params);

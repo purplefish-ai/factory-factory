@@ -1,10 +1,15 @@
-import type { QueuedMessage } from '@/shared/acp-protocol';
+import type { ChatMessage, QueuedMessage } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
-import { isPRUpdateOutcomeMessage } from './session-local-transcript';
+import { isHookOutcomeMessage, isPRUpdateOutcomeMessage } from './session-local-transcript';
 import type { SessionStore } from './session-store.types';
-import { rebuildTranscriptIndex, setNextOrderFromTranscript } from './session-transcript';
+import {
+  rebuildTranscriptIndex,
+  removeTranscriptMessageById,
+  setNextOrderFromTranscript,
+} from './session-transcript';
 
+const HOOK_OUTCOME_RETENTION_MS = 10 * 60_000;
 const MAX_TRACKED_HISTORY_RETRY_SESSIONS = 1024;
 
 export type QueueLengthOptions = { includeDispatching?: boolean };
@@ -13,10 +18,7 @@ export class SessionStoreRegistry {
   private readonly stores = new Map<string, SessionStore>();
   private readonly nextHistoryRetryAtBySession = new Map<string, number>();
   private readonly preservationOnlyStores = new Map<string, SessionStore>();
-  private readonly preservedRejectionCleanupTimers = new Map<
-    string,
-    ReturnType<typeof setTimeout>
-  >();
+  private readonly preservedStoreCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   isCurrentStore(sessionId: string, store: SessionStore): boolean {
     return this.stores.get(sessionId) === store;
@@ -56,13 +58,23 @@ export class SessionStoreRegistry {
 
   clearSession(sessionId: string, options?: { preserveRejections?: boolean }): void {
     const existing = this.stores.get(sessionId);
+    const now = Date.now();
+    const lastHookOutcome = options?.preserveRejections
+      ? existing?.transcript.findLast(
+          (message) =>
+            isHookOutcomeMessage(message) &&
+            Date.parse(message.timestamp) + HOOK_OUTCOME_RETENTION_MS > now
+        )
+      : undefined;
     const outcomesToPreserve = options?.preserveRejections
-      ? existing?.transcript.filter(isPRUpdateOutcomeMessage)
+      ? existing?.transcript.filter(
+          (message) => message === lastHookOutcome || isPRUpdateOutcomeMessage(message)
+        )
       : undefined;
     const rejectionsToPreserve = options?.preserveRejections
-      ? existing?.recentRejections.filter((rejection) => rejection.expiresAt > Date.now())
+      ? existing?.recentRejections.filter((rejection) => rejection.expiresAt > now)
       : undefined;
-    this.cancelPreservedRejectionCleanup(sessionId);
+    this.cancelPreservedStoreCleanup(sessionId);
     this.preservationOnlyStores.delete(sessionId);
     this.nextHistoryRetryAtBySession.delete(sessionId);
     this.stores.delete(sessionId);
@@ -74,17 +86,15 @@ export class SessionStoreRegistry {
       setNextOrderFromTranscript(preservedStore);
       preservedStore.nextOrder = Math.ceil(preservedStore.nextOrder);
       this.preservationOnlyStores.set(sessionId, preservedStore);
-      if (preservedStore.recentRejections.length > 0) {
-        this.schedulePreservedRejectionCleanup(sessionId, preservedStore);
-      }
+      this.schedulePreservedStoreCleanup(sessionId, preservedStore, lastHookOutcome);
     }
   }
 
   clearAllSessions(): void {
-    for (const timer of this.preservedRejectionCleanupTimers.values()) {
+    for (const timer of this.preservedStoreCleanupTimers.values()) {
       clearTimeout(timer);
     }
-    this.preservedRejectionCleanupTimers.clear();
+    this.preservedStoreCleanupTimers.clear();
     this.preservationOnlyStores.clear();
     this.nextHistoryRetryAtBySession.clear();
     this.stores.clear();
@@ -168,21 +178,32 @@ export class SessionStoreRegistry {
     }
   }
 
-  private cancelPreservedRejectionCleanup(sessionId: string): void {
-    const timer = this.preservedRejectionCleanupTimers.get(sessionId);
+  private cancelPreservedStoreCleanup(sessionId: string): void {
+    const timer = this.preservedStoreCleanupTimers.get(sessionId);
     if (timer) {
       clearTimeout(timer);
-      this.preservedRejectionCleanupTimers.delete(sessionId);
+      this.preservedStoreCleanupTimers.delete(sessionId);
     }
   }
 
-  private schedulePreservedRejectionCleanup(sessionId: string, store: SessionStore): void {
+  private schedulePreservedStoreCleanup(
+    sessionId: string,
+    store: SessionStore,
+    hookOutcome?: ChatMessage
+  ): void {
+    const hookExpiration = hookOutcome
+      ? Date.parse(hookOutcome.timestamp) + HOOK_OUTCOME_RETENTION_MS
+      : Infinity;
     const nextExpiration = Math.min(
+      hookExpiration,
       ...store.recentRejections.map((rejection) => rejection.expiresAt)
     );
+    if (!Number.isFinite(nextExpiration)) {
+      return;
+    }
     const timer = setTimeout(
       () => {
-        this.preservedRejectionCleanupTimers.delete(sessionId);
+        this.preservedStoreCleanupTimers.delete(sessionId);
         if (this.stores.get(sessionId) !== store) {
           if (this.preservationOnlyStores.get(sessionId) === store) {
             this.preservationOnlyStores.delete(sessionId);
@@ -190,14 +211,21 @@ export class SessionStoreRegistry {
           return;
         }
 
-        store.recentRejections = store.recentRejections.filter(
-          (rejection) => rejection.expiresAt > Date.now()
-        );
-        if (store.recentRejections.length > 0) {
-          this.schedulePreservedRejectionCleanup(sessionId, store);
-          return;
+        const now = Date.now();
+        const preservationOnly = this.preservationOnlyStores.get(sessionId) === store;
+        const pendingHook = preservationOnly && hookExpiration > now ? hookOutcome : undefined;
+        if (preservationOnly && hookOutcome && !pendingHook) {
+          removeTranscriptMessageById(store, hookOutcome.id);
         }
-        if (this.preservationOnlyStores.get(sessionId) === store && store.transcript.length === 0) {
+        store.recentRejections = store.recentRejections.filter(
+          (rejection) => rejection.expiresAt > now
+        );
+        this.schedulePreservedStoreCleanup(sessionId, store, pendingHook);
+        if (
+          preservationOnly &&
+          store.recentRejections.length === 0 &&
+          store.transcript.length === 0
+        ) {
           this.preservationOnlyStores.delete(sessionId);
           this.stores.delete(sessionId);
         }
@@ -205,6 +233,6 @@ export class SessionStoreRegistry {
       Math.max(0, nextExpiration - Date.now())
     );
     timer.unref();
-    this.preservedRejectionCleanupTimers.set(sessionId, timer);
+    this.preservedStoreCleanupTimers.set(sessionId, timer);
   }
 }

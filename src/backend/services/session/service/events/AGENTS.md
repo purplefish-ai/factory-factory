@@ -11,10 +11,10 @@ that start with `src/` are from the repository root.
 
 ## Owns, and does not own
 
-The module owns provider reconnect notices, which permission bridge each session
-uses, which requests are answered automatically, which pending request the user
-is shown, the throttling of subagent notifications, and keeping a failed turn's
-error through background activity. It does not own:
+The module owns provider reconnect notices, live hook activity, which permission
+bridge each session uses, which requests are answered automatically, which
+pending request the user is shown, the throttling of subagent notifications, and
+keeping a failed turn's error through background activity. It does not own:
 
 - The bridge's implementation, elicitation forms and the runtime's handlers:
   `../acp/acp-permission-bridge.ts`, `../acp/acp-elicitation.ts`.
@@ -76,12 +76,19 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   reasoning, tool updates, plan updates or successful prompt completion can mark
   recovery. `acp-event-processor.notices.test.ts`.
 
+- Codex hook starts publish live chat activity through session reloads.
+  Successful hooks clear that activity and failures or interruptions leave a
+  provider notice. `acp-event-processor.notices.test.ts`.
+
 ## Map
 
 - `acp-event-processor.ts`: `AcpEventProcessor`, one runtime event handler per
   session; `acp-replay-policy.ts` decides which events replay suppression drops,
   and `acp-thought-buffer.ts` buffers thought chunks.
 - `acp-message-stream.ts`: assistant text delivery and replayed user chunks.
+- `acp-hook-activity.ts`: tracks active hooks and records unsuccessful outcomes.
+  `../acp/codex-hook-relay.mjs` ships with the app and forwards live hook events
+  the pinned adapter otherwise drops.
 - `acp-provider-notices.ts`: tracks live reconnect incidents and their outcomes.
 - `session.permission.service.ts`: bridges and the shown request.
 - `subagent-change-coalescer.ts`: subagent notifications;

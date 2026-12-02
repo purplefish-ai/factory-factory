@@ -312,6 +312,45 @@ const scenarios = {
       return { status: 'failed', error: retryConnection(turn, 2, false) };
     }
   },
+  'hook-activity': async (turn) => {
+    if (turn.argument && !gateDir) {
+      return turn.fail('hook-activity needs FF_SANDBOX_GATE_DIR, the directory of gate files.');
+    }
+    const startedAt = Math.floor(Date.now() / 1000);
+    const run = {
+      id: 'worktree-setup',
+      eventName: 'sessionStart',
+      handlerType: 'command',
+      executionMode: 'sync',
+      scope: 'thread',
+      sourcePath: join(turn.cwd, '.codex/hooks.json'),
+      source: 'project',
+      displayOrder: 0,
+      status: 'running',
+      statusMessage: 'Setting up worktree (env, ports, deps)…',
+      startedAt,
+      completedAt: null,
+      durationMs: null,
+      entries: [],
+    };
+    const params = { threadId: turn.threadId, turnId: turn.id };
+    turn.notify('hook/started', { ...params, run });
+    const beganAt = Date.now();
+    if (turn.argument && !(await turn.gate(join(gateDir, turn.argument)))) {
+      return;
+    }
+    turn.notify('hook/completed', {
+      ...params,
+      run: {
+        ...run,
+        status: 'failed',
+        completedAt: Math.floor(Date.now() / 1000),
+        durationMs: Date.now() - beganAt,
+        entries: [{ kind: 'error', text: 'Worktree setup timed out.' }],
+      },
+    });
+    await turn.reply(['I can continue with the workspace inspection.']);
+  },
   'slow-stream': async (turn) => {
     await turn.reply(slowStreamChunks, chunkDelayMs);
   },

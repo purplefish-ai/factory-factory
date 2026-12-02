@@ -295,7 +295,11 @@ describe('AcpClientFactory', () => {
     );
     const [command, args] = mocks.spawn.mock.calls[0] as [string, string[]];
     expect(command).toBe(process.execPath);
-    expect(args).toEqual([expect.stringContaining('@agentclientprotocol/codex-acp')]);
+    expect(args).toEqual([
+      '--import',
+      new URL('./codex-hook-relay.mjs', import.meta.url).href,
+      expect.stringContaining('@agentclientprotocol/codex-acp'),
+    ]);
   });
 
   it('resumes a legacy Codex identity without changing durable identity', async () => {

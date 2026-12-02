@@ -51,3 +51,16 @@ export const Interrupted: Story = {
     },
   },
 };
+
+export const HookFailed: Story = {
+  args: {
+    notice: {
+      id: 'hook:setup',
+      revision: 1,
+      provider: 'CODEX',
+      severity: 'warning',
+      title: 'SessionStart hook failed',
+      details: 'Setting up worktree (env, ports, deps)… · 2m 14s',
+    },
+  },
+};

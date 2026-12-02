@@ -1,4 +1,5 @@
 import type { SessionStatus } from '@/shared/core';
+import type { SessionHookActivity } from './acp-protocol/runtime-observation';
 import type { AcpBackgroundTask } from './acp-protocol/subagents';
 import type { PendingRequestType } from './pending-request-types';
 
@@ -60,6 +61,7 @@ export interface SessionRuntimeState {
   errorMessage?: string;
   activity: SessionRuntimeActivity;
   work?: SessionWorkState;
+  activeHook?: SessionHookActivity;
   updatedAt: string;
 }
 

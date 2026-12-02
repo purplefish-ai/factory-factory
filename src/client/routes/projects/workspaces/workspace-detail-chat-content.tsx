@@ -337,6 +337,7 @@ export const ChatContent = memo(function ChatContent(props: ChatContentProps) {
         onViewSetupOutput={props.onViewSetupOutput}
         sessionId={props.sessionId}
         thinkingInFooter
+        activeHook={props.sessionRuntime.activeHook}
         pendingRequestType={props.sessionRuntime.phase === 'running' ? pendingRequestType : null}
         header={header}
         workspaceId={props.workspaceId}

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { companionNoteSchema } from '@/shared/acp-protocol/question-input';
 import { questionValidationSchema } from '@/shared/acp-protocol/question-validation';
+import { sessionHookActivitySchema } from '@/shared/acp-protocol/runtime-observation';
 import { sessionStopControlSchema } from '@/shared/acp-protocol/subagents';
 import { acpPlanNotificationSchema } from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
@@ -61,6 +62,7 @@ const SessionRuntimeStateSchema = z.object({
       activeGoals: z.number(),
     })
     .optional(),
+  activeHook: sessionHookActivitySchema.optional(),
   updatedAt: z.string(),
 }) satisfies z.ZodType<SessionRuntimeState>;
 
