@@ -333,8 +333,17 @@ export const TodoLaunch: Story = {
       '_blank'
     );
     await userEvent.click(primary);
-    const sheet = await within(document.body).findByRole('dialog');
-    await expect(within(sheet).getByRole('heading', { name: 'Start issue' })).toBeVisible();
+    const sheet = within(await within(document.body).findByRole('dialog', { name: 'Start issue' }));
+    const ratchet = await sheet.findByRole('button', { name: 'PR updates' });
+    await expect(sheet.queryByText('Ratchet', { exact: true })).not.toBeInTheDocument();
+    await waitFor(async () => {
+      await expect(ratchet).toBeEnabled();
+    });
+    const wasPressed = ratchet.getAttribute('aria-pressed') === 'true';
+    await userEvent.click(ratchet);
+    await expect(ratchet).toHaveAttribute('aria-pressed', String(!wasPressed));
+    await userEvent.click(ratchet);
+    await expect(ratchet).toHaveAttribute('aria-pressed', String(wasPressed));
   },
 };
 async function expectTodoHidden(canvasElement: HTMLElement) {

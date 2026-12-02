@@ -192,7 +192,7 @@ export function IssueLaunchSheet({
         </SheetHeader>
 
         <div className="flex-1 min-h-0 space-y-4 overflow-y-auto">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))_auto] items-end gap-2 sm:gap-3">
             <div className="space-y-1.5">
               <Label htmlFor={`issue-mode-${issue.id}`} className="text-xs">
                 Mode
@@ -230,18 +230,10 @@ export function IssueLaunchSheet({
                 </SelectContent>
               </Select>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between rounded-md border px-3 py-2">
-            <div>
-              <div className="text-sm font-medium">Ratchet</div>
-              <div className="text-xs text-muted-foreground">{ratchetEnabled ? 'On' : 'Off'}</div>
-            </div>
             <RatchetToggleButton
               enabled={ratchetEnabled}
               state="IDLE"
-              size="icon-xs"
-              stopPropagation={false}
+              className="size-8 border border-input aria-pressed:bg-accent"
               disabled={isLoadingSettings || createWorkspaceMutation.isPending}
               onToggle={handleRatchetToggle}
             />
