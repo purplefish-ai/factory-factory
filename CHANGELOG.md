@@ -8,6 +8,52 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.5.16] - 2026-12-02
+
+### Added
+
+- Start workspaces from configured Slack emoji reactions. Agents can read the
+  linked thread and reply when permitted. Slack can notify the reactor about
+  questions and run outcomes (#3394).
+- Continue an existing workspace session by replying in its linked Slack thread
+  when follow-ups are enabled (#3400).
+- See Codex hook activity while a turn is running and hook notices in the chat
+  transcript (#3420).
+
+### Changed
+
+- Queue workspace setup one at a time by default, prioritize manual launches and
+  retries, and show where each workspace is in the queue (#3397).
+- Combine Send and Stop in the chat composer, align workspace tab heights, and
+  compact the Ratchet control in the issue launch sheet (#3395, #3396, #3418).
+- Add inline A2UI cards to the development sandbox, including interactive test
+  review cards with filters and follow-up drafts (#3398, #3399).
+- Strengthen checks for Prisma write ownership, Slack application wiring,
+  concurrent backups, packed server startup and teardown, and chat after a
+  restart. Add a pre-PR review recipe and stabilize widget renderer tests
+  (#3401, #3402, #3403, #3404, #3405, #3406, #3408).
+- Update Storybook, Node.js types, Playwright, resizable panels, and
+  tailwind-merge (#3385, #3386, #3387, #3388, #3389).
+
+### Fixed
+
+- Resume interrupted workspace archives from saved checkpoints and prevent stale
+  attempts from overwriting newer archive state (#3407).
+- Apply project factory configuration saved in Admin to existing workspace
+  worktrees (#3412).
+- Resume Codex sessions with the saved model and treat provider exits during an
+  intentional stop as expected (#3414, #3415).
+- Keep ACP history replay from rerunning tool interceptors and reject question
+  validation ranges whose minimum exceeds their maximum (#3410, #3411).
+- Skip Slack verification messages that already have thread replies (#3417).
+- Keep the header visible while creating a workspace (#3419).
+
+### Security
+
+- Keep browser origin checks enabled for `ff proxy` launches (#3416).
+- Update cross-spawn, glob, and minimatch and patch the Zod 3 version used by
+  A2UI to address dependency advisories (#3409).
+
 ## [0.5.15] - 2026-11-28
 
 ### Added
