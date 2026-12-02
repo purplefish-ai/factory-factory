@@ -34,10 +34,11 @@ export async function startFactoryFactoryServer(params: {
     BACKEND_HOST: LOCAL_HOST,
     // Public tunnel traffic must never inherit a trusted reverse-proxy opt-in.
     TRUST_PROXY_HEADERS: tailscale ? 'true' : 'false',
+    // Keep browser trust checks enabled for every remote-access launch.
+    DISABLE_CORS_CHECKS: 'false',
     ...(tailscale
       ? {
           CORS_ALLOWED_ORIGINS: tailscale.origin,
-          DISABLE_CORS_CHECKS: 'false',
           FF_TAILSCALE_ORIGIN: tailscale.origin,
           FF_TAILSCALE_HTTPS_PORT: tailscale.httpsPort.toString(),
         }
