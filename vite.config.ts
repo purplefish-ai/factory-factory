@@ -84,6 +84,14 @@ export default defineConfig({
   build: {
     outDir: 'dist/client',
     chunkSizeWarningLimit: 5000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // A React DOM chunk keeps Rolldown from coalescing startup modules into the entry.
+          groups: [{ name: 'react-dom', test: /[/\\]node_modules[/\\]react-dom[/\\]/ }],
+        },
+      },
+    },
   },
   base: basePath,
   server: {

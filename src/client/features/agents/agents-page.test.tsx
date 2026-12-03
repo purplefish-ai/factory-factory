@@ -13,6 +13,7 @@ import { createAppQueryClient } from '@/client/lib/query-client';
 import { trpc } from '@/client/lib/trpc';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import {
+  applyAgentPhoneLayout,
   chooseAgentCreation,
   fillAgentDraft,
   renderEventCreationCancel,
@@ -970,14 +971,7 @@ describe('AgentsPage coordination', () => {
 });
 
 it('retains phone editor reveal across the production keyed route navigation', async () => {
-  const originalStyle = window.getComputedStyle.bind(window);
-  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-    const result = originalStyle(element, pseudo);
-    if (element.parentElement?.classList.contains('@container/agents')) {
-      result.flexDirection = 'column';
-    }
-    return result;
-  });
+  const style = applyAgentPhoneLayout();
   try {
     render();
     await waitForReact(() =>
@@ -991,6 +985,6 @@ it('retains phone editor reveal across the production keyed route navigation', a
     await waitForReact(() => expect(document.activeElement).toBe(container.querySelector('main')));
     expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
   } finally {
-    style.mockRestore();
+    style.remove();
   }
 });

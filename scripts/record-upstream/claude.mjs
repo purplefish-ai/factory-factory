@@ -196,9 +196,19 @@ export async function recordClaude({ versions, repository, tmp, rawDir }) {
         mcpServers: [],
         // Not sent by Factory Factory: keeps the owner's user settings (hooks,
         // plugins, CLAUDE.md) and MCP configuration out of the synthetic session.
-        _meta: { claudeCode: { options: { settingSources: [], strictMcpConfig: true } } },
+        _meta: {
+          claudeCode: {
+            options: {
+              settingSources: [],
+              strictMcpConfig: true,
+              settings: { permissions: { ask: ['Bash(sh count-words.sh)'] } },
+            },
+          },
+        },
       });
       sessionId = created.sessionId;
+      // The adapter resolves its initial permission mode from the signed-in account.
+      await session.setMode({ sessionId, modeId: 'default' });
       for (const { scenario, text } of CLAUDE_SCENARIOS) {
         let chunks = 0;
         const result = await session.prompt(

@@ -109,6 +109,7 @@ function configOptions(prefix) {
 
 const ACP_CHUNK = rules({
   keep: ['params.update.content.type', 'params.update._meta.jetbrains.air.phase'],
+  ids: ['params.update.messageId'],
   text: ['params.update.content.text'],
   numbers: [`params.update.${AIR_VERSION}`],
 });
@@ -582,11 +583,12 @@ const codexRollout = {
     }),
     'response_item:custom_tool_call': rules({
       keep: under('payload', ['name', 'status']),
+      ids: ['payload.call_id'],
       text: ['payload.input'],
     }),
     'response_item:custom_tool_call_output': rules({
       keep: ['payload.output.type'],
-      ids: ['payload.output.text>chunk_id'],
+      ids: ['payload.call_id', 'payload.output.text>chunk_id'],
       text: ['payload.output.text', 'payload.output.text>output'],
       numbers: [
         'payload.output.text>exit_code',

@@ -86,8 +86,6 @@ overrides:
 
 # Remove these local mitigations once upstream publishes fixed releases.
 patchedDependencies:
-  # Keep selector-error snapshots stable; remove after the upstream timestamp fix.
-  '@tanstack/query-core@5.106.0': patches/@tanstack__query-core@5.106.0.patch
   braces@3.0.3: patches/braces@3.0.3.patch
   # A2UI still requires Zod 3. Backport the collection size guard from GHSA-mrhx-c7xc-m3w5.
   zod@3.25.76: patches/zod@3.25.76.patch

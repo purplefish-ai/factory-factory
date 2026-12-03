@@ -1,6 +1,13 @@
 import { createElement } from 'react';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 
+export function applyAgentPhoneLayout(): HTMLStyleElement {
+  const style = document.createElement('style');
+  style.textContent = '[class~="@container/agents"] > div { flex-direction: column; }';
+  document.head.append(style);
+  return style;
+}
+
 export async function chooseAgentCreation(
   scope: ParentNode,
   kind: 'scheduled' | 'event' = 'scheduled'

@@ -20,7 +20,11 @@ import { trpc } from '@/client/lib/trpc';
 import { managedAgentSchema, agentSavedUpdateSchema } from '@/shared/agent-management';
 import { agentDraftValidationSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';
-import { chooseAgentCreation, renderEventCreationCancel } from './agent-menu.test-support';
+import {
+  applyAgentPhoneLayout,
+  chooseAgentCreation,
+  renderEventCreationCancel,
+} from './agent-menu.test-support';
 import { AgentsPage } from './agents-page';
 import { eventAgentFixture, eventSummaryFixture } from './event-agent.test-support';
 
@@ -959,14 +963,7 @@ it('opens conversational event creation explicitly and cancels back to the selec
 });
 
 it('reveals the phone creation form after an event-to-scheduled keyed remount', async () => {
-  const originalStyle = window.getComputedStyle.bind(window);
-  const style = vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-    const result = originalStyle(element, pseudo);
-    if (element.parentElement?.classList.contains('@container/agents')) {
-      result.flexDirection = 'column';
-    }
-    return result;
-  });
+  const style = applyAgentPhoneLayout();
   const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
   const scroll = vi.fn();
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -988,7 +985,7 @@ it('reveals the phone creation form after an event-to-scheduled keyed remount', 
     await waitForReact(() => expect(scroll.mock.contexts).toContain(editor));
     expect(document.activeElement).toBe(container.querySelector('input[name="name"]'));
   } finally {
-    style.mockRestore();
+    style.remove();
     if (originalScroll) {
       Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', originalScroll);
     } else {
