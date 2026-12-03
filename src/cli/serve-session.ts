@@ -127,16 +127,17 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
       await ready(backendPort, 'Backend');
       startup.signal.throwIfAborted();
       console.log(chalk.blue('  🎨 Starting frontend (development mode)...'));
+      const frontendArgs = ['--port', frontendPort.toString(), '--strictPort'];
+      // Sandboxes share this checkout and intentionally run on separate ports.
+      if (env.FF_SANDBOX_SCENARIO) {
+        frontendArgs.push('--bypass-lock');
+      }
       track(
-        spawn(
-          join(projectRoot, 'node_modules', '.bin', `vite${suffix}`),
-          ['--port', frontendPort.toString(), '--strictPort'],
-          {
-            cwd: projectRoot,
-            env: { ...env, BACKEND_URL: buildHttpOrigin(options.host, backendPort) },
-            stdio,
-          }
-        ),
+        spawn(join(projectRoot, 'node_modules', '.bin', `vite${suffix}`), frontendArgs, {
+          cwd: projectRoot,
+          env: { ...env, BACKEND_URL: buildHttpOrigin(options.host, backendPort) },
+          stdio,
+        }),
         'Frontend'
       );
       await ready(frontendPort, 'Frontend');

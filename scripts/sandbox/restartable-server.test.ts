@@ -211,6 +211,7 @@ describe('the restartable server commands', () => {
       )
     );
     expect(commands.frontend.env).toMatchObject({ BACKEND_URL: 'http://localhost:4101' });
+    expect(commands.frontend.args).toEqual(['--port', '4100', '--strictPort', '--bypass-lock']);
     expect(commands.backend.args.at(-1)).toMatch(/src\/backend\/index\.ts$/);
   });
 });
