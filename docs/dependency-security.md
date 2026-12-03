@@ -6,6 +6,11 @@ version through `.pnpmfile.mjs`, including lock-only installs and commands that
 skip lifecycle scripts. Custom user-agent values are rejected. Install the
 pinned version before updating the lockfile.
 
+pnpm 12.25.x bundles a Tar version incompatible with its `node-gyp` header
+download path, so a cold Linux install fails while building `node-pty`. The
+[upstream fix](https://github.com/pnpm/pnpm/issues/18596) shipped in 12.26.0.
+Keep the compatible 12.24.0 pin until that release clears intake.
+
 ## Dependency intake
 
 The November 13, 2026 security update pins `hono` to 4.13.16 and

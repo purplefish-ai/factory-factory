@@ -29,7 +29,7 @@
   "author": "Purplefish",
   "type": "module",
   "main": "dist/src/cli/index.js",
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.24.0",
   "bin": {
     "ff": "./dist/src/cli/bootstrap.mjs",
     "factory-factory": "./dist/src/cli/bootstrap.mjs"

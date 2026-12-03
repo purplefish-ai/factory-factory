@@ -138,7 +138,14 @@ const acp = {
         'result._meta.jetbrains.air.goal.version',
       ],
     }),
-    'session/new': rules(),
+    'session/new': rules({
+      words: [
+        {
+          paths: ['params._meta.claudeCode.options.settings.permissions.ask'],
+          allowed: ['Bash(sh count-words.sh)'],
+        },
+      ],
+    }),
     'response:session/new': rules({
       keep: [
         ...configOptions('result.configOptions').keep,

@@ -119,6 +119,7 @@ const TOOLS = {
     ],
     notes: [
       "session/new carries _meta.claudeCode.options {settingSources: [], strictMcpConfig: true}, which Factory Factory does not send, to keep the recording account's user settings, hooks and MCP servers out of the session.",
+      'The recorder sets ACP permission mode to default and asks before the synthetic Bash command.',
       'ENABLE_CLAUDEAI_MCP_SERVERS=false keeps claude.ai connectors out of the session.',
       'The adapter also runs `claude auth status --json` through CLAUDE_CODE_EXECUTABLE. Each run is an argv record; its multi-line output is joined into one cli->sdk message, which can interleave with the session stream.',
     ],

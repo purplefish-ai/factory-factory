@@ -35,6 +35,37 @@ function promptRequest(text: string) {
 }
 
 describe('scrubRecord', () => {
+  it('keeps only the fixed synthetic Claude permission rule in session setup', () => {
+    const scrubbed = scrubRecord(
+      {
+        method: 'session/new',
+        params: {
+          _meta: {
+            claudeCode: {
+              options: {
+                settings: { permissions: { ask: ['Bash(sh count-words.sh)', 'Bash(private)'] } },
+              },
+            },
+          },
+        },
+      },
+      POLICIES.acp,
+      context(),
+      'client->agent'
+    );
+    expect(scrubbed).toMatchObject({
+      params: {
+        _meta: {
+          claudeCode: {
+            options: {
+              settings: { permissions: { ask: ['Bash(sh count-words.sh)', PLACEHOLDER_STRING] } },
+            },
+          },
+        },
+      },
+    });
+  });
+
   it('keeps listed structure and replaces every other value with a placeholder of its type', () => {
     const shared = context();
     scrubRecord(promptRequest('hi'), POLICIES.acp, shared, 'client->agent');
