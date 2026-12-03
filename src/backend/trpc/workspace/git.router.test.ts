@@ -113,7 +113,6 @@ describe('workspaceGitRouter', () => {
 
     const requests = [
       caller.getGitStatus({ workspaceId: 'missing' }),
-      caller.getUnstagedChanges({ workspaceId: 'missing' }),
       caller.getDiffVsMain({ workspaceId: 'missing' }),
       caller.getUnpushedFiles({ workspaceId: 'missing' }),
     ];
@@ -139,9 +138,6 @@ describe('workspaceGitRouter', () => {
       files: [],
       hasUncommitted: false,
     });
-    await expect(caller.getUnstagedChanges({ workspaceId: 'w1' })).resolves.toEqual({
-      files: [],
-    });
     await expect(caller.getDiffVsMain({ workspaceId: 'w1' })).resolves.toEqual({
       added: [],
       modified: [],
@@ -166,9 +162,8 @@ describe('workspaceGitRouter', () => {
     mockGetSnapshot.mockReturnValue(sharedRequest);
 
     const caller = createCaller();
-    const [status, unstaged, diff, unpushed] = await Promise.all([
+    const [status, diff, unpushed] = await Promise.all([
       caller.getGitStatus({ workspaceId: 'w1' }),
-      caller.getUnstagedChanges({ workspaceId: 'w1' }),
       caller.getDiffVsMain({ workspaceId: 'w1' }),
       caller.getUnpushedFiles({ workspaceId: 'w1' }),
     ]);
@@ -180,9 +175,6 @@ describe('workspaceGitRouter', () => {
       ],
       hasUncommitted: true,
     });
-    expect(unstaged).toEqual({
-      files: [{ path: 'README.md', status: 'M', staged: false }],
-    });
     expect(diff).toEqual({
       added: [{ path: 'new.ts', status: 'added' }],
       modified: [{ path: 'mod.ts', status: 'modified' }],
@@ -193,7 +185,7 @@ describe('workspaceGitRouter', () => {
       files: ['src/a.ts', 'src/b.ts'],
       hasUpstream: true,
     });
-    expect(mockGetSnapshot).toHaveBeenCalledTimes(4);
+    expect(mockGetSnapshot).toHaveBeenCalledTimes(3);
     expect(mockGetSnapshot).toHaveBeenCalledWith({
       worktreePath: '/repo/w1',
       defaultBranch: 'main',
@@ -218,9 +210,6 @@ describe('workspaceGitRouter', () => {
     await expect(caller.getGitStatus({ workspaceId: 'w1' })).resolves.toMatchObject({
       hasUncommitted: true,
     });
-    await expect(caller.getUnstagedChanges({ workspaceId: 'w1' })).resolves.toEqual({
-      files: [{ path: 'README.md', status: 'M', staged: false }],
-    });
 
     mockGetSnapshot.mockResolvedValue(
       makeSnapshot({ status: { error: 'status failed' }, upstream: { error: 'upstream failed' } })
@@ -238,9 +227,6 @@ describe('workspaceGitRouter', () => {
 
     mockGetSnapshot.mockResolvedValue(makeSnapshot({ status: { error: 'status failed' } }));
     await expect(caller.getGitStatus({ workspaceId: 'w1' })).rejects.toThrow(
-      'Git status failed: status failed'
-    );
-    await expect(caller.getUnstagedChanges({ workspaceId: 'w1' })).rejects.toThrow(
       'Git status failed: status failed'
     );
 

@@ -54,22 +54,6 @@ export const workspaceGitRouter = router({
       };
     }),
 
-  // Get only unstaged changes for workspace
-  getUnstagedChanges: publicProcedure
-    .input(z.object({ workspaceId: z.string() }))
-    .query(async ({ ctx, input }) => {
-      const snapshot = await getSnapshotForWorkspace(ctx, input.workspaceId);
-      if (!snapshot) {
-        return { files: [] };
-      }
-      if (snapshot.status.error) {
-        throw new Error(`Git status failed: ${snapshot.status.error}`);
-      }
-
-      const unstagedFiles = snapshot.status.files.filter((file) => !file.staged);
-      return { files: unstagedFiles };
-    }),
-
   // Get diff vs main branch for workspace
   getDiffVsMain: publicProcedure
     .input(z.object({ workspaceId: z.string() }))
