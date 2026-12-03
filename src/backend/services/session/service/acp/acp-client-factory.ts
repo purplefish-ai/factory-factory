@@ -230,8 +230,10 @@ export class AcpClientFactory {
           }),
         onTaskStatusChanged: (active) =>
           onEvent(sessionId, { type: 'acp_task_status_changed', active }),
+        // The tracker emits only live child tools and can see the replay marker
+        // on the wire before the SDK delivers it.
         onSubagentToolUpdate: (subagentId, update) =>
-          onEvent(sessionId, {
+          handlers.onAcpEvent?.(sessionId, {
             type: 'acp_subagent_tool_update',
             subagentId,
             update,

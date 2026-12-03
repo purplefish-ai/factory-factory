@@ -99,10 +99,6 @@
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },
-    "src/backend/orchestration/snapshots/snapshot-reconciliation.orchestrator.ts::exports::snapshotReconciliationService": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
     "src/backend/routers/websocket/chat.handler.ts::types::ChatMessageInput": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."

@@ -6,6 +6,11 @@ version through `.pnpmfile.mjs`, including lock-only installs and commands that
 skip lifecycle scripts. Custom user-agent values are rejected. Install the
 pinned version before updating the lockfile.
 
+pnpm 12.25.x bundles a Tar version incompatible with its `node-gyp` header
+download path, so a cold Linux install fails while building `node-pty`. The
+[upstream fix](https://github.com/pnpm/pnpm/issues/18596) shipped in 12.26.0.
+Keep the compatible 12.24.0 pin until that release clears intake.
+
 ## Dependency intake
 
 The November 13, 2026 security update pins `hono` to 4.13.16 and
@@ -292,15 +297,11 @@ supports a fixed upstream Zod release.
 
 ## Upgrade compatibility
 
-React Query 5.106.0 changes effect ordering and exposes an unstable `query-core`
-snapshot after a selector throws: the same error receives a new timestamp on
-every observer update, which can trigger a React update loop.
-`patches/@tanstack__query-core@5.106.0.patch` preserves the timestamp for the
-same error across the source and ESM/CommonJS builds. The closed-session
-transcript recovery tests advance the clock between observer reads to verify
-stable snapshots while retaining validated history and recovering on success.
-Remove this exact-version patch when upstream fixes the snapshot instability;
-keep the regression assertions when upgrading.
+React Query 5.108.4 preserves the observer timestamp when a selector keeps
+throwing the same error, replacing the local patch used with 5.106.0. The
+closed-session transcript recovery tests advance the clock between observer
+reads to verify stable snapshots while retaining validated history and
+recovering on success.
 
 The workspace cache reconciler depends on React Query internals that
 `src/client/lib/query-core-commit-contract.test.ts` pins. These are when a
@@ -308,6 +309,11 @@ function `structuralSharing` runs, a revert when it throws `CancelledError`, and
 option ownership by the latest fetch or observer. If an upgrade fails that test,
 adapt the reconciler and the [client library guide](../src/client/lib/AGENTS.md)
 rather than the assertions.
+
+Keep `react-resizable-panels` pinned to 4.24.3 until the workspace side-panel
+closing animation supports fractional flex growth. With 4.27.0, the chat panel
+keeps only its open share of the horizontal space as the sidebar closes, then
+jumps to full width when the sidebar unmounts.
 
 The October 30, 2026 dependency refresh updates direct dependencies to their
 latest stable registry tags, including Linear SDK 100, ACP SDK 2.1, Claude ACP

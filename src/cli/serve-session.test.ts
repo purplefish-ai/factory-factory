@@ -215,6 +215,27 @@ it('preserves development commands, environment and readiness ports', async () =
   await session;
 });
 
+it('lets isolated development sandboxes run Vite alongside another process', async () => {
+  const controller = new AbortController();
+  const session = runServeSession({
+    ...options,
+    env: { ...options.env, FF_SANDBOX_SCENARIO: 'default' },
+    signal: controller.signal,
+  });
+  try {
+    await readinessReached;
+    expect(vi.mocked(spawn).mock.calls[1]?.[1]).toEqual([
+      '--port',
+      '3000',
+      '--strictPort',
+      '--bypass-lock',
+    ]);
+  } finally {
+    controller.abort();
+    await session;
+  }
+});
+
 it('starts the compiled production server with static assets and one readiness check', async () => {
   const controller = new AbortController();
   const session = runServeSession({ ...options, dev: false, signal: controller.signal });

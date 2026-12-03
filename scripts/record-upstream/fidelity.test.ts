@@ -188,9 +188,10 @@ const describeLoss = ({ file, kind, path }: Loss) => `${file} ${kind} ${path}`;
  * Values a committed recording keeps that the current policies drop, each with
  * its reason. None may be a path a parser reads (PARSER_READS).
  */
-const TOLERATED_LOSSES: (Loss & { tool: string; reason: string })[] = [
+const TOLERATED_LOSSES: (Loss & { tool: string; version: string; reason: string })[] = [
   {
     tool: 'claude',
+    version: '0.3.312',
     file: 'cli-stdio.jsonl',
     kind: 'control_response:initialize',
     path: 'message.response.response.user_output_styles_dir',
@@ -199,6 +200,7 @@ const TOLERATED_LOSSES: (Loss & { tool: string; reason: string })[] = [
   },
   {
     tool: 'codex',
+    version: '0.166.0',
     file: 'history.jsonl',
     kind: 'world_state',
     path: 'payload.state.environments.environments.local.status',
@@ -487,7 +489,7 @@ describe('scrubbing a committed recording again', () => {
   )('%s', (_name, tool, version) => {
     it('loses no value the recording kept, apart from the tolerated losses', () => {
       expect(rescrubLosses(tool, version)).toEqual(
-        TOLERATED_LOSSES.filter((loss) => loss.tool === tool)
+        TOLERATED_LOSSES.filter((loss) => loss.tool === tool && loss.version === version)
           .map(describeLoss)
           .sort()
       );

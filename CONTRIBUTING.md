@@ -7,7 +7,7 @@ provides guidelines and information for contributors.
 
 ### Prerequisites
 
-- Node.js 26.12.1 (pinned in `.node-version`)
+- Node.js 26.14.0 (pinned in `.node-version`)
 - pnpm pinned in `package.json`
 - GitHub CLI (`gh`) - authenticated
 - Claude authentication via `pnpm exec tsx src/cli/index.ts claude auth login`

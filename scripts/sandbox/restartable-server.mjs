@@ -74,7 +74,8 @@ export function defaultCommands({ baseDir, ports, env }) {
     },
     frontend: {
       command: join(REPO_ROOT, 'node_modules', '.bin', 'vite'),
-      args: ['--port', String(ports.frontend), '--strictPort'],
+      // Other sandboxes may be serving this checkout on their own ports.
+      args: ['--port', String(ports.frontend), '--strictPort', '--bypass-lock'],
       cwd: REPO_ROOT,
       env: { ...serverEnv, BACKEND_URL: `http://localhost:${ports.backend}` },
     },

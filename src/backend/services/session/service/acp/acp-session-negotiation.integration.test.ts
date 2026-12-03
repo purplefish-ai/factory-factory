@@ -353,6 +353,15 @@ describe('ACP session negotiation integration', () => {
           },
         },
         {
+          sessionId: 'finished-child',
+          update: {
+            sessionUpdate: 'tool_call',
+            toolCallId: 'historical-tool',
+            title: 'Historical tool',
+            status: 'completed',
+          },
+        },
+        {
           update: {
             sessionUpdate: 'subagent_state_update',
             subagentSessionId: 'finished-child',
@@ -444,6 +453,9 @@ describe('ACP session negotiation integration', () => {
     expect(manager.isSessionWorking('resumed')).toBe(true);
     expect(text).toEqual(['Live reply after replay marker']);
     expect(childTools).toEqual(['live-child']);
+    expect(
+      handle.nativeSessionTracker?.read({ subagentId: 'finished-child', limit: 10 }).updates
+    ).toMatchObject([{ sessionUpdate: 'tool_call', toolCallId: 'historical-tool' }]);
     expect(handle.nativeSessionTracker?.getBackgroundWork()).toEqual({
       backgroundTasks: [
         { id: '["claude-session-001","live-task"]', name: 'New live work', kind: 'task' },
