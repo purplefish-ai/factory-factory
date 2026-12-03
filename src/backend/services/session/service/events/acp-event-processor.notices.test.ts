@@ -209,6 +209,60 @@ it('clears successful hooks quietly and records an interrupted hook only once', 
   ]);
 });
 
+it('clears an unmatched PostToolUse hook on normal turn completion and reconnect', async () => {
+  const { domain, processor } = createNoticeSession();
+  const sessionId = 'notice-session';
+  const { onAcpEvent } = processor.createRuntimeEventHandler(sessionId);
+  const client = new AcpClientHandler(sessionId, (id, event) => onAcpEvent?.(id, event));
+  const run = {
+    id: 'post-tool',
+    turnId: 'turn-1',
+    eventName: 'PostToolUse',
+    startedAtMs: Date.now(),
+  };
+
+  processor.beginPromptTurn(sessionId);
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'running' });
+  expect(domain.getRuntimeSnapshot(sessionId).activeHook?.eventName).toBe('PostToolUse');
+
+  processor.finishPromptTurn(sessionId, 'end_turn');
+  const replay = domain.prepareLoad(sessionId, domain.getRuntimeSnapshot(sessionId));
+  expect(replay.sessionRuntime.activeHook).toBeUndefined();
+  expect(domain.getTranscriptSnapshot(sessionId)).toEqual([]);
+
+  await client.extNotification('_factoryfactory.ai/hook/run', { ...run, status: 'failed' });
+  expect(domain.getRuntimeSnapshot(sessionId).activeHook).toBeUndefined();
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    { message: { notice: { title: 'PostToolUse hook failed' } } },
+  ]);
+});
+
+it('expires session-scoped hook activity that outlives a normal turn', async () => {
+  vi.useFakeTimers();
+  try {
+    const { domain, processor } = createNoticeSession();
+    const sessionId = 'notice-session';
+    const { onAcpEvent } = processor.createRuntimeEventHandler(sessionId);
+    const client = new AcpClientHandler(sessionId, (id, event) => onAcpEvent?.(id, event));
+    await client.extNotification('_factoryfactory.ai/hook/run', {
+      id: 'setup',
+      eventName: 'SessionStart',
+      startedAtMs: Date.now(),
+      status: 'running',
+    });
+
+    processor.finishPromptTurn(sessionId, 'end_turn');
+    vi.advanceTimersByTime(10 * 60_000 - 1);
+    expect(domain.getRuntimeSnapshot(sessionId).activeHook?.eventName).toBe('SessionStart');
+
+    vi.advanceTimersByTime(1);
+    expect(domain.getRuntimeSnapshot(sessionId).activeHook).toBeUndefined();
+    expect(domain.getTranscriptSnapshot(sessionId)).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('replays a hook interruption after the inactive session is cleared', async () => {
   const { domain, processor } = createNoticeSession();
   const sessionId = 'notice-session';

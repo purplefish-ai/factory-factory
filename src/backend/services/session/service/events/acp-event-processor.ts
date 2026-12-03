@@ -318,7 +318,9 @@ export class AcpEventProcessor {
   }
 
   finishPromptTurn(sessionId: string, stopReason?: string): void {
-    if (stopReason !== 'end_turn') {
+    if (stopReason === 'end_turn') {
+      this.hooks.finishTurn(sessionId);
+    } else {
       this.hooks.interrupt(sessionId);
     }
     this.clearStreamingState(sessionId, stopReason === 'end_turn' ? 'recovered' : 'ended');
