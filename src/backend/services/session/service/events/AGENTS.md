@@ -76,9 +76,10 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   reasoning, tool updates, plan updates or successful prompt completion can mark
   recovery. `acp-event-processor.notices.test.ts`.
 
-- Codex hook starts publish live chat activity through session reloads.
-  Successful hooks clear that activity and failures or interruptions leave a
-  provider notice. `acp-event-processor.notices.test.ts`.
+- Codex hook starts publish live chat activity through session reloads. Normal
+  turn completion clears turn-scoped activity, and unmatched starts expire after
+  ten minutes. Neither implies a hook outcome. Reported failures and
+  interruptions leave a provider notice. `acp-event-processor.notices.test.ts`.
 
 ## Map
 
