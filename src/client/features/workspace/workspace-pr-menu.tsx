@@ -6,6 +6,7 @@ import { CiStatusChip } from '@/client/components/ci-status-chip';
 import { PrStateBadge } from '@/client/components/pr-state-badge';
 import { useToggleRatcheting } from '@/client/hooks/use-toggle-ratcheting';
 import { runInBackground } from '@/client/lib/background-task';
+import { isWebUrl } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
@@ -169,11 +170,13 @@ function WorkspacePrMenuRow({
           collisionPadding={8}
           className="max-sm:data-[side=right]:-translate-x-full max-sm:data-[side=left]:translate-x-full"
         >
-          <DropdownMenuItem asChild>
-            <a href={pr.url} target="_blank" rel="noopener noreferrer">
-              Open on GitHub
-            </a>
-          </DropdownMenuItem>
+          {isWebUrl(pr.url) && (
+            <DropdownMenuItem asChild>
+              <a href={pr.url} target="_blank" rel="noopener noreferrer">
+                Open on GitHub
+              </a>
+            </DropdownMenuItem>
+          )}
           {onReview && (
             <DropdownMenuItem
               pending={reviewing}

@@ -37,7 +37,6 @@ import {
   isProjectBoardPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
-import { getWorkspaceSelectedPR } from '@/client/lib/workspace-selected-pr';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -102,33 +101,24 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
 }) {
   return (
     <SidebarMenuItem>
+      {/* The row is styled as a menu button, but its link is the stretched
+          workspace name, so the issue and PR links are not nested inside it. */}
       <SidebarMenuButton
         asChild
         isActive={isActive}
         className={cn(
-          'h-auto py-1.5 px-2',
+          'relative h-auto py-1.5 px-2',
           workspace.pendingRequestType && 'border-warning/30 bg-warning/5'
         )}
       >
-        <Link to={`/projects/${projectSlug}/workspaces/${workspace.id}`}>
+        <div>
           <WorkspaceItemContent
             workspace={workspace}
             unreadCount={unreadCount}
-            onOpenPr={() => {
-              const pr = getWorkspaceSelectedPR(workspace);
-              if (pr) {
-                window.open(pr.url, '_blank', 'noopener,noreferrer');
-              }
-            }}
-            onOpenIssue={() => {
-              const issueUrl = workspace.githubIssueUrl ?? workspace.linearIssueUrl;
-              if (!issueUrl) {
-                return;
-              }
-              window.open(issueUrl, '_blank', 'noopener,noreferrer');
-            }}
+            to={`/projects/${projectSlug}/workspaces/${workspace.id}`}
+            isCurrent={isActive}
           />
-        </Link>
+        </div>
       </SidebarMenuButton>
     </SidebarMenuItem>
   );

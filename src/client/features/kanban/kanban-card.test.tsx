@@ -28,8 +28,12 @@ vi.mock('@/client/components/pr-state-badge', () => ({
 }));
 
 vi.mock('@/components/ui/button', () => ({
-  Button: ({ children, ...props }: import('react').ButtonHTMLAttributes<HTMLButtonElement>) =>
-    createElement('button', props, children),
+  Button: ({
+    asChild,
+    children,
+    ...props
+  }: import('react').ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }) =>
+    asChild ? children : createElement('button', props, children),
 }));
 
 vi.mock('@/components/ui/card', () => ({
@@ -362,8 +366,7 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it('opens a linked GitHub issue without navigating through the workspace card', () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  it('links a GitHub issue in a new tab without the card acting on the click', () => {
     const onCardClick = vi.fn();
     const { container, root } = renderCard(
       {
@@ -373,29 +376,25 @@ describe('KanbanCard', () => {
       },
       onCardClick
     );
-    const button = container.querySelector('button');
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    const link = container.querySelector<HTMLAnchorElement>('a[aria-label="Open issue #1905"]');
 
     expect(container.textContent).toContain('#1905');
     expect(container.querySelector('[data-testid="card-content"]')).not.toBeNull();
-    expect(button).not.toBeNull();
+    expect(link?.getAttribute('href')).toBe('https://github.com/example/repo/issues/1905');
+    expect(link?.getAttribute('target')).toBe('_blank');
+    expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
 
-    button?.dispatchEvent(click);
+    // jsdom cannot open a tab; cancel the navigation and check only propagation.
+    link?.addEventListener('click', (event) => event.preventDefault());
+    link?.click();
 
-    expect(click.defaultPrevented).toBe(true);
     expect(onCardClick).not.toHaveBeenCalled();
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://github.com/example/repo/issues/1905',
-      '_blank',
-      'noopener,noreferrer'
-    );
 
     actFlushSync(() => root.unmount());
     container.remove();
   });
 
-  it('renders linked issue and pull request controls on one metadata row', () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  it('renders linked issue and pull request links on one metadata row', () => {
     const onCardClick = vi.fn();
     const { container, root } = renderCard(
       {
@@ -410,56 +409,60 @@ describe('KanbanCard', () => {
       onCardClick
     );
     const row = container.querySelector('[data-testid="issue-pr-row"]');
-    const buttons = row?.querySelectorAll('button');
+    const links = [...(row?.querySelectorAll('a') ?? [])];
 
     expect(row?.textContent).toContain('#1905');
     expect(row?.textContent).toContain('#57');
     expect(row?.querySelector('[aria-label="#57: Draft"]')?.getAttribute('aria-label')).toBe(
       '#57: Draft'
     );
-    expect(buttons).toHaveLength(3);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://github.com/example/repo/issues/1905',
+      'https://github.com/example/repo/pull/57',
+    ]);
     expect(row?.nextElementSibling?.textContent).toContain('feature/card-style');
 
-    buttons?.[0]?.click();
-    buttons?.[1]?.click();
-
-    expect(openSpy).toHaveBeenNthCalledWith(
-      1,
-      'https://github.com/example/repo/issues/1905',
-      '_blank',
-      'noopener,noreferrer'
-    );
-    expect(openSpy).toHaveBeenNthCalledWith(
-      2,
-      'https://github.com/example/repo/pull/57',
-      '_blank',
-      'noopener,noreferrer'
-    );
+    for (const link of links) {
+      link.addEventListener('click', (event) => event.preventDefault());
+      link.click();
+    }
     expect(onCardClick).not.toHaveBeenCalled();
 
     actFlushSync(() => root.unmount());
     container.remove();
   });
 
-  it('opens a linked Linear issue from card metadata', () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+  it('nests no control inside the stretched card link', () => {
+    const { container, root } = renderCard({
+      ...baseWorkspace,
+      githubIssueNumber: 1905,
+      githubIssueUrl: 'https://github.com/example/repo/issues/1905',
+      prUrl: 'https://github.com/example/repo/pull/57',
+      prNumber: 57,
+      prState: 'OPEN',
+    });
+    const controls = [...container.querySelectorAll('a, button')];
+
+    expect(container.querySelector('a[href="/projects/project/workspaces/ws-1"]')).not.toBeNull();
+    expect(controls.length).toBeGreaterThan(2);
+    expect(controls.every((control) => control.parentElement?.closest('a, button') === null)).toBe(
+      true
+    );
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('links a Linear issue from card metadata', () => {
     const { container, root } = renderCard({
       ...baseWorkspace,
       linearIssueIdentifier: 'ENG-42',
       linearIssueUrl: 'https://linear.app/example/issue/ENG-42',
     });
-    const button = container.querySelector('button');
 
     expect(container.textContent).toContain('ENG-42');
-    expect(container.querySelector('[data-testid="card-content"]')).not.toBeNull();
-    expect(button).not.toBeNull();
-
-    button?.click();
-
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://linear.app/example/issue/ENG-42',
-      '_blank',
-      'noopener,noreferrer'
+    expect(container.querySelector('a[aria-label="Open issue ENG-42"]')?.getAttribute('href')).toBe(
+      'https://linear.app/example/issue/ENG-42'
     );
 
     actFlushSync(() => root.unmount());
@@ -467,7 +470,6 @@ describe('KanbanCard', () => {
   });
 
   it('prefers a complete Linear link when both issue providers are present', () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const { container, root } = renderCard({
       ...baseWorkspace,
       githubIssueNumber: 1905,
@@ -475,17 +477,11 @@ describe('KanbanCard', () => {
       linearIssueIdentifier: 'ENG-42',
       linearIssueUrl: 'https://linear.app/example/issue/ENG-42',
     });
-    const button = container.querySelector('button');
 
     expect(container.textContent).toContain('ENG-42');
     expect(container.textContent).not.toContain('#1905');
-
-    button?.click();
-
-    expect(openSpy).toHaveBeenCalledWith(
-      'https://linear.app/example/issue/ENG-42',
-      '_blank',
-      'noopener,noreferrer'
+    expect(container.querySelector('a[aria-label="Open issue ENG-42"]')?.getAttribute('href')).toBe(
+      'https://linear.app/example/issue/ENG-42'
     );
 
     actFlushSync(() => root.unmount());

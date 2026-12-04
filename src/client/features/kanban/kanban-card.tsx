@@ -1,8 +1,6 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
 import { ChatIcon } from '@phosphor-icons/react/dist/csr/Chat';
-import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
-import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { PencilIcon } from '@phosphor-icons/react/dist/csr/Pencil';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
@@ -11,10 +9,10 @@ import { memo, type RefObject, useState } from 'react';
 import { Link } from 'react-router';
 import { IconButton } from '@/client/components/icon-button';
 import { StatusDot } from '@/client/components/status-indicators';
+import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
   ArchiveWorkspaceDialog,
-  ConnectedWorkspacePrMenu,
   RatchetToggleButton,
   WorkspaceStatusBadge,
   WorkspaceFamilyMenu,
@@ -26,7 +24,7 @@ import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
-import { getWorkspaceSelectedPR } from '@/client/lib/workspace-selected-pr';
+import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
@@ -34,6 +32,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import type { WorkspaceStatus } from '@/shared/core';
 import { findWorkspaceSessionRuntimeError } from '@/shared/session-runtime';
+import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
@@ -80,96 +79,10 @@ function CardStatusIndicator({
   return <WorkspaceStatusBadge status={status} errorMessage={errorMessage} />;
 }
 
-type IssueLink = {
-  label: string;
-  url: string;
-};
-
-function deriveIssueLink(workspace: WorkspaceWithKanban): IssueLink | null {
-  if (workspace.linearIssueIdentifier && workspace.linearIssueUrl) {
-    return {
-      label: workspace.linearIssueIdentifier,
-      url: workspace.linearIssueUrl,
-    };
-  }
-  if (workspace.githubIssueNumber != null && workspace.githubIssueUrl) {
-    return {
-      label: `#${workspace.githubIssueNumber}`,
-      url: workspace.githubIssueUrl,
-    };
-  }
-  return null;
+function renderPrStates(prs: readonly WorkspacePullRequest[]) {
+  return <KanbanPrStates prs={prs} />;
 }
 
-function IssueAndPullRequestRow({
-  workspace,
-  issue,
-  showPR,
-}: {
-  workspace: WorkspaceWithKanban;
-  issue: IssueLink | null;
-  showPR: boolean;
-}) {
-  const selectedPr = getWorkspaceSelectedPR(workspace);
-  if (!(issue || showPR || workspace.prs?.length)) {
-    return null;
-  }
-
-  return (
-    <div
-      data-testid="issue-pr-row"
-      className="pointer-events-none relative z-10 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground min-w-0 [&_button]:pointer-events-auto [&_a]:pointer-events-auto"
-    >
-      {issue && (
-        <button
-          type="button"
-          onClick={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            window.open(issue.url, '_blank', 'noopener,noreferrer');
-          }}
-          className="inline-flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-ring"
-        >
-          <DotOutlineIcon className="h-3 w-3 shrink-0" />
-          <span>{issue.label}</span>
-        </button>
-      )}
-      {workspace.prs?.length ? (
-        <div className="inline-flex items-center gap-1.5">
-          <ConnectedWorkspacePrMenu
-            workspaceId={workspace.id}
-            projectId={workspace.projectId}
-            prs={workspace.prs}
-            monitoring={workspace.prMonitoring}
-            reviewEnabled={Boolean(workspace.worktreePath)}
-            readOnly={workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING'}
-            compact
-          />
-          <KanbanPrStates prs={workspace.prs} />
-        </div>
-      ) : (
-        showPR &&
-        selectedPr && (
-          <div className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                window.open(selectedPr.url, '_blank', 'noopener,noreferrer');
-              }}
-              className="inline-flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground focus-ring"
-            >
-              <GitPullRequestIcon className="h-3 w-3 shrink-0" />
-              <span>#{selectedPr.number}</span>
-            </button>
-            <KanbanPrStates prs={[selectedPr]} />
-          </div>
-        )
-      )}
-    </div>
-  );
-}
 function BranchRow({ branchName }: { branchName: string | null }) {
   if (!branchName) {
     return null;
@@ -355,9 +268,6 @@ function CardTitleIcons({
 }
 
 function deriveCardState(workspace: WorkspaceWithKanban) {
-  const selectedPr = getWorkspaceSelectedPR(workspace);
-  const showPR = Boolean(selectedPr && selectedPr.state !== 'NONE' && selectedPr.number);
-  const issue = deriveIssueLink(workspace);
   const isArchived = workspace.status === 'ARCHIVING' || workspace.status === 'ARCHIVED';
   const ratchetEnabled = workspace.ratchetEnabled ?? true;
   const sessionRuntimeError = findWorkspaceSessionRuntimeError(workspace.sessionSummaries)?.message;
@@ -366,15 +276,11 @@ function deriveCardState(workspace: WorkspaceWithKanban) {
     Boolean(workspace.conversationSummary) ||
     Boolean(workspace.statusReason) ||
     showBranch ||
-    showPR ||
-    Boolean(workspace.prs?.length) ||
-    !!issue ||
+    hasWorkspaceLinks(workspace) ||
     !!sessionRuntimeError ||
     workspace.creationSource === 'CHILD_WORKSPACE' ||
     Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);
   return {
-    showPR,
-    issue,
     isArchived,
     ratchetEnabled,
     sessionRuntimeError: sessionRuntimeError ?? null,
@@ -569,15 +475,8 @@ export const KanbanCard = memo(function KanbanCard({
   onToggleSelected,
 }: KanbanCardProps) {
   const { highlighted, ...familyEvents } = useKanbanFamilyHighlight(workspace);
-  const {
-    showPR,
-    issue,
-    isArchived,
-    ratchetEnabled,
-    sessionRuntimeError,
-    showBranch,
-    hasMetadata,
-  } = deriveCardState(workspace);
+  const { isArchived, ratchetEnabled, sessionRuntimeError, showBranch, hasMetadata } =
+    deriveCardState(workspace);
 
   const {
     isEditing,
@@ -651,7 +550,7 @@ export const KanbanCard = memo(function KanbanCard({
           {workspace.conversationSummary && (
             <p
               className="line-clamp-2 text-xs text-muted-foreground"
-              title={`${workspace.conversationSummary.summary}\nSummary updated ${new Date(workspace.conversationSummary.generatedAt).toLocaleString()}`}
+              title={getConversationSummaryTitle(workspace.conversationSummary)}
             >
               {workspace.conversationSummary.summary}
             </p>
@@ -662,7 +561,11 @@ export const KanbanCard = memo(function KanbanCard({
               The last archive stopped partway. Archive again to finish.
             </p>
           )}
-          <IssueAndPullRequestRow workspace={workspace} issue={issue} showPR={showPR} />
+          <WorkspaceLinksRow
+            data-testid="issue-pr-row"
+            workspace={workspace}
+            renderPrStates={renderPrStates}
+          />
           {showBranch && (
             <div className="flex items-center">
               <BranchRow branchName={workspace.branchName} />

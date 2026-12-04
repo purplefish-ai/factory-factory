@@ -36,14 +36,16 @@ export function IssueCard({ issue, projectId }: IssueCardProps) {
       >
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-medium leading-tight line-clamp-2">
-            <button
+            <Button
               type="button"
-              className="rounded-sm text-left hover:underline focus-ring"
+              variant="link"
+              size="inline"
+              className="justify-start whitespace-normal text-left text-sm text-foreground"
               onClick={handleCardClick}
               aria-label={`Start ${issue.title}`}
             >
               {issue.title}
-            </button>
+            </Button>
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
