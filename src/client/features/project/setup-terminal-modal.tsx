@@ -84,7 +84,7 @@ export function SetupTerminalModal({ open, onClose, initialProvider }: SetupTerm
             Sign in to Codex
           </Button>
         </div>
-        <div className="relative flex-1 min-h-0 rounded-md overflow-hidden border bg-[#18181b]">
+        <div className="relative flex-1 min-h-0 rounded-md overflow-hidden border bg-background">
           {showTerminal && (
             <ErrorBoundary
               variant="compact"

@@ -14,10 +14,26 @@ describeRuleFixtures('no-raw-palette-classes', {
     'const className = "dark:text-red-500";',
     'const className = "p-2 !bg-red-500";',
     'const glow = "inset-ring-amber-400/50";',
+    // Bracketed color literals bypass the theme just as palette classes do.
+    'const className = "relative rounded-md bg-[#18181b]";',
+    'const className = "dark:text-[rgb(24_24_27)]";',
+    'const className = "border-[oklch(0.5_0.1_200)]";',
+    'const className = "hover:fill-[hsl(220,14%,71%)]";',
+    'const className = "bg-[color-mix(in_srgb,red_50%,blue)]";',
+    'const className = "bg-[red]";',
+    'const className = "text-[RebeccaPurple]";',
   ],
   accepted: [
     'const className = "bg-success/10 text-running border-destructive/30";',
     'const className = "bg-black/60 text-white";',
+    'const className = "bg-background top-[var(--overlay-dialog-top,50%)] w-[calc(100%-2rem)]";',
+    'const className = "max-h-[var(--radix-popover-content-available-height)] bg-[var(--shell)]";',
+    'const hash = "#18181b";',
+    // Brackets that read a theme variable, and non-color keywords.
+    'const className = "bg-[hsl(var(--primary))] bg-[color-mix(in_oklab,var(--info)_20%,transparent)]";',
+    'const className = "bg-[transparent] text-[currentColor] border-[inherit] bg-[white]";',
+    // Bracketed words that are not colors, and custom tokens in capitals.
+    'const className = "text-[small] border-[solid] decoration-[wavy] bg-RED-500";',
     'const pattern = /text-red-500/;',
     'const id = "my-text-red-500-id";',
     'const url = "/api/text-red-500";',

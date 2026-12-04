@@ -716,3 +716,23 @@ export const CompactControlsPhone: Story = {
     }
   },
 };
+
+/**
+ * The name is a stretched link: its ring is inset on the `::after` that covers
+ * the card, so the card's overflow-hidden does not clip it.
+ */
+export const KeyboardFocus: Story = {
+  args: { workspace: baseWorkspace, projectSlug: 'my-project' },
+  play: async ({ canvasElement }) => {
+    const link = within(canvasElement).getByRole('link', { name: baseWorkspace.name });
+    for (let step = 0; step < 10 && document.activeElement !== link; step++) {
+      await userEvent.tab();
+    }
+    await expect(link).toHaveFocus();
+    await expect(getComputedStyle(link).outlineStyle).toBe('none');
+    const after = getComputedStyle(link, '::after');
+    await expect(after.boxShadow).toContain('inset');
+    await expect(after.outlineStyle).toBe('solid');
+    await expect(after.outlineOffset).toBe('-2px');
+  },
+};

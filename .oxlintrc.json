@@ -199,9 +199,14 @@
     {
       "files": ["src/client/**/*.{ts,tsx}"],
       "rules": {
-        "factory/focus-ring": "error",
         "factory/no-raw-date-format": "error",
         "factory/no-raw-details": "error"
+      }
+    },
+    {
+      "files": ["src/client/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
+      "rules": {
+        "factory/focus-ring": "error"
       }
     },
     {

@@ -11,6 +11,10 @@ describeRuleFixtures('icon-button-name', {
     'const x = <Button asChild size="icon"><a aria-label=""><XIcon /></a></Button>;',
     'const x = <Button size="icon"><PlusIcon /></Button>;',
     'const x = <button><XIcon /></button>;',
+    // An aria-hidden sr-only span names nothing (nor counts as one for factory/icon-button-tooltip).
+    'const x = <button><XIcon /><span className="sr-only" aria-hidden>Close</span></button>;',
+    // An empty name is reported here only, not also by factory/icon-button-tooltip.
+    'const x = <button aria-label="" title={undefined}><XIcon /></button>;',
     'const x = <Button size="icon" />;',
     'const x = <Button size="icon"><span /></Button>;',
     'const x = <Button size="icon"><span aria-hidden="true">Close</span></Button>;',
@@ -23,7 +27,8 @@ describeRuleFixtures('icon-button-name', {
     'const x = <button><span><XIcon /></span>Close</button>;',
     'const x = <Button asChild size="icon"><a aria-label="Close"><XIcon /></a></Button>;',
     'const x = <Button size="icon" aria-label="Add workspace"><PlusIcon /></Button>;',
-    'const x = <button title="Close"><XIcon /></button>;',
+    // A fragment keeps factory/icon-button-tooltip, which wants IconButton here, quiet.
+    'const x = <button title="Close"><><XIcon /></></button>;',
     'const x = <Button size="icon"><PlusIcon /><span className="sr-only">Add workspace</span></Button>;',
     'const x = <Button><PlusIcon />Add workspace</Button>;',
     'const x = <Button aria-labelledby={labelId}><PlusIcon /></Button>;',

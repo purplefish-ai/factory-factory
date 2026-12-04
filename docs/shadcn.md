@@ -88,10 +88,10 @@ delay) render one;
 lists each exception and its reason. Tests that mount a component directly wrap
 it in a provider.
 
-Raw `<button>`s are for rows, overlay hit targets and primitive internals. Their
-keyboard focus uses the `focus-ring` utility from `src/client/globals.css` (add
-`focus-visible:ring-inset` where an outer ring would be clipped). Pressed
-toggles use `Toggle`.
+Raw `<button>`s are for rows, overlay hit targets and primitive internals; a raw
+button that shows only an icon (also in a wrapper, or beside `sr-only` text) is
+an `IconButton` instead. Their keyboard focus uses the `focus-ring` utility
+described below. Pressed toggles use `Toggle`.
 
 The `factory/button-icon-size`, `factory/button-size-variant`,
 `factory/icon-button-tooltip`, `factory/tooltip-provider-root` and
@@ -114,6 +114,44 @@ in `src/client/features/chat/agent-activity`, outside tests and stories. Code
 viewers, terminals, diff lines and log panels keep their own `<pre>`. A copy
 action is `CopyButton` from `src/client/components/copy-button.tsx`: labelled or
 icon-only, with a check while copied and a polite announcement.
+
+## Keyboard focus
+
+Buttons, links, form fields, toggles, tabs, sliders, resize handles, close
+buttons and sidebar items show one focus: the `focus-ring` utility from
+`src/client/globals.css`, a solid 2px ring in the theme's `--ring` color. The
+primitives among them use it in place of upstream's 3px half-opacity ring and
+its `focus-visible:border-ring` and destructive or invalid ring tints; an
+invalid field keeps its destructive border. Add `focus-visible:ring-inset` where
+an outer ring would be clipped, and `focus-visible:ring-offset-2` to set the
+ring off the control, as tab panels and dialog close buttons do.
+
+A stretched link, whose `::after` covers its card or row, uses
+`focus-ring-stretched`: the ring is drawn inset on the pseudo-element, so the
+card's `overflow-hidden` does not clip it.
+
+Two kinds of control keep their own focus treatment:
+
+- Items in lists that move a highlight rather than tab focus (`Select`,
+  `DropdownMenu`, `ContextMenu` and `Command` items, and the `Command` input)
+  keep upstream's `outline-hidden` with `focus:`/`data-[highlighted]` background
+  styling, as do `Popover` content panels.
+- Composite widgets that ring their container (`TabButton`, `InputGroup`,
+  calendar days) keep their `has-[…]`, `group-*` or `data-*` rings.
+
+Forced-colors mode removes box-shadow rings, so both utilities also set a
+transparent 2px outline, which that mode paints in the system color. They set it
+only while focused: an outline set on an unfocused element would show on every
+control in that mode, as the old unconditional `focus-ring` outline did.
+
+`factory/focus-ring` checks `src/client` and `src/components`. Under
+`focus-visible:` or `focus:`, also behind stacked or arbitrary variants
+(`focus-visible:after:`, `focus-visible:[&>svg]:`), it rejects a ring width
+(`ring`, `ring-1`…, `ring-[3px]`) and every outline utility: `outline`,
+`outline-none`, `outline-hidden`, widths, styles, colors, `outline-offset-*` and
+arbitrary values. Ring colors, `ring-0`, `ring-inset` and `ring-offset-*` pass,
+as do unprefixed outline classes and focus styles behind `has-[…]`, `group-*` or
+`peer-*`.
 
 ## Touch and keyboard action visibility
 

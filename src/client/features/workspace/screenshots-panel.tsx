@@ -4,6 +4,7 @@ import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/client/components/empty-state';
+import { IconButton } from '@/client/components/icon-button';
 import { QueryState } from '@/client/components/query-state';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
@@ -228,14 +229,15 @@ function ScreenshotThumbnail({
         ) : null}
       </button>
       <div className="absolute top-1 right-1 hover-reveal transition-opacity">
-        <button
-          type="button"
+        {/* Black and white stay legible over any screenshot, whatever the theme. */}
+        <IconButton
+          label={`Delete screenshot ${screenshot.name}`}
+          size="icon-xs"
           onClick={handleDelete}
-          aria-label={`Delete screenshot ${screenshot.name}`}
-          className="h-5 w-5 flex items-center justify-center rounded-full focus-ring bg-black/60 text-white hover:bg-destructive dark:hover:bg-destructive/60 transition-colors"
+          className="rounded-full bg-black/60 text-white hover:bg-destructive hover:text-white dark:hover:bg-destructive/60"
         >
-          <XIcon className="h-3 w-3" />
-        </button>
+          <XIcon />
+        </IconButton>
       </div>
       <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-black/60 px-1.5 py-0.5 text-2xs text-white truncate">
         {screenshot.name}

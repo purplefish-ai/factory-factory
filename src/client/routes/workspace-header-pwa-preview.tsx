@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
+import { cn } from '@/lib/utils';
 import headerCss from '@/client/components/app-header.css?raw';
 import overlayCss from '@/client/components/pwa-overlays.css?raw';
 
@@ -72,21 +73,19 @@ export function WorkspaceHeaderPwaPreview({
     >
       <style>{previewCss}</style>
       {ready && children}
+      {/* Operating system controls ignore the root font scale, so they are sized in px. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 flex items-center text-muted-foreground"
-        style={{
-          height: 32,
-          gap: 8,
-          paddingInline: 12,
-          ...(side === 'left' ? { left: 0 } : { right: 0 }),
-        }}
+        className={cn(
+          'pointer-events-none absolute top-0 flex h-[32px] items-center gap-[8px] px-[12px] text-muted-foreground',
+          side === 'left' ? 'left-0' : 'right-0'
+        )}
       >
         {side === 'left' ? (
           <>
-            <span className="rounded-full bg-red-400" style={{ width: 12, height: 12 }} />
-            <span className="rounded-full bg-yellow-400" style={{ width: 12, height: 12 }} />
-            <span className="rounded-full bg-green-500" style={{ width: 12, height: 12 }} />
+            <span className="size-[12px] rounded-full bg-red-400" />
+            <span className="size-[12px] rounded-full bg-yellow-400" />
+            <span className="size-[12px] rounded-full bg-green-500" />
           </>
         ) : (
           <svg width="112" height="16" viewBox="0 0 112 16" fill="none" stroke="currentColor">

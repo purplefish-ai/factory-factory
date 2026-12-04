@@ -107,7 +107,7 @@ const ResizableHandle = ({ withHandle, className, direction, ...props }: Resizab
         // Base styles
         'relative flex items-center justify-center bg-border transition-colors hover:bg-primary/50',
         // Focus styles
-        'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-offset-1',
+        'focus-ring',
         // Orientation-specific styles
         isHorizontalHandle
           ? // Horizontal handle (for vertical panel groups)

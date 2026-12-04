@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from './button';
+import { Checkbox } from './checkbox';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,8 +20,11 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from './dropdown-menu';
+import { Input } from './input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from './sheet';
 import { Slider } from './slider';
+import { Switch } from './switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './tabs';
 
 const meta = {
@@ -126,6 +130,60 @@ export const KeyboardFocus: Story = {
     await expect(panel).toHaveFocus();
     await expect(getComputedStyle(panel).boxShadow).not.toBe('none');
     await expect(panel.matches(':focus-visible')).toBe(true);
+  },
+};
+
+/**
+ * Primitives and raw controls share the `focus-ring` style: a solid 2px ring
+ * plus a transparent outline that forced-colors mode paints. The outline is set
+ * only while focused, or forced-colors mode would draw it on every control.
+ */
+export const SharedFocusRing: Story = {
+  render: () => (
+    <div className="flex max-w-sm flex-col items-start gap-3 p-4">
+      <Button variant="destructive">Delete</Button>
+      <Input aria-label="Name" aria-invalid placeholder="Name" />
+      <Select>
+        <SelectTrigger aria-label="Provider">
+          <SelectValue placeholder="Provider" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="claude">Claude</SelectItem>
+        </SelectContent>
+      </Select>
+      <Checkbox aria-label="Agree" />
+      <Switch aria-label="Notifications" />
+      <button type="button" className="rounded-sm focus-ring">
+        Raw row
+      </button>
+    </div>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const controls = [
+      canvas.getByRole('button', { name: 'Delete' }),
+      canvas.getByRole('textbox', { name: 'Name' }),
+      canvas.getByRole('combobox', { name: 'Provider' }),
+      canvas.getByRole('checkbox', { name: 'Agree' }),
+      canvas.getByRole('switch', { name: 'Notifications' }),
+      canvas.getByRole('button', { name: 'Raw row' }),
+    ];
+    for (const control of controls) {
+      await expect(getComputedStyle(control).outlineStyle).toBe('none');
+    }
+    // One solid ring for all, including the destructive and invalid controls.
+    const sample = canvasElement.ownerDocument.createElement('span');
+    sample.style.color = 'var(--ring)';
+    canvasElement.append(sample);
+    const ring = `${getComputedStyle(sample).color} 0px 0px 0px 2px`;
+    sample.remove();
+    for (const control of controls) {
+      await userEvent.tab();
+      await expect(control).toHaveFocus();
+      const style = getComputedStyle(control);
+      await expect(style.outlineStyle).toBe('solid');
+      await expect(style.outlineWidth).toBe('2px');
+      await expect(style.boxShadow).toContain(ring);
+    }
   },
 };
 

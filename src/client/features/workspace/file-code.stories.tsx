@@ -36,6 +36,15 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** The decorator's `--font-mono` stands in for the saved monospace font. */
+async function expectSavedMonospaceFont(canvasElement: HTMLElement) {
+  for (const selector of ['pre.file-code', 'pre.file-code code']) {
+    await expect(getComputedStyle(canvasElement.querySelector(selector)!).fontFamily).toBe(
+      'monospace'
+    );
+  }
+}
+
 export const Light: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelector('.token.keyword')).not.toBeNull());
@@ -43,6 +52,20 @@ export const Light: Story = {
       'rgb(166, 38, 164)'
     );
     await expect(canvasElement.querySelector('.token[style]')).toBeNull();
+    // Layout and type come from file-code.css, not inline styles.
+    const pre = canvasElement.querySelector('pre.file-code')!;
+    await expect(pre).not.toHaveAttribute('style');
+    await expectSavedMonospaceFont(canvasElement);
+    const style = getComputedStyle(pre);
+    await expect([style.fontSize, style.lineHeight, style.padding]).toEqual([
+      '12px',
+      '18px',
+      '16px',
+    ]);
+    const lineNumbers = getComputedStyle(
+      canvasElement.querySelector('.react-syntax-highlighter-line-number')!
+    );
+    await expect([lineNumbers.width, lineNumbers.textAlign]).toEqual(['48px', 'right']);
   },
 };
 
@@ -53,6 +76,7 @@ export const Dark: Story = {
     await expect(getComputedStyle(canvasElement.querySelector('.token.keyword')!).color).toBe(
       'rgb(198, 120, 221)'
     );
+    await expectSavedMonospaceFont(canvasElement);
   },
 };
 

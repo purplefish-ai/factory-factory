@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe('FileViewer appearance', () => {
-  it.each(['dark', 'light'])('uses the saved monospace font in %s mode', (theme) => {
+  it.each(['dark', 'light'])('renders the file with the %s syntax theme', (theme) => {
     mocks.theme = theme;
     applyAppearance({
       ...DEFAULT_APPEARANCE,
@@ -68,8 +68,10 @@ describe('FileViewer appearance', () => {
       })
     );
 
-    expect(container.querySelector('pre')?.style.fontFamily).toBe('var(--font-mono)');
-    expect(container.querySelector('code')?.style.fontFamily).toBe('var(--font-mono)');
+    // file-code.css sets the font from --font-mono; the Workspace/FileCode
+    // stories check the computed font in both themes.
+    expect(container.querySelector('pre')?.className).toBe('file-code');
+    expect(container.querySelector('pre')?.getAttribute('data-syntax-theme')).toBe(theme);
     expect(container.textContent).toContain('const x = 1;');
   });
 });

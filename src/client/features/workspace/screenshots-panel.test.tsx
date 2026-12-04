@@ -4,6 +4,7 @@ import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ScreenshotsPanel } from './screenshots-panel';
 
 const mocks = vi.hoisted(() => ({
@@ -85,11 +86,18 @@ vi.mock('@/components/ui/button', () => ({
     children,
     onClick,
     disabled,
+    'aria-label': ariaLabel,
   }: {
     children: ReactNode;
     onClick?: () => void;
     disabled?: boolean;
-  }) => createElement('button', { onClick, disabled, type: 'button' }, children),
+    'aria-label'?: string;
+  }) =>
+    createElement(
+      'button',
+      { onClick, disabled, type: 'button', 'aria-label': ariaLabel },
+      children
+    ),
 }));
 
 vi.mock('@/components/ui/scroll-area', () => ({
@@ -151,11 +159,15 @@ function renderPanel(props: Partial<Parameters<typeof ScreenshotsPanel>[0]> = {}
   const render = () =>
     flushSync(() =>
       root.render(
-        createElement(ScreenshotsPanel, {
-          workspaceId: 'workspace-1',
-          isTakingScreenshots: false,
-          ...props,
-        })
+        createElement(
+          TooltipProvider,
+          null,
+          createElement(ScreenshotsPanel, {
+            workspaceId: 'workspace-1',
+            isTakingScreenshots: false,
+            ...props,
+          })
+        )
       )
     );
   render();
@@ -170,10 +182,14 @@ describe('ScreenshotsPanel', () => {
     const root = createRoot(container);
     flushSync(() =>
       root.render(
-        createElement(ScreenshotsPanel, {
-          workspaceId: 'workspace-1',
-          isTakingScreenshots: false,
-        })
+        createElement(
+          TooltipProvider,
+          null,
+          createElement(ScreenshotsPanel, {
+            workspaceId: 'workspace-1',
+            isTakingScreenshots: false,
+          })
+        )
       )
     );
     const remove = container.querySelector<HTMLButtonElement>(
