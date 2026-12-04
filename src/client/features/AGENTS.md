@@ -13,12 +13,12 @@ internals directly. Only routes, root modules and layouts import `layouts/`.
 `src/client/lib/` imports no data, testing, features, components, hooks, layouts
 or design system; `src/client/data/` imports no features, components, hooks or
 layouts; `src/components/ui/` imports no app components, hooks, layouts,
-features or data; and only tests, stories, fixtures and test support import
-`src/client/testing/`. `pnpm deps:check` enforces all of this for static and
-dynamic imports. Exempt: tests and stories in those shell directories may import
-feature internals; tests, stories and story fixtures in features, components and
-hooks may compose layouts; design-system stories may use app components and
-layouts. Nothing else is.
+features or data; and only tests, stories, fixtures, test support and
+`.storybook/` import `src/client/testing/`. `pnpm deps:check` enforces all of
+this for static and dynamic imports. Exempt: tests and stories in those shell
+directories may import feature internals; tests, stories and story fixtures in
+features, components and hooks may compose layouts; design-system stories may
+use app components and layouts. Nothing else is.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
 intentional public capability, not to expose an internal helper to one caller.
