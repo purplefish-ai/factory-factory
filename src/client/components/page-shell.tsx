@@ -92,8 +92,8 @@ function PageShellHeader({
 }: Required<Pick<PageShellProps, 'title' | 'hideTitle' | 'variant'>> &
   Pick<PageShellProps, 'description' | 'actions'>) {
   const heading = <h1 className={hideTitle ? 'sr-only' : TITLE_STYLES[variant]}>{title}</h1>;
-  const hasDescription = description !== undefined && description !== null;
-  const hasActions = actions !== undefined && actions !== null;
+  const hasDescription = has(description);
+  const hasActions = has(actions);
   // A hidden title alone takes no space, so the content starts at the top.
   if (hideTitle && !hasDescription && !hasActions) {
     return heading;
@@ -114,6 +114,11 @@ function PageShellHeader({
       {hasActions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
+}
+
+/** Whether a slot renders anything, so a conditional `false` or `''` leaves no empty row. */
+function has(node: ReactNode): boolean {
+  return node !== undefined && node !== null && node !== false && node !== '';
 }
 
 /**

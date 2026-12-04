@@ -39,14 +39,16 @@ it.each([
 ] as const)(
   'renders no title row in a %s page when a hidden title is all it has',
   (variant, nextTag) => {
+    // A conditional slot that renders nothing (`false`, `''`) counts as absent.
     const body = render(
-      <PageShell variant={variant} title="Settings" hideTitle>
+      <PageShell variant={variant} title="Settings" hideTitle description="" actions={false}>
         <nav>Tabs</nav>
       </PageShell>
     );
     // The h1 sits directly before the content, with no bar or row around it.
     expect(heading(body).nextElementSibling?.tagName).toBe(nextTag);
     expect(body.querySelector('.border-b')).toBeNull();
+    expect(body.querySelector('p')).toBeNull();
   }
 );
 

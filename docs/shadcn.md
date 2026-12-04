@@ -173,7 +173,9 @@ actions stay visible. Pages the header does not name, such as Add project and
 Page not found, show the title. Headings inside a page start at `<h2>`; a
 section's title, such as an automation's name above its details, is
 `PageSectionTitle`. Side panels use `PanelHeader`. `factory/no-raw-h1` rejects
-`<h1>` in `src/client` outside the shell, tests and stories.
+`<h1>` in `src/client` outside the shell, tests, stories and the files in
+[`no-raw-h1.exceptions.json`](../lint-rules/rules/no-raw-h1.exceptions.json),
+such as a Playwright fixture that renders without the app shell.
 
 ## Touch and keyboard action visibility
 

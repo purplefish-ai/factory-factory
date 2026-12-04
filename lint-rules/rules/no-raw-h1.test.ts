@@ -40,6 +40,7 @@ describeRuleFixtures('no-raw-h1', {
     ),
     at('src/client/features/agents/section.tsx', 'const x = <h2>Instructions</h2>;'),
     at('src/client/components/page-shell.tsx', 'const x = <h1 className={style}>{title}</h1>;'),
+    at('src/client/routes/workspace-tools-fixture.tsx', 'const x = <h1>Session</h1>;'),
     at('src/client/components/text.tsx', 'const label = "<h1>";'),
     at('src/backend/report.tsx', 'const x = <h1>Report</h1>;'),
   ],
