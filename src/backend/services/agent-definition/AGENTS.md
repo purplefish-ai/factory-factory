@@ -9,7 +9,7 @@ repository root.
 
 ## Owns, and does not own
 
-This capsule owns sixteen models. `AgentDefinition` (instructions, execution
+This capsule owns seventeen models. `AgentDefinition` (instructions, execution
 settings, `definitionRevision` for execution edits, `managementRevision` for
 management writes, `validatedIntent` from Enable), `AgentTrigger` (`config`,
 `isConfigured`, activation state, generation and boundary), `AgentConnection` (a
@@ -17,8 +17,9 @@ Slack workspace or a GitHub repository, `gh:<repository-id>`) and
 `AgentProposal` (a chat draft) are authoring. `AgentEvent`, `AgentEvaluation`,
 `AgentRun` and `AgentInitialDelivery` are the ledger; a `QUEUED` run is a
 reservation, not a started agent. `AgentSlackThreadBinding` retains routing past
-context expiry, `AgentSlackDelivery` fences sends and records receipts, and
-`AgentSlackVerificationTarget` preserves test message identity after pruning.
+context expiry, `AgentSlackDelivery` fences sends and records receipts,
+`AgentSlackVerificationTarget` preserves test message identity after pruning,
+and `AgentSlackFollowup` holds inbound reply admission, dispatch and cleanup.
 `AgentSourceState`, `AgentSourcePage`, `AgentSourceCheckpoint`,
 `AgentSourceHead` and `AgentSourceBaseline` hold the GitHub feed's state and
 proof; proof rows carry the `epoch` that wrote them. It also owns saved edits,
