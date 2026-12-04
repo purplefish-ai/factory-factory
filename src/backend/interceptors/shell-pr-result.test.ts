@@ -92,7 +92,13 @@ describe('PR create recovery intent', () => {
       intent(
         `${cd}sed -i '' 's/(PUSH_TESTS)/(278 files, 3,393 tests)/' .tmp/pr-body.md && ${create} 2>&1 | tail -1`
       )
-    ).toMatchObject({ editedBodyFile: '.tmp/pr-body.md' });
+    ).toEqual({
+      directory: '~/worktrees/project/feature',
+      headBranch: 'user/feature',
+      baseBranch: 'main',
+      repo: null,
+      editedBodyFile: '.tmp/pr-body.md',
+    });
   });
 
   it('accepts escaped-newline continuations between literal tokens', () => {
