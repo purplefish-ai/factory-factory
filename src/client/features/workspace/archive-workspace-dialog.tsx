@@ -2,7 +2,7 @@ import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
-import type { ArchiveChildCount } from './use-archive-child-count';
+import type { ArchiveChildCount } from './use-child-workspaces';
 
 const defaultDescription =
   'Running agents and processes will stop. Uncommitted changes will be committed before the worktree is removed. Chat history and the branch are kept. Worktree removal cannot be undone in the app.';

@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { ChatImage, imageDataUrl, type ChatImageProps } from '@/client/components/chat-image';
-import { QUERY_RETRY } from '@/client/lib/query-options';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { MarkdownLinkContext } from './base-markdown';
 import { ChatImageWorkspaceContext } from './chat-image-context';
@@ -39,7 +39,7 @@ function LocalImage({
 } & Pick<ChatImageProps, 'alt' | 'title' | 'interactive'>) {
   const query = trpc.workspace.readChatImage.useQuery(
     { workspaceId, path },
-    { retry: QUERY_RETRY.permanentServerError, staleTime: 60_000 }
+    { retry: QUERY_RETRY.permanentServerError, staleTime: STALE_TIME_MS.external }
   );
   const src = query.data && imageDataUrl(query.data.mimeType, query.data.data);
   // A failed read stops loading so ChatImage shows its "Image unavailable" fallback.

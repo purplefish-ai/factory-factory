@@ -287,12 +287,45 @@ Polling intervals come from the `POLL_INTERVAL_MS` tiers in the same module,
 chosen by what the user is waiting for: `progress` (1 s), `runningProcess` (2
 s), `capture` (3 s), `localStatus` (5 s), `activity` (10 s), `glanceStatus` (15
 s), `workspaceContext` (15 s), `background` (30 s), `external` (60 s) and
-`releaseCheck` (1 h). `factory/named-query-options` rejects numeric
-`refetchInterval` values, `refetchOnWindowFocus: false` and literal `retry`
-values outside `QueryClient` defaults. It checks the literal written at the
-option, not what an identifier resolves to, so define any other interval as a
-tier rather than a local constant. `REVIEW_REQUESTS_POLL_MS` is the deliberate
-exception: it matches the server's review-request cache lifetime.
+`releaseCheck` (1 h). Stale times come from `STALE_TIME_MS`, chosen by how long
+a cached result may be reused when a reader mounts: `none` (0), `capture` (1 s),
+`appDefault` (5 s, the `QueryClient` default, named only to undo an owner's
+longer stale time), `workspaceContext` (10 s), `files` (20 s), `background` (30
+s), `external` (60 s) and `untilInvalidated` (infinite).
+`factory/named-query-options` rejects numeric or infinite `refetchInterval` and
+`staleTime` values, `refetchOnWindowFocus: false` and literal `retry` values
+outside `QueryClient` defaults. It checks the literal written at the option, not
+what an identifier resolves to, so define any other interval or stale time as a
+tier rather than a local numeric constant. `REVIEW_REQUESTS_POLL_MS` is the
+deliberate exception, used as both interval and stale time: it matches the
+server's review-request cache lifetime.
+
+## Query owners
+
+A procedure that several features read, or whose readers must agree on a policy,
+has one owner module; `factory/query-owner` in `.oxlintrc.json` rejects its
+hooks and cache helpers anywhere else outside tests. Invalidation stays free.
+
+- `useCodexAccounts`
+  (`src/client/features/codex-accounts/use-codex-accounts.ts`) for
+  `codexAccounts.list`: listing observes every account, so readers share one
+  stale time and no automatic retry.
+- `useProjectList`, `useProjects`, `useProjectBySlug` and `patchCachedProject`
+  (`src/client/lib/project-queries.ts`) for `project.list` and
+  `project.getBySlug`: a slug read is idle for an empty slug, and a patch
+  reaches every cached list variant.
+- `useChildWorkspaces` and `useArchiveChildCount`
+  (`src/client/features/workspace/use-child-workspaces.ts`) for
+  `workspace.listChildren`: family views poll it; archive confirmations on the
+  board and in the workspace read it only while open, and show a count only once
+  it is known (loading and failed reads have their own states).
+- `useSubagentList` (`src/client/features/subagents/use-subagent-list.ts`) for
+  `session.listSubagents`: every reader refetches on mount, because change
+  events reach only mounted readers, and loads every page, because icon indices
+  follow creation order across the session.
+
+Workspace reads and user settings have their own owners, described in the
+[client library guide](../../src/client/lib/AGENTS.md) and below.
 
 ## User settings and settings sections
 

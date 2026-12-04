@@ -3,9 +3,9 @@ import type {
   FileMentionKeyResult,
   FileMentionPaletteHandle,
 } from '@/client/features/composer/file-mention-palette';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 
 const FILE_LIST_LIMIT = 50;
-const FILE_LIST_STALE_TIME_MS = 30_000;
 
 /**
  * The tRPC file-list procedure the palette searches, such as
@@ -94,7 +94,7 @@ export function useFileMentions<TScope>({
     error,
   } = fileQuery.useQuery(
     { ...scope, query: fileMentionFilter, limit: FILE_LIST_LIMIT },
-    { enabled: fileMentionMenuOpen && scopeReady, staleTime: FILE_LIST_STALE_TIME_MS }
+    { enabled: fileMentionMenuOpen && scopeReady, staleTime: STALE_TIME_MS.background }
   );
 
   const files = useMemo(() => filesData?.files ?? [], [filesData]);

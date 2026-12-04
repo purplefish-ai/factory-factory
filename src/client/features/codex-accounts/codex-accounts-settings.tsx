@@ -12,6 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import type { CodexAccountSummary, CodexLoginState } from '@/shared/codex-accounts';
 import { CodexAccountLoginDialog } from './codex-account-login-dialog';
+import { useCodexAccounts } from './use-codex-accounts';
 
 interface AccountsViewProps {
   accounts?: readonly CodexAccountSummary[];
@@ -148,10 +149,7 @@ export function CodexAccountsView({
 
 export function CodexAccountsSettings() {
   const utils = trpc.useUtils();
-  const accounts = trpc.codexAccounts.list.useQuery(undefined, {
-    staleTime: 30_000,
-    retry: QUERY_RETRY.costlyRead,
-  });
+  const accounts = useCodexAccounts();
   const [open, setOpen] = useState(false);
   const [login, setLogin] = useState<CodexLoginState>();
   const [error, setError] = useState<string>();

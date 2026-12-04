@@ -83,6 +83,17 @@ function LiveIconProbe({ selected }: { selected: SubagentSelection }) {
   return createElement('output', null, useLiveSubagent(selected).iconIndex);
 }
 
+function LiveResultCapture({
+  selected,
+  results,
+}: {
+  selected: SubagentSelection;
+  results: ReturnType<typeof useLiveSubagent>[];
+}) {
+  results.push(useLiveSubagent(selected));
+  return null;
+}
+
 describe('useLiveSubagentSelection', () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -347,7 +358,7 @@ describe('useLiveSubagentSelection', () => {
     }
   );
 
-  it('accepts a terminal-safe null-timestamp summary after a successful mount refetch', async () => {
+  it('accepts a terminal-safe null-timestamp summary after its mount refetch', () => {
     const stored = selection({
       name: 'Restored security review',
       status: 'running',
@@ -361,18 +372,61 @@ describe('useLiveSubagentSelection', () => {
     }).subagent;
     setPages([{ supported: true, subagents: [fetched], nextCursor: null }]);
     mocks.listInfiniteQueryResult.dataUpdatedAt = Date.parse('2026-08-10T10:01:00.000Z');
-    mocks.listRefetch.mockResolvedValueOnce({
-      data: mocks.listInfiniteQueryResult.data,
-      dataUpdatedAt: Date.parse('2026-08-10T10:05:00.000Z'),
-      isSuccess: true,
-    });
+    // A cached list refetches on mount, so the first render is already refetching.
+    mocks.listInfiniteQueryResult.isRefetching = true;
 
-    await act(async () => {
-      root.render(createElement(LiveSelectionProbe, { selected: stored }));
-      await Promise.resolve();
-    });
+    renderHookProbe(stored);
+    expect(mocks.useListInfiniteQuery).toHaveBeenCalledWith(
+      { sessionId: 'session-1', cursor: null, limit: 100 },
+      expect.objectContaining({ enabled: true, refetchOnMount: 'always' })
+    );
+    expect(JSON.parse(container.textContent ?? '')).toEqual(stored);
+
+    mocks.listInfiniteQueryResult.dataUpdatedAt = Date.parse('2026-08-10T10:05:00.000Z');
+    mocks.listInfiniteQueryResult.isFetchedAfterMount = true;
+    mocks.listInfiniteQueryResult.isRefetching = false;
+    renderHookProbe(stored);
 
     expect(JSON.parse(container.textContent ?? '')).toEqual({ ...stored, subagent: fetched });
+    expect(mocks.listRefetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps a cached null-timestamp selection when its mount refetch fails', () => {
+    const stored = selection({ status: 'running', updatedAt: null });
+    const cached = selection({
+      name: 'Cached completed security review',
+      status: 'completed',
+      updatedAt: null,
+    }).subagent;
+    setPages([{ supported: true, subagents: [cached], nextCursor: null }]);
+    mocks.listInfiniteQueryResult.dataUpdatedAt = Date.parse('2026-08-10T10:01:00.000Z');
+    mocks.listInfiniteQueryResult.isRefetching = true;
+    renderHookProbe(stored);
+
+    mocks.listInfiniteQueryResult.isRefetching = false;
+    mocks.listInfiniteQueryResult.isSuccess = false;
+    renderHookProbe(stored);
+
+    expect(JSON.parse(container.textContent ?? '')).toEqual(stored);
+  });
+
+  it('keeps the same result while the list and selection are unchanged', () => {
+    const results: ReturnType<typeof useLiveSubagent>[] = [];
+    const stored = selection({ updatedAt: '2026-08-10T10:00:00.000Z' });
+    setPages([
+      {
+        supported: true,
+        subagents: [selection({ updatedAt: '2026-08-10T10:05:00.000Z' }).subagent],
+        nextCursor: null,
+      },
+    ]);
+
+    void act(() => root.render(createElement(LiveResultCapture, { selected: stored, results })));
+    void act(() => root.render(createElement(LiveResultCapture, { selected: stored, results })));
+
+    expect(results.length).toBeGreaterThanOrEqual(2);
+    expect(results.at(-1)?.selection.subagent.updatedAt).toBe('2026-08-10T10:05:00.000Z');
+    expect(new Set(results)).toHaveProperty('size', 1);
   });
 
   it('keeps a successful null-timestamp summary after a refetch error', async () => {

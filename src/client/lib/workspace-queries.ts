@@ -20,6 +20,7 @@ export {
   getLiveWorkspaceSnapshot,
   subscribeLiveWorkspaceSnapshots,
 } from '@/client/lib/workspace-cache-reconciler';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 
 /**
  * The only place that builds options, fetches and writes for the
@@ -79,7 +80,7 @@ export function fetchWorkspaceDetail(
 ): Promise<WorkspaceDetail> {
   return queryClient.query({
     ...workspaceDetailQuery(queryClient, client, workspaceId),
-    staleTime: 0,
+    staleTime: STALE_TIME_MS.none,
   });
 }
 

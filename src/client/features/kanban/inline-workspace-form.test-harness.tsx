@@ -368,7 +368,9 @@ vi.mock('@/client/features/workspace', () => ({
   RatchetToggleButton: () => createElement('button', { 'aria-label': 'Toggle ratchet' }),
 }));
 
-vi.mock('@/client/features/codex-accounts', () => ({
+vi.mock('@/client/features/codex-accounts', async (importOriginal) => ({
+  useCodexAccounts: (await importOriginal<typeof import('@/client/features/codex-accounts')>())
+    .useCodexAccounts,
   CodexAccountPicker: ({ onChange }: { onChange: (id: string) => void }) =>
     createElement(
       'button',

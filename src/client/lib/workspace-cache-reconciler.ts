@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { getQueryKey } from '@trpc/react-query';
 import { runInBackground } from '@/client/lib/background-task';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import {
   mergeProjectSnapshotIntoWorkspaceDetail,
   projectSnapshotToWorkspace,
@@ -467,7 +468,7 @@ export function projectWorkspaceQueryOptions(
     queryKey: owner.queryKey,
     queryFn: ({ signal }) => owner.fetch(fetchWorkspaces, signal),
     structuralSharing: owner.structuralSharing,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: STALE_TIME_MS.untilInvalidated,
   });
 }
 
@@ -673,7 +674,7 @@ export function workspaceDetailCacheOptions(queryClient: QueryClient, workspaceI
   return {
     queryKey: owner.queryKey,
     structuralSharing: getWorkspaceDetailCommitState(queryClient).structuralSharing,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: STALE_TIME_MS.untilInvalidated,
   };
 }
 

@@ -1,4 +1,5 @@
 import { QueryState } from '@/client/components/query-state';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 
 interface ScreenshotViewerTabProps {
@@ -10,7 +11,7 @@ interface ScreenshotViewerTabProps {
 export function ScreenshotViewerTab({ workspaceId, screenshotPath }: ScreenshotViewerTabProps) {
   const screenshot = trpc.workspace.readScreenshot.useQuery(
     { workspaceId, path: screenshotPath },
-    { staleTime: 60_000 }
+    { staleTime: STALE_TIME_MS.external }
   );
 
   return (

@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import { useProjectList } from '@/client/lib/project-queries';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 
 // Redirect root to project-scoped page
 export default function HomePage() {
   const navigate = useNavigate();
-  const { data: projects, isLoading, error } = trpc.project.list.useQuery({ isArchived: false });
+  const { data: projects, isLoading, error } = useProjectList({ isArchived: false });
 
   useEffect(() => {
     if (isLoading) {

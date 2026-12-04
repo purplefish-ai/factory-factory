@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useChatWebSocket, useSessionCollectionCommands } from '@/client/features/chat';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { type QuickChatScrollMemory, useQuickChatScroll } from './use-quick-chat-scroll';
 
@@ -23,7 +24,7 @@ export function useQuickChat(
     isFetching: isFetchingSessions,
   } = trpc.session.listSessions.useQuery(
     { workspaceId: workspaceId ?? '' },
-    { enabled: !!workspaceId, staleTime: 0 }
+    { enabled: !!workspaceId, staleTime: STALE_TIME_MS.none }
   );
 
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);

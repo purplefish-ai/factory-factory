@@ -17,6 +17,7 @@ import type { ScriptType } from '@/client/features/project/startup-script-form';
 import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { runInBackground } from '@/client/lib/background-task';
+import { invalidateProjectLists } from '@/client/lib/project-cache';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -92,7 +93,7 @@ export default function NewProjectPage() {
   // Local path creation
   const createProject = trpc.project.create.useMutation({
     onSuccess: (project) => {
-      runInBackground(utils.project.list.invalidate());
+      runInBackground(invalidateProjectLists(utils));
       void navigate(`/projects/${project.slug}`);
     },
     onError: (err) => setError(err.message),
@@ -101,7 +102,7 @@ export default function NewProjectPage() {
   // GitHub URL creation
   const createFromGithub = trpc.project.createFromGithub.useMutation({
     onSuccess: (project) => {
-      runInBackground(utils.project.list.invalidate());
+      runInBackground(invalidateProjectLists(utils));
       void navigate(`/projects/${project.slug}`);
     },
     onError: (err) => setGithubError(err.message),
@@ -146,7 +147,7 @@ export default function NewProjectPage() {
   };
 
   const handleImportSuccess = async () => {
-    await utils.project.list.invalidate();
+    await invalidateProjectLists(utils);
     await navigate('/projects');
   };
 

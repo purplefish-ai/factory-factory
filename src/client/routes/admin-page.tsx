@@ -2,7 +2,7 @@ import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router';
 import { CodexAccountsSettings } from '@/client/features/codex-accounts';
 import { SlackSettings } from '@/client/features/slack';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectList } from '@/client/lib/project-queries';
 import {
   AdversarialReviewSection,
   AppearanceSettingsSection,
@@ -23,7 +23,7 @@ import { SystemSettingsSection } from './admin/SystemSettingsSection';
 function ProjectSettingsAccordion() {
   const [searchParams, setSearchParams] = useSearchParams();
   const expandedProject = searchParams.get('project');
-  const query = trpc.project.list.useQuery();
+  const query = useProjectList();
   const setExpanded = (slug: string, open: boolean) => {
     setSearchParams(
       (previous) => {

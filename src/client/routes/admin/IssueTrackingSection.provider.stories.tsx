@@ -4,6 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { useProjectList } from '@/client/lib/project-queries';
 import { trpc } from '@/client/lib/trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import { ProjectIssueTrackingCard } from './IssueTrackingSection';
@@ -13,7 +14,7 @@ const onFailure = fn();
 const onList = fn();
 
 function ProviderCard() {
-  const { data } = trpc.project.list.useQuery();
+  const { data } = useProjectList();
   const project = data?.[0];
   if (!project) {
     return <p>Loading mock project...</p>;

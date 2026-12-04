@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 
 /**
@@ -10,7 +11,8 @@ import { trpc } from '@/client/lib/trpc';
 export function useCLIHealthRefresh() {
   const utils = trpc.useUtils();
   const { mutate, isPending } = useMutation({
-    mutationFn: () => utils.admin.checkCLIHealth.fetch({ forceRefresh: true }, { staleTime: 0 }),
+    mutationFn: () =>
+      utils.admin.checkCLIHealth.fetch({ forceRefresh: true }, { staleTime: STALE_TIME_MS.none }),
     onSuccess: (health) => {
       utils.admin.checkCLIHealth.setData({ forceRefresh: false }, health);
     },

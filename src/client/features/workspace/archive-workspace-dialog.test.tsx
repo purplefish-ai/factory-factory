@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveWorkspaceDialog } from './archive-workspace-dialog';
-import type { ArchiveChildCount } from './use-archive-child-count';
+import type { ArchiveChildCount } from './use-child-workspaces';
 
 function childCount(overrides: Partial<ArchiveChildCount> = {}): ArchiveChildCount {
   return {

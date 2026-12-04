@@ -3,17 +3,12 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 import { Button } from '@/components/ui/button';
 
 export function ProjectLayout() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const {
-    data: project,
-    isFetching,
-    error,
-    refetch,
-  } = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });
+  const { data: project, isFetching, error, refetch } = useProjectBySlug(slug);
   const retry = () => {
     void refetch();
   };

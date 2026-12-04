@@ -1,4 +1,5 @@
 import { isLoopbackHostname } from '@/client/lib/loopback-links';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 
 /**
@@ -11,7 +12,7 @@ export function usePortSharing(): boolean | undefined {
   const remotePage = typeof window !== 'undefined' && !isLoopbackHostname(window.location.hostname);
   const { data, isError } = trpc.portShare.getStatus.useQuery(undefined, {
     enabled: remotePage,
-    staleTime: Number.POSITIVE_INFINITY,
+    staleTime: STALE_TIME_MS.untilInvalidated,
   });
   if (!remotePage) {
     return false;

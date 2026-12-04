@@ -1,6 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { QUERY_RETRY } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -66,10 +65,7 @@ export function NewSessionAccountActionView({
   );
 }
 function CodexNewSessionAction(props: ActionProps) {
-  const accounts = trpc.codexAccounts.list.useQuery(undefined, {
-    staleTime: 30_000,
-    retry: QUERY_RETRY.costlyRead,
-  });
+  const accounts = useCodexAccounts();
   return <NewSessionAccountActionView {...props} accounts={accounts.data} />;
 }
 export function NewSessionAccountAction({

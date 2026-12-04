@@ -2,7 +2,7 @@
 // (docs/architecture/client-loading.md#query-retries-and-polling). It does not
 // resolve identifiers, so a local numeric constant passes. QueryClient
 // defaults (`queries` and `mutations` objects) and tests are exempt.
-import { isFunction } from '../lib/ast.mjs';
+import { isFunction, isMember } from '../lib/ast.mjs';
 
 function propertyKey(node) {
   if (node.computed) {
@@ -54,12 +54,22 @@ const COMPARISON_OPERATORS = new Set([
   'instanceof',
 ]);
 
-/** A numeric literal that the interval can evaluate to, through branches and callbacks. */
-function numericIntervalLiteral(node, visitorKeys) {
-  const find = (child) => numericIntervalLiteral(child, visitorKeys);
+/** `Infinity` or `Number.POSITIVE_INFINITY`, also written as a computed member. */
+function isInfinity(node) {
+  return node.type === 'Identifier'
+    ? node.name === 'Infinity'
+    : isMember(node, 'Number', 'POSITIVE_INFINITY');
+}
+
+/** A numeric literal or infinity that the option can evaluate to, through branches and callbacks. */
+function numericLiteral(node, visitorKeys) {
+  const find = (child) => numericLiteral(child, visitorKeys);
   switch (node?.type) {
     case 'Literal':
       return typeof node.value === 'number' ? node : undefined;
+    case 'Identifier':
+    case 'MemberExpression':
+      return isInfinity(node) ? node : undefined;
     case 'ConditionalExpression':
       return find(node.consequent) ?? find(node.alternate);
     case 'LogicalExpression':
@@ -90,12 +100,12 @@ export default {
   meta: {
     docs: {
       description:
-        'Reject a numeric refetchInterval literal, including inside a conditional, arithmetic or a callback return value (comparison operands are ignored), refetchOnWindowFocus: false, and a boolean or numeric retry.',
+        'Reject a numeric or infinite refetchInterval or staleTime, including inside a conditional, arithmetic or a callback return value (comparison operands are ignored), refetchOnWindowFocus: false, and a boolean or numeric retry.',
     },
   },
   create(context) {
     // Query defaults live in src/client/lib/query-client.ts and named
-    // intervals and retry exceptions in src/client/lib/query-options.ts.
+    // intervals, stale times and retry exceptions in src/client/lib/query-options.ts.
     return {
       Property(node) {
         if (isQueryClientDefault(node)) {
@@ -103,13 +113,13 @@ export default {
         }
         const key = propertyKey(node);
         const value = node.value;
-        if (key === 'refetchInterval') {
-          const literal = numericIntervalLiteral(value, context.sourceCode.visitorKeys);
+        if (key === 'refetchInterval' || key === 'staleTime') {
+          const literal = numericLiteral(value, context.sourceCode.visitorKeys);
           if (literal) {
+            const tiers = key === 'refetchInterval' ? 'POLL_INTERVAL_MS' : 'STALE_TIME_MS';
             context.report({
               node: literal,
-              message:
-                'Use a POLL_INTERVAL_MS tier from src/client/lib/query-options.ts instead of a numeric refetchInterval.',
+              message: `Use a ${tiers} tier from src/client/lib/query-options.ts instead of a numeric ${key}.`,
             });
           }
         } else if (

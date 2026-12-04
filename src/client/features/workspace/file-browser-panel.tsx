@@ -9,6 +9,7 @@ import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { runInBackground } from '@/client/lib/background-task';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -133,7 +134,7 @@ function FileSearchResults({
     {
       trpc: { abortOnUnmount: true },
       // Reuse recent queries when typing back through a filename. Refresh invalidates them.
-      staleTime: 20_000,
+      staleTime: STALE_TIME_MS.files,
     }
   );
 

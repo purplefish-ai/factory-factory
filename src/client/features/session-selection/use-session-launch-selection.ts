@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
+import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
-import { QUERY_RETRY } from '@/client/lib/query-options';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { useProviderOptions, useUserSettings } from '@/client/lib/user-settings-queries';
 import { resolveEffectiveSessionProvider } from '@/lib/session-provider-selection';
@@ -261,7 +262,7 @@ function useNativeLaunchOptions(
     },
     {
       enabled: enabled && provider !== null,
-      staleTime: 30_000,
+      staleTime: STALE_TIME_MS.background,
       retry: QUERY_RETRY.costlyRead,
       // Keep showing the last options while another model's cached options
       // load, but never another Codex account's: access and Plan can differ.
@@ -306,10 +307,8 @@ function useCodexAccountControl(
     'provider' | 'codexAccountId' | 'onCodexAccountChange'
   >
 ) {
-  const { data: accounts } = trpc.codexAccounts.list.useQuery(undefined, {
+  const { data: accounts } = useCodexAccounts({
     enabled: selection.provider === 'CODEX' && scopeKey !== null,
-    staleTime: 30_000,
-    retry: QUERY_RETRY.costlyRead,
   });
   return getCodexAccountControl(
     selection.provider,

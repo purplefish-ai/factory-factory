@@ -1,7 +1,8 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
 import { StatusCallout } from '@/client/components/status-callout';
+import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { runInBackground } from '@/client/lib/background-task';
-import { QUERY_RETRY } from '@/client/lib/query-options';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import type { CodexAccountSummary } from '@/shared/codex-accounts';
@@ -98,14 +99,12 @@ export function ProviderCliWarning({
     { forceRefresh: false },
     {
       refetchOnReconnect: false,
-      staleTime: 60_000,
+      staleTime: STALE_TIME_MS.external,
     }
   );
 
-  const { data: accounts } = trpc.codexAccounts.list.useQuery(undefined, {
+  const { data: accounts } = useCodexAccounts({
     enabled: provider === 'CODEX' && (!!codexAccountId || health?.codex.isAuthenticated === false),
-    staleTime: 30_000,
-    retry: QUERY_RETRY.costlyRead,
   });
   const hasUsableCodexAccount =
     accounts?.some(
