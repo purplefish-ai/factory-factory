@@ -76,6 +76,7 @@
     "typescript/no-this-alias": "error",
     "typescript/no-unnecessary-type-constraint": "error",
     "unicorn/prefer-array-flat-map": "error",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
     "react/no-danger": "error",
     "jsx-a11y/no-autofocus": "off",
     "jsx-a11y/label-has-associated-control": "off",
@@ -360,28 +361,20 @@
       }
     },
     {
-      "files": ["src/client/routes/admin/**/*.tsx"],
+      "files": [
+        "src/client/features/settings/**/*.tsx",
+        "src/client/features/codex-accounts/codex-accounts-settings.tsx",
+        "src/client/features/slack/slack-settings.tsx"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "paths": [
               {
-                "name": "@/client/features/chat",
-                "importNames": ["useChatWebSocket"],
-                "allowTypeImports": true,
-                "message": "Render the chat inside ChatSessionProvider and read it with useChatSessionState, or the layout's summary with useChatSessionSummary. A route that calls useChatWebSocket re-renders on every streamed event."
-              },
-              {
-                "name": "@/client/features/chat/use-chat-websocket",
-                "importNames": ["useChatWebSocket"],
-                "allowTypeImports": true,
-                "message": "Render the chat inside ChatSessionProvider and read it with useChatSessionState, or the layout's summary with useChatSessionSummary. A route that calls useChatWebSocket re-renders on every streamed event."
-              },
-              {
                 "name": "@/components/ui/card",
                 "importNames": ["CardHeader", "CardTitle", "CardDescription", "CardAction"],
-                "message": "Use SettingsSection from routes/admin/settings-section.tsx for a settings card's title, icon, description and loading/error states."
+                "message": "Use SettingsSection from src/client/components/settings-section.tsx for a settings card's title, icon, description and loading/error states."
               }
             ]
           }
@@ -389,10 +382,7 @@
       }
     },
     {
-      "files": [
-        "src/client/routes/admin/settings-section.tsx",
-        "src/client/routes/admin/StatCard.tsx"
-      ],
+      "files": ["src/client/features/settings/stat-card.tsx"],
       "rules": {
         "no-restricted-imports": "off"
       }

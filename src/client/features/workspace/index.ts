@@ -1,6 +1,7 @@
 // Shared workspace controls and hooks. Route-only panels and lazy viewers stay private.
 export * from './archive-git-lock-dialog';
 export * from './archive-workspace-dialog';
+export { DevServerSetupPanel } from './dev-server-setup-panel';
 export * from './pr-monitoring-menu-actions';
 export * from './pr-monitoring-menu-items';
 export { type PRRecipientChoice, PRRecipientPicker } from './pr-recipient-picker';

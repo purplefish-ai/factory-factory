@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { SettingsSection } from '@/client/components/settings-section';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
 import { useMounted } from '@/client/hooks/use-mounted';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
@@ -68,82 +68,76 @@ export function CodexAccountsView({
   onUpdate,
 }: AccountsViewProps) {
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>Codex accounts</CardTitle>
-          <Button size="sm" variant="outline" onClick={onAdd} disabled={busy || loading || !!error}>
-            Add Codex account
-          </Button>
-        </div>
-        <CardDescription>
-          New chats use Auto to choose an available account. Existing chats keep their saved
-          account.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {loading && <Loading size="compact" message="Loading accounts…" />}
-        {error && (
-          <StatusCallout tone="warning" role="alert">
-            {error}
-          </StatusCallout>
-        )}
-        {accounts?.map((account) => (
-          <div key={account.id} className="space-y-2 rounded-lg border p-3">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{account.label}</p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {account.email ??
-                    (account.kind === 'NATIVE_DEFAULT'
-                      ? 'Current native Codex profile'
-                      : 'Identity unavailable')}
-                  {account.planType ? ` · ${account.planType}` : ''}
-                </p>
-              </div>
-              {account.kind === 'MANAGED' && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onLogin(account.id)}
-                  disabled={busy}
-                  pending={signingInId === account.id}
-                >
-                  {account.authenticated ? 'Sign in again' : 'Sign in'}
-                </Button>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {account.authenticated ? 'Connected' : 'Not signed in'}
-            </p>
-            {account.kind === 'NATIVE_DEFAULT' && (
-              <p className="text-xs text-muted-foreground">
-                To reconnect this native account, run{' '}
-                <code className="rounded bg-muted px-1">ff codex login</code> in your terminal.
+    <SettingsSection
+      title="Codex accounts"
+      description="New chats use Auto to choose an available account. Existing chats keep their saved account."
+      action={
+        <Button size="sm" variant="outline" onClick={onAdd} disabled={busy || loading || !!error}>
+          Add Codex account
+        </Button>
+      }
+    >
+      {loading && <Loading size="compact" message="Loading accounts…" />}
+      {error && (
+        <StatusCallout tone="warning" role="alert">
+          {error}
+        </StatusCallout>
+      )}
+      {accounts?.map((account) => (
+        <div key={account.id} className="space-y-2 rounded-lg border p-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{account.label}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {account.email ??
+                  (account.kind === 'NATIVE_DEFAULT'
+                    ? 'Current native Codex profile'
+                    : 'Identity unavailable')}
+                {account.planType ? ` · ${account.planType}` : ''}
               </p>
-            )}
-            <AccountUsage usage={account.usage} />
-            <label className="flex items-center justify-between gap-2 text-xs">
-              <span className="flex items-center gap-1.5">
-                Use for Auto
-                {updatingId === account.id && <Spinner aria-hidden="true" className="size-3" />}
-              </span>
-              <Switch
-                aria-label={`Use ${account.label} for Auto`}
-                checked={account.enabled}
+            </div>
+            {account.kind === 'MANAGED' && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => onLogin(account.id)}
                 disabled={busy}
-                aria-busy={updatingId === account.id || undefined}
-                onCheckedChange={(enabled) => onUpdate(account.id, enabled)}
-              />
-            </label>
+                pending={signingInId === account.id}
+              >
+                {account.authenticated ? 'Sign in again' : 'Sign in'}
+              </Button>
+            )}
           </div>
-        ))}
-        <p className="text-xs text-muted-foreground">
-          Disabling Auto leaves existing chats and manual account selection available. Manage
-          accounts on the local Factory Factory server.
-        </p>
-      </CardContent>
-    </Card>
+          <p className="text-xs text-muted-foreground">
+            {account.authenticated ? 'Connected' : 'Not signed in'}
+          </p>
+          {account.kind === 'NATIVE_DEFAULT' && (
+            <p className="text-xs text-muted-foreground">
+              To reconnect this native account, run{' '}
+              <code className="rounded bg-muted px-1">ff codex login</code> in your terminal.
+            </p>
+          )}
+          <AccountUsage usage={account.usage} />
+          <label className="flex items-center justify-between gap-2 text-xs">
+            <span className="flex items-center gap-1.5">
+              Use for Auto
+              {updatingId === account.id && <Spinner aria-hidden="true" className="size-3" />}
+            </span>
+            <Switch
+              aria-label={`Use ${account.label} for Auto`}
+              checked={account.enabled}
+              disabled={busy}
+              aria-busy={updatingId === account.id || undefined}
+              onCheckedChange={(enabled) => onUpdate(account.id, enabled)}
+            />
+          </label>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Disabling Auto leaves existing chats and manual account selection available. Manage accounts
+        on the local Factory Factory server.
+      </p>
+    </SettingsSection>
   );
 }
 

@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { Navigate, Route, Routes } from 'react-router';
 import { expect, userEvent, within } from 'storybook/test';
 import { DataImportResultsProvider } from '@/client/features/data-import';
+import { SettingsStoryLayout } from '@/client/features/settings/settings-page-layout.story-fixtures';
 import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
 import AdminDashboardPage from './admin-page';
-import { SettingsStoryLayout } from './admin/settings-page-layout.story-fixtures';
 
 const meta = {
   title: 'Settings/SettingsPage',

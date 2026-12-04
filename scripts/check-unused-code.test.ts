@@ -438,7 +438,7 @@ describe('location conventions', () => {
       'src/backend/services/session/service/acp/index.ts::exports::fromWildcard',
       'src/backend/schemas/websocket/index.ts::exports::fromWildcard',
       'src/client/features/chat/agent-activity/tool-renderers/index.ts::exports::fromWildcard',
-      'src/client/routes/admin/index.ts::exports::fromWildcard',
+      'src/client/features/settings/index.ts::exports::fromWildcard',
       'src/lib/diff/index.ts::exports::fromWildcard',
       'src/shared/core/index.ts::exports::fromWildcard',
     ]) {

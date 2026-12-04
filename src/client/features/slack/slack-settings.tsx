@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { SettingsSection } from '@/client/components/settings-section';
 import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -55,183 +55,174 @@ export function SlackConnectionsView(props: SlackConnectionsViewProps) {
     props.pending?.kind === kind &&
     (props.pending.kind === 'connect' || props.pending.connectionId === connectionId);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Slack</CardTitle>
-        <CardDescription>
-          Connect a Slack workspace with a bot token. Receiving Slack events also needs an app-level
-          token from the same Slack app. Tokens are encrypted on this Factory Factory server.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <SlackSetupGuide />
-        {props.loading && <Loading size="compact" message="Loading Slack connections…" />}
-        {props.error && (
-          <StatusCallout tone="danger" role="alert">
-            {props.error}
-          </StatusCallout>
-        )}
-        {props.notice && (
-          <p role="status" className="text-sm">
-            {props.notice}
-          </p>
-        )}
-        {props.connections?.map((connection) => (
-          <div
-            key={connection.id}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
-          >
-            <div className="min-w-0">
-              <p className="break-words text-sm font-medium">{connection.name}</p>
-              <p className="break-words text-xs text-muted-foreground">
-                {connection.hasCredentials ? 'Token saved' : 'Disconnected'} ·{' '}
-                {connection.workspaceId}
-              </p>
-            </div>
-            {connection.hasCredentials && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  pending={isPending('test', connection.id)}
-                  pendingLabel="Testing…"
-                  onClick={() => props.onTest(connection.id)}
-                >
-                  Test connection
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setDisconnectError(undefined);
-                    setDisconnectId(connection.id);
-                  }}
-                >
-                  Disconnect
-                </Button>
-              </div>
-            )}
-            {connection.hasCredentials && (
-              <SlackAppTokenControls
-                connection={connection}
-                draft={
-                  props.appTokenDraft?.connectionId === connection.id
-                    ? props.appTokenDraft.token
-                    : undefined
-                }
-                busy={busy || !!props.loading}
-                saving={isPending('setAppToken', connection.id)}
-                onEdit={() => props.onAppTokenEdit(connection.id)}
-                onCancel={() => props.onAppTokenEdit(undefined)}
-                onDraftChange={props.onAppTokenChange}
-                onSave={props.onSaveAppToken}
-                onRemove={() => {
-                  setRemoveAppError(undefined);
-                  setRemoveAppId(connection.id);
-                }}
-              />
-            )}
-          </div>
-        ))}
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            props.onConnect();
-          }}
+    <SettingsSection
+      title="Slack"
+      description="Connect a Slack workspace with a bot token. Receiving Slack events also needs an app-level token from the same Slack app. Tokens are encrypted on this Factory Factory server."
+    >
+      <SlackSetupGuide />
+      {props.loading && <Loading size="compact" message="Loading Slack connections…" />}
+      {props.error && (
+        <StatusCallout tone="danger" role="alert">
+          {props.error}
+        </StatusCallout>
+      )}
+      {props.notice && (
+        <p role="status" className="text-sm">
+          {props.notice}
+        </p>
+      )}
+      {props.connections?.map((connection) => (
+        <div
+          key={connection.id}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
         >
-          <div className="space-y-2">
-            <Label htmlFor="slack-bot-token">Bot token</Label>
-            <Input
-              id="slack-bot-token"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="xoxb-…"
-              value={props.token}
-              disabled={busy || props.loading}
-              onChange={(event) => props.onTokenChange(event.target.value)}
-              aria-describedby="slack-token-help"
-            />
-            <p id="slack-token-help" className="text-xs text-muted-foreground">
-              Find the Bot User OAuth Token in your Slack app’s OAuth &amp; Permissions settings.
-              Reconnecting the same workspace replaces its saved token.
-              {props.token.trim().startsWith('xoxe.xoxb-') &&
-                ' Rotating tokens need manual renewal; automatic refresh is not supported.'}
+          <div className="min-w-0">
+            <p className="break-words text-sm font-medium">{connection.name}</p>
+            <p className="break-words text-xs text-muted-foreground">
+              {connection.hasCredentials ? 'Token saved' : 'Disconnected'} ·{' '}
+              {connection.workspaceId}
             </p>
           </div>
-          <Button
-            type="submit"
-            disabled={
-              busy ||
-              props.loading ||
-              !slackConnectInputSchema.safeParse({ botToken: props.token }).success
-            }
-            pending={isPending('connect')}
-            pendingLabel="Connecting…"
-          >
-            Connect Slack
-          </Button>
-        </form>
-        <p className="text-xs text-muted-foreground">
-          Saving credentials does not start event listeners or automations.
-        </p>
-        <SlackFollowupHistory
-          entries={props.followupHistory}
-          hasError={props.followupHistoryError}
-        />
-        <ConfirmDialog
-          open={!!disconnectId}
-          onOpenChange={(open) => {
-            if (!open) {
-              setDisconnectId(undefined);
-            }
-          }}
-          title="Disconnect Slack?"
-          description={`Remove the saved bot token${disconnecting?.hasAppToken ? ' and app-level token' : ''} from Factory Factory. This does not revoke the token or change your Slack app. You can reconnect with a valid token.${disconnectError ? ` ${disconnectError}` : ''}`}
-          confirmText="Disconnect"
-          pendingText="Disconnecting…"
-          variant="destructive"
-          isPending={busy}
-          onConfirm={() => {
-            if (disconnectId) {
-              setDisconnectError(undefined);
-              confirmOperation(props.onDisconnect(disconnectId), {
-                close: () => setDisconnectId(undefined),
-                fail: setDisconnectError,
-                fallback: "Couldn't disconnect Slack. Try again.",
-              });
-            }
-          }}
-        />
-        <ConfirmDialog
-          open={!!removeAppId}
-          onOpenChange={(open) => {
-            if (!open) {
-              setRemoveAppId(undefined);
-            }
-          }}
-          title="Remove app-level token?"
-          description={`Remove the saved app-level token from Factory Factory. The bot token stays connected. This does not revoke the token in Slack.${removeAppError ? ` ${removeAppError}` : ''}`}
-          confirmText="Remove"
-          pendingText="Removing…"
-          variant="destructive"
-          isPending={busy}
-          onConfirm={() => {
-            if (removeAppId) {
-              setRemoveAppError(undefined);
-              confirmOperation(props.onClearAppToken(removeAppId), {
-                close: () => setRemoveAppId(undefined),
-                fail: setRemoveAppError,
-                fallback: "Couldn't remove the app-level token. Try again.",
-              });
-            }
-          }}
-        />
-      </CardContent>
-    </Card>
+          {connection.hasCredentials && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                pending={isPending('test', connection.id)}
+                pendingLabel="Testing…"
+                onClick={() => props.onTest(connection.id)}
+              >
+                Test connection
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => {
+                  setDisconnectError(undefined);
+                  setDisconnectId(connection.id);
+                }}
+              >
+                Disconnect
+              </Button>
+            </div>
+          )}
+          {connection.hasCredentials && (
+            <SlackAppTokenControls
+              connection={connection}
+              draft={
+                props.appTokenDraft?.connectionId === connection.id
+                  ? props.appTokenDraft.token
+                  : undefined
+              }
+              busy={busy || !!props.loading}
+              saving={isPending('setAppToken', connection.id)}
+              onEdit={() => props.onAppTokenEdit(connection.id)}
+              onCancel={() => props.onAppTokenEdit(undefined)}
+              onDraftChange={props.onAppTokenChange}
+              onSave={props.onSaveAppToken}
+              onRemove={() => {
+                setRemoveAppError(undefined);
+                setRemoveAppId(connection.id);
+              }}
+            />
+          )}
+        </div>
+      ))}
+      <form
+        className="space-y-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onConnect();
+        }}
+      >
+        <div className="space-y-2">
+          <Label htmlFor="slack-bot-token">Bot token</Label>
+          <Input
+            id="slack-bot-token"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="xoxb-…"
+            value={props.token}
+            disabled={busy || props.loading}
+            onChange={(event) => props.onTokenChange(event.target.value)}
+            aria-describedby="slack-token-help"
+          />
+          <p id="slack-token-help" className="text-xs text-muted-foreground">
+            Find the Bot User OAuth Token in your Slack app’s OAuth &amp; Permissions settings.
+            Reconnecting the same workspace replaces its saved token.
+            {props.token.trim().startsWith('xoxe.xoxb-') &&
+              ' Rotating tokens need manual renewal; automatic refresh is not supported.'}
+          </p>
+        </div>
+        <Button
+          type="submit"
+          disabled={
+            busy ||
+            props.loading ||
+            !slackConnectInputSchema.safeParse({ botToken: props.token }).success
+          }
+          pending={isPending('connect')}
+          pendingLabel="Connecting…"
+        >
+          Connect Slack
+        </Button>
+      </form>
+      <p className="text-xs text-muted-foreground">
+        Saving credentials does not start event listeners or automations.
+      </p>
+      <SlackFollowupHistory entries={props.followupHistory} hasError={props.followupHistoryError} />
+      <ConfirmDialog
+        open={!!disconnectId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDisconnectId(undefined);
+          }
+        }}
+        title="Disconnect Slack?"
+        description={`Remove the saved bot token${disconnecting?.hasAppToken ? ' and app-level token' : ''} from Factory Factory. This does not revoke the token or change your Slack app. You can reconnect with a valid token.${disconnectError ? ` ${disconnectError}` : ''}`}
+        confirmText="Disconnect"
+        pendingText="Disconnecting…"
+        variant="destructive"
+        isPending={busy}
+        onConfirm={() => {
+          if (disconnectId) {
+            setDisconnectError(undefined);
+            confirmOperation(props.onDisconnect(disconnectId), {
+              close: () => setDisconnectId(undefined),
+              fail: setDisconnectError,
+              fallback: "Couldn't disconnect Slack. Try again.",
+            });
+          }
+        }}
+      />
+      <ConfirmDialog
+        open={!!removeAppId}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRemoveAppId(undefined);
+          }
+        }}
+        title="Remove app-level token?"
+        description={`Remove the saved app-level token from Factory Factory. The bot token stays connected. This does not revoke the token in Slack.${removeAppError ? ` ${removeAppError}` : ''}`}
+        confirmText="Remove"
+        pendingText="Removing…"
+        variant="destructive"
+        isPending={busy}
+        onConfirm={() => {
+          if (removeAppId) {
+            setRemoveAppError(undefined);
+            confirmOperation(props.onClearAppToken(removeAppId), {
+              close: () => setRemoveAppId(undefined),
+              fail: setRemoveAppError,
+              fallback: "Couldn't remove the app-level token. Try again.",
+            });
+          }
+        }}
+      />
+    </SettingsSection>
   );
 }
 

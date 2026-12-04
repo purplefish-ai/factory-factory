@@ -59,7 +59,7 @@ vi.mock('@/client/components/resizable-layout', () => ({
 vi.mock('@/client/components/factory-update-banner', () => ({ FactoryUpdateBanner: () => null }));
 vi.mock('@/client/components/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
 vi.mock('@/client/components/model-catalog-warning', () => ({ ModelCatalogWarning: () => null }));
-vi.mock('@/client/features/workspace/WorkspaceNotificationManager', () => ({
+vi.mock('@/client/features/workspace/workspace-notification-manager', () => ({
   WorkspaceNotificationManager: () => null,
 }));
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));

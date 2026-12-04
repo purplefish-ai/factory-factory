@@ -21,7 +21,7 @@ const clientShellDeepImports = [
   {
     // pending ux2-client-reorg: not exported by the workspace barrel.
     from: 'src/client/root.tsx',
-    to: ['src/client/features/workspace/WorkspaceNotificationManager.tsx'],
+    to: ['src/client/features/workspace/workspace-notification-manager.tsx'],
   },
   {
     // pending ux2-client-reorg: the chat barrel re-exports todo-panel, which

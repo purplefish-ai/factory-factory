@@ -1,5 +1,5 @@
 // Oxlint's built-in no-restricted-imports keeps card header parts out of the
-// admin settings routes; see README.md.
+// settings feature; see README.md.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -17,22 +17,19 @@ afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 describe('settings section card exceptions', () => {
   const projectConfig = readProjectConfig();
-  const adminFiles = projectConfig.overrides
+  const exceptedFiles = projectConfig.overrides
     .filter(
       (override) =>
         override.rules['no-restricted-imports'] === 'off' &&
-        override.files.every((file) => file.startsWith('src/client/routes/admin/'))
+        override.files.every((file) => file.startsWith('src/client/features/settings/'))
     )
     .flatMap((override) => override.files);
 
-  it('lets only the section shell and stat tiles build card headers', () => {
-    expect(adminFiles).toEqual([
-      'src/client/routes/admin/settings-section.tsx',
-      'src/client/routes/admin/StatCard.tsx',
-    ]);
+  it('lets only the stat tiles build card headers', () => {
+    expect(exceptedFiles).toEqual(['src/client/features/settings/stat-card.tsx']);
   });
 
-  it.each(adminFiles)('%s still needs its exception', (file) => {
+  it.each(exceptedFiles)('%s still needs its exception', (file) => {
     expect(readFileSync(join(repositoryRoot, file), 'utf8')).toMatch(
       /\b(?:CardHeader|CardTitle|CardDescription|CardAction)\b[^;]*from '@\/components\/ui\/card'/
     );
@@ -40,13 +37,23 @@ describe('settings section card exceptions', () => {
 });
 
 describe('settings section card restriction', () => {
-  const restriction = readProjectConfig().overrides.find((override) =>
-    override.files.includes('src/client/routes/admin/**/*.tsx')
-  )?.rules['no-restricted-imports'];
+  const override = readProjectConfig().overrides.find((candidate) =>
+    candidate.files.includes('src/client/features/settings/**/*.tsx')
+  );
+  const restriction = override?.rules['no-restricted-imports'];
   const fixtures = {
     rejected: "import { CardHeader, CardTitle } from '@/components/ui/card';",
     accepted: "import { Card, CardContent } from '@/components/ui/card';",
   };
+
+  it('covers the cards of other features that the settings page composes', () => {
+    expect(override?.files).toEqual(
+      expect.arrayContaining([
+        'src/client/features/codex-accounts/codex-accounts-settings.tsx',
+        'src/client/features/slack/slack-settings.tsx',
+      ])
+    );
+  });
 
   it('rejects card header parts and allows the card body with the project options', () => {
     expect(restriction).toBeDefined();

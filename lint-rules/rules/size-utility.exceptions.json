@@ -1,20 +1,4 @@
 {
   "src/components/ui/spinner.tsx": "The shared Spinner keeps h-4 w-4 so a Button's or menu item's svg size default, which skips size-* classes, sizes it to the control's icons.",
-  "src/client/features/workspace/ratchet-wrench-icon.tsx": "The ratchet wrench keeps h-3.5 w-3.5 so the ratchet toggle Button's and the PR menu item's svg size defaults, which skip size-* classes, size it like their other icons.",
-  "src/client/routes/admin-page.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/AdversarialReviewSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/AppearanceSettingsSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/AppInfoSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/ArchivedBranchCleanupSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/CliAuthSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/DataBackupSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/IssueTrackingSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/ProcessesSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/project-settings-row.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/ProjectFactoryConfigCard.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/RatchetSettingsSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/ServerLogsSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/VoiceModeSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/admin/WorktreeCleanupSection.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N.",
-  "src/client/routes/logs.tsx": "pending ux2-settings-feature: this settings or logs page is moving into a settings feature; the move converts its h-N w-N pairs to size-N."
+  "src/client/features/workspace/ratchet-wrench-icon.tsx": "The ratchet wrench keeps h-3.5 w-3.5 so the ratchet toggle Button's and the PR menu item's svg size defaults, which skip size-* classes, size it like their other icons."
 }

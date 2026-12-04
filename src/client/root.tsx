@@ -10,7 +10,7 @@ import { AppLayout } from '@/client/components/resizable-layout';
 import { ThemeProvider } from '@/client/components/theme-provider';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { DataImportResultsProvider } from '@/client/features/data-import';
-import { WorkspaceNotificationManager } from '@/client/features/workspace/WorkspaceNotificationManager';
+import { WorkspaceNotificationManager } from '@/client/features/workspace/workspace-notification-manager';
 import { hasExplicitLegacyProjectOwner } from '@/client/lib/project-navigation';
 import { useProjects } from '@/client/lib/project-queries';
 import { TRPCProvider } from '@/client/lib/providers';

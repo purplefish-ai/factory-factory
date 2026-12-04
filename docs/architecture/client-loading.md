@@ -338,10 +338,12 @@ failure restores the fields it changed and shows one "Couldn't save settings."
 toast; a newer pending write of the same field keeps its value and inherits the
 one to restore if it fails too; when the last pending write settles, the saved
 settings are committed and refetched. `isSaving(field)` is true while a write of
-that field is pending.
+that field is pending. `useOptimisticConfigPatch`
+(`src/client/lib/optimistic-patch.ts`) implements this strategy; another cached
+object saved field by field, such as the voice configuration, uses it too.
 
-Admin settings cards use `SettingsSection`
-(`src/client/routes/admin/settings-section.tsx`). Given a `query`, it renders a
+Settings cards use `SettingsSection`
+(`src/client/components/settings-section.tsx`). Given a `query`, it renders a
 skeleton until data arrives and `QueryErrorState` with Retry if the query fails,
 so controls never render editable defaults. Inside it, `SettingRow` (label and
 description beside a switch or button), `SettingField` (label above a control)
