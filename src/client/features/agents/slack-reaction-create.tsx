@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { toast } from 'sonner';
 import { Loading } from '@/client/components/loading';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
@@ -27,9 +28,21 @@ export function SlackReactionCreate({
   const [selectedChannel, setSelectedChannel] = useState<{ connectionId: string; id: string }>();
   const [emoji, setEmoji] = useState('');
   const [prompt, setPrompt] = useState('');
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const utils = trpc.useUtils();
   const create = trpc.automation.createSlackReaction.useMutation({
     meta: { errorToast: false },
+    onError: (error) => {
+      if (!active.current) {
+        toast.error(`Couldn't create Slack reaction automation. ${error.message}`);
+      }
+    },
     onSuccess: (_result, input) =>
       runInBackground(
         invalidateAgentProjectQueries(utils, input.projectId),
@@ -144,12 +157,18 @@ export function SlackReactionCreate({
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor={`${id}-prompt`}>Prompt</Label>
+            <Label htmlFor={`${id}-prompt`}>
+              Prompt{' '}
+              <span aria-hidden="true" className="font-normal text-muted-foreground">
+                (required)
+              </span>
+            </Label>
             <Textarea
               id={`${id}-prompt`}
               name="prompt"
               placeholder="Investigate the issue described in the reacted-to message."
               value={prompt}
+              required
               maxLength={50_000}
               rows={4}
               onChange={(event) => setPrompt(event.target.value)}

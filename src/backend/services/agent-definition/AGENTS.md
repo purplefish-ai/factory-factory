@@ -93,9 +93,11 @@ local process passes it, an agent included.
 
 ## Map
 
-- `service/agent-management.service.ts`: saved definitions, direct creation,
-  edits, Delete and reset; `service/agent-activation.service.ts`: Enable and
-  Pause.
+- `service/agent-management.service.ts` reads saved definitions and writes
+  validated specifications, edits, deletions and resets.
+  `src/backend/orchestration/agents/agent-management.orchestrator.ts` resolves
+  sources and calls the service to create a Slack reaction automation.
+- `service/agent-activation.service.ts` handles Enable and Pause.
 - [Service guide](service/AGENTS.md): evaluation, natural-language filters and
   history reads; [Slack services](service/slack/AGENTS.md): tokens, the listener
   and run context.

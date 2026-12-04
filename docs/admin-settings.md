@@ -87,8 +87,8 @@ Reinstall the app after changing bot scopes.
 In the project where the work should run, choose **Automations → Create
 automation → Slack reaction**. Pick a Slack workspace and channel, enter an
 emoji name and a prompt, then select **Create paused automation**. Use **Edit
-automation** to set shared instructions, restrict who can activate the rule, or
-add another emoji for the same channel.
+automation** to set shared instructions, restrict reactors by comma-separated
+Slack user IDs, or add another emoji for the same channel.
 
 You can also ask an agent to propose it from a workspace in the project. For
 example, “Create a Slack reaction automation for #bugs. Use :mag: to investigate

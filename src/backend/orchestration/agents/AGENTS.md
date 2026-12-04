@@ -74,8 +74,8 @@ There is no separate activation or retention job.
   it returns, and the intake opens no socket while its gate is off.
   `slack-intake.orchestrator.integration.test.ts`.
 - `createSlackReaction`, `updateSaved`, `projectSources` and `validateDraft`
-  require an active project.
-  `src/backend/trpc/agent-management.integration.test.ts`.
+  require an active project. `get` also reads saved details in archived
+  projects. `src/backend/trpc/agent-management.integration.test.ts`.
 - Proposals accept only the project's repository, labels it has and Slack
   channels the bot can read, and a saved edit fails when the project's
   repository changed meanwhile. `src/backend/trpc/agent.integration.test.ts`,

@@ -351,7 +351,7 @@ export const CreateSlackReaction: Story = {
     await canvas.findByRole('option', { name: '#bugs' });
     await userEvent.selectOptions(canvas.getByLabelText('Slack channel'), 'bugs');
     await userEvent.type(canvas.getByLabelText('Emoji name'), ':mag:');
-    await userEvent.type(canvas.getByLabelText('Prompt'), 'Investigate the report.');
+    await userEvent.type(canvas.getByLabelText(/^Prompt/), 'Investigate the report.');
     await expect(canvas.getByRole('button', { name: 'Create paused automation' })).toBeEnabled();
   },
 };
