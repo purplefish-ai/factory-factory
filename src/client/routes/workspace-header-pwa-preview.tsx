@@ -1,7 +1,7 @@
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
-import headerCss from '@/client/components/app-header.css?raw';
 import overlayCss from '@/client/components/pwa-overlays.css?raw';
+import headerCss from '@/client/layouts/app-shell/app-header.css?raw';
 
 // Storybook has no native window. Substitute only browser-owned geometry and
 // the media query, so the preview exercises the production CSS and controls.
