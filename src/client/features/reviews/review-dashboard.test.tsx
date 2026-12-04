@@ -196,6 +196,28 @@ describe('ReviewDashboard details', () => {
     await waitForCheck(() => expect(heading()).toBe('PR 1 details'));
   });
 
+  it('keeps loaded details on screen with Retry when a refresh fails', async () => {
+    render();
+    await waitForCheck(() => expect(heading()).toBe('PR 1 details'));
+    let fail = true;
+    respond['prReview.getPRDetails'] = (input) => {
+      if (fail) {
+        throw new Error('gh rate limited');
+      }
+      return { ...prDetails(numberOf(input)), title: 'PR 1 refreshed' };
+    };
+    await act(() => queryClient.refetchQueries({ queryKey: [['prReview', 'getPRDetails']] }));
+    await waitForCheck(() =>
+      expect(container.textContent).toContain("Couldn't refresh pull request")
+    );
+    expect(container.textContent).toContain('gh rate limited');
+    expect(heading()).toBe('PR 1 details');
+    fail = false;
+    act(() => button('Retry')?.click());
+    await waitForCheck(() => expect(heading()).toBe('PR 1 refreshed'));
+    expect(container.textContent).not.toContain("Couldn't refresh pull request");
+  });
+
   it('shows loaded details in the list rows', async () => {
     respond['prReview.getPRDetails'] = (input) => ({
       ...prDetails(numberOf(input)),
@@ -293,10 +315,11 @@ describe('ReviewDashboard approval', () => {
     await waitForCheck(() => expect(row(1)?.textContent).toContain('Approved'));
     await act(async () => response.resolve());
     await waitForCheck(() =>
-      // The app's Toaster adds its error defaults as a second argument.
-      expect(toasts.error.mock.calls.map(([message]) => message)).toEqual([
-        "Couldn't approve PR. review rejected",
-      ])
+      expect(toasts.error).toHaveBeenCalledExactlyOnceWith(
+        "Couldn't approve PR.",
+        // The app's Toaster adds its error defaults to the options.
+        expect.objectContaining({ description: 'review rejected' })
+      )
     );
     await waitForCheck(() => expect(approveButton()?.textContent).toBe('Approve⇧A'));
     expect(row(1)?.textContent).toContain('Review');
@@ -381,6 +404,9 @@ describe('ReviewDashboard selection', () => {
   it('applies a case-insensitive deep link once without overriding later selection', async () => {
     render('?repo=ORG/REPO&pr=2');
     await waitForCheck(() => expect(selectedTitle()).toBe('PR 2'));
+    // The linked PR is the first selection: the first row's details are never fetched.
+    await waitForCheck(() => expect(heading()).toBe('PR 2 details'));
+    expect(requestsFor('prReview.getPRDetails')).toEqual([{ repo: 'org/repo', number: 2 }]);
     act(() => row(1)?.click());
     await refreshList([reviewRequest(1), reviewRequest(2)]);
     expect(selectedTitle()).toBe('PR 1');

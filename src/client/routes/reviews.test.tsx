@@ -4,6 +4,8 @@ import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StoryTrpcProvider, STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import type { PRWithFullDetails } from '@/shared/github-types';
+import { deferred } from '@/test-utils/deferred';
 import { settle, waitForCheck } from '@/test-utils/react-act';
 import ReviewsPage from './reviews';
 
@@ -60,7 +62,9 @@ function Providers({ children }: { children: ReactNode }) {
       handlers={{
         'project.getBySlug': (input) => respond['project.getBySlug']?.(input),
         'prReview.listReviewRequests': (input) => respond['prReview.listReviewRequests']?.(input),
-        'prReview.getPRDetails': () => STORY_TRPC_PENDING,
+        'prReview.getPRDetails': (input) =>
+          respond['prReview.getPRDetails']?.(input) ?? STORY_TRPC_PENDING,
+        'prReview.getDiff': (input) => respond['prReview.getDiff']?.(input) ?? STORY_TRPC_PENDING,
       }}
     >
       {children}
@@ -186,4 +190,108 @@ describe('project reviews route', () => {
     await waitForCheck(() => expect(container.querySelector('nav')?.textContent).toBe('Beta'));
     await waitForCheck(() => expect(document.querySelector('[role="dialog"]')).toBeNull());
   });
+
+  it('never shows late details from the previous project and repository', async () => {
+    serveReviewsPerRepository();
+    const oldDetails = deferred<PRWithFullDetails>();
+    respond['prReview.getPRDetails'] = (input) =>
+      inputField(input, 'repo') === 'org/repo' ? oldDetails.promise : undefined;
+
+    await render();
+    await waitForCheck(() => expect(container.textContent).toContain('Loading pull request…'));
+    expect(requestsFor('prReview.getPRDetails')).toEqual([{ repo: 'org/repo', number: 1 }]);
+
+    slug = 'beta';
+    await render();
+    await waitForCheck(() => expect(container.textContent).toContain('Beta PR'));
+    await act(async () => oldDetails.resolve(details('org/repo', 'Alpha late details')));
+    await settle();
+    expect(container.textContent).not.toContain('Alpha late details');
+    expect(container.textContent).toContain('Loading pull request…');
+    expect(requestsFor('prReview.getPRDetails')).toContainEqual({ repo: 'other/repo', number: 1 });
+  });
+
+  it('never shows a late diff from the previous project and repository', async () => {
+    serveReviewsPerRepository();
+    const oldDiff = deferred<{ diff: string }>();
+    respond['prReview.getPRDetails'] = (input) =>
+      inputField(input, 'repo') === 'org/repo' ? details('org/repo', 'Alpha details') : undefined;
+    respond['prReview.getDiff'] = (input) =>
+      inputField(input, 'repo') === 'org/repo' ? oldDiff.promise : undefined;
+
+    await render();
+    await waitForCheck(() =>
+      expect(container.querySelector('h2')?.textContent).toBe('Alpha details')
+    );
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+    });
+    await waitForCheck(() => expect(container.textContent).toContain('Loading diff…'));
+
+    // Switch to a project on another repository while Alpha's diff is in flight.
+    respond['prReview.getPRDetails'] = (input) =>
+      details(inputField(input, 'repo') ?? '', 'Beta details');
+    slug = 'beta';
+    await render();
+    await waitForCheck(() =>
+      expect(container.querySelector('h2')?.textContent).toBe('Beta details')
+    );
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+    });
+    await act(async () => oldDiff.resolve({ diff: OLD_DIFF }));
+    await settle();
+    expect(container.textContent).not.toContain('old.ts');
+    expect(container.textContent).toContain('Loading diff…');
+    expect(requestsFor('prReview.getDiff')).toEqual([
+      { repo: 'org/repo', number: 1 },
+      { repo: 'other/repo', number: 1 },
+    ]);
+  });
 });
+
+/** Alpha lists `org/repo#1`, Beta (moved to `other/repo`) lists `other/repo#1`. */
+function serveReviewsPerRepository() {
+  projects[1] = { ...projects[1]!, githubOwner: 'other', githubRepo: 'repo' };
+  respond['prReview.listReviewRequests'] = (input) => {
+    const project = projects.find((item) => item.id === inputField(input, 'projectId'));
+    return {
+      prs: [
+        {
+          ...reviewRequest,
+          title: `${project?.name} PR`,
+          repository: { nameWithOwner: `${project?.githubOwner}/${project?.githubRepo}` },
+        },
+      ],
+      health: { isInstalled: true, isAuthenticated: true },
+      error: null,
+    };
+  };
+}
+
+const OLD_DIFF = ['diff --', 'git a/old.ts b/old.ts\n@@ -1 +1 @@\n-a\n+b'].join('');
+
+function inputField(input: unknown, field: 'repo' | 'projectId'): string | undefined {
+  const value: unknown =
+    typeof input === 'object' && input !== null && field in input
+      ? (input as Record<string, unknown>)[field]
+      : undefined;
+  return typeof value === 'string' ? value : undefined;
+}
+
+function details(repo: string, title: string): PRWithFullDetails {
+  return {
+    ...reviewRequest,
+    title,
+    repository: { name: 'repo', nameWithOwner: repo },
+    updatedAt: reviewRequest.createdAt,
+    state: 'OPEN',
+    statusCheckRollup: null,
+    reviews: [],
+    comments: [],
+    labels: [],
+    headRefName: 'feature',
+    baseRefName: 'main',
+    mergeStateStatus: 'CLEAN',
+  };
+}

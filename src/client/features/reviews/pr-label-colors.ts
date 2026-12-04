@@ -76,7 +76,8 @@ export type PRLabelStyle = CSSProperties &
  * dark text color.
  */
 export function getPRLabelStyle(color: string): PRLabelStyle | undefined {
-  const parsed = parseThemeColor(`#${color}`);
+  // GitHub sends six hex digits; `parseThemeColor` would also accept `#rgb`.
+  const parsed = /^[0-9a-f]{6}$/i.test(color) ? parseThemeColor(`#${color}`) : null;
   if (!parsed) {
     return undefined;
   }

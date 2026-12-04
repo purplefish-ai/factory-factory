@@ -22,7 +22,8 @@ function StatefulPRDetailPanel(props: PRDetailPanelProps) {
 const meta = {
   title: 'Reviews/PRDetailPanel',
   component: PRDetailPanel,
-  render: (args) => <StatefulPRDetailPanel {...args} />,
+  // Keyed by the arg so changing the Controls' tab starts from that tab.
+  render: (args) => <StatefulPRDetailPanel key={args.activeTab} {...args} />,
   args: {
     activeTab: 'info',
     onTabChange: fn(),

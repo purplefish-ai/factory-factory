@@ -81,5 +81,6 @@ describe('getPRLabelStyle', () => {
   it('leaves colors GitHub would not send unstyled', () => {
     expect(getPRLabelStyle('not-a-color')).toBeUndefined();
     expect(getPRLabelStyle('')).toBeUndefined();
+    expect(getPRLabelStyle('fff')).toBeUndefined();
   });
 });

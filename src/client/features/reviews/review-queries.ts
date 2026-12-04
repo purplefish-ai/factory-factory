@@ -26,6 +26,8 @@ export function useReviewDetailsQuery(pr: ReviewRequest | undefined) {
   return trpc.prReview.getPRDetails.useQuery(pr ? reviewInput(pr) : { repo: '', number: 0 }, {
     enabled: !!pr,
     staleTime: REVIEW_DETAIL_STALE_MS,
+    // The detail panel shows the failure with a Retry button.
+    retry: QUERY_RETRY.costlyRead,
   });
 }
 
@@ -123,7 +125,7 @@ export function useApproveReview(projectId: string) {
       { ...reviewInput(pr), action: 'approve' },
       {
         onSuccess: () => toast.success('PR approved'),
-        onError: (error) => toast.error(`Couldn't approve PR. ${error.message}`),
+        onError: (error) => toast.error("Couldn't approve PR.", { description: error.message }),
       }
     );
   };

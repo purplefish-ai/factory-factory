@@ -32,18 +32,18 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
   const isMobile = useIsMobile();
 
   const { prs, isLoading, error, data, refresh } = useProjectReviewRequests(project);
-  const boundedIndex = Math.min(selectedIndex, Math.max(0, prs.length - 1));
-  const selectedPR = prs[boundedIndex];
-  const detailsQuery = useReviewDetailsQuery(selectedPR);
-  const cachedDetails = useCachedReviewDetails(prs);
-  const { approve, approving } = useApproveReview(project.id);
-
   const markUserSelection = useInitialReviewSelection({
     initialRepo,
     initialPR,
     prs,
     setSelectedIndex,
   });
+  const boundedIndex = Math.min(selectedIndex, Math.max(0, prs.length - 1));
+  const selectedPR = prs[boundedIndex];
+  const detailsQuery = useReviewDetailsQuery(selectedPR);
+  const cachedDetails = useCachedReviewDetails(prs);
+  const { approve, approving } = useApproveReview(project.id);
+
   const selectReview = useCallback(
     (update: React.SetStateAction<number>) => {
       markUserSelection();

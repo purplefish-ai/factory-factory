@@ -1,12 +1,32 @@
-import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useState } from 'react';
 import { useShortcut } from '@/client/features/shortcuts';
 import { stepIndex } from '@/client/lib/list-navigation';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import type { ReviewRequest } from './types';
 
+/** The listed index of the `?repo=&pr=` deep link, or -1. */
+function findDeepLinkIndex(
+  prs: ReviewRequest[],
+  initialRepo: string | null,
+  initialPR: string | null
+): number {
+  if (!(initialRepo && initialPR && /^[1-9]\d*$/.test(initialPR))) {
+    return -1;
+  }
+  const prNum = Number(initialPR);
+  if (!Number.isSafeInteger(prNum)) {
+    return -1;
+  }
+  return prs.findIndex(
+    (pr) =>
+      pr.repository.nameWithOwner.toLowerCase() === initialRepo.toLowerCase() && pr.number === prNum
+  );
+}
+
 /**
- * Selects the `?repo=&pr=` deep link once it appears in the list. Returns a
- * callback that marks a manual selection, after which the link no longer
+ * Selects the `?repo=&pr=` deep link once it appears in the list, during
+ * render so no commit (or details fetch) shows the first row instead. Returns
+ * a callback that marks a manual selection, after which the link no longer
  * applies.
  */
 export function useInitialReviewSelection({
@@ -20,32 +40,16 @@ export function useInitialReviewSelection({
   prs: ReviewRequest[];
   setSelectedIndex: React.Dispatch<React.SetStateAction<number>>;
 }) {
-  const applied = useRef<string | null>(null);
-  useEffect(() => {
-    const identity = `${initialRepo}#${initialPR}`;
-    if (applied.current === identity || !(initialRepo && initialPR) || prs.length === 0) {
-      return;
-    }
-    if (!/^[1-9]\d*$/.test(initialPR)) {
-      return;
-    }
-    const prNum = Number(initialPR);
-    if (!Number.isSafeInteger(prNum)) {
-      return;
-    }
-    const index = prs.findIndex(
-      (pr) =>
-        pr.repository.nameWithOwner.toLowerCase() === initialRepo.toLowerCase() &&
-        pr.number === prNum
-    );
+  const identity = `${initialRepo}#${initialPR}`;
+  const [applied, setApplied] = useState<string | null>(null);
+  if (applied !== identity) {
+    const index = findDeepLinkIndex(prs, initialRepo, initialPR);
     if (index >= 0) {
-      applied.current = identity;
+      setApplied(identity);
       setSelectedIndex(index);
     }
-  }, [initialRepo, initialPR, prs, setSelectedIndex]);
-  return useCallback(() => {
-    applied.current = `${initialRepo}#${initialPR}`;
-  }, [initialRepo, initialPR]);
+  }
+  return useCallback(() => setApplied(identity), [identity]);
 }
 
 export function useReviewKeyboardShortcuts({

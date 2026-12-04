@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Loading } from '@/client/components/loading';
-import { QueryErrorState } from '@/client/components/query-error-state';
+import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { type PRDetailTab, PRDetailPanel } from './pr-detail-panel';
 import { useReviewDiffQuery } from './review-queries';
@@ -35,8 +35,12 @@ export function ReviewDetail({
   const [activeTab, setActiveTab] = useState<PRDetailTab>('info');
   const diff = useReviewDiffQuery(pr, activeTab === 'diff');
 
+  const retryDetails = () => {
+    void details.refetch();
+  };
+
   if (details.data) {
-    return (
+    const panel = (
       <PRDetailPanel
         pr={details.data}
         activeTab={activeTab}
@@ -54,15 +58,28 @@ export function ReviewDetail({
         approving={approving}
       />
     );
+    if (!details.error) {
+      return panel;
+    }
+    // A failed refresh keeps the loaded details on screen under a Retry strip.
+    return (
+      <div className="flex h-full flex-col">
+        <QueryRefreshError
+          title="Couldn't refresh pull request"
+          error={details.error}
+          onRetry={retryDetails}
+          isRetrying={details.isFetching}
+        />
+        <div className="min-h-0 flex-1">{panel}</div>
+      </div>
+    );
   }
   if (details.error) {
     return (
       <QueryErrorState
         title="Couldn't load pull request"
         error={details.error}
-        onRetry={() => {
-          void details.refetch();
-        }}
+        onRetry={retryDetails}
         isRetrying={details.isFetching}
         className="h-full"
       />
