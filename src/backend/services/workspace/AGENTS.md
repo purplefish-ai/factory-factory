@@ -58,6 +58,11 @@ Orchestration wires the bridges declared in `service/bridges.ts`.
   case-insensitively on host, owner and repository, so a casing variant reuses
   the existing association.
   `workspace-pr-collection.accessor.integration.test.ts`.
+- Recovery from a tool invocation inserts a PR only while the workspace is READY
+  and its stored worktree path matches the session's working directory. An
+  equivalent URL already stored on the workspace, including a detached
+  association, suppresses the insert and its attachment event.
+  `src/backend/orchestration/pull-requests/pr-attachment.integration.test.ts`.
 - An initialized worktree's columns and its cached run-script commands commit in
   one transaction. `workspace-initialized-worktree.integration.test.ts`.
 - Startup recovery resets only STARTING and STOPPING run-script rows; RUNNING

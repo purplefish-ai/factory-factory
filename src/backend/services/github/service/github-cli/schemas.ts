@@ -27,6 +27,18 @@ export const openPullRequestSchema = prListItemSchema.extend({
   headRefName: z.string(),
 });
 
+export const recentPullRequestsSchema = z.array(
+  z.object({
+    number: z.number().int().positive(),
+    url: z.string(),
+    createdAt: z.iso.datetime({ precision: 0 }),
+    headRef: z.string(),
+    baseRef: z.string(),
+    headRepo: z.string().nullable(),
+    baseRepo: z.string().nullable(),
+  })
+);
+
 export const openPullRequestsGraphQLSchema = z.object({
   data: z.object({
     repository: z

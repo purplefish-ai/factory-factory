@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GitHubConnectivityError } from '@/backend/lib/github-cli-error';
 import {
   createEventCollectorOrchestrator,
   type EventCollectorDependencies,
@@ -61,6 +62,8 @@ beforeAll(async () => {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),
       attachPR: (id, url) => workspacePrSnapshotService.attach(id, url),
+      attachToolDiscoveredPR: (id, dir, url) =>
+        workspacePrSnapshotService.attachToolDiscoveredPR(id, dir, url),
       detachPR: (target) => workspacePrSnapshotService.detach(target),
       attachDiscoveredPRsIfClaimMatches: (id, claim, urls) =>
         workspacePrSnapshotService.attachDiscoveredPRsIfClaimMatches(id, claim, urls),
@@ -254,6 +257,181 @@ it('keeps discovery tombstones and only explicit attachment reactivates and obse
   } finally {
     prSnapshotService.off(PR_URL_ATTACHED, attachedEvents);
   }
+});
+
+describe('tool-discovered PR attachments', () => {
+  const workspaceId = 'tool-discovery';
+  const workingDir = '/tmp/pr-project-worktrees/tool-discovery';
+  const checkedAt = new Date('2026-01-01T00:00:00Z');
+  const claim = {
+    githubOwner: 'org',
+    githubRepo: 'repo',
+    branchName: 'feature',
+    checkedAt,
+    nextCheckAt: new Date('2026-01-01T00:01:00Z'),
+    retryCount: 1,
+  };
+  const attachedEvents = vi.fn();
+
+  function attachFromTool() {
+    return prSnapshotService.attachToolDiscoveredPRAndRefresh(workspaceId, workingDir, nextPrUrl);
+  }
+
+  function associations() {
+    return db.prisma.workspacePR.findMany({ where: { workspaceId } });
+  }
+
+  beforeEach(async () => {
+    await db.prisma.workspace.create({
+      data: {
+        id: workspaceId,
+        name: workspaceId,
+        projectId: 'pr-project',
+        status: 'READY',
+        branchName: claim.branchName,
+        worktreePath: workingDir,
+        prMonitoring: { create: { enabled: true } },
+        prDiscovery: {
+          create: { lastCheckedAt: checkedAt, nextCheckAt: claim.nextCheckAt, retryCount: 1 },
+        },
+      },
+    });
+    fetchObservation.mockResolvedValue(facts(nextPrUrl));
+    attachedEvents.mockClear();
+    prSnapshotService.on(PR_URL_ATTACHED, attachedEvents);
+  });
+
+  afterEach(async () => {
+    prSnapshotService.off(PR_URL_ATTACHED, attachedEvents);
+    await db.prisma.workspace.deleteMany({ where: { id: workspaceId } });
+  });
+
+  it('publishes and refreshes a single association across concurrent tool discoveries', async () => {
+    const results = await Promise.all(Array.from({ length: 8 }, attachFromTool));
+    const rows = await associations();
+    expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN', number: 2 }]);
+    expect(results.filter((result) => result.success)).toEqual([
+      expect.objectContaining({ prId: rows[0]!.id }),
+    ]);
+    expect(results.filter((result) => !result.success)).toEqual(
+      Array(7).fill({ success: false, reason: 'claim_stale' })
+    );
+    expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
+      workspaceId,
+      prId: rows[0]!.id,
+      prUrl: nextPrUrl,
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes one attachment when the tool discovery races a direct attachment', async () => {
+    const refresh = vi.spyOn(prSnapshotService, 'refreshPR');
+    try {
+      const [direct, fallback] = await Promise.all([
+        prSnapshotService.attachAndRefreshPR(workspaceId, nextPrUrl),
+        attachFromTool(),
+      ]);
+      const rows = await associations();
+      expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN' }]);
+      expect(direct).toMatchObject({ success: true, prId: rows[0]!.id });
+      expect(fallback).toEqual(
+        fallback.success
+          ? expect.objectContaining({ prId: rows[0]!.id })
+          : { success: false, reason: 'claim_stale' }
+      );
+      expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
+        workspaceId,
+        prId: rows[0]!.id,
+        prUrl: nextPrUrl,
+      });
+      expect(refresh).toHaveBeenCalledTimes(fallback.success ? 2 : 1);
+    } finally {
+      refresh.mockRestore();
+    }
+  });
+
+  it('publishes one attachment when the tool discovery races a claimed scheduler discovery', async () => {
+    const [scheduled, fallback] = await Promise.all([
+      prSnapshotService.attachDiscoveredPRsAndRefresh(workspaceId, [nextPrUrl], claim),
+      attachFromTool(),
+    ]);
+    const rows = await associations();
+    expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN' }]);
+    expect(scheduled + Number(fallback.success)).toBe(1);
+    expect(fallback).toEqual(
+      scheduled === 0
+        ? expect.objectContaining({ success: true, prId: rows[0]!.id })
+        : { success: false, reason: 'claim_stale' }
+    );
+    expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
+      workspaceId,
+      prId: rows[0]!.id,
+      prUrl: nextPrUrl,
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])(
+    'leaves an equivalent association untouched (detached=%s)',
+    async (detached) => {
+      const existing = await db.prisma.workspacePR.create({
+        data: {
+          workspaceId,
+          url: 'https://github.com/ORG/Repo/pull/2',
+          detachedAt: detached ? checkedAt : null,
+          revision: 4,
+        },
+      });
+      expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+      expect(await associations()).toEqual([existing]);
+      expect(attachedEvents).not.toHaveBeenCalled();
+      expect(fetchObservation).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['ARCHIVING', 'ARCHIVED', 'moved', 'deleted'] as const)(
+    'checks workspace eligibility at the write (%s)',
+    async (change) => {
+      if (change === 'deleted') {
+        await db.prisma.workspace.delete({ where: { id: workspaceId } });
+      } else {
+        await db.prisma.workspace.update({
+          where: { id: workspaceId },
+          data:
+            change === 'moved' ? { worktreePath: '/tmp/different-worktree' } : { status: change },
+        });
+      }
+      expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+      expect(await associations()).toEqual([]);
+      expect(attachedEvents).not.toHaveBeenCalled();
+      expect(fetchObservation).not.toHaveBeenCalled();
+    }
+  );
+
+  it('accepts the same worktree after an archive rolls back', async () => {
+    const where = { id: workspaceId };
+    await db.prisma.workspace.update({ where, data: { status: 'ARCHIVING' } });
+    await db.prisma.workspace.update({ where, data: { status: 'READY' } });
+    expect(await attachFromTool()).toMatchObject({ success: true });
+    expect(await associations()).toMatchObject([{ url: nextPrUrl }]);
+  });
+
+  it('leaves the new row unsynced after an initial GitHub failure and skips duplicate refreshes', async () => {
+    fetchObservation.mockRejectedValueOnce(
+      new GitHubConnectivityError('GitHub is unavailable', new Error('connection failed'))
+    );
+    const attached = await attachFromTool();
+    const rows = await associations();
+    expect(rows).toMatchObject([{ url: nextPrUrl, state: 'NONE', syncedAt: null }]);
+    expect(attached).toEqual({ success: false, reason: 'fetch_failed', prId: rows[0]!.id });
+    expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+    expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
+      workspaceId,
+      prId: rows[0]!.id,
+      prUrl: nextPrUrl,
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(1);
+  });
 });
 
 it('persists one parent notification per accepted NONE-to-OPEN association and none for stale writes', async () => {

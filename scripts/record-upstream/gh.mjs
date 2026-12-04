@@ -155,6 +155,11 @@ function runShapes(rawDir) {
       if (shape.file === 'graphql-review-threads.json') {
         Object.assign(values, threadFromRecording(raw));
       }
+      if (shape.file === 'pr-view-full.json') {
+        const { headRefName, baseRefName } = JSON.parse(raw.stdout);
+        values.recentPullRequestHead = headRefName;
+        values.recentPullRequestBase = baseRefName;
+      }
     }
     const run = {
       ghVersion,
@@ -242,6 +247,10 @@ function writeVersionDirectory(rawDir, run, target) {
     };
     const before = context.droppedKeys;
     const body = bodies.get(shape);
+    if (shape.file === 'api-recent-prs.json') {
+      fakeValues.recentPullRequestHead = treatValue('branch', real.recentPullRequestHead, context);
+      fakeValues.recentPullRequestBase = treatValue('branch', real.recentPullRequestBase, context);
+    }
     const fixture = fixtureFor(shape, raw, body, context, fakeValues);
     writeFileSync(join(target, shape.file), `${JSON.stringify(fixture, null, 2)}\n`);
     files[shape.file] = {

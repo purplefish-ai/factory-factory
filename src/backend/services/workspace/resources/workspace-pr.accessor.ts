@@ -392,6 +392,29 @@ class WorkspacePRAccessor {
       return { prId: pr.id, created: true, reattached: false };
     });
   }
+  async attachToolDiscoveredPR(workspaceId: string, workingDir: string, url: string) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        if (findEquivalentPR(await loadPRUrlRows(tx, workspaceId), url)) {
+          return null;
+        }
+        const pr = await tx.workspacePR.create({
+          data: {
+            url,
+            // Recheck eligibility in the relation write after the network lookup.
+            workspace: { connect: { id: workspaceId, status: 'READY', worktreePath: workingDir } },
+          },
+          select: { id: true },
+        });
+        return pr.id;
+      });
+    } catch (error) {
+      if (error instanceof PrismaValues.PrismaClientKnownRequestError && error.code === 'P2025') {
+        return null;
+      }
+      throw error;
+    }
+  }
   detach(target: WorkspacePRIdentity) {
     return prisma.$transaction(async (tx) => {
       const result = await tx.workspacePR.updateMany({

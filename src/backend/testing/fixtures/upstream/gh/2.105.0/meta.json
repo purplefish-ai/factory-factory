@@ -44,6 +44,11 @@
       "trimmed": "kept 5 of 22 items",
       "droppedKeys": 4
     },
+    "api-recent-prs.json": {
+      "description": "Exact head and base pull request lookup across all states (merged pull request).",
+      "recordedOn": "2026-12-04",
+      "droppedKeys": 0
+    },
     "pr-view-body.json": {
       "description": "The pull request description, for adversarial review (merged pull request).",
       "droppedKeys": 0

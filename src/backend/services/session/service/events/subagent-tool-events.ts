@@ -14,6 +14,7 @@ type PendingSubagentToolCall = {
   metaToolName?: string;
   title?: string;
   input: Record<string, unknown>;
+  prCreateStart?: AcpSubagentToolUpdateEvent['prCreateObservation'];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -23,6 +24,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function claudeToolName(meta: unknown): string | undefined {
   const toolName = isRecord(meta) && isRecord(meta.claudeCode) ? meta.claudeCode.toolName : null;
   return typeof toolName === 'string' && toolName ? toolName : undefined;
+}
+
+function rawToolStart(event: AcpSubagentToolUpdateEvent) {
+  const { update } = event;
+  return update.sessionUpdate === 'tool_call' &&
+    (update.status === 'pending' || update.status === 'in_progress')
+    ? event.prCreateObservation
+    : undefined;
 }
 
 function toolResult(
@@ -57,11 +66,8 @@ export class SubagentToolEventCollector {
   private readonly pending = new Map<string, PendingSubagentToolCall>();
   private readonly childKeysBySession = new Map<string, Set<string>>();
 
-  collect(
-    sessionId: string,
-    event: Pick<AcpSubagentToolUpdateEvent, 'subagentId' | 'update'>
-  ): ToolEvent | null {
-    const { subagentId, update } = event;
+  collect(sessionId: string, event: AcpSubagentToolUpdateEvent): ToolEvent | null {
+    const { subagentId, update, prCreateObservation } = event;
     const childKey = JSON.stringify([sessionId, subagentId]);
     const key = JSON.stringify([childKey, update.toolCallId]);
     const childKeys = this.childKeysBySession.get(sessionId) ?? new Set<string>();
@@ -69,6 +75,7 @@ export class SubagentToolEventCollector {
     this.childKeysBySession.set(sessionId, childKeys);
 
     const entry = this.pending.get(key) ?? { sessionId, input: {} };
+    entry.prCreateStart ??= rawToolStart(event);
     entry.metaToolName = claudeToolName(update._meta) ?? entry.metaToolName;
     entry.title = update.title || entry.title;
     // Claude publishes the command in a later update than the tool call itself.
@@ -89,11 +96,14 @@ export class SubagentToolEventCollector {
       return null;
     }
     this.pending.delete(key);
+    const start =
+      entry.metaToolName === 'Bash' && prCreateObservation ? entry.prCreateStart : undefined;
     return {
       toolUseId: update.toolCallId,
       toolName: entry.metaToolName ?? entry.title ?? 'ACP Tool',
       input: entry.input,
       output,
+      ...(start ? { startedAt: start.timestamp, prCreateLaunchContext: start.launchContext } : {}),
     };
   }
 

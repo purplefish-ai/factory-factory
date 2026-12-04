@@ -26,6 +26,7 @@ const bridge = {
   listPRs: vi.fn(),
   findPR: vi.fn(),
   attachPR: vi.fn(),
+  attachToolDiscoveredPR: vi.fn(),
   detachPR: vi.fn(),
   attachDiscoveredPRsIfClaimMatches: vi.fn(),
   findPRContext: vi.fn(),

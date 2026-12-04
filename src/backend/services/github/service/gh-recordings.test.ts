@@ -30,6 +30,7 @@ import {
   openPullRequestsGraphQLSchema,
   prObservationDetailsSchema,
   prStatusDetailsSchema,
+  recentPullRequestsSchema,
   resolvedReviewThreadsGraphQLSchema,
   reviewCommentSchema,
   reviewRequestedPRGraphQLSchema,
@@ -291,6 +292,7 @@ const GH_CALLS: Record<string, string> = {
   'github-cli.service.ts fetchReviewThreadsPage: api graphql -f': 'graphql-review-threads.json',
   'github-cli.service.ts fetchThreadCommentsPage: api graphql -f': 'graphql-thread-comments.json',
   'github-cli.service.ts listOpenPRs: api graphql -f': 'graphql-open-prs.json',
+  'recent-pr.ts findRecentlyCreatedPR: api': 'api-recent-prs.json',
   'review-requests.ts listReviewRequests: api graphql -f': 'graphql-review-requests.json',
   'github-cli.service.ts getIssuePreview: issue view': 'issue-view-preview.json',
   'github-cli.service.ts getIssue: issue view': 'issue-view.json',
@@ -322,6 +324,8 @@ const PARSE_SITES: Record<string, string> = {
   'github-cli.service.ts fetchReviewThreadsPage: parseGhJson': 'graphql-review-threads.json',
   'github-cli.service.ts fetchThreadCommentsPage: parseGhJson': 'graphql-thread-comments.json',
   'github-cli.service.ts listOpenPRs: parseGhJson': 'graphql-open-prs.json',
+  'recent-pr.ts parseCandidates: JSON.parse': 'api-recent-prs.json',
+  'recent-pr.ts parseCandidates: recentPullRequestsSchema.safeParse': 'api-recent-prs.json',
   'review-requests.ts listReviewRequests: JSON.parse': 'graphql-review-requests.json',
   'review-requests.ts listReviewRequests: reviewRequestedPRGraphQLSchema.safeParse':
     'graphql-review-requests.json',
@@ -506,6 +510,24 @@ describe.each(versions)('gh %s recordings', (version) => {
     );
     await expect(getPRDescription(REPO, merged)).resolves.toBe('<text>');
     await expect(getPRHeadCommitSha(REPO, open)).resolves.toMatch(/^fake-sha-\d+$/);
+  });
+
+  it('matches a merged PR through the recorded exact head and base lookup', async () => {
+    const [candidate] = recentPullRequestsSchema.parse(json('api-recent-prs.json'));
+    if (!candidate) {
+      throw new Error('The exact lookup recording contains no matching PR');
+    }
+    const createdAt = Date.parse(candidate.createdAt);
+    await expect(
+      githubCLIService.findRecentlyCreatedPR({
+        repository: { owner: OWNER, repo: NAME },
+        headBranch: candidate.headRef,
+        baseBranch: candidate.baseRef,
+        startedAt: new Date(createdAt - 1750),
+        completedAt: new Date(createdAt + 1250),
+        signal: new AbortController().signal,
+      })
+    ).resolves.toBe(candidate.url);
   });
 
   it('parses the review comment and thread reads, which still join', async () => {

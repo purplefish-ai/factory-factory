@@ -38,6 +38,9 @@ class WorkspacePrSnapshotService {
   attach(workspaceId: string, url: string) {
     return workspacePrAccessor.attach(workspaceId, url);
   }
+  attachToolDiscoveredPR(workspaceId: string, workingDir: string, url: string) {
+    return workspacePrAccessor.attachToolDiscoveredPR(workspaceId, workingDir, url);
+  }
   detach(target: WorkspacePRIdentity) {
     return workspaceAccessor.detachPR(target);
   }

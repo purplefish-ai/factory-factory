@@ -149,6 +149,7 @@ async function attachment(path: 'manual' | 'discovery' | 'agent') {
       listPRs: (id) => workspace.list(id),
       findPR: (target) => workspace.find(target),
       attachPR: (id, url) => workspace.attach(id, url),
+      attachToolDiscoveredPR: (id, dir, url) => workspace.attachToolDiscoveredPR(id, dir, url),
       detachPR: (target) => workspace.detach(target),
       findPRContext: (id) => h.workspace.workspaceDataService.findPRContext(id),
       attachDiscoveredPRsIfClaimMatches: (id, claim, urls) =>

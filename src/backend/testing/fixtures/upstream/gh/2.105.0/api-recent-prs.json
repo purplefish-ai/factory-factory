@@ -1,0 +1,39 @@
+{
+  "description": "Exact head and base pull request lookup across all states (merged pull request).",
+  "args": [
+    "api",
+    "repos/example-owner/example-repo/pulls",
+    "--method",
+    "GET",
+    "--hostname",
+    "github.com",
+    "--raw-field",
+    "state=all",
+    "--raw-field",
+    "head=example-owner:branch-1",
+    "--raw-field",
+    "base=main",
+    "--raw-field",
+    "sort=created",
+    "--raw-field",
+    "direction=desc",
+    "--raw-field",
+    "per_page=100",
+    "--jq",
+    "map({url: .html_url, number, createdAt: .created_at, headRef: .head.ref, baseRef: .base.ref, headRepo: .head.repo.full_name, baseRepo: .base.repo.full_name})"
+  ],
+  "exitCode": 0,
+  "stdoutFormat": "json",
+  "stdout": [
+    {
+      "baseRef": "main",
+      "baseRepo": "example-owner/example-repo",
+      "createdAt": "2026-01-01T00:00:00Z",
+      "headRef": "branch-1",
+      "headRepo": "example-owner/example-repo",
+      "number": 3349,
+      "url": "https://github.com/example-owner/example-repo/pull/3349"
+    }
+  ],
+  "stderr": ""
+}

@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from 'node:child_process';
+import { isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
+import type { ShellPRLaunchContext } from '@/backend/interceptors/types';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { AcpClientHandler } from './acp-client-handler';
@@ -45,6 +47,17 @@ const DEFAULT_ACP_STARTUP_TIMEOUT_MS = 30_000;
 // provider-side work that can block for tens of seconds on a slow machine, while
 // the initialize handshake stays fast. A slow start should not become a failure.
 const DEFAULT_ACP_SESSION_CREATION_TIMEOUT_MS = 120_000;
+const GIT_REPOSITORY_CONTEXT_ENV_KEYS = [
+  'GIT_DIR',
+  'GIT_WORK_TREE',
+  'GIT_COMMON_DIR',
+  'GIT_CEILING_DIRECTORIES',
+  'GIT_DISCOVERY_ACROSS_FILESYSTEM',
+  'GIT_CONFIG',
+  'GIT_CONFIG_GLOBAL',
+  'GIT_CONFIG_SYSTEM',
+  'GIT_CONFIG_NOSYSTEM',
+];
 
 function normalizeTimeoutMs(timeoutMs: number, fallbackMs: number): number {
   return Number.isFinite(timeoutMs) && timeoutMs > 0 ? Math.floor(timeoutMs) : fallbackMs;
@@ -107,6 +120,22 @@ function createAdapterEnvironment(
   return env;
 }
 
+function getPrCreateLaunchContext(env: NodeJS.ProcessEnv): ShellPRLaunchContext {
+  const homeDirectory = env.HOME && isAbsolute(env.HOME) ? env.HOME : undefined;
+  return {
+    ...(homeDirectory ? { homeDirectory } : {}),
+    hasRepositoryContextOverride:
+      // Git treats an explicitly empty repository or config path as configured.
+      GIT_REPOSITORY_CONTEXT_ENV_KEYS.some((key) => env[key] !== undefined) ||
+      Boolean(
+        env.GH_REPO || env.GH_CONFIG_DIR || env.XDG_CONFIG_HOME || env.GIT_CONFIG_PARAMETERS
+      ) ||
+      Boolean(env.GH_HOST && env.GH_HOST.toLowerCase() !== 'github.com') ||
+      (env.HOME !== undefined && homeDirectory === undefined) ||
+      Number(env.GIT_CONFIG_COUNT) > 0,
+  };
+}
+
 export class AcpClientFactory {
   private acpStartupTimeoutMs = DEFAULT_ACP_STARTUP_TIMEOUT_MS;
   private acpSessionCreationTimeoutMs = DEFAULT_ACP_SESSION_CREATION_TIMEOUT_MS;
@@ -158,14 +187,16 @@ export class AcpClientFactory {
         : this.childProcessEnvProvider();
     const ownsGroup = options.ownedProcessGroup === true && process.platform !== 'win32';
     options.assertCurrentSync?.();
+    const adapterEnv = createAdapterEnvironment(options, runtimeEnv);
     const child = spawn(spawnCommand.command, spawnCommand.args, {
       cwd: options.workingDir,
       stdio: ['pipe', 'pipe', 'pipe'],
-      env: createAdapterEnvironment(options, runtimeEnv),
+      env: adapterEnv,
       detached: ownsGroup,
     });
 
     const cleanupOwned = registerOwnedSpawn(params, child, ownsGroup, runtimeEnv);
+    const prCreateLaunchContext = isCodex ? undefined : getPrCreateLaunchContext(adapterEnv);
 
     let spawned = child.pid !== undefined;
     let spawnFailed = false;
@@ -237,6 +268,14 @@ export class AcpClientFactory {
             type: 'acp_subagent_tool_update',
             subagentId,
             update,
+            ...(prCreateLaunchContext
+              ? {
+                  prCreateObservation: {
+                    timestamp: new Date(),
+                    launchContext: prCreateLaunchContext,
+                  },
+                }
+              : {}),
           }),
       });
       if (options.resumeProviderSessionId) {

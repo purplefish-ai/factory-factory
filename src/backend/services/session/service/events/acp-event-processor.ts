@@ -722,6 +722,10 @@ export class AcpEventProcessor {
       interceptorRegistry.notifyToolComplete(toolEvent, {
         ...context,
         subagentId: event.subagentId,
+        timestamp:
+          toolEvent.startedAt && event.prCreateObservation
+            ? event.prCreateObservation.timestamp
+            : context.timestamp,
       });
     }
   }

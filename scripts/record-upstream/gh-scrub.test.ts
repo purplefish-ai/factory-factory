@@ -268,10 +268,27 @@ describe('GH_SHAPES', () => {
       /^(?:create|edit|comment|merge|close|reopen|review|delete|rerun|run|set|login|logout|refresh|token|lock|ready)$|^--(?:method|input|field|raw-field|show-token)$|^-[XFf]$/;
     for (const shape of GH_SHAPES) {
       const args = shape.args({ ...real, ...GH_OBJECTS });
+      // gh puts raw fields in the query string for an explicit REST GET.
+      const recentPullRead =
+        shape.file === 'api-recent-prs.json' &&
+        args[0] === 'api' &&
+        args[1] === `repos/${real.repo}/pulls` &&
+        args[2] === '--method' &&
+        args[3] === 'GET';
       // `-f query=` is how `gh api graphql` sends a query; nothing else may use -f.
-      const flags = args.filter(
-        (arg, index) => !(arg === '-f' && args[index + 1]?.startsWith('query='))
-      );
+      const flags = args.filter((arg, index) => {
+        if (arg === '-f' && args[index + 1]?.startsWith('query=')) {
+          return false;
+        }
+        if (recentPullRead && index === 2) {
+          return false;
+        }
+        return !(
+          recentPullRead &&
+          arg === '--raw-field' &&
+          /^(state|head|base|sort|direction|per_page)=/.test(args[index + 1] ?? '')
+        );
+      });
       expect(
         flags.filter((arg) => writes.test(arg)),
         shape.file

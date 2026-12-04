@@ -1,8 +1,9 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
+import type { AcpSubagentToolUpdateEvent } from './acp-runtime-events';
 import { AcpRuntimeManager } from './acp-runtime-manager';
 import type { AcpClientOptions } from './types';
 
@@ -339,9 +340,30 @@ describe('ACP session negotiation integration', () => {
     }
   );
 
-  it('retains live work after Claude explicitly ends history replay before the load response', async () => {
+  const claudeReplay = it.each([
+    [
+      'github.com',
+      { HOME: '/tmp/claude-home', GH_HOST: 'GitHub.COM', GIT_CONFIG_COUNT: '0' },
+      false,
+    ],
+    ['repository', { HOME: '/tmp/claude-home', GH_REPO: 'different/repository' }, true],
+    ['host', { HOME: 'relative-home', GH_HOST: 'git.example.test' }, true],
+    ['empty Git directory', { HOME: '/tmp/claude-home', GIT_DIR: '' }, true],
+    ['Git common directory', { HOME: '/tmp/claude-home', GIT_COMMON_DIR: '/tmp/other' }, true],
+    ['Git config', { HOME: '/tmp/claude-home', GIT_CONFIG_PARAMETERS: 'example' }, true],
+    ['Git config count', { HOME: '/tmp/claude-home', GIT_CONFIG_COUNT: '1' }, true],
+  ]);
+
+  claudeReplay('keeps live work after Claude replay with %s', async (_label, env, override) => {
     const text: string[] = [];
-    const childTools: string[] = [];
+    const childTools: AcpSubagentToolUpdateEvent[] = [];
+    manager.configureEnvironment({
+      childProcessEnvProvider: () => ({
+        PATH: dirname(process.execPath),
+        ...env,
+        OTHER_ENV: 'does not cross the event boundary',
+      }),
+    });
     const fixture: SessionFixture = {
       ...CLAUDE_SESSION_FIXTURE,
       replayUpdates: [
@@ -357,7 +379,16 @@ describe('ACP session negotiation integration', () => {
           update: {
             sessionUpdate: 'tool_call',
             toolCallId: 'historical-tool',
-            title: 'Historical tool',
+            title: 'Terminal',
+            status: 'pending',
+            _meta: { claudeCode: { toolName: 'Bash' } },
+          },
+        },
+        {
+          sessionId: 'finished-child',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'historical-tool',
             status: 'completed',
           },
         },
@@ -392,7 +423,16 @@ describe('ACP session negotiation integration', () => {
           update: {
             sessionUpdate: 'tool_call',
             toolCallId: 'live-tool',
-            title: 'Live tool',
+            title: 'Terminal',
+            status: 'pending',
+            _meta: { claudeCode: { toolName: 'Bash' } },
+          },
+        },
+        {
+          sessionId: 'live-child',
+          update: {
+            sessionUpdate: 'tool_call_update',
+            toolCallId: 'live-tool',
             status: 'completed',
           },
         },
@@ -436,7 +476,7 @@ describe('ACP session negotiation integration', () => {
             event.update.sessionUpdate === 'agent_message_chunk'),
         onAcpEvent: (_sid, event) => {
           if (event.type === 'acp_subagent_tool_update') {
-            childTools.push(event.subagentId);
+            childTools.push(event);
           }
           if (
             event.type === 'acp_session_update' &&
@@ -452,10 +492,31 @@ describe('ACP session negotiation integration', () => {
 
     expect(manager.isSessionWorking('resumed')).toBe(true);
     expect(text).toEqual(['Live reply after replay marker']);
-    expect(childTools).toEqual(['live-child']);
+    const observation = {
+      timestamp: expect.any(Date),
+      launchContext: {
+        ...(env.HOME === '/tmp/claude-home' ? { homeDirectory: '/tmp/claude-home' } : {}),
+        hasRepositoryContextOverride: override,
+      },
+    };
+    expect(childTools).toEqual([
+      expect.objectContaining({
+        subagentId: 'live-child',
+        update: expect.objectContaining({ toolCallId: 'live-tool', status: 'pending' }),
+        prCreateObservation: observation,
+      }),
+      expect.objectContaining({
+        subagentId: 'live-child',
+        update: expect.objectContaining({ toolCallId: 'live-tool', status: 'completed' }),
+        prCreateObservation: observation,
+      }),
+    ]);
     expect(
       handle.nativeSessionTracker?.read({ subagentId: 'finished-child', limit: 10 }).updates
-    ).toMatchObject([{ sessionUpdate: 'tool_call', toolCallId: 'historical-tool' }]);
+    ).toMatchObject([
+      { sessionUpdate: 'tool_call', toolCallId: 'historical-tool' },
+      { sessionUpdate: 'tool_call_update', toolCallId: 'historical-tool' },
+    ]);
     expect(handle.nativeSessionTracker?.getBackgroundWork()).toEqual({
       backgroundTasks: [
         { id: '["claude-session-001","live-task"]', name: 'New live work', kind: 'task' },

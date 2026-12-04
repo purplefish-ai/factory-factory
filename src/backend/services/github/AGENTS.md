@@ -67,6 +67,10 @@ review-activity helpers and `classifyGitHubCLIError`.
   `pr-observation.service.test.ts`.
 - Full PR detail reads accept up to 10 MiB of output and fail beyond it rather
   than return truncated metadata. `github-cli-full-details-buffer.test.ts`.
+- Live tool PR recovery verifies both refs and both repository identities on a
+  filtered REST page across all states. It requires one canonical match in the
+  whole-second invocation window and skips a full page. The partial start second
+  may contain PRs created before the tool began. `github-cli-recent-pr.test.ts`.
 - Issue lists and issue search return no body; only `getIssue` returns one. The
   list and text search ask `gh` for no body, and an exact-number search drops
   the body its REST read receives. The Kanban board polls the list from phones,
