@@ -69,7 +69,9 @@ boundary keeps event history out of the board’s scheduling bundle.
   `use-event-agent-editor.ts`, `event-agent-draft.ts`: the editor.
 - `event-trigger-status.tsx`: trigger, automation and source states in words.
 - `event-agent-activation.tsx`, `event-source-reset.tsx`,
-  `event-agent-delete.tsx`: Enable and Pause, Reset source, Delete.
+  `event-agent-delete.tsx`: Enable and Pause, Reset source, Delete;
+  `use-event-agent-activation.ts` and `use-event-agent-delete.ts` own their
+  requests and cache updates.
 - `event-agent-history.tsx`, `event-history-frame.tsx`, `event-run-history.tsx`,
   `event-evaluation-history.tsx`, `event-history-reasons.ts`: the Runs and
   Events tabs.

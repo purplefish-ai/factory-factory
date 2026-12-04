@@ -72,7 +72,8 @@ passive update stays.
 
 Setting state after unmount is a no-op, so a "mounted" ref is only needed to
 skip a real side effect, such as a toast, navigation or a parent callback. Each
-remaining one says which.
+remaining one says which. New ones use `useMounted`
+(`src/client/hooks/use-mounted.ts`).
 
 ## Streamed state and layout
 

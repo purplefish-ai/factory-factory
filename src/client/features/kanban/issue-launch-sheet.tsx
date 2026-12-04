@@ -1,16 +1,12 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
-import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { RatchetToggleButton } from '@/client/features/workspace';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
-import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
-import { seedCreatedWorkspaceDetail } from '@/client/lib/workspace-cache-helpers';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -30,6 +26,7 @@ import {
 } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { buildIssueStartPrompt } from '@/shared/issue-start-prompt';
+import { useCreateWorkspace } from './use-create-workspace';
 
 interface IssueLaunchSheetProps {
   issue: NormalizedIssue;
@@ -106,8 +103,6 @@ export function IssueLaunchSheet({
   onOpenChange,
   onStarted,
 }: IssueLaunchSheetProps) {
-  const utils = trpc.useUtils();
-  const queryClient = useQueryClient();
   const { data: userSettings, isLoading: isLoadingSettings } = useUserSettings();
   const promptPreview = useMemo(
     () => buildIssueStartPrompt({ url: issue.url, prompt: userSettings?.ticketDispatchPrompt }),
@@ -129,18 +124,16 @@ export function IssueLaunchSheet({
     defaultProvider: userSettings ? (userSettings.defaultSessionProvider ?? 'CLAUDE') : undefined,
   });
 
-  const createWorkspaceMutation = trpc.workspace.create.useMutation({
-    onSuccess: (workspace) => {
-      seedCreatedWorkspaceDetail(queryClient, workspace);
-
-      runInBackground(utils.workspace.listForProject.invalidate({ projectId }));
+  const createWorkspace = useCreateWorkspace({
+    onCreated: () => {
       onOpenChange(false);
       onStarted?.();
     },
-    onError: (error) => {
+    onFailed: (error) => {
       toast.error(error.message || "Couldn't start workspace.");
     },
   });
+  const isStarting = createWorkspace.isPending;
 
   const handleRatchetToggle = (enabled: boolean) => {
     setStoredRatchetEnabled(enabled);
@@ -149,7 +142,7 @@ export function IssueLaunchSheet({
   const handleStart = () => {
     const trimmedPrompt = promptText.trim();
     if (issue.provider === 'linear' && issue.linearIssueId && issue.linearIssueIdentifier) {
-      createWorkspaceMutation.mutate({
+      createWorkspace.create({
         type: 'LINEAR_ISSUE',
         projectId,
         issueId: issue.linearIssueId,
@@ -167,7 +160,7 @@ export function IssueLaunchSheet({
         return;
       }
 
-      createWorkspaceMutation.mutate({
+      createWorkspace.create({
         type: 'GITHUB_ISSUE',
         projectId,
         issueNumber: issue.githubIssueNumber,
@@ -200,7 +193,7 @@ export function IssueLaunchSheet({
               <Select
                 value={startupModePreset}
                 onValueChange={(value) => setStartupModePreset(value as LaunchMode)}
-                disabled={createWorkspaceMutation.isPending || isLoadingSettings}
+                disabled={isStarting || isLoadingSettings}
               >
                 <SelectTrigger id={`issue-mode-${issue.id}`} className="h-8 text-xs">
                   <SelectValue />
@@ -219,7 +212,7 @@ export function IssueLaunchSheet({
               <Select
                 value={provider}
                 onValueChange={(value) => setProvider(value as AgentProvider)}
-                disabled={createWorkspaceMutation.isPending || isLoadingSettings}
+                disabled={isStarting || isLoadingSettings}
               >
                 <SelectTrigger id={`issue-provider-${issue.id}`} className="h-8 text-xs">
                   <SelectValue />
@@ -234,7 +227,7 @@ export function IssueLaunchSheet({
               enabled={ratchetEnabled}
               state="IDLE"
               className="size-8 border border-input aria-pressed:bg-accent"
-              disabled={isLoadingSettings || createWorkspaceMutation.isPending}
+              disabled={isLoadingSettings || isStarting}
               onToggle={handleRatchetToggle}
             />
           </div>
@@ -255,7 +248,7 @@ export function IssueLaunchSheet({
               id={`issue-prompt-${issue.id}`}
               value={promptText}
               onChange={(event) => setPromptText(event.target.value)}
-              disabled={createWorkspaceMutation.isPending || isLoadingSettings}
+              disabled={isStarting || isLoadingSettings}
               className="min-h-64 resize-y whitespace-pre-wrap bg-muted/20 font-mono text-xs leading-relaxed text-muted-foreground"
             />
           </div>
@@ -265,14 +258,12 @@ export function IssueLaunchSheet({
           <Button
             onClick={handleStart}
             disabled={
-              createWorkspaceMutation.isPending ||
-              isLoadingSettings ||
-              (issue.provider === 'github' && !promptText.trim())
+              isStarting || isLoadingSettings || (issue.provider === 'github' && !promptText.trim())
             }
             className="w-full sm:w-auto"
           >
             <PlayIcon />
-            {createWorkspaceMutation.isPending ? 'Starting…' : 'Start'}
+            {isStarting ? 'Starting…' : 'Start'}
           </Button>
         </SheetFooter>
       </SheetContent>

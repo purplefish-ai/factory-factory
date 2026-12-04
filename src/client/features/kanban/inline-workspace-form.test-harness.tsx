@@ -8,6 +8,8 @@ import { collectAttachments } from '@/client/features/composer';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { actFlushSync } from '@/test-utils/react-act';
 import { InlineWorkspaceForm } from './inline-workspace-form';
+import type { useCreateWorkspace } from './use-create-workspace';
+import type { WorkspaceCreationSubmission } from './use-workspace-creation-submission';
 import { loadWorkspaceCreationDraft } from './workspace-creation-draft-storage';
 
 interface FormMocks {
@@ -20,27 +22,22 @@ interface FormMocks {
   settingsUnavailable: boolean;
   settingsLoading: boolean;
   settingsError: Error | null;
-  agentMutationOptions?: {
-    onSuccess: (
-      task: { name: string; projectId: string },
-      input?: unknown,
-      context?: unknown
-    ) => unknown;
-    onError?: (error: Error, input?: unknown, context?: unknown) => unknown;
-    onMutate?: () => unknown;
-  };
-  createWorkspaceMutationOptions?: Record<string, unknown>;
-  workspaceListCache?: { workspaces: Array<{ id: string }>; reviewCount: number };
+  /** `mutateAsync` of the automation request; a test resolves or rejects it. */
   createPeriodicTaskMutateMock: Mock;
   navigationSummaryInvalidate: Mock;
   detectFileMentionMock: Mock;
   toastErrorMock: Mock;
-  listForProjectCancelMock: Mock;
-  listForProjectGetDataMock: Mock;
-  listForProjectSetDataMock: Mock;
-  listForProjectInvalidateMock: Mock;
-  getSetDataMock: Mock;
+  /** Each workspace the form asked `useCreateWorkspace` to create. */
   createWorkspaceMutateMock: Mock;
+  createWorkspaceRequests: CreateWorkspaceRequest[];
+}
+
+type CreateWorkspaceOptions = Parameters<typeof useCreateWorkspace<WorkspaceCreationSubmission>>[0];
+/** One request made through the mocked `useCreateWorkspace`, with the options of its render. */
+export interface CreateWorkspaceRequest {
+  input: { projectId: string; name: string } & Record<string, unknown>;
+  meta: WorkspaceCreationSubmission;
+  options: CreateWorkspaceOptions;
 }
 
 const mocks: FormMocks = vi.hoisted(() => ({
@@ -55,21 +52,10 @@ const mocks: FormMocks = vi.hoisted(() => ({
   settingsError: null as Error | null,
   createPeriodicTaskMutateMock: vi.fn(),
   navigationSummaryInvalidate: vi.fn(),
-  agentMutationOptions: undefined as
-    | { onSuccess: (task: { name: string; projectId: string }) => void }
-    | undefined,
   detectFileMentionMock: vi.fn(),
   toastErrorMock: vi.fn(),
-  listForProjectCancelMock: vi.fn(),
-  listForProjectGetDataMock: vi.fn(),
-  listForProjectSetDataMock: vi.fn(),
-  listForProjectInvalidateMock: vi.fn(),
-  getSetDataMock: vi.fn(),
   createWorkspaceMutateMock: vi.fn(),
-  createWorkspaceMutationOptions: undefined as Record<string, unknown> | undefined,
-  workspaceListCache: undefined as
-    | { workspaces: Array<{ id: string }>; reviewCount: number }
-    | undefined,
+  createWorkspaceRequests: [] as CreateWorkspaceRequest[],
 }));
 
 vi.mock('@phosphor-icons/react/dist/csr/ArrowsClockwise', () => ({
@@ -100,15 +86,6 @@ vi.mock('@/client/lib/trpc', () => ({
       },
     },
     useUtils: () => ({
-      workspace: {
-        get: { setData: mocks.getSetDataMock },
-        listForProject: {
-          cancel: mocks.listForProjectCancelMock,
-          getData: mocks.listForProjectGetDataMock,
-          setData: mocks.listForProjectSetDataMock,
-          invalidate: mocks.listForProjectInvalidateMock,
-        },
-      },
       automation: { list: { invalidate: vi.fn() }, navigationSummary: { invalidate: vi.fn() } },
       periodicTask: {
         list: { invalidate: vi.fn() },
@@ -170,22 +147,10 @@ vi.mock('@/client/lib/trpc', () => ({
           isLoading: false,
         }),
       },
-      create: {
-        useMutation: (options: Record<string, unknown>) => {
-          mocks.createWorkspaceMutationOptions = options;
-          return {
-            mutate: mocks.createWorkspaceMutateMock,
-            isPending: false,
-          };
-        },
-      },
     },
     periodicTask: {
       create: {
-        useMutation: (options: typeof mocks.agentMutationOptions) => {
-          mocks.agentMutationOptions = options;
-          return { mutate: mocks.createPeriodicTaskMutateMock, isPending: false };
-        },
+        useMutation: () => ({ mutateAsync: mocks.createPeriodicTaskMutateMock, isPending: false }),
       },
     },
     project: {
@@ -199,15 +164,17 @@ vi.mock('@/client/lib/trpc', () => ({
   },
 }));
 
-vi.mock('@/client/lib/workspace-cache-helpers', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/lib/workspace-cache-helpers')>()),
-  seedCreatedWorkspaceDetail: vi.fn(),
-}));
-
-vi.mock('@/client/lib/workspace-queries', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/lib/workspace-queries')>()),
-  setProjectWorkspaceList: (_queryClient: unknown, projectId: string, updater: unknown) =>
-    mocks.listForProjectSetDataMock({ projectId }, updater),
+// The hook's cache transitions have their own tests (use-create-workspace.test.tsx);
+// here a test settles a request through the options the form passed.
+vi.mock('./use-create-workspace', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./use-create-workspace')>()),
+  useCreateWorkspace: (options: CreateWorkspaceOptions) => ({
+    create: (input: CreateWorkspaceRequest['input'], meta: WorkspaceCreationSubmission) => {
+      mocks.createWorkspaceMutateMock(input);
+      mocks.createWorkspaceRequests.push({ input, meta, options });
+    },
+    isPending: false,
+  }),
 }));
 
 // One factory for the whole composer, because the form now consumes it through
@@ -484,7 +451,10 @@ export function getTestProjectId() {
 beforeEach(async () => {
   testProjectId = crypto.randomUUID();
   mocks.createWorkspaceMutateMock.mockReset();
+  mocks.createWorkspaceRequests = [];
   mocks.createPeriodicTaskMutateMock.mockReset();
+  // An automation request stays in flight unless a test settles it.
+  mocks.createPeriodicTaskMutateMock.mockImplementation(() => new Promise(() => undefined));
   // These form tests deliberately exercise in-memory editing with unavailable disk.
   vi.stubGlobal('indexedDB', undefined);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -498,15 +468,6 @@ beforeEach(async () => {
   mocks.settingsUnavailable = false;
   mocks.settingsLoading = false;
   mocks.settingsError = null;
-  mocks.workspaceListCache = undefined;
-  mocks.createWorkspaceMutationOptions = undefined;
-  mocks.listForProjectCancelMock.mockResolvedValue(undefined);
-  mocks.listForProjectGetDataMock.mockImplementation(() => mocks.workspaceListCache);
-  mocks.listForProjectSetDataMock.mockImplementation((_input, updater) => {
-    mocks.workspaceListCache =
-      typeof updater === 'function' ? updater(mocks.workspaceListCache) : updater;
-    return mocks.workspaceListCache;
-  });
 });
 
 afterEach(() => {
@@ -529,3 +490,12 @@ export function createFormElement(
 
 export const collectAttachmentsMock: Mock<typeof collectAttachments> =
   vi.mocked(collectAttachments);
+
+/** The latest workspace request, as `useCreateWorkspace` received it. */
+export function lastCreateWorkspaceRequest(): CreateWorkspaceRequest {
+  const request = mocks.createWorkspaceRequests.at(-1);
+  if (!request) {
+    throw new Error('Expected a workspace creation request');
+  }
+  return request;
+}

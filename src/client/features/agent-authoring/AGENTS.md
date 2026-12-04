@@ -41,7 +41,8 @@ with the saved event editor.
 
 - `agent-proposal-result.ts`: finding a proposal reference in a tool result.
 - `agent-proposal-card.tsx`, `agent-trigger-editor.tsx`: the card and its event
-  editor; `agent-proposal-draft.ts`: drafts and reconciliation.
+  editor; `agent-proposal-draft.ts`: drafts and reconciliation;
+  `use-agent-proposal.ts`: the card's read and its create and save requests.
 - `slack-reaction-fields.tsx`, `slack-reaction-draft.ts`: editing the shared
   Slack channel and per-emoji rules in both proposal and saved forms.
 - `src/backend/services/session/service/acp/agent-authoring.manual.integration.test.ts`

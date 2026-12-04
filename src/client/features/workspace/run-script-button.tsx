@@ -1,10 +1,7 @@
 import { PencilIcon } from '@phosphor-icons/react/dist/csr/Pencil';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { SquareIcon } from '@phosphor-icons/react/dist/csr/Square';
-import { useState } from 'react';
 import { IconButton } from '@/client/components/icon-button';
-import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -12,70 +9,21 @@ import {
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { DevServerSetupPanel } from './dev-server-setup-panel';
-import { useRunScriptStatus } from './use-run-script-status';
-import { useWorkspacePanelActions } from './workspace-panel-context';
+import { useRunScriptControls } from './use-run-script-controls';
 
 interface RunScriptButtonProps {
   workspaceId: string;
 }
 
 export function RunScriptButton({ workspaceId }: RunScriptButtonProps) {
-  const { setActiveBottomTab, setRightPanelVisible } = useWorkspacePanelActions();
-  const [setupPanelOpen, setSetupPanelOpen] = useState(false);
-
-  const utils = trpc.useUtils();
-
-  const { data: status, refetch } = useRunScriptStatus(workspaceId);
-
-  // Mutations
-  // Failures surface through the app's fallback mutation error toast.
-  const startScript = trpc.workspace.startRunScript.useMutation({
-    meta: { errorToast: "Couldn't start dev server." },
-    onSuccess: () => {
-      runInBackground(refetch());
-      setActiveBottomTab('dev-logs');
-      setRightPanelVisible(true);
-    },
-  });
-
-  const stopScript = trpc.workspace.stopRunScript.useMutation({
-    meta: { errorToast: "Couldn't stop dev server." },
-    onSuccess: () => {
-      runInBackground(refetch());
-    },
-  });
-
-  const createConfig = trpc.workspace.createFactoryConfig.useMutation({
-    // The setup panel renders the error inline.
-    meta: { errorToast: false },
-    onSuccess: () => {
-      runInBackground(utils.workspace.getRunScriptStatus.invalidate({ workspaceId }));
-      setSetupPanelOpen(false);
-    },
-  });
-
-  // The stream carries the status, not the saved commands, so read them afresh
-  // before showing them: another device may have changed them.
-  const openSetupPanel = () => {
-    setSetupPanelOpen(true);
-    runInBackground(refetch({ throwOnError: true }));
-  };
-
-  const panelProps = {
-    open: setupPanelOpen,
-    onOpenChange: setSetupPanelOpen,
-    onSave: (config: Parameters<typeof createConfig.mutate>[0]['config']) => {
-      createConfig.mutate({ workspaceId, config });
-    },
-    isPending: createConfig.isPending,
-    error: createConfig.error,
-  };
+  const { status, toggle, starting, stopping, openSetupPanel, setupPanel } =
+    useRunScriptControls(workspaceId);
 
   // Show setup button if no run script configured
   if (!status?.hasRunScript) {
     return (
       <>
-        <DevServerSetupPanel {...panelProps} />
+        <DevServerSetupPanel {...setupPanel} />
         <IconButton label="Setup dev server" size="icon-sm" onClick={openSetupPanel}>
           <PlayIcon className="text-success" weight="fill" />
         </IconButton>
@@ -84,19 +32,11 @@ export function RunScriptButton({ workspaceId }: RunScriptButtonProps) {
   }
 
   const isRunning = status.status === 'RUNNING';
-  const isLoading = startScript.isPending || stopScript.isPending;
-
-  const handleClick = () => {
-    if (isRunning) {
-      stopScript.mutate({ workspaceId });
-    } else {
-      startScript.mutate({ workspaceId });
-    }
-  };
+  const isLoading = starting || stopping;
 
   const tooltipText = (() => {
     if (isLoading) {
-      return startScript.isPending ? 'Starting dev server…' : 'Stopping dev server…';
+      return starting ? 'Starting dev server…' : 'Stopping dev server…';
     }
     if (isRunning) {
       return status.port ? `Stop dev server (port ${status.port})` : 'Stop dev server';
@@ -109,7 +49,7 @@ export function RunScriptButton({ workspaceId }: RunScriptButtonProps) {
   return (
     <>
       <DevServerSetupPanel
-        {...panelProps}
+        {...setupPanel}
         currentConfig={{
           run: status.runScriptCommand,
           postRun: status.runScriptPostRunCommand,
@@ -119,12 +59,7 @@ export function RunScriptButton({ workspaceId }: RunScriptButtonProps) {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <span>
-            <IconButton
-              label={tooltipText}
-              size="icon-sm"
-              onClick={handleClick}
-              pending={isLoading}
-            >
+            <IconButton label={tooltipText} size="icon-sm" onClick={toggle} pending={isLoading}>
               {isRunning ? (
                 <SquareIcon className="text-destructive" weight="fill" />
               ) : (

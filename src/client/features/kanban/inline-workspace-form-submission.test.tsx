@@ -1,30 +1,23 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import type { CreatedWorkspace } from '@/client/lib/workspace-cache-helpers';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { actFlushSync } from '@/test-utils/react-act';
+import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 // @vitest-environment jsdom
-import { getTestProjectId, mocks, renderForm } from './inline-workspace-form.test-harness';
-import type { WorkspaceCreationSubmission } from './use-workspace-creation-submission';
+import {
+  type CreateWorkspaceRequest,
+  getTestProjectId,
+  lastCreateWorkspaceRequest,
+  mocks,
+  renderForm,
+} from './inline-workspace-form.test-harness';
 import {
   createWorkspaceCreationDraft,
   getWorkspaceCreationDraftSnapshot,
   saveWorkspaceCreationDraft,
 } from './workspace-creation-draft-storage';
 
-type Input = { type: 'MANUAL'; projectId: string; name: string };
-type Context = { optimisticWorkspaceId: string; submission?: WorkspaceCreationSubmission | null };
-type Options = {
-  onMutate: (input: Input) => Promise<Context>;
-  onError: (error: Error, input: Input, context: Context) => void;
-  onSuccess: (
-    workspace: ReturnType<typeof createOptimisticWorkspaceSummary>,
-    input: Input,
-    context: Context
-  ) => void;
-};
-function options() {
-  return mocks.createWorkspaceMutationOptions as unknown as Options;
-}
 function launch(container: HTMLElement, label = 'Launch') {
   const button = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === label
@@ -33,16 +26,51 @@ function launch(container: HTMLElement, label = 'Launch') {
   actFlushSync(() => button?.click());
 }
 
+/** What `useCreateWorkspace` reports once the caches hold the created workspace. */
+function succeed(request: CreateWorkspaceRequest, id: string) {
+  request.options.onCreated?.(
+    unsafeCoerce<CreatedWorkspace>(
+      createOptimisticWorkspaceSummary({
+        id,
+        projectId: request.input.projectId,
+        name: request.input.name,
+        ratchetEnabled: false,
+      })
+    ),
+    request.meta
+  );
+}
+
+/** What `useCreateWorkspace` reports once the optimistic row is gone. */
+function fail(request: CreateWorkspaceRequest, message: string) {
+  request.options.onFailed?.(new Error(message), request.meta);
+}
+
+/** An automation request the test settles. */
+function automationRequest() {
+  let settle!: {
+    resolve: (task: { name: string; projectId: string }) => void;
+    reject: (error: Error) => void;
+  };
+  mocks.createPeriodicTaskMutateMock.mockImplementationOnce(
+    () =>
+      new Promise((resolve, reject) => {
+        settle = { resolve, reject };
+      })
+  );
+  return {
+    resolve: (task: { name: string; projectId: string }) => act(async () => settle.resolve(task)),
+    reject: (error: Error) => act(async () => settle.reject(error)),
+  };
+}
+
 describe('workspace creation submission recovery', () => {
-  it('reports a failed launch once, inline in the composer rather than also as a toast', async () => {
+  it('reports a failed launch once, inline in the composer rather than also as a toast', () => {
     mocks.toastErrorMock.mockClear();
     const form = renderForm();
     try {
       launch(form.container);
-      const input = mocks.createWorkspaceMutateMock.mock.calls[0]?.[0] as Input;
-      const mutation = options();
-      const context = await mutation.onMutate(input);
-      actFlushSync(() => mutation.onError(new Error('boom'), input, context));
+      actFlushSync(() => fail(lastCreateWorkspaceRequest(), 'boom'));
       const alerts = [...form.container.querySelectorAll('[role=alert]')].map(
         (alert) => alert.textContent
       );
@@ -55,42 +83,36 @@ describe('workspace creation submission recovery', () => {
     }
   });
 
-  it('selects the launch before waiting for query cancellation or the create response', async () => {
+  it('leaves navigation to the selected launch when the request succeeds after unmount', async () => {
     const onLaunching = vi.fn();
     const form = renderForm(getTestProjectId(), { onLaunching });
-    let finishCancellation!: () => void;
-    mocks.listForProjectCancelMock.mockReturnValueOnce(
-      new Promise<void>((resolve) => {
-        finishCancellation = resolve;
-      })
-    );
     try {
       launch(form.container);
-      const input = mocks.createWorkspaceMutateMock.mock.calls[0]?.[0] as Input;
-      const mutation = options();
-      const pending = mutation.onMutate(input);
-      expect(onLaunching).toHaveBeenCalledWith(expect.stringMatching(/^optimistic-/));
-      expect(form.onCreated).not.toHaveBeenCalled();
-      // Navigation unmounts the composer, but the request still updates its route.
+      const request = lastCreateWorkspaceRequest();
+      // The hook shows the row and selects it before the request goes out.
+      expect(request.options).toMatchObject({ optimistic: true, onLaunching });
+      expect(request.meta).toMatchObject({ projectId: getTestProjectId() });
+      // Navigation unmounts the composer, but the request still completes.
       actFlushSync(() => form.root.unmount());
-      finishCancellation();
-      const context = await pending;
-      await act(async () => {
-        await mutation.onSuccess(
-          createOptimisticWorkspaceSummary({
-            id: 'created-immediately',
-            projectId: input.projectId,
-            name: input.name,
-            ratchetEnabled: false,
-          }),
-          input,
-          context
-        );
-      });
+      await act(async () => succeed(request, 'created-immediately'));
       expect(form.onCreated).not.toHaveBeenCalled();
-      expect(mocks.workspaceListCache?.workspaces[0]?.id).toBe('created-immediately');
     } finally {
-      finishCancellation();
+      actFlushSync(() => form.root.unmount());
+    }
+  });
+
+  it.each([
+    ['without an immediate selection, opens the created workspace', false, ['created']],
+    ['with an immediate selection, leaves navigation to the selected launch', true, []],
+  ])('%s once the open form closes', async (_name, selectsImmediately, opened) => {
+    const form = renderForm(getTestProjectId(), {
+      onLaunching: selectsImmediately ? vi.fn() : undefined,
+    });
+    try {
+      launch(form.container);
+      await act(async () => succeed(lastCreateWorkspaceRequest(), 'created'));
+      expect(vi.mocked(form.onCreated).mock.calls.map(([id]) => id)).toEqual(opened);
+    } finally {
       actFlushSync(() => form.root.unmount());
     }
   });
@@ -106,22 +128,9 @@ describe('workspace creation submission recovery', () => {
     const form = renderForm();
     try {
       launch(form.container);
-      const input = mocks.createWorkspaceMutateMock.mock.calls[0]?.[0] as Input;
-      const mutation = options();
-      const context = await mutation.onMutate(input);
-      await act(async () => {
-        await mutation.onSuccess(
-          createOptimisticWorkspaceSummary({
-            id: 'created',
-            projectId: input.projectId,
-            name: input.name,
-            ratchetEnabled: false,
-          }),
-          input,
-          context
-        );
-      });
-      expect(getWorkspaceCreationDraftSnapshot(input.projectId).draft).toBeNull();
+      const request = lastCreateWorkspaceRequest();
+      await act(async () => succeed(request, 'created'));
+      expect(getWorkspaceCreationDraftSnapshot(request.input.projectId).draft).toBeNull();
       expect(form.container.textContent).toContain('Task created');
       expect(form.container.textContent).toContain('saved draft may reappear after a refresh');
       expect(form.container.textContent).not.toContain('Discard draft');
@@ -148,19 +157,18 @@ describe('workspace creation submission recovery', () => {
     ).rejects.toThrow('could not be saved');
     const form = renderForm();
     try {
+      const first = automationRequest();
       launch(form.container, 'Create automation');
-      const mutation = mocks.agentMutationOptions!;
-      const context = mutation.onMutate!();
-      actFlushSync(() => mutation.onError!(new Error('boom'), undefined, context));
+      await first.reject(new Error('boom'));
       expect(
         [...form.container.querySelectorAll('[role=alert]')].map((alert) => alert.textContent)
       ).toContain("Couldn't create automation. boom");
       expect(mocks.toastErrorMock).not.toHaveBeenCalled();
 
+      const retry = automationRequest();
       launch(form.container, 'Create automation');
-      const retry = mutation.onMutate!();
       actFlushSync(() => form.root.unmount());
-      mutation.onError!(new Error('late'), undefined, retry);
+      await retry.reject(new Error('late'));
       expect(mocks.toastErrorMock).toHaveBeenCalledTimes(1);
       expect(mocks.toastErrorMock).toHaveBeenCalledWith("Couldn't create automation. late");
     } finally {
@@ -181,15 +189,11 @@ describe('workspace creation submission recovery', () => {
     ).rejects.toThrow('could not be saved');
     const form = renderForm();
     try {
+      const request = automationRequest();
       launch(form.container, 'Create automation');
       expect(mocks.createPeriodicTaskMutateMock).toHaveBeenCalledWith(
         expect.objectContaining({ prompt: 'Retained periodic review' })
       );
-      const mutation = mocks.agentMutationOptions!;
-      const context = mutation.onMutate!();
-      expect(context).toMatchObject({
-        submission: { projectId: getTestProjectId(), revision: expect.any(String) },
-      });
       const newer = {
         ...createWorkspaceCreationDraft(),
         prompt: 'A newer task',
@@ -202,13 +206,7 @@ describe('workspace creation submission recovery', () => {
       });
       const revisionBeforeSuccess =
         getWorkspaceCreationDraftSnapshot(getTestProjectId()).draft?.revision;
-      await act(async () => {
-        await mutation.onSuccess(
-          { name: 'Periodic review', projectId: getTestProjectId() },
-          mocks.createPeriodicTaskMutateMock.mock.calls[0]?.[0],
-          context
-        );
-      });
+      await request.resolve({ name: 'Periodic review', projectId: getTestProjectId() });
       expect(getWorkspaceCreationDraftSnapshot(getTestProjectId()).draft?.revision).toBe(
         revisionBeforeSuccess
       );
@@ -250,18 +248,11 @@ describe('workspace creation submission recovery', () => {
         form.container.querySelector<HTMLButtonElement>('[aria-label="Choose Codex"]')?.click()
       );
       launch(form.container);
-      const input = mocks.createWorkspaceMutateMock.mock.calls[0]?.[0] as Input;
-      let context: Context;
-      await act(async () => {
-        context = await options().onMutate(input);
-      });
       // The setup card in Working owns progress; To Do must not keep a second copy.
       expect(form.textarea.closest('[hidden]')).not.toBeNull();
-      expect(mocks.workspaceListCache?.workspaces).toHaveLength(1);
-      actFlushSync(() => options().onError(new Error('Git is unavailable'), input, context!));
+      actFlushSync(() => fail(lastCreateWorkspaceRequest(), 'Git is unavailable'));
       expect(form.textarea.closest('[hidden]')).toBeNull();
       expect(form.container.querySelector('textarea')?.value).toBe('Keep all of this task');
-      expect(mocks.workspaceListCache?.workspaces).toHaveLength(0);
       expect(
         [...form.container.querySelectorAll('[role="alert"]')].some((el) =>
           el.textContent?.includes('Git is unavailable')
@@ -296,19 +287,14 @@ describe('workspace creation submission recovery', () => {
     ).rejects.toThrow('could not be saved');
     const first = renderForm();
     launch(first.container);
-    const input = mocks.createWorkspaceMutateMock.mock.calls[0]?.[0] as Input;
-    const original = options();
-    let context: Context;
-    await act(async () => {
-      context = await original.onMutate(input);
-    });
+    const original = lastCreateWorkspaceRequest();
     actFlushSync(() => first.root.unmount());
     const resumed = renderForm();
     try {
       expect(resumed.textarea.closest('[hidden]')).not.toBeNull();
       launch(resumed.container);
       expect(mocks.createWorkspaceMutateMock).toHaveBeenCalledTimes(1);
-      actFlushSync(() => original.onError(new Error('Creation interrupted'), input, context!));
+      actFlushSync(() => fail(original, 'Creation interrupted'));
       expect(resumed.textarea.value).toBe('Pending task');
       expect(
         [...resumed.container.querySelectorAll('[role="alert"]')].some((el) =>
@@ -321,60 +307,4 @@ describe('workspace creation submission recovery', () => {
       actFlushSync(() => resumed.root.unmount());
     }
   });
-
-  it.each(['FAILED', 'READY'] as const)(
-    'preserves a newer %s snapshot that arrives before the create response',
-    async (status) => {
-      const form = renderForm();
-      const input: Input = { type: 'MANUAL', projectId: getTestProjectId(), name: 'New task' };
-      const mutation = options();
-      let context: Context;
-      await act(async () => {
-        context = await mutation.onMutate(input);
-      });
-      const canonical = {
-        ...createOptimisticWorkspaceSummary({
-          id: 'real-id',
-          projectId: input.projectId,
-          name: 'Canonical task',
-          ratchetEnabled: true,
-        }),
-        status,
-        kanbanColumn: 'WAITING' as const,
-        isWorking: false,
-        initErrorMessage: status === 'FAILED' ? 'Worktree creation failed' : null,
-        statusReason:
-          status === 'FAILED'
-            ? {
-                code: 'SETUP_FAILED' as const,
-                label: 'Setup failed',
-                tone: 'danger' as const,
-                needsUser: true,
-              }
-            : {
-                code: 'NO_SESSION_STARTED' as const,
-                label: 'No session started',
-                tone: 'neutral' as const,
-                needsUser: true,
-              },
-      };
-      mocks.workspaceListCache = {
-        workspaces: [canonical, { id: context!.optimisticWorkspaceId }, { id: 'concurrent' }],
-        reviewCount: 7,
-      };
-      const response = createOptimisticWorkspaceSummary({
-        id: 'real-id',
-        projectId: input.projectId,
-        name: 'New task',
-        ratchetEnabled: true,
-      });
-      try {
-        actFlushSync(() => mutation.onSuccess(response, input, context!));
-        expect(mocks.workspaceListCache?.workspaces).toEqual([canonical, { id: 'concurrent' }]);
-        expect(mocks.workspaceListCache?.reviewCount).toBe(7);
-      } finally {
-        actFlushSync(() => form.root.unmount());
-      }
-    }
-  );
 });
