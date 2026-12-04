@@ -1,19 +1,18 @@
 import type { ReactNode } from 'react';
 import { ImageDropZone } from '@/client/components/image-drop-zone';
-import type { ChatContentProps } from './workspace-detail-chat-content';
+import type { ChatComposerView, ChatSessionView } from './workspace-chat-view-model';
 
-type WorkspaceChatImageDropZoneProps = Pick<
-  ChatContentProps,
-  | 'workspaceId'
-  | 'sessionId'
-  | 'connected'
-  | 'sessionStatus'
-  | 'chatCapabilities'
-  | 'inputAttachments'
-  | 'inputDraftGeneration'
-  | 'setInputAttachments'
-  | 'inputRef'
-> & { children: ReactNode };
+interface WorkspaceChatImageDropZoneProps {
+  workspaceId: string;
+  sessionId: string | null;
+  connected: boolean;
+  sessionStatus: ChatSessionView['status'];
+  chatCapabilities: ChatComposerView['capabilities'];
+  inputDraftGeneration?: number;
+  setInputAttachments: ChatComposerView['setAttachments'];
+  inputRef: ChatComposerView['inputRef'];
+  children: ReactNode;
+}
 
 export function WorkspaceChatImageDropZone(props: WorkspaceChatImageDropZoneProps) {
   return (

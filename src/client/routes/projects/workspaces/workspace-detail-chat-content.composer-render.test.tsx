@@ -1,17 +1,20 @@
 // @vitest-environment jsdom
-import { createRef } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import {
-  type ChatMessage,
-  createEmptyTokenStats,
-  DEFAULT_CHAT_SETTINGS,
-} from '@/lib/chat-protocol';
+import { type ChatMessage, createEmptyTokenStats } from '@/lib/chat-protocol';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
-import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
-import { ChatContent, type ChatContentProps } from './workspace-detail-chat-content';
+import {
+  createInitialSessionRuntimeState,
+  type SessionRuntimeState,
+} from '@/shared/session-runtime';
+import { ChatContent } from './workspace-detail-chat-content';
+import {
+  CHAT_CONTENT_DEFAULTS,
+  type ChatContentOverrides,
+  chatContentProps,
+} from './workspace-detail-chat-content.story-fixtures';
 
 // Render probes for the real composer and its memoized children. Each probe is
 // rendered (or called) exactly once per render of the component that owns it.
@@ -127,51 +130,22 @@ function assistantMessage(id: string, text: string): ChatMessage {
   return { id, source: 'agent', text, timestamp: '2026-01-01T00:00:00.000Z', order: 0 };
 }
 
-const sessionRuntime = {
+const sessionRuntime: SessionRuntimeState = {
   ...createInitialSessionRuntimeState(),
   phase: 'running',
   activity: 'WORKING',
   processState: 'alive',
   work: { promptInFlight: true, backgroundTasks: [], runningSubagents: 0, activeGoals: 0 },
-} as ChatContentProps['sessionRuntime'];
-const noop = () => undefined;
+};
 // Every prop here is a stable reference, as the chat reducer provides them.
-const baseProps = {
-  workspaceId: 'workspace-1',
-  sessionId: 'session-1',
-  messages: [assistantMessage('m1', 'Hel')],
-  queuedMessages: [],
-  sessionStatus: { phase: 'running' },
-  sessionRuntime,
-  connected: true,
-  chatSettings: DEFAULT_CHAT_SETTINGS,
-  chatCapabilities: capabilities,
-  chatCapabilitiesLoaded: true,
-  pendingRequest: { type: 'none' },
-  pendingMessages: new Map(),
-  inputRef: createRef(),
-  transcriptScroll: {
-    identity: 'workspace-1/main/session-1',
-    active: true,
-    ready: false,
-    initialIntent: 'following',
-    initialPosition: null,
+const baseProps = chatContentProps({
+  session: { status: { phase: 'running' }, runtime: sessionRuntime },
+  transcript: {
+    messages: [assistantMessage('m1', 'Hel')],
+    scroll: { ...CHAT_CONTENT_DEFAULTS.transcript.scroll, ready: false },
   },
-  sendMessage: noop,
-  stopChat: noop,
-  updateSettings: noop,
-  setInputDraft: noop,
-  setInputAttachments: noop,
-  setConfigOption: noop,
-  inputDraft: '',
-  inputAttachments: [],
-  slashCommands: [],
-  slashCommandsLoaded: true,
-  tokenStats: createEmptyTokenStats(),
-  acpConfigOptions: null,
-  initBanner: null,
-  isScriptFailed: false,
-} as unknown as ChatContentProps;
+  composer: { capabilities, capabilitiesLoaded: true },
+});
 
 let root: Root;
 let container: HTMLDivElement;
@@ -186,11 +160,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function render(overrides: Partial<ChatContentProps> = {}) {
+function render(overrides: ChatContentOverrides = {}) {
   flushSync(() =>
     root.render(
       <TooltipProvider>
-        <ChatContent {...baseProps} {...overrides} />
+        <ChatContent {...chatContentProps(overrides, baseProps)} />
       </TooltipProvider>
     )
   );
@@ -221,7 +195,7 @@ it('does not re-render the composer while a session streams', () => {
   let text = 'Hel';
   for (const chunk of ['lo', ', ', 'wor', 'ld', '!']) {
     text += chunk;
-    render({ messages: [assistantMessage('m1', text)], latestThinking: text });
+    render({ transcript: { messages: [assistantMessage('m1', text)], latestThinking: text } });
   }
 
   expect(renderCounts()).toEqual(initial);
@@ -231,7 +205,7 @@ it('keeps the composer controls memoized when only usage changes', () => {
   render();
   const before = renderCounts();
 
-  render({ tokenStats: { ...createEmptyTokenStats(), inputTokens: 1200 } });
+  render({ composer: { tokenStats: { ...createEmptyTokenStats(), inputTokens: 1200 } } });
 
   expect(renderCounts()).toEqual({
     ...before,
@@ -241,10 +215,10 @@ it('keeps the composer controls memoized when only usage changes', () => {
 });
 
 it('keeps the runtime options memoized when only the quick-action menu changes', () => {
-  render({ newChatUnavailableReason: null });
+  render({ workspace: { newChatUnavailableReason: null } });
   const before = renderCounts();
 
-  render({ newChatUnavailableReason: 'Another chat is starting' });
+  render({ workspace: { newChatUnavailableReason: 'Another chat is starting' } });
 
   expect(renderCounts()).toEqual({
     ...before,
@@ -258,7 +232,7 @@ it('still re-renders the composer when its inputs change', () => {
   expect(probes.voiceToggle.mock.lastCall?.[0]).toMatchObject({ running: true, disabled: false });
   const before = renderCounts();
 
-  render({ sessionStatus: { phase: 'ready' } as ChatContentProps['sessionStatus'] });
+  render({ session: { status: { phase: 'ready' } } });
 
   expect(probes.voiceToggle.mock.lastCall?.[0]).toMatchObject({ running: false, disabled: false });
   const after = renderCounts();

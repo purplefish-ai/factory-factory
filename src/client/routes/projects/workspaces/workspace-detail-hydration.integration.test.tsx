@@ -22,7 +22,7 @@ import {
   workspaceDetailQueryOptions,
 } from '@/client/lib/workspace-cache-reconciler';
 import { useWorkspaceData } from '@/client/routes/projects/workspaces/use-workspace-detail';
-import { useWorkspaceInitStatus } from '@/client/routes/projects/workspaces/use-workspace-detail-hooks';
+import { useWorkspaceInitStatus } from '@/client/routes/projects/workspaces/use-workspace-init-status';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -80,8 +80,7 @@ function fetched(overrides: Partial<WorkspaceDetail> = {}) {
 }
 function Harness() {
   const data = useWorkspaceData({ workspaceId: 'ws-1' });
-  const utils = trpc.useUtils();
-  useWorkspaceInitStatus('ws-1', data.workspace, utils);
+  useWorkspaceInitStatus('ws-1', data.workspace);
   useProjectSnapshotSync('proj-1');
   useLayoutEffect(() => {
     latest = data;

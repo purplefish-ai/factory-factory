@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { SessionlessSetupFailure } from './sessionless-setup-failure';
 import type { useSessionManagement, useWorkspaceData } from './use-workspace-detail';
-import type { useWorkspaceInitStatus } from './use-workspace-detail-hooks';
+import type { useWorkspaceInitStatus } from './use-workspace-init-status';
 import { getVisibleInitBanner } from './workspace-detail-container.utils';
 import { ArchivingOverlay, ScriptFailedBanner } from './workspace-overlays';
 import { WorkspaceSidePanel } from './workspace-side-panel';

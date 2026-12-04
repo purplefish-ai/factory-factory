@@ -12,7 +12,7 @@ const probes = vi.hoisted(() => ({
   header: vi.fn((_props: { running: boolean }) => null),
   tabBar: vi.fn((_props: { sessionSummariesById: ReadonlyMap<string, unknown> }) => null),
   rightPanel: vi.fn(),
-  chat: vi.fn((_props: { messages: unknown[] }) => null),
+  chat: vi.fn((_props: { transcript: { messages: unknown[] } }) => null),
 }));
 
 // A chat hook driven by an external stream, so a streamed event re-renders
@@ -191,13 +191,13 @@ vi.mock('./use-workspace-detail', () => ({
   },
   useSessionManagement: () => sessionManagement,
 }));
-vi.mock('./use-workspace-detail-hooks', () => ({
-  useSelectedSessionId: () => selection,
-  useWorkspaceInitStatus: () => initStatus,
-  useWorkspaceHasChanges: () => false,
+vi.mock('./use-selected-session-id', () => ({ useSelectedSessionId: () => selection }));
+vi.mock('./use-workspace-init-status', () => ({ useWorkspaceInitStatus: () => initStatus }));
+vi.mock('./use-workspace-has-changes', () => ({ useWorkspaceHasChanges: () => false }));
+vi.mock('./use-archived-workspace-redirect', () => ({
   useArchivedWorkspaceRedirect: () => undefined,
-  useAutoFocusChatInput: () => undefined,
 }));
+vi.mock('./use-auto-focus-chat-input', () => ({ useAutoFocusChatInput: () => undefined }));
 vi.mock('./workspace-detail-chat-content', () => ({ ChatContent: probes.chat }));
 
 import { WorkspaceDetailContainer } from './workspace-detail-container';
@@ -241,7 +241,7 @@ it('renders only the chat for a streamed event, not the container, header, tab b
   const after = renderCounts();
 
   expect(after.chat).toBe(before.chat + 1);
-  expect(probes.chat.mock.lastCall?.[0].messages).toEqual([{ id: 'streamed' }]);
+  expect(probes.chat.mock.lastCall?.[0].transcript.messages).toEqual([{ id: 'streamed' }]);
   expect(after.container).toBe(before.container);
   expect(after.header).toBe(before.header);
   expect(after.tabBar).toBe(before.tabBar);
