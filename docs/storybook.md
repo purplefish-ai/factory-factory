@@ -30,7 +30,7 @@ groups, which the sidebar shows in this order (`parameters.options.storySort` in
 | ------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `Foundations` | Design tokens and palettes, such as colors and status colors.                                                      |
 | `UI`          | shadcn/ui primitives in `src/components/ui`.                                                                       |
-| `Shared`      | App components in `src/client/components` that no single area owns, plus cross-feature fixtures.                   |
+| `Shared`      | App components no single area owns (in `src/client/components` or the app shell), plus cross-feature fixtures.     |
 | `Navigation`  | Sidebar, app and project headers, search, and project/workspace switchers.                                         |
 | `Board`       | The Kanban board, columns, cards, and launch forms.                                                                |
 | `Workspace`   | Workspace detail: header controls, panels, files, diffs, terminal, dialogs, overlays, inbox, and child workspaces. |

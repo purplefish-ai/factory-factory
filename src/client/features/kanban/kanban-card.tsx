@@ -19,7 +19,6 @@ import {
   WorkspaceFamilyMenu,
   WorkspaceParentLink,
 } from '@/client/features/workspace';
-import { useInlineWorkspaceRename } from '@/client/hooks/use-inline-workspace-rename';
 import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
@@ -37,6 +36,7 @@ import { deriveCardState } from './kanban-card-state';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
 import { KanbanPrStates } from './kanban-pr-states';
+import { useInlineWorkspaceRename } from './use-inline-workspace-rename';
 
 /**
  * A card renders one row of the shared project workspace list, so its props

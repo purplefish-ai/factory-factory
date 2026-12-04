@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ProjectHeaderNavigation } from '@/client/components/project-header';
+import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
 import { settle, waitForCheck } from '@/test-utils/react-act';
 import { ReviewDashboard } from './review-dashboard';

@@ -1,9 +1,9 @@
 import { useParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
-import { ProjectHeader } from '@/client/components/project-header';
 import { ReviewDashboard } from '@/client/features/reviews/review-dashboard';
 import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
-import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
+import { getReviewRepository } from '@/client/features/reviews/use-project-review-requests';
+import { ProjectHeader } from '@/client/layouts/app-shell/project-header';
 import { useProjectBySlug } from '@/client/lib/project-queries';
 
 export default function ReviewsPage() {

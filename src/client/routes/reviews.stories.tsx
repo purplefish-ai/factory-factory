@@ -8,7 +8,7 @@ import {
   useAppHeaderState,
 } from '@/client/components/app-header-context';
 import { AppNavigationDataProvider } from '@/client/features/navigation';
-import { useProjectReviewRequests } from '@/client/hooks/use-project-review-requests';
+import { useProjectReviewRequests } from '@/client/features/reviews/use-project-review-requests';
 import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
 import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
 import ReviewsPage from './reviews';

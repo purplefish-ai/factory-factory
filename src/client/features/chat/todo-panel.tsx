@@ -1,6 +1,6 @@
 import { memo } from 'react';
-import { TodoItem } from '@/client/components/todo-item';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
+import { TodoItem } from './todo-item';
 import type { TodoState } from './use-todo-tracker';
 
 export interface TodoPanelProps {

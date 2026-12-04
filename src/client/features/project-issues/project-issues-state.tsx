@@ -1,8 +1,8 @@
 import { Link } from 'react-router';
-import type { ProjectIssuesStatus } from '@/client/hooks/use-project-issues';
+import { EmptyState } from '@/client/components/empty-state';
+import { QueryErrorState } from '@/client/components/query-error-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { EmptyState } from './empty-state';
-import { QueryErrorState } from './query-error-state';
+import type { ProjectIssuesStatus } from './use-project-issues';
 
 /** Inline issue recovery shared by Todo on the board and in the sidebar. */
 export function ProjectIssuesState({

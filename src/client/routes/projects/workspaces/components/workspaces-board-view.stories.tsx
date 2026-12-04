@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fn, within } from 'storybook/test';
-import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
 import { handlers } from '@/client/features/kanban/kanban-board.provider.story-fixtures';
 import { AppNavigationDataProvider } from '@/client/features/navigation';
+import { AppHeader } from '@/client/layouts/app-shell/app-header';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { WorkspacesBoardView } from './workspaces-board-view';
 

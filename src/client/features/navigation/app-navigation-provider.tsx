@@ -5,7 +5,7 @@ import {
   getReviewRepository,
   type ReviewProject,
   useProjectReviewRequests,
-} from '@/client/hooks/use-project-review-requests';
+} from '@/client/features/reviews';
 import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';

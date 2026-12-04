@@ -1,11 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { useEffect, useRef, useState } from 'react';
-import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
-import { AppSidebar } from '@/client/components/app-sidebar';
 import { PageSectionTitle } from '@/client/components/page-shell';
-import { ProjectHeader } from '@/client/components/project-header';
 import { AgentDetail } from '@/client/features/agents/agent-detail';
 import { AgentForm } from '@/client/features/agents/agent-form';
 import { AgentRunHistory } from '@/client/features/agents/agent-run-history';
@@ -16,6 +13,9 @@ import { SlackReactionCreate } from '@/client/features/agents/slack-reaction-cre
 import type { Agent, AgentCreationKind, AgentRun } from '@/client/features/agents/types';
 import { hostLoadWindowResponse } from '@/client/features/host-metrics/host-load.story-fixtures';
 import { AppNavigationDataProvider, type AppNavigationData } from '@/client/features/navigation';
+import { AppHeader } from '@/client/layouts/app-shell/app-header';
+import { AppSidebar } from '@/client/layouts/app-shell/app-sidebar';
+import { ProjectHeader } from '@/client/layouts/app-shell/project-header';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import type { StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
 import { trpc } from '@/client/lib/trpc';

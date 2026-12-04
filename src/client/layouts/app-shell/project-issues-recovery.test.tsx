@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { IssuesColumn } from '@/client/features/kanban/issues-column';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
-import type { ProjectIssuesStatus } from '@/client/hooks/use-project-issues';
+import type { ProjectIssuesStatus } from '@/client/features/project-issues/use-project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
@@ -28,7 +28,7 @@ const issues: NormalizedIssue[] = [
     githubIssueNumber: 7,
   },
 ];
-vi.mock('@/client/hooks/use-project-issues', () => ({
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
   useProjectIssues: () => ({ issues, ...state }),
 }));
 // Every board hook reads one merged object; the real provider splits them.

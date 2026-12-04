@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, within } from 'storybook/test';
-import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider, useAppHeader } from '@/client/components/app-header-context';
 import { MainViewTabBar } from '@/client/features/workspace/main-view-tab-bar';
 import { WorkspacePanelProvider } from '@/client/features/workspace/workspace-panel-context';
+import { AppHeader } from '@/client/layouts/app-shell/app-header';
 import { contrastRatio, type Rgb } from '@/client/lib/color-contrast';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { WorkspaceHeaderPwaPreview } from './workspace-header-pwa-preview';

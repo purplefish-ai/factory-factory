@@ -2,10 +2,7 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { type ReactElement, useState } from 'react';
-import { CiStatusChip } from '@/client/components/ci-status-chip';
 import { FieldError } from '@/client/components/field-error';
-import { PrStateBadge } from '@/client/components/pr-state-badge';
-import { useToggleRatcheting } from '@/client/hooks/use-toggle-ratcheting';
 import { runInBackground } from '@/client/lib/background-task';
 import { isWebUrl } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
@@ -33,8 +30,11 @@ import {
 import { Input } from '@/components/ui/input';
 import type { PRMonitoringProjection } from '@/shared/pr-monitoring';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
+import { CiStatusChip } from './ci-status-chip';
 import { createPRMonitoringMenuProps } from './pr-monitoring-menu-actions';
 import { PRMonitoringMenuItems, type PRMonitoringMenuProps } from './pr-monitoring-menu-items';
+import { PrStateBadge } from './pr-state-badge';
+import { useToggleRatcheting } from './use-toggle-ratcheting';
 import { useWorkspacePrActions } from './use-workspace-pr-actions';
 import { getPrCiState } from './workspace-pr-status';
 

@@ -83,7 +83,7 @@ vi.mock('sonner', () => ({
   },
 }));
 
-vi.mock('@/client/hooks/use-toggle-ratcheting', () => ({
+vi.mock('@/client/features/workspace/use-toggle-ratcheting', () => ({
   useToggleRatcheting: () => ({
     mutate: mocks.toggleRatchetingMutate,
     // A new array on every render, so the render-count test sees the provider keep

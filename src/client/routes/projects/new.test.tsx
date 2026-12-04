@@ -36,7 +36,7 @@ vi.mock('@/client/components/app-header-context', () => ({
   useAppHeader: (input: unknown) => useAppHeaderMock(input),
 }));
 
-vi.mock('@/client/components/logo', () => ({
+vi.mock('@/client/layouts/app-shell/logo', () => ({
   Logo: () => createElement('div', null, 'Logo'),
 }));
 

@@ -28,7 +28,7 @@ vi.mock('react-router', () => ({
   useParams: () => ({ slug }),
 }));
 
-vi.mock('@/client/components/project-header', () => ({
+vi.mock('@/client/layouts/app-shell/project-header', () => ({
   ProjectHeader: ({ project }: { project: { name: string } }) =>
     createElement('nav', null, project.name),
 }));

@@ -5,13 +5,13 @@ import {
   HeaderRightEndSlot,
   useAppHeader,
 } from '@/client/components/app-header-context';
-import { ProjectHeaderNavigation } from '@/client/components/project-header';
 import {
   RunScriptButton,
   RunScriptPortBadge,
   WorkspaceParentLink,
   WorkspaceFamilyMenu,
 } from '@/client/features/workspace';
+import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { runInBackground } from '@/client/lib/background-task';
 import { useProjectBySlug } from '@/client/lib/project-queries';
 import { useIsMobile } from '@/hooks/use-mobile';

@@ -1,8 +1,8 @@
 import { Link, Navigate } from 'react-router';
 import { HeaderLeftStartSlot } from '@/client/components/app-header-context';
 import { Loading } from '@/client/components/loading';
-import { ProjectHeaderNavigation } from '@/client/components/project-header';
 import { StatusCallout } from '@/client/components/status-callout';
+import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { usePendingWorkspace } from '@/client/lib/pending-workspace';
 import { getProjectNewWorkspacePath, getProjectSectionPath } from '@/client/lib/project-navigation';
 import { useProjectBySlug } from '@/client/lib/project-queries';

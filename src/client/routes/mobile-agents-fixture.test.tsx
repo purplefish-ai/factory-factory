@@ -11,7 +11,9 @@ vi.mock('@/client/features/search', () => ({
   GlobalSearch: () => <button aria-label="Search">Search</button>,
 }));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => true }));
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => ({ issues: [] }),
+}));
 let container: HTMLDivElement;
 let root: Root;
 function button(name: string, scope: ParentNode = container) {

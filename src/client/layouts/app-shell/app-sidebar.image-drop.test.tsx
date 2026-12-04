@@ -19,7 +19,9 @@ const formChunk = vi.hoisted(() => {
   return { loaded, release: () => release() };
 });
 
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => ({ issues: [] }),
+}));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
 vi.mock('./theme-toggle', () => ({ ThemeToggle: () => null }));
 // Hold the lazily loaded form chunk so the drop lands while it is still loading.

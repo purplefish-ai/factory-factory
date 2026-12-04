@@ -1,11 +1,10 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
-import { useRenameWorkspace } from '@/client/features/workspace';
-import { type ProjectIssuesStatus, useProjectIssues } from '@/client/hooks/use-project-issues';
+import { type ProjectIssuesStatus, useProjectIssues } from '@/client/features/project-issues';
+import { useRenameWorkspace, useToggleRatcheting } from '@/client/features/workspace';
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
-import { useToggleRatcheting } from '@/client/hooks/use-toggle-ratcheting';
 import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { trpc } from '@/client/lib/trpc';

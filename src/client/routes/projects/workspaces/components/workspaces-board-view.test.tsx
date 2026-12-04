@@ -43,10 +43,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
-vi.mock('@/client/hooks/use-project-issues', () => ({
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
   useProjectIssues: () => ({ issues: [], isLoading: false, refetch: vi.fn() }),
 }));
-vi.mock('@/client/hooks/use-toggle-ratcheting', () => ({
+vi.mock('@/client/features/workspace/use-toggle-ratcheting', () => ({
   useToggleRatcheting: () => ({ mutate: vi.fn(), pendingWorkspaceIds: [] }),
 }));
 vi.mock('@/hooks/use-mobile', () => ({
@@ -59,7 +59,7 @@ vi.mock('@/client/components/app-header-context', () => ({
   HeaderRightSlot: () => null,
   HeaderLeftExtraSlot: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock('@/client/components/project-header', () => ({
+vi.mock('@/client/layouts/app-shell/project-header', () => ({
   ProjectHeader: () => null,
 }));
 vi.mock('@/client/features/kanban', async (importOriginal) => {

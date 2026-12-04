@@ -20,9 +20,7 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
-import { ProjectIssuesState } from '@/client/components/project-issues-state';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
-import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { WorkspaceCreationImageDropZone } from '@/client/features/kanban/workspace-creation-image-drop-zone';
 import {
@@ -33,7 +31,12 @@ import {
   useNavigationSummary,
   useNavigationWorkspaces,
 } from '@/client/features/navigation';
-import { type ProjectIssuesStatus, useProjectIssues } from '@/client/hooks/use-project-issues';
+import {
+  ProjectIssuesState,
+  type ProjectIssuesStatus,
+  useProjectIssues,
+} from '@/client/features/project-issues';
+import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import {
   getProjectSection,

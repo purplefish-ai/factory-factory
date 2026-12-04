@@ -1,7 +1,7 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { memo } from 'react';
-import type { Todo } from '@/client/features/chat/use-todo-tracker';
 import { cn } from '@/lib/utils';
+import type { Todo } from './use-todo-tracker';
 
 export interface TodoItemProps {
   todo: Todo;

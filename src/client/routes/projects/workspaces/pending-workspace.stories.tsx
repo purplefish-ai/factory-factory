@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
-import { AppLayout } from '@/client/components/resizable-layout';
+import { AppLayout } from '@/client/layouts/app-shell/resizable-layout';
 import { setPendingWorkspace } from '@/client/lib/pending-workspace';
 import { PendingWorkspace } from './pending-workspace';
 

@@ -4,7 +4,6 @@ import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { PencilIcon } from '@phosphor-icons/react/dist/csr/Pencil';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { FactoryConfigScripts } from '@/client/components/factory-config-scripts';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { QueryState, type QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
@@ -14,6 +13,7 @@ import { runInBackground } from '@/client/lib/background-task';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import type { FactoryConfig } from '@/shared/schemas/factory-config.schema';
+import { FactoryConfigScripts } from './factory-config-scripts';
 
 interface ProjectFactoryConfigViewProps {
   projectName: string;

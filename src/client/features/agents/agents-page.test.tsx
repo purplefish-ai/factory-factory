@@ -8,7 +8,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-rou
 import { useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ProjectHeaderNavigation } from '@/client/components/project-header';
+import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { createAppQueryClient } from '@/client/lib/query-client';
 import { trpc } from '@/client/lib/trpc';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';

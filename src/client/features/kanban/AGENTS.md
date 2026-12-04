@@ -23,19 +23,21 @@ does not own:
 - The archive command and its optimistic removal:
   `src/client/features/workspace/use-workspace-archive-command.ts`.
 - The sidebar and its Board link counts:
-  `src/client/components/app-sidebar.tsx`. The workspace switcher:
+  `src/client/layouts/app-shell/app-sidebar.tsx`. The workspace switcher:
   `src/client/routes/projects/workspaces/workspace-detail-header/workspace-switcher-dropdown.tsx`.
-- Fetching assigned issues: `src/client/hooks/use-project-issues.ts`.
+- Fetching assigned issues and their recovery states: the `project-issues`
+  feature (`src/client/features/project-issues/`), which the sidebar shares.
 - Family menus: `src/client/features/workspace/workspace-family-navigation.tsx`.
 
 ## Public surface
 
 `index.ts` exports the board, controls, card, columns, `KanbanProvider` and its
 actions, the issue launch sheet and the board's image drop zone. The sidebar
-(`src/client/components/app-sidebar.tsx`) imports the creation form, the issue
-launch sheet and `workspace-creation-image-drop-zone.tsx` by path to keep its
-lazy split points, and `src/client/routes/agents/event-agent-workspace-form.tsx`
-reuses the creation form and its draft hooks.
+(`src/client/layouts/app-shell/app-sidebar.tsx`) imports the creation form, the
+issue launch sheet and `workspace-creation-image-drop-zone.tsx` by path to keep
+its lazy split points, and
+`src/client/routes/agents/event-agent-workspace-form.tsx` reuses the creation
+form and its draft hooks.
 
 Mount `KanbanProvider` keyed by project ID, as
 `src/client/routes/projects/workspaces/components/workspaces-board-view.tsx`

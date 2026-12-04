@@ -1,4 +1,4 @@
-import type { ServerWorkspace } from './use-workspace-list-state';
+import type { ServerWorkspace } from './sidebar-workspace';
 
 export interface SidebarWorkspaceGroups {
   waiting: ServerWorkspace[];

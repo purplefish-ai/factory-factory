@@ -6,14 +6,17 @@ Each feature owns its components, hooks, and helpers.
 
 Cross-feature imports use the feature's top-level `index.ts`; nested sub-barrels
 stay private. The same holds for `src/client/components/`, `hooks/`, `layouts/`
-and root modules such as `src/client/root.tsx`; their few path imports, such as
-the sidebar's lazy split points, are listed in `clientShellDeepImports` in
+and root modules such as `src/client/root.tsx`; their few path imports, all lazy
+split points such as the sidebar's, are listed in `clientShellDeepImports` in
 `.dependency-cruiser.cjs`. Routes are composition code and may import feature
-internals directly. `src/client/lib/` imports no features, components or hooks,
-and `src/components/ui/` imports no app components, hooks or features.
-`pnpm deps:check` enforces all of this for static and dynamic imports. Tests and
-stories in those shell directories may import feature internals, and
-design-system stories may use app components; nothing else is exempt.
+internals directly. Only routes, root modules and layouts import `layouts/`.
+`src/client/lib/` imports no features, components, hooks or layouts, and
+`src/components/ui/` imports no app components, hooks, layouts or features.
+`pnpm deps:check` enforces all of this for static and dynamic imports. Exempt:
+tests and stories in those shell directories may import feature internals;
+tests, stories and story fixtures in features, components and hooks may compose
+layouts; design-system stories may use app components and layouts. Nothing else
+is.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
 intentional public capability, not to expose an internal helper to one caller.
@@ -33,6 +36,16 @@ Exemplars: `SlackConnectionsView` and `SlackSettings` in
 `codex-accounts/codex-accounts-settings.tsx`, `SearchDialog` and `GlobalSearch`
 in `search/`, and `kanban/board-view.ts`.
 
+## App shell
+
+`src/client/layouts/app-shell/` holds the frame around every route: the sidebar,
+the app and project headers, the root banners, `AppLayout`, the logo and theme
+toggle, and the helpers only they use (sidebar grouping, shortcuts, resize and
+default-open state). It composes features as routes do, but it ships in the main
+chunk, so it still imports them through their barrels. A module a feature also
+needs is shared, not shell: `src/client/components/app-header-context.tsx` and
+`src/client/components/project-selector.tsx` stay where they are.
+
 ## Shared code
 
 When multiple features need the same code:
@@ -40,12 +53,18 @@ When multiple features need the same code:
 - Pure utility → `src/client/lib/`, which also holds the tRPC client and the
   workspace query cache ([guide](../lib/AGENTS.md)).
 - Feature-agnostic React hook → `src/client/hooks/`, beside the workspace cache
-  readers the lib guide names. A hook about one domain belongs to its feature.
+  readers the lib guide names. A hook about one domain belongs to its feature,
+  which exports it when another feature or the shell needs it (as `workspace`
+  does `useToggleRatcheting`). Two shared reads stay there:
+  `use-workspace-drawer`, the workspace breakpoint the shared terminal also
+  reads, and `use-port-sharing`, a server capability that `markdown` and
+  `workspace` both read and no feature owns.
 - Shared component → `src/client/components/`. Preserve lazy split points;
   routing `src/client/components/terminal-instance.tsx` through a barrel would
   pull the feature into the lazy chunk.
 - A cohesive group with multiple feature consumers and no knowledge of them →
-  its own feature, as with `composer`.
+  its own feature, as with `composer` and `project-issues` (shared by the board
+  and the sidebar).
 
 `src/components/` is reserved for shadcn/ui. Follow the shared
 [UI verification requirements](../../../CONTRIBUTING.md#verification).

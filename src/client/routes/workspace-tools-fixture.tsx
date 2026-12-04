@@ -2,11 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
-import { WorkspaceToolsDrawer } from '@/client/components/workspace-tools-drawer';
 import { useWorkspacePanel, WorkspacePanelProvider } from '@/client/features/workspace';
 import { RightPanel } from '@/client/features/workspace/right-panel';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
 import { trpc } from '@/client/lib/trpc';
+import { WorkspaceToolsDrawer } from '@/client/routes/projects/workspaces/workspace-tools-drawer';
 import { Button } from '@/components/ui/button';
 
 const workspaceId = 'mobile-tools-fixture';

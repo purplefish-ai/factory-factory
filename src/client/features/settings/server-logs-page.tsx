@@ -7,7 +7,6 @@ import { useState } from 'react';
 import { QueryState } from '@/client/components/query-state';
 import { SectionLabel } from '@/client/components/section-label';
 import { SettingsSection } from '@/client/components/settings-section';
-import { useDownloadServerLog } from '@/client/hooks/use-download-server-log';
 import { formatDate } from '@/client/lib/date-time';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
@@ -31,6 +30,7 @@ import {
   getPaginationState,
 } from './server-logs-presentation';
 import { SettingsPageLayout } from './settings-page-layout';
+import { useDownloadServerLog } from './use-download-server-log';
 import { useServerLogFilters } from './use-server-log-filters';
 
 function DatePicker({

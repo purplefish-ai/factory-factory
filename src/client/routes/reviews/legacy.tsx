@@ -2,7 +2,7 @@ import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
 import { useNavigationActions, useNavigationProjects } from '@/client/features/navigation';
 import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
-import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
+import { getReviewRepository } from '@/client/features/reviews/use-project-review-requests';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { useProjectList } from '@/client/lib/project-queries';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';

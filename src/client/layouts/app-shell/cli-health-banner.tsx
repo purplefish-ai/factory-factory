@@ -4,7 +4,7 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ErrorBoundary } from '@/client/error-boundary';
-import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
+import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-refresh';
 import { runInBackground } from '@/client/lib/background-task';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { STALE_TIME_MS } from '@/client/lib/query-options';
