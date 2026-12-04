@@ -159,12 +159,8 @@ function TerminalProcessCard({ process }: { process: ProcessesData['terminal'][n
 export function ProcessesSectionSkeleton() {
   return (
     <SettingsSection
-      title={
-        <>
-          Active processes
-          <Skeleton className="h-5 w-16 ml-2" />
-        </>
-      }
+      title="Active processes"
+      action={<Skeleton className="h-5 w-16" />}
       description={PROCESSES_DESCRIPTION}
       contentClassName="space-y-6"
     >
@@ -203,25 +199,22 @@ export function ProcessesSection({
 
   return (
     <SettingsSection
-      title={
-        <>
-          Active processes
-          {processes?.summary && (
-            <>
-              <Badge variant="secondary" className="ml-2">
-                {processes.summary.totalAgent} Agent sessions
+      title="Active processes"
+      // Counts beside the heading, so it reads as the section's name alone.
+      action={
+        processes?.summary && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Badge variant="secondary">{processes.summary.totalAgent} Agent sessions</Badge>
+            {maxSessions !== undefined && maxSessionsPerWorkspace > 0 && (
+              <Badge
+                variant={maxSessionsPerWorkspace >= maxSessions * 0.8 ? 'destructive' : 'outline'}
+                title={`Highest session count across all workspaces. Limit is ${maxSessions} per workspace.`}
+              >
+                Max per workspace: {maxSessionsPerWorkspace}/{maxSessions}
               </Badge>
-              {maxSessions !== undefined && maxSessionsPerWorkspace > 0 && (
-                <Badge
-                  variant={maxSessionsPerWorkspace >= maxSessions * 0.8 ? 'destructive' : 'outline'}
-                  title={`Highest session count across all workspaces. Limit is ${maxSessions} per workspace.`}
-                >
-                  Max per workspace: {maxSessionsPerWorkspace}/{maxSessions}
-                </Badge>
-              )}
-            </>
-          )}
-        </>
+            )}
+          </div>
+        )
       }
       description={PROCESSES_DESCRIPTION}
       contentClassName="space-y-6"

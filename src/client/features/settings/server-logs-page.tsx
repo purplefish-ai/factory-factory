@@ -94,14 +94,7 @@ export function ServerLogsPage() {
     <SettingsPageLayout>
       <SettingsSection
         title="Server logs"
-        description={
-          <>
-            Search and inspect structured server activity.
-            {data?.filePath && (
-              <span className="mt-1 block break-all font-mono text-xs">{data.filePath}</span>
-            )}
-          </>
-        }
+        description="Search and inspect structured server activity."
         action={
           <Button
             variant="outline"
@@ -115,6 +108,10 @@ export function ServerLogsPage() {
           </Button>
         }
       >
+        {data?.filePath && (
+          // Below the header, where a long path has the card's full width.
+          <p className="break-all font-mono text-xs text-muted-foreground">{data.filePath}</p>
+        )}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full sm:min-w-[200px] sm:max-w-sm sm:flex-1">
             <MagnifyingGlassIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
