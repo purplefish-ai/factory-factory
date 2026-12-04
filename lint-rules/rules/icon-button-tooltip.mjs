@@ -10,6 +10,11 @@ function hasIconSize(opening) {
   return size?.value?.type === 'Literal' && /^icon(?:-|$)/.test(size.value.value);
 }
 
+/** A named button: one without a name is factory/icon-button-name's to report. */
+function hasNameAttribute(opening) {
+  return ['aria-label', 'aria-labelledby', 'title'].some((name) => jsxAttribute(opening, name));
+}
+
 /** A JSX element such as `<XIcon />`: a component named …Icon. */
 function isLoneIcon(element) {
   return element !== undefined && /Icon$/.test(jsxTagName(element.openingElement.name));
@@ -19,7 +24,7 @@ export default {
   meta: {
     docs: {
       description:
-        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title, and a raw <button> whose only child is an …Icon component; use IconButton.',
+        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title, and a named raw <button> whose only child is an …Icon component; use IconButton.',
     },
     schema: EXCEPTIONS_SCHEMA,
   },
@@ -34,7 +39,7 @@ export default {
         const opening = node.openingElement;
         const name = jsxTagName(opening.name);
         // A raw icon-only button has neither the Button focus style nor a tooltip.
-        if (name === 'button' && isLoneIcon(onlyElementChild(node))) {
+        if (name === 'button' && hasNameAttribute(opening) && isLoneIcon(onlyElementChild(node))) {
           context.report({ node: opening, message });
           return;
         }

@@ -23,7 +23,7 @@ describeRuleFixtures('icon-button-name', {
     'const x = <button><span><XIcon /></span>Close</button>;',
     'const x = <Button asChild size="icon"><a aria-label="Close"><XIcon /></a></Button>;',
     'const x = <Button size="icon" aria-label="Add workspace"><PlusIcon /></Button>;',
-    'const x = <button title="Close"><XIcon /></button>;',
+    'const x = <button title="Close"><span><XIcon /></span></button>;',
     'const x = <Button size="icon"><PlusIcon /><span className="sr-only">Add workspace</span></Button>;',
     'const x = <Button><PlusIcon />Add workspace</Button>;',
     'const x = <Button aria-labelledby={labelId}><PlusIcon /></Button>;',

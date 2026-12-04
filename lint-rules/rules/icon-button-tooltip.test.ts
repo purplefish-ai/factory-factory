@@ -8,6 +8,7 @@ describeRuleFixtures('icon-button-tooltip', {
     'const x = <TooltipTrigger asChild><Button size="icon" title="Close"><XIcon /></Button></TooltipTrigger>;',
     // A raw icon-only button: no Button focus style and no tooltip.
     'const x = <button type="button" aria-label="Delete" className="rounded-full"><XIcon className="size-3" /></button>;',
+    'const x = <button title="Close"><Toolkit.CloseIcon /></button>;',
   ],
   accepted: [
     'const x = <IconButton label="Close" size="icon-xs"><XIcon /></IconButton>;',
@@ -17,5 +18,7 @@ describeRuleFixtures('icon-button-tooltip', {
     'const x = <button type="button"><XIcon aria-hidden="true" /> Remove</button>;',
     'const x = <button type="button"><XIcon aria-hidden="true" /><span className="sr-only">Close</span></button>;',
     'const x = <button type="button" aria-label="Open screenshot"><img alt="" src="a.png" /></button>;',
+    // Only a lone …Icon child counts, so other markup keeps the check low-noise.
+    'const x = <button type="button" aria-label="Delete"><span><XIcon /></span></button>;',
   ],
 });
