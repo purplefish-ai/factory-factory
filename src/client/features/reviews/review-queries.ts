@@ -1,12 +1,12 @@
 import { toast } from 'sonner';
 import { runInBackground } from '@/client/lib/background-task';
-import { QUERY_RETRY } from '@/client/lib/query-options';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { type ReviewRequest, reviewKey } from './types';
 
 /** Details and diffs each spawn `gh`, so a reselected PR refreshes them at most once a minute. */
-const REVIEW_DETAIL_STALE_MS = 60_000;
+const REVIEW_DETAIL_STALE_MS = STALE_TIME_MS.external;
 
 type ReviewInput = { repo: string; number: number };
 type ReviewDecision = PRWithFullDetails['reviewDecision'];

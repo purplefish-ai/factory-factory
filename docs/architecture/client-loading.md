@@ -295,9 +295,10 @@ s), `external` (60 s) and `untilInvalidated` (infinite).
 `factory/named-query-options` rejects numeric or infinite `refetchInterval` and
 `staleTime` values, `refetchOnWindowFocus: false` and literal `retry` values
 outside `QueryClient` defaults. It checks the literal written at the option, not
-what an identifier resolves to, so define any other interval as a tier rather
-than a local constant. `REVIEW_REQUESTS_POLL_MS` is the deliberate exception: it
-matches the server's review-request cache lifetime.
+what an identifier resolves to, so define any other interval or stale time as a
+tier rather than a local numeric constant. `REVIEW_REQUESTS_POLL_MS` is the
+deliberate exception, used as both interval and stale time: it matches the
+server's review-request cache lifetime.
 
 ## Query owners
 

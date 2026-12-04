@@ -8,6 +8,8 @@ const workspaceQueryOwner = 'owned/workspace-queries.ts';
 const userSettingsOwner = 'owned/user-settings-queries.ts';
 const projectOwner = 'owned/project-queries.ts';
 const subagentListOwner = 'owned/use-subagent-list.ts';
+const codexAccountsOwner = 'owned/use-codex-accounts.ts';
+const childWorkspacesOwner = 'owned/use-child-workspaces.ts';
 
 describeRuleFixtures('query-owner', {
   options: {
@@ -47,6 +49,20 @@ describeRuleFixtures('query-owner', {
         helpers: 'cache',
         reason: 'every reader loads every page',
       },
+      {
+        procedures: ['codexAccounts.list'],
+        use: codexAccountsOwner,
+        owners: [codexAccountsOwner],
+        helpers: 'cache',
+        reason: 'its readers share one stale time',
+      },
+      {
+        procedures: ['workspace.listChildren'],
+        use: childWorkspacesOwner,
+        owners: [childWorkspacesOwner],
+        helpers: 'cache',
+        reason: 'its readers share one poll tier',
+      },
     ],
   },
   rejected: [
@@ -73,15 +89,22 @@ describeRuleFixtures('query-owner', {
     'utils.project.list.setQueriesData(undefined, {}, (projects) => projects);',
     'const list = trpc.session.listSubagents.useInfiniteQuery(input, { getNextPageParam });',
     'await utils.session.listSubagents.fetchInfinite(input);',
+    'const accounts = trpc.codexAccounts.list.useQuery(undefined, { enabled });',
+    'utils.codexAccounts.list.setData(undefined, []);',
+    'const children = trpc.workspace.listChildren.useQuery({ parentWorkspaceId });',
+    "const key = getQueryKey(trpc.workspace.listChildren, { parentWorkspaceId }, 'query');",
   ],
   accepted: [
     'await utils.workspace.get.invalidate({ id });',
     'await utils.workspace.listForProject.cancel(input);',
     'const cached = utils.workspace.listForProject.getData(input);',
     'const detail = await utils.client.workspace.get.query({ id }, { signal });',
-    'const children = trpc.workspace.listChildren.useQuery({ id });',
+    'const children = trpc.workspace.listForParent.useQuery({ id });',
     'const project = trpc.project.get.useQuery({ id });',
-    "const key = getQueryKey(trpc.workspace.listChildren, { id }, 'query');",
+    "const key = getQueryKey(trpc.workspace.listForParent, { id }, 'query');",
+    'await utils.codexAccounts.list.invalidate();',
+    'await utils.workspace.listChildren.invalidate({ parentWorkspaceId });',
+    'const create = trpc.codexAccounts.create.useMutation();',
     'const value = map.get.fetch();',
     'await utils.userSettings.getProviderOptions.invalidate();',
     'const options = useProviderOptions(undefined, { enabled });',
@@ -111,6 +134,14 @@ describeRuleFixtures('query-owner', {
     {
       source: 'trpc.session.listSubagents.useInfiniteQuery(input, options);',
       file: subagentListOwner,
+    },
+    {
+      source: 'trpc.codexAccounts.list.useQuery(undefined, { enabled });',
+      file: codexAccountsOwner,
+    },
+    {
+      source: 'trpc.workspace.listChildren.useQuery({ parentWorkspaceId }, { enabled });',
+      file: childWorkspacesOwner,
     },
   ],
 });

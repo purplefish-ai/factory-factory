@@ -16,6 +16,7 @@ describeRuleFixtures('named-query-options', {
     'useQuery({ staleTime: 5 * 1000 });',
     'useQuery({ staleTime: Infinity });',
     'useQuery({ staleTime: Number.POSITIVE_INFINITY });',
+    "useQuery({ staleTime: Number['POSITIVE_INFINITY'] });",
     'useQuery({ staleTime: (query) => (query.state.data ? 0 : STALE_TIME_MS.files) });',
     'const options = { staleTime: 0, retry: QUERY_RETRY.costlyRead } as const;',
   ],

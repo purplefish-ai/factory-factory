@@ -9,7 +9,7 @@ import {
   pendingPatches,
   useSavingFields,
 } from '@/client/lib/optimistic-patch';
-import { QUERY_RETRY } from '@/client/lib/query-options';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
 import { type AppRouter, trpc } from '@/client/lib/trpc';
 
 /**
@@ -46,9 +46,6 @@ export function useUserSettings(
 export type ProviderOptions = inferRouterOutputs<AppRouter>['userSettings']['getProviderOptions'];
 type ProviderOptionsInput = inferRouterInputs<AppRouter>['userSettings']['getProviderOptions'];
 
-/** Live model discovery starts provider processes, so every reader shares one freshness window. */
-const PROVIDER_OPTIONS_STALE_TIME_MS = 60_000;
-
 interface ProviderOptionsQueryOptions {
   enabled?: boolean;
   refetchOnWindowFocus?: boolean;
@@ -66,7 +63,8 @@ export function useProviderOptions(
 ): UseTRPCQueryResult<ProviderOptions, TRPCClientErrorLike<AppRouter>> {
   return trpc.userSettings.getProviderOptions.useQuery(input, {
     ...options,
-    staleTime: PROVIDER_OPTIONS_STALE_TIME_MS,
+    // Live model discovery starts provider processes, so every reader shares one freshness window.
+    staleTime: STALE_TIME_MS.external,
     retry: QUERY_RETRY.costlyRead,
   });
 }

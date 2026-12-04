@@ -4,7 +4,8 @@ import { type AppRouter, trpc } from '@/client/lib/trpc';
 /**
  * The only module that reads `project.list` and `project.getBySlug` or writes
  * their caches; `factory/query-owner` keeps other files on these helpers.
- * Invalidation goes through `invalidateProject` (`./project-cache.ts`).
+ * Invalidation goes through `invalidateProject` and `invalidateProjectLists`
+ * (`./project-cache.ts`).
  *
  * - A slug read never runs for an empty slug.
  * - A cache patch reaches every cached list variant (active, archived, with

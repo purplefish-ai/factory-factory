@@ -2,7 +2,7 @@
 // (docs/architecture/client-loading.md#query-retries-and-polling). It does not
 // resolve identifiers, so a local numeric constant passes. QueryClient
 // defaults (`queries` and `mutations` objects) and tests are exempt.
-import { isFunction } from '../lib/ast.mjs';
+import { isFunction, isMember } from '../lib/ast.mjs';
 
 function propertyKey(node) {
   if (node.computed) {
@@ -54,18 +54,11 @@ const COMPARISON_OPERATORS = new Set([
   'instanceof',
 ]);
 
-/** `Infinity` or `Number.POSITIVE_INFINITY`. */
+/** `Infinity` or `Number.POSITIVE_INFINITY`, also written as a computed member. */
 function isInfinity(node) {
-  if (node.type === 'Identifier') {
-    return node.name === 'Infinity';
-  }
-  return (
-    node.type === 'MemberExpression' &&
-    !node.computed &&
-    node.object.type === 'Identifier' &&
-    node.object.name === 'Number' &&
-    node.property.name === 'POSITIVE_INFINITY'
-  );
+  return node.type === 'Identifier'
+    ? node.name === 'Infinity'
+    : isMember(node, 'Number', 'POSITIVE_INFINITY');
 }
 
 /** A numeric literal or infinity that the option can evaluate to, through branches and callbacks. */
