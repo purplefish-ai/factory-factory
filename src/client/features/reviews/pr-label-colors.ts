@@ -9,34 +9,58 @@ import {
 
 /** A label chip is its GitHub color at `0x20` alpha over the PR header. */
 const LABEL_TINT_ALPHA = 0x20 / 0xff;
-/** WCAG AA for normal-size text. */
-const MINIMUM_CONTRAST = 4.5;
+/** The PR header is `bg-muted/30` over the page background. */
+const HEADER_MUTED_ALPHA = 0.3;
+/** WCAG AA for normal-size text (4.5:1), with headroom for rounding to hex. */
+const MINIMUM_CONTRAST = 4.6;
 const BLACK: Rgb = [0, 0, 0];
 const WHITE: Rgb = [1, 1, 1];
 
-function surface(background: string, muted: string): Rgb {
+function headerSurface([background, muted]: readonly [string, string]): Rgb {
   const base = parseThemeColor(background)?.rgb ?? WHITE;
-  // The PR header is `bg-muted/30` over the page background.
-  return mixOver(parseThemeColor(muted)?.rgb ?? base, base, 0.3);
+  return mixOver(parseThemeColor(muted)?.rgb ?? base, base, HEADER_MUTED_ALPHA);
 }
 
-/** The PR header surface in the default light and dark themes (`globals.css`). */
-const HEADER_SURFACES = {
-  light: surface('oklch(0.98 0 0)', 'oklch(0.9 0 0)'),
-  dark: surface('oklch(0.145 0 0)', 'oklch(0.3 0 0)'),
+/**
+ * `--background` and `--muted` of every color scheme (`globals.css`,
+ * `theme-presets.css`), so a label stays readable whichever is active.
+ * `pr-label-colors.test.ts` checks the chosen text against the CSS itself.
+ */
+const SCHEME_COLORS = {
+  light: [
+    ['oklch(0.98 0 0)', 'oklch(0.9 0 0)'],
+    ['#ffffff', '#f6f8fa'],
+    ['#fafafa', '#eaeaeb'],
+    ['#fdf6e3', '#eee8d5'],
+    ['#ffffff', '#e5e5e5'],
+  ],
+  dark: [
+    ['oklch(0.145 0 0)', 'oklch(0.3 0 0)'],
+    ['#0d1117', '#21262d'],
+    ['#282c34', '#2c313a'],
+    ['#002b36', '#073642'],
+    ['#000000', '#262626'],
+  ],
+} as const;
+
+const PR_HEADER_SURFACES = {
+  light: SCHEME_COLORS.light.map(headerSurface),
+  dark: SCHEME_COLORS.dark.map(headerSurface),
 };
 
 /**
- * Text for a label chip on `headerSurface`: the label's own color when it is
- * readable on the tinted chip, otherwise the label color mixed toward black or
- * white (whichever contrasts more) just far enough to reach WCAG AA.
+ * Text for a label chip in one theme mode: the label's own color when it is
+ * readable on the tinted chip over every scheme's header, otherwise the label
+ * color mixed toward black (light) or white (dark) just far enough.
  */
-export function readableLabelText(label: Rgb, headerSurface: Rgb): Rgb {
-  const chip = mixOver(label, headerSurface, LABEL_TINT_ALPHA);
-  const target = contrastRatio(BLACK, chip) >= contrastRatio(WHITE, chip) ? BLACK : WHITE;
-  for (let step = 0; step <= 10; step++) {
-    const candidate = mixOver(target, label, step / 10);
-    if (contrastRatio(candidate, chip) >= MINIMUM_CONTRAST) {
+export function readableLabelText(label: Rgb, mode: 'light' | 'dark'): Rgb {
+  const chips = PR_HEADER_SURFACES[mode].map((surface) =>
+    mixOver(label, surface, LABEL_TINT_ALPHA)
+  );
+  const target = mode === 'light' ? BLACK : WHITE;
+  for (let step = 0; step < 20; step++) {
+    const candidate = mixOver(target, label, step / 20);
+    if (chips.every((chip) => contrastRatio(candidate, chip) >= MINIMUM_CONTRAST)) {
       return candidate;
     }
   }
@@ -58,8 +82,8 @@ export function getPRLabelStyle(color: string): PRLabelStyle | undefined {
   }
   return {
     backgroundColor: `#${color}20`,
-    '--pr-label-text': rgbToHex(readableLabelText(parsed.rgb, HEADER_SURFACES.light)),
-    '--pr-label-text-dark': rgbToHex(readableLabelText(parsed.rgb, HEADER_SURFACES.dark)),
+    '--pr-label-text': rgbToHex(readableLabelText(parsed.rgb, 'light')),
+    '--pr-label-text-dark': rgbToHex(readableLabelText(parsed.rgb, 'dark')),
   };
 }
 
