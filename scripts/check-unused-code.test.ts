@@ -163,9 +163,9 @@ it('reports export visibility separately, retains barrels and ignores same-file 
 it('keeps known live previews, lazy viewers and critical runtime modules out of the repository report', () => {
   const candidates = analyze(resolve('.'), 'production');
   for (const file of [
-    'src/client/components/github-issue-link.tsx',
-    'src/client/components/github-pr-link.tsx',
-    'src/client/components/markdown.tsx',
+    'src/client/features/markdown/github-issue-link.tsx',
+    'src/client/features/markdown/github-pr-link.tsx',
+    'src/client/features/markdown/markdown.tsx',
     'src/client/features/workspace/file-viewer.tsx',
     'src/client/features/workspace/diff-viewer.tsx',
     'src/client/features/workspace/diff-highlight.worker.ts',

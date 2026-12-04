@@ -6,9 +6,9 @@ import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/pris
 import { EmptyState } from '@/client/components/empty-state';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
+import { MarkdownRenderer } from '@/client/features/markdown';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
-import { MarkdownRenderer } from '@/components/ui/markdown';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { calculateLineNumberWidth, parseDetailedDiff } from '@/lib/diff/parse';
 import { getLanguageFromPath } from '@/lib/language-detection';

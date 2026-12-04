@@ -1,8 +1,8 @@
 import { useContext } from 'react';
+import { ChatImage, imageDataUrl, type ChatImageProps } from '@/client/components/chat-image';
 import { QUERY_RETRY } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
-import { MarkdownLinkContext } from '@/components/ui/markdown';
-import { ChatImage, imageDataUrl, type ChatImageProps } from './chat-image';
+import { MarkdownLinkContext } from './base-markdown';
 import { ChatImageWorkspaceContext } from './chat-image-context';
 
 function localPath(src: string): string | null {

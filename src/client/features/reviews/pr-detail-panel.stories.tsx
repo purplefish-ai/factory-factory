@@ -464,3 +464,65 @@ export const PaleLabels: Story = {
   args: { ...Default.args, pr: labelledPR(['ffffff', 'fef2c0', 'c5def5', 'fbca04', 'bfdadc']) },
   globals: { theme: 'light' },
 };
+
+const BOT_COMMENT = [
+  '## Review summary',
+  '',
+  'Found **2 issues** in [the login flow](https://example.com/docs/login).',
+  '',
+  '| File | Severity |',
+  '| --- | --- |',
+  '| `src/lib/login.ts` | High |',
+  '| `src/lib/session.ts` | Low |',
+  '',
+  '<details>',
+  '<summary>Prompt for agents</summary>',
+  '',
+  'Check `destroySession` before clearing cookies.',
+  '',
+  '</details>',
+  '',
+  '<script>window.prCommentInjected = true</script>',
+].join('\n');
+
+/**
+ * Comment bodies use the shared Markdown renderer's compact variant, with
+ * GitHub's HTML sanitized rather than shown as text.
+ */
+export const BotCommentMarkdown: Story = {
+  args: {
+    ...Default.args,
+    pr: {
+      ...mockPR,
+      comments: [
+        {
+          id: 'bot',
+          author: { login: 'review-bot' },
+          body: BOT_COMMENT,
+          createdAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
+          updatedAt: new Date(Date.now() - 1000 * 60 * 5).toISOString(),
+          url: 'https://github.com/example/repo/pull/123#issuecomment-3',
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: 'Review summary' });
+    await expect(getComputedStyle(heading).fontSize).toBe('14px');
+    const cell = canvas.getByRole('cell', { name: 'High' });
+    await expect(getComputedStyle(cell).borderTopWidth).toBe('1px');
+    await expect(canvas.getByText('Prompt for agents').closest('details')).not.toBeNull();
+    await expect(canvasElement.querySelector('script')).toBeNull();
+    await expect(canvasElement.textContent).not.toContain('prCommentInjected');
+    await expect(canvas.getByRole('link', { name: /the login flow/ })).toHaveAttribute(
+      'target',
+      '_blank'
+    );
+  },
+};
+
+export const BotCommentMarkdownDark: Story = {
+  ...BotCommentMarkdown,
+  globals: { theme: 'dark' },
+};

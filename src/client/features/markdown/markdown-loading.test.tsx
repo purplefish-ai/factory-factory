@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { waitForReact } from '@/test-utils/react-act';
-import { MarkdownRenderer } from './markdown';
+import { BaseMarkdownRenderer } from './base-markdown';
 
 const engine = vi.hoisted(() => ({ loaded: false }));
 
@@ -38,13 +38,13 @@ it('loads the diagram engine only when markdown contains a Mermaid diagram', asy
   const root = createRoot(container);
   try {
     await act(() => {
-      root.render(<MarkdownRenderer content="# Plain markdown" />);
+      root.render(<BaseMarkdownRenderer content="# Plain markdown" />);
     });
     expect(container.querySelector('h1')?.textContent).toBe('Plain markdown');
     expect(engine.loaded).toBe(false);
 
     await act(() => {
-      root.render(<MarkdownRenderer content={'```mermaid\ngraph TD; A-->B\n```'} />);
+      root.render(<BaseMarkdownRenderer content={'```mermaid\ngraph TD; A-->B\n```'} />);
     });
     await waitForReact(() => {
       expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe('Flow diagram');

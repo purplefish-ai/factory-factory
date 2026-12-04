@@ -1,12 +1,9 @@
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
-import ReactMarkdown from 'react-markdown';
-import rehypeRaw from 'rehype-raw';
-import rehypeSanitize from 'rehype-sanitize';
-import remarkGfm from 'remark-gfm';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusChip } from '@/client/components/status-indicators';
+import { MarkdownRenderer } from '@/client/features/markdown';
 import { useShortcut } from '@/client/features/shortcuts';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import {
@@ -212,14 +209,12 @@ function PRComments({ pr }: PRCommentsProps) {
                 {formatDateTimeShort(comment.createdAt)}
               </span>
             </div>
-            <div className="prose prose-sm dark:prose-invert max-w-none text-sm text-muted-foreground overflow-hidden break-words [&_table]:text-xs [&_table]:border-collapse [&_table]:w-full [&_table]:overflow-x-auto [&_table]:block [&_th]:border [&_th]:px-1 [&_th]:py-0.5 [&_td]:border [&_td]:px-1 [&_td]:py-0.5 [&_h2]:text-sm [&_h2]:font-semibold [&_h2]:mt-1 [&_h2]:mb-0.5 [&_p]:my-1 [&_ul]:my-1 [&_ol]:my-1 [&_pre]:overflow-x-auto [&_pre]:text-xs [&_code]:text-xs [&_code]:break-all">
-              <ReactMarkdown
-                remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeRaw, rehypeSanitize]}
-              >
-                {comment.body}
-              </ReactMarkdown>
-            </div>
+            <MarkdownRenderer
+              content={comment.body}
+              variant="compact"
+              html="sanitized"
+              className="text-muted-foreground"
+            />
           </div>
         ))}
     </div>

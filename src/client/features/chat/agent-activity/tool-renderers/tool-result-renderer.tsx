@@ -1,9 +1,9 @@
 import { memo } from 'react';
 import { ChatImage, imageDataUrl } from '@/client/components/chat-image';
 import { Disclosure } from '@/client/components/disclosure';
-import { MarkdownRenderer } from '@/client/components/markdown';
 import { OutputBlock } from '@/client/components/output-block';
 import { SectionLabel } from '@/client/components/section-label';
+import { MarkdownRenderer } from '@/client/features/markdown';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import type { ImageItem, TextItem, ToolResultContentValue } from '@/lib/chat-protocol';
 import { chatImageUrl } from '@/shared/chat-image-ref';

@@ -3,9 +3,8 @@ import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck';
 import { ShieldSlashIcon } from '@phosphor-icons/react/dist/csr/ShieldSlash';
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { useRef, useState } from 'react';
-import { MarkdownRenderer } from '@/client/components/markdown';
+import { MarkdownRenderer } from '@/client/features/markdown';
 import { Button } from '@/components/ui/button';
-import { PromptCard } from '@/components/ui/prompt-card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Toggle } from '@/components/ui/toggle';
 import type { PermissionRequest } from '@/lib/chat-protocol';
@@ -13,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { extractPlanText } from '@/shared/acp-protocol/plan-content';
 import { type PlanViewMode, usePlanViewMode } from './plan-view-preference';
 import { usePromptAutoFocus } from './prompt-auto-focus';
+import { PromptCard } from './prompt-card';
 
 // =============================================================================
 // Types

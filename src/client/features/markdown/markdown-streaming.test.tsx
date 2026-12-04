@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MarkdownRenderer, type MarkdownRendererProps } from './markdown';
+import { BaseMarkdownRenderer, type BaseMarkdownRendererProps } from './base-markdown';
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -81,11 +81,11 @@ function streamingPrefixEnds() {
   return [...ends];
 }
 
-function renderHtml(props: MarkdownRendererProps) {
+function renderHtml(props: BaseMarkdownRendererProps) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  flushSync(() => root.render(createElement(MarkdownRenderer, props)));
+  flushSync(() => root.render(createElement(BaseMarkdownRenderer, props)));
   // Block-wise rendering omits the newline text nodes react-markdown places between blocks.
   const html = container.innerHTML.replace(/>\s+</g, '><');
   root.unmount();
@@ -93,7 +93,7 @@ function renderHtml(props: MarkdownRendererProps) {
   return html;
 }
 
-describe('MarkdownRenderer streaming blocks', () => {
+describe('BaseMarkdownRenderer streaming blocks', () => {
   it('lets an alternate parser reuse the application rendering options', () => {
     const renderContent = vi.fn(({ content }) => <p>Alternate: {content}</p>);
     const html = renderHtml({ content: '**source**', streaming: true, renderContent });
@@ -138,7 +138,11 @@ describe('MarkdownRenderer streaming blocks', () => {
     const render = (content: string) =>
       flushSync(() =>
         root.render(
-          createElement(MarkdownRenderer, { content, streaming: true, resolveWorkspaceFileLink })
+          createElement(BaseMarkdownRenderer, {
+            content,
+            streaming: true,
+            resolveWorkspaceFileLink,
+          })
         )
       );
 

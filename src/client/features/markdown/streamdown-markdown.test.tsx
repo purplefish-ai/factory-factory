@@ -4,7 +4,7 @@ import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
-import { MarkdownRenderer } from '@/components/ui/markdown';
+import { BaseMarkdownRenderer } from './base-markdown';
 import { renderStreamdownContent } from './streamdown-markdown';
 
 let root: Root;
@@ -38,8 +38,10 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const render = (props: ComponentProps<typeof MarkdownRenderer>) =>
-  act(() => root.render(<MarkdownRenderer {...props} renderContent={renderStreamdownContent} />));
+const render = (props: ComponentProps<typeof BaseMarkdownRenderer>) =>
+  act(() =>
+    root.render(<BaseMarkdownRenderer {...props} renderContent={renderStreamdownContent} />)
+  );
 
 describe('Streamdown Markdown adapter', () => {
   it('retains semantic strong text instead of replacing it with a styled span', async () => {

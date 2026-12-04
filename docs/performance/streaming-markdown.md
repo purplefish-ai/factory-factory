@@ -74,12 +74,12 @@ default HTML and URL rewriting pipeline.
 
 The comparison's React Markdown primitive retains its earlier optimization:
 
-- **Block-wise parsing.** `MarkdownRenderer` with `streaming` splits content via
-  `splitMarkdownBlocks` (`src/lib/markdown-blocks.ts`) and renders each block as
-  a memoized react-markdown tree inside the usual wrapper. Completed blocks skip
-  re-rendering; the growing tail block re-parses. When a snapshot crosses a
-  block boundary, the former tail re-parses once more with its trailing blank
-  lines.
+- **Block-wise parsing.** `BaseMarkdownRenderer` with `streaming` splits content
+  via `splitMarkdownBlocks` (`src/lib/markdown-blocks.ts`) and renders each
+  block as a memoized react-markdown tree inside the usual wrapper. Completed
+  blocks skip re-rendering; the growing tail block re-parses. When a snapshot
+  crosses a block boundary, the former tail re-parses once more with its
+  trailing blank lines.
 
 The splitter separates blocks only before an unindented, non-list line after a
 blank line, outside a top-level fenced code block (backtick or tilde, with
@@ -91,7 +91,7 @@ start), remains a single block. An indented fence may belong to a list item or
 the top level; text also remains a single block when a later line would end it
 under only one reading. Line-boundary and sampled prefixes of a mixed reply
 render the same HTML in either mode
-(`src/components/ui/markdown-streaming.test.tsx`).
+(`src/client/features/markdown/markdown-streaming.test.tsx`).
 
 Finished and historical messages render one block, exactly as before. When
 streaming ends, the row re-renders once as a single block. A Mermaid diagram in
@@ -103,10 +103,10 @@ a non-first block remounts at that point and renders again.
 pnpm exec vitest bench --run --reporter=verbose markdown-streaming
 ```
 
-The benchmark (`src/components/ui/markdown-streaming.bench.tsx`) renders a
-realistic reply of whole sections (closed fences, lists, tables) in jsdom and
-measures one delta: the tail paragraph changes while the preceding content stays
-the same. Results include jsdom DOM costs.
+The benchmark (`src/client/features/markdown/markdown-streaming.bench.tsx`)
+renders a realistic reply of whole sections (closed fences, lists, tables) in
+jsdom and measures one delta: the tail paragraph changes while the preceding
+content stays the same. Results include jsdom DOM costs.
 
 On macOS arm64 under concurrent load, mean milliseconds per delta:
 

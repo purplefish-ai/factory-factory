@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { type TestContext, test } from 'vitest';
-import { MarkdownRenderer } from './markdown';
+import { BaseMarkdownRenderer } from './base-markdown';
 
 const SECTION = [
   '## Step',
@@ -50,14 +50,17 @@ function benchStreamingStep(bytes: number) {
       bench(`single parse per delta (${bytes / 1000} KB)`, () => {
         step += 1;
         flushSync(() =>
-          single.render(createElement(MarkdownRenderer, { content: base + tails[step % 2] }))
+          single.render(createElement(BaseMarkdownRenderer, { content: base + tails[step % 2] }))
         );
       }),
       bench(`block parse per delta (${bytes / 1000} KB)`, () => {
         step += 1;
         flushSync(() =>
           blocks.render(
-            createElement(MarkdownRenderer, { content: base + tails[step % 2], streaming: true })
+            createElement(BaseMarkdownRenderer, {
+              content: base + tails[step % 2],
+              streaming: true,
+            })
           )
         );
       })

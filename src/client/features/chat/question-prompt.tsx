@@ -1,9 +1,9 @@
 import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PromptCard } from '@/components/ui/prompt-card';
 import type { AskUserQuestion, UserQuestionRequest } from '@/lib/chat-protocol';
 import { usePromptAutoFocus } from './prompt-auto-focus';
+import { PromptCard } from './prompt-card';
 import { formatAnswer, getOtherOptionValue, isAnswerComplete } from './question-prompt-answers';
 import { CompanionNote, QuestionField } from './question-prompt-fields';
 

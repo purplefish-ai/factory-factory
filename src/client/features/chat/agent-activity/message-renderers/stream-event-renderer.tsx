@@ -1,8 +1,8 @@
 import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain';
 import { memo } from 'react';
-import { MarkdownRenderer } from '@/client/components/markdown';
 import { StatusCallout } from '@/client/components/status-callout';
 import { CompactBoundaryIndicator } from '@/client/features/chat/compact-boundary-indicator';
+import { MarkdownRenderer } from '@/client/features/markdown';
 import { Spinner } from '@/components/ui/spinner';
 import type { AgentMessage, AgentStreamEvent, ContentBlockDelta } from '@/lib/chat-protocol';
 import { isTextContent, isThinkingContent } from '@/lib/chat-protocol';
@@ -38,14 +38,13 @@ export const StreamEventRenderer = memo(function StreamEventRenderer({
       const block = event.content_block;
       if (isTextContent(block)) {
         return (
-          <div className={cn('prose prose-sm dark:prose-invert max-w-none text-sm', className)}>
-            <TextRenderer
-              text={block.text}
-              messageId={messageId}
-              resolveWorkspaceFileLink={resolveWorkspaceFileLink}
-              onWorkspaceFileLink={onWorkspaceFileLink}
-            />
-          </div>
+          <TextRenderer
+            text={block.text}
+            messageId={messageId}
+            className={className}
+            resolveWorkspaceFileLink={resolveWorkspaceFileLink}
+            onWorkspaceFileLink={onWorkspaceFileLink}
+          />
         );
       }
       if (isThinkingContent(block)) {
@@ -113,6 +112,7 @@ export interface TextRendererProps {
   text: string;
   /** The ID of the ChatMessage containing this text (to detect the streaming reply) */
   messageId?: string;
+  className?: string;
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
 }
@@ -125,6 +125,7 @@ export interface TextRendererProps {
 export const TextRenderer = memo(function TextRenderer({
   text,
   messageId,
+  className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
 }: TextRendererProps) {
@@ -133,6 +134,7 @@ export const TextRenderer = memo(function TextRenderer({
     <MarkdownRenderer
       content={text}
       streaming={streaming}
+      className={className}
       resolveWorkspaceFileLink={resolveWorkspaceFileLink}
       onWorkspaceFileLink={onWorkspaceFileLink}
     />
@@ -291,13 +293,12 @@ export const ResultRenderer = memo(function ResultRenderer({
   // But if there's result content, show it with proper markdown formatting
   if (message.result && typeof message.result === 'string') {
     return (
-      <div className={cn('prose prose-sm dark:prose-invert max-w-none text-sm', className)}>
-        <MarkdownRenderer
-          content={message.result}
-          resolveWorkspaceFileLink={resolveWorkspaceFileLink}
-          onWorkspaceFileLink={onWorkspaceFileLink}
-        />
-      </div>
+      <MarkdownRenderer
+        content={message.result}
+        className={className}
+        resolveWorkspaceFileLink={resolveWorkspaceFileLink}
+        onWorkspaceFileLink={onWorkspaceFileLink}
+      />
     );
   }
 

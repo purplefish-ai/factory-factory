@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { contrastRatio, type Rgb } from '@/client/lib/color-contrast';
-import { mermaidThemeConfig, renderThemedMermaid } from '@/client/lib/mermaid-renderer';
 import { Button } from '@/components/ui/button';
 import MermaidDiagram from './mermaid-diagram';
+import { mermaidThemeConfig, renderThemedMermaid } from './mermaid-renderer';
 
 const charts = [
   'graph LR\nWorkspace --> Session\nSession --> Result',

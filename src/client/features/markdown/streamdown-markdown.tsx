@@ -1,9 +1,8 @@
-import { type ComponentProps, useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { type AnimateOptions, type Components, Streamdown } from 'streamdown';
-import type { MarkdownContentProps } from '@/components/ui/markdown';
+import type { MarkdownContentProps } from './base-markdown';
 
 const ANIMATION: AnimateOptions = { animation: 'fadeIn', duration: 120, sep: 'word', stagger: 0 };
-const REHYPE_PLUGINS: NonNullable<ComponentProps<typeof Streamdown>['rehypePlugins']> = [];
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 // Keep typography owned by our prose wrapper instead of Streamdown's styled
 // defaults (including its span-based strong and interactive table components).
@@ -46,14 +45,34 @@ function getReducedMotion() {
   return window.matchMedia?.(MOTION_QUERY).matches ?? true;
 }
 
-function StreamdownContent({ content, streaming, components, urlTransform }: MarkdownContentProps) {
+function StreamdownContent({
+  content,
+  streaming,
+  components,
+  urlTransform,
+  rehypePlugins,
+}: MarkdownContentProps) {
   const reducedMotion = useSyncExternalStore(subscribeMotion, getReducedMotion, () => true);
   const renderers = useMemo(() => ({ ...SEMANTIC_COMPONENTS, ...components }), [components]);
-  // Streamdown's root memo ignores components/urlTransform changes. Remount
-  // only when those options change so old workspace callbacks cannot survive.
-  const [configuration, setConfiguration] = useState({ components, urlTransform, revision: 0 });
-  if (configuration.components !== components || configuration.urlTransform !== urlTransform) {
-    setConfiguration({ components, urlTransform, revision: configuration.revision + 1 });
+  // Streamdown's root memo ignores option changes. Remount only when those
+  // options change so old workspace callbacks cannot survive.
+  const [configuration, setConfiguration] = useState({
+    components,
+    urlTransform,
+    rehypePlugins,
+    revision: 0,
+  });
+  if (
+    configuration.components !== components ||
+    configuration.urlTransform !== urlTransform ||
+    configuration.rehypePlugins !== rehypePlugins
+  ) {
+    setConfiguration({
+      components,
+      urlTransform,
+      rehypePlugins,
+      revision: configuration.revision + 1,
+    });
   }
 
   return (
@@ -61,9 +80,9 @@ function StreamdownContent({ content, streaming, components, urlTransform }: Mar
       key={configuration.revision}
       components={renderers}
       urlTransform={urlTransform}
-      // Match react-markdown's literal HTML and application-owned URL/image
-      // handling instead of Streamdown's raw-HTML and URL-rewriting defaults.
-      rehypePlugins={REHYPE_PLUGINS}
+      // The base renderer's HTML policy and application-owned URL/image
+      // handling replace Streamdown's raw-HTML and URL-rewriting defaults.
+      rehypePlugins={rehypePlugins}
       parseIncompleteMarkdown={streaming}
       isAnimating={streaming}
       animated={reducedMotion ? false : ANIMATION}
