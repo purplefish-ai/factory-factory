@@ -1,10 +1,10 @@
 import { PanelHeader } from '@/client/components/panel-header';
 import { StatusDot } from '@/client/components/status-indicators';
-import { useFollowOutput } from '@/client/hooks/use-follow-output';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { cn } from '@/lib/utils';
 import { countWorkspacesAhead } from '@/shared/workspace-init-queue-copy';
+import { FollowLog } from './follow-log';
 
 interface SetupLogsPanelProps {
   workspaceId: string;
@@ -54,8 +54,6 @@ function statusBanner(
 }
 
 export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) {
-  const followOutputRef = useFollowOutput();
-
   const { data: initStatus } = trpc.workspace.getInitStatus.useQuery(
     { id: workspaceId },
     {
@@ -91,12 +89,7 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
           description={`Startup script: ${banner.label}`}
         />
       )}
-      <div
-        ref={followOutputRef}
-        className="flex-1 overflow-y-auto overflow-x-auto scroll-smooth font-mono text-xs p-4 bg-background text-foreground"
-      >
-        <pre className="whitespace-pre-wrap break-words">{output || emptyText}</pre>
-      </div>
+      <FollowLog output={output} emptyMessage={emptyText} className="flex-1" />
     </div>
   );
 }

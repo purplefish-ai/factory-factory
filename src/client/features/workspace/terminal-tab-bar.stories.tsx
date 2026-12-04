@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { StatusDot } from '@/client/components/status-indicators';
 import { TabButton } from '@/components/ui/tab-button';
-import { TerminalControls } from './right-panel';
+import { TerminalControls } from './right-panel-view';
 import { TerminalDisconnectBanner } from './terminal-disconnect-banner';
 import { TerminalTabBar } from './terminal-tab-bar';
 

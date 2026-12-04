@@ -9,13 +9,14 @@ import { resolveTopTab } from './right-panel-state';
 import { useWorkspacePanel, WorkspacePanelProvider } from './workspace-panel-context';
 
 function Tools() {
-  const { mobilePanel, storedTopTab, setActiveBottomTab } = useWorkspacePanel();
+  const { mobilePanel, storedTopTab, activeBottomTab, setActiveBottomTab } = useWorkspacePanel();
   return (
     <RightPanelLayout
       workspaceId="mobile-switcher-test"
       isMobile
       mobilePanel={mobilePanel}
       activeTopTab={resolveTopTab(storedTopTab, undefined)}
+      activeBottomTab={activeBottomTab}
       showRuns={false}
       onOpenLogs={() => setActiveBottomTab('dev-logs')}
       topPanel={<input aria-label="Tool draft" defaultValue="Preserved draft" />}
