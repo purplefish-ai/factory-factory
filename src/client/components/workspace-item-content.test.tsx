@@ -2,6 +2,7 @@
 
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
 import { within } from 'storybook/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
@@ -37,15 +38,15 @@ const baseWorkspace: ServerWorkspace = {
 function renderContent(
   workspace: ServerWorkspace,
   {
-    onOpenPr,
-    onOpenIssue,
     onParentPointerUp,
+    onParentClick,
     unreadCount,
+    to,
   }: {
     unreadCount?: number;
-    onOpenPr?: () => void;
-    onOpenIssue?: () => void;
     onParentPointerUp?: () => void;
+    onParentClick?: () => void;
+    to?: string;
   } = {}
 ): { container: HTMLDivElement; root: Root } {
   const container = document.createElement('div');
@@ -55,9 +56,13 @@ function renderContent(
   actFlushSync(() => {
     root.render(
       createElement(
-        'div',
-        { onPointerUp: onParentPointerUp },
-        createElement(WorkspaceItemContent, { workspace, onOpenPr, onOpenIssue, unreadCount })
+        MemoryRouter,
+        null,
+        createElement(
+          'div',
+          { onPointerUp: onParentPointerUp, onClick: onParentClick },
+          createElement(WorkspaceItemContent, { workspace, unreadCount, to })
+        )
       )
     );
   });
@@ -103,10 +108,9 @@ describe('WorkspaceItemContent', () => {
     expect(summary.getAttribute('title')).toContain('Summary updated');
     actFlushSync(() => root.unmount());
   });
-  it('opens a pull request without propagating pointerup to its parent', () => {
-    const onOpenPr = vi.fn();
-    const onParentPointerUp = vi.fn();
-    const { container, root } = renderContent(
+  it.each([
+    [
+      'pull request',
       unsafeCoerce<ServerWorkspace>({
         ...baseWorkspace,
         // Exercise the scalar-only compatibility adapter, without a current selection.
@@ -117,40 +121,101 @@ describe('WorkspaceItemContent', () => {
         prNumber: 42,
         prState: 'OPEN',
       }),
-      { onOpenPr, onParentPointerUp }
-    );
-    const button = container.querySelector('button');
-
-    expect(button).not.toBeNull();
-    button?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-    button?.click();
-
-    expect(onParentPointerUp).not.toHaveBeenCalled();
-    expect(onOpenPr).toHaveBeenCalledOnce();
-
-    actFlushSync(() => root.unmount());
-    container.remove();
-  });
-
-  it('opens an issue without propagating pointerup to its parent', () => {
-    const onOpenIssue = vi.fn();
-    const onParentPointerUp = vi.fn();
-    const { container, root } = renderContent(
+      'Open pull request #42',
+      'https://github.com/example/repo/pull/42',
+    ],
+    [
+      'issue',
       {
         ...baseWorkspace,
         githubIssueNumber: 1905,
         githubIssueUrl: 'https://github.com/example/repo/issues/1905',
       },
-      { onOpenIssue, onParentPointerUp }
-    );
-    const button = container.querySelector('button');
+      'Open issue #1905',
+      'https://github.com/example/repo/issues/1905',
+    ],
+  ])('links a %s in a new tab without the row acting on the click', (_, workspace, name, href) => {
+    const onParentPointerUp = vi.fn();
+    const onParentClick = vi.fn();
+    const { container, root } = renderContent(workspace, { onParentPointerUp, onParentClick });
+    const link = within(container).getByRole('link', { name });
 
-    expect(button).not.toBeNull();
-    button?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-    button?.click();
+    expect(link.getAttribute('href')).toBe(href);
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(container.querySelector('button')).toBeNull();
+    // jsdom cannot open a tab; cancel the navigation and check only propagation.
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+    link.click();
 
     expect(onParentPointerUp).not.toHaveBeenCalled();
-    expect(onOpenIssue).toHaveBeenCalledOnce();
+    expect(onParentClick).not.toHaveBeenCalled();
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('labels and opens the Linear issue when a workspace has both issue providers', () => {
+    const { container, root } = renderContent({
+      ...baseWorkspace,
+      githubIssueNumber: 1905,
+      githubIssueUrl: 'https://github.com/example/repo/issues/1905',
+      linearIssueId: 'linear-uuid',
+      linearIssueIdentifier: 'ENG-42',
+      linearIssueUrl: 'https://linear.app/example/issue/ENG-42',
+    });
+
+    const link = within(container).getByRole('link', { name: 'Open issue ENG-42' });
+    expect(link.getAttribute('href')).toBe('https://linear.app/example/issue/ENG-42');
+    expect(container.textContent).not.toContain('#1905');
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('stretches the workspace name as the row link without nesting the other links in it', () => {
+    const { container, root } = renderContent(
+      unsafeCoerce<ServerWorkspace>({
+        ...baseWorkspace,
+        branchName: 'feature/links',
+        githubIssueNumber: 1905,
+        githubIssueUrl: 'https://github.com/example/repo/issues/1905',
+        prs: undefined,
+        selectedPr: undefined,
+        prUrl: 'https://github.com/example/repo/pull/42',
+        prNumber: 42,
+        prState: 'OPEN',
+      }),
+      { to: '/projects/p/workspaces/ws-1' }
+    );
+
+    const links = within(container).getAllByRole('link');
+    const rowLink = within(container).getByRole('link', { name: 'Workspace' });
+    expect(rowLink.getAttribute('href')).toBe('/projects/p/workspaces/ws-1');
+    expect(rowLink.className).toContain('after:inset-0');
+    expect(links.map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual([
+      'Workspace',
+      'Open issue #1905',
+      'Open pull request #42',
+    ]);
+    expect(rowLink.querySelector('a, button')).toBeNull();
+    expect(links.every((link) => link.parentElement?.closest('a, button') === null)).toBe(true);
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('does not show an issue that has no URL to open', () => {
+    const { container, root } = renderContent({
+      ...baseWorkspace,
+      linearIssueId: 'linear-uuid',
+      linearIssueIdentifier: 'ENG-42',
+      linearIssueUrl: null,
+    });
+
+    expect(container.textContent).not.toContain('ENG-42');
+    expect(container.querySelector('a')).toBeNull();
 
     actFlushSync(() => root.unmount());
     container.remove();

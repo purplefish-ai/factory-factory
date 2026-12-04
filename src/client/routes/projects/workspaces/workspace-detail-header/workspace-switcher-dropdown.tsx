@@ -5,7 +5,6 @@ import { SectionLabel } from '@/client/components/section-label';
 import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
 import { WorkspaceItemContent } from '@/client/components/workspace-item-content';
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
-import { getWorkspaceSelectedPR } from '@/client/lib/workspace-selected-pr';
 import {
   Select,
   SelectContent,
@@ -20,22 +19,6 @@ import { groupWorkspaceSwitcherItems } from './utils';
 const workspaceDropdownItemClassName =
   'h-auto items-start py-1.5 data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground [&>span:first-child]:hidden [&>span:last-child]:block [&>span:last-child]:w-full';
 
-function openWorkspacePr(workspace: ServerWorkspace) {
-  const prUrl = getWorkspaceSelectedPR(workspace)?.url;
-  if (!prUrl) {
-    return;
-  }
-  window.open(prUrl, '_blank', 'noopener,noreferrer');
-}
-
-function openWorkspaceIssue(workspace: ServerWorkspace) {
-  const issueUrl = workspace.githubIssueUrl ?? workspace.linearIssueUrl;
-  if (!issueUrl) {
-    return;
-  }
-  window.open(issueUrl, '_blank', 'noopener,noreferrer');
-}
-
 // Radix renders closed Select items to collect their text, so every workspace
 // item renders whenever the header does. Memoize so one changed workspace only
 // re-renders its own item.
@@ -46,11 +29,7 @@ const WorkspaceSwitcherItem = memo(function WorkspaceSwitcherItem({
 }) {
   return (
     <SelectItem value={workspace.id} className={workspaceDropdownItemClassName}>
-      <WorkspaceItemContent
-        workspace={workspace}
-        onOpenPr={() => openWorkspacePr(workspace)}
-        onOpenIssue={() => openWorkspaceIssue(workspace)}
-      />
+      <WorkspaceItemContent workspace={workspace} />
     </SelectItem>
   );
 });

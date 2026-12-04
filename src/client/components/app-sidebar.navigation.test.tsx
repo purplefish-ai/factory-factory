@@ -6,7 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
+import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { AppSidebar } from './app-sidebar';
+import type { ServerWorkspace } from './use-workspace-list-state';
 
 vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
 const viewport = vi.hoisted(() => ({ isMobile: false }));
@@ -235,5 +237,90 @@ it('offers Board in the mobile sheet and closes the sheet after navigating to it
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   } finally {
     await act(() => root.unmount());
+  }
+});
+it('opens a workspace from its row link, with the issue and PR links beside it rather than inside', async () => {
+  const workspace = unsafeCoerce<ServerWorkspace>({
+    ...createOptimisticWorkspaceSummary({
+      id: 'workspace-1',
+      projectId: 'stale-id',
+      name: 'Login fix',
+      ratchetEnabled: true,
+    }),
+    kanbanColumn: 'WAITING',
+    isWorking: false,
+    branchName: 'login-fix',
+    // A scalar-only PR renders a plain link rather than the PR menu.
+    prs: undefined,
+    selectedPr: undefined,
+    prUrl: 'https://github.com/example/repo/pull/42',
+    prNumber: 42,
+    prState: 'OPEN',
+    githubIssueNumber: 1905,
+    githubIssueUrl: 'https://github.com/example/repo/issues/1905',
+  });
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  await act(() =>
+    root.render(
+      <MemoryRouter initialEntries={['/projects/stale/workspaces']}>
+        <SidebarProvider>
+          <CurrentPath />
+          <AppSidebar navData={{ ...navData, serverWorkspaces: [workspace] }} />
+        </SidebarProvider>
+      </MemoryRouter>
+    )
+  );
+  try {
+    const row = container.querySelector<HTMLAnchorElement>(
+      'a[href="/projects/stale/workspaces/workspace-1"]'
+    );
+    expect(row?.textContent).toBe('Login fix');
+    expect(row?.closest('[data-sidebar="menu-button"]')?.tagName).toBe('DIV');
+    const issue = container.querySelector('a[aria-label="Open issue #1905"]');
+    const pr = container.querySelector('a[aria-label="Open pull request #42"]');
+    expect(issue?.getAttribute('href')).toBe('https://github.com/example/repo/issues/1905');
+    expect(pr?.getAttribute('href')).toBe('https://github.com/example/repo/pull/42');
+    expect([issue, pr].map((link) => link?.getAttribute('target'))).toEqual(['_blank', '_blank']);
+    // No link or button in the sidebar is nested inside another.
+    expect(
+      [...container.querySelectorAll('a, button')].filter(
+        (control) => control.parentElement?.closest('a, button') !== null
+      )
+    ).toEqual([]);
+
+    row!.focus();
+    expect(document.activeElement).toBe(row);
+    await act(() => row!.click());
+    expect(container.querySelector('output')?.textContent).toBe(
+      '/projects/stale/workspaces/workspace-1'
+    );
+  } finally {
+    await act(() => root.unmount());
+  }
+});
+it('marks the current workspace row as the current page', async () => {
+  const workspace = {
+    ...createOptimisticWorkspaceSummary({
+      id: 'workspace-1',
+      projectId: 'stale-id',
+      name: 'Login fix',
+      ratchetEnabled: true,
+    }),
+    kanbanColumn: 'WAITING' as const,
+    isWorking: false,
+  };
+  const view = await render('/projects/stale/workspaces/workspace-1', {
+    ...navData,
+    serverWorkspaces: [workspace],
+    currentWorkspaceId: 'workspace-1',
+  });
+  try {
+    const row = view.container.querySelector('a[href="/projects/stale/workspaces/workspace-1"]');
+    expect(row?.getAttribute('aria-current')).toBe('page');
+    expect(row?.closest('[data-sidebar="menu-button"]')?.getAttribute('data-active')).toBe('true');
+  } finally {
+    await view.dispose();
   }
 });

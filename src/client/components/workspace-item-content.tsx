@@ -1,14 +1,13 @@
-import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
-import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure';
+import { Link } from 'react-router';
 import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
+import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { WorkspaceStatusIcon } from '@/client/components/workspace-status-icon';
 import { UnreadMailBadge } from '@/client/features/inbox';
-import { ConnectedWorkspacePrMenu } from '@/client/features/workspace';
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
-import { getWorkspaceSelectedPR } from '@/client/lib/workspace-selected-pr';
+import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
 import { getVisibleWorkspaceStatusReason } from '@/client/lib/workspace-status-reason-display';
 
 function ConversationFocus({ summary }: { summary: ServerWorkspace['conversationSummary'] }) {
@@ -18,7 +17,7 @@ function ConversationFocus({ summary }: { summary: ServerWorkspace['conversation
   return (
     <p
       className="pl-[calc(0.5rem+8px)] truncate text-2xs text-muted-foreground"
-      title={`${summary.summary}\nSummary updated ${new Date(summary.generatedAt).toLocaleString()}`}
+      title={getConversationSummaryTitle(summary)}
     >
       {summary.sidebarSummary}
     </p>
@@ -41,65 +40,51 @@ function CreationSourceIcon({ creationSource }: { creationSource?: string | null
   return null;
 }
 
-function PrLink({ prNumber, onOpenPr }: { prNumber: number; onOpenPr?: () => void }) {
-  const content = (
-    <>
-      <GitPullRequestIcon className="h-2.5 w-2.5" />
-      <span>#{prNumber}</span>
-    </>
-  );
-  if (onOpenPr) {
-    return (
-      <button
-        type="button"
-        className="flex items-center gap-0.5 rounded-sm hover:text-foreground focus-ring"
-        onPointerUp={(event) => {
-          event.stopPropagation();
-        }}
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          onOpenPr();
-        }}
-      >
-        {content}
-      </button>
-    );
+/**
+ * The workspace name. With `to` it is the row's link, stretched over the
+ * nearest positioned ancestor, so the whole row opens the workspace while the
+ * issue and PR links stay separate controls above it rather than inside it.
+ */
+function WorkspaceName({
+  name,
+  to,
+  isCurrent,
+}: {
+  name: string;
+  to?: string;
+  isCurrent?: boolean;
+}) {
+  if (!to) {
+    return <span className="truncate text-sm">{name}</span>;
   }
-  return <span className="flex items-center gap-0.5">{content}</span>;
-}
-
-function hasPullRequests(
-  workspace: ServerWorkspace,
-  selectedPr: ReturnType<typeof getWorkspaceSelectedPR>
-) {
-  return Boolean(workspace.prs?.length || (selectedPr?.state !== 'NONE' && selectedPr?.number));
+  return (
+    <Link
+      to={to}
+      aria-current={isCurrent ? 'page' : undefined}
+      className="truncate text-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-sidebar-ring"
+    >
+      {name}
+    </Link>
+  );
 }
 
 export function WorkspaceItemContent({
   workspace,
-  onOpenPr,
-  onOpenIssue,
+  to,
+  isCurrent,
   unreadCount,
 }: {
   unreadCount?: number;
   workspace: ServerWorkspace;
-  onOpenPr?: () => void;
-  onOpenIssue?: () => void;
+  /** Makes the name a link to this path covering the caller's positioned row. */
+  to?: string;
+  isCurrent?: boolean;
 }) {
   const showBranch = Boolean(workspace.branchName);
-  const selectedPr = getWorkspaceSelectedPR(workspace);
-  const showPR = hasPullRequests(workspace, selectedPr);
+  const showLinks = hasWorkspaceLinks(workspace);
   const showStats =
     workspace.gitStats && (workspace.gitStats.additions > 0 || workspace.gitStats.deletions > 0);
-  const hasMetaRow = showBranch || showPR || showStats;
-
-  const issueLabel = workspace.linearIssueIdentifier
-    ? workspace.linearIssueIdentifier
-    : workspace.githubIssueNumber
-      ? `#${workspace.githubIssueNumber}`
-      : workspace.linearIssueId;
-  const hasIssue = Boolean(issueLabel);
+  const hasMetaRow = showBranch || showLinks || showStats;
   const statusReason = getVisibleWorkspaceStatusReason(workspace.statusReason);
 
   return (
@@ -110,7 +95,7 @@ export function WorkspaceItemContent({
           isWorking={workspace.isWorking}
         />
         <CreationSourceIcon creationSource={workspace.creationSource} />
-        <span className="truncate text-sm">{workspace.name}</span>
+        <WorkspaceName name={workspace.name} to={to} isCurrent={isCurrent} />
         <UnreadMailBadge count={unreadCount} />
       </div>
       <ConversationFocus summary={workspace.conversationSummary} />
@@ -134,55 +119,16 @@ export function WorkspaceItemContent({
               </>
             )}
           </span>
-          <span className="shrink-0 justify-self-end">
-            {workspace.prs?.length ? (
-              <ConnectedWorkspacePrMenu
-                workspaceId={workspace.id}
-                projectId={workspace.projectId}
-                prs={workspace.prs}
-                monitoring={workspace.prMonitoring}
-                reviewEnabled={Boolean(workspace.worktreePath)}
-                readOnly={workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING'}
-                compact
-              />
-            ) : (
-              showPR &&
-              selectedPr?.number != null && (
-                <PrLink prNumber={selectedPr.number} onOpenPr={onOpenPr} />
-              )
-            )}
-          </span>
+          <WorkspaceLinksRow
+            workspace={workspace}
+            dense
+            className="flex-nowrap gap-x-2 justify-self-end"
+          />
         </div>
       )}
       {statusReason && (
         <div className="pl-[calc(0.5rem+8px)] text-2xs text-muted-foreground truncate">
           {statusReason.label}
-        </div>
-      )}
-      {hasIssue && (
-        <div className="pl-[calc(0.5rem+8px)]">
-          {onOpenIssue ? (
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-sm text-2xs text-muted-foreground hover:text-foreground underline-offset-2 hover:underline focus-ring"
-              onPointerUp={(event) => {
-                event.stopPropagation();
-              }}
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                onOpenIssue();
-              }}
-            >
-              <DotOutlineIcon className="h-2.5 w-2.5" />
-              {issueLabel}
-            </button>
-          ) : (
-            <span className="inline-flex items-center gap-1 text-2xs text-muted-foreground">
-              <DotOutlineIcon className="h-2.5 w-2.5" />
-              {issueLabel}
-            </span>
-          )}
         </div>
       )}
     </div>

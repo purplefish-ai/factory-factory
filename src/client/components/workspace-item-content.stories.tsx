@@ -114,6 +114,51 @@ export const LegacyPullRequest: Story = {
   },
 };
 
+/** The issue link and PR menu share the right side of the branch line. */
+export const IssueAndPullRequest: Story = {
+  args: {
+    workspace: {
+      ...meta.args.workspace,
+      githubIssueNumber: 2581,
+      githubIssueUrl: 'https://github.com/purplefish-ai/factory-factory/issues/2581',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const issue = canvas.getByRole('link', { name: 'Open issue #2581' });
+    await expect(issue).toHaveAttribute(
+      'href',
+      'https://github.com/purplefish-ai/factory-factory/issues/2581'
+    );
+    await expect(issue).toHaveAttribute('rel', 'noopener noreferrer');
+    const trigger = canvas.getByRole('button', { name: 'PRs (1)' });
+    await expect(issue.getBoundingClientRect().right).toBeLessThan(
+      trigger.getBoundingClientRect().left
+    );
+    await expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(
+      canvas.getByTestId('workspace-item-container').getBoundingClientRect().right
+    );
+  },
+};
+
+/** As a sidebar row, the name is the link that covers the row. */
+export const RowLink: Story = {
+  args: { to: '/projects/factory/workspaces/workspace-pr-layout', isCurrent: true },
+  decorators: [
+    (Story) => (
+      <div className="relative">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = canvas.getByRole('link', { name: 'when-model-not-catalog-probably-warn' });
+    await expect(row).toHaveAttribute('aria-current', 'page');
+    await expect(row.querySelector('a, button')).toBeNull();
+  },
+};
+
 export const AgentOrigin: Story = {
   args: { workspace: { ...meta.args.workspace, creationSource: 'PERIODIC_TASK' } },
 };

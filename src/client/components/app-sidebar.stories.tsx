@@ -26,7 +26,8 @@ type State =
   | 'issues-ready'
   | 'issues-error'
   | 'issues-disconnected'
-  | 'issues-recovery';
+  | 'issues-recovery'
+  | 'workspace-links';
 
 /** Moves Storybook's shared MemoryRouter to the story's route before rendering. */
 function AtRoute({ path, children }: { path: string; children: ReactNode }) {
@@ -54,9 +55,58 @@ function IssueQueryStatus({ projectId }: { projectId: string }) {
   );
 }
 
+function getLinkedStoryWorkspaces() {
+  const base = (id: string, name: string) => ({
+    ...createOptimisticWorkspaceSummary({
+      id,
+      projectId: 'factory',
+      name,
+      ratchetEnabled: true,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    }),
+    kanbanColumn: 'WAITING' as const,
+  });
+  return [
+    {
+      ...base('workspace-1', 'Fix login redirect'),
+      branchName: 'fix-login-redirect',
+      githubIssueNumber: 42,
+      githubIssueUrl: 'https://github.com/acme/repo/issues/42',
+      prs: [
+        {
+          id: 'pr-57',
+          url: 'https://github.com/acme/repo/pull/57',
+          number: 57,
+          title: 'Fix login redirect',
+          headRefName: 'fix-login-redirect',
+          baseRefName: 'main',
+          state: 'OPEN' as const,
+          reviewState: null,
+          ciStatus: 'PENDING' as const,
+          hasMergeConflict: false,
+          syncedAt: null,
+        },
+      ],
+    },
+    {
+      // Both providers set: the label and the link are both Linear's.
+      ...base('workspace-2', 'Add SSO configuration'),
+      branchName: 'add-sso',
+      githubIssueNumber: 1905,
+      githubIssueUrl: 'https://github.com/acme/repo/issues/1905',
+      linearIssueId: 'linear-42',
+      linearIssueIdentifier: 'ENG-42',
+      linearIssueUrl: 'https://linear.app/acme/issue/ENG-42',
+    },
+  ];
+}
+
 function getStoryWorkspaces(state: State) {
   if (state === 'loading' || state === 'load-error') {
     return undefined;
+  }
+  if (state === 'workspace-links') {
+    return getLinkedStoryWorkspaces();
   }
   if (state !== 'board-counts' && state !== 'refresh-error') {
     return [];
@@ -190,6 +240,7 @@ const meta = {
         'issues-error',
         'issues-disconnected',
         'issues-recovery',
+        'workspace-links',
       ],
     },
   },
@@ -299,6 +350,35 @@ export const BoardInactiveOnWorkspace: Story = {
     await expect(board).toHaveAttribute('data-active', 'false');
   },
 };
+
+/**
+ * The workspace name is the row's link and covers the row; the issue link and
+ * PR menu sit beside it, never inside it.
+ */
+export const WorkspaceRowLinks: Story = {
+  args: { state: 'workspace-links', path: `${boardHref}/workspace-1` },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = await canvas.findByRole('link', { name: 'Fix login redirect' });
+    await expect(row).toHaveAttribute('href', `${boardHref}/workspace-1`);
+    await expect(canvas.getByRole('link', { name: 'Open issue #42' })).toHaveAttribute(
+      'href',
+      'https://github.com/acme/repo/issues/42'
+    );
+    await expect(canvas.getByRole('link', { name: 'Open issue ENG-42' })).toHaveAttribute(
+      'href',
+      'https://linear.app/acme/issue/ENG-42'
+    );
+    await expect(canvas.getByRole('button', { name: 'PRs (1)' })).toBeVisible();
+    await expect(
+      [...canvasElement.querySelectorAll('a, button')].filter(
+        (control) => control.parentElement?.closest('a, button') !== null
+      )
+    ).toEqual([]);
+  },
+};
+
+export const WorkspaceRowLinksDark: Story = { ...WorkspaceRowLinks, globals: { theme: 'dark' } };
 
 /** Phones show the same footer, including Board, in the full-screen navigation sheet. */
 export const MobileSheet: Story = {

@@ -1,6 +1,7 @@
 import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { trpc } from '@/client/lib/trpc';
+import { getWorkspaceIssueLink } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -93,49 +94,29 @@ export function WorkspaceIssueLink({
   workspace: WorkspaceHeaderWorkspace;
   renderAsMenuItem?: boolean;
 }) {
-  const hasLinearIssue = Boolean(workspace.linearIssueIdentifier && workspace.linearIssueUrl);
-  const url = hasLinearIssue ? workspace.linearIssueUrl : workspace.githubIssueUrl;
-  const label = hasLinearIssue
-    ? workspace.linearIssueIdentifier
-    : workspace.githubIssueNumber
-      ? `#${workspace.githubIssueNumber}`
-      : null;
+  const issue = getWorkspaceIssueLink(workspace);
+  if (!issue) {
+    return null;
+  }
   if (renderAsMenuItem) {
-    return url && label ? (
+    return (
       <DropdownMenuItem asChild>
-        <a href={url} target="_blank" rel="noopener noreferrer">
+        <a href={issue.url} target="_blank" rel="noopener noreferrer">
           <DotOutlineIcon className="h-3 w-3" />
-          {label}
+          {issue.label}
         </a>
       </DropdownMenuItem>
-    ) : null;
-  }
-  if (workspace.linearIssueIdentifier && workspace.linearIssueUrl) {
-    return (
-      <a
-        href={workspace.linearIssueUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-opacity hover:opacity-80"
-      >
-        <DotOutlineIcon className="h-3 w-3" />
-        {workspace.linearIssueIdentifier}
-      </a>
     );
   }
-
-  if (workspace.githubIssueNumber && workspace.githubIssueUrl) {
-    return (
-      <a
-        href={workspace.githubIssueUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-opacity hover:opacity-80"
-      >
-        <DotOutlineIcon className="h-3 w-3" />#{workspace.githubIssueNumber}
-      </a>
-    );
-  }
-
-  return null;
+  return (
+    <a
+      href={issue.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-opacity hover:opacity-80"
+    >
+      <DotOutlineIcon className="h-3 w-3" />
+      {issue.label}
+    </a>
+  );
 }

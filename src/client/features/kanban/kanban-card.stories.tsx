@@ -108,6 +108,29 @@ export const LinearIssue: Story = {
   },
 };
 
+/** With both issue providers linked, the card labels and opens the Linear issue. */
+export const BothIssueProviders: Story = {
+  args: {
+    workspace: {
+      ...baseWorkspace,
+      name: 'Add SSO configuration',
+      githubIssueNumber: 1905,
+      githubIssueUrl: 'https://github.com/example/repo/issues/1905',
+      linearIssueId: 'linear-42',
+      linearIssueIdentifier: 'ENG-42',
+      linearIssueUrl: 'https://linear.app/example/issue/ENG-42',
+    },
+    projectSlug: 'my-project',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const issue = canvas.getByRole('link', { name: 'Open issue ENG-42' });
+    await expect(issue).toHaveAttribute('href', 'https://linear.app/example/issue/ENG-42');
+    await expect(issue).toHaveAttribute('target', '_blank');
+    await expect(canvas.queryByText('#1905')).toBeNull();
+  },
+};
+
 export const IssueAndPRWithCIRunning: Story = {
   args: {
     workspace: withPR({
@@ -128,6 +151,20 @@ export const IssueAndPRWithCIRunning: Story = {
       },
     }),
     projectSlug: 'my-project',
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('link', { name: 'Open issue #1905' })).toHaveAttribute(
+      'href',
+      'https://github.com/example/repo/issues/1905'
+    );
+    await expect(canvas.getByRole('button', { name: 'PRs (1)' })).toBeVisible();
+    // The card link is stretched over the card; no control is nested inside it.
+    await expect(
+      [...canvasElement.querySelectorAll('a, button')].filter(
+        (control) => control.parentElement?.closest('a, button') !== null
+      )
+    ).toEqual([]);
   },
 };
 
