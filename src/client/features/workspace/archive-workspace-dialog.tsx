@@ -2,6 +2,7 @@ import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import type { ArchiveChildCount } from './use-archive-child-count';
 
 const defaultDescription =
   'Running agents and processes will stop. Uncommitted changes will be committed before the worktree is removed. Chat history and the branch are kept. Worktree removal cannot be undone in the app.';
@@ -21,25 +22,19 @@ export type ArchiveWorkspaceDialogProps = {
   description?: string;
   /** The workspace's last archive did not finish; see `isWorkspaceArchiveIncomplete`. */
   archiveIncomplete?: boolean;
-  /** Number of active (non-archived) child workspaces */
-  activeChildCount?: number;
   /**
-   * Whether `activeChildCount` is known. While it is loading or failed the
-   * dialog says so, rather than reading as a workspace without children.
-   * Archiving stays available either way, since it never archives children.
+   * Active (non-archived) child workspaces, from `useArchiveChildCount`.
+   * Required, so no caller reads as childless while the count is unknown: the
+   * dialog says when it is loading or failed. Archiving stays available either
+   * way, since it never archives children.
    */
-  childCountStatus?: 'loading' | 'error' | 'ready';
-  onRetryChildCount?: () => void;
+  childCount: ArchiveChildCount;
 };
 
 function ChildCountNotice({
-  status,
-  count,
-  onRetry,
+  childCount: { activeChildCount: count, childCountStatus: status, retryChildCount },
 }: {
-  status: 'loading' | 'error' | 'ready';
-  count: number;
-  onRetry?: () => void;
+  childCount: ArchiveChildCount;
 }) {
   if (status === 'loading') {
     return (
@@ -60,11 +55,9 @@ function ChildCountNotice({
         tone="warning"
         size="sm"
         action={
-          onRetry ? (
-            <Button variant="ghost" size="xs" onClick={onRetry}>
-              Retry
-            </Button>
-          ) : undefined
+          <Button variant="ghost" size="xs" onClick={retryChildCount}>
+            Retry
+          </Button>
         }
       >
         Couldn't check for child workspaces. Archiving will not archive any it has.
@@ -93,9 +86,7 @@ export function ArchiveWorkspaceDialog({
   onConfirm,
   description,
   archiveIncomplete = false,
-  activeChildCount = 0,
-  childCountStatus = 'ready',
-  onRetryChildCount,
+  childCount,
 }: ArchiveWorkspaceDialogProps) {
   return (
     <ConfirmDialog
@@ -112,11 +103,7 @@ export function ArchiveWorkspaceDialog({
         onOpenChange(false);
       }}
     >
-      <ChildCountNotice
-        status={childCountStatus}
-        count={activeChildCount}
-        onRetry={onRetryChildCount}
-      />
+      <ChildCountNotice childCount={childCount} />
     </ConfirmDialog>
   );
 }

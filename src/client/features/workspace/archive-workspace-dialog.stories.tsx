@@ -13,6 +13,7 @@ const meta = {
     open: true,
     onOpenChange: fn(),
     onConfirm: fn(),
+    childCount: { activeChildCount: 0, childCountStatus: 'ready', retryChildCount: fn() },
   },
 } satisfies Meta<typeof ArchiveWorkspaceDialog>;
 
@@ -35,7 +36,7 @@ export const Phone: Story = { globals: { viewport: { value: 'phone', isRotated: 
 
 export const WithActiveChildren: Story = {
   args: {
-    activeChildCount: 2,
+    childCount: { activeChildCount: 2, childCountStatus: 'ready', retryChildCount: fn() },
   },
   play: async ({ args }) => {
     const dialog = await within(document.body).findByRole('alertdialog');
@@ -53,7 +54,7 @@ export const WithActiveChildren: Story = {
 /** The child count is still loading; archiving stays available. */
 export const CheckingChildren: Story = {
   args: {
-    childCountStatus: 'loading',
+    childCount: { activeChildCount: 0, childCountStatus: 'loading', retryChildCount: fn() },
   },
   play: async () => {
     const dialog = await within(document.body).findByRole('alertdialog');
@@ -65,8 +66,7 @@ export const CheckingChildren: Story = {
 /** The child count failed; Retry asks again and archiving stays available. */
 export const ChildCountFailed: Story = {
   args: {
-    childCountStatus: 'error',
-    onRetryChildCount: fn(),
+    childCount: { activeChildCount: 0, childCountStatus: 'error', retryChildCount: fn() },
   },
   play: async ({ args }) => {
     const dialog = await within(document.body).findByRole('alertdialog');
@@ -74,7 +74,7 @@ export const ChildCountFailed: Story = {
     const retry = within(dialog).getByRole('button', { name: 'Retry' });
     await waitFor(() => expect(getComputedStyle(retry).pointerEvents).not.toBe('none'));
     await userEvent.click(retry);
-    await expect(args.onRetryChildCount).toHaveBeenCalledOnce();
+    await expect(args.childCount.retryChildCount).toHaveBeenCalledOnce();
     await expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
   },
 };

@@ -88,9 +88,8 @@ project switch.
   `board-view.ts` filters and sorts, `use-waiting-sort-order.ts` stores the
   Waiting choice, `waiting-sort-menu.tsx` offers it.
 - `kanban-column.tsx` (`getKanbanColumns`: Todo is the provider's issue column),
-  `kanban-card.tsx` (`kanban-card-state.ts` derives what it shows;
-  `use-archive-child-count.ts` is the board's only `workspace.listChildren`
-  read), `kanban-card-status-chip.tsx`, `kanban-pr-states.tsx`,
+  `kanban-card.tsx` (`kanban-card-state.ts` derives what it shows),
+  `kanban-card-status-chip.tsx`, `kanban-pr-states.tsx`,
   `kanban-family-highlight.tsx` (family hover outside React state).
 - `kanban-controls.tsx`, `board-view-controls.tsx`: header controls (Board
   actions, which enters selection mode) and filter.

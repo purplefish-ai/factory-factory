@@ -68,7 +68,10 @@ async function render(workspaceId: string, visible = true) {
     resumeQueuedMessages: vi.fn(),
     rightPanelVisible: visible,
     setRightPanelVisible: vi.fn(),
-    archiveDialog: { open: false, activeChildCount: 0 },
+    archiveDialog: {
+      open: false,
+      childCount: { activeChildCount: 0, childCountStatus: 'ready', retryChildCount: vi.fn() },
+    },
   } as unknown as WorkspaceDetailViewProps;
   await act(() => root.render(<WorkspaceDetailView key={workspaceId} {...props} />));
 }

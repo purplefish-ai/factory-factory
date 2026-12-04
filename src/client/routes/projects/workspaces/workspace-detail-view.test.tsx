@@ -11,7 +11,8 @@ const archiveDialogMock = vi.hoisted(() =>
   vi.fn((props: ArchiveWorkspaceDialogProps) =>
     createElement('div', {
       'data-testid': 'archive-dialog',
-      'data-active-child-count': props.activeChildCount,
+      'data-active-child-count': props.childCount.activeChildCount,
+      'data-child-count-status': props.childCount.childCountStatus,
     })
   )
 );
@@ -182,7 +183,10 @@ function createInitStatus(
   };
 }
 
-function createViewProps(activeChildCount: number): WorkspaceDetailViewProps {
+function createViewProps(
+  activeChildCount: number,
+  childCountStatus: 'loading' | 'error' | 'ready' = 'ready'
+): WorkspaceDetailViewProps {
   return {
     workspaceState: {
       workspaceError: null,
@@ -240,7 +244,7 @@ function createViewProps(activeChildCount: number): WorkspaceDetailViewProps {
     archiveDialog: {
       open: true,
       setOpen: vi.fn(),
-      activeChildCount,
+      childCount: { activeChildCount, childCountStatus, retryChildCount: vi.fn() },
       archiveIncomplete: false,
       onConfirm: vi.fn(),
     },
@@ -278,7 +282,7 @@ describe('WorkspaceDetailView', () => {
     const { container, root } = renderView(createViewProps(2));
 
     expect(archiveDialogMock.mock.calls[0]?.[0]).toEqual(
-      expect.objectContaining({ activeChildCount: 2 })
+      expect.objectContaining({ childCount: expect.objectContaining({ activeChildCount: 2 }) })
     );
     expect(
       container
@@ -286,6 +290,16 @@ describe('WorkspaceDetailView', () => {
         ?.getAttribute('data-active-child-count')
     ).toBe('2');
 
+    act(() => root.unmount());
+  });
+
+  it('tells the archive dialog when the child count is not known yet', () => {
+    const { container, root } = renderView(createViewProps(0, 'loading'));
+    expect(
+      container
+        .querySelector('[data-testid="archive-dialog"]')
+        ?.getAttribute('data-child-count-status')
+    ).toBe('loading');
     act(() => root.unmount());
   });
 

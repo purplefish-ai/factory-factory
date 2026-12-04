@@ -4,6 +4,16 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchiveWorkspaceDialog } from './archive-workspace-dialog';
+import type { ArchiveChildCount } from './use-archive-child-count';
+
+function childCount(overrides: Partial<ArchiveChildCount> = {}): ArchiveChildCount {
+  return {
+    activeChildCount: 0,
+    childCountStatus: 'ready',
+    retryChildCount: vi.fn(),
+    ...overrides,
+  };
+}
 
 describe('ArchiveWorkspaceDialog', () => {
   let container: HTMLDivElement;
@@ -51,6 +61,7 @@ describe('ArchiveWorkspaceDialog', () => {
           open: true,
           onOpenChange,
           onConfirm,
+          childCount: childCount(),
         })
       );
     });
@@ -77,6 +88,7 @@ describe('ArchiveWorkspaceDialog', () => {
           onOpenChange: vi.fn(),
           onConfirm,
           archiveIncomplete: true,
+          childCount: childCount(),
         })
       );
     });
@@ -101,7 +113,7 @@ describe('ArchiveWorkspaceDialog', () => {
           open: true,
           onOpenChange: vi.fn(),
           onConfirm: vi.fn(),
-          activeChildCount: 2,
+          childCount: childCount({ activeChildCount: 2 }),
         })
       );
     });
@@ -120,8 +132,7 @@ describe('ArchiveWorkspaceDialog', () => {
             open: true,
             onOpenChange: vi.fn(),
             onConfirm: vi.fn(),
-            childCountStatus,
-            onRetryChildCount,
+            childCount: childCount({ childCountStatus, retryChildCount: onRetryChildCount }),
           })
         );
       });

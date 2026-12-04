@@ -14,6 +14,7 @@ import { UnreadMailBadge } from '@/client/features/inbox';
 import {
   ArchiveWorkspaceDialog,
   RatchetToggleButton,
+  useArchiveChildCount,
   WorkspaceStatusBadge,
   WorkspaceFamilyMenu,
   WorkspaceParentLink,
@@ -36,7 +37,6 @@ import { deriveCardState } from './kanban-card-state';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
 import { KanbanPrStates } from './kanban-pr-states';
-import { useArchiveChildCount } from './use-archive-child-count';
 
 /**
  * A card renders one row of the shared project workspace list, so its props
@@ -142,10 +142,7 @@ function CardArchiveControl({
   const requiresConfirmation = !isWorkspaceDoneOrMerged(workspace);
   // Archiving again is the only way forward, so the button stays visible.
   const archiveIncomplete = isWorkspaceArchiveIncomplete(workspace);
-  const { activeChildCount, childCountStatus, retryChildCount } = useArchiveChildCount(
-    workspace,
-    requiresConfirmation && dialogOpen
-  );
+  const childCount = useArchiveChildCount(workspace, requiresConfirmation && dialogOpen);
 
   return (
     <>
@@ -160,9 +157,7 @@ function CardArchiveControl({
           onOpenChange={setDialogOpen}
           onConfirm={() => onArchive(workspace.id)}
           archiveIncomplete={archiveIncomplete}
-          activeChildCount={activeChildCount}
-          childCountStatus={childCountStatus}
-          onRetryChildCount={retryChildCount}
+          childCount={childCount}
         />
       )}
     </>

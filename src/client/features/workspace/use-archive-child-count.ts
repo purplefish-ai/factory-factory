@@ -1,6 +1,7 @@
 import { trpc } from '@/client/lib/trpc';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 
+/** What an archive confirmation knows about the workspace's active children. */
 export interface ArchiveChildCount {
   activeChildCount: number;
   /** `ready` once the count is known, or when there is nothing to count. */
@@ -10,10 +11,11 @@ export interface ArchiveChildCount {
 
 /**
  * How many children a parent workspace still has, for its archive
- * confirmation. Fetched only while `confirming`; a child workspace has none.
+ * confirmation; the only `workspace.listChildren` read for archiving. Fetched
+ * only while `confirming`; a child workspace has none.
  */
 export function useArchiveChildCount(
-  workspace: Pick<WorkspaceSummary<Date>, 'id' | 'creationSource'>,
+  workspace: { id: string; creationSource?: WorkspaceSummary<Date>['creationSource'] },
   confirming: boolean
 ): ArchiveChildCount {
   const enabled = confirming && workspace.creationSource !== 'CHILD_WORKSPACE';

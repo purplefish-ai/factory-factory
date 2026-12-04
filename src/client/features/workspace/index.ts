@@ -19,5 +19,6 @@ export * from './workspace-pr-menu';
 export * from './workspace-pr-status';
 export * from './workspace-status-badge';
 export * from './workspace-family-navigation';
+export * from './use-archive-child-count';
 export * from './use-workspace-archive-command';
 export * from './use-workspace-mutations';

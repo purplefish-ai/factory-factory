@@ -58,12 +58,14 @@ const archiveDialogMock = vi.hoisted(() =>
     (props: {
       open: boolean;
       archiveIncomplete?: boolean;
-      activeChildCount: number;
-      childCountStatus: string;
-      onRetryChildCount: () => void;
+      childCount: {
+        activeChildCount: number;
+        childCountStatus: string;
+        retryChildCount: () => void;
+      };
     }) =>
       props.open
-        ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)} children=${props.activeChildCount} ${props.childCountStatus}`
+        ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)} children=${props.childCount.activeChildCount} ${props.childCount.childCountStatus}`
         : null
   )
 );
@@ -76,8 +78,6 @@ const knownChildCount = vi.hoisted(() => (_workspace: unknown, confirming: boole
 }));
 const archiveChildCountMock = vi.hoisted(() => vi.fn(knownChildCount));
 
-vi.mock('./use-archive-child-count', () => ({ useArchiveChildCount: archiveChildCountMock }));
-
 vi.mock('@/client/features/workspace', async () => ({
   WorkspaceParentLink: (
     await vi.importActual<typeof import('@/client/features/workspace')>(
@@ -86,6 +86,7 @@ vi.mock('@/client/features/workspace', async () => ({
   ).WorkspaceParentLink,
   WorkspaceFamilyMenu: () => createElement('button', { type: 'button' }, 'Family'),
   ArchiveWorkspaceDialog: archiveDialogMock,
+  useArchiveChildCount: archiveChildCountMock,
   RatchetToggleButton: () => null,
   WorkspaceStatusBadge: ({ status }: { status: string }) => createElement('span', null, status),
 }));
@@ -405,7 +406,7 @@ describe('KanbanCard', () => {
       container.querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')?.click()
     );
     expect(container.textContent).toContain('children=0 error');
-    archiveDialogMock.mock.lastCall?.[0].onRetryChildCount();
+    archiveDialogMock.mock.lastCall?.[0].childCount.retryChildCount();
     expect(retryChildCount).toHaveBeenCalledOnce();
 
     actFlushSync(() => root.unmount());
