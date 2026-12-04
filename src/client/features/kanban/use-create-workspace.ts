@@ -61,7 +61,10 @@ export function useCreateWorkspace<TMeta = void>({
 }: CreateWorkspaceOptions<TMeta>) {
   const utils = trpc.useUtils();
   const queryClient = useQueryClient();
-  // Written just before `mutate`; `onMutate` copies it into the request's context.
+  // Written just before `mutate`; `onMutate` copies it into the request's context
+  // a microtask later, so `create` must not be called twice in one synchronous
+  // block. Callers send one request at a time: the form's submission refuses a
+  // second, and each click is its own task.
   const sent = useRef<Request<TMeta> | null>(null);
   const mutation = trpc.workspace.create.useMutation({
     onMutate: async (input): Promise<CreateWorkspaceContext<TMeta>> => {

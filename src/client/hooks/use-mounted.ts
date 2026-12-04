@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 
 /**
  * Whether the calling component is still mounted, for a request that outlives
@@ -8,7 +8,8 @@ import { type RefObject, useEffect, useRef } from 'react';
  */
 export function useMounted(): RefObject<boolean> {
   const mounted = useRef(true);
-  useEffect(() => {
+  // A layout effect, so the flag is false as soon as the unmount commits.
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;

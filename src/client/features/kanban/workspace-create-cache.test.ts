@@ -73,8 +73,9 @@ describe('applyOptimisticCreate', () => {
   });
 
   it('starts a list that has not loaded yet', () => {
-    expect(applyOptimisticCreate(undefined, row('optimistic-1'))).toEqual({
-      workspaces: [row('optimistic-1')],
+    const optimistic = row('optimistic-1');
+    expect(applyOptimisticCreate(undefined, optimistic)).toEqual({
+      workspaces: [optimistic],
       reviewCount: 0,
     });
   });
@@ -112,12 +113,13 @@ describe('reconcileCreated', () => {
         isWorking: false,
         initErrorMessage: status === 'FAILED' ? 'Worktree creation failed' : null,
       };
+      const concurrent = row('concurrent');
       const current: ProjectWorkspaceList = {
-        workspaces: [canonical, row('optimistic-1'), row('concurrent')],
+        workspaces: [canonical, row('optimistic-1'), concurrent],
         reviewCount: 7,
       };
       const next = reconcileCreated(current, created, 'optimistic-1');
-      expect(next.workspaces).toEqual([canonical, row('concurrent')]);
+      expect(next.workspaces).toEqual([canonical, concurrent]);
       expect(next.reviewCount).toBe(7);
     }
   );
