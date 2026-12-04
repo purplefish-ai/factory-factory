@@ -1,3 +1,45 @@
+// The app shell around the features: shared components, hooks, layouts and the
+// root-level modules beside router.tsx. Routes are composition code and are not
+// part of it. Tests and stories compose fixtures and are exempt.
+const CLIENT_SHELL = '^src/client/((components|hooks|layouts|foundations)/|[^/]+\\.tsx?$)';
+const TEST_OR_STORY = '\\.(test|stories)\\.tsx?$';
+const FEATURE_INTERNAL = '^src/client/features/[^/]+/.+';
+const FEATURE_BARREL = '^src/client/features/[^/]+/index\\.(ts|tsx)$';
+
+// Shell files that may reach named feature internals, each limited to its own
+// targets. Delete an entry once its file imports through the barrel.
+const clientShellDeepImports = [
+  {
+    // Lazy split points documented in src/client/features/kanban/AGENTS.md.
+    from: 'src/client/components/app-sidebar.tsx',
+    to: [
+      'src/client/features/kanban/inline-workspace-form.tsx',
+      'src/client/features/kanban/issue-launch-sheet.tsx',
+      'src/client/features/kanban/workspace-creation-image-drop-zone.tsx',
+    ],
+  },
+  {
+    // pending ux2-client-reorg: not exported by the workspace barrel.
+    from: 'src/client/root.tsx',
+    to: ['src/client/features/workspace/WorkspaceNotificationManager.tsx'],
+  },
+  {
+    // pending ux2-client-reorg: the chat barrel re-exports todo-panel, which
+    // renders this component, so a barrel import would be a cycle.
+    from: 'src/client/components/todo-item.tsx',
+    to: ['src/client/features/chat/use-todo-tracker.ts'],
+  },
+  {
+    // pending ux2-client-reorg: the workspace barrel re-exports
+    // workspace-pr-menu, which calls this hook, so a barrel import would be a
+    // cycle.
+    from: 'src/client/hooks/use-toggle-ratcheting.tsx',
+    to: ['src/client/features/workspace/pr-recipient-picker.tsx'],
+  },
+];
+
+const exactPath = (file) => `^${file.replaceAll('.', '\\.')}$`;
+
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
@@ -283,6 +325,40 @@ module.exports = {
           '^src/client/features/[^/]+/index\\.(ts|tsx)$',
         ],
       },
+    },
+    {
+      name: 'client-shell-imports-features-through-the-barrel',
+      severity: 'error',
+      comment:
+        'Shared client components, hooks, layouts and root modules consume a feature only through its index.ts, as other features do. Routes may import feature internals. A deep import that keeps a lazy split point, or awaits a later move, is listed in clientShellDeepImports at the top of this file.',
+      from: {
+        path: CLIENT_SHELL,
+        pathNot: [TEST_OR_STORY, ...clientShellDeepImports.map(({ from }) => exactPath(from))],
+      },
+      to: { path: FEATURE_INTERNAL, pathNot: FEATURE_BARREL },
+    },
+    ...clientShellDeepImports.map(({ from, to }) => ({
+      name: 'client-shell-imports-features-through-the-barrel',
+      severity: 'error',
+      comment: `${from} may import only its listed feature internals (clientShellDeepImports).`,
+      from: { path: exactPath(from) },
+      to: { path: FEATURE_INTERNAL, pathNot: [FEATURE_BARREL, ...to.map(exactPath)] },
+    })),
+    {
+      name: 'client-lib-imports-no-app-layers',
+      severity: 'error',
+      comment:
+        'src/client/lib/ holds utilities and the workspace data/cache layer that features, components and hooks build on; it must not depend back on any of them.',
+      from: { path: '^src/client/lib/' },
+      to: { path: '^src/client/(features|components|hooks)/' },
+    },
+    {
+      name: 'design-system-imports-no-app-ui',
+      severity: 'error',
+      comment:
+        'src/components/ui/ is the shadcn design system. It may use src/client/lib/ utilities but not app components, hooks or features; pass app-specific UI in through props. Stories may compose app components.',
+      from: { path: '^src/components/ui/', pathNot: '\\.stories\\.tsx?$' },
+      to: { path: '^src/client/(features|components|hooks)/' },
     },
     {
       name: 'session-model-import-boundary',

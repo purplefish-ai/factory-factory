@@ -39,5 +39,4 @@ export {
   type WorkspaceSidebarActivityState,
   type WorkspaceSidebarCiState,
   type WorkspaceSidebarStatus,
-  type WorkspaceSidebarStatusInput,
 } from './workspace-sidebar-status.js';
