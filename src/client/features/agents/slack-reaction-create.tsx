@@ -28,27 +28,7 @@ export function SlackReactionCreate({
   const [selectedChannel, setSelectedChannel] = useState<{ connectionId: string; id: string }>();
   const [emoji, setEmoji] = useState('');
   const [prompt, setPrompt] = useState('');
-  const active = useRef(false);
-  useLayoutEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
-  const utils = trpc.useUtils();
-  const create = trpc.automation.createSlackReaction.useMutation({
-    meta: { errorToast: false },
-    onError: (error) => {
-      if (!active.current) {
-        toast.error(`Couldn't create Slack reaction automation. ${error.message}`);
-      }
-    },
-    onSuccess: (_result, input) =>
-      runInBackground(
-        invalidateAgentProjectQueries(utils, input.projectId),
-        "Couldn't refresh automations."
-      ),
-  });
+  const create = useCreateSlackReaction();
   const workspaces = trpc.slack.list.useQuery();
   const connections = workspaces.data?.filter((item) => item.isEnabled && item.hasCredentials);
   const connection = connections?.find(
@@ -198,6 +178,34 @@ export function SlackReactionCreate({
       </form>
     </section>
   );
+}
+
+function useCreateSlackReaction() {
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const utils = trpc.useUtils();
+  return trpc.automation.createSlackReaction.useMutation({
+    meta: { errorToast: false },
+    onError: (error) => {
+      if (!active.current) {
+        toast.error(`Couldn't create Slack reaction automation. ${error.message}`);
+      }
+    },
+    onSuccess: (_result, input) => {
+      runInBackground(
+        invalidateAgentProjectQueries(utils, input.projectId),
+        "Couldn't refresh automations."
+      );
+      if (!active.current) {
+        toast.success('Slack reaction automation created. Enable it from Automations.');
+      }
+    },
+  });
 }
 
 function useSlackChannels(connectionId: string) {

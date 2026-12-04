@@ -29,7 +29,8 @@ function Harness() {
 }
 
 const toastError = vi.hoisted(() => vi.fn());
-vi.mock('sonner', () => ({ toast: { error: toastError } }));
+const toastSuccess = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { error: toastError, success: toastSuccess } }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -38,6 +39,7 @@ let queryClient: QueryClient;
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   toastError.mockClear();
+  toastSuccess.mockClear();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -184,21 +186,33 @@ it('creates a paused Slack reaction directly and preserves the draft after a fai
   });
 });
 
-it('reports a failed save after the reaction form closes', async () => {
-  const pending = Promise.withResolvers<{ id: string }>();
-  const create = vi.fn(() => pending.promise);
-  await render(create);
-  await chooseAgentCreation(container, 'slack-reaction');
-  const { submit } = await fillReactionDraft('C123');
-  await act(() => submit.click());
-  await waitForReact(() => expect(create).toHaveBeenCalledOnce());
-  await chooseAgentCreation(container, 'event');
-  expect(container.querySelector('textarea[name="prompt"]')).toBeNull();
-  await act(() => pending.reject(new Error('Slack channel is unavailable.')));
-  await waitForReact(() =>
-    expect(toastError).toHaveBeenCalledWith(
-      "Couldn't create Slack reaction automation. Slack channel is unavailable.",
-      expect.any(Object)
-    )
-  );
-});
+it.each(['failure', 'success'] as const)(
+  'reports %s after the reaction form closes',
+  async (outcome) => {
+    const pending = Promise.withResolvers<{ id: string }>();
+    const create = vi.fn(() => pending.promise);
+    await render(create);
+    await chooseAgentCreation(container, 'slack-reaction');
+    const { submit } = await fillReactionDraft('C123');
+    await act(() => submit.click());
+    await waitForReact(() => expect(create).toHaveBeenCalledOnce());
+    await chooseAgentCreation(container, 'event');
+    expect(container.querySelector('textarea[name="prompt"]')).toBeNull();
+    if (outcome === 'failure') {
+      await act(() => pending.reject(new Error('Slack channel is unavailable.')));
+      await waitForReact(() =>
+        expect(toastError.mock.calls.map(([message]) => message)).toEqual([
+          "Couldn't create Slack reaction automation. Slack channel is unavailable.",
+        ])
+      );
+    } else {
+      await act(() => pending.resolve({ id: 'created-reaction' }));
+      await waitForReact(() =>
+        expect(toastSuccess.mock.calls.map(([message]) => message)).toEqual([
+          'Slack reaction automation created. Enable it from Automations.',
+        ])
+      );
+    }
+    expect(container.querySelector('output')?.textContent).toBe('/projects/owner/agents');
+  }
+);
