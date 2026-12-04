@@ -98,7 +98,8 @@ function Full({ workspaceId, onResult, suspended }: SurfaceProps) {
     workspaceId,
     slug: 'project',
     sessions,
-    inputRef,
+    // The container defers this until the chat can take input; this chat always can.
+    requestComposerFocus: () => inputRef.current?.focus(),
     selectedDbSessionId,
     setSelectedDbSessionId,
     onArchiveGitIndexLocked: vi.fn(),

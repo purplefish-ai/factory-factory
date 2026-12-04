@@ -146,7 +146,13 @@ vi.mock('./use-workspace-has-changes', () => ({ useWorkspaceHasChanges: () => fa
 vi.mock('./use-archived-workspace-redirect', () => ({
   useArchivedWorkspaceRedirect: () => undefined,
 }));
-vi.mock('./use-auto-focus-chat-input', () => ({ useAutoFocusChatInput: () => undefined }));
+vi.mock('./use-auto-focus-chat-input', () => ({
+  useAutoFocusChatInput: () => undefined,
+  useComposerFocusRequest: () => ({
+    request: { id: 0, from: null },
+    requestFocus: () => undefined,
+  }),
+}));
 vi.mock('./workspace-detail-view', () => ({
   WorkspaceDetailView: (props: WorkspaceDetailViewProps) => {
     lastViewProps = props;

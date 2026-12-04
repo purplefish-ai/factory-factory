@@ -40,7 +40,8 @@
           "options": {
             "hooks": [
               { "name": "useLatestRef", "stableResult": true },
-              { "name": "useStableCallback", "stableResult": true }
+              { "name": "useStableCallback", "stableResult": true },
+              { "name": "useMounted", "stableResult": true }
             ]
           }
         },

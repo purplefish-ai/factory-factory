@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { voiceModeEvents } from '@/client/lib/voice-mode-events';
 import type { UseMicCaptureOptions } from './use-mic-capture';
 import { VoiceModeToggle } from './voice-mode-toggle';
 
@@ -21,19 +22,50 @@ vi.mock('./use-mic-capture', () => ({
     return capture;
   },
 }));
-const playback = vi.hoisted(() => ({ enabled: false }));
+const playback = vi.hoisted(() => ({ enabled: false, isSpeaking: false }));
 vi.mock('./use-voice-playback', () => ({
   useVoicePlayback: (options: { enabled: boolean }) => {
     playback.enabled = options.enabled;
-    return { isSpeaking: false, primeAudioContext: vi.fn() };
+    return { isSpeaking: playback.isSpeaking, primeAudioContext: vi.fn() };
   },
 }));
+const voiceConfig = vi.hoisted(() => ({ data: { enabled: true, hasApiKey: true } }));
 vi.mock('@/client/lib/trpc', () => ({
   trpc: {
-    voice: { getConfig: { useQuery: () => ({ data: { enabled: true, hasApiKey: true } }) } },
+    voice: { getConfig: { useQuery: () => ({ data: { ...voiceConfig.data } }) } },
   },
 }));
-vi.mock('@/client/lib/sound', () => ({ playSound: vi.fn() }));
+const playSound = vi.hoisted(() => vi.fn());
+vi.mock('@/client/lib/sound', () => ({ playSound }));
+
+beforeEach(() => {
+  capture.isCapturing = false;
+  capture.isConnecting = false;
+  capture.start.mockClear();
+  capture.stop.mockClear();
+  playback.isSpeaking = false;
+  voiceConfig.data = { enabled: true, hasApiKey: true };
+  playSound.mockClear();
+});
+
+function mount() {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  return {
+    container,
+    render: (props: { sessionId?: string | null; running?: boolean } = {}) =>
+      flushSync(() =>
+        root.render(
+          <VoiceModeToggle
+            sessionId={props.sessionId === undefined ? 'session-1' : props.sessionId}
+            running={props.running}
+            onFinalTranscript={vi.fn()}
+          />
+        )
+      ),
+    unmount: () => flushSync(() => root.unmount()),
+  };
+}
 
 describe('VoiceModeToggle session invalidation', () => {
   it.each([
@@ -84,6 +116,67 @@ describe('VoiceModeToggle capture errors', () => {
       expect(playback.enabled).toBe(false);
     } finally {
       flushSync(() => root.unmount());
+    }
+  });
+});
+
+describe('VoiceModeToggle availability', () => {
+  it.each([
+    ['disables voice mode', { enabled: false, hasApiKey: true }],
+    ['removes the API key', { enabled: true, hasApiKey: false }],
+  ])('stops capture and hides when an admin %s', (_change, nextConfig) => {
+    capture.isCapturing = true;
+    const view = mount();
+    try {
+      view.render();
+      expect(view.container.querySelector('button')).not.toBeNull();
+      expect(capture.stop).not.toHaveBeenCalled();
+      voiceConfig.data = nextConfig;
+      view.render();
+      expect(capture.stop).toHaveBeenCalledOnce();
+      expect(view.container.innerHTML).toBe('');
+    } finally {
+      view.unmount();
+    }
+  });
+});
+
+describe('VoiceModeToggle voice mode channel', () => {
+  it('reports capture changes and reports off when unmounted mid-capture', () => {
+    const reports: boolean[] = [];
+    const unsubscribe = voiceModeEvents.subscribe(({ active }) => reports.push(active));
+    const view = mount();
+    try {
+      view.render();
+      capture.isCapturing = true;
+      view.render();
+      view.unmount();
+      expect(reports).toEqual([false, false, true, false]);
+    } finally {
+      unsubscribe();
+    }
+  });
+});
+
+describe('VoiceModeToggle thinking cue', () => {
+  it('plays once when a captured turn starts running, not when playback ends into it', () => {
+    capture.isCapturing = true;
+    const view = mount();
+    try {
+      view.render({ running: false });
+      view.render({ running: true });
+      expect(playSound).toHaveBeenCalledExactlyOnceWith('sounds/voice-thinking-start.mp3', {
+        volume: 0.3,
+      });
+      expect(view.container.querySelector('output')?.textContent).toBe('Thinking');
+
+      playback.isSpeaking = true;
+      view.render({ running: true });
+      playback.isSpeaking = false;
+      view.render({ running: true });
+      expect(playSound).toHaveBeenCalledOnce();
+    } finally {
+      view.unmount();
     }
   });
 });

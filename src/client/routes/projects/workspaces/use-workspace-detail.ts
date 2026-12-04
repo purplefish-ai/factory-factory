@@ -112,7 +112,8 @@ interface UseSessionManagementOptions {
   workspaceId: string;
   slug: string;
   sessions: ReturnType<typeof useWorkspaceData>['sessions'];
-  inputRef: React.RefObject<HTMLTextAreaElement | null>;
+  /** Focuses the composer once the chat the user opened or created can take input. */
+  requestComposerFocus: () => void;
   selectedDbSessionId: string | null;
   setSelectedDbSessionId: (id: string | null) => void;
   onArchiveGitIndexLocked: () => void;
@@ -164,7 +165,7 @@ export function useSessionManagement({
   workspaceId,
   slug,
   sessions,
-  inputRef,
+  requestComposerFocus,
   selectedDbSessionId,
   setSelectedDbSessionId,
   onArchiveGitIndexLocked,
@@ -188,7 +189,7 @@ export function useSessionManagement({
       }
       setSelectedDbSessionId(session.id);
       if (kind === 'chat') {
-        setTimeout(() => inputRef.current?.focus(), 0);
+        requestComposerFocus();
       }
     },
   });
@@ -249,9 +250,9 @@ export function useSessionManagement({
       // The WebSocket connection is keyed by dbSessionId, so changing it will
       // automatically reconnect and load the correct session.
       setSelectedDbSessionId(dbSessionId);
-      setTimeout(() => inputRef.current?.focus(), 0);
+      requestComposerFocus();
     },
-    [inputRef, setSelectedDbSessionId]
+    [requestComposerFocus, setSelectedDbSessionId]
   );
 
   const handleCloseSession = useStableCallback((dbSessionId: string) => {

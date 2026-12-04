@@ -33,6 +33,7 @@ import queryErrorHandled from './rules/query-error-handled.mjs';
 import queryOwner from './rules/query-owner.mjs';
 import stableContextValue from './rules/stable-context-value.mjs';
 import tooltipProviderRoot from './rules/tooltip-provider-root.mjs';
+import typedBrowserEvents from './rules/typed-browser-events.mjs';
 import usePendingProp from './rules/use-pending-prop.mjs';
 import useStatusCallout from './rules/use-status-callout.mjs';
 
@@ -72,6 +73,7 @@ export default {
     'query-owner': queryOwner,
     'stable-context-value': stableContextValue,
     'tooltip-provider-root': tooltipProviderRoot,
+    'typed-browser-events': typedBrowserEvents,
     'use-pending-prop': usePendingProp,
     'use-status-callout': useStatusCallout,
   },

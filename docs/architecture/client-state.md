@@ -72,8 +72,7 @@ passive update stays.
 
 Setting state after unmount is a no-op, so a "mounted" ref is only needed to
 skip a real side effect, such as a toast, navigation or a parent callback. Each
-remaining one says which. New ones use `useMounted`
-(`src/client/hooks/use-mounted.ts`).
+one uses `useMounted` (`src/client/hooks/use-mounted.ts`) and says which.
 
 ## Streamed state and layout
 
@@ -140,3 +139,16 @@ that keeps its result (`useMemo`, `useCallback`, `useRef`, `useStableCallback`,
   positions in a virtualized list. Plain-text logs (dev, post-run, setup and
   init output) render through the workspace feature's `FollowLog`, which adds
   the shared mono style and placeholder.
+
+## Window events
+
+Components with no other view into each other, such as the app-root notification
+manager and the voice toggle, talk through typed window events. A channel is one
+`defineBrowserEvent(name, schema)` (`src/client/lib/browser-events.ts`) in its
+own `src/client/lib/*-events.ts` module; subscribers receive only details that
+pass the schema. In `src/client/`, `src/components/`, `src/hooks/` and
+`src/lib/`, `factory/typed-browser-events` rejects `new CustomEvent`, dispatches
+on the window, `globalThis`, `self` or the document, and listeners for a literal
+custom event name (one with `-` or `:`) everywhere but `browser-events.ts`.
+Tests, test helpers and stories are exempt, and its exceptions file lists the
+one listener for an event Vite dispatches.

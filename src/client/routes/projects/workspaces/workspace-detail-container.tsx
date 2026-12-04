@@ -23,7 +23,7 @@ import { WorkspaceDetailHeaderSlot } from '@/client/routes/projects/workspaces/w
 import { isSessionSummaryWorking } from '@/shared/session-runtime';
 import { forgetResumeWorkspace } from './resume-workspace-storage';
 import { useArchivedWorkspaceRedirect } from './use-archived-workspace-redirect';
-import { useAutoFocusChatInput } from './use-auto-focus-chat-input';
+import { useAutoFocusChatInput, useComposerFocusRequest } from './use-auto-focus-chat-input';
 import { useSelectedSessionId } from './use-selected-session-id';
 import { useSessionManagement, useWorkspaceData } from './use-workspace-detail';
 import { useWorkspaceHasChanges } from './use-workspace-has-changes';
@@ -116,6 +116,7 @@ export function WorkspaceDetailContainer() {
   const chatSession = useChatSessionStore();
   const chat = useChatSessionSummary(chatSession);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const composerFocus = useComposerFocusRequest();
 
   // Summaries retain request metadata like snapshots do. Their consumers apply
   // canonical lifecycle precedence; the chat footer additionally requires a running prompt.
@@ -158,7 +159,7 @@ export function WorkspaceDetailContainer() {
     workspaceId: workspaceId,
     slug: slug,
     sessions,
-    inputRef,
+    requestComposerFocus: composerFocus.requestFocus,
     selectedDbSessionId,
     setSelectedDbSessionId,
     onArchiveGitIndexLocked: () => setArchiveGitLockDialogOpen(true),
@@ -255,6 +256,8 @@ export function WorkspaceDetailContainer() {
     activeTabId,
     loadingSession: chat.loadingSession,
     connected: chat.connected,
+    runtimeSessionId: chat.runtimeSessionId,
+    focusRequest: composerFocus.request,
     inputRef,
   });
 

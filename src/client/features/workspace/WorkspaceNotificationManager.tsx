@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { z } from 'zod';
 import { runInBackground } from '@/client/lib/background-task';
 import {
   readBrowserNotificationsEnabled,
@@ -12,17 +11,14 @@ import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { playSound } from '@/client/lib/sound';
 import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
+import { voiceModeEvents } from '@/client/lib/voice-mode-events';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import { claimWorkspaceCompletion } from '@/client/lib/workspace-notification-claim';
+import {
+  type WorkspaceNotificationRequest as NotificationRequest,
+  workspaceNotificationEvents,
+} from '@/client/lib/workspace-notification-events';
 import { fetchWorkspaceDetail } from '@/client/lib/workspace-queries';
-
-const notificationRequestSchema = z.object({
-  workspaceId: z.string().min(1),
-  workspaceName: z.string().min(1),
-  sessionCount: z.number().int().positive(),
-  finishedAt: z.iso.datetime(),
-});
-
-type NotificationRequest = z.infer<typeof notificationRequestSchema>;
 
 function rememberCompletion(seen: Set<string>, request: NotificationRequest): boolean {
   const identity = JSON.stringify([request.workspaceId, request.finishedAt]);
@@ -78,18 +74,13 @@ export function WorkspaceNotificationManager() {
   // Bound remembered completion identities while suppressing replay duplicates.
   const completedRef = useRef(new Set<string>());
 
-  useEffect(() => {
-    const onVoiceChanged = (event: Event) => {
-      const parsed = z
-        .object({ active: z.boolean() })
-        .safeParse(event instanceof CustomEvent ? event.detail : undefined);
-      if (parsed.success) {
-        voiceModeActiveRef.current = parsed.data.active;
-      }
-    };
-    window.addEventListener('voice-mode-changed', onVoiceChanged);
-    return () => window.removeEventListener('voice-mode-changed', onVoiceChanged);
-  }, []);
+  useEffect(
+    () =>
+      voiceModeEvents.subscribe(({ active }) => {
+        voiceModeActiveRef.current = active;
+      }),
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -118,29 +109,16 @@ export function WorkspaceNotificationManager() {
       }
       showDesktopNotification(request, () => openWorkspace(request.workspaceId));
     };
-    const onCompletion = (event: Event) => {
-      const parsed = notificationRequestSchema.safeParse(
-        event instanceof CustomEvent ? event.detail : undefined
-      );
-      if (!parsed.success) {
+    const unsubscribe = workspaceNotificationEvents.subscribe((request) => {
+      if (!rememberCompletion(completedRef.current, request)) {
         return;
       }
-      const { workspaceId } = parsed.data;
-      if (!rememberCompletion(completedRef.current, parsed.data)) {
-        return;
-      }
-      window.dispatchEvent(
-        new CustomEvent('workspace-attention-required', { detail: { workspaceId } })
-      );
-      runInBackground(
-        deliverCompletion(parsed.data),
-        "Couldn't deliver the workspace notification."
-      );
-    };
-    window.addEventListener('workspace-notification-request', onCompletion);
+      workspaceAttentionEvents.dispatch({ workspaceId: request.workspaceId });
+      runInBackground(deliverCompletion(request), "Couldn't deliver the workspace notification.");
+    });
     return () => {
       active = false;
-      window.removeEventListener('workspace-notification-request', onCompletion);
+      unsubscribe();
     };
   }, [utils, queryClient, navigate]);
   return null;

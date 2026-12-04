@@ -1,0 +1,3 @@
+{
+  "src/client/lib/chunk-load-recovery.ts": "Listens for vite:preloadError, which Vite dispatches on the window when a lazy chunk fails to load; the app never dispatches it."
+}

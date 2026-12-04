@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
@@ -57,13 +58,7 @@ function initialAgentSelection(
 export function useAgentsController(project: AgentProject, kind: AgentKind = 'scheduled') {
   const location = useLocation();
   // Decides whether a finished action may navigate or must toast instead.
-  const active = useRef(true);
-  useEffect(() => {
-    active.current = true;
-    return () => {
-      active.current = false;
-    };
-  }, []);
+  const active = useMounted();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [mode, setMode] = useState<

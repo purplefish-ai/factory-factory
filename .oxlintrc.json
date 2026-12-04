@@ -168,6 +168,17 @@
       }
     },
     {
+      "files": [
+        "src/client/**/*.{ts,tsx}",
+        "src/components/**/*.{ts,tsx}",
+        "src/hooks/**/*.{ts,tsx}",
+        "src/lib/**/*.{ts,tsx}"
+      ],
+      "rules": {
+        "factory/typed-browser-events": "error"
+      }
+    },
+    {
       "files": ["src/backend/**/*.ts"],
       "rules": {
         "factory/no-service-singleton": "error"
@@ -221,7 +232,8 @@
         "factory/no-raw-tab-role": "off",
         "factory/stable-context-value": "off",
         "factory/no-raw-details": "off",
-        "factory/no-raw-pre": "off"
+        "factory/no-raw-pre": "off",
+        "factory/typed-browser-events": "off"
       }
     },
     {
@@ -252,6 +264,15 @@
       }
     },
     {
+      "files": [
+        "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}",
+        "src/**/{testing,test-utils}/**"
+      ],
+      "rules": {
+        "factory/typed-browser-events": "off"
+      }
+    },
+    {
       "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.stories.tsx"],
       "rules": {
         "typescript/no-non-null-assertion": "off",
@@ -263,7 +284,8 @@
       "rules": {
         "factory/no-state-sync-effect": "off",
         "factory/no-raw-details": "off",
-        "factory/no-raw-pre": "off"
+        "factory/no-raw-pre": "off",
+        "factory/typed-browser-events": "off"
       }
     },
     {

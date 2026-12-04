@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
-import { act, useLayoutEffect, useRef } from 'react';
+import { act, useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -59,12 +59,11 @@ function RouteProbe({
   onResult: (route: ReturnType<typeof useSessionManagement>) => void;
   locked: () => void;
 }) {
-  const inputRef = useRef<HTMLTextAreaElement>(null);
   const route = useSessionManagement({
     workspaceId,
     slug: 'project',
     sessions: [],
-    inputRef,
+    requestComposerFocus: vi.fn(),
     selectedDbSessionId: null,
     setSelectedDbSessionId: vi.fn(),
     onArchiveGitIndexLocked: locked,
