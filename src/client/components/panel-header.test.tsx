@@ -40,6 +40,12 @@ it('renders no heading or title row without a title, icon, meta or actions', () 
   expect(root(body).textContent).toBe('Delivery could not be confirmed.');
 });
 
+it('treats empty and false slots as absent, so no nameless heading renders', () => {
+  const body = render(<PanelHeader title="" meta={false} description="" actions={false} />);
+  expect(body.querySelector('h1, h2, h3, h4')).toBeNull();
+  expect(root(body).children).toHaveLength(0);
+});
+
 it('hides the leading icon from assistive technology and renders every slot', () => {
   const body = render(
     <PanelHeader

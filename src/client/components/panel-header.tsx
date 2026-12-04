@@ -122,8 +122,9 @@ interface Slots {
   children: ReactNode;
 }
 
+/** Whether a slot renders anything; an empty string would leave a nameless heading. */
 function has(node: ReactNode): boolean {
-  return node !== undefined && node !== null && node !== false;
+  return node !== undefined && node !== null && node !== false && node !== '';
 }
 
 /** Every slot on one row; status text and controls share the free width. */
