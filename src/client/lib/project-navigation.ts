@@ -63,3 +63,17 @@ export function hasExplicitLegacyProjectOwner(pathname: string, search: string):
     (/^\/reviews\/?$/i.test(pathname) && !!new URLSearchParams(search).get('repo'))
   );
 }
+
+/** The project slug a URL names, decoded; `null` off project routes and on project creation. */
+export function getProjectSlugFromPath(pathname: string): string | null {
+  const match = pathname.match(/^\/projects\/([^/]+)/i);
+  const segment = match?.[1];
+  if (!segment || /^\/projects\/new\/?$/i.test(pathname)) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+}

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
-import { useProjectHeaderNavigation } from '@/client/hooks/use-project-header-navigation';
+import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { SettingsTabsList } from './settings-tabs-list';
 
 function GlobalSettingsHeader() {

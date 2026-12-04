@@ -4,8 +4,12 @@ import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { AppHeaderProvider, useAppHeaderContext } from '@/client/components/app-header-context';
-import { AppNavigationDataProvider } from '@/client/hooks/use-app-navigation-data';
+import {
+  AppHeaderProvider,
+  useAppHeaderSetters,
+  useAppHeaderState,
+} from '@/client/components/app-header-context';
+import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { useProjectReviewRequests } from '@/client/hooks/use-project-review-requests';
 import { trpc } from '@/client/lib/trpc';
 import ReviewsPage from './reviews';
@@ -94,7 +98,6 @@ function ReviewsStoryNavigation() {
         reviewCount: reviews.prs.filter((pr) => pr.reviewDecision !== 'APPROVED').length,
         agentsSummary: undefined,
         needsAttention: () => false,
-        clearAttention: fn(),
         currentWorkspaceId: undefined,
       }}
     >
@@ -106,7 +109,8 @@ function ReviewsStoryNavigation() {
 }
 
 function ReviewsHeader() {
-  const { title, setLeftStartSlot } = useAppHeaderContext();
+  const { title } = useAppHeaderState();
+  const { setLeftStartSlot } = useAppHeaderSetters();
   return (
     <header className="flex items-center gap-3 border-b p-3">
       {title}

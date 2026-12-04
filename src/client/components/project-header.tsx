@@ -2,7 +2,7 @@ import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { useLocation } from 'react-router';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
-import { useProjectHeaderNavigation } from '@/client/hooks/use-project-header-navigation';
+import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { getProjectSection } from '@/client/lib/project-navigation';
 
 export interface ProjectNavigationProject {

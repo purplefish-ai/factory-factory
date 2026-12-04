@@ -3,17 +3,24 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppHeaderProvider, useAppHeaderContext } from '@/client/components/app-header-context';
+import { AppHeaderProvider, useAppHeaderSetters } from '@/client/components/app-header-context';
 import { setPendingWorkspace } from '@/client/lib/pending-workspace';
 import WorkspaceDetailPage from './detail';
 
-vi.mock('@/client/hooks/use-app-navigation-data', () => ({
-  getProjectSlugFromPath: () => 'project',
-  useAppNavigationDataContext: () => ({ selectedProjectSlug: 'project' }),
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  useNavigationProjects: () => ({
+    projects: undefined,
+    projectsError: null,
+    selectedProjectSlug: 'project',
+  }),
+  useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
 vi.mock('@/client/lib/trpc', () => ({
   trpc: {
     project: {
+      list: { useQuery: () => ({ data: undefined, error: null, refetch: vi.fn() }) },
       getBySlug: {
         useQuery: () => ({ data: { id: 'project-id', slug: 'project', name: 'Test project' } }),
       },
@@ -34,7 +41,7 @@ vi.mock('./workspace-detail-container', () => ({
 }));
 
 function TestHeader() {
-  const { setLeftStartSlot } = useAppHeaderContext();
+  const { setLeftStartSlot } = useAppHeaderSetters();
   return <header ref={setLeftStartSlot} />;
 }
 

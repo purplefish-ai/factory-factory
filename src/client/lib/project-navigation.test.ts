@@ -4,6 +4,7 @@ import {
   getProjectSection,
   getProjectNewWorkspacePath,
   getProjectSectionPath,
+  getProjectSlugFromPath,
   hasExplicitLegacyProjectOwner,
   isProjectBoardPath,
 } from './project-navigation';
@@ -48,4 +49,18 @@ it('recognizes only the board itself, not workspace detail or creation routes', 
 });
 it('builds the board URL that opens the new workspace form', () => {
   expect(getProjectNewWorkspacePath('a/b')).toBe('/projects/a%2Fb/workspaces?new=1');
+});
+
+it.each([
+  ['/PROJECTS/space%20here/agents', 'space here'],
+  ['/Projects/a%2Fb/reviews', 'a/b'],
+  ['/PROJECTS/NEW/', null],
+  ['/projects/new', null],
+  ['/projects/new/', null],
+  ['/projects/new/workspaces', 'new'],
+  ['/projects/new/settings', 'new'],
+  ['/projects/new/workspaces/w1', 'new'],
+  ['/admin', null],
+])('reads the project slug in %s as %s', (path, slug) => {
+  expect(getProjectSlugFromPath(path)).toBe(slug);
 });

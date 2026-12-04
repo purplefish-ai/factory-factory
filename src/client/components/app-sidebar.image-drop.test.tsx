@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useWorkspaceCreationDraft } from '@/client/features/kanban/use-workspace-creation-draft';
 import { getWorkspaceCreationDraftSnapshot } from '@/client/features/kanban/workspace-creation-draft-storage';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { waitForReact } from '@/test-utils/react-act';
 import { AppSidebar } from './app-sidebar';
@@ -52,7 +52,6 @@ const navigation: AppNavigationData = {
   reviewCount: 0,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: vi.fn(),
   currentWorkspaceId: undefined,
 };
 
@@ -75,7 +74,9 @@ it('saves an image dropped on the sidebar while the creation form is still loadi
     root.render(
       <MemoryRouter initialEntries={[`/projects/${projectId}/workspaces`]}>
         <SidebarProvider>
-          <AppSidebar navData={navigation} />
+          <AppNavigationDataProvider value={navigation}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )
@@ -110,7 +111,9 @@ it('closes the new workspace form when another project is selected', async () =>
   const sidebar = (navData: AppNavigationData) => (
     <MemoryRouter initialEntries={[`/projects/${projectId}/workspaces`]}>
       <SidebarProvider>
-        <AppSidebar navData={navData} />
+        <AppNavigationDataProvider value={navData}>
+          <AppSidebar />
+        </AppNavigationDataProvider>
       </SidebarProvider>
     </MemoryRouter>
   );

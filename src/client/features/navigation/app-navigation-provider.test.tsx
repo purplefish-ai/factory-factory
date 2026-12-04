@@ -1,7 +1,15 @@
-import { act, createElement, memo, useState } from 'react';
+import {
+  act,
+  createElement,
+  memo,
+  type ReactNode,
+  useLayoutEffect,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Link, MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
@@ -18,19 +26,14 @@ vi.mock('@/client/routes/admin/ProjectSettingsSection', () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
-  listForProject: vi.fn(() => ({ data: { workspaces: [], reviewCount: 0 } })),
+  listForProject: vi.fn(() => ({ data: { workspaces: [] as unknown[], reviewCount: 0 } })),
   mutate: vi.fn(),
   getBySlug: vi.fn(),
   reviewQuery: vi.fn(),
   resetReviews: vi.fn(),
   projectListQuery: vi.fn(),
   refetchProjectList: vi.fn(async () => ({ data: [] })),
-  refetchBoardCounts: vi.fn<() => Promise<unknown>>().mockResolvedValue({ data: [] }),
-  boardCountsData: undefined as
-    | Array<{ id: string; boardCounts: { working: number; waiting: number } }>
-    | undefined,
-  boardCountsError: null as Error | null,
-  attention: { needsAttention: () => false, clearAttention: vi.fn() },
+  needsAttention: () => false,
   // React Query keeps one data reference until the data changes.
   projects: [
     {
@@ -79,16 +82,9 @@ vi.mock('@/client/lib/trpc', () => ({
     project: {
       getBySlug: { useQuery: mocks.getBySlug },
       list: {
-        useQuery: (
-          input: { includeBoardCounts?: boolean } = {},
-          options?: { enabled?: boolean }
-        ) => {
+        useQuery: (input: unknown, options?: unknown) => {
           mocks.projectListQuery(input, options);
-          return {
-            refetch: input.includeBoardCounts ? mocks.refetchBoardCounts : mocks.refetchProjectList,
-            error: input.includeBoardCounts ? mocks.boardCountsError : null,
-            data: input.includeBoardCounts ? mocks.boardCountsData : mocks.projects,
-          };
+          return { refetch: mocks.refetchProjectList, error: null, data: mocks.projects };
         },
       },
     },
@@ -100,48 +96,46 @@ vi.mock('@/client/lib/trpc', () => ({
   },
 }));
 vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/hooks/use-workspace-attention', () => ({
-  // The real hook keeps both callbacks until the attention set changes.
-  useWorkspaceAttention: () => mocks.attention,
+vi.mock('./use-workspace-attention', () => ({
+  // The real hook keeps its callback until the attention set changes.
+  useWorkspaceAttention: () => mocks.needsAttention,
 }));
 
+import { AppNavigationProvider } from './app-navigation-provider';
 import {
-  AppNavigationDataProvider,
-  getProjectSlugFromPath,
-  useAppNavigationData,
-  useAppNavigationDataContext,
-} from './use-app-navigation-data';
+  useNavigationProjects,
+  useNavigationSummary,
+  useNavigationWorkspaces,
+} from './navigation-context';
+
+function NavigationProbe({
+  selected,
+}: {
+  selected: { selectedProjectSlug?: string; selectedProjectId?: string; reviewCount?: number };
+}) {
+  const { selectedProjectSlug, selectedProjectId } = useNavigationProjects();
+  selected.selectedProjectSlug = selectedProjectSlug;
+  selected.selectedProjectId = selectedProjectId;
+  selected.reviewCount = useNavigationSummary().reviewCount;
+  return null;
+}
 
 function NavigationHarness({
   selected,
+  children,
 }: {
-  selected: {
-    selectedProjectSlug?: string;
-    selectedProjectId?: string;
-    reviewCount?: number;
-    projects?: Array<{ id: string; boardCounts?: { working: number; waiting: number } }>;
-  };
+  selected: Parameters<typeof NavigationProbe>[0]['selected'];
+  children?: ReactNode;
 }) {
-  const navigation = useAppNavigationData();
-  selected.selectedProjectSlug = navigation.selectedProjectSlug;
-  selected.selectedProjectId = navigation.selectedProjectId;
-  selected.reviewCount = navigation.reviewCount;
-  selected.projects = navigation.projects;
   return (
-    <button
-      onClick={() => {
-        void navigation.refetchProjects({ includeBoardCounts: true });
-      }}
-    >
-      Open projects
-    </button>
+    <AppNavigationProvider>
+      <NavigationProbe selected={selected} />
+      {children}
+    </AppNavigationProvider>
   );
 }
 
 beforeEach(() => {
-  mocks.boardCountsData = undefined;
-  mocks.boardCountsError = null;
-  mocks.refetchBoardCounts.mockReset().mockResolvedValue({ data: [] });
   mocks.refetchProjectList.mockClear();
   mocks.reviewQuery.mockReset().mockReturnValue({
     data: {
@@ -165,25 +159,6 @@ beforeEach(() => {
 });
 
 describe('project route selection', () => {
-  it.each([
-    ['/PROJECTS/space%20here/agents', 'space here'],
-    ['/Projects/a%2Fb/reviews', 'a/b'],
-    ['/PROJECTS/NEW/', null],
-  ])('decodes the React Router URL owner in %s', (path, slug) => {
-    expect(getProjectSlugFromPath(path)).toBe(slug);
-  });
-
-  it.each(['/projects/new', '/projects/new/'])('keeps %s as the project creation route', (path) => {
-    expect(getProjectSlugFromPath(path)).toBeNull();
-  });
-
-  it.each(['/projects/new/workspaces', '/projects/new/settings', '/projects/new/workspaces/w1'])(
-    'recognizes the project slug in %s',
-    (path) => {
-      expect(getProjectSlugFromPath(path)).toBe('new');
-    }
-  );
-
   it.each([true, false])(
     'preserves global selection when opening project settings (direct=%s)',
     async (direct) => {
@@ -427,88 +402,158 @@ it('does not treat initial project metadata without an ID as a previous scope', 
   }
 });
 
-it('loads menu counts on demand and hides cached counts after a failed refresh', async () => {
+it('reads the project list through one query', () => {
   mocks.projectListQuery.mockClear();
-  mocks.refetchBoardCounts.mockImplementation(() => {
-    mocks.boardCountsData = [{ id: 'alpha-id', boardCounts: { working: 3, waiting: 2 } }];
-    return Promise.resolve({ data: mocks.boardCountsData });
-  });
-  const selected: Parameters<typeof NavigationHarness>[0]['selected'] = {};
-  const container = document.createElement('div');
-  const root = createRoot(container);
-  const render = () =>
-    root.render(
-      <MemoryRouter>
-        <NavigationHarness selected={selected} />
-      </MemoryRouter>
-    );
-  try {
-    await act(render);
-    expect(mocks.projectListQuery).toHaveBeenCalledWith(
-      { isArchived: false, includeBoardCounts: true },
-      { enabled: false }
-    );
-    expect(mocks.refetchBoardCounts).not.toHaveBeenCalled();
-    await act(() => container.querySelector('button')?.click());
-    await act(render);
-    expect(mocks.refetchProjectList).toHaveBeenCalledOnce();
-    expect(mocks.refetchBoardCounts).toHaveBeenCalledOnce();
-    expect(selected.projects?.find((project) => project.id === 'alpha-id')?.boardCounts).toEqual({
-      working: 3,
-      waiting: 2,
-    });
-    mocks.refetchBoardCounts.mockImplementationOnce(() => {
-      mocks.boardCountsError = new Error('Counts unavailable');
-      return Promise.resolve({ isError: true });
-    });
-    await act(() => container.querySelector('button')?.click());
-    await act(render);
-    expect(
-      selected.projects?.find((project) => project.id === 'alpha-id')?.boardCounts
-    ).toBeUndefined();
-  } finally {
-    await act(() => root.unmount());
-    localStorage.clear();
-  }
-});
-
-let contextRenders = 0;
-let rerenderHost: () => void = () => undefined;
-const ContextConsumer = memo(function ContextConsumer() {
-  contextRenders += 1;
-  useAppNavigationDataContext();
-  return null;
-});
-
-function NavigationHost() {
-  const [, setRenderCount] = useState(0);
-  rerenderHost = () => setRenderCount((count) => count + 1);
-  const navigation = useAppNavigationData();
-  return (
-    <AppNavigationDataProvider value={navigation}>
-      <ContextConsumer />
-    </AppNavigationDataProvider>
-  );
-}
-
-it('keeps the context value when the layout re-renders without new navigation data', async () => {
-  localStorage.setItem(SELECTED_PROJECT_KEY, 'alpha');
-  window.history.replaceState({}, '', '/');
   const root = createRoot(document.createElement('div'));
   try {
-    await act(() =>
+    flushSync(() =>
       root.render(
-        <MemoryRouter initialEntries={['/']}>
-          <NavigationHost />
+        <MemoryRouter>
+          <NavigationHarness selected={{}} />
         </MemoryRouter>
       )
     );
-    const settled = contextRenders;
-    await act(() => rerenderHost());
-    await act(() => rerenderHost());
-    expect(contextRenders - settled).toBe(0);
+    const inputs = new Set(
+      mocks.projectListQuery.mock.calls.map(([input]) => JSON.stringify(input))
+    );
+    expect(inputs).toEqual(new Set([JSON.stringify({ isArchived: false })]));
+  } finally {
+    flushSync(() => root.unmount());
+    localStorage.clear();
+  }
+});
+
+const shown: string[] = [];
+function ShownProbe() {
+  const { selectedProjectSlug } = useNavigationProjects();
+  const { pathname } = useLocation();
+  useLayoutEffect(() => {
+    shown.push(`${pathname} ${selectedProjectSlug}`);
+  });
+  return null;
+}
+
+it('selects the URL project in the same render that shows the new URL', async () => {
+  localStorage.setItem(SELECTED_PROJECT_KEY, 'alpha');
+  shown.length = 0;
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(() =>
+      root.render(
+        <MemoryRouter initialEntries={['/projects/alpha/workspaces']}>
+          <NavigationHarness selected={{}}>
+            <ShownProbe />
+            <Link to="/projects/new/workspaces">New</Link>
+          </NavigationHarness>
+        </MemoryRouter>
+      )
+    );
+    await act(async () => container.querySelector('a')?.click());
+    expect(shown[0]).toBe('/projects/alpha/workspaces alpha');
+    expect(shown.at(-1)).toBe('/projects/new/workspaces new');
+    expect(shown).not.toContain('/projects/new/workspaces alpha');
+    expect(localStorage.getItem(SELECTED_PROJECT_KEY)).toBe('new');
   } finally {
     await act(() => root.unmount());
     localStorage.clear();
   }
+});
+
+const renders = { projects: 0, summary: 0, workspaces: 0 };
+const ProjectsConsumer = memo(function ProjectsConsumer() {
+  renders.projects += 1;
+  useNavigationProjects();
+  return null;
+});
+const SummaryConsumer = memo(function SummaryConsumer() {
+  renders.summary += 1;
+  useNavigationSummary();
+  return null;
+});
+const WorkspacesConsumer = memo(function WorkspacesConsumer() {
+  renders.workspaces += 1;
+  useNavigationWorkspaces();
+  return null;
+});
+let rerenderHost: () => void = () => undefined;
+function SubscriptionHost() {
+  const [, setRenderCount] = useState(0);
+  rerenderHost = () => setRenderCount((count) => count + 1);
+  return (
+    <AppNavigationProvider>
+      <ProjectsConsumer />
+      <SummaryConsumer />
+      <WorkspacesConsumer />
+    </AppNavigationProvider>
+  );
+}
+// A snapshot replaces the cached list, as the cache reconciler does.
+const store = {
+  workspaces: [] as Array<{ id: string; name: string; kanbanColumn: string }>,
+  listeners: new Set<() => void>(),
+};
+function publish(workspaces: typeof store.workspaces) {
+  store.workspaces = workspaces;
+  for (const listener of store.listeners) {
+    listener();
+  }
+}
+function subscribe(listener: () => void) {
+  store.listeners.add(listener);
+  return () => store.listeners.delete(listener);
+}
+function useStoredWorkspaces() {
+  const workspaces = useSyncExternalStore(subscribe, () => store.workspaces);
+  return { data: { workspaces, reviewCount: 0 } };
+}
+
+describe('context subscriptions', () => {
+  async function renderHost() {
+    localStorage.setItem(SELECTED_PROJECT_KEY, 'alpha');
+    mocks.listForProject.mockImplementation(useStoredWorkspaces);
+    publish([{ id: 'w1', name: 'One', kanbanColumn: 'WORKING' }]);
+    const root = createRoot(document.createElement('div'));
+    await act(() =>
+      root.render(
+        <MemoryRouter initialEntries={['/']}>
+          <SubscriptionHost />
+        </MemoryRouter>
+      )
+    );
+    Object.assign(renders, { projects: 0, summary: 0, workspaces: 0 });
+    return async () => {
+      await act(() => root.unmount());
+      localStorage.clear();
+      mocks.listForProject.mockReset();
+    };
+  }
+
+  it('keeps every value when the layout re-renders without new navigation data', async () => {
+    const dispose = await renderHost();
+    try {
+      await act(() => rerenderHost());
+      await act(() => rerenderHost());
+      expect(renders).toEqual({ projects: 0, summary: 0, workspaces: 0 });
+    } finally {
+      await dispose();
+    }
+  });
+
+  it('re-renders only workspace consumers for a snapshot that leaves the counts alone', async () => {
+    const dispose = await renderHost();
+    try {
+      await act(() => publish([{ id: 'w1', name: 'Renamed', kanbanColumn: 'WORKING' }]));
+      expect(renders).toEqual({ projects: 0, summary: 0, workspaces: 1 });
+      await act(() =>
+        publish([
+          { id: 'w1', name: 'Renamed', kanbanColumn: 'WORKING' },
+          { id: 'w2', name: 'Two', kanbanColumn: 'WAITING' },
+        ])
+      );
+      expect(renders).toEqual({ projects: 0, summary: 1, workspaces: 2 });
+    } finally {
+      await dispose();
+    }
+  });
 });

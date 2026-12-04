@@ -5,13 +5,22 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ProjectHeaderNavigation } from './project-header';
 
-vi.mock('@/client/hooks/use-app-navigation-data', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/hooks/use-app-navigation-data')>()),
-  useAppNavigationDataContext: () => ({
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  useNavigationProjects: () => ({
     projects: [{ id: 'active', slug: 'active', name: 'Active project' }],
+    projectsError: null,
     selectedProjectSlug: 'active',
-    selectProjectSlug: vi.fn(),
   }),
+  useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
+}));
+vi.mock('@/client/lib/trpc', () => ({
+  trpc: {
+    project: {
+      list: { useQuery: () => ({ data: undefined, error: null, refetch: vi.fn() }) },
+    },
+  },
 }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 afterEach(() => {

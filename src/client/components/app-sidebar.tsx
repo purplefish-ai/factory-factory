@@ -26,14 +26,19 @@ import type { ServerWorkspace } from '@/client/components/use-workspace-list-sta
 import { ErrorBoundary } from '@/client/error-boundary';
 import { WorkspaceCreationImageDropZone } from '@/client/features/kanban/workspace-creation-image-drop-zone';
 import {
-  getProjectSlugFromPath,
-  type useAppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
+  type AgentsSummary,
+  type NavigationSummary,
+  type NavigationWorkspacesState,
+  useNavigationProjects,
+  useNavigationSummary,
+  useNavigationWorkspaces,
+} from '@/client/features/navigation';
 import { type ProjectIssuesStatus, useProjectIssues } from '@/client/hooks/use-project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import {
   getProjectSection,
   getProjectSectionPath,
+  getProjectSlugFromPath,
   isProjectBoardPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
@@ -65,8 +70,6 @@ import { ThemeToggle } from './theme-toggle';
 import { useSidebarResize } from './use-sidebar-resize';
 import { WorkspaceItemContent } from './workspace-item-content';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
-
-type NavigationData = ReturnType<typeof useAppNavigationData>;
 
 // The creation form pulls in launch controls, draft storage and the composer;
 // load it on the first "+" click or image drop instead of at startup.
@@ -208,19 +211,23 @@ function WorkspaceGroup({
 
 /** A failed list load must not read as three empty groups. */
 function WorkspaceGroups({
-  navData,
+  workspaces,
+  selectedProjectId,
+  selectedProjectSlug,
   working,
   waiting,
   done,
 }: {
-  navData: NavigationData;
+  workspaces: NavigationWorkspacesState;
+  selectedProjectId: string | undefined;
+  selectedProjectSlug: string;
   working: ServerWorkspace[];
   waiting: ServerWorkspace[];
   done: ServerWorkspace[];
 }) {
-  const error = navData.serverWorkspacesError;
+  const error = workspaces.serverWorkspacesError;
   // Without a selected project the list is not requested, so its groups stay empty.
-  if (navData.serverWorkspaces === undefined && navData.selectedProjectId) {
+  if (workspaces.serverWorkspaces === undefined && selectedProjectId) {
     return error ? (
       <QueryErrorState
         title="Couldn't load workspaces"
@@ -234,9 +241,9 @@ function WorkspaceGroups({
     );
   }
   const groupProps = {
-    projectSlug: navData.selectedProjectSlug,
-    currentWorkspaceId: navData.currentWorkspaceId,
-    unreadMailCounts: navData.unreadMailCounts,
+    projectSlug: selectedProjectSlug,
+    currentWorkspaceId: workspaces.currentWorkspaceId,
+    unreadMailCounts: workspaces.unreadMailCounts,
   };
   return (
     <>
@@ -322,7 +329,7 @@ function AgentNavigationBadge({
   summary,
   descriptionId,
 }: {
-  summary: NavigationData['agentsSummary'];
+  summary: AgentsSummary | undefined;
   descriptionId: string;
 }) {
   if (!summary) {
@@ -349,28 +356,31 @@ function AgentNavigationBadge({
 }
 
 function ProjectFooterLinks({
-  navData,
+  selectedProjectId,
+  selectedProjectSlug,
+  navigationSummary,
   workingCount,
   waitingCount,
   onNavigate,
 }: {
-  navData: NavigationData;
+  selectedProjectId: string | undefined;
+  selectedProjectSlug: string;
+  navigationSummary: NavigationSummary;
   workingCount: number;
   waitingCount: number;
   onNavigate?: () => void;
 }) {
   const { pathname } = useLocation();
   const projectSlug =
-    getProjectSlugFromPath(pathname) ??
-    (navData.selectedProjectId ? navData.selectedProjectSlug : '');
+    getProjectSlugFromPath(pathname) ?? (selectedProjectId ? selectedProjectSlug : '');
   const activeSection = getProjectSection(pathname);
   const descriptionId = useId();
   const boardDescriptionId = useId();
-  const summary = projectSlug ? navData.agentsSummary : undefined;
+  const summary = projectSlug ? navigationSummary.agentsSummary : undefined;
   const showBoardCounts =
     Boolean(projectSlug) &&
-    projectSlug === navData.selectedProjectSlug &&
-    navData.serverWorkspaces !== undefined;
+    projectSlug === selectedProjectSlug &&
+    navigationSummary.boardCounts !== undefined;
 
   // Board is active only on the board itself; on workspace detail routes the
   // workspace row carries the active state instead.
@@ -394,9 +404,9 @@ function ProjectFooterLinks({
     ) : null,
     agents: <AgentNavigationBadge summary={summary} descriptionId={descriptionId} />,
     reviews:
-      projectSlug && navData.reviewCount > 0 ? (
+      projectSlug && navigationSummary.reviewCount > 0 ? (
         <Badge variant="warning" size="count" className="ml-auto">
-          {navData.reviewCount}
+          {navigationSummary.reviewCount}
         </Badge>
       ) : null,
   };
@@ -456,7 +466,9 @@ function ProjectFooterLinks({
 }
 
 function SidebarInner({
-  navData,
+  workspaces,
+  navigationSummary,
+  selectedProjectSlug,
   issues,
   issuesStatus,
   issuesError,
@@ -473,7 +485,9 @@ function SidebarInner({
   onNavigate,
   showCloseButton,
 }: {
-  navData: NavigationData;
+  workspaces: NavigationWorkspacesState;
+  navigationSummary: NavigationSummary;
+  selectedProjectSlug: string;
   issues: NormalizedIssue[] | undefined;
   issuesStatus: ProjectIssuesStatus | undefined;
   issuesError?: string | null;
@@ -525,18 +539,18 @@ function SidebarInner({
                       onCancel={() => onShowNewWorkspaceFormChange(false)}
                       onLaunching={(workspaceId) => {
                         onShowNewWorkspaceFormChange(false);
-                        if (navData.selectedProjectSlug) {
+                        if (selectedProjectSlug) {
                           void navigate(
-                            `${getProjectSectionPath(navData.selectedProjectSlug, 'workspaces')}/${encodeURIComponent(workspaceId)}`
+                            `${getProjectSectionPath(selectedProjectSlug, 'workspaces')}/${encodeURIComponent(workspaceId)}`
                           );
                         }
                         onNavigate?.();
                       }}
                       onCreated={(workspaceId) => {
                         onShowNewWorkspaceFormChange(false);
-                        if (navData.selectedProjectSlug) {
+                        if (selectedProjectSlug) {
                           void navigate(
-                            `${getProjectSectionPath(navData.selectedProjectSlug, 'workspaces')}/${encodeURIComponent(workspaceId)}`
+                            `${getProjectSectionPath(selectedProjectSlug, 'workspaces')}/${encodeURIComponent(workspaceId)}`
                           );
                         }
                         onNavigate?.();
@@ -562,12 +576,19 @@ function SidebarInner({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <WorkspaceGroups navData={navData} working={working} waiting={waiting} done={done} />
+        <WorkspaceGroups
+          workspaces={workspaces}
+          selectedProjectId={selectedProjectId}
+          selectedProjectSlug={selectedProjectSlug}
+          working={working}
+          waiting={waiting}
+          done={done}
+        />
         <IssueGroup
           issues={issues}
           status={issuesStatus}
           error={issuesError}
-          projectSlug={navData.selectedProjectSlug}
+          projectSlug={selectedProjectSlug}
           onRetry={refetchIssues}
           isRetrying={isFetchingIssues}
           onLaunch={setLaunchIssue}
@@ -595,7 +616,9 @@ function SidebarInner({
       <SidebarFooter>
         <SidebarMenu>
           <ProjectFooterLinks
-            navData={navData}
+            selectedProjectId={selectedProjectId}
+            selectedProjectSlug={selectedProjectSlug}
+            navigationSummary={navigationSummary}
             workingCount={working.length}
             waitingCount={waiting.length}
             onNavigate={onNavigate}
@@ -633,19 +656,23 @@ function SidebarInner({
 // Main sidebar component
 // =============================================================================
 
-// Memoized: the layout re-renders for route and query changes, and the
-// navigation data keeps its identity when none of it changed.
-export const AppSidebar = memo(function AppSidebar({ navData }: { navData: NavigationData }) {
+// Memoized: it takes no props, so it re-renders for the navigation contexts it
+// reads and its own state, never with the shell around it.
+export const AppSidebar = memo(function AppSidebar() {
+  const { selectedProjectId, selectedProjectSlug, issueProvider } = useNavigationProjects();
+  const workspaces = useNavigationWorkspaces();
+  const navigationSummary = useNavigationSummary();
+  const { serverWorkspaces } = workspaces;
   const { pathname } = useLocation();
   const prevPathnameRef = useRef(pathname);
   const { open, openMobile, setOpenMobile, isMobile } = useSidebar();
   const { width: sidebarWidth, isResizing, onResizePointerDown } = useSidebarResize(open);
 
   // The new workspace form belongs to the selected project.
-  const [formProjectId, setFormProjectId] = useState(navData.selectedProjectId);
+  const [formProjectId, setFormProjectId] = useState(selectedProjectId);
   const [showNewWorkspaceForm, setShowNewWorkspaceForm] = useState(false);
-  if (formProjectId !== navData.selectedProjectId) {
-    setFormProjectId(navData.selectedProjectId);
+  if (formProjectId !== selectedProjectId) {
+    setFormProjectId(selectedProjectId);
     setShowNewWorkspaceForm(false);
   }
 
@@ -665,17 +692,19 @@ export const AppSidebar = memo(function AppSidebar({ navData }: { navData: Navig
     error: issuesError,
     isFetching: isFetchingIssues,
     refetch: refetchIssues,
-  } = useProjectIssues(navData.selectedProjectId, navData.issueProvider, {
-    workspaceIssueLinks: navData.serverWorkspaces,
+  } = useProjectIssues(selectedProjectId, issueProvider, {
+    workspaceIssueLinks: serverWorkspaces,
   });
 
   // Group workspaces by kanban column, sorted by createdAt descending (newest first)
   const { waiting, working, done } = useMemo(() => {
-    return groupWorkspacesForSidebar(navData.serverWorkspaces ?? []);
-  }, [navData.serverWorkspaces]);
+    return groupWorkspacesForSidebar(serverWorkspaces ?? []);
+  }, [serverWorkspaces]);
 
   const sharedProps = {
-    navData,
+    workspaces,
+    navigationSummary,
+    selectedProjectSlug,
     issues,
     issuesStatus,
     issuesError,
@@ -686,11 +715,11 @@ export const AppSidebar = memo(function AppSidebar({ navData }: { navData: Navig
     waiting,
     working,
     done,
-    selectedProjectId: navData.selectedProjectId,
-    existingWorkspaceNames: navData.serverWorkspaces?.map((workspace) => workspace.name) ?? [],
+    selectedProjectId,
+    existingWorkspaceNames: serverWorkspaces?.map((workspace) => workspace.name) ?? [],
     showNewWorkspaceForm,
     onShowNewWorkspaceFormChange: setShowNewWorkspaceForm,
-    canCreateWorkspace: Boolean(navData.selectedProjectId && navData.selectedProjectSlug),
+    canCreateWorkspace: Boolean(selectedProjectId && selectedProjectSlug),
   };
 
   // Mobile: Sheet overlay

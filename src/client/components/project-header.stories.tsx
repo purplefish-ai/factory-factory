@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from 'storybook/test';
-import { AppNavigationDataProvider } from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { ProjectHeaderNavigation, type ProjectNavigationProject } from './project-header';
 
 function HeaderStory({
@@ -24,7 +24,6 @@ function HeaderStory({
         reviewCount: 0,
         agentsSummary: undefined,
         needsAttention: () => false,
-        clearAttention: fn(),
         currentWorkspaceId: undefined,
       }}
     >

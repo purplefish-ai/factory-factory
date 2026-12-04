@@ -5,10 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  type AppNavigationData,
-  AppNavigationDataProvider,
-} from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import NewProjectPage from './new';
 
@@ -191,7 +188,6 @@ function renderPage(options: { projects: typeof projects | undefined } = { proje
       serverWorkspaces: undefined,
       reviewCount: 0,
       needsAttention: () => false,
-      clearAttention: vi.fn(),
       currentWorkspaceId: undefined,
     } as unknown as AppNavigationData;
 

@@ -20,13 +20,11 @@ const projects = [
   { id: 'beta-id', slug: 'beta', name: 'Beta' },
 ];
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/client/hooks/use-app-navigation-data', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/hooks/use-app-navigation-data')>()),
-  useAppNavigationDataContext: () => ({
-    projects,
-    selectedProjectSlug: 'alpha',
-    selectProjectSlug: vi.fn(),
-  }),
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  useNavigationProjects: () => ({ projects, projectsError: null, selectedProjectSlug: 'alpha' }),
+  useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
 const agent: Agent = {
   id: 'agent',

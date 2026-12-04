@@ -4,23 +4,43 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
-import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
-import type { WorkspaceSummary } from '@/shared/workspace-summary';
 import { useProjectHeaderNavigation } from './use-project-header-navigation';
 
 const selectProjectSlug = vi.hoisted(() => vi.fn());
 const navState = vi.hoisted(() => ({
-  workspaces: undefined as WorkspaceSummary<Date>[] | undefined,
+  boardCounts: undefined as { working: number; waiting: number } | undefined,
   projects: [{ id: 'alpha', slug: 'alpha', name: 'Alpha' }],
+  refetchProjects: vi.fn(async () => undefined),
 }));
-vi.mock('@/client/hooks/use-app-navigation-data', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/hooks/use-app-navigation-data')>()),
-  useAppNavigationDataContext: () => ({
+const menuCounts = vi.hoisted(() => ({
+  data: undefined as
+    | Array<{ id: string; boardCounts: { working: number; waiting: number } }>
+    | undefined,
+  error: null as Error | null,
+  refetch: vi.fn<() => Promise<unknown>>(),
+  input: [] as unknown[],
+}));
+vi.mock('./navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./navigation-context')>()),
+  useNavigationProjects: () => ({
     projects: navState.projects,
+    projectsError: null,
     selectedProjectSlug: 'alpha',
-    selectProjectSlug,
-    serverWorkspaces: navState.workspaces,
   }),
+  useNavigationActions: () => ({ selectProjectSlug, refetchProjects: navState.refetchProjects }),
+  useNavigationSummary: () => ({ boardCounts: navState.boardCounts }),
+}));
+vi.mock('@/client/lib/trpc', () => ({
+  trpc: {
+    project: {
+      list: {
+        useQuery: (...args: unknown[]) => {
+          menuCounts.input = args;
+          return { data: menuCounts.data, error: menuCounts.error, refetch: menuCounts.refetch };
+        },
+      },
+    },
+  },
 }));
 
 function HeaderSwitch() {
@@ -187,17 +207,7 @@ it.each([
 ])(
   'fills the selected project row from loaded workspaces at %s (%s)',
   async (path, loaded, expected) => {
-    navState.workspaces = loaded
-      ? (['WORKING', 'WAITING', 'DONE'] as const).map((kanbanColumn, index) => ({
-          ...createOptimisticWorkspaceSummary({
-            id: String(index),
-            projectId: 'alpha',
-            name: 'Workspace',
-            ratchetEnabled: true,
-          }),
-          kanbanColumn,
-        }))
-      : undefined;
+    navState.boardCounts = loaded ? { working: 1, waiting: 1 } : undefined;
     const container = document.createElement('div');
     const root = createRoot(container);
     try {
@@ -211,10 +221,67 @@ it.each([
       expect(container.textContent).toBe(expected);
     } finally {
       await act(() => root.unmount());
-      navState.workspaces = undefined;
+      navState.boardCounts = undefined;
     }
   }
 );
+
+function MenuCounts() {
+  const { projects, handleProjectMenuOpen } = useProjectHeaderNavigation();
+  const boardCounts = projects?.find((project) => project.id === 'beta')?.boardCounts;
+  return (
+    <>
+      <button onClick={handleProjectMenuOpen}>Open projects</button>
+      <output>
+        {boardCounts ? `Working ${boardCounts.working} Waiting ${boardCounts.waiting}` : 'None'}
+      </output>
+    </>
+  );
+}
+it('loads menu counts on demand and hides cached counts after a failed refresh', async () => {
+  navState.projects = [
+    { id: 'alpha', slug: 'alpha', name: 'Alpha' },
+    { id: 'beta', slug: 'beta', name: 'Beta' },
+  ];
+  menuCounts.refetch.mockImplementation(() => {
+    menuCounts.data = [{ id: 'beta', boardCounts: { working: 3, waiting: 2 } }];
+    return Promise.resolve({ data: menuCounts.data });
+  });
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const render = () =>
+    root.render(
+      <MemoryRouter initialEntries={['/projects/alpha/workspaces']}>
+        <MenuCounts />
+      </MemoryRouter>
+    );
+  try {
+    await act(render);
+    expect(menuCounts.input).toEqual([
+      { isArchived: false, includeBoardCounts: true },
+      { enabled: false },
+    ]);
+    expect(menuCounts.refetch).not.toHaveBeenCalled();
+    expect(container.querySelector('output')?.textContent).toBe('None');
+    await act(() => container.querySelector('button')?.click());
+    await act(render);
+    expect(navState.refetchProjects).toHaveBeenCalledOnce();
+    expect(menuCounts.refetch).toHaveBeenCalledOnce();
+    expect(container.querySelector('output')?.textContent).toBe('Working 3 Waiting 2');
+    menuCounts.refetch.mockImplementationOnce(() => {
+      menuCounts.error = new Error('Counts unavailable');
+      return Promise.resolve({ isError: true });
+    });
+    await act(() => container.querySelector('button')?.click());
+    await act(render);
+    expect(container.querySelector('output')?.textContent).toBe('None');
+  } finally {
+    await act(() => root.unmount());
+    navState.projects = [{ id: 'alpha', slug: 'alpha', name: 'Alpha' }];
+    menuCounts.data = undefined;
+    menuCounts.error = null;
+  }
+});
 
 const headerResults: ReturnType<typeof useProjectHeaderNavigation>[] = [];
 function HeaderResult({ pass }: { pass: number }) {

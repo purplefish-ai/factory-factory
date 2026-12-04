@@ -5,10 +5,7 @@ import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AppNavigationDataProvider,
-  useAppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
 import NewProjectPage from './new';
@@ -130,10 +127,9 @@ function deferred<T>() {
 
 const cleanups: Array<() => void> = [];
 function Layout() {
-  const navigation = useAppNavigationData();
   const { pathname } = useLocation();
   return (
-    <AppNavigationDataProvider value={navigation}>
+    <AppNavigationProvider>
       <div data-testid="location">{pathname}</div>
       <Link data-testid="leave-page" to="/projects/beta/workspaces">
         Leave page
@@ -143,7 +139,7 @@ function Layout() {
         <Route path="/projects" element={<div>Projects page</div>} />
         <Route path="/projects/:slug/workspaces" element={<div>Workspace board</div>} />
       </Routes>
-    </AppNavigationDataProvider>
+    </AppNavigationProvider>
   );
 }
 

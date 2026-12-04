@@ -1,7 +1,7 @@
 import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import { useNavigationActions, useNavigationProjects } from '@/client/features/navigation';
 import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
-import { useAppNavigationDataContext } from '@/client/hooks/use-app-navigation-data';
 import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
@@ -10,30 +10,29 @@ import { githubPRPreviewInputSchema } from '@/shared/github-pr-preview';
 
 /** Resolve old repository links before mounting any review details or actions. */
 export default function LegacyReviewsRoute() {
-  const navigation = useAppNavigationDataContext();
+  const { projects, projectsError, selectedProjectSlug } = useNavigationProjects();
+  const { refetchProjects } = useNavigationActions();
   const [params] = useSearchParams();
   const location = useLocation();
   const repo = params.get('repo');
-  if (navigation.projectsError) {
+  if (projectsError) {
     return (
       <ReviewRouteState
-        error={navigation.projectsError.message}
+        error={projectsError.message}
         onRetry={() => {
-          void navigation.refetchProjects();
+          void refetchProjects();
         }}
       />
     );
   }
-  if (!navigation.projects) {
+  if (!projects) {
     return <Loading message="Loading projects…" />;
   }
   if (repo !== null) {
     return <LegacyRepositoryReviews repo={repo} />;
   }
-  const selected = navigation.projects.find(
-    (project) => project.slug === navigation.selectedProjectSlug
-  );
-  const slug = selected?.slug ?? resolveSelectedProjectSlug(navigation.projects);
+  const selected = projects.find((project) => project.slug === selectedProjectSlug);
+  const slug = selected?.slug ?? resolveSelectedProjectSlug(projects);
   return (
     <Navigate
       replace
@@ -43,15 +42,13 @@ export default function LegacyReviewsRoute() {
 }
 
 function LegacyRepositoryReviews({ repo }: { repo: string }) {
-  const navigation = useAppNavigationDataContext();
+  const { projects, selectedProjectSlug } = useNavigationProjects();
   const location = useLocation();
   const parsed = githubPRPreviewInputSchema.shape.repo.safeParse(repo);
   const repository = parsed.success ? parsed.data.toLowerCase() : null;
-  const selected = navigation.projects?.find(
-    (project) => project.slug === navigation.selectedProjectSlug
-  );
+  const selected = projects?.find((project) => project.slug === selectedProjectSlug);
   const activeOwner = repository
-    ? [selected, ...(navigation.projects ?? [])].find(
+    ? [selected, ...(projects ?? [])].find(
         (project) => project && getReviewRepository(project) === repository
       )
     : undefined;

@@ -8,10 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import {
-  AppNavigationDataProvider,
-  useAppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationProvider, useNavigationProjects } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
 import LegacyAgentsRoute from '@/client/routes/agents/legacy';
@@ -24,8 +21,8 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({ data: undefined }),
 }));
 vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/hooks/use-workspace-attention', () => ({
-  useWorkspaceAttention: () => ({ needsAttention: () => false, clearAttention: vi.fn() }),
+vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
+  useWorkspaceAttention: () => () => false,
 }));
 
 const projects = [
@@ -61,19 +58,23 @@ let failTask: boolean;
 let failProjects: boolean;
 let excludeOwner: boolean;
 let failOwner: boolean;
+function SelectedProject() {
+  return (
+    <output aria-label="Selected project">{useNavigationProjects().selectedProjectSlug}</output>
+  );
+}
 function RealNavigationHarness() {
-  const navigation = useAppNavigationData();
   const { pathname } = useLocation();
   return (
-    <AppNavigationDataProvider value={navigation}>
+    <AppNavigationProvider>
       <Routes>
         <Route path="/agents/:id?" element={<LegacyAgentsRoute />} />
         <Route path="/projects/:slug/agents/:id?" element={<p>Canonical agents</p>} />
         <Route path="/projects/new" element={<p>Onboarding</p>} />
       </Routes>
       <output aria-label="Current route">{pathname}</output>
-      <output aria-label="Selected project">{navigation.selectedProjectSlug}</output>
-    </AppNavigationDataProvider>
+      <SelectedProject />
+    </AppNavigationProvider>
   );
 }
 async function taskResponse(requestedId: string) {

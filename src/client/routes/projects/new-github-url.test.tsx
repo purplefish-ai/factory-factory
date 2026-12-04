@@ -32,7 +32,7 @@ vi.mock('@/client/features/project/setup-terminal-modal', () => ({
   SetupTerminalModal: () => null,
 }));
 vi.mock('@/client/features/project/startup-script-form', () => ({ StartupScriptForm: () => null }));
-vi.mock('@/client/hooks/use-project-header-navigation', () => ({
+vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
   useProjectHeaderNavigation: () => ({ projects: [], selectedProjectSlug: '' }),
 }));
 vi.mock('@/client/hooks/use-cli-health-refresh', () => ({

@@ -112,3 +112,38 @@ it('preserves context and interaction across all portal slots and restores a gen
     actFlushSync(() => root.unmount());
   }
 });
+
+const renders = { projects: 0, settings: 0 };
+function Titled({ name }: { name: keyof typeof renders }) {
+  renders[name] += 1;
+  useAppHeader({ title: name === 'projects' ? 'Projects' : 'Settings' });
+  return null;
+}
+it('sets the incoming title when one titled page replaces another, without re-rendering either', () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const render = (name: keyof typeof renders) =>
+    actFlushSync(() =>
+      root.render(
+        <AppHeaderProvider>
+          <AppHeader />
+          <Titled key={name} name={name} />
+        </AppHeaderProvider>
+      )
+    );
+  try {
+    render('projects');
+    expect(container.querySelector('header')?.textContent).toContain('Projects');
+    render('settings');
+    expect(container.querySelector('header')?.textContent).toContain('Settings');
+    render('projects');
+    expect(container.querySelector('header')?.textContent).toContain('Projects');
+    // One render per mount: the title and the header's slot refs never
+    // re-render a page that only sets its title.
+    expect(renders).toEqual({ projects: 2, settings: 1 });
+  } finally {
+    actFlushSync(() => root.unmount());
+  }
+});

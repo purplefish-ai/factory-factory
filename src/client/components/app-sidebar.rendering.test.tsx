@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import type { ProjectIssuesStatus } from '@/client/hooks/use-project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
@@ -52,7 +52,6 @@ const navData: AppNavigationData = {
   reviewCount: 0,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: vi.fn(),
   currentWorkspaceId: undefined,
 };
 
@@ -76,7 +75,9 @@ it('encodes project slugs when selecting a launch immediately', async () => {
       root.render(
         <MemoryRouter>
           <SidebarProvider>
-            <AppSidebar navData={{ ...navData, selectedProjectSlug: 'team/repo' }} />
+            <AppNavigationDataProvider value={{ ...navData, selectedProjectSlug: 'team/repo' }}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
             <CurrentLocation />
           </SidebarProvider>
         </MemoryRouter>
@@ -108,7 +109,9 @@ it('re-renders only the workspace row whose snapshot changed', async () => {
       root.render(
         <MemoryRouter initialEntries={['/projects/alpha/workspaces']}>
           <SidebarProvider>
-            <AppSidebar navData={data} />
+            <AppNavigationDataProvider value={data}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
           </SidebarProvider>
         </MemoryRouter>
       )
@@ -153,7 +156,9 @@ it('keeps workspace groups above Todo when assigned issues are present', async (
       root.render(
         <MemoryRouter>
           <SidebarProvider>
-            <AppSidebar navData={navData} />
+            <AppNavigationDataProvider value={navData}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
           </SidebarProvider>
         </MemoryRouter>
       )
@@ -180,7 +185,9 @@ it.each<ProjectIssuesStatus>(['ready', 'loading', 'not-connected', 'error', 'no-
       root.render(
         <MemoryRouter>
           <SidebarProvider>
-            <AppSidebar navData={navData} />
+            <AppNavigationDataProvider value={navData}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
           </SidebarProvider>
         </MemoryRouter>
       )
@@ -200,7 +207,9 @@ async function renderSidebar(data: AppNavigationData) {
     root.render(
       <MemoryRouter>
         <SidebarProvider>
-          <AppSidebar navData={data} />
+          <AppNavigationDataProvider value={data}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )
@@ -267,7 +276,9 @@ it('follows the pointer while resizing and stores the width once the drag ends',
       root.render(
         <MemoryRouter>
           <SidebarProvider>
-            <AppSidebar navData={navData} />
+            <AppNavigationDataProvider value={navData}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
           </SidebarProvider>
         </MemoryRouter>
       )

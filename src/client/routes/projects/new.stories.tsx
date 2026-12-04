@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from 'storybook/test';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
-import { AppNavigationDataProvider } from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationDataProvider } from '@/client/features/navigation';
 import NewProjectPage from './new';
 
 const meta = {
@@ -24,7 +24,6 @@ const meta = {
             reviewCount: 0,
             agentsSummary: undefined,
             needsAttention: () => false,
-            clearAttention: () => undefined,
             currentWorkspaceId: undefined,
           }}
         >
