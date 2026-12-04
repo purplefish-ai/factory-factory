@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
+import { FieldError } from '@/client/components/field-error';
 import {
   AgentScheduleFields,
   resolveAgentSchedule,
@@ -396,11 +397,7 @@ export function InlineWorkspaceForm({
           }}
           disabled={isBusy}
         />
-        {submission.error && (
-          <p role="alert" className="text-xs text-destructive">
-            {submission.error}
-          </p>
-        )}
+        {submission.error && <FieldError size="sm">{submission.error}</FieldError>}
         {mode === 'PERIODIC_TASK' && <Label htmlFor={instructionsId}>Instructions</Label>}
         <div className="relative">
           <SlashCommandPalette

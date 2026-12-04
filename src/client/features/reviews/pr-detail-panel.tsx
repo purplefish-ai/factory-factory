@@ -3,6 +3,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusChip } from '@/client/components/status-indicators';
+import { Timestamp } from '@/client/components/timestamp';
 import { MarkdownRenderer } from '@/client/features/markdown';
 import { useShortcut } from '@/client/features/shortcuts';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
@@ -21,7 +22,6 @@ import {
   parseFileDiff,
   type SimpleDiffLine,
 } from '@/lib/diff';
-import { formatDateTimeShort } from '@/lib/formatters';
 import type { GitHubComment, PRWithFullDetails } from '@/shared/github-types';
 import { getPRLabelStyle, PR_LABEL_TEXT_CLASS_NAME } from './pr-label-colors';
 import { CIChecksSection, CIStatusBadge, ReviewDecisionBadge } from './pr-status-badges';
@@ -205,9 +205,11 @@ function PRComments({ pr }: PRCommentsProps) {
           <div key={comment.id} className="px-4 py-2">
             <div className="flex items-center gap-2 mb-1">
               <span className="font-medium text-sm">{comment.author.login}</span>
-              <span className="text-xs text-muted-foreground">
-                {formatDateTimeShort(comment.createdAt)}
-              </span>
+              <Timestamp
+                value={comment.createdAt}
+                format="datetime"
+                className="text-xs text-muted-foreground"
+              />
             </div>
             <MarkdownRenderer
               content={comment.body}

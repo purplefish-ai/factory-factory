@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
+import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
@@ -158,11 +159,7 @@ export function SlackReactionCreate({
         <p className="text-sm text-muted-foreground">
           The automation starts paused. Select Enable after saving to verify it in Slack.
         </p>
-        {create.error && (
-          <p role="alert" className="break-words text-sm text-destructive">
-            {create.error.message}
-          </p>
-        )}
+        {create.error && <FieldError>{create.error.message}</FieldError>}
         <div className="flex flex-wrap gap-2">
           <Button
             type="submit"
@@ -252,11 +249,7 @@ function SlackChannelPicker({
           </option>
         ))}
       </select>
-      {channels.isError && (
-        <p role="alert" className="break-words text-sm text-destructive">
-          {channels.error.message}
-        </p>
-      )}
+      {channels.isError && <FieldError>{channels.error.message}</FieldError>}
       {channels.hasNextPage && (
         <Button
           type="button"

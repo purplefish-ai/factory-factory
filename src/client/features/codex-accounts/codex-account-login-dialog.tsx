@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -101,11 +102,7 @@ export function CodexAccountLoginDialog({
           </form>
         )}
         {login && <LoginProgress login={login} />}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
         <DialogFooter>
           {pending ? (
             <Button variant="outline" pending={busy} pendingLabel="Cancelling…" onClick={onCancel}>

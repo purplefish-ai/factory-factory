@@ -1,4 +1,5 @@
 import { type Ref, useId, useRef, useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -45,9 +46,9 @@ function AnswerText({ value, onChange, error, label, labelledBy, inputRef }: Ans
         className="min-h-9 px-2 py-1.5 md:text-sm"
       />
       {error && (
-        <p id={errorId} role="alert" className="text-xs text-destructive">
+        <FieldError id={errorId} size="sm">
           {error}
-        </p>
+        </FieldError>
       )}
     </div>
   );
@@ -140,11 +141,7 @@ function QuestionOptions({
           />
         </div>
       )}
-      {arrayError && (
-        <p role="alert" className="text-xs text-destructive">
-          {arrayError}
-        </p>
-      )}
+      {arrayError && <FieldError size="sm">{arrayError}</FieldError>}
     </div>
   );
 }

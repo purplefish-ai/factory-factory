@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { z } from 'zod';
 import { runInBackground } from '@/client/lib/background-task';
+import { formatDateTime } from '@/client/lib/date-time';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -60,7 +61,7 @@ export function DataImportButton({
 
   const buildImportSummary = (data: ParsedExportData): string => {
     return [
-      `Exported: ${new Date(data.meta.exportedAt).toLocaleString()}`,
+      `Exported: ${formatDateTime(data.meta.exportedAt)}`,
       `Version: ${data.meta.version}`,
       '',
       `Projects: ${data.data.projects.length}`,

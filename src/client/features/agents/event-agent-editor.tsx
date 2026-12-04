@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
+import { FieldError } from '@/client/components/field-error';
 import {
   AgentTriggerEditor,
   firstSlackReaction,
@@ -310,11 +311,7 @@ function EditorFeedback({ editor, reloadAvailable }: { editor: Editor; reloadAva
   return (
     <>
       {' '}
-      {editor.error && (
-        <p role="alert" className="text-sm text-destructive break-words">
-          {editor.error}
-        </p>
-      )}
+      {editor.error && <FieldError>{editor.error}</FieldError>}
       {editor.stale && (
         <p role="status" className="text-sm">
           The saved definition changed. Your entered fields and original save token are preserved.

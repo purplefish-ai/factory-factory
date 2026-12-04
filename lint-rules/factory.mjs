@@ -15,6 +15,7 @@ import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
 import noNextDirectives from './rules/no-next-directives.mjs';
 import noProviderLiteralBranch from './rules/no-provider-literal-branch.mjs';
+import noRawDateFormat from './rules/no-raw-date-format.mjs';
 import noRawDetails from './rules/no-raw-details.mjs';
 import noRawPaletteClasses from './rules/no-raw-palette-classes.mjs';
 import noRawPre from './rules/no-raw-pre.mjs';
@@ -53,6 +54,7 @@ export default {
     'no-native-dialogs': noNativeDialogs,
     'no-next-directives': noNextDirectives,
     'no-provider-literal-branch': noProviderLiteralBranch,
+    'no-raw-date-format': noRawDateFormat,
     'no-raw-details': noRawDetails,
     'no-raw-palette-classes': noRawPaletteClasses,
     'no-raw-pre': noRawPre,

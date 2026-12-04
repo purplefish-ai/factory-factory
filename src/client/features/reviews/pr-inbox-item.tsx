@@ -1,17 +1,9 @@
 import type { Ref } from 'react';
 import { StatusChip } from '@/client/components/status-indicators';
+import { Timestamp } from '@/client/components/timestamp';
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
-import { formatRelativeTime } from '@/lib/utils';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { CIStatusDot } from './pr-status-badges';
-
-function formatRelativeTimeWithAgo(dateString: string): string {
-  const relative = formatRelativeTime(dateString);
-  if (!relative || relative === 'now') {
-    return relative;
-  }
-  return `${relative} ago`;
-}
 
 export interface PRInboxItemProps {
   pr: PRWithFullDetails;
@@ -66,9 +58,11 @@ export function PRInboxItem({ pr, isSelected, onSelect, ref }: PRInboxItemProps)
               </StatusChip>
             )}
             <span className="flex-1" />
-            <span className="text-xs text-muted-foreground whitespace-nowrap">
-              {formatRelativeTimeWithAgo(pr.updatedAt)}
-            </span>
+            <Timestamp
+              value={pr.updatedAt}
+              format="relative"
+              className="text-xs text-muted-foreground whitespace-nowrap"
+            />
           </div>
 
           <div className="font-medium text-sm truncate leading-tight" title={pr.title}>

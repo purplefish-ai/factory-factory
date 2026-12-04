@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { Timestamp } from '@/client/components/timestamp';
 import { Badge } from '@/components/ui/badge';
 import type { slackFollowupHistoryItemSchema } from '@/shared/slack-connection';
 
@@ -77,9 +77,11 @@ export function SlackFollowupHistory({
                       ? `Channel ${entry.channelId}`
                       : 'Unknown channel'}
                   </span>
-                  <time dateTime={toDateTimeIso(entry.createdAt)} className="text-muted-foreground">
-                    {formatDateTime(entry.createdAt)}
-                  </time>
+                  <Timestamp
+                    value={entry.createdAt}
+                    format="datetime"
+                    className="text-muted-foreground"
+                  />
                 </div>
                 {reason && <p className="text-xs text-muted-foreground">{reason}</p>}
               </li>

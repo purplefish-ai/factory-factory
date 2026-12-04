@@ -101,6 +101,7 @@ Each kind of status surface has one component:
 | Need                                     | Use                                                      |
 | ---------------------------------------- | -------------------------------------------------------- |
 | An error, warning, success or info box   | `StatusCallout` (`src/client/components/status-callout`) |
+| An error under a field or form           | `FieldError` (`src/client/components/field-error`)       |
 | A status word on a card, row or PR panel | `StatusChip`                                             |
 | A number beside a nav item, tab or title | `Badge size="count"` (`secondary`, `outline` or a tone)  |
 | A progress or usage bar                  | `Progress` (`src/components/ui/progress.tsx`)            |
@@ -124,6 +125,12 @@ Its layout is `Callout` in `src/components/ui/callout.tsx`. App code uses
 `StatusCallout`; only the design system, which cannot import app components,
 composes `Callout` with the tone map's surface and icon, as
 `mermaid-diagram.tsx` does.
+
+`FieldError` is the plain inline error under a field or a form, for a rejected
+value or a failed request: `text-destructive` at `text-sm`, or `text-xs` with
+`size="sm"` on dense surfaces, always with `role="alert"`. Give it an `id` and
+point the field's `aria-describedby` at it. An error that has a title or
+actions, or that replaces a section's content, is a `StatusCallout`.
 
 `StatusChip` uses `text-2xs` at its default `sm` size and `text-xs` at `md`,
 with an optional tone icon, and passes span attributes through (`title`, `role`,

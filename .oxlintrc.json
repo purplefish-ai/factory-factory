@@ -189,6 +189,7 @@
       "files": ["src/client/**/*.{ts,tsx}"],
       "rules": {
         "factory/focus-ring": "error",
+        "factory/no-raw-date-format": "error",
         "factory/no-raw-details": "error"
       }
     },
@@ -253,7 +254,8 @@
     {
       "files": ["**/*.test.ts", "**/*.test.tsx", "**/*.stories.tsx"],
       "rules": {
-        "typescript/no-non-null-assertion": "off"
+        "typescript/no-non-null-assertion": "off",
+        "factory/no-raw-date-format": "off"
       }
     },
     {

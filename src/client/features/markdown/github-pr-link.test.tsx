@@ -61,7 +61,7 @@ it('loads PR metadata only when focused and keeps normal link navigation', async
   const description = document.getElementById(link.getAttribute('aria-describedby')!);
   expect(description?.getAttribute('role')).toBe('tooltip');
   expect(description?.textContent).toContain('Owner/Repo #42');
-  expect(document.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-28T12:00:00Z');
+  expect(document.querySelector('time')?.getAttribute('datetime')).toBe('2026-10-28T12:00:00.000Z');
   expect(document.body.textContent).toContain('martin');
   expect(document.body.textContent).toContain('+24');
   expect(document.body.textContent).toContain('−3');

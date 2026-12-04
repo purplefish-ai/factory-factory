@@ -8,6 +8,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
+import { Timestamp } from '@/client/components/timestamp';
 import { runInBackground } from '@/client/lib/background-task';
 import type { AppRouter } from '@/client/lib/trpc';
 import { trpc } from '@/client/lib/trpc';
@@ -162,7 +163,9 @@ function TerminalProcessCard({ process }: { process: ProcessesData['terminal'][n
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-mono text-muted-foreground">
         <span>CPU: {formatCpu(process.cpuPercent)}</span>
         <span>Mem: {formatBytes(process.memoryBytes)}</span>
-        <span>Created: {new Date(process.createdAt).toLocaleTimeString()}</span>
+        <span>
+          Created: <Timestamp value={process.createdAt} format="time" precision="second" />
+        </span>
       </div>
     </div>
   );
@@ -414,7 +417,7 @@ export function ProcessesSection({ processes }: ProcessesSectionProps) {
                         {process.cols}x{process.rows}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {new Date(process.createdAt).toLocaleTimeString()}
+                        <Timestamp value={process.createdAt} format="time" precision="second" />
                       </TableCell>
                     </TableRow>
                   ))}

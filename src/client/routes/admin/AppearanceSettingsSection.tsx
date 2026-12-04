@@ -1,6 +1,7 @@
 import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
 import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import {
   COLOR_SCHEME_ATTRIBUTE,
   readRenderedThemeColors,
@@ -288,6 +289,7 @@ function FontFamilyField({
             placeholder='"Fira Code", monospace'
             className={`${SETTING_FIELD_WIDTH} font-mono text-sm`}
             aria-invalid={customError ? true : undefined}
+            aria-describedby={customError ? `${id}-custom-error` : undefined}
           />
           <Button
             type="submit"
@@ -298,9 +300,9 @@ function FontFamilyField({
             Save
           </Button>
           {customError && (
-            <p className="text-xs text-destructive" role="alert">
+            <FieldError id={`${id}-custom-error`} size="sm">
               {customError}
-            </p>
+            </FieldError>
           )}
           <SettingHelp>
             Any font installed on this device, written as a CSS font-family list.

@@ -8,6 +8,7 @@ import {
 } from '@/client/components/disclosure';
 import { IconButton } from '@/client/components/icon-button';
 import { StatusCallout } from '@/client/components/status-callout';
+import { Timestamp } from '@/client/components/timestamp';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 
@@ -20,12 +21,11 @@ const ERROR_REASONS = new Set(['PROVIDER_ERROR', 'UNEXPECTED_EXIT']);
 
 function LifecycleTime({ timestamp, className }: { timestamp: string; className?: string }) {
   return (
-    <time className={cn('shrink-0 whitespace-nowrap text-xs', className)} dateTime={timestamp}>
-      {new Intl.DateTimeFormat(undefined, {
-        hour: 'numeric',
-        minute: '2-digit',
-      }).format(new Date(timestamp))}
-    </time>
+    <Timestamp
+      value={timestamp}
+      format="time"
+      className={cn('shrink-0 whitespace-nowrap text-xs', className)}
+    />
   );
 }
 

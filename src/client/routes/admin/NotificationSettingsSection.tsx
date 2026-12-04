@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import { QueryState } from '@/client/components/query-state';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import {
@@ -98,13 +99,7 @@ export function NotificationSettingsSection() {
         htmlFor="desktop-notifications-toggle"
         description={<span role="status">{description}</span>}
         descriptionId="desktop-notifications-description"
-        message={
-          error ? (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          ) : null
-        }
+        message={error ? <FieldError>{error}</FieldError> : null}
       >
         <Switch
           id="desktop-notifications-toggle"

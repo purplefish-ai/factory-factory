@@ -56,12 +56,22 @@ lost.
 User-facing dates use the browser's locale and local timezone consistently:
 year, abbreviated month and day, with hour and minute for timestamps. Respect
 the locale's hour convention. Logs and detailed timestamp tooltips include
-seconds; calendar filter labels show the same date without a time. Use the
-shared client helpers `formatDate`, `formatDateTime` and `toDateTimeIso` in
-`src/client/lib/date-time.ts` rather than independent `toLocaleString` options.
+seconds; calendar filter labels show the same date without a time. Render a date
+with `Timestamp` (`src/client/components/timestamp.tsx`), whose `format` is
+`relative`, `date`, `datetime` or `time`: a `<time>` element whose title gives
+the full date and time to the second unless the text already does. Strings that
+are not rendered, such as a title or a confirmation body, call `formatDate`,
+`formatDateTime`, `formatTime` or `formatRelativeTime` in
+`src/client/lib/date-time.ts`. `factory/no-raw-date-format` rejects Date
+`toLocale*String` calls, `Intl.DateTimeFormat` formatting and date-fns `format*`
+imports elsewhere in `src/client/`.
 [The date migration (#2968)](https://github.com/purplefish-ai/factory-factory/pull/2968)
 implements these helpers and migrates agents, inbox and logs; this guide and
 that change share the same contract.
+
+Relative times read “now” within five seconds, then “5 seconds ago”, “3 days
+ago” or “in 2 hours” (date-fns strict distance), with the absolute value on
+hover.
 
 Keep ISO `dateTime` attributes and raw log timestamps for diagnostic precision.
 An invalid value displays “Unknown date” and omits an invalid ISO attribute.

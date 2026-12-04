@@ -1,6 +1,7 @@
 import { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple';
 import { useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
+import { FieldError } from '@/client/components/field-error';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { StatusChip } from '@/client/components/status-indicators';
@@ -76,9 +77,9 @@ function WorkspaceInbox({ workspaceId }: { workspaceId: string }) {
               Retry mail notification
             </Button>
             {retryWake.isError && (
-              <p role="alert" className="text-destructive">
+              <FieldError size="sm">
                 Couldn't retry mail notification. {retryWake.error.message}
-              </p>
+              </FieldError>
             )}
           </PanelHeader>
         )}

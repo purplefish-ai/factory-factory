@@ -1,5 +1,5 @@
-import { formatDistanceToNowStrict } from 'date-fns';
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from 'react';
+import { Timestamp } from '@/client/components/timestamp';
 import { QUERY_RETRY } from '@/client/lib/query-options';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -9,13 +9,6 @@ export const githubPreviewQueryOptions = {
   staleTime: 60_000,
   retry: QUERY_RETRY.costlyRead,
 } as const;
-
-function formatCreatedAt(createdAt: string) {
-  const date = new Date(createdAt);
-  return Math.abs(Date.now() - date.getTime()) <= 5000
-    ? 'now'
-    : formatDistanceToNowStrict(date, { addSuffix: true });
-}
 
 export function GitHubPreviewFrame({
   repo,
@@ -53,11 +46,7 @@ export function GitHubPreviewFrame({
         <span className="min-w-0 break-all">
           {repo} #{number}
         </span>
-        {data && (
-          <time dateTime={data.createdAt} title={new Date(data.createdAt).toLocaleString()}>
-            {formatCreatedAt(data.createdAt)}
-          </time>
-        )}
+        {data && <Timestamp value={data.createdAt} format="relative" />}
       </div>
       {data ? (
         <>
