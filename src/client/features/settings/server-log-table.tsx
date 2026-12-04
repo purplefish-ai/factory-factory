@@ -81,9 +81,9 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
                   <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
                     <div className="flex items-center gap-1">
                       {isExpanded ? (
-                        <CaretDownIcon className="w-3.5 h-3.5 shrink-0" />
+                        <CaretDownIcon className="size-3.5 shrink-0" />
                       ) : (
-                        <CaretRightIcon className="w-3.5 h-3.5 shrink-0" />
+                        <CaretRightIcon className="size-3.5 shrink-0" />
                       )}
                       <Timestamp
                         value={entry.timestamp}

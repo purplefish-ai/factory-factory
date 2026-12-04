@@ -36,7 +36,7 @@ export function DataBackupView({ onExport, isExporting, importControl }: DataBac
   return (
     <SettingsSection
       title="Data backup"
-      icon={<FileCodeIcon className="w-5 h-5" />}
+      icon={<FileCodeIcon className="size-5" />}
       description="Export and import partial logical metadata for backup or migration"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">

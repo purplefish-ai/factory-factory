@@ -17,7 +17,7 @@ export function AdversarialReviewSection() {
   return (
     <SettingsSection
       title="Adversarial review"
-      icon={<ShieldWarningIcon className="w-5 h-5" />}
+      icon={<ShieldWarningIcon className="size-5" />}
       description="Review an open PR with a different provider/model than the one that built it — e.g. build with Claude, review with Codex."
       query={settingsQuery}
       errorTitle="Couldn't load adversarial review settings"

@@ -16,7 +16,7 @@ export function CliAuthSection() {
   return (
     <SettingsSection
       title="CLI authentication"
-      icon={<TerminalIcon className="w-5 h-5" />}
+      icon={<TerminalIcon className="size-5" />}
       description="Check and manage authentication for Claude, Codex, and GitHub CLI"
     >
       <OnboardingCliHealth onOpenTerminal={() => setTerminalOpen(true)} />

@@ -34,7 +34,7 @@ export function AppInfoView({
               className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
             >
               GitHub
-              <ArrowSquareOutIcon className="h-3.5 w-3.5" />
+              <ArrowSquareOutIcon className="size-3.5" />
             </a>
           </div>
           <div className="space-y-2">

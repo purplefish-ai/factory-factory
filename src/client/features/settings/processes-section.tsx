@@ -224,7 +224,7 @@ export function ProcessesSection({
       {hasAgentProcesses && (
         <div>
           <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
-            <RobotIcon className="w-4 h-4" />
+            <RobotIcon className="size-4" />
             Agent Sessions ({processes.agent.length})
           </h3>
           {isMobile ? (
@@ -309,7 +309,7 @@ export function ProcessesSection({
       {hasTerminalProcesses && (
         <div>
           <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
-            <TerminalIcon className="w-4 h-4" />
+            <TerminalIcon className="size-4" />
             Terminal Processes ({processes.terminal.length})
           </h3>
           {isMobile ? (

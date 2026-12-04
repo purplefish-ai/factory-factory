@@ -126,7 +126,7 @@ function DeepgramApiKeyField({
           <Label htmlFor="deepgram-api-key">Deepgram API Key</Label>
           {validated && (
             <span className="flex items-center gap-1 text-xs text-success">
-              <CheckCircleIcon className="w-3 h-3" />
+              <CheckCircleIcon className="size-3" />
               Valid
             </span>
           )}
@@ -178,7 +178,7 @@ export function VoiceModeView({
   return (
     <SettingsSection
       title="Voice mode"
-      icon={<MicrophoneIcon className="w-5 h-5" />}
+      icon={<MicrophoneIcon className="size-5" />}
       description="Talk to Claude/Codex sessions by voice using your own Deepgram API key for speech-to-text and text-to-speech."
       query={query}
       errorTitle="Couldn't load voice settings"

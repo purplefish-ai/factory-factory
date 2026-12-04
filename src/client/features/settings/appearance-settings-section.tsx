@@ -336,7 +336,7 @@ export function AppearanceSettingsSection() {
   return (
     <SettingsSection
       title="Appearance"
-      icon={<PaletteIcon className="h-5 w-5" />}
+      icon={<PaletteIcon className="size-5" />}
       description="Choose a color scheme, adjust text size, and pick the fonts used across the app."
       query={settingsQuery}
       errorTitle="Couldn't load appearance settings"

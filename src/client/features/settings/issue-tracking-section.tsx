@@ -122,7 +122,7 @@ function LinearConfigFields({
             <Label htmlFor={`api-key-${projectId}`}>API key</Label>
             {isValidated && (
               <span className="flex items-center gap-1 text-xs text-success">
-                <CheckCircleIcon className="w-3 h-3" />
+                <CheckCircleIcon className="size-3" />
                 Connected as {viewerName}
               </span>
             )}
@@ -240,7 +240,7 @@ export function ProjectIssueTrackingView({
     <SettingsSection
       title="Issue tracking"
       headingLevel={4}
-      icon={<LinkIcon className="h-5 w-5" />}
+      icon={<LinkIcon className="size-5" />}
       description={
         <span className="[overflow-wrap:anywhere]">
           Configure GitHub Issues or Linear for {projectName}

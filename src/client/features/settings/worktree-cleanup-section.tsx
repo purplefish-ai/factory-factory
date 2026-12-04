@@ -40,7 +40,7 @@ export function WorktreeCleanupView({
     <>
       <SettingsSection
         title="Worktree cleanup"
-        icon={<BroomIcon className="w-5 h-5" />}
+        icon={<BroomIcon className="size-5" />}
         description="Remove worktree folders left behind by archived, deleted, or failed workspaces"
         query={query}
         errorTitle="Couldn't scan for orphaned worktrees"

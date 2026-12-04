@@ -171,7 +171,7 @@ export function ArchivedBranchCleanupSection() {
   return (
     <SettingsSection
       title="Branch and snapshot cleanup"
-      icon={<GitBranchIcon className="w-5 h-5" />}
+      icon={<GitBranchIcon className="size-5" />}
       description="Delete what archived workspaces leave behind in project repositories. Nothing is deleted without confirmation."
     >
       <ArchivedBranchCleanup />

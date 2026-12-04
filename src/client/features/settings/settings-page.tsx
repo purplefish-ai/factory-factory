@@ -39,7 +39,7 @@ function ProjectSettingsAccordion() {
   return (
     <SettingsSection
       title="Project settings"
-      icon={<FolderIcon className="h-5 w-5" />}
+      icon={<FolderIcon className="size-5" />}
       description="Expand a project to configure its scripts and issue tracking."
       query={query}
       errorTitle="Couldn't load projects"

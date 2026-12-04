@@ -11,7 +11,7 @@ export function ServerLogsSection() {
   return (
     <SettingsSection
       title="Server logs"
-      icon={<FileTextIcon className="w-5 h-5" />}
+      icon={<FileTextIcon className="size-5" />}
       description="View and search structured server log entries"
       contentClassName="flex flex-col gap-2 sm:flex-row sm:gap-3"
     >

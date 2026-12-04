@@ -56,7 +56,7 @@ export function ProjectFactoryConfigView({
       <SettingsSection
         title="Factory configuration"
         headingLevel={4}
-        icon={<FileCodeIcon className="h-5 w-5" />}
+        icon={<FileCodeIcon className="size-5" />}
         description={
           <span className="[overflow-wrap:anywhere]">
             Workspace setup and run scripts for {projectName} (factory-factory.json)

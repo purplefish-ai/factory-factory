@@ -52,7 +52,7 @@ export function RatchetSettingsView({
   return (
     <SettingsSection
       title="PR updates"
-      icon={<RatchetWrenchIcon enabled className="w-5 h-5" iconClassName="w-3.5 h-3.5" />}
+      icon={<RatchetWrenchIcon enabled className="size-5" iconClassName="size-3.5" />}
       description="Queue CI, review and merge-conflict updates in the main conversation for its next turn"
       query={query}
       errorTitle="Couldn't load PR update settings"
