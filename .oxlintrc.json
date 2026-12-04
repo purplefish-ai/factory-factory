@@ -360,28 +360,16 @@
       }
     },
     {
-      "files": ["src/client/routes/admin/**/*.tsx"],
+      "files": ["src/client/features/settings/**/*.tsx"],
       "rules": {
         "no-restricted-imports": [
           "error",
           {
             "paths": [
               {
-                "name": "@/client/features/chat",
-                "importNames": ["useChatWebSocket"],
-                "allowTypeImports": true,
-                "message": "Render the chat inside ChatSessionProvider and read it with useChatSessionState, or the layout's summary with useChatSessionSummary. A route that calls useChatWebSocket re-renders on every streamed event."
-              },
-              {
-                "name": "@/client/features/chat/use-chat-websocket",
-                "importNames": ["useChatWebSocket"],
-                "allowTypeImports": true,
-                "message": "Render the chat inside ChatSessionProvider and read it with useChatSessionState, or the layout's summary with useChatSessionSummary. A route that calls useChatWebSocket re-renders on every streamed event."
-              },
-              {
                 "name": "@/components/ui/card",
                 "importNames": ["CardHeader", "CardTitle", "CardDescription", "CardAction"],
-                "message": "Use SettingsSection from routes/admin/settings-section.tsx for a settings card's title, icon, description and loading/error states."
+                "message": "Use SettingsSection from src/client/components/settings-section.tsx for a settings card's title, icon, description and loading/error states."
               }
             ]
           }
@@ -390,8 +378,8 @@
     },
     {
       "files": [
-        "src/client/routes/admin/settings-section.tsx",
-        "src/client/routes/admin/StatCard.tsx"
+        "src/client/features/settings/server-logs-page.tsx",
+        "src/client/features/settings/stat-card.tsx"
       ],
       "rules": {
         "no-restricted-imports": "off"

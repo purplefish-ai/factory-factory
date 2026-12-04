@@ -91,18 +91,17 @@ and proofs for each step.
 ### Built-in rule options
 
 Oxlint's built-in `no-restricted-imports` keeps `CardHeader`, `CardTitle`,
-`CardDescription` and `CardAction` out of `src/client/routes/admin/`, so every
-settings card uses `SettingsSection` from `settings-section.tsx`, which also
-owns the query loading and error states. The section shell and `StatCard` are
-the only exceptions, listed in a later override; `no-restricted-imports.test.ts`
-fails if either stops needing it.
+`CardDescription` and `CardAction` out of `src/client/features/settings/`, so
+every settings card uses `SettingsSection` from
+`src/client/components/settings-section.tsx`, which also owns the query loading
+and error states. `StatCard` is the only exception, listed in a later override;
+`no-restricted-imports.test.ts` fails if it stops needing it.
 
 The same rule keeps route code from calling `useChatWebSocket`, through the
 barrel or its module: a route renders the chat inside `ChatSessionProvider`, so
 streamed events re-render the chat and not the layout
 ([client state](../docs/architecture/client-state.md)). Type imports stay
-allowed. The admin override repeats the entry, because an override replaces the
-rule's options rather than merging them.
+allowed.
 
 ## Module mocks
 

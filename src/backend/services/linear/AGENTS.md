@@ -26,7 +26,7 @@ pass a decrypted key. It does not own:
 - Completing an issue when its PR merges, once per collector lifetime:
   `src/backend/orchestration/snapshots/linear-merge-completion.orchestrator.ts`.
 - The settings form that validates a key and picks a team:
-  `src/client/routes/admin/IssueTrackingSection.tsx`.
+  `src/client/features/settings/issue-tracking-section.tsx`.
 
 ## Public surface
 

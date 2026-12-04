@@ -8,6 +8,7 @@ import { ChatInput } from '@/client/features/chat';
 import { ProjectRepoForm } from '@/client/features/project/project-repo-form';
 import { type PRDetailTab, PRDetailPanel } from '@/client/features/reviews/pr-detail-panel';
 import { PRInboxItem } from '@/client/features/reviews/pr-inbox-item';
+import { SettingsTabsList } from '@/client/features/settings';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -27,7 +28,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ChatSettings, TokenStats } from '@/lib/chat-protocol';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { PRWithFullDetails } from '@/shared/github-types';
-import { SettingsTabsList } from './admin/settings-tabs-list';
 import { HoverActionsFixture } from './hover-actions-fixture';
 import { MobileAgentsFixture } from './mobile-agents-fixture';
 import { WorkspaceHeaderFixture } from './workspace-header-fixture';

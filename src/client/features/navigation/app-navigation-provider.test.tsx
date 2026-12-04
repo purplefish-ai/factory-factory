@@ -17,10 +17,10 @@ import { trpc } from '@/client/lib/trpc';
 import AdminDashboardPage from '@/client/routes/admin-page';
 import ProjectSettingsRedirect from '@/client/routes/projects/settings';
 
-vi.mock('@/client/routes/admin/settings-page-layout', () => ({
+vi.mock('@/client/features/settings/settings-page-layout', () => ({
   SettingsPageLayout: ({ children }: { children: import('react').ReactNode }) => children,
 }));
-vi.mock('@/client/routes/admin/ProjectSettingsSection', () => ({
+vi.mock('@/client/features/settings/project-settings-section', () => ({
   ProjectSettingsSection: ({ project }: { project: { slug: string } }) =>
     createElement('section', { 'data-project': project.slug }),
 }));
