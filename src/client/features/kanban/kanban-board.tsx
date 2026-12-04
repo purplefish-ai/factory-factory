@@ -17,7 +17,7 @@ import {
   toggleColumnSelection,
 } from './board-selection';
 import { BoardSelectionBar } from './board-selection-bar';
-import { filterBoardWorkspaces, sortBoardWorkspaces } from './board-view';
+import { filterBoardWorkspaces, KANBAN_COLUMN_CLASS_NAME, sortBoardWorkspaces } from './board-view';
 import { BoardViewControls } from './board-view-controls';
 import { IssuesColumn } from './issues-column';
 import type { WorkspaceWithKanban } from './kanban-card';
@@ -294,10 +294,7 @@ function KanbanBoardContent() {
     return (
       <div className="flex flex-col md:flex-row gap-3 md:gap-4 pb-4 h-full overflow-y-auto md:overflow-y-hidden md:overflow-x-auto mx-auto w-full max-w-[1800px]">
         {columns.map((column) => (
-          <div
-            key={column.id}
-            className="flex flex-col w-full md:flex-1 md:min-w-[280px] md:max-w-[440px] md:h-full"
-          >
+          <div key={column.id} className={KANBAN_COLUMN_CLASS_NAME}>
             <Skeleton className="h-10 w-full rounded-t-lg rounded-b-none" />
             <Skeleton className="flex-1 w-full rounded-b-lg rounded-t-none" />
           </div>

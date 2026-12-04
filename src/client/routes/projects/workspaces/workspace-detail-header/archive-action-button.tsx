@@ -23,7 +23,7 @@ export function ArchiveActionButton({
         completed ? '' : 'text-destructive focus:text-destructive dark:text-destructive'
       )}
     >
-      <ArchiveIcon className="h-4 w-4" />
+      <ArchiveIcon className="size-4" />
       {archivePending ? 'Archiving…' : 'Archive workspace'}
     </DropdownMenuItem>
   );

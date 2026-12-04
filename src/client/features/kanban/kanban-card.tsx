@@ -90,7 +90,7 @@ function BranchRow({ branchName }: { branchName: string | null }) {
 
   return (
     <div className="flex items-center gap-2 text-2xs text-muted-foreground min-w-0">
-      <GitBranchIcon className="h-3 w-3 shrink-0" />
+      <GitBranchIcon className="size-3 shrink-0" />
       <span className="font-mono truncate">{branchName}</span>
     </div>
   );
@@ -250,7 +250,7 @@ function CardTitleIcons({
           <TooltipTrigger asChild>
             <span>
               <PlayIcon
-                className="h-3 w-3 text-running animate-pulse motion-reduce:animate-none"
+                className="size-3 text-running animate-pulse motion-reduce:animate-none"
                 weight="fill"
               />
             </span>
@@ -262,7 +262,7 @@ function CardTitleIcons({
         <Tooltip>
           <TooltipTrigger asChild>
             <span>
-              <WarningIcon className="h-3 w-3 text-destructive" />
+              <WarningIcon className="size-3 text-destructive" />
             </span>
           </TooltipTrigger>
           <TooltipContent>{sessionRuntimeError}</TooltipContent>
@@ -371,7 +371,7 @@ function CardName({
         <RobotIcon
           role="img"
           aria-label="Automation workspace"
-          className="h-3 w-3 mt-0.5 shrink-0 text-muted-foreground"
+          className="size-3 mt-0.5 shrink-0 text-muted-foreground"
         />
       )}
       {selectionMode ? (
@@ -563,7 +563,7 @@ export const KanbanCard = memo(function KanbanCard({
         <CardFamilyMetadata workspace={workspace} projectSlug={projectSlug} />
         {sessionRuntimeError && (
           <div className="flex items-center gap-2 text-2xs text-destructive min-w-0">
-            <WarningIcon className="h-3 w-3 shrink-0" />
+            <WarningIcon className="size-3 shrink-0" />
             <span className="truncate">{sessionRuntimeError}</span>
           </div>
         )}

@@ -78,7 +78,7 @@ export function DevServerSetupPanel({
       <SheetContent className="w-full sm:max-w-2xl flex flex-col overflow-hidden">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <PlayIcon className="h-5 w-5 text-success" />
+            <PlayIcon className="size-5 text-success" />
             {isEditing ? 'Edit Dev Server' : 'Setup Dev Server'}
           </SheetTitle>
           <SheetDescription>
@@ -219,7 +219,7 @@ export function DevServerSetupPanel({
           {/* Preview */}
           <div className="space-y-2 border-t pt-4">
             <Label className="text-sm font-medium flex items-center gap-2">
-              <FileCodeIcon className="h-4 w-4" />
+              <FileCodeIcon className="size-4" />
               Configuration Preview
             </Label>
             <Textarea

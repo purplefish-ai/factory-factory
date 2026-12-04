@@ -121,7 +121,7 @@ export function AcpConfigSelector({
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
           </TooltipTrigger>
-          <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+          <DropdownMenuContent align="start" className="w-64">
             <DropdownMenuLabel>{presentation.label}</DropdownMenuLabel>
             {configOption.description && (
               <p className="px-2 pb-2 text-xs text-muted-foreground">{configOption.description}</p>

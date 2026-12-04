@@ -49,7 +49,7 @@ export function KanbanPrStates({ prs }: { prs: readonly WorkspacePullRequest[] }
               event.stopPropagation();
             }}
           >
-            <StateIcon aria-hidden="true" className="h-3.5 w-3.5" />
+            <StateIcon aria-hidden="true" className="size-3.5" />
             {group.length > 1 && <span className="text-2xs font-medium">{group.length}</span>}
           </button>
         </TooltipTrigger>

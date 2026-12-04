@@ -23,7 +23,7 @@ export function RunScriptPortBadge({ workspaceId }: RunScriptPortBadgeProps) {
           : `Dev server running on port ${launchInfo.port}`
       }
     >
-      <HardDrivesIcon className="h-4 w-4" />
+      <HardDrivesIcon className="size-4" />
       <span>:{launchInfo.port}</span>
     </a>
   );

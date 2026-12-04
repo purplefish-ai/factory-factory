@@ -37,13 +37,13 @@ export function fileChangeKindFromDiffStatus(
 function getStatusIcon(kind: FileChangeKind) {
   switch (kind) {
     case 'modified':
-      return <FileCodeIcon className="h-4 w-4" />;
+      return <FileCodeIcon className="size-4" />;
     case 'added':
-      return <FilePlusIcon className="h-4 w-4" />;
+      return <FilePlusIcon className="size-4" />;
     case 'deleted':
-      return <FileMinusIcon className="h-4 w-4" />;
+      return <FileMinusIcon className="size-4" />;
     case 'untracked':
-      return <FilePlusIcon className="h-4 w-4" />;
+      return <FilePlusIcon className="size-4" />;
   }
 }
 

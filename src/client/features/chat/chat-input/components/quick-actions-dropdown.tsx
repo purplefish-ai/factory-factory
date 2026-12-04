@@ -158,7 +158,7 @@ export function QuickActionsDropdownView({
           <LightningIcon />
         </IconButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72 max-w-[calc(100vw-1rem)]">
+      <DropdownMenuContent align="start" className="w-72">
         <DropdownMenuLabel>Quick actions</DropdownMenuLabel>
         {offersNewChat && (
           <>
@@ -248,7 +248,7 @@ function QuickActionItems({
         onSelect={() => onRun(action)}
         className="items-start"
       >
-        <ActionIcon className="mt-0.5 h-4 w-4" />
+        <ActionIcon className="mt-0.5 size-4" />
         <span className="flex min-w-0 flex-col">
           <span>{action.name}</span>
           {action.description && (

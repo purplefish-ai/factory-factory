@@ -9,6 +9,13 @@ import { UnreadMailBadge } from '@/client/features/inbox';
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
 import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
 import { getVisibleWorkspaceStatusReason } from '@/client/lib/workspace-status-reason-display';
+import { cn } from '@/lib/utils';
+
+/**
+ * Indents detail rows past the status dot (size-2) and the name row's gap-2, so
+ * they line up with the name when the dot is its only leading icon.
+ */
+const DETAIL_ROW_INDENT = 'pl-[calc(0.5rem+8px)]';
 
 function ConversationFocus({ summary }: { summary: ServerWorkspace['conversationSummary'] }) {
   if (!summary) {
@@ -16,7 +23,7 @@ function ConversationFocus({ summary }: { summary: ServerWorkspace['conversation
   }
   return (
     <p
-      className="pl-[calc(0.5rem+8px)] truncate text-2xs text-muted-foreground"
+      className={cn(DETAIL_ROW_INDENT, 'truncate text-2xs text-muted-foreground')}
       title={getConversationSummaryTitle(summary)}
     >
       {summary.sidebarSummary}
@@ -30,12 +37,12 @@ function CreationSourceIcon({ creationSource }: { creationSource?: string | null
       <RobotIcon
         role="img"
         aria-label="Automation workspace"
-        className="h-3 w-3 shrink-0 text-muted-foreground"
+        className="size-3 shrink-0 text-muted-foreground"
       />
     );
   }
   if (creationSource === 'CHILD_WORKSPACE') {
-    return <TreeStructureIcon className="h-3 w-3 shrink-0 text-info" />;
+    return <TreeStructureIcon className="size-3 shrink-0 text-info" />;
   }
   return null;
 }
@@ -101,11 +108,16 @@ export function WorkspaceItemContent({
       </div>
       <ConversationFocus summary={workspace.conversationSummary} />
       {hasMetaRow && (
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 pl-[calc(0.5rem+8px)] text-2xs text-muted-foreground min-w-0">
+        <div
+          className={cn(
+            DETAIL_ROW_INDENT,
+            'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 text-2xs text-muted-foreground min-w-0'
+          )}
+        >
           <span className="flex items-center gap-1 min-w-0 truncate">
             {showBranch && (
               <>
-                <GitBranchIcon className="h-2.5 w-2.5 shrink-0" />
+                <GitBranchIcon className="size-2.5 shrink-0" />
                 <span className="font-mono truncate">{workspace.branchName}</span>
               </>
             )}
@@ -128,7 +140,7 @@ export function WorkspaceItemContent({
         </div>
       )}
       {statusReason && (
-        <div className="pl-[calc(0.5rem+8px)] text-2xs text-muted-foreground truncate">
+        <div className={cn(DETAIL_ROW_INDENT, 'text-2xs text-muted-foreground truncate')}>
           {statusReason.label}
         </div>
       )}

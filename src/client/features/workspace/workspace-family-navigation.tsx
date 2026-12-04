@@ -49,7 +49,7 @@ export function WorkspaceParentLink({
         breadcrumb ? 'max-w-[25%] text-2xs md:text-xs' : 'max-w-full text-2xs'
       )}
     >
-      <ArrowBendUpLeftIcon className="h-3 w-3 shrink-0" aria-hidden />
+      <ArrowBendUpLeftIcon className="size-3 shrink-0" aria-hidden />
       <span className={cn('truncate', breadcrumb && 'hidden md:inline')}>
         {!breadcrumb && 'From: '}
         {parent.projectId !== projectId && `${parent.projectName} / `}
@@ -89,10 +89,7 @@ function FamilyMember({
         aria-current={workspace.id === currentId ? 'page' : undefined}
         className="flex min-w-0 gap-2"
       >
-        <TreeStructureIcon
-          className={cn('h-3.5 w-3.5 shrink-0 text-info', !parent && 'ml-3')}
-          aria-hidden
-        />
+        <TreeStructureIcon className={cn('shrink-0 text-info', !parent && 'ml-3')} aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">
             {workspace.name}
@@ -267,10 +264,7 @@ export function WorkspaceFamilyMenu({
           </Button>
         )}
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="w-[min(24rem,calc(100vw-2rem))] max-h-80 overflow-y-auto"
-      >
+      <DropdownMenuContent align="start" className="w-96 max-h-80 overflow-y-auto">
         <FamilyMenuContent workspace={workspace} projectSlug={projectSlug} />
       </DropdownMenuContent>
     </DropdownMenu>

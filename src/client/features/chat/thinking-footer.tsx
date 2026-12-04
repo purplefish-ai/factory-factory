@@ -27,7 +27,7 @@ function WaitingForUser({ type }: { type: PendingRequestType }) {
           getStatusToneStyle('attention').text
         )}
       >
-        <StatusIcon tone="attention" icon={request.icon} className="h-4 w-4" />
+        <StatusIcon tone="attention" icon={request.icon} className="size-4" />
         <span className="truncate">{request.waitingText}</span>
       </div>
     </div>
@@ -125,7 +125,7 @@ export function ThinkingFooter({
             side="top"
             align="start"
             aria-label="Thinking preview"
-            className="max-h-60 max-w-[calc(100vw-2rem)] overflow-y-auto whitespace-pre-wrap break-words text-sm motion-reduce:animate-none"
+            className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-sm motion-reduce:animate-none"
           >
             {formatThinkingText(latestThinking) || 'Agent is working…'}
           </PopoverContent>

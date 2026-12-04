@@ -20,6 +20,7 @@ import noRawDetails from './rules/no-raw-details.mjs';
 import noRawH1 from './rules/no-raw-h1.mjs';
 import noRawPaletteClasses from './rules/no-raw-palette-classes.mjs';
 import noRawPre from './rules/no-raw-pre.mjs';
+import noRawProse from './rules/no-raw-prose.mjs';
 import noRawSpinner from './rules/no-raw-spinner.mjs';
 import noRawTabRole from './rules/no-raw-tab-role.mjs';
 import noRenderRefWrite from './rules/no-render-ref-write.mjs';
@@ -32,6 +33,7 @@ import noUnsafeResolverCast from './rules/no-unsafe-resolver-cast.mjs';
 import noZodAny from './rules/no-zod-any.mjs';
 import queryErrorHandled from './rules/query-error-handled.mjs';
 import queryOwner from './rules/query-owner.mjs';
+import sizeUtility from './rules/size-utility.mjs';
 import stableContextValue from './rules/stable-context-value.mjs';
 import tooltipProviderRoot from './rules/tooltip-provider-root.mjs';
 import typedBrowserEvents from './rules/typed-browser-events.mjs';
@@ -61,6 +63,7 @@ export default {
     'no-raw-h1': noRawH1,
     'no-raw-palette-classes': noRawPaletteClasses,
     'no-raw-pre': noRawPre,
+    'no-raw-prose': noRawProse,
     'no-raw-spinner': noRawSpinner,
     'no-raw-tab-role': noRawTabRole,
     'no-render-ref-write': noRenderRefWrite,
@@ -73,6 +76,7 @@ export default {
     'no-zod-any': noZodAny,
     'query-error-handled': queryErrorHandled,
     'query-owner': queryOwner,
+    'size-utility': sizeUtility,
     'stable-context-value': stableContextValue,
     'tooltip-provider-root': tooltipProviderRoot,
     'typed-browser-events': typedBrowserEvents,

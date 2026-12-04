@@ -98,7 +98,7 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
     <div className="space-y-2 w-0 min-w-full">
       <div className="space-y-1">
         <div className="flex items-center gap-1.5 text-xs">
-          <FileCodeIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <FileCodeIcon className="size-4 shrink-0 text-muted-foreground" />
           <span className="font-medium">
             {payload.changes.length} file {payload.changes.length === 1 ? 'change' : 'changes'}
           </span>
@@ -134,7 +134,7 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
             return (
               <div key={key} className="rounded border bg-muted/20 px-2 py-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <StatusIcon tone={meta.tone} icon={meta.icon} className="h-4 w-4" />
+                  <StatusIcon tone={meta.tone} icon={meta.icon} className="size-4" />
                   <div className="min-w-0 flex-1">
                     <div className="font-mono text-xs truncate" title={change.path}>
                       {filename}
@@ -149,7 +149,7 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
                 </div>
                 {change.movePath && (
                   <div className="mt-1 flex items-center gap-1 text-2xs text-muted-foreground">
-                    <ArrowsLeftRightIcon className="h-3 w-3 shrink-0" />
+                    <ArrowsLeftRightIcon className="size-3 shrink-0" />
                     <span className="font-mono truncate" title={change.movePath}>
                       {change.movePath}
                     </span>

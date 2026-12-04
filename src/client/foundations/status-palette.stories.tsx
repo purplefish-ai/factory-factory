@@ -98,7 +98,7 @@ function ToneTable() {
                   <StatusDot tone={tone} label={style.name} />
                 </td>
                 <td className="py-2 pr-3">
-                  <StatusIcon tone={tone} className="h-4 w-4" />
+                  <StatusIcon tone={tone} className="size-4" />
                 </td>
                 <td className="py-2 pr-3">
                   <div className="flex flex-col gap-1">

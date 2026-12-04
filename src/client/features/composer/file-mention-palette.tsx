@@ -64,10 +64,10 @@ function getFileIcon(filePath: string): React.ReactNode {
   // For now, simple folder/file distinction
   // Could be enhanced with more specific icons based on file type
   if (filePath.includes('/')) {
-    return <FolderIcon className="h-3.5 w-3.5 text-muted-foreground" />;
+    return <FolderIcon className="size-3.5 text-muted-foreground" />;
   }
 
-  return <FileIcon className="h-3.5 w-3.5 text-muted-foreground" />;
+  return <FileIcon className="size-3.5 text-muted-foreground" />;
 }
 
 /**

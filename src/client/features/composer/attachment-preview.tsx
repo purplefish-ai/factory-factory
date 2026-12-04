@@ -34,7 +34,7 @@ function AttachmentThumbnail({ attachment }: { attachment: MessageAttachment }) 
       <ImageBrokenIcon
         role="img"
         aria-label="Image unavailable"
-        className="h-6 w-6 text-muted-foreground"
+        className="size-6 text-muted-foreground"
       />
     );
   }
@@ -101,10 +101,10 @@ export function AttachmentPreview({
               aria-label={clickable ? `View ${attachment.name}` : undefined}
             >
               {/* Thumbnail for images, icon for text */}
-              <div className="relative h-12 w-12 flex-shrink-0 overflow-hidden rounded flex items-center justify-center">
+              <div className="relative size-12 flex-shrink-0 overflow-hidden rounded flex items-center justify-center">
                 {isText ? (
                   <div className="h-full w-full bg-muted flex items-center justify-center">
-                    <FileTextIcon className="h-6 w-6 text-muted-foreground" />
+                    <FileTextIcon className="size-6 text-muted-foreground" />
                   </div>
                 ) : (
                   <AttachmentThumbnail attachment={attachment} />

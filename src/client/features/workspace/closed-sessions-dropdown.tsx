@@ -96,17 +96,17 @@ export function ClosedSessionsDropdown({
                   {session.workflow === 'periodic-task' ? (
                     <RobotIcon
                       aria-label="Agent session"
-                      className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground"
+                      className="size-4 shrink-0 mt-0.5 text-muted-foreground"
                     />
                   ) : (
-                    <ChatIcon className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
+                    <ChatIcon className="size-4 shrink-0 mt-0.5 text-muted-foreground" />
                   )}
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium truncate">
                       {getSessionDisplayName(session, `${session.workflow} session`)}
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
-                      <ClockIcon className="h-3 w-3 shrink-0" />
+                      <ClockIcon className="size-3 shrink-0" />
                       <Timestamp value={session.completedAt} format="relative" />
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">

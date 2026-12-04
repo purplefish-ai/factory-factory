@@ -105,8 +105,8 @@ export function SessionActivityIndicator({
             {backgroundLabel}
           </span>
           <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 rounded-sm text-left hover:text-foreground focus-ring">
-            <CaretRightIcon className="h-4 w-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
-            <TerminalIcon className="h-4 w-4 shrink-0" />
+            <CaretRightIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+            <TerminalIcon className="size-4 shrink-0" />
             <span>{backgroundLabel}</span>
           </CollapsibleTrigger>
           <CollapsibleContent>
@@ -164,7 +164,7 @@ export function SessionActivityIndicator({
             <span>{subagentLabel}</span>
             <CaretRightIcon
               aria-hidden="true"
-              className="h-3.5 w-3.5 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-90"
+              className="size-3.5 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-90"
             />
           </CollapsibleTrigger>
           <CollapsibleContent>

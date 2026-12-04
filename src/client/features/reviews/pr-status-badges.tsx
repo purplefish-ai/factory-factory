@@ -46,7 +46,7 @@ export function CIStatusDot({ checks, size = 'sm' }: CIStatusDotProps) {
   const label = getCiVisualLabel(status);
   return (
     <span role="img" aria-label={label} title={label}>
-      <StatusIcon tone={getCiStateTone(status)} className={size === 'sm' ? 'h-3 w-3' : 'h-4 w-4'} />
+      <StatusIcon tone={getCiStateTone(status)} className={size === 'sm' ? 'size-3' : 'size-4'} />
     </span>
   );
 }

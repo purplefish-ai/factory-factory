@@ -18,7 +18,7 @@ export function OpenDevAppAction({
     return (
       <DropdownMenuItem asChild>
         <a href={launchInfo.href} target="_blank" rel="noopener noreferrer">
-          <HardDrivesIcon className="h-4 w-4" />
+          <HardDrivesIcon className="size-4" />
           Open dev app
         </a>
       </DropdownMenuItem>

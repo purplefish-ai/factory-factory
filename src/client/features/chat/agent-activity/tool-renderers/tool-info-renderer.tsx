@@ -72,16 +72,14 @@ function ActivityIcon({
     return <Spinner aria-hidden="true" />;
   }
   const Icon = error ? WarningCircleIcon : iconForKind(getToolActivityKind(name));
-  return (
-    <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', error && 'text-destructive')} />
-  );
+  return <Icon aria-hidden="true" className={cn('size-4 shrink-0', error && 'text-destructive')} />;
 }
 
 function DisclosureCaret() {
   return (
     <CaretRightIcon
       aria-hidden="true"
-      className="h-3.5 w-3.5 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-90"
+      className="size-3.5 shrink-0 opacity-50 transition-transform group-data-[state=open]:rotate-90"
     />
   );
 }
@@ -192,9 +190,9 @@ export const ToolSequenceGroup = memo(function ToolSequenceGroup({
             {pending ? (
               <Spinner aria-hidden="true" />
             ) : failureSummary ? (
-              <StatusIcon tone="danger" icon={WarningCircleIcon} className="h-4 w-4" />
+              <StatusIcon tone="danger" icon={WarningCircleIcon} className="size-4" />
             ) : (
-              <GroupIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+              <GroupIcon aria-hidden="true" className="size-4 shrink-0" />
             )}
             <span
               className="min-w-0 truncate"

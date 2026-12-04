@@ -67,7 +67,7 @@ export function ProviderModelSubmenu({
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuSubContent className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto">
+        <DropdownMenuSubContent className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-64 overflow-y-auto">
           <DropdownMenuLabel>{name} models</DropdownMenuLabel>
           {loading && (
             <div

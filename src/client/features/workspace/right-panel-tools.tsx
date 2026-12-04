@@ -80,14 +80,14 @@ export function TopPanelArea({
         <TabButton
           size="sm"
           label="Changes"
-          icon={<FileDashedIcon className="h-3.5 w-3.5" />}
+          icon={<FileDashedIcon className="size-3.5" />}
           isActive={showChanges}
           onSelect={() => onTopTabChange('changes')}
         />
         <TabButton
           size="sm"
           label="Files"
-          icon={<FilesIcon className="h-3.5 w-3.5" />}
+          icon={<FilesIcon className="size-3.5" />}
           isActive={showFiles}
           onSelect={() => onTopTabChange('files')}
         />
@@ -95,7 +95,7 @@ export function TopPanelArea({
           <TabButton
             size="sm"
             label="Runs"
-            icon={<RobotIcon className="h-3.5 w-3.5" />}
+            icon={<RobotIcon className="size-3.5" />}
             isActive={showRuns}
             onSelect={() => onTopTabChange('periodic-task')}
           />
@@ -103,7 +103,7 @@ export function TopPanelArea({
         <TabButton
           size="sm"
           label="Subagents"
-          icon={<TreeStructureIcon className="h-3.5 w-3.5" />}
+          icon={<TreeStructureIcon className="size-3.5" />}
           isActive={showAgents}
           onSelect={() => onTopTabChange('agents')}
         />
@@ -113,7 +113,7 @@ export function TopPanelArea({
           label="Inbox"
           icon={
             <span className="inline-flex items-center gap-1">
-              <EnvelopeSimpleIcon className="h-3.5 w-3.5" />
+              <EnvelopeSimpleIcon className="size-3.5" />
               <UnreadMailBadge count={unreadCount} icon={false} className="py-0" />
             </span>
           }
@@ -129,7 +129,7 @@ export function TopPanelArea({
                 size="sm"
                 label="Screenshots"
                 hideLabel
-                icon={<CameraIcon className="h-3.5 w-3.5" />}
+                icon={<CameraIcon className="size-3.5" />}
                 isActive={showScreenshots}
                 onSelect={() => onTopTabChange('screenshots')}
               />

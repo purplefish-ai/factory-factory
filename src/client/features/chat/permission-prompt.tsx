@@ -119,7 +119,7 @@ function PermissionDecisionCard({
 }: PermissionDecisionCardProps) {
   return (
     <PromptCard
-      icon={<TerminalIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+      icon={<TerminalIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
       label={`Permission request for ${toolName}`}
       className={className}
       actionsPlacement="below"
@@ -281,7 +281,7 @@ function PlanApprovalPrompt({ permission, onApprove, className }: PermissionProm
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileTextIcon className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />
+            <FileTextIcon className="size-5 shrink-0 text-warning" aria-hidden="true" />
             <span className="text-sm font-medium">Review Plan</span>
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -381,7 +381,7 @@ function AcpPermissionPrompt({ permission, onApprove, className }: PermissionPro
 
   return (
     <PromptCard
-      icon={<TerminalIcon className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+      icon={<TerminalIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
       label={`Permission request for ${toolName}`}
       className={className}
       actionsPlacement="below"

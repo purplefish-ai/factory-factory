@@ -121,13 +121,13 @@ export function UsageControl({
           <span className="@max-sm/composer:hidden">
             {percent === null ? 'Usage' : `${Math.round(percent)}%`}
           </span>
-          {planWarning && <span aria-hidden="true" className="h-1 w-1 rounded-full bg-warning" />}
+          {planWarning && <span aria-hidden="true" className="size-1 rounded-full bg-warning" />}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
         side="top"
-        className="max-h-[var(--radix-popover-content-available-height)] w-72 max-w-[calc(100vw-24px)] space-y-4 overflow-y-auto p-4 text-xs"
+        className="max-h-[var(--radix-popover-content-available-height)] w-72 space-y-4 overflow-y-auto p-4 text-xs"
       >
         <div>
           <p className="mb-2 font-medium">Context</p>

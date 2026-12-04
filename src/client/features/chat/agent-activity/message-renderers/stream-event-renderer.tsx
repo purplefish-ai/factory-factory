@@ -181,7 +181,7 @@ export const ThinkingRenderer = memo(function ThinkingRenderer({
         {isInProgress ? (
           <Spinner aria-hidden="true" className="size-3" />
         ) : (
-          <BrainIcon aria-hidden="true" className="h-3 w-3" />
+          <BrainIcon aria-hidden="true" className="size-3" />
         )}
         <span>Thinking</span>
       </div>

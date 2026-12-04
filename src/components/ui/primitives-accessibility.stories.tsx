@@ -187,6 +187,41 @@ export const SharedFocusRing: Story = {
   },
 };
 
+/**
+ * Menu items move a highlight rather than tab focus. Only the highlighted item
+ * carries the transparent outline that forced-colors mode paints in place of
+ * its background; upstream's `outline-hidden` would outline every item there.
+ */
+export const MenuHighlightOutline: Story = {
+  render: () => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button>Workspace actions</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem>Rename</DropdownMenuItem>
+        <DropdownMenuItem>Archive</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    canvas.getByRole('button', { name: 'Workspace actions' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const menu = within(await within(canvasElement.ownerDocument.body).findByRole('menu'));
+    const rename = menu.getByRole('menuitem', { name: 'Rename' });
+    const archive = menu.getByRole('menuitem', { name: 'Archive' });
+    await expect(rename).toHaveFocus();
+    await expect(getComputedStyle(rename).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(rename).outlineWidth).toBe('2px');
+    await expect(getComputedStyle(archive).outlineStyle).toBe('none');
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(archive).toHaveFocus();
+    await expect(getComputedStyle(archive).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(rename).outlineStyle).toBe('none');
+    await userEvent.keyboard('{Escape}');
+  },
+};
+
 export const ThemedSlider: Story = {
   render: () => <Slider defaultValue={[50]} className="m-4 max-w-sm" aria-label="Volume" />,
   play: async ({ canvas, canvasElement }) => {

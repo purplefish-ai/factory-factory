@@ -39,7 +39,7 @@ export function CodexAccountPicker({
           {label}
         </ComposerMenuTrigger>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Codex account</DropdownMenuLabel>
         <p className="px-2 py-1 text-xs text-muted-foreground">
           Auto chooses an available account for this new chat.

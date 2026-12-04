@@ -36,7 +36,7 @@ export function AdversarialReviewButton({
   if (renderAsMenuItem) {
     return (
       <DropdownMenuItem onSelect={startReview} pending={trigger.isPending}>
-        <ShieldWarningIcon className="h-4 w-4" />
+        <ShieldWarningIcon className="size-4" />
         Adversarial review
       </DropdownMenuItem>
     );

@@ -36,7 +36,7 @@ export const CompactBoundaryIndicator = memo(function CompactBoundaryIndicator({
     <div className={cn('my-2 flex items-center gap-3 py-3 text-muted-foreground', className)}>
       <DottedWave />
       <span className="flex shrink-0 items-center gap-2 text-xs">
-        <ScissorsIcon aria-hidden="true" className="h-4 w-4" />
+        <ScissorsIcon aria-hidden="true" className="size-4" />
         Context compacted
       </span>
       <DottedWave />

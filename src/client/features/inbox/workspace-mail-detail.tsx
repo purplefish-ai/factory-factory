@@ -1,6 +1,7 @@
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { useEffect, useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { trpc } from '@/client/lib/trpc';
@@ -88,61 +89,63 @@ export function WorkspaceMailDetail({
       }
     );
   }
+  const acknowledgeButton = (
+    <Button
+      data-mail-ack
+      variant="outline"
+      size="compact"
+      disabled={
+        acknowledged ||
+        observedRevision === null ||
+        nextOffset !== null ||
+        ack.isPending ||
+        read.isPending
+      }
+      onClick={() => {
+        if (observedRevision === null || nextOffset !== null) {
+          return;
+        }
+        setAckError(null);
+        ack.mutate(
+          { workspaceId, ids: [mail.id], throughRevision: observedRevision },
+          {
+            onSuccess: (result) => {
+              if (result.acknowledged > 0) {
+                setAcknowledged(true);
+              } else {
+                // Zero may be an idempotent success, but only this exact ID can prove it.
+                read.mutate(
+                  { workspaceId, ids: [mail.id], offset: 0, maxChars: 2 },
+                  {
+                    onSuccess: (result) => {
+                      const item = result.items.find((item) => item.id === mail.id);
+                      if (item?.acknowledgedAt) {
+                        setAcknowledged(true);
+                      } else {
+                        setAckError('Refresh the inbox and try again.');
+                      }
+                    },
+                    onError: (error) => setAckError(error.message),
+                  }
+                );
+              }
+            },
+            onError: (error) => setAckError(error.message),
+          }
+        );
+      }}
+    >
+      {acknowledged ? 'Acknowledged' : ack.isPending ? 'Acknowledging…' : 'Acknowledge'}
+    </Button>
+  );
   return (
     <section aria-label="Message" className="flex h-full min-h-0 flex-col">
-      <header className="flex items-center justify-between gap-2 border-b bg-muted/30 px-2 py-2">
-        <Button variant="ghost" size="sm" onClick={onBack}>
-          <ArrowLeftIcon className="size-3.5" />
+      <PanelHeader variant="toolbar" actions={acknowledgeButton}>
+        <Button variant="ghost" size="compact" onClick={onBack}>
+          <ArrowLeftIcon />
           Inbox
         </Button>
-        <Button
-          data-mail-ack
-          variant="outline"
-          size="sm"
-          disabled={
-            acknowledged ||
-            observedRevision === null ||
-            nextOffset !== null ||
-            ack.isPending ||
-            read.isPending
-          }
-          onClick={() => {
-            if (observedRevision === null || nextOffset !== null) {
-              return;
-            }
-            setAckError(null);
-            ack.mutate(
-              { workspaceId, ids: [mail.id], throughRevision: observedRevision },
-              {
-                onSuccess: (result) => {
-                  if (result.acknowledged > 0) {
-                    setAcknowledged(true);
-                  } else {
-                    // Zero may be an idempotent success, but only this exact ID can prove it.
-                    read.mutate(
-                      { workspaceId, ids: [mail.id], offset: 0, maxChars: 2 },
-                      {
-                        onSuccess: (result) => {
-                          const item = result.items.find((item) => item.id === mail.id);
-                          if (item?.acknowledgedAt) {
-                            setAcknowledged(true);
-                          } else {
-                            setAckError('Refresh the inbox and try again.');
-                          }
-                        },
-                        onError: (error) => setAckError(error.message),
-                      }
-                    );
-                  }
-                },
-                onError: (error) => setAckError(error.message),
-              }
-            );
-          }}
-        >
-          {acknowledged ? 'Acknowledged' : ack.isPending ? 'Acknowledging…' : 'Acknowledge'}
-        </Button>
-      </header>
+      </PanelHeader>
       <div className="min-h-0 flex-1 overflow-y-auto p-3">
         <h2 className="mb-2 break-words text-sm font-semibold">
           {mail.subject || 'Workspace message'}

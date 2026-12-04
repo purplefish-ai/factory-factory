@@ -131,12 +131,12 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
       <div className="space-y-0.5">
         {/* Token Breakdown */}
         <StatRow
-          icon={<StackIcon className="h-3 w-3" />}
+          icon={<StackIcon className="size-3" />}
           label="Input tokens"
           value={formatTokenCount(tokenStats.inputTokens)}
         />
         <StatRow
-          icon={<StackIcon className="h-3 w-3" />}
+          icon={<StackIcon className="size-3" />}
           label="Output tokens"
           value={formatTokenCount(tokenStats.outputTokens)}
         />
@@ -146,13 +146,13 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
           <>
             <div className="my-1.5 border-t" />
             <StatRow
-              icon={<DatabaseIcon className="h-3 w-3" />}
+              icon={<DatabaseIcon className="size-3" />}
               label="Cache read"
               value={formatTokenCount(tokenStats.cacheReadInputTokens)}
               subValue={cacheHitRate > 0 ? `(${cacheHitRate.toFixed(0)}% hit)` : undefined}
             />
             <StatRow
-              icon={<DatabaseIcon className="h-3 w-3" />}
+              icon={<DatabaseIcon className="size-3" />}
               label="Cache created"
               value={formatTokenCount(tokenStats.cacheCreationInputTokens)}
             />
@@ -162,14 +162,14 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
         {/* Cost and Performance */}
         <div className="my-1.5 border-t" />
         <StatRow
-          icon={<CoinsIcon className="h-3 w-3" />}
+          icon={<CoinsIcon className="size-3" />}
           label="Cost"
           value={formatCost(tokenStats.totalCostUsd)}
         />
 
         {tokenStats.turnCount > 0 && (
           <StatRow
-            icon={<LightningIcon className="h-3 w-3" />}
+            icon={<LightningIcon className="size-3" />}
             label="Turns"
             value={tokenStats.turnCount}
           />
@@ -177,7 +177,7 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
 
         {tokenStats.totalDurationMs > 0 && (
           <StatRow
-            icon={<ClockIcon className="h-3 w-3" />}
+            icon={<ClockIcon className="size-3" />}
             label="Total time"
             value={formatDuration(tokenStats.totalDurationMs)}
           />
@@ -185,7 +185,7 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
 
         {tokenStats.totalDurationApiMs > 0 && (
           <StatRow
-            icon={<ClockIcon className="h-3 w-3" />}
+            icon={<ClockIcon className="size-3" />}
             label="API time"
             value={formatDuration(tokenStats.totalDurationApiMs)}
           />
@@ -193,7 +193,7 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
 
         {tokenStats.webSearchRequests > 0 && (
           <StatRow
-            icon={<GlobeIcon className="h-3 w-3" />}
+            icon={<GlobeIcon className="size-3" />}
             label="Web searches"
             value={tokenStats.webSearchRequests}
           />
@@ -204,7 +204,7 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
           <>
             <div className="my-1.5 border-t" />
             <StatRow
-              icon={<LightningIcon className="h-3 w-3" />}
+              icon={<LightningIcon className="size-3" />}
               label="Service tier"
               value={tokenStats.serviceTier}
             />

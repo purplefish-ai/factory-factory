@@ -282,7 +282,7 @@ export function ChildWorkspacesPanel({ workspaceId, embedded = false }: ChildWor
                       )}
                     </p>
                   </div>
-                  <ArrowSquareOutIcon className="h-3.5 w-3.5 text-muted-foreground/50 group-hover:text-muted-foreground shrink-0 mt-0.5" />
+                  <ArrowSquareOutIcon className="size-3.5 text-muted-foreground/50 group-hover:text-muted-foreground shrink-0 mt-0.5" />
                 </Link>
               </li>
             ))}

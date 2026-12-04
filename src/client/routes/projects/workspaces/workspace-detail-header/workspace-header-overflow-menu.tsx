@@ -202,7 +202,7 @@ export function WorkspaceHeaderOverflowMenu({
               pendingDialog.current = () => setDetailsOpen(true);
             }}
           >
-            <InfoIcon className="h-4 w-4" />
+            <InfoIcon className="size-4" />
             View details
           </DropdownMenuItem>
           {!isArchived && (
@@ -211,7 +211,7 @@ export function WorkspaceHeaderOverflowMenu({
                 pendingDialog.current = handleRenameOpen;
               }}
             >
-              <PencilIcon className="h-4 w-4" />
+              <PencilIcon className="size-4" />
               Rename workspace
             </DropdownMenuItem>
           )}
@@ -220,7 +220,7 @@ export function WorkspaceHeaderOverflowMenu({
               pendingDialog.current = () => setProviderSettingsOpen(true);
             }}
           >
-            <GearSixIcon className="h-4 w-4" />
+            <GearSixIcon className="size-4" />
             Provider settings
           </DropdownMenuItem>
           <WorkspaceBranchLink workspace={workspace} renderAsMenuItem />

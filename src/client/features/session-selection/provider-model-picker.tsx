@@ -161,7 +161,7 @@ export function ProviderModelPicker({
           {modelName}
         </ComposerMenuTrigger>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>{onProviderChange ? 'Provider and model' : 'Model'}</DropdownMenuLabel>
         {modelsLoading && (
           <div

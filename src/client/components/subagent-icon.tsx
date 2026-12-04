@@ -34,7 +34,7 @@ export function SubagentIcon({ index, className }: { index: number; className?: 
       <span
         aria-hidden="true"
         className={cn(
-          'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-2xs font-medium tabular-nums text-muted-foreground',
+          'flex size-5 shrink-0 items-center justify-center rounded-full border text-2xs font-medium tabular-nums text-muted-foreground',
           className
         )}
       >
@@ -44,10 +44,6 @@ export function SubagentIcon({ index, className }: { index: number; className?: 
   }
   const { icon: Icon, color } = entry;
   return (
-    <Icon
-      aria-hidden="true"
-      weight="duotone"
-      className={cn('h-5 w-5 shrink-0', color, className)}
-    />
+    <Icon aria-hidden="true" weight="duotone" className={cn('size-5 shrink-0', color, className)} />
   );
 }

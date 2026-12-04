@@ -54,7 +54,7 @@ function Gallery() {
           <TabButton
             key={file}
             label={file}
-            icon={<FileCodeIcon className="h-3.5 w-3.5 shrink-0" />}
+            icon={<FileCodeIcon className="size-3.5 shrink-0" />}
             onClose={() => closeFile(file)}
             truncate
             {...tab(file)}
@@ -64,7 +64,7 @@ function Gallery() {
         <TabButton
           label="Screenshots"
           hideLabel
-          icon={<CameraIcon className="h-3.5 w-3.5" />}
+          icon={<CameraIcon className="size-3.5" />}
           {...tab('screenshots')}
         />
       </TabList>
@@ -84,7 +84,7 @@ function Gallery() {
         <TabButton
           size="sm"
           label="Terminal 1"
-          icon={<TerminalIcon className="h-3 w-3 shrink-0" />}
+          icon={<TerminalIcon className="size-3 shrink-0" />}
           onClose={() => undefined}
           {...smallTab('terminal')}
         />
