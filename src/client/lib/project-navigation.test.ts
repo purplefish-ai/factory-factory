@@ -7,6 +7,7 @@ import {
   getProjectSlugFromPath,
   hasExplicitLegacyProjectOwner,
   isProjectBoardPath,
+  isProjectSettingsPath,
 } from './project-navigation';
 
 it('encodes path segments and recognizes only complete canonical sections', () => {
@@ -60,7 +61,17 @@ it.each([
   ['/projects/new/workspaces', 'new'],
   ['/projects/new/settings', 'new'],
   ['/projects/new/workspaces/w1', 'new'],
+  ['/projects/a%E0%A4%A', 'a%E0%A4%A'],
   ['/admin', null],
 ])('reads the project slug in %s as %s', (path, slug) => {
   expect(getProjectSlugFromPath(path)).toBe(slug);
+});
+
+it.each([
+  ['/projects/alpha/settings', true],
+  ['/PROJECTS/alpha/settings/', true],
+  ['/projects/alpha/settings/extra', false],
+  ['/projects/alpha/workspaces', false],
+])('recognizes %s as a project settings route: %s', (path, expected) => {
+  expect(isProjectSettingsPath(path)).toBe(expected);
 });

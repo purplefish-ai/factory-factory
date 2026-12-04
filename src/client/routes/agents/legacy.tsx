@@ -63,7 +63,7 @@ function LegacyAgentDetail({ id }: { id: string }) {
   );
 }
 function LegacyAgentsIndex() {
-  const { projects, projectsError } = useNavigationProjects();
+  const { projects, projectsError, selectedProjectSlug } = useNavigationProjects();
   const { refetchProjects } = useNavigationActions();
   // Cached projects still resolve the redirect when only a refresh failed.
   if (projectsError && !projects) {
@@ -81,7 +81,8 @@ function LegacyAgentsIndex() {
   if (!projects) {
     return <Loading message="Loading projects…" />;
   }
-  const slug = resolveSelectedProjectSlug(projects);
+  const selected = projects.find((project) => project.slug === selectedProjectSlug);
+  const slug = selected?.slug ?? resolveSelectedProjectSlug(projects);
   return <Navigate replace to={slug ? getProjectSectionPath(slug, 'agents') : '/projects/new'} />;
 }
 /** Resolve old global links before mounting any project management UI. */

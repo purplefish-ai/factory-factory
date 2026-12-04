@@ -77,3 +77,8 @@ export function getProjectSlugFromPath(pathname: string): string | null {
     return segment;
   }
 }
+
+/** Project settings have their own URL owner and leave the global project selection alone. */
+export function isProjectSettingsPath(pathname: string): boolean {
+  return /^\/projects\/[^/]+\/settings\/?$/i.test(pathname);
+}

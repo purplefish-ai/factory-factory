@@ -48,7 +48,11 @@ it('lets attention expire after 30 seconds', async () => {
     await act(() => requestAttention('waiting'));
     expect(needsAttention('waiting')).toBe(true);
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(31_000);
+      await vi.advanceTimersByTimeAsync(29_000);
+    });
+    expect(needsAttention('waiting')).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
     });
     expect(needsAttention('waiting')).toBe(false);
   } finally {

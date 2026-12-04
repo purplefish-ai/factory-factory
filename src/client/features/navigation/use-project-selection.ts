@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getProjectSlugFromPath } from '@/client/lib/project-navigation';
+import { getProjectSlugFromPath, isProjectSettingsPath } from '@/client/lib/project-navigation';
 import { readSelectedProjectSlug, writeSelectedProjectSlug } from '@/client/lib/project-selection';
 
-function isProjectSettingsPath(pathname: string): boolean {
-  return /^\/projects\/[^/]+\/settings\/?$/i.test(pathname);
-}
-
-/**
- * The project a URL selects. Project settings have their own URL owner and
- * leave the global selection alone.
- */
+/** The project a URL selects; project settings leave the global selection alone. */
 function getSelectingProjectSlug(pathname: string): string | null {
   return isProjectSettingsPath(pathname) ? null : getProjectSlugFromPath(pathname);
 }
