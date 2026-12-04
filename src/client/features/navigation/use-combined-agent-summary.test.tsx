@@ -45,12 +45,15 @@ it('refreshes the navigation badge every 30 seconds, not on the activity tier', 
     });
     expect(summary).toEqual({ totalCount: 4, failedCount: 2 });
     expect(paths).toHaveLength(2);
+    const first = summary;
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(paths.filter((path) => path === 'periodicTask.navigationSummary')).toHaveLength(3);
     expect(paths.filter((path) => path === 'automation.navigationSummary')).toHaveLength(3);
+    // Polls that find the same counts keep the summary, so the navigation does not re-render.
+    expect(summary).toBe(first);
   } finally {
     await act(() => root.unmount());
     queryClient.clear();

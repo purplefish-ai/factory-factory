@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useChatState } from '@/client/features/chat/use-chat-state';
 import { useWorkspaceCreationDraft } from '@/client/features/kanban/use-workspace-creation-draft';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { WorkspaceChatImageDropZone } from '@/client/routes/projects/workspaces/workspace-chat-image-drop-zone';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
@@ -42,7 +42,6 @@ const navigation: AppNavigationData = {
   reviewCount: 0,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: vi.fn(),
   currentWorkspaceId: 'workspace',
 };
 
@@ -99,7 +98,9 @@ async function render(sessionId = 'session-a', running = false) {
     root.render(
       <MemoryRouter initialEntries={['/projects/drop-project/workspaces/workspace']}>
         <SidebarProvider>
-          <AppSidebar navData={navigation} />
+          <AppNavigationDataProvider value={navigation}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
           <MainChat sessionId={sessionId} running={running} />
         </SidebarProvider>
       </MemoryRouter>

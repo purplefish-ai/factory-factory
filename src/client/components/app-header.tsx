@@ -6,7 +6,7 @@ import { ShortcutKeys } from '@/client/features/shortcuts';
 import { getAriaKeyShortcuts } from '@/client/lib/keyboard-shortcuts';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useAppHeaderContext } from './app-header-context';
+import { useAppHeaderSetters, useAppHeaderState } from './app-header-context';
 import { IconButton } from './icon-button';
 import './app-header.css';
 
@@ -34,8 +34,9 @@ function SidebarToggleButton() {
 }
 
 export function AppHeader({ showSidebarToggle = true }: { showSidebarToggle?: boolean }) {
-  const { title, setRightSlot, setRightEndSlot, setLeftStartSlot, setLeftExtraSlot } =
-    useAppHeaderContext();
+  const { title } = useAppHeaderState();
+  const { setRightSlot, setRightEndSlot, setLeftStartSlot, setLeftExtraSlot } =
+    useAppHeaderSetters();
 
   return (
     <header className="app-header flex shrink-0 items-stretch border-b bg-shell px-2 min-h-12 pt-[env(safe-area-inset-top)]">

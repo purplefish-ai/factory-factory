@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
 import { trpc } from '@/client/lib/trpc';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
@@ -165,7 +165,6 @@ function SidebarStory({
     reviewCount: 0,
     agentsSummary: summary,
     needsAttention: () => false,
-    clearAttention: () => undefined,
     currentWorkspaceId: undefined,
   };
   const content = (
@@ -181,7 +180,9 @@ function SidebarStory({
       <AtRoute path={path}>
         <SidebarProvider className="h-[640px] min-h-0">
           {mobileOpen ? <OpenMobileSheet /> : null}
-          <AppSidebar navData={navData} />
+          <AppNavigationDataProvider value={navData}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </AtRoute>
     </>

@@ -4,6 +4,7 @@ import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-heade
 import { Logo } from '@/client/components/logo';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
+import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { GithubUrlForm } from '@/client/features/project/github-url-form';
 import { OnboardingCliHealth } from '@/client/features/project/onboarding-cli-health';
 import {
@@ -14,7 +15,6 @@ import { SetupTerminalModal } from '@/client/features/project/setup-terminal-mod
 import type { ScriptType } from '@/client/features/project/startup-script-form';
 import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
-import { useProjectHeaderNavigation } from '@/client/hooks/use-project-header-navigation';
 import { runInBackground } from '@/client/lib/background-task';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';

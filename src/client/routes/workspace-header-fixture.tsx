@@ -7,11 +7,8 @@ import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider, useAppHeader } from '@/client/components/app-header-context';
 import { ProjectHeader } from '@/client/components/project-header';
 import { hostLoadWindowResponse } from '@/client/features/host-metrics/host-load.story-fixtures';
+import { AppNavigationDataProvider, type AppNavigationData } from '@/client/features/navigation';
 import { WorkspacePanelProvider } from '@/client/features/workspace';
-import {
-  AppNavigationDataProvider,
-  type AppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
 import { trpc } from '@/client/lib/trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -92,7 +89,6 @@ const navigation: AppNavigationData = {
   reviewCount: 0,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: () => undefined,
   currentWorkspaceId: workspace.id,
 };
 function FixtureNavigation({

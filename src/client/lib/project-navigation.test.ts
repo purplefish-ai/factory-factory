@@ -4,8 +4,10 @@ import {
   getProjectSection,
   getProjectNewWorkspacePath,
   getProjectSectionPath,
+  getProjectSlugFromPath,
   hasExplicitLegacyProjectOwner,
   isProjectBoardPath,
+  isProjectSettingsPath,
 } from './project-navigation';
 
 it('encodes path segments and recognizes only complete canonical sections', () => {
@@ -48,4 +50,28 @@ it('recognizes only the board itself, not workspace detail or creation routes', 
 });
 it('builds the board URL that opens the new workspace form', () => {
   expect(getProjectNewWorkspacePath('a/b')).toBe('/projects/a%2Fb/workspaces?new=1');
+});
+
+it.each([
+  ['/PROJECTS/space%20here/agents', 'space here'],
+  ['/Projects/a%2Fb/reviews', 'a/b'],
+  ['/PROJECTS/NEW/', null],
+  ['/projects/new', null],
+  ['/projects/new/', null],
+  ['/projects/new/workspaces', 'new'],
+  ['/projects/new/settings', 'new'],
+  ['/projects/new/workspaces/w1', 'new'],
+  ['/projects/a%E0%A4%A', 'a%E0%A4%A'],
+  ['/admin', null],
+])('reads the project slug in %s as %s', (path, slug) => {
+  expect(getProjectSlugFromPath(path)).toBe(slug);
+});
+
+it.each([
+  ['/projects/alpha/settings', true],
+  ['/PROJECTS/alpha/settings/', true],
+  ['/projects/alpha/settings/extra', false],
+  ['/projects/alpha/workspaces', false],
+])('recognizes %s as a project settings route: %s', (path, expected) => {
+  expect(isProjectSettingsPath(path)).toBe(expected);
 });

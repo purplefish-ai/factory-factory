@@ -38,21 +38,20 @@ const projects = [
   { id: 'owner', slug: 'owner-slug', name: 'Owner project' },
 ];
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/client/hooks/use-app-navigation-data', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/hooks/use-app-navigation-data')>()),
-  useAppNavigationDataContext: () => {
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useNavigationProjects: () => {
     const [slug, setSlug] = useState(navigation.slug);
     navigation.setSlug = setSlug;
     const [projectsError, setProjectsError] = useState<Error | null>(null);
     navigation.setProjectsError = setProjectsError;
-    return {
-      projects,
-      selectedProjectSlug: slug,
-      selectProjectSlug: setSlug,
-      refetchProjects: navigation.refetchProjects,
-      projectsError,
-    };
+    return { projects, selectedProjectSlug: slug, projectsError };
   },
+  useNavigationActions: () => ({
+    selectProjectSlug: (slug: string) => navigation.setSlug(slug),
+    refetchProjects: navigation.refetchProjects,
+  }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
 const task: Agent = {
   id: 'agent',

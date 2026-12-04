@@ -4,10 +4,7 @@ import { AppHeaderProvider } from '@/client/components/app-header-context';
 import { AppShortcuts } from '@/client/components/app-shortcuts';
 import { AppSidebar } from '@/client/components/app-sidebar';
 import { ErrorBoundary } from '@/client/error-boundary';
-import {
-  AppNavigationDataProvider,
-  useAppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationProvider, useNavigationProjects } from '@/client/features/navigation';
 import { useRouteSidebarState } from '@/client/hooks/use-sidebar-default-open';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -56,10 +53,34 @@ interface AppLayoutProps {
   banners?: ReactNode;
 }
 
+/** The shell inside the navigation provider, so a workspace snapshot does not re-render it. */
+function AppShell({ children, banners }: Pick<AppLayoutProps, 'children' | 'banners'>) {
+  const { projects, projectsError } = useNavigationProjects();
+  const isFirstRun = projects?.length === 0 && !projectsError;
+
+  return (
+    <AppHeaderProvider>
+      <AppShortcuts />
+      <HeaderBoundary>
+        <AppHeader showSidebarToggle={!isFirstRun} />
+      </HeaderBoundary>
+      {banners}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {isFirstRun ? null : (
+          <SidebarBoundary>
+            <AppSidebar />
+          </SidebarBoundary>
+        )}
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+          {children}
+        </main>
+      </div>
+    </AppHeaderProvider>
+  );
+}
+
 export function AppLayout({ children, className, banners }: AppLayoutProps) {
   const [sidebarOpen, setSidebarOpen] = useRouteSidebarState();
-  const navData = useAppNavigationData();
-  const isFirstRun = navData.projects?.length === 0 && !navData.projectsError;
 
   return (
     <div className={cn('flex min-h-0 flex-1 flex-col', className)}>
@@ -69,25 +90,9 @@ export function AppLayout({ children, className, banners }: AppLayoutProps) {
           onOpenChange={setSidebarOpen}
           className="flex-1 flex-col min-h-0"
         >
-          <AppNavigationDataProvider value={navData}>
-            <AppHeaderProvider>
-              <AppShortcuts navData={navData} />
-              <HeaderBoundary>
-                <AppHeader showSidebarToggle={!isFirstRun} />
-              </HeaderBoundary>
-              {banners}
-              <div className="flex flex-1 min-h-0 overflow-hidden">
-                {isFirstRun ? null : (
-                  <SidebarBoundary>
-                    <AppSidebar navData={navData} />
-                  </SidebarBoundary>
-                )}
-                <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-                  {children}
-                </main>
-              </div>
-            </AppHeaderProvider>
-          </AppNavigationDataProvider>
+          <AppNavigationProvider>
+            <AppShell banners={banners}>{children}</AppShell>
+          </AppNavigationProvider>
         </SidebarProvider>
       </TooltipProvider>
     </div>

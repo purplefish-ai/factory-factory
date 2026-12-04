@@ -14,10 +14,7 @@ import { eventSummaryFixture } from '@/client/features/agents/event-agent.test-s
 import { SlackReactionCreate } from '@/client/features/agents/slack-reaction-create';
 import type { Agent, AgentCreationKind, AgentRun } from '@/client/features/agents/types';
 import { hostLoadWindowResponse } from '@/client/features/host-metrics/host-load.story-fixtures';
-import {
-  AppNavigationDataProvider,
-  type AppNavigationData,
-} from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationDataProvider, type AppNavigationData } from '@/client/features/navigation';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import type { StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
 import { trpc } from '@/client/lib/trpc';
@@ -66,7 +63,6 @@ const navigation: AppNavigationData = {
   reviewCount: 2,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: () => undefined,
   currentWorkspaceId: undefined,
 };
 function previousRuns(periodicTaskId: string): AgentRun[] {
@@ -227,7 +223,7 @@ function MobileAgentsSession() {
               <AppHeader />
               <ProjectHeader project={project} />
               <div className="flex min-h-0 w-full flex-1 overflow-hidden">
-                <AppSidebar navData={navData} />
+                <AppSidebar />
                 <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
                   <AgentsDashboardShell
                     projectSlug={project.slug}

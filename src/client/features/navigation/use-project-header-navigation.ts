@@ -1,10 +1,16 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
+  getProjectSectionPath,
   getProjectSlugFromPath,
-  useAppNavigationDataContext,
-} from '@/client/hooks/use-app-navigation-data';
-import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
+  getProjectSwitchPath,
+} from '@/client/lib/project-navigation';
+import { trpc } from '@/client/lib/trpc';
+import {
+  useNavigationActions,
+  useNavigationProjects,
+  useNavigationSummary,
+} from './navigation-context';
 
 export function useProjectHeaderNavigation() {
   const { pathname, search } = useLocation();
@@ -12,11 +18,20 @@ export function useProjectHeaderNavigation() {
   const {
     projects,
     projectsError,
-    refetchProjects,
     selectedProjectSlug: workspaceProjectSlug,
-    selectProjectSlug,
-    serverWorkspaces,
-  } = useAppNavigationDataContext();
+  } = useNavigationProjects();
+  const { selectProjectSlug, refetchProjects } = useNavigationActions();
+  const { boardCounts: liveBoardCounts } = useNavigationSummary();
+  // Every project's counts cost the server a board read, so the menu asks for
+  // them only when it opens.
+  const {
+    data: projectsWithBoardCounts,
+    error: boardCountsError,
+    refetch: refetchBoardCounts,
+  } = trpc.project.list.useQuery(
+    { isArchived: false, includeBoardCounts: true },
+    { enabled: false }
+  );
   const currentProjectSlug = getProjectSlugFromPath(pathname) ?? workspaceProjectSlug;
 
   const navigateToProject = useCallback(
@@ -53,34 +68,30 @@ export function useProjectHeaderNavigation() {
   const handleProjectMenuOpen = useCallback(() => {
     if (!projectsError) {
       // Query errors appear through the existing retry item, including failed refreshes.
-      void Promise.resolve(refetchProjects?.({ includeBoardCounts: true })).catch(() => undefined);
+      void Promise.all([refetchProjects(), refetchBoardCounts()]).catch(() => undefined);
     }
-  }, [projectsError, refetchProjects]);
+  }, [projectsError, refetchProjects, refetchBoardCounts]);
 
-  // The selected project's counts come from its live workspace list.
-  const projectsWithLiveCounts = useMemo(
+  // The selected project's counts come from its live workspace list; the
+  // others from the last menu refresh, hidden once a refresh fails.
+  const projectsWithCounts = useMemo(
     () =>
-      projects?.map((project) =>
-        project.slug === workspaceProjectSlug && serverWorkspaces !== undefined
-          ? {
-              ...project,
-              boardCounts: {
-                working: serverWorkspaces.filter(
-                  (workspace) => workspace.kanbanColumn === 'WORKING'
-                ).length,
-                waiting: serverWorkspaces.filter(
-                  (workspace) => workspace.kanbanColumn === 'WAITING'
-                ).length,
-              },
-            }
-          : project
-      ),
-    [projects, serverWorkspaces, workspaceProjectSlug]
+      projects?.map((project) => {
+        const boardCounts =
+          project.slug === workspaceProjectSlug && liveBoardCounts
+            ? liveBoardCounts
+            : boardCountsError
+              ? undefined
+              : projectsWithBoardCounts?.find((candidate) => candidate.id === project.id)
+                  ?.boardCounts;
+        return boardCounts ? { ...project, boardCounts } : project;
+      }),
+    [projects, projectsWithBoardCounts, boardCountsError, liveBoardCounts, workspaceProjectSlug]
   );
 
   return {
     selectedProjectSlug: currentProjectSlug,
-    projects: projectsWithLiveCounts,
+    projects: projectsWithCounts,
     handleProjectMenuOpen,
     projectsError,
     refetchProjects,

@@ -104,7 +104,13 @@ inside `memo`. Keep the value stable and let consumers subscribe narrowly:
   `KanbanProvider` serves `useKanbanState` and `useKanbanActions`;
   `WorkspacePanelProvider` serves `useWorkspacePanelState`,
   `useWorkspacePanelActions` and `useWorkspacePanelScroll`. A component that
-  only opens tabs never re-renders when a tab changes.
+  only opens tabs never re-renders when a tab changes. Split state by how often
+  it changes, too: `AppNavigationProvider` (`src/client/features/navigation/`)
+  serves projects, commands, the selected project's workspaces and badge counts
+  separately, so a workspace snapshot that leaves the badge counts unchanged
+  leaves the project header alone. `AppHeaderProvider`
+  (`src/client/components/app-header-context.tsx`) serves the header's state and
+  setters apart, and `useAppHeader` reads only the setters.
 - **Subscribe per item** when many consumers each want one fact from a shared
   set. Keep the set in a small store behind a stable context value and read each
   item's answer with `useSyncExternalStore`, as the Kanban family highlight and

@@ -13,7 +13,7 @@ vi.mock('@/client/components/app-header-context', () => ({
   useAppHeader: vi.fn(),
   HeaderLeftStartSlot: () => null,
 }));
-vi.mock('@/client/hooks/use-project-header-navigation', () => ({
+vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
   useProjectHeaderNavigation: () => ({
     selectedProjectSlug: '',
     projects: [],

@@ -3,7 +3,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
-import { useAppNavigationDataContext } from '@/client/hooks/use-app-navigation-data';
+import { useNavigationActions, useNavigationProjects } from '@/client/features/navigation';
 import {
   getAgentRouteKind,
   getProjectAgentPath,
@@ -13,9 +13,9 @@ import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
 
 function LegacyAgentDetail({ id }: { id: string }) {
-  const navigation = useAppNavigationDataContext();
+  const { projects } = useNavigationProjects();
   const task = trpc.periodicTask.get.useQuery({ id });
-  const listedOwner = navigation.projects?.find((project) => project.id === task.data?.projectId);
+  const listedOwner = projects?.find((project) => project.id === task.data?.projectId);
   const owner = trpc.project.getById.useQuery(
     { id: task.data?.projectId ?? '' },
     { enabled: !!task.data && !listedOwner }
@@ -63,24 +63,26 @@ function LegacyAgentDetail({ id }: { id: string }) {
   );
 }
 function LegacyAgentsIndex() {
-  const navigation = useAppNavigationDataContext();
+  const { projects, projectsError, selectedProjectSlug } = useNavigationProjects();
+  const { refetchProjects } = useNavigationActions();
   // Cached projects still resolve the redirect when only a refresh failed.
-  if (navigation.projectsError && !navigation.projects) {
+  if (projectsError && !projects) {
     return (
       <QueryErrorState
         title="Couldn't load projects"
-        error={navigation.projectsError}
+        error={projectsError}
         onRetry={() => {
-          void navigation.refetchProjects();
+          void refetchProjects();
         }}
         className="h-full"
       />
     );
   }
-  if (!navigation.projects) {
+  if (!projects) {
     return <Loading message="Loading projects…" />;
   }
-  const slug = resolveSelectedProjectSlug(navigation.projects);
+  const selected = projects.find((project) => project.slug === selectedProjectSlug);
+  const slug = selected?.slug ?? resolveSelectedProjectSlug(projects);
   return <Navigate replace to={slug ? getProjectSectionPath(slug, 'agents') : '/projects/new'} />;
 }
 /** Resolve old global links before mounting any project management UI. */

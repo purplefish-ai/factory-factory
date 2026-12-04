@@ -7,8 +7,10 @@ import { actFlushSync } from '@/test-utils/react-act';
 import LegacyReviewsRoute from './legacy';
 
 const mocks = vi.hoisted(() => ({ navigation: vi.fn(), archived: vi.fn() }));
-vi.mock('@/client/hooks/use-app-navigation-data', () => ({
-  useAppNavigationDataContext: mocks.navigation,
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  useNavigationProjects: mocks.navigation,
+  useNavigationActions: mocks.navigation,
 }));
 vi.mock('@/client/components/project-header', () => ({ ProjectHeader: () => null }));
 vi.mock('@/client/lib/trpc', () => ({

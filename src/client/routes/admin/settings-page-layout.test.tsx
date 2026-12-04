@@ -16,15 +16,25 @@ vi.mock('@/client/components/app-header-context', () => ({
   HeaderLeftStartSlot: ({ children }: { children: ReactNode }) => <header>{children}</header>,
   useAppHeader: vi.fn(),
 }));
-vi.mock('@/client/hooks/use-app-navigation-data', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/hooks/use-app-navigation-data')>()),
-  useAppNavigationDataContext: () => ({
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  useNavigationProjects: () => ({
     projects: [{ id: 'a', slug: 'alpha', name: 'Alpha' }],
     selectedProjectSlug: mocks.selectedProjectSlug,
-    selectProjectSlug: vi.fn(),
     projectsError: mocks.projectsError,
+  }),
+  useNavigationActions: () => ({
+    selectProjectSlug: vi.fn(),
     refetchProjects: mocks.refetchProjects,
   }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
+}));
+vi.mock('@/client/lib/trpc', () => ({
+  trpc: {
+    project: {
+      list: { useQuery: () => ({ data: undefined, error: null, refetch: vi.fn() }) },
+    },
+  },
 }));
 function Page() {
   const { pathname } = useLocation();

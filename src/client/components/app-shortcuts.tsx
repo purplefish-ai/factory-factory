@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { useNavigationProjects, useNavigationWorkspaces } from '@/client/features/navigation';
 import { KeyboardShortcutsDialog, useShortcut } from '@/client/features/shortcuts';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
 import {
   getProjectNewWorkspacePath,
   getProjectSectionPath,
@@ -18,17 +18,14 @@ import {
 export const SETTINGS_PATH = '/admin';
 const PROJECTS_PATH = '/projects';
 
-type ShortcutNavigationData = Pick<
-  AppNavigationData,
-  'selectedProjectSlug' | 'selectedProjectId' | 'serverWorkspaces' | 'currentWorkspaceId'
-> & { needsAttention: (workspaceId: string) => boolean };
-
-function useWorkspaceShortcuts(navData: ShortcutNavigationData) {
+function useWorkspaceShortcuts() {
   const navigate = useNavigate();
-  const slug = navData.selectedProjectId ? navData.selectedProjectSlug : '';
+  const { selectedProjectId, selectedProjectSlug } = useNavigationProjects();
+  const { serverWorkspaces, currentWorkspaceId, needsAttention } = useNavigationWorkspaces();
+  const slug = selectedProjectId ? selectedProjectSlug : '';
   const ordered = useMemo(
-    () => getSidebarWorkspaceOrder(navData.serverWorkspaces ?? []),
-    [navData.serverWorkspaces]
+    () => getSidebarWorkspaceOrder(serverWorkspaces ?? []),
+    [serverWorkspaces]
   );
   const openWorkspace = (workspaceId: string | null) => {
     if (!workspaceId) {
@@ -43,7 +40,7 @@ function useWorkspaceShortcuts(navData: ShortcutNavigationData) {
     openWorkspace(
       getAdjacentWorkspaceId(
         ordered.map((workspace) => workspace.id),
-        navData.currentWorkspaceId,
+        currentWorkspaceId,
         direction
       )
     );
@@ -54,11 +51,7 @@ function useWorkspaceShortcuts(navData: ShortcutNavigationData) {
   useShortcut(
     'workspace.nextNeedsInput',
     () => {
-      const next = getNextWorkspaceNeedingInput(
-        ordered,
-        navData.currentWorkspaceId,
-        navData.needsAttention
-      );
+      const next = getNextWorkspaceNeedingInput(ordered, currentWorkspaceId, needsAttention);
       if (!next) {
         toast('No other workspace needs input');
         return;
@@ -89,13 +82,13 @@ function useWorkspaceShortcuts(navData: ShortcutNavigationData) {
  * App-wide shortcut handlers (sidebar, navigation, workspace switching) and the
  * "?" help dialog. Rendered once inside the app layout.
  */
-export function AppShortcuts({ navData }: { navData: ShortcutNavigationData }) {
+export function AppShortcuts() {
   const [helpOpen, setHelpOpen] = useState(false);
 
   useShortcut('app.showShortcuts', () => {
     setHelpOpen(true);
   });
-  useWorkspaceShortcuts(navData);
+  useWorkspaceShortcuts();
 
   return <KeyboardShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />;
 }

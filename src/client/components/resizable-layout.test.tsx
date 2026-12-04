@@ -13,9 +13,9 @@ const { navigation, sidebar, header } = vi.hoisted(() => ({
   header: { crash: false },
 }));
 vi.mock('@/client/components/app-shortcuts', () => ({ AppShortcuts: () => null }));
-vi.mock('@/client/hooks/use-app-navigation-data', () => ({
-  useAppNavigationData: () => navigation,
-  AppNavigationDataProvider: ({ children }: { children: ReactNode }) => children,
+vi.mock('@/client/features/navigation', () => ({
+  useNavigationProjects: () => navigation,
+  AppNavigationProvider: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('@/client/hooks/use-sidebar-default-open', () => ({
   useRouteSidebarState: () => [true, vi.fn()],

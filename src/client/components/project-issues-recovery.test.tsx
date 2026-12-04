@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { IssuesColumn } from '@/client/features/kanban/issues-column';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import type { ProjectIssuesStatus } from '@/client/hooks/use-project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -64,7 +64,6 @@ const navData: AppNavigationData = {
   reviewCount: 0,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: vi.fn(),
   currentWorkspaceId: undefined,
 };
 afterEach(() => {
@@ -96,8 +95,10 @@ it.each(['board', 'sidebar'] as const)(
                 />
               ) : (
                 // AppSidebar is memoized and the mocked issues hook is not a
-                // subscription, so a new object stands in for a query update.
-                <AppSidebar navData={{ ...navData }} />
+                // subscription, so a new workspace list stands in for a query update.
+                <AppNavigationDataProvider value={{ ...navData, serverWorkspaces: [] }}>
+                  <AppSidebar />
+                </AppNavigationDataProvider>
               )}
             </SidebarProvider>
           </MemoryRouter>

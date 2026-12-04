@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import { fn } from 'storybook/test';
-import { AppHeaderProvider, useAppHeaderContext } from '@/client/components/app-header-context';
-import { AppNavigationDataProvider } from '@/client/hooks/use-app-navigation-data';
+import { AppHeaderProvider, useAppHeaderSetters } from '@/client/components/app-header-context';
+import { AppNavigationDataProvider } from '@/client/features/navigation';
 
 function SettingsHeader() {
-  const { setLeftStartSlot } = useAppHeaderContext();
+  const { setLeftStartSlot } = useAppHeaderSetters();
   return <header className="flex min-h-12 items-center border-b px-2" ref={setLeftStartSlot} />;
 }
 
@@ -49,7 +49,6 @@ export function SettingsStoryLayout({
         reviewCount: 0,
         agentsSummary: undefined,
         needsAttention: () => false,
-        clearAttention: fn(),
         currentWorkspaceId: undefined,
       }}
     >

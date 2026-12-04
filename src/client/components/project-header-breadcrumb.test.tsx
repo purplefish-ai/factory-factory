@@ -9,7 +9,7 @@ vi.mock('@/client/components/app-header-context', () => ({
   HeaderLeftStartSlot: ({ children }: { children: ReactNode }) => children,
   useAppHeader: vi.fn(),
 }));
-vi.mock('@/client/hooks/use-project-header-navigation', () => ({
+vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
   useProjectHeaderNavigation: () => ({
     projects: [{ id: 'a', slug: 'alpha', name: 'Alpha' }],
     handleProjectChange: vi.fn(),

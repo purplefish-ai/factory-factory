@@ -3,7 +3,7 @@ import { act, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -28,7 +28,6 @@ const navData: AppNavigationData = {
   reviewCount: 3,
   agentsSummary: undefined,
   needsAttention: () => false,
-  clearAttention: vi.fn(),
   currentWorkspaceId: undefined,
 };
 beforeEach(() => {
@@ -47,7 +46,9 @@ async function render(path: string, data = navData) {
     root.render(
       <MemoryRouter initialEntries={[path]}>
         <SidebarProvider>
-          <AppSidebar navData={data} />
+          <AppNavigationDataProvider value={data}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )
@@ -216,7 +217,9 @@ it('offers Board in the mobile sheet and closes the sheet after navigating to it
         <SidebarProvider>
           <OpenMobileSidebar />
           <CurrentPath />
-          <AppSidebar navData={{ ...navData, selectedProjectSlug: 'alpha' }} />
+          <AppNavigationDataProvider value={{ ...navData, selectedProjectSlug: 'alpha' }}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )
@@ -266,7 +269,9 @@ it('opens a workspace from its row link, with the issue and PR links beside it r
       <MemoryRouter initialEntries={['/projects/stale/workspaces']}>
         <SidebarProvider>
           <CurrentPath />
-          <AppSidebar navData={{ ...navData, serverWorkspaces: [workspace] }} />
+          <AppNavigationDataProvider value={{ ...navData, serverWorkspaces: [workspace] }}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )

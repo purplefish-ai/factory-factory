@@ -4,7 +4,7 @@ import { act, useSyncExternalStore } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppHeaderProvider, useAppHeaderContext } from '@/client/components/app-header-context';
+import { AppHeaderProvider, useAppHeaderSetters } from '@/client/components/app-header-context';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { settle } from '@/test-utils/react-act';
 import { KanbanBoard } from './kanban-board';
@@ -106,7 +106,7 @@ function workspace(
 }
 
 function TestHeader() {
-  const { setLeftStartSlot, setLeftExtraSlot } = useAppHeaderContext();
+  const { setLeftStartSlot, setLeftExtraSlot } = useAppHeaderSetters();
   return (
     <header>
       <div ref={setLeftStartSlot} />

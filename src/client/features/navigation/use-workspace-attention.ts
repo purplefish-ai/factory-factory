@@ -1,16 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 
 /**
- * Duration to show the red glow attention indicator (30 seconds)
+ * How long a workspace counts as needing attention (30 seconds)
  */
 const ATTENTION_DURATION_MS = 30_000;
 
 /**
- * Tracks which workspaces need user attention (for red glow animation).
- * This is event-driven and synchronized with the notification sound.
+ * Tracks which workspaces need user attention, for the "next workspace that
+ * needs input" shortcut. This is event-driven and synchronized with the
+ * notification sound. The workspace being viewed never needs attention:
+ * opening one clears it while rendering.
  */
-export function useWorkspaceAttention() {
-  const [attentionWorkspaces, setAttentionWorkspaces] = useState<Map<string, number>>(new Map());
+export function useWorkspaceAttention(currentWorkspaceId: string | undefined) {
+  const [attentionWorkspaces, setAttentionWorkspaces] = useState<ReadonlyMap<string, number>>(
+    () => new Map()
+  );
+
+  if (currentWorkspaceId && attentionWorkspaces.has(currentWorkspaceId)) {
+    const next = new Map(attentionWorkspaces);
+    next.delete(currentWorkspaceId);
+    setAttentionWorkspaces(next);
+  }
 
   useEffect(() => {
     const handleAttentionRequest = (event: CustomEvent<{ workspaceId: string }>) => {
@@ -59,7 +69,7 @@ export function useWorkspaceAttention() {
     return () => clearInterval(interval);
   }, []);
 
-  const needsAttention = useCallback(
+  return useCallback(
     (workspaceId: string): boolean => {
       const timestamp = attentionWorkspaces.get(workspaceId);
       if (!timestamp) {
@@ -71,17 +81,4 @@ export function useWorkspaceAttention() {
     },
     [attentionWorkspaces]
   );
-
-  const clearAttention = useCallback((workspaceId: string) => {
-    setAttentionWorkspaces((prev) => {
-      if (!prev.has(workspaceId)) {
-        return prev;
-      }
-      const next = new Map(prev);
-      next.delete(workspaceId);
-      return next;
-    });
-  }, []);
-
-  return { needsAttention, clearAttention };
 }

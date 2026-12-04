@@ -1,4 +1,4 @@
-import { useProjectHeaderNavigation } from '@/client/hooks/use-project-header-navigation';
+import { useProjectHeaderNavigation } from '@/client/features/navigation';
 
 export function useWorkspaceProjectNavigation() {
   const { selectedProjectSlug, projects, handleProjectChange, handleCurrentProjectSelect } =

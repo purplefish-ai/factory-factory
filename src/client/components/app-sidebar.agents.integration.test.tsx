@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { useAppNavigationData } from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -18,8 +18,8 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({}),
 }));
 vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/hooks/use-workspace-attention', () => ({
-  useWorkspaceAttention: () => ({ needsAttention: () => false, clearAttention: vi.fn() }),
+vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
+  useWorkspaceAttention: () => () => false,
 }));
 vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
@@ -44,12 +44,13 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function Harness() {
-  const navigation = useAppNavigationData();
   return (
     <SidebarProvider>
       <Link to="/PROJECTS/space%20here/agents">Switch project</Link>
       <Link to="/projects/alpha/agents">Back to Alpha</Link>
-      <AppSidebar navData={navigation} />
+      <AppNavigationProvider>
+        <AppSidebar />
+      </AppNavigationProvider>
     </SidebarProvider>
   );
 }

@@ -10,16 +10,18 @@ import { ReviewDashboard } from './review-dashboard';
 
 const mocks = vi.hoisted(() => ({ approve: vi.fn(), open: vi.fn() }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/client/hooks/use-app-navigation-data', () => ({
-  getProjectSlugFromPath: () => 'beta',
-  useAppNavigationDataContext: () => ({
+vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useNavigationProjects: () => ({
     projects: [
       { id: 'b', slug: 'beta', name: 'Beta' },
       { id: 'a', slug: 'alpha', name: 'Alpha' },
     ],
+    projectsError: null,
     selectedProjectSlug: 'beta',
-    selectProjectSlug: vi.fn(),
   }),
+  useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
+  useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
 const reviewRequests = {
   prs: [1, 2].map((number) => ({

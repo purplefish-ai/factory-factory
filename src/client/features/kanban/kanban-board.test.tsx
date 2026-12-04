@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppHeaderProvider,
   HeaderLeftStartSlot,
-  useAppHeaderContext,
+  useAppHeaderSetters,
 } from '@/client/components/app-header-context';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -155,7 +155,7 @@ vi.mock('./kanban-context', () => ({
 // The board's "New Workspace" action lives in the header controls rendered
 // beside the board by WorkspacesBoardView.
 function TestHeader() {
-  const { setLeftStartSlot, setLeftExtraSlot } = useAppHeaderContext();
+  const { setLeftStartSlot, setLeftExtraSlot } = useAppHeaderSetters();
   return (
     <header>
       <div ref={setLeftStartSlot} />

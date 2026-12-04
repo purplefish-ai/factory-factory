@@ -3,7 +3,7 @@ import { expect, fn, within } from 'storybook/test';
 import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
 import { handlers } from '@/client/features/kanban/kanban-board.provider.story-fixtures';
-import { AppNavigationDataProvider } from '@/client/hooks/use-app-navigation-data';
+import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { WorkspacesBoardView } from './workspaces-board-view';
 
@@ -33,7 +33,6 @@ const meta = {
           reviewCount: 0,
           agentsSummary: undefined,
           needsAttention: () => false,
-          clearAttention: () => undefined,
           currentWorkspaceId: undefined,
         }}
       >
