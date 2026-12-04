@@ -51,6 +51,28 @@ it('copies the text, shows Copied and announces the copy', async () => {
   expect(status?.className).toContain('sr-only');
 });
 
+it('changes the announcement on a repeat copy so it is read again', async () => {
+  stubClipboard();
+  const container = render(
+    <CopyButton text="token-123" label="Copy message" announcement="Message copied" />
+  );
+  const button = container.querySelector('button');
+  const status = container.querySelector('[role="status"]');
+  const copyOnce = () =>
+    act(async () => {
+      button?.click();
+      await Promise.resolve();
+    });
+
+  await copyOnce();
+  const first = status?.textContent;
+  await copyOnce();
+
+  expect(first).toBe('Message copied');
+  expect(status?.textContent).not.toBe(first);
+  expect(status?.textContent?.trim()).toBe('Message copied');
+});
+
 it('renders an icon-only IconButton named by its label, then by its copied label', async () => {
   stubClipboard();
   const container = render(

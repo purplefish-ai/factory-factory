@@ -6,8 +6,9 @@ import { cn } from '@/lib/utils';
 /*
  * Show-and-hide sections. Built on the shadcn Collapsible rather than
  * `<details>`: Radix sets `aria-expanded` and `aria-controls`, supports
- * controlled and default-open state, lets a trigger sit apart from its content
- * (an action slot, a list row) and mounts closed content only when it opens.
+ * controlled and default-open state, and lets a trigger sit apart from its
+ * content (an action slot, a list row). Closed content stays mounted and
+ * hidden, as in `<details>`, unless `lazy`.
  * `factory/no-raw-details` keeps `<details>` out of src/client.
  */
 

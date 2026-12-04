@@ -32,7 +32,7 @@ export function CopyButton({
   variant,
   className,
 }: CopyButtonProps) {
-  const { copied, copy } = useCopyToClipboard();
+  const { copied, copies, copy } = useCopyToClipboard();
   const StateIcon = copied ? CheckIcon : CopyIcon;
   const currentLabel = copied ? copiedLabel : label;
   const onClick = () => void copy(text);
@@ -56,7 +56,8 @@ export function CopyButton({
         </Button>
       )}
       <span role="status" className="sr-only">
-        {copied ? announcement : ''}
+        {/* A repeat copy alternates a trailing space, so the live region changes and is read again. */}
+        {copied ? `${announcement}${copies % 2 === 1 ? '' : '\u00a0'}` : ''}
       </span>
     </>
   );

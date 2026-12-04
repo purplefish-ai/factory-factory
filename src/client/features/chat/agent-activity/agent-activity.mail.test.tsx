@@ -22,7 +22,7 @@ it.each(['workspace-mail-wake-recipient:228', 'provider-history-id'])(
       />
     );
     expect(html).toContain('Workspace mail');
-    expect(html).toContain('aria-expanded=');
+    expect(html).toContain('aria-expanded="false"');
     expect(html).not.toContain('list_mail');
     expect(html).not.toContain('workspace-mail-wake-');
     expect(html).not.toContain('Steer queued message');
@@ -38,7 +38,7 @@ it('preserves user instructions combined with a mail receipt', () => {
     />
   );
   expect(html).toContain('Please fix the tests.');
-  expect(html).not.toContain('aria-expanded=');
+  expect(html).not.toContain('aria-expanded="false"');
 });
 
 it.each(['attachments', 'mismatched revision', 'assistant quote'])(
@@ -65,7 +65,7 @@ it.each(['attachments', 'mismatched revision', 'assistant quote'])(
     }
     const html = renderToStaticMarkup(<MessageItem message={message} />);
     expect(html).toContain('You have workspace mail');
-    expect(html).not.toContain('aria-expanded=');
+    expect(html).not.toContain('aria-expanded="false"');
   }
 );
 
@@ -90,7 +90,7 @@ it.each(['child_workspace_update', 'parent_workspace_update'] as const)(
         }}
       />
     );
-    expect(html).toContain('aria-expanded=');
+    expect(html).toContain('aria-expanded="false"');
     expect(html).toContain('Ready for review');
     expect(html).toContain(type === 'child_workspace_update' ? 'Review' : 'Coordinator');
     expect(html).toContain(
@@ -108,7 +108,7 @@ it('collapses restored parent and child notification bodies without exposing rec
       )}
     />
   );
-  expect(html).toContain('aria-expanded=');
+  expect(html).toContain('aria-expanded="false"');
   expect(html).toContain('Review');
   expect(html).toContain('Ready to merge');
   expect(html).not.toContain('factory-factory-workspace-notification');

@@ -4,7 +4,10 @@ import { OutputBlock } from './output-block';
 
 function classesOf(element: React.ReactElement) {
   const match = /^<pre class="([^"]*)"/.exec(renderToStaticMarkup(element));
-  return new Set(match?.[1]?.split(' '));
+  if (!match?.[1]) {
+    throw new Error('Expected a <pre> with a class attribute');
+  }
+  return new Set(match[1].split(' '));
 }
 
 it('renders extra-small muted output that scrolls sideways and does not cap its height', () => {
