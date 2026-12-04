@@ -178,7 +178,7 @@ export function ReviewsEmptyState({ onRefresh }: { onRefresh: () => void }) {
             Refresh
           </Button>
         }
-        className="h-full"
+        className="min-h-0 flex-1"
       />
     </ReviewsPageShell>
   );
