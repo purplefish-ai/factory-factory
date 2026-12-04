@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
 import { Input } from '@/components/ui/input';
@@ -27,6 +28,7 @@ export function SessionNameEditor({
   }, []);
   const [value, setValue] = useState(name);
   const [error, setError] = useState(false);
+  const errorId = useId();
   // Enter and the blur it can cause both call save before React re-renders
   // with the mutation pending, so a ref blocks the second call.
   const inFlight = useRef(false);
@@ -70,6 +72,7 @@ export function SessionNameEditor({
             readOnly={saving}
             aria-busy={saving}
             aria-invalid={error}
+            aria-describedby={error ? errorId : undefined}
             ref={inputRef}
             onChange={(event) => setValue(event.target.value)}
             onBlur={() => {
@@ -99,15 +102,16 @@ export function SessionNameEditor({
         </div>
       </PopoverAnchor>
       <PopoverContent
-        role="alert"
         aria-label="Chat rename error"
         side="bottom"
         align="end"
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
-        className="p-2 text-xs text-destructive"
+        className="p-2"
       >
-        Couldn't rename chat. Press Enter to retry or Escape to cancel.
+        <FieldError id={errorId} size="sm">
+          Couldn't rename chat. Press Enter to retry or Escape to cancel.
+        </FieldError>
       </PopoverContent>
     </Popover>
   );

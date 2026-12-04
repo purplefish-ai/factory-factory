@@ -91,7 +91,7 @@ function Preview({
       <CodexAccountLoginDialog
         open={open}
         login={login}
-        onClose={() => setOpen(false)}
+        onOpenChange={setOpen}
         onCancel={() => setOpen(false)}
         onSubmit={() => setOpen(false)}
       />
@@ -114,7 +114,7 @@ export const PendingLogin: Story = {
   render: () => (
     <CodexAccountLoginDialog
       open
-      onClose={() => undefined}
+      onOpenChange={() => undefined}
       onCancel={() => undefined}
       onSubmit={() => undefined}
       login={{
@@ -129,7 +129,7 @@ export const CompletedLogin: Story = {
   render: () => (
     <CodexAccountLoginDialog
       open
-      onClose={() => undefined}
+      onOpenChange={() => undefined}
       onCancel={() => undefined}
       onSubmit={() => undefined}
       login={{ accountId: 'work', status: 'completed' }}
@@ -140,7 +140,7 @@ export const FailedLogin: Story = {
   render: () => (
     <CodexAccountLoginDialog
       open
-      onClose={() => undefined}
+      onOpenChange={() => undefined}
       onCancel={() => undefined}
       onSubmit={() => undefined}
       login={{
@@ -229,7 +229,7 @@ export const StartingLogin: Story = {
     <CodexAccountLoginDialog
       open
       busy
-      onClose={() => undefined}
+      onOpenChange={() => undefined}
       onCancel={() => undefined}
       onSubmit={() => undefined}
     />

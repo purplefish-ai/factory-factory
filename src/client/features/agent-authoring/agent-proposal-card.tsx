@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { Disclosure } from '@/client/components/disclosure';
 import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
@@ -357,12 +358,14 @@ function LatestProposalButton({
 export function AgentProposalCard({ reference }: { reference: AgentProposalReference }) {
   const { proposal, error, projectSlug, save } = useAgentProposal(reference);
   if (!proposal) {
+    const missing = error?.data?.code === 'NOT_FOUND';
     return error ? (
-      <p role="alert" className="my-3 text-sm">
-        {error.data?.code === 'NOT_FOUND'
+      // A deleted proposal is a plain notice; any other failure is an error.
+      <StatusCallout role="alert" tone={missing ? 'info' : 'danger'} className="my-3">
+        {missing
           ? 'This automation proposal is no longer available. Deleting a saved automation also deletes the proposal that created it.'
           : error.message}
-      </p>
+      </StatusCallout>
     ) : (
       <Loading size="compact" message="Loading automation proposal…" className="my-3" />
     );

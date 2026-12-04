@@ -96,9 +96,9 @@ describe('CLI warning accessibility', () => {
       const item = container.querySelector('ul > li');
       expect(item).not.toBeNull();
       expect(item?.getAttribute('role')).toBeNull();
-      expect(item?.querySelector('[role="alert"]')?.textContent).toContain(
-        'GitHub sign-in required'
-      );
+      const alert = container.querySelector('[role="alert"]');
+      expect(alert?.contains(item ?? null)).toBe(true);
+      expect(alert?.textContent).toContain('GitHub sign-in required');
     } finally {
       flushSync(() => root.unmount());
     }

@@ -217,19 +217,19 @@ _where_ conversion happens rather than just detection.
 
 ## Affected Code Paths
 
-| File                                                             | Line(s) | Description                                                                                  |
-| ---------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `src/lib/paste-utils.ts`                                         | 36-48   | `hasClipboardImages` — gates purely on `DataTransferItem.type` string                        |
-| `src/lib/paste-utils.ts`                                         | 64-68   | `getClipboardImageItems` — same string-only filter                                           |
-| `src/lib/paste-utils.ts`                                         | 79-109  | `processClipboardImageItem` — forwards `item.type` verbatim, no byte sniffing                |
-| `src/lib/image-utils.ts`                                         | 8-14    | `SUPPORTED_IMAGE_TYPES` — client allow-list (includes `image/jpg`)                           |
-| `src/lib/image-utils.ts`                                         | 58-60   | `isSupportedImageType`                                                                       |
-| `src/lib/image-utils.ts`                                         | 97-118  | `fileToAttachment` — file-picker path, same string-trust pattern                             |
-| `src/components/chat/chat-input/hooks/use-paste-drop-handler.ts` | 107-132 | `handlePaste` — wired to both create-task form and chat input                                |
-| `src/client/components/kanban/inline-workspace-form.tsx`         | ~692    | `onPaste={pasteDropHandler.handlePaste}` on the create-task textarea                         |
-| `src/backend/.../attachment-processing.ts`                       | 15      | `SUPPORTED_IMAGE_MEDIA_TYPES` — backend allow-list (missing `image/jpg`)                     |
-| `src/backend/.../attachment-processing.ts`                       | 37-44   | `UnsupportedImageTypeError` — source of the exact error text, including `(unknown)` fallback |
-| `src/backend/.../attachment-processing.ts`                       | 81-89   | `validateImageMediaType` — re-validates `attachment.type` string, no byte inspection         |
+| File                                                           | Line(s) | Description                                                                                  |
+| -------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `src/lib/paste-utils.ts`                                       | 36-48   | `hasClipboardImages` — gates purely on `DataTransferItem.type` string                        |
+| `src/lib/paste-utils.ts`                                       | 64-68   | `getClipboardImageItems` — same string-only filter                                           |
+| `src/lib/paste-utils.ts`                                       | 79-109  | `processClipboardImageItem` — forwards `item.type` verbatim, no byte sniffing                |
+| `src/lib/image-utils.ts`                                       | 8-14    | `SUPPORTED_IMAGE_TYPES` — client allow-list (includes `image/jpg`)                           |
+| `src/lib/image-utils.ts`                                       | 58-60   | `isSupportedImageType`                                                                       |
+| `src/lib/image-utils.ts`                                       | 97-118  | `fileToAttachment` — file-picker path, same string-trust pattern                             |
+| `src/client/features/composer/hooks/use-paste-drop-handler.ts` | ~116    | `handlePaste` — wired to both create-task form and chat input                                |
+| `src/client/features/kanban/inline-workspace-form.tsx`         | ~433    | `onPaste={pasteDropHandler.handlePaste}` on the create-task textarea                         |
+| `src/backend/.../attachment-processing.ts`                     | 15      | `SUPPORTED_IMAGE_MEDIA_TYPES` — backend allow-list (missing `image/jpg`)                     |
+| `src/backend/.../attachment-processing.ts`                     | 37-44   | `UnsupportedImageTypeError` — source of the exact error text, including `(unknown)` fallback |
+| `src/backend/.../attachment-processing.ts`                     | 81-89   | `validateImageMediaType` — re-validates `attachment.type` string, no byte inspection         |
 
 ---
 

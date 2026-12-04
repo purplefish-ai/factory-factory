@@ -1,5 +1,6 @@
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,11 +48,19 @@ export function QuickChatUnavailable({ failed = false }: { failed?: boolean }) {
   return (
     <div className="flex-1 min-h-0">
       {failed ? (
-        <div role="alert" className="flex flex-col items-center gap-3 p-4 text-sm">
-          Couldn't show Quick Chat. Reload the app to try again.
-          <Button size="sm" onClick={() => window.location.reload()}>
-            Reload
-          </Button>
+        <div className="p-4">
+          <StatusCallout
+            role="alert"
+            tone="danger"
+            title="Couldn't show Quick Chat"
+            action={
+              <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+                Reload
+              </Button>
+            }
+          >
+            Reload the app to try again.
+          </StatusCallout>
         </div>
       ) : (
         <Loading size="compact" message="Loading chat…" />

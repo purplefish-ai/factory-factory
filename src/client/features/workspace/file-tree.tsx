@@ -3,6 +3,7 @@ import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { memo, useCallback } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
+import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
@@ -172,22 +173,28 @@ export function FileTree({ workspaceId, path = '', depth = 0, onFileSelect }: Fi
 
   if (error && !data) {
     return (
-      <div
-        role="alert"
-        className="flex items-center gap-2 px-2 py-1 text-sm text-destructive"
-        style={{ paddingLeft: fileTreeIndent(depth) }}
-      >
-        <span>Couldn't load folder. {error.message}</span>
-        <Button
-          variant="ghost"
+      <div className="py-1 pr-2" style={{ paddingLeft: fileTreeIndent(depth) }}>
+        <StatusCallout
+          role="alert"
+          tone="danger"
           size="sm"
-          onClick={() => {
-            void refetch();
-          }}
-          disabled={isFetching}
+          title="Couldn't load folder"
+          action={
+            <Button
+              variant="outline"
+              size="xs"
+              onClick={() => {
+                void refetch();
+              }}
+              pending={isFetching}
+              pendingLabel="Retrying…"
+            >
+              Retry
+            </Button>
+          }
         >
-          {isFetching ? 'Retrying…' : 'Retry'}
-        </Button>
+          {error.message}
+        </StatusCallout>
       </div>
     );
   }

@@ -127,7 +127,7 @@ describe('Codex account management', () => {
     render(
       createElement(CodexAccountLoginDialog, {
         open: true,
-        onClose: vi.fn(),
+        onOpenChange: vi.fn(),
         onCancel: vi.fn(),
         onSubmit,
       })
@@ -150,7 +150,7 @@ describe('Codex account management', () => {
     render(
       createElement(CodexAccountLoginDialog, {
         open: true,
-        onClose: vi.fn(),
+        onOpenChange: vi.fn(),
         onCancel,
         onSubmit: vi.fn(),
         login: {
@@ -169,7 +169,7 @@ describe('Codex account management', () => {
     render(
       createElement(CodexAccountLoginDialog, {
         open: true,
-        onClose: vi.fn(),
+        onOpenChange: vi.fn(),
         onCancel: vi.fn(),
         onSubmit: vi.fn(),
         login: {

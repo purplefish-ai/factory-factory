@@ -1,6 +1,6 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
 import { StatusCallout } from '@/client/components/status-callout';
-import { STALE_TIME_MS } from '@/client/data/query-options';
+import { useCLIHealth } from '@/client/data/cli-health-queries';
 import { trpc } from '@/client/data/trpc';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { runInBackground } from '@/client/lib/background-task';
@@ -85,7 +85,7 @@ function getAccountWarning(
 /**
  * Inline warning shown below a provider select when the selected provider's CLI
  * is not installed or not authenticated.
- * Shares the checkCLIHealth query cache with CLIHealthBanner.
+ * Reads the CLI health check the app banner shares (`useCLIHealth`).
  */
 export function ProviderCliWarning({
   provider,
@@ -95,13 +95,7 @@ export function ProviderCliWarning({
   codexAccountId?: string;
 }) {
   const utils = trpc.useUtils();
-  const { data: health, isRefetching } = trpc.admin.checkCLIHealth.useQuery(
-    { forceRefresh: false },
-    {
-      refetchOnReconnect: false,
-      staleTime: STALE_TIME_MS.external,
-    }
-  );
+  const { data: health, isRefetching } = useCLIHealth();
 
   const { data: accounts } = useCodexAccounts({
     enabled: provider === 'CODEX' && (!!codexAccountId || health?.codex.isAuthenticated === false),
