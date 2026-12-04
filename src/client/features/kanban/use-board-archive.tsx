@@ -128,7 +128,7 @@ export function useBoardArchive(
       offerGitLockRecovery(workspaceIds);
       return;
     }
-    toast.error(archiveErrorMessage(error) ?? "Couldn't archive workspace");
+    toast.error(archiveErrorSentence(error) ?? "Couldn't archive workspace.");
   };
 
   const handleArchiveOutcomes = (outcomes: WorkspaceArchiveOutcome[]) => {

@@ -50,6 +50,35 @@ export const WithActiveChildren: Story = {
   },
 };
 
+/** The child count is still loading; archiving stays available. */
+export const CheckingChildren: Story = {
+  args: {
+    childCountStatus: 'loading',
+  },
+  play: async () => {
+    const dialog = await within(document.body).findByRole('alertdialog');
+    await expect(dialog).toHaveTextContent('Checking for child workspaces…');
+    await expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
+  },
+};
+
+/** The child count failed; Retry asks again and archiving stays available. */
+export const ChildCountFailed: Story = {
+  args: {
+    childCountStatus: 'error',
+    onRetryChildCount: fn(),
+  },
+  play: async ({ args }) => {
+    const dialog = await within(document.body).findByRole('alertdialog');
+    await expect(dialog).toHaveTextContent("Couldn't check for child workspaces.");
+    const retry = within(dialog).getByRole('button', { name: 'Retry' });
+    await waitFor(() => expect(getComputedStyle(retry).pointerEvents).not.toBe('none'));
+    await userEvent.click(retry);
+    await expect(args.onRetryChildCount).toHaveBeenCalledOnce();
+    await expect(within(dialog).getByRole('button', { name: 'Archive' })).toBeEnabled();
+  },
+};
+
 /** Archiving again after an archive that stopped partway does not commit again. */
 export const ArchiveIncomplete: Story = {
   args: {

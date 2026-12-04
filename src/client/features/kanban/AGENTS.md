@@ -64,9 +64,10 @@ project switch.
   `kanban-board.test.tsx`, `mobile-board-sections.test.tsx`.
 - A failed creation removes only its optimistic row, never restoring the list
   from before the request, and a row a snapshot already delivered for the
-  created workspace wins over the create response. The optimistic row leaves as
-  soon as a snapshot delivers a new row with its name, so the two never show
-  together. `workspace-create-cache.test.ts`, `use-create-workspace.test.tsx`.
+  created workspace wins over the create response. The optimistic row leaves
+  once a snapshot delivers a new server row with its name (a same-named create
+  elsewhere also removes it early; the response then restores the workspace).
+  `workspace-create-cache.test.ts`, `use-create-workspace.test.tsx`.
 - An issue stays out of intake until every archive of its workspace has settled,
   including overlapping archives. `kanban-context.test.tsx`.
 - Quick Chat's sheet opens at once and loads its body, and with it the chat
@@ -80,11 +81,9 @@ project switch.
 
 ## Map
 
-- `kanban-context.tsx`: `KanbanProvider` with separate contexts for board UI
-  state, the workspace list, the issues and the commands, so a refetch
-  re-renders only its readers (`kanban-context.test.tsx`).
-  `use-board-archive.tsx`: archives, their failure reports, the Git index-lock
-  retry and issue suppression.
+- `kanban-context.tsx`: `KanbanProvider`, with one context each for board UI
+  state, the list, the issues and the commands; `use-board-archive.tsx`:
+  archives, failure reports, the Git index-lock retry and issue suppression.
 - `kanban-board.tsx`: columns on desktop, `mobile-board-sections.tsx` on phones;
   `board-view.ts` filters and sorts, `use-waiting-sort-order.ts` stores the
   Waiting choice, `waiting-sort-menu.tsx` offers it.

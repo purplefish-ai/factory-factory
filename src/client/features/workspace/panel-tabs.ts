@@ -132,7 +132,7 @@ export function upsertSubagentTab(
   ];
 }
 
-/** Restores generated labels of unnamed legacy tabs and keeps the chat tab first. */
+/** Restores generated labels of unnamed legacy tabs and puts a missing chat tab first. */
 export function normalizeStoredTabs(stored: MainViewTab[]): MainViewTab[] {
   const tabs = stored.map((tab) => {
     const selection = tab.subagentSelection;

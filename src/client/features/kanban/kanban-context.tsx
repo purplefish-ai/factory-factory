@@ -220,13 +220,21 @@ export function KanbanProvider({
     [archiveWorkspace, archiveWorkspaces, dismissArchiveGitLock, retryGitLockedArchives]
   );
 
+  // Keyed on the IDs, so the state holds while the same toggles are in flight
+  // even if the hook hands back a new array.
+  const togglingKey = toggleRatchetingMutation.pendingWorkspaceIds.join(' ');
+  const togglingWorkspaceIds = useMemo(
+    () => (togglingKey ? togglingKey.split(' ') : []),
+    [togglingKey]
+  );
+
   const state = useMemo<KanbanState>(
     () => ({
       projectId,
       projectSlug,
       issueProvider,
       isSyncing: syncMutation.isPending,
-      togglingWorkspaceIds: toggleRatchetingMutation.pendingWorkspaceIds,
+      togglingWorkspaceIds,
       archiveGitLockWorkspaceIds: archive.archiveGitLockWorkspaceIds,
       isBulkArchiving: archive.isBulkArchiving,
       isArchiving: archive.isArchiving,
@@ -240,7 +248,7 @@ export function KanbanProvider({
       projectSlug,
       issueProvider,
       syncMutation.isPending,
-      toggleRatchetingMutation.pendingWorkspaceIds,
+      togglingWorkspaceIds,
       archive.archiveGitLockWorkspaceIds,
       archive.isBulkArchiving,
       archive.isArchiving,

@@ -86,7 +86,9 @@ vi.mock('sonner', () => ({
 vi.mock('@/client/hooks/use-toggle-ratcheting', () => ({
   useToggleRatcheting: () => ({
     mutate: mocks.toggleRatchetingMutate,
-    pendingWorkspaceIds: mocks.pendingToggleWorkspaceIds,
+    // A new array on every render, so the render-count test sees the provider keep
+    // its state while the same toggles are in flight.
+    pendingWorkspaceIds: [...mocks.pendingToggleWorkspaceIds],
   }),
 }));
 
@@ -379,7 +381,8 @@ describe('KanbanProvider archive failure handling', () => {
 
     await expectArchiveToResolve(() => kanban.archiveWorkspace('workspace-1'));
 
-    expect(mocks.toastErrorMock).toHaveBeenCalledWith('Archive service unavailable');
+    // The server message as a sentence, as the multi-archive toasts show it.
+    expect(mocks.toastErrorMock).toHaveBeenCalledWith('Archive service unavailable.');
     expect(mocks.workspaceListSetDataMock).toHaveBeenCalledTimes(2);
     expect(mocks.workspaceListState?.workspaces.map((workspace) => workspace.id)).toEqual([
       'workspace-1',
@@ -736,6 +739,8 @@ const IssuesOnly = memo(function IssuesOnly() {
 describe('KanbanProvider server data and UI state', () => {
   it('re-renders only the consumers of what changed', () => {
     Object.assign(contextRenders, { ui: 0, workspaces: 0, issues: 0 });
+    // A toggle stays in flight throughout; the hook reports it in a new array each render.
+    mocks.pendingToggleWorkspaceIds = ['workspace-2'];
     const children = (
       <>
         <Probe />

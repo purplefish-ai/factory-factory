@@ -110,4 +110,34 @@ describe('ArchiveWorkspaceDialog', () => {
       'This workspace has 2 active child workspaces.'
     );
   });
+
+  it('says the child count is unknown while it loads or after it fails, and keeps archive open', () => {
+    const onRetryChildCount = vi.fn();
+    const render = (childCountStatus: 'loading' | 'error') =>
+      void act(() => {
+        root.render(
+          createElement(ArchiveWorkspaceDialog, {
+            open: true,
+            onOpenChange: vi.fn(),
+            onConfirm: vi.fn(),
+            childCountStatus,
+            onRetryChildCount,
+          })
+        );
+      });
+    const dialog = () => document.querySelector('[role="alertdialog"]');
+    const button = (text: string) =>
+      [...document.querySelectorAll('button')].find((candidate) => candidate.textContent === text);
+
+    render('loading');
+    expect(dialog()?.textContent).toContain('Checking for child workspaces…');
+    expect(button('Archive')?.disabled).toBe(false);
+
+    render('error');
+    expect(dialog()?.textContent).toContain("Couldn't check for child workspaces.");
+    expect(dialog()?.textContent).not.toContain('Checking for child workspaces');
+    void act(() => button('Retry')?.click());
+    expect(onRetryChildCount).toHaveBeenCalledOnce();
+    expect(button('Archive')?.disabled).toBe(false);
+  });
 });

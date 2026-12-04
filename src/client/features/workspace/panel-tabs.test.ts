@@ -155,12 +155,14 @@ describe('sub-agent tabs', () => {
   it('refreshes only an open tab and never opens one', () => {
     expect(refreshSubagentTab(tabs, selection('Security review'))).toEqual(tabs);
     const opened = upsertSubagentTab(tabs, selection('Old name'));
-    expect(refreshSubagentTab(opened, selection('New name')).at(-1)?.label).toBe('New name');
+    const refreshed = refreshSubagentTab(opened, selection('New name'));
+    expect(ids(refreshed)).toEqual(ids(opened));
+    expect(refreshed.at(-1)?.label).toBe('New name');
   });
 });
 
 describe('normalizeStoredTabs', () => {
-  it('puts chat first when the stored tabs lack it', () => {
+  it('puts chat first when the stored tabs lack it, and leaves stored order alone', () => {
     expect(ids(normalizeStoredTabs([fileTab]))).toEqual([CHAT_TAB.id, fileTab.id]);
     expect(normalizeStoredTabs(tabs)).toEqual(tabs);
   });

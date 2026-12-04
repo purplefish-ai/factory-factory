@@ -126,6 +126,25 @@ it('reports every workspace with a toggle in flight, not just the latest', async
   finishFirst();
   await waitForCheck(() => expect(pending).toEqual(['second']));
 });
+
+it('keeps the pending list while it does not change, so context values stay memoized', async () => {
+  const render = (label: string) =>
+    act(() =>
+      root.render(
+        <Providers>
+          <PendingProbe key="probe" />
+          <span>{label}</span>
+        </Providers>
+      )
+    );
+  await render('first');
+  startToggle({ workspaceId: 'first', enabled: true });
+  await waitForCheck(() => expect(pending).toEqual(['first']));
+  const before = pending;
+  // An unrelated parent render re-renders the probe without a mutation change.
+  await render('second');
+  expect(pending).toBe(before);
+});
 it('preserves MAIN destination and the new revision when choosing a recipient', async () => {
   await act(() => root.render(<Harness />));
   await act(() =>

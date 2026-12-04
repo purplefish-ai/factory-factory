@@ -142,7 +142,10 @@ function CardArchiveControl({
   const requiresConfirmation = !isWorkspaceDoneOrMerged(workspace);
   // Archiving again is the only way forward, so the button stays visible.
   const archiveIncomplete = isWorkspaceArchiveIncomplete(workspace);
-  const activeChildCount = useArchiveChildCount(workspace, requiresConfirmation && dialogOpen);
+  const { activeChildCount, childCountStatus, retryChildCount } = useArchiveChildCount(
+    workspace,
+    requiresConfirmation && dialogOpen
+  );
 
   return (
     <>
@@ -158,6 +161,8 @@ function CardArchiveControl({
           onConfirm={() => onArchive(workspace.id)}
           archiveIncomplete={archiveIncomplete}
           activeChildCount={activeChildCount}
+          childCountStatus={childCountStatus}
+          onRetryChildCount={retryChildCount}
         />
       )}
     </>

@@ -44,7 +44,13 @@ vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => false,
 }));
 
-vi.mock('./use-archive-child-count', () => ({ useArchiveChildCount: () => 0 }));
+vi.mock('./use-archive-child-count', () => ({
+  useArchiveChildCount: () => ({
+    activeChildCount: 0,
+    childCountStatus: 'ready',
+    retryChildCount: vi.fn(),
+  }),
+}));
 
 vi.mock('./quick-chat-sheet', () => ({ QuickChatSheetBody: () => null }));
 

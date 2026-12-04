@@ -54,16 +54,27 @@ vi.mock('@/components/ui/tooltip', () => ({
 }));
 
 const archiveDialogMock = vi.hoisted(() =>
-  vi.fn((props: { open: boolean; archiveIncomplete?: boolean; activeChildCount: number }) =>
-    props.open
-      ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)} children=${props.activeChildCount}`
-      : null
+  vi.fn(
+    (props: {
+      open: boolean;
+      archiveIncomplete?: boolean;
+      activeChildCount: number;
+      childCountStatus: string;
+      onRetryChildCount: () => void;
+    }) =>
+      props.open
+        ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)} children=${props.activeChildCount} ${props.childCountStatus}`
+        : null
   )
 );
+const retryChildCount = vi.hoisted(() => vi.fn());
 // Children are counted only while the confirmation is open.
-const archiveChildCountMock = vi.hoisted(() =>
-  vi.fn((_workspace: unknown, confirming: boolean) => (confirming ? 2 : 0))
-);
+const knownChildCount = vi.hoisted(() => (_workspace: unknown, confirming: boolean) => ({
+  activeChildCount: confirming ? 2 : 0,
+  childCountStatus: 'ready' as 'loading' | 'error' | 'ready',
+  retryChildCount,
+}));
+const archiveChildCountMock = vi.hoisted(() => vi.fn(knownChildCount));
 
 vi.mock('./use-archive-child-count', () => ({ useArchiveChildCount: archiveChildCountMock }));
 
@@ -142,6 +153,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  archiveChildCountMock.mockImplementation(knownChildCount);
   document.body.innerHTML = '';
   vi.clearAllMocks();
 });
@@ -349,7 +361,9 @@ describe('KanbanCard', () => {
     expect(archive?.className).not.toContain('hover-reveal');
     actFlushSync(() => archive?.click());
     expect(onArchive).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('archive dialog: archiveIncomplete=true children=2');
+    expect(container.textContent).toContain(
+      'archive dialog: archiveIncomplete=true children=2 ready'
+    );
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -372,7 +386,27 @@ describe('KanbanCard', () => {
       expect.objectContaining({ id: 'ws-1' }),
       true
     );
-    expect(container.textContent).toContain('archive dialog: archiveIncomplete=false children=2');
+    expect(container.textContent).toContain(
+      'archive dialog: archiveIncomplete=false children=2 ready'
+    );
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('hands the dialog an unknown child count and its retry', () => {
+    archiveChildCountMock.mockImplementation((_workspace, confirming) => ({
+      activeChildCount: 0,
+      childCountStatus: confirming ? 'error' : 'ready',
+      retryChildCount,
+    }));
+    const { container, root } = renderCard(baseWorkspace, undefined, undefined, vi.fn());
+    actFlushSync(() =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')?.click()
+    );
+    expect(container.textContent).toContain('children=0 error');
+    archiveDialogMock.mock.lastCall?.[0].onRetryChildCount();
+    expect(retryChildCount).toHaveBeenCalledOnce();
 
     actFlushSync(() => root.unmount());
     container.remove();
