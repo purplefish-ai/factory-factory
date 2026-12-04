@@ -36,7 +36,7 @@ Prisma model. It does not own:
   (`src/backend/lib/factory-update.ts`): `src/backend/trpc/admin.trpc.ts`.
 - Publishing `factoryFactoryRuntimeVersions` in the package manifest:
   `scripts/prepare-runtime-metadata.mjs`, run by `prepack`.
-- The banner: `src/client/components/factory-update-banner.tsx`.
+- The banner: `src/client/layouts/app-shell/factory-update-banner.tsx`.
 
 ## Public surface
 
