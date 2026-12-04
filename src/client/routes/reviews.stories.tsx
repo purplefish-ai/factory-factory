@@ -11,6 +11,7 @@ import {
 } from '@/client/components/app-header-context';
 import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { useProjectReviewRequests } from '@/client/hooks/use-project-review-requests';
+import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
 import { trpc } from '@/client/lib/trpc';
 import ReviewsPage from './reviews';
 
@@ -81,8 +82,8 @@ function ReviewsStory({ localOnly = false }: { localOnly?: boolean }) {
 
 function ReviewsStoryNavigation() {
   const { slug = '' } = useParams();
-  const list = trpc.project.list.useQuery({ isArchived: false });
-  const project = trpc.project.getBySlug.useQuery({ slug });
+  const list = useProjectList({ isArchived: false });
+  const project = useProjectBySlug(slug);
   const reviews = useProjectReviewRequests(project.data);
   return (
     <AppNavigationDataProvider

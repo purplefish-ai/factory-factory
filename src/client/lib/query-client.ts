@@ -3,6 +3,7 @@ import { TRPCClientError } from '@trpc/client';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { withErrorToastDefaults } from '@/components/ui/sonner';
+import { STALE_TIME_MS } from './query-options';
 
 /**
  * Mutation `meta` understood by the app's MutationCache.
@@ -115,7 +116,7 @@ export function createAppQueryClient(): QueryClient {
     }),
     defaultOptions: {
       queries: {
-        staleTime: 5 * 1000, // 5 seconds
+        staleTime: STALE_TIME_MS.appDefault,
         refetchOnWindowFocus: false,
         retry: shouldRetryQuery,
       },

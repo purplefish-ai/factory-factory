@@ -4,11 +4,11 @@ import { ProjectHeader } from '@/client/components/project-header';
 import { ReviewDashboard } from '@/client/features/reviews/review-dashboard';
 import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
 import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 
 export default function ReviewsPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const project = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });
+  const project = useProjectBySlug(slug);
   if (slug && project.data === undefined && !project.error) {
     return <Loading message="Loading project…" />;
   }

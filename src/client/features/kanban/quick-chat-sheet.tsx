@@ -4,6 +4,7 @@ import { Loading } from '@/client/components/loading';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { type SessionData, SessionTabBar } from '@/client/features/chat';
 import { getNewChatUnavailableReason } from '@/client/features/workspace';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
@@ -129,7 +130,7 @@ export function QuickChatSheetBody({ workspaceId, scrollMemory }: QuickChatSheet
       : undefined;
   const settings = useUserSettings({
     enabled: !!workspaceId && !explicitWorkspaceProvider,
-    staleTime: 30_000,
+    staleTime: STALE_TIME_MS.background,
   });
   const maxSessionsQuery = trpc.session.getMaxSessionsPerWorkspace.useQuery(undefined, {
     enabled: !!workspaceId,

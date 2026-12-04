@@ -6,7 +6,7 @@ import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { StatusDot } from '@/client/components/status-indicators';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { type ChangeListEntry, ChangeTreeView, useOpenDiffTab } from './change-panel-shared';
@@ -264,7 +264,10 @@ export function CombinedChangesPanel({ workspaceId }: CombinedChangesPanelProps)
     refetch: refetchGit,
   } = trpc.workspace.getGitStatus.useQuery(
     { workspaceId },
-    { refetchInterval: POLL_INTERVAL_MS.workspaceContext, staleTime: 10_000 }
+    {
+      refetchInterval: POLL_INTERVAL_MS.workspaceContext,
+      staleTime: STALE_TIME_MS.workspaceContext,
+    }
   );
   const {
     data: diffData,
@@ -274,7 +277,10 @@ export function CombinedChangesPanel({ workspaceId }: CombinedChangesPanelProps)
     refetch: refetchDiff,
   } = trpc.workspace.getDiffVsMain.useQuery(
     { workspaceId },
-    { refetchInterval: POLL_INTERVAL_MS.workspaceContext, staleTime: 10_000 }
+    {
+      refetchInterval: POLL_INTERVAL_MS.workspaceContext,
+      staleTime: STALE_TIME_MS.workspaceContext,
+    }
   );
   const {
     data: unpushedData,
@@ -284,7 +290,10 @@ export function CombinedChangesPanel({ workspaceId }: CombinedChangesPanelProps)
     refetch: refetchUnpushed,
   } = trpc.workspace.getUnpushedFiles.useQuery(
     { workspaceId },
-    { refetchInterval: POLL_INTERVAL_MS.workspaceContext, staleTime: 10_000 }
+    {
+      refetchInterval: POLL_INTERVAL_MS.workspaceContext,
+      staleTime: STALE_TIME_MS.workspaceContext,
+    }
   );
 
   if (isGitLoading || isDiffLoading || isUnpushedLoading) {

@@ -44,7 +44,8 @@ vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => false,
 }));
 
-vi.mock('@/client/features/workspace/use-archive-child-count', () => ({
+vi.mock('@/client/features/workspace/use-child-workspaces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/features/workspace/use-child-workspaces')>()),
   useArchiveChildCount: () => ({
     activeChildCount: 0,
     childCountStatus: 'ready',

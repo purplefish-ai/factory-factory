@@ -1,6 +1,7 @@
 /**
  * Named query options. Call sites use these instead of numeric `refetchInterval`
- * or literal `retry` values; `factory/named-query-options` enforces it.
+ * or `staleTime` values and literal `retry` values; `factory/named-query-options`
+ * enforces it.
  *
  * Retries and window-focus refetching are set once in `createAppQueryClient`
  * (`./query-client.ts`); only override them here with a stated reason.
@@ -32,6 +33,46 @@ export const POLL_INTERVAL_MS = {
   external: 60_000,
   /** Release checks while no update is in progress. */
   releaseCheck: 60 * 60_000,
+} as const;
+
+/**
+ * Stale-time tiers, from shortest to longest. Pick by how long a cached result
+ * may be reused when a reader mounts or an invalidated key is read again.
+ */
+export const STALE_TIME_MS = {
+  /**
+   * Every mount and invalidation refetches: a forced re-check, a session list
+   * right after a new session, a temporary file that changes on disk.
+   */
+  none: 0,
+  /** Screenshots arriving while a capture is in progress. */
+  capture: 1000,
+  /**
+   * The app default (`createAppQueryClient`). Name it only to undo an owner's
+   * longer stale time.
+   */
+  appDefault: 5000,
+  /** Git changes and search results: a quick tab switch or repeated search reuses them. */
+  workspaceContext: 10_000,
+  /** Directory listings and file search: typing back through a name or reopening a folder reuses them. */
+  files: 20_000,
+  /**
+   * Views that rarely change while open, or that start a provider process to
+   * read: Codex accounts, provider usage and model availability, issue lists,
+   * a launch's default provider.
+   */
+  background: 30_000,
+  /**
+   * External services, tool discovery and files that do not change once
+   * written: CLI health, GitHub search and previews, slash commands,
+   * screenshots and chat images.
+   */
+  external: 60_000,
+  /**
+   * Fixed until a write invalidates it: the quick action catalog, port sharing,
+   * and caches the snapshot stream keeps current.
+   */
+  untilInvalidated: Number.POSITIVE_INFINITY,
 } as const;
 
 /**

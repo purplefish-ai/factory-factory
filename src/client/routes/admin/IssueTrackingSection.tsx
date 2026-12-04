@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { StatusChip } from '@/client/components/status-indicators';
 import { runInBackground } from '@/client/lib/background-task';
 import { invalidateProject } from '@/client/lib/project-cache';
+import { patchCachedProject } from '@/client/lib/project-queries';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -254,11 +255,7 @@ export function ProjectIssueTrackingCard({
         issueProvider: value as IssueProvider,
       });
       // Keep the last confirmed provider even if the following refetch fails.
-      utils.project.list.setQueriesData(undefined, {}, (projects) =>
-        projects?.map((project) =>
-          project.id === saved.id ? { ...project, issueProvider: saved.issueProvider } : project
-        )
-      );
+      patchCachedProject(utils, saved.id, { issueProvider: saved.issueProvider });
     } catch (error) {
       if (generation === providerGeneration.current) {
         setOptimisticProvider(null);

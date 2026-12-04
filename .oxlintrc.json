@@ -141,6 +141,34 @@
                 "owners": ["src/client/lib/user-settings-queries.ts"],
                 "helpers": "cache",
                 "reason": "live model discovery starts provider processes, so every reader shares one stale time through useProviderOptions"
+              },
+              {
+                "procedures": ["codexAccounts.list"],
+                "use": "src/client/features/codex-accounts/use-codex-accounts.ts",
+                "owners": ["src/client/features/codex-accounts/use-codex-accounts.ts"],
+                "helpers": "cache",
+                "reason": "listing observes every account's sign-in and usage, so every reader shares one stale time and retry policy through useCodexAccounts"
+              },
+              {
+                "procedures": ["project.list", "project.getBySlug"],
+                "use": "src/client/lib/project-queries.ts",
+                "owners": ["src/client/lib/project-queries.ts"],
+                "helpers": "cache",
+                "reason": "its cache patches reach every cached project list variant and its slug reads skip an empty slug"
+              },
+              {
+                "procedures": ["workspace.listChildren"],
+                "use": "src/client/features/workspace/use-child-workspaces.ts",
+                "owners": ["src/client/features/workspace/use-child-workspaces.ts"],
+                "helpers": "cache",
+                "reason": "the snapshot stream does not carry other projects' children, so family views share one poll tier and archive confirmations read it only while open"
+              },
+              {
+                "procedures": ["session.listSubagents"],
+                "use": "src/client/features/subagents/use-subagent-list.ts",
+                "owners": ["src/client/features/subagents/use-subagent-list.ts"],
+                "helpers": "cache",
+                "reason": "every reader must refetch on mount and load every page, or icon indices and restored selections go stale"
               }
             ]
           }

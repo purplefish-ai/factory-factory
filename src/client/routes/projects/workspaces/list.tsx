@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
 import { NEW_WORKSPACE_SEARCH_PARAM } from '@/client/lib/project-navigation';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 import { WorkspacesBoardView } from './components';
 import { useWorkspaceProjectNavigation } from './use-workspace-project-navigation';
 
@@ -22,7 +22,7 @@ export default function WorkspacesListPage() {
     );
   }, [setSearchParams]);
 
-  const { data: project } = trpc.project.getBySlug.useQuery({ slug });
+  const { data: project } = useProjectBySlug(slug);
 
   if (!project) {
     return <Loading message="Loading project…" />;

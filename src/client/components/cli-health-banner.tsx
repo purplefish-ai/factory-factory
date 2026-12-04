@@ -7,6 +7,7 @@ import { ErrorBoundary } from '@/client/error-boundary';
 import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
 import { runInBackground } from '@/client/lib/background-task';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 
@@ -212,7 +213,7 @@ export function CLIHealthBanner() {
     {
       // Check on mount, but don't poll - user can manually refresh
       refetchOnReconnect: false,
-      staleTime: 60_000, // Consider stale after 1 minute
+      staleTime: STALE_TIME_MS.external,
     }
   );
 

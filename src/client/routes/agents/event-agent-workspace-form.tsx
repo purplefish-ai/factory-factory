@@ -8,6 +8,7 @@ import { useWorkspaceCreationSubmission } from '@/client/features/kanban/use-wor
 import { getWorkspaceCreationDraftSnapshot } from '@/client/features/kanban/workspace-creation-draft-storage';
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { runInBackground } from '@/client/lib/background-task';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { Button } from '@/components/ui/button';
 
 /** Route composition keeps workspace creation out of the agents/kanban feature cycle. */
@@ -27,7 +28,7 @@ export function EventAgentWorkspaceForm({
   const [isCanceling, setIsCanceling] = useState(false);
   const cancelRevision = useRef<string | undefined>(undefined);
   // Keep the app-default freshness: names are re-read when the form remounts.
-  const workspaces = useProjectWorkspaceQuery(projectId, { staleTime: 5000 });
+  const workspaces = useProjectWorkspaceQuery(projectId, { staleTime: STALE_TIME_MS.appDefault });
   const cancelFallback = () => {
     if (submission.isPending || draft.isRestoring || isCanceling) {
       return;

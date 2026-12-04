@@ -12,6 +12,7 @@ import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { useState } from 'react';
 import { IconButton } from '@/client/components/icon-button';
 import { ShortcutKeys } from '@/client/features/shortcuts';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import {
   DropdownMenu,
@@ -88,7 +89,9 @@ export function resolveQuickActionTarget(
  * chat or in a new one. Actions come from `prompts/quick-actions/`.
  */
 export function QuickActionsDropdown(props: QuickActionsDropdownProps) {
-  const query = trpc.session.listQuickActions.useQuery(undefined, { staleTime: Infinity });
+  const query = trpc.session.listQuickActions.useQuery(undefined, {
+    staleTime: STALE_TIME_MS.untilInvalidated,
+  });
   const actions = query.data?.filter((action) => action.type === 'agent' && action.content);
   return (
     <QuickActionsDropdownView

@@ -4,8 +4,8 @@ import { useNavigationActions, useNavigationProjects } from '@/client/features/n
 import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
 import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
+import { useProjectList } from '@/client/lib/project-queries';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 import { githubPRPreviewInputSchema } from '@/shared/github-pr-preview';
 
 /** Resolve old repository links before mounting any review details or actions. */
@@ -53,7 +53,7 @@ function LegacyRepositoryReviews({ repo }: { repo: string }) {
       )
     : undefined;
   const needsArchived = !!repository && !activeOwner;
-  const archived = trpc.project.list.useQuery({ isArchived: true }, { enabled: needsArchived });
+  const archived = useProjectList({ isArchived: true }, { enabled: needsArchived });
   if (!repository) {
     return <ReviewRouteState error="Invalid GitHub repository in review link" />;
   }

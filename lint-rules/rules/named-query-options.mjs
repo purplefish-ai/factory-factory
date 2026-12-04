@@ -54,12 +54,29 @@ const COMPARISON_OPERATORS = new Set([
   'instanceof',
 ]);
 
-/** A numeric literal that the interval can evaluate to, through branches and callbacks. */
-function numericIntervalLiteral(node, visitorKeys) {
-  const find = (child) => numericIntervalLiteral(child, visitorKeys);
+/** `Infinity` or `Number.POSITIVE_INFINITY`. */
+function isInfinity(node) {
+  if (node.type === 'Identifier') {
+    return node.name === 'Infinity';
+  }
+  return (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object.type === 'Identifier' &&
+    node.object.name === 'Number' &&
+    node.property.name === 'POSITIVE_INFINITY'
+  );
+}
+
+/** A numeric literal or infinity that the option can evaluate to, through branches and callbacks. */
+function numericLiteral(node, visitorKeys) {
+  const find = (child) => numericLiteral(child, visitorKeys);
   switch (node?.type) {
     case 'Literal':
       return typeof node.value === 'number' ? node : undefined;
+    case 'Identifier':
+    case 'MemberExpression':
+      return isInfinity(node) ? node : undefined;
     case 'ConditionalExpression':
       return find(node.consequent) ?? find(node.alternate);
     case 'LogicalExpression':
@@ -90,12 +107,12 @@ export default {
   meta: {
     docs: {
       description:
-        'Reject a numeric refetchInterval literal, including inside a conditional, arithmetic or a callback return value (comparison operands are ignored), refetchOnWindowFocus: false, and a boolean or numeric retry.',
+        'Reject a numeric or infinite refetchInterval or staleTime, including inside a conditional, arithmetic or a callback return value (comparison operands are ignored), refetchOnWindowFocus: false, and a boolean or numeric retry.',
     },
   },
   create(context) {
     // Query defaults live in src/client/lib/query-client.ts and named
-    // intervals and retry exceptions in src/client/lib/query-options.ts.
+    // intervals, stale times and retry exceptions in src/client/lib/query-options.ts.
     return {
       Property(node) {
         if (isQueryClientDefault(node)) {
@@ -103,13 +120,13 @@ export default {
         }
         const key = propertyKey(node);
         const value = node.value;
-        if (key === 'refetchInterval') {
-          const literal = numericIntervalLiteral(value, context.sourceCode.visitorKeys);
+        if (key === 'refetchInterval' || key === 'staleTime') {
+          const literal = numericLiteral(value, context.sourceCode.visitorKeys);
           if (literal) {
+            const tiers = key === 'refetchInterval' ? 'POLL_INTERVAL_MS' : 'STALE_TIME_MS';
             context.report({
               node: literal,
-              message:
-                'Use a POLL_INTERVAL_MS tier from src/client/lib/query-options.ts instead of a numeric refetchInterval.',
+              message: `Use a ${tiers} tier from src/client/lib/query-options.ts instead of a numeric ${key}.`,
             });
           }
         } else if (

@@ -12,7 +12,8 @@ import { ErrorBoundary } from '@/client/error-boundary';
 import { DataImportResultsProvider } from '@/client/features/data-import';
 import { WorkspaceNotificationManager } from '@/client/features/workspace/WorkspaceNotificationManager';
 import { hasExplicitLegacyProjectOwner } from '@/client/lib/project-navigation';
-import { TRPCProvider, useProjects } from '@/client/lib/providers';
+import { useProjects } from '@/client/lib/project-queries';
+import { TRPCProvider } from '@/client/lib/providers';
 import { Toaster } from '@/components/ui/sonner';
 import { useVisualViewportHeight } from '@/hooks/use-visual-viewport-height';
 import {

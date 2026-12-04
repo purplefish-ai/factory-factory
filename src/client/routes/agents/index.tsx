@@ -1,12 +1,12 @@
 import { useParams } from 'react-router';
 import { ProjectHeader } from '@/client/components/project-header';
 import { AgentsPage } from '@/client/features/agents/agents-page';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 import { EventAgentWorkspaceForm } from './event-agent-workspace-form';
 
 export default function AgentsRoute() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const project = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });
+  const project = useProjectBySlug(slug);
   if (!project.data) {
     return null;
   } // ProjectLayout owns loading and error states.

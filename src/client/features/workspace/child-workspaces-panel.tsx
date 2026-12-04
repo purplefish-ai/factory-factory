@@ -10,7 +10,7 @@ import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusIcon } from '@/client/components/status-indicators';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { useProjects } from '@/client/lib/project-queries';
 import type { StatusTone } from '@/client/lib/status-tones';
 import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { useChildWorkspaces } from './use-child-workspaces';
 
 // =============================================================================
 // New Child Workspace Dialog
@@ -55,7 +56,7 @@ function NewChildWorkspaceDialog({
   const [initialPrompt, setInitialPrompt] = useState('');
   const [reportBackOn, setReportBackOn] = useState('');
 
-  const { data: projects } = trpc.project.list.useQuery({ isArchived: false });
+  const { projects } = useProjects();
   const utils = trpc.useUtils();
 
   const createChild = trpc.workspace.createChild.useMutation({
@@ -192,16 +193,7 @@ interface ChildWorkspacesPanelProps {
 export function ChildWorkspacesPanel({ workspaceId, embedded = false }: ChildWorkspacesPanelProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  const {
-    data: children,
-    isLoading,
-    error,
-    refetch,
-    isFetching,
-  } = trpc.workspace.listChildren.useQuery(
-    { parentWorkspaceId: workspaceId },
-    { refetchInterval: POLL_INTERVAL_MS.workspaceContext }
-  );
+  const { data: children, isLoading, error, refetch, isFetching } = useChildWorkspaces(workspaceId);
 
   return (
     <div className={cn('flex min-h-0 flex-col', !embedded && 'h-full overflow-hidden')}>

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { getSubagentIconIndices } from '@/client/lib/subagent-icon-indices';
-import { trpc } from '@/client/lib/trpc';
 import type { ChatMessage } from '@/lib/chat-protocol';
 import type { SubagentListState } from './subagent-list';
-import { getNextSubagentPageParam, getSubagentListError } from './subagent-pagination';
+import { getSubagentListError } from './subagent-pagination';
 import { isActiveSubagent } from './subagent-status';
 import { createSubagentTimelineEvents, mergeSubagentTimeline } from './subagent-timeline';
 import type { SubagentListItem, SubagentListResult } from './types';
 import { useSubagentInvalidation } from './use-subagent-invalidation';
+import { useSubagentList } from './use-subagent-list';
 
 function collectSubagents(pages: SubagentListResult[] = []): SubagentListItem[] {
   const byId = new Map<string, SubagentListItem>();
@@ -52,21 +52,9 @@ export function useSubagentTimelineMessages(
     sessionId,
     Boolean(sessionId && enabled && !loading)
   );
-  const query = trpc.session.listSubagents.useInfiniteQuery(
-    { sessionId: sessionId ?? '', cursor: null, limit: 100 },
-    {
-      enabled: queryEnabled,
-      refetchOnMount: 'always',
-      getNextPageParam: getNextSubagentPageParam,
-    }
-  );
+  const query = useSubagentList(sessionId, queryEnabled);
   const { hasNextPage, isFetching, fetchNextPage, refetch } = query;
   const errorMessage = getSubagentListError(query)?.message;
-  useEffect(() => {
-    if (queryEnabled && hasNextPage && !isFetching && !errorMessage) {
-      void fetchNextPage();
-    }
-  }, [queryEnabled, hasNextPage, isFetching, errorMessage, fetchNextPage]);
   const onRetry = useCallback(() => {
     void refetch();
   }, [refetch]);

@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
-import { type ArchiveChildCount, useArchiveChildCount } from './use-archive-child-count';
+import { type ArchiveChildCount, useArchiveChildCount } from './use-child-workspaces';
 
 interface QueryState {
   data?: unknown[];

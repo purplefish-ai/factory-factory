@@ -13,7 +13,7 @@ import {
   WorkspaceFamilyMenu,
 } from '@/client/features/workspace';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useWorkspaceProjectNavigation } from './use-workspace-project-navigation';
 import {
@@ -53,7 +53,7 @@ export function WorkspaceDetailHeaderSlot({
 }: WorkspaceHeaderProps) {
   const isMobile = useIsMobile();
   const { slug, projects } = useWorkspaceProjectNavigation();
-  const routeProject = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });
+  const routeProject = useProjectBySlug(slug);
 
   const isArchived = workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING';
   const hasFamily = Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);

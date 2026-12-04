@@ -3,6 +3,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { SectionLabel } from '@/client/components/section-label';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -306,7 +307,7 @@ function UntrackedDirContents({
 }) {
   const query = trpc.workspace.listFiles.useQuery(
     { workspaceId, path: dirPath },
-    { staleTime: 20_000 }
+    { staleTime: STALE_TIME_MS.files }
   );
   const rowStyle = { height: FILE_TREE_ROW_HEIGHT, paddingLeft: depth * 12 + 8 };
   // Listed entries stay when a later read fails; the row above them offers Retry.

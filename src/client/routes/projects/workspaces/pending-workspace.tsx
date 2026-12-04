@@ -4,12 +4,12 @@ import { Loading } from '@/client/components/loading';
 import { ProjectHeaderNavigation } from '@/client/components/project-header';
 import { usePendingWorkspace } from '@/client/lib/pending-workspace';
 import { getProjectNewWorkspacePath, getProjectSectionPath } from '@/client/lib/project-navigation';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectBySlug } from '@/client/lib/project-queries';
 
 /** A selected launch stays local until the server has persisted a real workspace. */
 export function PendingWorkspace({ id, slug }: { id: string; slug: string }) {
   const workspace = usePendingWorkspace(id);
-  const { data: project } = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });
+  const { data: project } = useProjectBySlug(slug);
   if (workspace?.status === 'creating' || workspace?.status === 'created') {
     return (
       <>

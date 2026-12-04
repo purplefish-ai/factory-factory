@@ -10,7 +10,6 @@ export function useWorkspaceUnreadCounts(projectId: string | undefined): {
     { projectId: projectId ?? '' },
     {
       enabled: Boolean(projectId),
-      staleTime: 5000,
       refetchInterval: POLL_INTERVAL_MS.workspaceContext,
     }
   );

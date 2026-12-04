@@ -4,8 +4,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { Link } from 'react-router';
 import { IconButton } from '@/client/components/icon-button';
 import { useWorkspaceDetailQuery } from '@/client/hooks/use-workspace-detail-query';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -19,6 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import type { KanbanColumn, WorkspaceStatus } from '@/shared/core';
 import type { WorkspaceParent } from '@/shared/workspace-summary';
+import { useChildWorkspaces } from './use-child-workspaces';
 
 type FamilyWorkspace = {
   id: string;
@@ -146,10 +146,7 @@ function FamilyChildren({
   projectSlug: string;
   rootId: string;
 }) {
-  const children = trpc.workspace.listChildren.useQuery(
-    { parentWorkspaceId: rootId },
-    { refetchInterval: POLL_INTERVAL_MS.workspaceContext }
-  );
+  const children = useChildWorkspaces(rootId);
   // The list polls, so a failed poll keeps the children already shown.
   if (!children.data) {
     return children.error ? (
@@ -197,7 +194,7 @@ function FamilyMenuContent({
   const root = useWorkspaceDetailQuery(rootId, {
     enabled: Boolean(parent),
     refetchInterval: POLL_INTERVAL_MS.workspaceContext,
-    staleTime: 5000,
+    staleTime: STALE_TIME_MS.appDefault,
   });
   const rootWorkspace = parent ? root.data : workspace;
   return (

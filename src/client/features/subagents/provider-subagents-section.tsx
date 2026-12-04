@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo } from 'react';
-import { trpc } from '@/client/lib/trpc';
+import { useCallback, useMemo } from 'react';
 import { SubagentList, type SubagentListState } from './subagent-list';
-import { getNextSubagentPageParam, getSubagentListError } from './subagent-pagination';
+import { getSubagentListError } from './subagent-pagination';
 import { isActiveSubagent } from './subagent-status';
 import type { SubagentListItem, SubagentSelection } from './types';
 import { useFreshSubagentControls } from './use-fresh-subagent-controls';
 import { useSubagentInvalidation } from './use-subagent-invalidation';
+import { useSubagentList } from './use-subagent-list';
 
 export interface ProviderSubagentsSectionProps {
   sessionId: string | null;
@@ -26,12 +26,7 @@ export function ProviderSubagentsSection({
 }: ProviderSubagentsSectionProps) {
   const requestedQuery = Boolean(sessionId && enabled);
   const queryEnabled = useSubagentInvalidation(sessionId, requestedQuery);
-  const input = { sessionId: sessionId ?? '', cursor: null, limit: 100 } as const;
-  const query = trpc.session.listSubagents.useInfiniteQuery(input, {
-    enabled: queryEnabled,
-    refetchOnMount: 'always',
-    getNextPageParam: getNextSubagentPageParam,
-  });
+  const query = useSubagentList(sessionId, queryEnabled);
   const error = getSubagentListError(query);
   const freshControlSessionId = useFreshSubagentControls({
     sessionId,
@@ -42,13 +37,6 @@ export function ProviderSubagentsSection({
     error,
     isFetching: query.isFetching,
   });
-  const { fetchNextPage, hasNextPage, isFetching } = query;
-  const pageCount = query.data?.pages.length;
-  useEffect(() => {
-    if (queryEnabled && pageCount && hasNextPage && !isFetching && !error) {
-      void fetchNextPage();
-    }
-  }, [queryEnabled, pageCount, hasNextPage, isFetching, error, fetchNextPage]);
   const supportedPages = useMemo(
     () => query.data?.pages.filter((page) => page.supported) ?? [],
     [query.data?.pages]

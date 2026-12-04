@@ -11,6 +11,7 @@ import { QueryState } from '@/client/components/query-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { MarkdownRenderer } from '@/client/features/markdown';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import type { AppRouter } from '@/client/lib/trpc';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -42,7 +43,7 @@ export function FileViewer({ workspaceId, filePath, tabId }: FileViewerProps) {
   const isTemporaryFile = filePath.startsWith('/');
   const query = trpc.workspace.readFile.useQuery(
     { workspaceId, path: filePath },
-    isTemporaryFile ? { staleTime: 0 } : undefined
+    isTemporaryFile ? { staleTime: STALE_TIME_MS.none } : undefined
   );
   const syntaxTheme = resolvedTheme === 'dark' ? 'dark' : 'light';
 

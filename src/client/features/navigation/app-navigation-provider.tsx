@@ -10,6 +10,7 @@ import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { getProjectSlugFromPath } from '@/client/lib/project-navigation';
+import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
 import { trpc } from '@/client/lib/trpc';
 import { AppNavigationDataProvider, type NavigationProject } from './navigation-context';
 import { useCombinedAgentSummary } from './use-combined-agent-summary';
@@ -42,10 +43,7 @@ function useReviewCount(reviewProject: ReviewProject | undefined) {
 
 /** The project a project route names, once its metadata matches the URL. */
 function useUrlProject(urlSlug: string | null, selectedProject: NavigationProject | undefined) {
-  const urlProject = trpc.project.getBySlug.useQuery(
-    { slug: urlSlug ?? '' },
-    { enabled: !!urlSlug }
-  );
+  const urlProject = useProjectBySlug(urlSlug);
   return {
     reviewProject: urlSlug ? urlProject.data : selectedProject,
     agentProject: urlSlug
@@ -68,7 +66,7 @@ export function AppNavigationProvider({ children }: { children?: ReactNode }) {
     data: projects,
     error: projectsError,
     refetch: refetchProjectList,
-  } = trpc.project.list.useQuery({ isArchived: false });
+  } = useProjectList({ isArchived: false });
   const { selectedProjectSlug, selectProjectSlug } = useProjectSelection(pathname, projects);
   const selectedProject = projects?.find((project) => project.slug === selectedProjectSlug);
   const selectedProjectId = selectedProject?.id;

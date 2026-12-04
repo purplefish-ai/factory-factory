@@ -6,6 +6,8 @@ import { describeRuleFixtures, readProjectConfig, repositoryRoot } from '../test
 
 const workspaceQueryOwner = 'owned/workspace-queries.ts';
 const userSettingsOwner = 'owned/user-settings-queries.ts';
+const projectOwner = 'owned/project-queries.ts';
+const subagentListOwner = 'owned/use-subagent-list.ts';
 
 describeRuleFixtures('query-owner', {
   options: {
@@ -31,6 +33,20 @@ describeRuleFixtures('query-owner', {
         helpers: 'cache',
         reason: 'its readers share one stale time',
       },
+      {
+        procedures: ['project.list', 'project.getBySlug'],
+        use: projectOwner,
+        owners: [projectOwner],
+        helpers: 'cache',
+        reason: 'its patches reach every list variant',
+      },
+      {
+        procedures: ['session.listSubagents'],
+        use: subagentListOwner,
+        owners: [subagentListOwner],
+        helpers: 'cache',
+        reason: 'every reader loads every page',
+      },
     ],
   },
   rejected: [
@@ -52,6 +68,11 @@ describeRuleFixtures('query-owner', {
     'const saved = await utils.client.userSettings.get.query();',
     'const key = getMutationKey(trpc.userSettings.update);',
     'const options = trpc.userSettings.getProviderOptions.useQuery();',
+    'const projects = trpc.project.list.useQuery({ isArchived: false });',
+    'const project = trpc.project.getBySlug.useQuery({ slug }, { enabled: !!slug });',
+    'utils.project.list.setQueriesData(undefined, {}, (projects) => projects);',
+    'const list = trpc.session.listSubagents.useInfiniteQuery(input, { getNextPageParam });',
+    'await utils.session.listSubagents.fetchInfinite(input);',
   ],
   accepted: [
     'await utils.workspace.get.invalidate({ id });',
@@ -67,6 +88,11 @@ describeRuleFixtures('query-owner', {
     'const test = trpc.userSettings.testCustomCommand.useMutation();',
     'const key = getMutationKey(trpc.workspace.get);',
     'const settings = useUserSettings({ enabled });',
+    'await utils.project.list.invalidate();',
+    'await utils.project.getBySlug.invalidate();',
+    'const project = trpc.project.getById.useQuery({ id });',
+    'await utils.session.listSubagents.invalidate({ sessionId });',
+    'const list = useSubagentList(sessionId, enabled);',
     {
       // The configured owner is the one file allowed to build these options.
       source: 'utils.workspace.get.setData({ id }, detail); getQueryKey(trpc.workspace.get);',
@@ -76,6 +102,15 @@ describeRuleFixtures('query-owner', {
       source:
         'trpc.userSettings.update.useMutation(); utils.userSettings.get.setData(undefined, saved); trpc.userSettings.getProviderOptions.useQuery();',
       file: userSettingsOwner,
+    },
+    {
+      source:
+        'trpc.project.list.useQuery(input); trpc.project.getBySlug.useQuery({ slug }); utils.project.list.setQueriesData(undefined, {}, patch);',
+      file: projectOwner,
+    },
+    {
+      source: 'trpc.session.listSubagents.useInfiniteQuery(input, options);',
+      file: subagentListOwner,
     },
   ],
 });
@@ -120,6 +155,30 @@ describe('query owners', () => {
         procedures: ['userSettings.getProviderOptions'],
         use: 'src/client/lib/user-settings-queries.ts',
         owners: ['src/client/lib/user-settings-queries.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['codexAccounts.list'],
+        use: 'src/client/features/codex-accounts/use-codex-accounts.ts',
+        owners: ['src/client/features/codex-accounts/use-codex-accounts.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['project.list', 'project.getBySlug'],
+        use: 'src/client/lib/project-queries.ts',
+        owners: ['src/client/lib/project-queries.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['workspace.listChildren'],
+        use: 'src/client/features/workspace/use-child-workspaces.ts',
+        owners: ['src/client/features/workspace/use-child-workspaces.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['session.listSubagents'],
+        use: 'src/client/features/subagents/use-subagent-list.ts',
+        owners: ['src/client/features/subagents/use-subagent-list.ts'],
         helpers: 'cache',
       },
     ]);

@@ -5,7 +5,7 @@ import {
   getProjectSlugFromPath,
   getProjectSwitchPath,
 } from '@/client/lib/project-navigation';
-import { trpc } from '@/client/lib/trpc';
+import { useProjectList } from '@/client/lib/project-queries';
 import {
   useNavigationActions,
   useNavigationProjects,
@@ -28,10 +28,7 @@ export function useProjectHeaderNavigation() {
     data: projectsWithBoardCounts,
     error: boardCountsError,
     refetch: refetchBoardCounts,
-  } = trpc.project.list.useQuery(
-    { isArchived: false, includeBoardCounts: true },
-    { enabled: false }
-  );
+  } = useProjectList({ isArchived: false, includeBoardCounts: true }, { enabled: false });
   const currentProjectSlug = getProjectSlugFromPath(pathname) ?? workspaceProjectSlug;
 
   const navigateToProject = useCallback(

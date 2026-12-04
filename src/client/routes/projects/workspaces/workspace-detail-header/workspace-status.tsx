@@ -1,5 +1,6 @@
 import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { getWorkspaceIssueLink } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,9 @@ export function WorkspacePrAction({
   handleQuickAction,
   renderAsMenuItem = false,
 }: WorkspacePrActionProps) {
-  const catalog = trpc.session.listQuickActions.useQuery(undefined, { staleTime: Infinity });
+  const catalog = trpc.session.listQuickActions.useQuery(undefined, {
+    staleTime: STALE_TIME_MS.untilInvalidated,
+  });
   const action = catalog.data?.find(
     (entry) => entry.id === CREATE_PULL_REQUEST_QUICK_ACTION_ID && entry.content
   );

@@ -7,6 +7,8 @@ import { Root } from './root';
 
 vi.mock('@/client/lib/providers', () => ({
   TRPCProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@/client/lib/project-queries', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 vi.mock('@/client/components/theme-provider', () => ({

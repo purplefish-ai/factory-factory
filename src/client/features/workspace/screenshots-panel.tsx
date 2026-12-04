@@ -5,7 +5,7 @@ import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryState } from '@/client/components/query-state';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -58,7 +58,7 @@ export function ScreenshotsPanel({
     { workspaceId },
     {
       refetchInterval: isTakingScreenshots ? POLL_INTERVAL_MS.capture : POLL_INTERVAL_MS.activity,
-      staleTime: isTakingScreenshots ? 1000 : 5000,
+      staleTime: isTakingScreenshots ? STALE_TIME_MS.capture : STALE_TIME_MS.appDefault,
     }
   );
 
@@ -189,7 +189,7 @@ function ScreenshotThumbnail({
 }: ScreenshotThumbnailProps) {
   const { data, error, isLoading } = trpc.workspace.readScreenshot.useQuery(
     { workspaceId, path: screenshot.path },
-    { staleTime: 60_000 }
+    { staleTime: STALE_TIME_MS.external }
   );
 
   const handleDelete = useCallback(

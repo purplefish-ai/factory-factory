@@ -9,6 +9,7 @@ import { ProjectHeader } from '@/client/components/project-header';
 import { hostLoadWindowResponse } from '@/client/features/host-metrics/host-load.story-fixtures';
 import { AppNavigationDataProvider, type AppNavigationData } from '@/client/features/navigation';
 import { WorkspacePanelProvider } from '@/client/features/workspace';
+import { useProjectList } from '@/client/lib/project-queries';
 import { trpc } from '@/client/lib/trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -99,7 +100,7 @@ function FixtureNavigation({
   children: ReactNode;
 }) {
   const [retryCount, setRetryCount] = useState(0);
-  const projects = trpc.project.list.useQuery({ isArchived: false }, { enabled: false });
+  const projects = useProjectList({ isArchived: false }, { enabled: false });
   return (
     <AppNavigationDataProvider
       value={{

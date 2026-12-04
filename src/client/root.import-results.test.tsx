@@ -49,6 +49,8 @@ vi.mock('@/client/components/appearance-provider', () => ({
 }));
 vi.mock('@/client/lib/providers', () => ({
   TRPCProvider: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock('@/client/lib/project-queries', () => ({
   useProjects: () => ({ projects: [{}] }),
 }));
 vi.mock('@/client/components/resizable-layout', () => ({

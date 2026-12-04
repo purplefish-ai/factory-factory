@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useLiveWorkspaceSnapshot } from '@/client/hooks/use-live-workspace-snapshot';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import type { WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 
@@ -54,7 +54,7 @@ export function useWorkspaceSessions(workspaceId: string) {
     {
       refetchInterval:
         streamed === undefined ? POLL_INTERVAL_MS.activity : POLL_INTERVAL_MS.background,
-      staleTime: 0, // Always refetch on invalidate - critical for session creation UX
+      staleTime: STALE_TIME_MS.none, // Always refetch on invalidate - critical for session creation UX
     }
   );
 

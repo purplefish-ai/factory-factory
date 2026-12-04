@@ -1,7 +1,7 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { useEffect, useRef, useState } from 'react';
 import { Timestamp } from '@/client/components/timestamp';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -272,7 +272,7 @@ export function ProviderUsageControl({
   const query = trpc.session.getProviderUsage.useQuery(
     { provider, ...(provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}) },
     {
-      staleTime: 30_000,
+      staleTime: STALE_TIME_MS.background,
       refetchInterval: open ? POLL_INTERVAL_MS.background : false,
     }
   );

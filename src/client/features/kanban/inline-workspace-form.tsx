@@ -18,6 +18,7 @@ import {
 import { useMounted } from '@/client/hooks/use-mounted';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
+import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
@@ -235,7 +236,12 @@ export function InlineWorkspaceForm({
   });
 
   const { data: slashCommandsData, isFetched: slashCommandsFetched } =
-    trpc.project.listSlashCommands.useQuery({ projectId }, { staleTime: 60_000 });
+    trpc.project.listSlashCommands.useQuery(
+      { projectId },
+      {
+        staleTime: STALE_TIME_MS.external,
+      }
+    );
   const projectCommands = slashCommandsData?.commands ?? [];
 
   const slashCommands = useSlashCommands({
