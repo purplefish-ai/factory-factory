@@ -101,9 +101,10 @@ export function useSessionCollectionCommands({
     },
     onSettled: (_data, _error, _variables, context) => {
       if (context?.workspaceId) {
-        runInBackground(
-          utils.session.listSessions.invalidate({ workspaceId: context.workspaceId })
-        );
+        const key = { workspaceId: context.workspaceId };
+        runInBackground(utils.session.listSessions.invalidate(key));
+        // Closing records the session in the workspace's closed history before it deletes it.
+        runInBackground(utils.closedSessions.list.invalidate(key));
       }
     },
   });

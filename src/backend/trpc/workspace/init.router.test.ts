@@ -93,7 +93,6 @@ describe('workspaceInitRouter', () => {
       initStartedAt: new Date('2026-01-01T00:00:00.000Z'),
       initCompletedAt: null,
       worktreePath: null,
-      project: { startupScriptCommand: 'pnpm dev', startupScriptPath: null },
     });
     mockGetWorkspaceInitPolicy.mockReturnValue({ phase: 'FAILED', banner: 'retry' });
 
@@ -107,7 +106,6 @@ describe('workspaceInitRouter', () => {
       initCompletedAt: null,
       phase: 'FAILED',
       chatBanner: 'retry',
-      hasStartupScript: true,
       hasWorktreePath: false,
       initQueuePosition: null,
       initPending: false,
@@ -123,7 +121,6 @@ describe('workspaceInitRouter', () => {
       initStartedAt: null,
       initCompletedAt: null,
       worktreePath: null,
-      project: { startupScriptCommand: null, startupScriptPath: null },
     });
     mockGetWorkspaceInitPolicy.mockReturnValue({ phase: 'PROVISIONING', banner: null });
     mockGetQueuePosition.mockImplementation((id: string) => (id === 'w1' ? 1 : null));

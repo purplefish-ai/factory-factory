@@ -20,7 +20,10 @@ afterEach(async () => {
     await cleanupFailedAcpClientCreation(handle.child, 'claude-scenario');
   }
   for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
+    // Stopping the adapter does not wait for the fakes it started: its last `auth status` probe
+    // and the session's `interrupt` line can still append to the call log, recreating it while
+    // rm empties the directory (ENOTEMPTY in CI). A retry removes the late file.
+    await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   }
 });
 

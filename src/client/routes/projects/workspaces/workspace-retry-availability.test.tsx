@@ -35,7 +35,6 @@ it.each(['warning', 'sessionless', 'chat'] as const)(
                 workspaceId: 'workspace',
                 initErrorMessage: 'Setup failed',
                 initOutput: 'Output retained',
-                hasStartupScript: true,
                 retryAvailability,
               })
             : surface === 'sessionless'

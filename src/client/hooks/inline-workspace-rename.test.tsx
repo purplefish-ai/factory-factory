@@ -56,6 +56,12 @@ const workspace = {
   prCiStatus: 'UNKNOWN',
   kanbanColumn: 'WAITING',
   sessionSummaries: [],
+  statusReason: {
+    code: 'READY_FOR_NEXT_PROMPT',
+    label: 'Ready for next prompt',
+    tone: 'neutral',
+    needsUser: true,
+  },
 };
 let container: HTMLDivElement;
 let root: Root;

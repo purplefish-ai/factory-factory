@@ -47,7 +47,6 @@ const workspaceInitStatusSelect = {
   initStartedAt: true,
   initCompletedAt: true,
   initRetryCount: true,
-  project: { select: { startupScriptCommand: true, startupScriptPath: true } },
 } satisfies Prisma.WorkspaceSelect;
 
 export type WorkspaceInitStatusRow = Prisma.WorkspaceGetPayload<{

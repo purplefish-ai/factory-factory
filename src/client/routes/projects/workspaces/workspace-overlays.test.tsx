@@ -32,7 +32,6 @@ describe('ScriptFailedBanner', () => {
           initErrorMessage:
             'Command failed: pnpm install --filter this-is-an-intentionally-long-package-name --reporter append-only because the generated lockfile checksum did not match the expected workspace state after bootstrap',
           initOutput: 'npm ERR! code ERESOLVE',
-          hasStartupScript: true,
         })
       );
     });
@@ -60,6 +59,40 @@ describe('ScriptFailedBanner', () => {
     root.unmount();
   });
 
+  it('shows setup output whichever script wrote it, and nothing when there is none', () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const showOutput = () =>
+      Array.from(container.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Show output'
+      );
+    // A factory-factory.json setup script writes the same output as a project startup script.
+    flushSync(() =>
+      root.render(
+        createElement(ScriptFailedBanner, {
+          workspaceId: 'workspace-1',
+          initErrorMessage: 'Setup script exited with code 1',
+          initOutput: 'npm ERR! missing script: setup',
+        })
+      )
+    );
+    flushSync(() => showOutput()?.click());
+    expect(container.textContent).toContain('Hide output');
+    expect(container.textContent).toContain('npm ERR! missing script: setup');
+
+    flushSync(() =>
+      root.render(
+        createElement(ScriptFailedBanner, {
+          workspaceId: 'workspace-2',
+          initErrorMessage: 'Worktree creation failed',
+          initOutput: null,
+        })
+      )
+    );
+    expect(container.textContent).not.toContain('output');
+    root.unmount();
+  });
+
   it('offers setup retry for an explicit false checkpoint with historical marker text', () => {
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -70,7 +103,6 @@ describe('ScriptFailedBanner', () => {
           archiveIncomplete: false,
           initErrorMessage: 'Archive incomplete: setup command failed',
           initOutput: null,
-          hasStartupScript: false,
           retryAvailability: { status: 'AVAILABLE' },
         })
       )
@@ -98,7 +130,6 @@ describe('ScriptFailedBanner', () => {
           workspaceId: 'workspace-1',
           initErrorMessage: message,
           initOutput: null,
-          hasStartupScript: false,
           retryAvailability: {
             status: 'BLOCKED',
             reason: 'ARCHIVE_INCOMPLETE',

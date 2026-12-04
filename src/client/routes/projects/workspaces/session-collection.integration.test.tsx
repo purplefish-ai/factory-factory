@@ -479,6 +479,28 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
     expect(view.requests.filter((r) => r.path === 'session.deleteSession')).toHaveLength(2);
   });
 
+  it("refreshes the closing workspace's closed sessions once the close lands", async () => {
+    const view = renderSurface(surface);
+    await waitForCheck(() => expect(view.get().selected).toBe('a1'));
+    const closedKey = (workspaceId: string) =>
+      getQueryKey(trpc.closedSessions.list, { workspaceId, limit: 20 }, 'query');
+    const closedListInvalidated = (workspaceId: string) =>
+      view.queryClient.getQueryState(closedKey(workspaceId))?.isInvalidated;
+    runCommand(() => {
+      view.queryClient.setQueryData(closedKey('a'), []);
+      view.queryClient.setQueryData(closedKey('b'), []);
+    });
+    await view.get().close('a2');
+    await waitForCheck(() => expect(view.pending).toHaveLength(1));
+    // The server writes the closed session before it answers.
+    expect(closedListInvalidated('a')).toBe(false);
+    view.render('b');
+    await waitForCheck(() => expect(view.get().selected).toBe('b1'));
+    view.pending[0]?.resolve({ success: true });
+    await waitForCheck(() => expect(closedListInvalidated('a')).toBe(true));
+    expect(closedListInvalidated('b')).toBe(false);
+  });
+
   it('selects the previous tab when the selected last tab closes', async () => {
     const view = renderSurface(surface);
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
