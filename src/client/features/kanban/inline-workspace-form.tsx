@@ -536,7 +536,7 @@ function DraftPersistenceWarning({
 }) {
   return message ? (
     <StatusCallout
-      tone="warning"
+      tone="danger"
       role="alert"
       size="sm"
       action={

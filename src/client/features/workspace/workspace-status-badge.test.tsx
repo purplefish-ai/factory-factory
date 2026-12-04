@@ -7,7 +7,7 @@ describe('WorkspaceStatusBadge', () => {
     ['NEW', 'neutral', 'Pending'],
     ['PROVISIONING', 'working', 'Setting up'],
     ['FAILED', 'danger', 'Setup failed'],
-    ['ARCHIVING', 'neutral', 'Archiving'],
+    ['ARCHIVING', 'working', 'Archiving'],
   ] as const)('renders %s as a %s status chip', (status, tone, label) => {
     const markup = renderToStaticMarkup(<WorkspaceStatusBadge status={status} />);
     expect(markup).toContain(`data-status-tone="${tone}"`);

@@ -28,7 +28,7 @@ const statusConfig: Record<Exclude<WorkspaceStatus, 'READY' | 'ARCHIVED'>, Statu
   NEW: { icon: ClockIcon, label: 'Pending', tone: 'neutral' },
   PROVISIONING: { icon: SpinnerGapIcon, label: 'Setting up', tone: 'working', spin: true },
   FAILED: { icon: WarningCircleIcon, label: 'Setup failed', tone: 'danger' },
-  ARCHIVING: { icon: SpinnerGapIcon, label: 'Archiving', tone: 'neutral', spin: true },
+  ARCHIVING: { icon: SpinnerGapIcon, label: 'Archiving', tone: 'working', spin: true },
 };
 
 export function WorkspaceStatusBadge({
