@@ -6,13 +6,9 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
 import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { StatusChip } from '@/client/components/status-indicators';
+import { getWorkspaceCiLabel } from '@/client/lib/pr-status-presentation';
 import { getCiStateTone } from '@/client/lib/status-tones';
-import {
-  type PRState,
-  getWorkspaceCiLabel,
-  getWorkspaceCiTooltip,
-  type WorkspaceSidebarCiState,
-} from '@/shared/core';
+import { type PRState, getWorkspaceCiTooltip, type WorkspaceSidebarCiState } from '@/shared/core';
 
 interface CiStatusChipProps {
   ciState: WorkspaceSidebarCiState;

@@ -34,11 +34,11 @@ export interface SlashCommandPaletteProps {
   /** Available slash commands */
   commands: CommandInfo[];
   /** Whether the palette is open */
-  isOpen: boolean;
+  open: boolean;
   /** Whether the commands are still loading */
   isLoading?: boolean;
-  /** Called when the palette should close */
-  onClose: () => void;
+  /** Called with `false` when the palette dismisses itself (Escape, click outside) */
+  onOpenChange: (open: boolean) => void;
   /** Called when a command is selected */
   onSelect: (command: CommandInfo) => void;
   /** Current filter text (text after the /) */
@@ -67,9 +67,9 @@ export interface SlashCommandPaletteProps {
  */
 export function SlashCommandPalette({
   commands,
-  isOpen,
+  open,
   isLoading = false,
-  onClose,
+  onOpenChange,
   onSelect,
   filter,
   anchorRef,
@@ -95,17 +95,17 @@ export function SlashCommandPalette({
   );
 
   const { containerRef, itemRefs, selectedIndex, setSelectedIndex } = usePaletteKeyboardNavigation({
-    isOpen,
+    open,
     itemCount: filteredCommands.length,
     resetKey: filter,
-    onClose,
+    onOpenChange,
     onSelectByIndex: handleSelectByIndex,
     anchorRef,
     paletteRef,
   });
 
   // Don't render if not open
-  if (!isOpen) {
+  if (!open) {
     return null;
   }
 

@@ -12,6 +12,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from 'react';
+import { createStore, type Store } from '@/client/lib/create-store';
 
 type FamilyWorkspace = {
   id: string;
@@ -21,32 +22,7 @@ type FamilyWorkspace = {
 
 /** Holds the highlighted family root outside React state so each card can
  * subscribe to its own highlighted boolean instead of the whole value. */
-type RootStore = {
-  get: () => string | null;
-  set: (rootId: string | null) => void;
-  subscribe: (listener: () => void) => () => void;
-};
-
-function createRootStore(): RootStore {
-  let rootId: string | null = null;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => rootId,
-    set: (next) => {
-      if (next === rootId) {
-        return;
-      }
-      rootId = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
+type RootStore = Store<string | null>;
 
 // The value is stable for the provider's lifetime. Workspace rows and the
 // active root stay out of context so a snapshot update for one workspace does
@@ -69,7 +45,7 @@ export function KanbanFamilyProvider({
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
-  const [rootStore] = useState(createRootStore);
+  const [rootStore] = useState(() => createStore<string | null>(null));
   const byId = useMemo(
     () => new Map(workspaces.map((workspace) => [workspace.id, workspace])),
     [workspaces]

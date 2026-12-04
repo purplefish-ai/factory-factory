@@ -12,7 +12,10 @@ interface SessionStatusIconProps {
 /** A session tab's status glyph, shared by the workspace and quick-chat tab bars. */
 export function SessionStatusIcon({ status, isAgent = false }: SessionStatusIconProps) {
   const { icon: Icon, color, label, pulse, spin } = status;
-  const motion = cn(pulse && 'animate-pulse', spin && 'animate-spin');
+  const motion = cn(
+    pulse && 'animate-pulse motion-reduce:animate-none',
+    spin && 'animate-spin motion-reduce:animate-none'
+  );
   if (isAgent) {
     return (
       <span

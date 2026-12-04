@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { WORKSPACE_SIDEBAR_CI_STATES } from '@/shared/core';
 import type { GitHubStatusCheck, MergeStateStatus } from '@/shared/github-types';
 import {
   getCheckOutcome,
   getCheckPresentation,
+  getCiVisualLabel,
   getMergeStatePresentation,
   getReviewDecisionPresentation,
   getReviewStatePresentation,
+  getWorkspaceCiLabel,
   humanizeGitHubEnum,
 } from './pr-status-presentation';
 
@@ -98,5 +101,34 @@ describe('check presentation', () => {
       tone: 'neutral',
       label: 'Skipped',
     });
+  });
+});
+
+describe('CI labels', () => {
+  it('words a CI state the same for a PR and a workspace', () => {
+    for (const state of ['PASSING', 'FAILING', 'RUNNING', 'UNKNOWN'] as const) {
+      expect(getCiVisualLabel(state)).toBe(getWorkspaceCiLabel(state));
+    }
+    expect(getCiVisualLabel('PASSING')).toBe('CI Passing');
+    expect(getCiVisualLabel('FAILING')).toBe('CI Failing');
+    expect(getCiVisualLabel('RUNNING')).toBe('CI Running');
+  });
+
+  it('tells a PR without checks apart from a workspace without a PR', () => {
+    expect(getCiVisualLabel('NONE')).toBe('No checks');
+    expect(getWorkspaceCiLabel('NONE')).toBe('No PR');
+  });
+
+  it('labels every workspace state', () => {
+    expect(WORKSPACE_SIDEBAR_CI_STATES.map(getWorkspaceCiLabel)).toEqual([
+      'No PR',
+      'CI Running',
+      'CI Failing',
+      'CI Passing',
+      'CI Unknown',
+      'Closed',
+      'Merged',
+      'Conflicts',
+    ]);
   });
 });

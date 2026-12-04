@@ -5,6 +5,7 @@ import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
 import { StackSimpleIcon } from '@phosphor-icons/react/dist/csr/StackSimple';
 import type { ReactNode } from 'react';
+import { StatusCallout } from '@/client/components/status-callout';
 import { StatusDot } from '@/client/components/status-indicators';
 import { Button } from '@/components/ui/button';
 import { CommandGroup, CommandItem } from '@/components/ui/command';
@@ -94,24 +95,29 @@ function ResultRow({
 function LocalResults({ query, results, loading, error, onRetry, onSelect }: SearchResultsProps) {
   if (error) {
     return (
-      <div
-        role="alert"
-        className="flex min-h-32 flex-col items-center justify-center gap-2 text-sm"
-      >
-        <p className="text-muted-foreground">Couldn’t search right now.</p>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onRetry}
-          onKeyDown={(event) => {
-            // cmdk consumes Enter and prevents the button's native click activation.
-            if (event.key === 'Enter') {
-              event.stopPropagation();
-            }
-          }}
+      <div className="flex min-h-32 items-center justify-center p-3">
+        <StatusCallout
+          tone="danger"
+          role="alert"
+          className="w-full max-w-md"
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onRetry}
+              onKeyDown={(event) => {
+                // cmdk consumes Enter and prevents the button's native click activation.
+                if (event.key === 'Enter') {
+                  event.stopPropagation();
+                }
+              }}
+            >
+              Retry
+            </Button>
+          }
         >
-          Retry
-        </Button>
+          Couldn’t search right now.
+        </StatusCallout>
       </div>
     );
   }
@@ -196,21 +202,28 @@ export function SearchResults(props: SearchResultsProps) {
                   />
                 ))}
                 {githubIssues.error && (
-                  <div role="alert" className="px-3 py-3 text-sm text-muted-foreground">
+                  <StatusCallout
+                    tone="danger"
+                    role="alert"
+                    size="sm"
+                    className="mx-2 my-1"
+                    action={
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        onClick={githubIssues.onRetry}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter') {
+                            event.stopPropagation();
+                          }
+                        }}
+                      >
+                        Retry GitHub search
+                      </Button>
+                    }
+                  >
                     Couldn’t search GitHub issues.
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={githubIssues.onRetry}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.stopPropagation();
-                        }
-                      }}
-                    >
-                      Retry GitHub search
-                    </Button>
-                  </div>
+                  </StatusCallout>
                 )}
               </>
             ))}

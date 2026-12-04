@@ -3,6 +3,7 @@ import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { Component, type ReactNode, useEffect, useState } from 'react';
+import { OutputBlock } from '@/client/components/output-block';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -83,6 +84,11 @@ const COPY_FEEDBACK_MS = 2000;
 
 type CopyStatus = 'idle' | 'copied' | 'failed';
 
+/**
+ * Not `CopyButton`: that reports a failed copy in a toast, and the outermost
+ * boundary also catches a crash of the root that renders the `Toaster`, so the
+ * failure shows on the button instead.
+ */
 function CopyDetailsButton({ details, size }: { details: string; size: 'sm' | 'default' }) {
   const [status, setStatus] = useState<CopyStatus>('idle');
 
@@ -200,9 +206,9 @@ export function ErrorFallback({
           Something unexpected went wrong. Reload to start fresh, or copy the details to report it.
         </p>
         {message ? (
-          <pre className="mb-4 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-2 text-left text-xs text-muted-foreground">
+          <OutputBlock maxHeight="sm" wrap className="mb-4 p-2 text-left text-muted-foreground">
             {message}
-          </pre>
+          </OutputBlock>
         ) : null}
         <div className="flex flex-wrap items-center justify-center gap-2">
           <Button type="button" onClick={onReload}>

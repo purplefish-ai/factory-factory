@@ -92,7 +92,7 @@ describe('PRDetailPanel keyboard shortcuts', () => {
     document.body.innerHTML = '';
   });
 
-  async function renderPanel(diffError?: string) {
+  async function renderPanel(diffError?: string, diff: string | null = null) {
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
@@ -100,7 +100,12 @@ describe('PRDetailPanel keyboard shortcuts', () => {
     const onTabChange = vi.fn();
     await act(async () =>
       root.render(
-        <Panel diffError={diffError} onRetryDiff={onRetryDiff} onTabChange={onTabChange} />
+        <Panel
+          diff={diff}
+          diffError={diffError}
+          onRetryDiff={onRetryDiff}
+          onTabChange={onTabChange}
+        />
       )
     );
     const activeTab = () =>
@@ -120,6 +125,32 @@ describe('PRDetailPanel keyboard shortcuts', () => {
       await view.press(window, 'd');
       expect(view.container.querySelector('[role="alert"]')?.textContent).toContain('Offline');
       expect(view.onRetryDiff).not.toHaveBeenCalled();
+      const retry = [...view.container.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Retry'
+      );
+      await act(() => retry?.click());
+      expect(view.onRetryDiff).toHaveBeenCalledOnce();
+    } finally {
+      await act(() => view.root.unmount());
+    }
+  });
+
+  it('keeps a loaded diff on screen under a Retry strip when its refresh fails', async () => {
+    const diff = `diff --git a/src/app.ts b/src/app.ts
+--- a/src/app.ts
++++ b/src/app.ts
+@@ -1 +1 @@
+-old
++new`;
+    const view = await renderPanel('Offline', diff);
+    try {
+      await view.press(window, 'd');
+      const strip = view.container.querySelector('[data-slot="status-callout"]');
+      expect(strip?.textContent).toContain("Couldn't refresh pull request diff");
+      expect(strip?.textContent).toContain('Offline');
+      expect(view.container.querySelector('[data-testid="diff-file-name"]')?.textContent).toBe(
+        'src/app.ts'
+      );
       const retry = [...view.container.querySelectorAll('button')].find(
         (button) => button.textContent === 'Retry'
       );

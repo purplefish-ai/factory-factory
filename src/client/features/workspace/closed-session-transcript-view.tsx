@@ -1,5 +1,6 @@
 import { ChatsCircleIcon } from '@phosphor-icons/react/dist/csr/ChatsCircle';
 import { EmptyState } from '@/client/components/empty-state';
+import { OutputBlock } from '@/client/components/output-block';
 import { QueryState } from '@/client/components/query-state';
 import { GroupedMessageItemRenderer } from '@/client/features/chat';
 import { useFollowOutput } from '@/client/hooks/use-follow-output';
@@ -52,9 +53,7 @@ export function ClosedSessionTranscriptView({ sessionId }: ClosedSessionTranscri
                 ) : (
                   <section key={key} aria-label="Archived message JSON">
                     <div className="text-xs text-muted-foreground">Archived message JSON</div>
-                    <pre className="whitespace-pre-wrap break-words text-sm">
-                      {JSON.stringify(item.value, null, 2)}
-                    </pre>
+                    <OutputBlock wrap>{JSON.stringify(item.value, null, 2)}</OutputBlock>
                   </section>
                 )
               )}

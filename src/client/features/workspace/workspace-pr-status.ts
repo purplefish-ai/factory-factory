@@ -1,9 +1,10 @@
+import { getWorkspaceCiLabel } from '@/client/lib/pr-status-presentation';
 import {
   getCiStateTone,
   getPrStatePresentation,
   type StatusPresentation,
 } from '@/client/lib/status-tones';
-import { getWorkspaceCiLabel, type WorkspaceSidebarCiState } from '@/shared/core';
+import type { WorkspaceSidebarCiState } from '@/shared/core';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 
 type PrStatusFacts = Pick<WorkspacePullRequest, 'state' | 'ciStatus' | 'hasMergeConflict'>;

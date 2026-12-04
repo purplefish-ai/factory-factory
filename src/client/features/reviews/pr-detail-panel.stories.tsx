@@ -443,6 +443,21 @@ export const DiffError: Story = {
   },
 };
 export const DiffErrorDark: Story = { ...DiffError, globals: { theme: 'dark' } };
+
+/** A failed refresh keeps the loaded diff under a Retry strip. */
+export const DiffRefreshError: Story = {
+  args: { ...WithDiff.args, diffError: 'GitHub is unavailable', onRetryDiff: retryDiff },
+  beforeEach: () => {
+    retryDiff.mockClear();
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Couldn't refresh pull request diff/)).toBeVisible();
+    await expect(canvas.getAllByTestId('diff-file-name').length).toBeGreaterThan(0);
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(retryDiff).toHaveBeenCalledOnce();
+  },
+};
 export const DiffErrorPhone: Story = {
   ...DiffError,
   globals: { viewport: { value: 'phone', isRotated: false } },

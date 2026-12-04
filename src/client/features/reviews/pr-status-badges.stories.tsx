@@ -78,7 +78,7 @@ type StoryDot = StoryObj<typeof metaDot>;
 
 export const Pass: StoryDot = {
   play: async ({ canvasElement }) => {
-    const indicator = within(canvasElement).getByRole('img', { name: 'CI passed' });
+    const indicator = within(canvasElement).getByRole('img', { name: 'CI Passing' });
     await expect(indicator.querySelector('svg')).not.toBeNull();
   },
   args: {

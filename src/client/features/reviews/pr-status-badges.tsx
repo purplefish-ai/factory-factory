@@ -4,6 +4,7 @@ import {
   type CheckOutcome,
   getCheckOutcome,
   getCheckPresentation,
+  getCiVisualLabel,
   getReviewDecisionPresentation,
 } from '@/client/lib/pr-status-presentation';
 import { getCiStateTone, getStatusToneStyle } from '@/client/lib/status-tones';
@@ -11,7 +12,6 @@ import { Badge } from '@/components/ui/badge';
 import {
   type CiVisualState,
   deriveCiVisualStateFromChecks,
-  getCiVisualLabel,
   reduceCheckRollupToLatestRunAttempts,
 } from '@/shared/core';
 import type { GitHubStatusCheck, ReviewDecision } from '@/shared/github-types';
@@ -41,18 +41,11 @@ interface CIStatusDotProps {
   size?: 'sm' | 'md';
 }
 
-const CI_STATUS_TITLES: Record<CIStatus, string> = {
-  PASSING: 'CI passed',
-  FAILING: 'CI failed',
-  RUNNING: 'Checks running…',
-  UNKNOWN: 'CI unknown',
-  NONE: 'No checks',
-};
-
 export function CIStatusDot({ checks, size = 'sm' }: CIStatusDotProps) {
   const status = getCIStatus(checks);
+  const label = getCiVisualLabel(status);
   return (
-    <span role="img" aria-label={CI_STATUS_TITLES[status]} title={CI_STATUS_TITLES[status]}>
+    <span role="img" aria-label={label} title={label}>
       <StatusIcon tone={getCiStateTone(status)} className={size === 'sm' ? 'h-3 w-3' : 'h-4 w-4'} />
     </span>
   );

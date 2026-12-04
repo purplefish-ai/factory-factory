@@ -68,27 +68,6 @@ export function deriveWorkspaceSidebarStatus(
   return { activityState, ciState: ciStateFromSnapshot };
 }
 
-export function getWorkspaceCiLabel(state: WorkspaceSidebarCiState): string {
-  switch (state) {
-    case 'NONE':
-      return 'No PR';
-    case 'RUNNING':
-      return 'CI Running';
-    case 'FAILING':
-      return 'CI Failing';
-    case 'PASSING':
-      return 'CI Passing';
-    case 'UNKNOWN':
-      return 'CI Unknown';
-    case 'CLOSED':
-      return 'Closed';
-    case 'MERGED':
-      return 'Merged';
-    case 'CONFLICT':
-      return 'Conflicts';
-  }
-}
-
 export function getWorkspaceCiTooltip(
   ciState: WorkspaceSidebarCiState,
   prState: PRState | null
