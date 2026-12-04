@@ -35,8 +35,12 @@ function equalPair(text) {
   const heights = new Map();
   const widths = new Map();
   for (const token of text.split(/\s+/)) {
-    const [prefix, utility] = splitVariant(token);
-    const match = /^([hw])-(.+)$/.exec(utility);
+    const [variants, utility] = splitVariant(token);
+    // The important modifier, leading (`!h-4`) or trailing (`h-4!`), stays with
+    // the prefix so `!h-4 !w-4` pairs and suggests `!size-4`.
+    const important = utility.startsWith('!') || utility.endsWith('!');
+    const prefix = important ? `${variants}!` : variants;
+    const match = /^!?([hw])-(.+?)!?$/.exec(utility);
     if (!(match && LENGTH.test(match[2]))) {
       continue;
     }

@@ -26,6 +26,9 @@ describeRuleFixtures('size-utility', {
     'const c = "h-px w-px";',
     'const c = "h-[18px] w-[18px]";',
     'const c = `${base} h-6 w-6`;',
+    // The important modifier, leading or trailing.
+    'const c = "!h-4 !w-4";',
+    'const c = "md:h-4! md:w-4!";',
   ],
   accepted: [
     'const x = <PlayIcon className="size-4 shrink-0" />;',
@@ -34,6 +37,7 @@ describeRuleFixtures('size-utility', {
     'const x = <div className="h-3 w-4" />;',
     // Different variants size different states.
     'const c = "h-4 md:w-4";',
+    'const c = "!h-4 w-4";',
     'const c = "w-px h-full";',
     'const c = "[&_svg:not([class*=\'size-\'])]:size-4";',
   ],

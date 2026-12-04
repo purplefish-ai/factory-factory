@@ -20,15 +20,20 @@ describe('hand-written typography classes', () => {
 describeRuleFixtures('no-raw-prose', {
   rejected: [
     'const x = <div className="prose prose-sm dark:prose-invert max-w-none">{children}</div>;',
-    'const c = cn("text-sm", "prose-sm");',
-    'const c = "dark:prose-invert";',
-    'const c = "max-w-none prose-headings:mt-0";',
-    'const c = `${base} prose`;',
+    'const x = <div className={cn("text-sm", open && "prose-sm")} />;',
+    'const className = "dark:prose-invert";',
+    'const PROSE_CLASS_NAME = "max-w-none prose-headings:mt-0";',
+    'const styles = { bodyClassName: `${base} prose` };',
+    'const variants = cva("prose", { variants: {} });',
   ],
   accepted: [
     'const x = <MarkdownRenderer content={body} variant="compact" />;',
     'const x = <div className="not-prose w-96 rounded-xl">{children}</div>;',
     'const node = container.querySelector(".prose");',
-    'const c = "proseless prosemirror-editor";',
+    'const className = "proseless prosemirror-editor";',
+    // The English word in copy and labels is not a class.
+    'const message = "Keep this prose short.";',
+    'const x = <p aria-label="Plain prose">{"Readable prose"}</p>;',
+    'toast.info("Rewrote the prose");',
   ],
 });

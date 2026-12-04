@@ -11,7 +11,10 @@ import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/wor
 import { getVisibleWorkspaceStatusReason } from '@/client/lib/workspace-status-reason-display';
 import { cn } from '@/lib/utils';
 
-/** Lines up detail rows with the name: the status dot (size-2) plus the name row's gap-2. */
+/**
+ * Indents detail rows past the status dot (size-2) and the name row's gap-2, so
+ * they line up with the name when the dot is its only leading icon.
+ */
 const DETAIL_ROW_INDENT = 'pl-[calc(0.5rem+8px)]';
 
 function ConversationFocus({ summary }: { summary: ServerWorkspace['conversationSummary'] }) {
