@@ -254,6 +254,7 @@ export function WorkspaceDetailContainer() {
     selectedDbSessionId,
     activeTabId,
     loadingSession: chat.loadingSession,
+    connected: chat.connected,
     inputRef,
   });
 

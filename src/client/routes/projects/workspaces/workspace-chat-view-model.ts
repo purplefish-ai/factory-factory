@@ -1,8 +1,9 @@
 /**
  * What the workspace chat shows, grouped by the part of the view that uses it.
- * `WorkspaceChat` builds the session groups from the chat session and the
- * container builds `workspace`; each group keeps its identity until one of its
- * fields changes, so the memoized chat skips renders nothing it shows caused.
+ * The container builds `workspace`; `WorkspaceChat` builds the other groups
+ * from the chat session. Each group is memoized and is a new object only when
+ * one of its fields changes. `ChatContent` is memoized too, so it re-renders
+ * only when a group it receives changes, not on every render of the layout.
  */
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { TranscriptScrollOptions } from '@/client/features/chat';

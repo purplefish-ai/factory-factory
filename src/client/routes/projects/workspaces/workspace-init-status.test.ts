@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import {
   didWorkspaceBecomeAvailable,
+  getInitStatusRefetchInterval,
   getSetupWarningDismissed,
   isSetupScriptFailed,
   withCheckedRetryAvailability,
@@ -45,6 +47,32 @@ describe('didWorkspaceBecomeAvailable', () => {
         true
       )
     ).toBe(false);
+  });
+});
+
+type WorkspaceRetryBlockedReason = Extract<
+  WorkspaceRetryAvailability,
+  { status: 'BLOCKED' }
+>['reason'];
+
+describe('getInitStatusRefetchInterval', () => {
+  const blocked = (reason: WorkspaceRetryBlockedReason) => ({
+    status: 'success',
+    data: {
+      status: 'FAILED',
+      retryAvailability: { status: 'BLOCKED' as const, reason, explanation: '' },
+    },
+  });
+
+  it.each(['NOT_RETRYABLE', 'RETRY_LIMIT', 'ARCHIVE_INCOMPLETE'] as const)(
+    'stops polling a settled status blocked by %s',
+    (reason) => {
+      expect(getInitStatusRefetchInterval(blocked(reason))).toBe(false);
+    }
+  );
+
+  it('keeps polling while retry is blocked by work still in progress', () => {
+    expect(getInitStatusRefetchInterval(blocked('INITIAL_ACTIVE'))).toBe(1000);
   });
 });
 

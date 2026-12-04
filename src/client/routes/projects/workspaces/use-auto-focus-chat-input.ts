@@ -8,6 +8,7 @@ export function useAutoFocusChatInput({
   selectedDbSessionId,
   activeTabId,
   loadingSession,
+  connected,
   inputRef,
 }: {
   workspaceLoading: boolean;
@@ -15,6 +16,8 @@ export function useAutoFocusChatInput({
   selectedDbSessionId: string | null;
   activeTabId: string | null;
   loadingSession: boolean;
+  /** The composer is disabled while the chat is disconnected, so focus waits for it. */
+  connected: boolean;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
   const hasFocusedOnEntryRef = useRef(false);
@@ -25,7 +28,8 @@ export function useAutoFocusChatInput({
       !workspace ||
       !selectedDbSessionId ||
       activeTabId !== 'chat' ||
-      loadingSession
+      loadingSession ||
+      !connected
     ) {
       return;
     }
@@ -44,5 +48,13 @@ export function useAutoFocusChatInput({
         hasFocusedOnEntryRef.current = false;
       }
     };
-  }, [selectedDbSessionId, activeTabId, loadingSession, workspaceLoading, workspace, inputRef]);
+  }, [
+    selectedDbSessionId,
+    activeTabId,
+    loadingSession,
+    connected,
+    workspaceLoading,
+    workspace,
+    inputRef,
+  ]);
 }

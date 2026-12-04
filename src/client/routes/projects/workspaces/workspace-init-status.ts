@@ -16,7 +16,7 @@ export function getInitStatusRefetchInterval(query: InitStatusQueryState): numbe
   }
   if (
     availability.status === 'BLOCKED' &&
-    !['NOT_RETRYABLE', 'RETRY_LIMIT'].includes(availability.reason)
+    !['NOT_RETRYABLE', 'RETRY_LIMIT', 'ARCHIVE_INCOMPLETE'].includes(availability.reason)
   ) {
     return POLL_INTERVAL_MS.progress;
   }

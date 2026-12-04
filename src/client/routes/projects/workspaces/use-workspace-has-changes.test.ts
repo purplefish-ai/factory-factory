@@ -32,16 +32,37 @@ function HasChangesProbe({
   workspaceId = 'workspace-1',
   running,
   prState = 'NONE',
+  hasHadSessions = true,
 }: {
   workspaceId?: string;
   running: boolean;
   prState?: 'NONE' | 'OPEN';
+  hasHadSessions?: boolean;
 }) {
-  useWorkspaceHasChanges(workspaceId, { hasHadSessions: true, prState }, running);
+  useWorkspaceHasChanges(workspaceId, { hasHadSessions, prState }, running);
   return null;
 }
 
 describe('useWorkspaceHasChanges', () => {
+  it.each([
+    { prState: 'NONE', hasHadSessions: true, enabled: true },
+    { prState: 'OPEN', hasHadSessions: true, enabled: false },
+    { prState: 'NONE', hasHadSessions: false, enabled: false },
+  ] as const)(
+    'queries changes only for a workspace with sessions and no pull request: %j',
+    ({ prState, hasHadSessions, enabled }) => {
+      const root = createRoot(document.createElement('div'));
+      flushSync(() => {
+        root.render(createElement(HasChangesProbe, { running: false, prState, hasHadSessions }));
+      });
+      expect(hasChangesUseQueryMock).toHaveBeenLastCalledWith(
+        { workspaceId: 'workspace-1' },
+        { enabled }
+      );
+      root.unmount();
+    }
+  );
+
   it('invalidates hasChanges when a running session stops', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
