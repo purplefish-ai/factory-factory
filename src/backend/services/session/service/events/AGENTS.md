@@ -71,6 +71,12 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   unavailable. Replayed tool updates never reach interceptors or start live tool
   timers, including when startup buffers them until resume finishes.
   `../acp/acp-client-factory.test.ts`.
+- PR recovery can use an invocation window only when a live native Claude tool
+  has Bash metadata and its raw pending or in-progress announcement is still
+  tracked. The adapter records timing before startup buffering and sends only
+  the absolute home and a repository-override flag alongside the raw update.
+  `acp-event-processor.interceptors.test.ts`,
+  `../acp/acp-session-negotiation.integration.test.ts`.
 - Structured provider warnings retain their identity and revision in the
   transcript. Reconnect revisions update one row, and nonempty response text,
   reasoning, tool updates, plan updates or successful prompt completion can mark
@@ -81,6 +87,11 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   clears turn-scoped activity, and unmatched starts expire after ten minutes.
   Neither implies a hook outcome. Reported failures and interruptions leave a
   provider notice. `acp-event-processor.notices.test.ts`.
+
+- Tool PR recovery writes only to a READY workspace whose stored worktree path
+  matches the session. Equivalent URLs, including detached associations,
+  suppress insertion and the attachment event.
+  `src/backend/orchestration/pull-requests/pr-attachment.integration.test.ts`.
 
 ## Map
 

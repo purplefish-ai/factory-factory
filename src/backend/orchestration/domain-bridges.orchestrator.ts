@@ -189,6 +189,8 @@ export function configureDomainBridges(services: BridgeServices): void {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),
       attachPR: (id, url) => workspacePrSnapshotService.attach(id, url),
+      attachToolDiscoveredPR: (id, workingDir, url) =>
+        workspacePrSnapshotService.attachToolDiscoveredPR(id, workingDir, url),
       detachPR: (target) => workspacePrSnapshotService.detach(target),
       attachDiscoveredPRsIfClaimMatches: (id, claim, urls) =>
         workspacePrSnapshotService.attachDiscoveredPRsIfClaimMatches(id, claim, urls),

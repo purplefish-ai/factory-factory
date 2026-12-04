@@ -1,3 +1,5 @@
+import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
+
 /**
  * Types for the ToolInterceptor system.
  *
@@ -24,6 +26,9 @@ export interface ToolEvent {
   toolUseId: string;
   toolName: string;
   input: Record<string, unknown>;
+  /** First observed nonterminal announcement of a live native Claude Bash tool. */
+  startedAt?: Date;
+  prCreateLaunchContext?: ShellRepositoryContext;
   output?: {
     content: string;
     isError: boolean;

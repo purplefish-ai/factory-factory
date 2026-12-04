@@ -56,6 +56,22 @@ function makeDeps(): AcpEventProcessorDependencies {
 }
 
 const PR_URL = 'https://github.com/purplefish-ai/factory-factory/pull/2648';
+const launchContext = { homeDirectory: '/tmp/claude-home', hasRepositoryContextOverride: false };
+
+function sendChildUpdate(
+  onAcpEvent: ReturnType<typeof makeProcessor>['onAcpEvent'],
+  subagentId: string,
+  update: Record<string, unknown>,
+  timestamp: Date
+) {
+  const event = {
+    type: 'acp_subagent_tool_update' as const,
+    subagentId,
+    update: update as never,
+    prCreateObservation: { timestamp, launchContext },
+  };
+  onAcpEvent('db-session-1', event);
+}
 
 function makeProcessor() {
   const deps = makeDeps();
@@ -199,6 +215,124 @@ describe('AcpEventProcessor tool interceptors', () => {
     );
   });
 
+  it('retains each raw Bash start across late command and identity updates in interleaved children', () => {
+    const { onAcpEvent } = makeProcessor();
+    const firstStart = new Date('2026-12-04T15:15:10.050Z');
+    const secondStart = new Date('2026-12-04T15:15:12.100Z');
+    const firstCompletion = new Date('2026-12-04T15:15:20.150Z');
+    const secondCompletion = new Date('2026-12-04T15:15:19.600Z');
+    const command = 'gh pr create --head fix --base main';
+    const first = claudeBashUpdates('shared-tool-id', command, 'first output');
+    const second = claudeBashUpdates('shared-tool-id', command, 'second output');
+
+    sendChildUpdate(onAcpEvent, 'first-child', { ...first[0], _meta: undefined }, firstStart);
+    sendChildUpdate(
+      onAcpEvent,
+      'second-child',
+      { ...second[0], status: 'in_progress' },
+      secondStart
+    );
+    const updatedAt = new Date('2026-12-04T15:15:14.200Z');
+    sendChildUpdate(onAcpEvent, 'first-child', { ...first[0], _meta: undefined }, updatedAt);
+    sendChildUpdate(
+      onAcpEvent,
+      'first-child',
+      { sessionUpdate: 'tool_call_update', toolCallId: 'shared-tool-id', _meta: first[0]._meta },
+      updatedAt
+    );
+    for (const update of first.slice(1, -1)) {
+      sendChildUpdate(onAcpEvent, 'first-child', update, updatedAt);
+    }
+    for (const update of second.slice(1, -1)) {
+      sendChildUpdate(onAcpEvent, 'second-child', update, updatedAt);
+    }
+    sendChildUpdate(onAcpEvent, 'second-child', second[4], secondCompletion);
+    sendChildUpdate(onAcpEvent, 'first-child', first[4], firstCompletion);
+
+    expect(vi.mocked(interceptorRegistry.notifyToolComplete).mock.calls).toEqual([
+      [
+        expect.objectContaining({
+          startedAt: secondStart,
+          prCreateLaunchContext: launchContext,
+          input: { command, description: 'Open the PR' },
+          output: { content: 'second output', isError: false },
+        }),
+        expect.objectContaining({ subagentId: 'second-child', timestamp: secondCompletion }),
+      ],
+      [
+        expect.objectContaining({
+          startedAt: firstStart,
+          prCreateLaunchContext: launchContext,
+          input: { command, description: 'Open the PR' },
+          output: { content: 'first output', isError: false },
+        }),
+        expect.objectContaining({ subagentId: 'first-child', timestamp: firstCompletion }),
+      ],
+    ]);
+  });
+
+  it.each([
+    ['only a completion', 'tool_call', 'completed', 'Bash'],
+    ['only a progress update', 'tool_call_update', 'in_progress', 'Bash'],
+    ['a Bash title without provider identity', 'tool_call', 'pending', undefined],
+    ['a differently identified tool', 'tool_call', 'pending', 'Read'],
+  ])('omits recovery evidence for %s', (_label, sessionUpdate, status, toolName) => {
+    const { onAcpEvent } = makeProcessor();
+    const timestamp = new Date('2026-12-04T15:15:10Z');
+    const update = {
+      sessionUpdate,
+      status,
+      title: 'Bash',
+      toolCallId: 'toolu_child',
+      _meta: { claudeCode: { toolName } },
+      rawInput: { command: 'gh pr create --head fix --base main' },
+    };
+    sendChildUpdate(onAcpEvent, 'child-1', { ...update, rawOutput: 'Created' }, timestamp);
+    if (status !== 'completed') {
+      sendChildUpdate(
+        onAcpEvent,
+        'child-1',
+        { ...update, sessionUpdate: 'tool_call_update', status: 'completed', rawOutput: 'Created' },
+        timestamp
+      );
+    }
+
+    expect(interceptorRegistry.notifyToolComplete).toHaveBeenCalledOnce();
+    const [toolEvent] = vi.mocked(interceptorRegistry.notifyToolComplete).mock.calls[0] ?? [];
+    expect(toolEvent).not.toHaveProperty('startedAt');
+    expect(toolEvent).not.toHaveProperty('prCreateLaunchContext');
+  });
+
+  it('forwards completion without recovery evidence after evicting the start', () => {
+    const { onAcpEvent } = makeProcessor();
+    const timestamp = new Date('2026-12-04T15:15:10Z');
+    const first = {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'evicted-tool',
+      title: 'Bash',
+      status: 'pending',
+      _meta: { claudeCode: { toolName: 'Bash' } },
+    };
+    sendChildUpdate(onAcpEvent, 'child-1', first, timestamp);
+    for (let index = 0; index < 1000; index++) {
+      sendChildUpdate(onAcpEvent, 'child-2', { ...first, toolCallId: `tool-${index}` }, timestamp);
+    }
+    const progress = { ...first, sessionUpdate: 'tool_call_update', status: 'in_progress' };
+    sendChildUpdate(onAcpEvent, 'child-1', progress, timestamp);
+    sendChildUpdate(
+      onAcpEvent,
+      'child-1',
+      { ...progress, status: 'completed', rawOutput: 'Created' },
+      timestamp
+    );
+
+    expect(interceptorRegistry.notifyToolComplete).toHaveBeenCalledOnce();
+    const [toolEvent] = vi.mocked(interceptorRegistry.notifyToolComplete).mock.calls[0] ?? [];
+    expect(toolEvent).toMatchObject({ toolUseId: 'evicted-tool', toolName: 'Bash' });
+    expect(toolEvent).not.toHaveProperty('startedAt');
+    expect(toolEvent).not.toHaveProperty('prCreateLaunchContext');
+  });
+
   it('forwards live child tools after resume while the parent still suppresses its transcript', () => {
     const { processor, onAcpEvent } = makeProcessor();
     processor.setReplaySuppression('db-session-1', true);
@@ -209,12 +343,17 @@ describe('AcpEventProcessor tool interceptors', () => {
         type: 'acp_subagent_tool_update' as const,
         subagentId: 'child-1',
         update: update as never,
+        prCreateObservation: { timestamp: new Date('2026-12-04T15:15:10Z'), launchContext },
       };
       expect(handler.consumeReplayEvent?.('db-session-1', event)).toBe(false);
       onAcpEvent('db-session-1', event);
     }
 
     expect(interceptorRegistry.notifyToolComplete).toHaveBeenCalledOnce();
+    expect(interceptorRegistry.notifyToolComplete).toHaveBeenCalledWith(
+      expect.objectContaining({ startedAt: new Date('2026-12-04T15:15:10Z') }),
+      expect.objectContaining({ subagentId: 'child-1' })
+    );
     expect(processor.suppressAcpReplayForSession.has('db-session-1')).toBe(true);
   });
 });

@@ -99,6 +99,23 @@ class PRSnapshotService extends EventEmitter {
       return { success: false, reason: 'error' };
     }
   }
+  async attachToolDiscoveredPRAndRefresh(
+    workspaceId: string,
+    workingDir: string,
+    prUrl: string
+  ): Promise<AttachAndRefreshResult> {
+    try {
+      const prId = await this.workspace.attachToolDiscoveredPR(workspaceId, workingDir, prUrl);
+      if (prId === null) {
+        return { success: false, reason: 'claim_stale' };
+      }
+      this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
+      return { ...(await this.refreshPR({ workspaceId, prId })), prId };
+    } catch (error) {
+      logger.error('Failed to attach tool-discovered PR', toError(error), { workspaceId, prUrl });
+      return { success: false, reason: 'error' };
+    }
+  }
   async detachPR(target: { workspaceId: string; prId: string }) {
     const removed = await this.workspace.detachPR(target);
     if (removed.removed) {

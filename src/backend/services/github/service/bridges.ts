@@ -18,6 +18,7 @@ export interface GitHubWorkspaceBridge {
   listPRs: typeof workspacePrSnapshotService.list;
   findPR: typeof workspacePrSnapshotService.find;
   attachPR: typeof workspacePrSnapshotService.attach;
+  attachToolDiscoveredPR: typeof workspacePrSnapshotService.attachToolDiscoveredPR;
   detachPR: typeof workspacePrSnapshotService.detach;
   attachDiscoveredPRsIfClaimMatches: typeof workspacePrSnapshotService.attachDiscoveredPRsIfClaimMatches;
 

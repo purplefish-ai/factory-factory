@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { GithubRepo } from '@/shared/github-url';
 import type { ToolEvent } from './types';
 
 const githubPrUrl = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+$/;
@@ -213,4 +214,226 @@ function urlsFromOutput(output: string, rest: boolean): string[] {
         .filter((line) => githubPrUrl.test(line))
     ),
   ];
+}
+
+export interface ShellPRCreateIntent {
+  headBranch: string;
+  baseBranch: string;
+  repo: GithubRepo | null;
+  directory: string | null;
+  editedBodyFile: string | null;
+}
+
+const recoveryToken =
+  /(?:\\\n|[ \t]+|2>&1(?=$|[ \t\n;|])|>\/dev\/null(?=$|[ \t\n;|])|&&|\|\||[;\n|])/y;
+const literalRef = /^[\w.-]+(?:\/[\w.-]+)*$/;
+const recoveryFlags = new Map([
+  ['-H', '--head'],
+  ['-B', '--base'],
+  ['-R', '--repo'],
+  ['-t', '--title'],
+  ['-b', '--body'],
+  ['-F', '--body-file'],
+  ['-d', '--draft'],
+]);
+
+function recoveryCommands(script: string): string[][] | null {
+  let current: string[] = [];
+  const commands = [current];
+  for (let cursor = 0; cursor < script.length;) {
+    recoveryToken.lastIndex = cursor;
+    shellWord.lastIndex = cursor;
+    const token = recoveryToken.exec(script)?.[0] ?? shellWord.exec(script)?.[0];
+    if (!token) {
+      return null;
+    }
+    cursor += token.length;
+    if (token === ';' || token === '\n') {
+      if (current.length > 0) {
+        current = [];
+        commands.push(current);
+      } else if (token === ';') {
+        return null;
+      }
+    } else if (!/^(?:[ \t]+|\\\n)$/.test(token)) {
+      current.push(token);
+    }
+  }
+  return commands.filter((command) => command.length > 0);
+}
+
+function recoveryLiteral(raw: string | undefined): string | null {
+  if (raw === undefined) {
+    return null;
+  }
+  if (/^'[^']*'$|^"[^"$`\\]*"$|^[\w./~,+:-]+$/.test(raw)) {
+    return literalWord(raw);
+  }
+  return null;
+}
+
+function recoveryDirectory(raw: string | undefined): string | null {
+  const value = recoveryLiteral(raw);
+  if (!(value && (value.startsWith('/') || raw?.startsWith('~/')))) {
+    return null;
+  }
+  if (
+    Array.from(value).some((character) => character.charCodeAt(0) < 32) ||
+    value.split('/').some((segment) => segment === '.' || segment === '..')
+  ) {
+    return null;
+  }
+  return value;
+}
+
+function stripRecoveryOutput(words: string[], maxTail: number): string[] {
+  const tail = words.at(-1);
+  if (
+    (tail === '-1' || (maxTail === 2 && tail === '-2')) &&
+    words.at(-2) === 'tail' &&
+    words.at(-3) === '|' &&
+    words.at(-4) === '2>&1'
+  ) {
+    return words.slice(0, -4);
+  }
+  if (words.at(-2) === '>/dev/null' && words.at(-1) === '2>&1') {
+    return words.slice(0, -2);
+  }
+  return words;
+}
+
+function isRecoveryDisplay(command: string[]): boolean {
+  if (command.length === 2 && command[0] === 'cd') {
+    return recoveryDirectory(command[1]) !== null;
+  }
+  const [gh, pr, view, selector, json, fields, jq, filter, ...extra] = stripRecoveryOutput(
+    command,
+    1
+  );
+  const ref = recoveryLiteral(selector);
+  return (
+    gh === 'gh' &&
+    pr === 'pr' &&
+    view === 'view' &&
+    ref !== null &&
+    !ref.startsWith('-') &&
+    literalRef.test(ref) &&
+    json === '--json' &&
+    /^[\w]+(?:,[\w]+)*$/.test(recoveryLiteral(fields) ?? '') &&
+    jq === '--jq' &&
+    recoveryLiteral(filter) !== null &&
+    extra.length === 0
+  );
+}
+
+const recoveryCreateFlagNames = new Set(recoveryFlags.values());
+
+function readRecoveryFlag(word: string, nextWord: string | undefined) {
+  const equals = word.startsWith('--') ? word.indexOf('=') : -1;
+  const key = equals === -1 ? word : word.slice(0, equals);
+  const flag = recoveryFlags.get(key) ?? key;
+  if (!recoveryCreateFlagNames.has(flag)) {
+    return null;
+  }
+  if (flag === '--draft') {
+    return equals === -1 ? { flag, value: '', consumed: 1 } : null;
+  }
+  const raw = equals === -1 ? nextWord : word.slice(equals + 1);
+  const value = recoveryLiteral(raw);
+  if (value === null || raw?.startsWith('-')) {
+    return null;
+  }
+  return { flag, value, consumed: equals === -1 ? 2 : 1 };
+}
+
+function recoveryCreateFlags(words: string[]): Map<string, string> | null {
+  const flags = new Map<string, string>();
+  for (let index = 0; index < words.length;) {
+    const item = readRecoveryFlag(words[index] ?? '', words[index + 1]);
+    if (!item || flags.has(item.flag)) {
+      return null;
+    }
+    flags.set(item.flag, item.value);
+    index += item.consumed;
+  }
+  return flags;
+}
+
+function recoveryBodyEdit(words: string[]): string | null {
+  const [sed, inplace, extension, expression, rawPath, and] = words;
+  const file = recoveryLiteral(rawPath);
+  return sed === 'sed' &&
+    inplace === '-i' &&
+    extension === "''" &&
+    /^'s\/[^/\n]+\/[^/\n]*\/'$/.test(expression ?? '') &&
+    file &&
+    /^\.tmp\/[\w-][\w.-]*\.md$/.test(file) &&
+    and === '&&'
+    ? file
+    : null;
+}
+
+function recoveryPrefix(words: string[]) {
+  if (words[0] !== 'cd' || words[2] !== '&&') {
+    return { words, directory: null, editedBodyFile: null };
+  }
+  const directory = recoveryDirectory(words[1]);
+  if (!directory) {
+    return null;
+  }
+  const rest = words.slice(3);
+  if (rest[0] !== 'sed') {
+    return { words: rest, directory, editedBodyFile: null };
+  }
+  const editedBodyFile = recoveryBodyEdit(rest);
+  return editedBodyFile ? { words: rest.slice(6), directory, editedBodyFile } : null;
+}
+
+function isRecoveryRef(ref: string | undefined): ref is string {
+  return ref !== undefined && !ref.startsWith('-') && literalRef.test(ref);
+}
+
+/** Read a narrow command shape for a GitHub lookup without executing the shell text. */
+export function shellPRCreateIntent(event: ToolEvent): ShellPRCreateIntent | null {
+  if (event.toolName !== 'Bash' || typeof event.input.command !== 'string') {
+    return null;
+  }
+  const [first, ...suffix] = recoveryCommands(event.input.command) ?? [];
+  if (!(first && suffix.every(isRecoveryDisplay))) {
+    return null;
+  }
+  const prefix = recoveryPrefix(first);
+  return prefix ? recoveryCreate(prefix) : null;
+}
+
+function recoveryCreate({
+  words,
+  directory,
+  editedBodyFile,
+}: NonNullable<ReturnType<typeof recoveryPrefix>>): ShellPRCreateIntent | null {
+  const [gh, pr, create, ...args] = stripRecoveryOutput(words, 2);
+  if (gh !== 'gh' || pr !== 'pr' || create !== 'create') {
+    return null;
+  }
+  const flags = recoveryCreateFlags(args);
+  const headBranch = flags?.get('--head');
+  const baseBranch = flags?.get('--base');
+  if (!(isRecoveryRef(headBranch) && isRecoveryRef(baseBranch))) {
+    return null;
+  }
+  const target = flags?.get('--repo');
+  const repo = recoveryRepository(target);
+  if ((target !== undefined && !repo) || !(directory || repo)) {
+    return null;
+  }
+  if (editedBodyFile && editedBodyFile !== flags?.get('--body-file')) {
+    return null;
+  }
+  return { headBranch, baseBranch, repo, directory, editedBodyFile };
+}
+
+function recoveryRepository(target: string | undefined): GithubRepo | null {
+  // The --repo selector is a name, so preserve a literal .git suffix.
+  const match = /^github\.com\/([a-z\d][\w.-]*)\/([a-z\d][\w.-]*)$/i.exec(target ?? '');
+  return match?.[1] && match[2] ? { owner: match[1], repo: match[2] } : null;
 }

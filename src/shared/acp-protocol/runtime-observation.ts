@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+/** Minimal launch facts for resolving a repository used by a shell tool. */
+export interface ShellRepositoryContext {
+  homeDirectory?: string;
+  hasRepositoryContextOverride: boolean;
+}
+
 /** Local runtime facts, independent of any event/run ownership or settlement. */
 const id = z
   .string()

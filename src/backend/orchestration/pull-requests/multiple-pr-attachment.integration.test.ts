@@ -70,6 +70,8 @@ beforeAll(async () => {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),
       attachPR: (id, url) => workspacePrSnapshotService.attach(id, url),
+      attachToolDiscoveredPR: (id, dir, url) =>
+        workspacePrSnapshotService.attachToolDiscoveredPR(id, dir, url),
       detachPR: (target) => workspacePrSnapshotService.detach(target),
       attachDiscoveredPRsIfClaimMatches: (id, claim, urls) =>
         workspacePrSnapshotService.attachDiscoveredPRsIfClaimMatches(id, claim, urls),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shellCreatedPrUrls } from './shell-pr-result';
+import { shellCreatedPrUrls, shellPRCreateIntent } from './shell-pr-result';
 
 const first = 'https://github.com/org/repo/pull/1';
 const second = 'https://github.com/org/repo/pull/2';
@@ -62,4 +62,93 @@ describe('shell PR creation results', () => {
     'echo noop # gh pr create',
     'args=(gh pr create)',
   ])('ignores non-creates in %s', (command) => expect(detect(command, first)).toEqual([]));
+});
+
+describe('PR create recovery intent', () => {
+  function intent(command: string) {
+    return shellPRCreateIntent({ toolUseId: '1', toolName: 'Bash', input: { command } });
+  }
+
+  const create =
+    'gh pr create --base main --head user/feature --title "Fix issue" --body-file .tmp/pr-body.md';
+  const cd = 'cd ~/worktrees/project/feature && ';
+  const view = "gh pr view user/feature --json number,url,isDraft --jq 'summary'";
+  it.each([
+    `${cd}${create} 2>&1 | tail -1`,
+    `${cd}${create} 2>&1 | tail -2`,
+    `${cd}${create} >/dev/null 2>&1; ${view}`,
+    `${cd}${create} >/dev/null 2>&1; ${view} 2>&1 | tail -1; gh pr view 42 --json state --jq .state`,
+    `${cd}${create}; cd /another/worktree`,
+  ])('extracts the checkout and exact refs from %s', (command) => {
+    expect(intent(command)).toMatchObject({
+      directory: '~/worktrees/project/feature',
+      headBranch: 'user/feature',
+      baseBranch: 'main',
+    });
+  });
+
+  it('carries the edited body file to checkout validation', () => {
+    expect(
+      intent(
+        `${cd}sed -i '' 's/(PUSH_TESTS)/(278 files, 3,393 tests)/' .tmp/pr-body.md && ${create} 2>&1 | tail -1`
+      )
+    ).toEqual({
+      directory: '~/worktrees/project/feature',
+      headBranch: 'user/feature',
+      baseBranch: 'main',
+      repo: null,
+      editedBodyFile: '.tmp/pr-body.md',
+    });
+  });
+
+  it('accepts escaped-newline continuations between literal tokens', () => {
+    expect(
+      intent(`${cd}gh pr create \\\n --base main \\\n --head user/feature 2>&1 | tail -1`)
+    ).toMatchObject({ headBranch: 'user/feature', baseBranch: 'main' });
+  });
+
+  it('accepts an explicit GitHub repo and complete flag tokens', () => {
+    expect(
+      intent("gh pr create --repo=github.com/org/repo -B main -H user/branch -t '--head another'")
+    ).toMatchObject({
+      directory: null,
+      repo: { owner: 'org', repo: 'repo' },
+      headBranch: 'user/branch',
+    });
+  });
+
+  it('preserves a literal .git suffix in a host-qualified repository name', () => {
+    expect(intent('gh pr create --repo github.com/org/repo.git -H change -B main')).toMatchObject({
+      repo: { owner: 'org', repo: 'repo.git' },
+    });
+  });
+
+  it.each([
+    `${create}`,
+    `cd /workspace/link/../feature && ${create}`,
+    `cd ~/worktrees/./feature && ${create}`,
+    `${cd}${create}\r; ${view}`,
+    `${cd}${create}\u00a0; ${view}`,
+    `${cd}${create}; cd /other && pnpm review:pr stamp`,
+    `${cd}${create}; sh -c 'gh pr create'`,
+    `${cd}${create}; git remote set-url origin other`,
+    `${cd}${create}; ${create}`,
+    `${cd}${create} --head other`,
+    `${cd}${create} --dry-run`,
+    `${cd}${create} --web`,
+    `${cd}${create} -h`,
+    `${cd}${create} --repo org/repo`,
+    `${cd}GH_REPO=org/other ${create}`,
+    `cd '~/literal' && ${create}`,
+    `cd /not/sure/* && ${create}`,
+    `${cd}${create.replace('user/feature', 'user:feature')}`,
+    `${cd}${create.replace('user/feature', '$BRANCH')}`,
+    `${cd}${create.replace('user/feature', `\${BRANCH}`)}`,
+    `echo "${create}"; ${cd}${create}`,
+    `${cd}sed -i '' 's/x/y/e' .tmp/pr-body.md && ${create}`,
+    `${cd}sed -i '' 's/x/y/' .git/config && ${create.replace('.tmp/pr-body.md', '.git/config')}`,
+    `${cd}${create} 2 >&1 | tail -1`,
+  ])('skips unsupported or ambiguous shell input %s', (command) => {
+    expect(intent(command)).toBeNull();
+  });
 });

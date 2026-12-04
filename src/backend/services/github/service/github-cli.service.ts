@@ -21,6 +21,7 @@ import {
   getPRReviews,
   getPRStatusDetails,
 } from './github-cli/pr-details';
+import { findRecentlyCreatedPR, type RecentPullRequestLookup } from './github-cli/recent-pr';
 import {
   collectResolvedReviewCommentIds,
   type TruncatedResolvedThread,
@@ -251,6 +252,11 @@ class GitHubCLIService {
       (repo) => listReviewRequests((args, execOptions) => this.exec(args, execOptions), repo),
       options
     );
+  }
+
+  /** Verify a PR against a live creation window and exact repository and refs. */
+  findRecentlyCreatedPR(input: RecentPullRequestLookup): Promise<string | null> {
+    return findRecentlyCreatedPR(input, (args) => this.exec(args, { signal: input.signal }));
   }
 
   /** List every open pull request in a repository for local branch matching. */
