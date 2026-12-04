@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { expect, userEvent, within } from 'storybook/test';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import { type ProcessesData, ProcessesSection } from './processes-section';
 
 type AgentProcess = ProcessesData['agent'][number];
@@ -34,15 +33,8 @@ const processes = {
 const meta = {
   title: 'Settings/ProcessesSection',
   component: ProcessesSection,
-  parameters: {
-    layout: 'padded',
-    trpc: {
-      handlers: {
-        'session.getMaxSessionsPerWorkspace': () => 5,
-        'admin.stopSession': () => STORY_TRPC_PENDING,
-      },
-    },
-  },
+  parameters: { layout: 'padded' },
+  args: { maxSessions: 5, isStopping: (_sessionId: string): boolean => false, onStop: fn() },
 } satisfies Meta<typeof ProcessesSection>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -56,11 +48,19 @@ export const NoProcesses: Story = {
   },
 };
 
-export const StoppingSession: Story = {
+export const StopSession: Story = {
   args: { processes },
-  play: async ({ canvasElement }) => {
+  play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Stop session' }));
+    await expect(args.onStop).toHaveBeenCalledWith('session-alpha-1');
+  },
+};
+
+export const StoppingSession: Story = {
+  args: { processes, isStopping: (sessionId) => sessionId === agent.sessionId },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     const stopping = await canvas.findByRole('button', { name: 'Stopping session…' });
     await expect(stopping).toBeDisabled();
     // The spinner replaces the stop icon; the button's title names the state.

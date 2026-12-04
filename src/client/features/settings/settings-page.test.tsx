@@ -78,6 +78,9 @@ vi.mock('./processes-section', () => ({
   ProcessesSection: () => createElement('section', null, 'Processes'),
   ProcessesSectionSkeleton: () => createElement('section', null, 'Processes Loading'),
 }));
+vi.mock('./use-stop-session', () => ({
+  useStopSession: () => ({ stop: vi.fn(), isStopping: () => false }),
+}));
 vi.mock('./voice-mode-section', () => ({
   VoiceModeSection: () => createElement('section', null, 'Voice Mode'),
 }));
@@ -153,6 +156,9 @@ vi.mock('@/client/lib/trpc', () => ({
           return { mutateAsync: vi.fn(), isPending: false };
         },
       },
+    },
+    session: {
+      getMaxSessionsPerWorkspace: { useQuery: () => ({ data: 5 }) },
     },
     project: {
       list: {

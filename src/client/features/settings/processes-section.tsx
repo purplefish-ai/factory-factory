@@ -3,16 +3,12 @@ import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
 import type { inferRouterOutputs } from '@trpc/server';
-import { useCallback, useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { SettingsSection } from '@/client/components/settings-section';
 import { Timestamp } from '@/client/components/timestamp';
-import { runInBackground } from '@/client/lib/background-task';
 import type { AppRouter } from '@/client/lib/trpc';
-import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -25,27 +21,16 @@ import {
 } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatCpu, formatIdleTime } from '@/lib/formatters';
+import {
+  canStopSession,
+  getStatusBadgeVariant,
+  highestSessionsPerWorkspace,
+} from './processes-presentation';
 
 const PROCESSES_DESCRIPTION = 'Agent and Terminal processes currently running';
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type ProcessesData = RouterOutputs['admin']['getActiveProcesses'];
-
-function getStatusBadgeVariant(
-  status: string
-): 'default' | 'secondary' | 'destructive' | 'outline' {
-  switch (status.toUpperCase()) {
-    case 'RUNNING':
-      return 'default';
-    case 'IDLE':
-    case 'COMPLETED':
-      return 'secondary';
-    case 'FAILED':
-      return 'destructive';
-    default:
-      return 'outline';
-  }
-}
 
 function WorkspaceCell(props: {
   process: {
@@ -126,7 +111,7 @@ function AgentProcessCard({
         </div>
         <StopSessionButton
           isStopping={isStopping}
-          disabled={process.status === 'COMPLETED' || process.status === 'FAILED'}
+          disabled={!canStopSession(process.status)}
           onStop={() => onStop(process.sessionId)}
         />
       </div>
@@ -197,61 +182,24 @@ export function ProcessesSectionSkeleton() {
 
 export interface ProcessesSectionProps {
   processes?: ProcessesData;
+  /** The per-workspace session limit, once loaded. */
+  maxSessions?: number;
+  /** Whether a stop of this session is pending. */
+  isStopping: (sessionId: string) => boolean;
+  onStop: (sessionId: string) => void;
 }
 
-export function ProcessesSection({ processes }: ProcessesSectionProps) {
+export function ProcessesSection({
+  processes,
+  maxSessions,
+  isStopping,
+  onStop,
+}: ProcessesSectionProps) {
   const isMobile = useIsMobile();
   const hasAgentProcesses = processes?.agent && processes.agent.length > 0;
   const hasTerminalProcesses = processes?.terminal && processes.terminal.length > 0;
   const hasNoProcesses = !(hasAgentProcesses || hasTerminalProcesses);
-  const [stoppingSessionIds, setStoppingSessionIds] = useState<Set<string>>(new Set());
-
-  const { data: maxSessions } = trpc.session.getMaxSessionsPerWorkspace.useQuery();
-  const utils = trpc.useUtils();
-
-  const stopSession = trpc.admin.stopSession.useMutation({ meta: { errorToast: false } });
-
-  const handleStopSession = useCallback(
-    async (sessionId: string) => {
-      setStoppingSessionIds((prev) => new Set(prev).add(sessionId));
-      try {
-        const result = await stopSession.mutateAsync({ sessionId });
-        if (result.wasRunning) {
-          toast.success('Session stopped');
-        } else {
-          toast.info('Session was already stopped');
-        }
-        runInBackground(utils.admin.getActiveProcesses.invalidate());
-      } catch (error) {
-        toast.error(
-          `Couldn't stop session. ${error instanceof Error ? error.message : String(error)}`
-        );
-      } finally {
-        setStoppingSessionIds((prev) => {
-          const next = new Set(prev);
-          next.delete(sessionId);
-          return next;
-        });
-      }
-    },
-    [stopSession, utils]
-  );
-
-  // Calculate the highest session count per workspace
-  const maxSessionsPerWorkspace =
-    processes?.agent && processes.agent.length > 0
-      ? Math.max(
-          ...Object.values(
-            processes.agent.reduce(
-              (acc, process) => {
-                acc[process.workspaceId] = (acc[process.workspaceId] || 0) + 1;
-                return acc;
-              },
-              {} as Record<string, number>
-            )
-          )
-        )
-      : 0;
+  const maxSessionsPerWorkspace = highestSessionsPerWorkspace(processes?.agent ?? []);
 
   return (
     <SettingsSection
@@ -292,10 +240,8 @@ export function ProcessesSection({ processes }: ProcessesSectionProps) {
                 <AgentProcessCard
                   key={process.sessionId}
                   process={process}
-                  isStopping={stoppingSessionIds.has(process.sessionId)}
-                  onStop={(sessionId) => {
-                    runInBackground(handleStopSession(sessionId), "Couldn't stop process.");
-                  }}
+                  isStopping={isStopping(process.sessionId)}
+                  onStop={onStop}
                 />
               ))}
             </div>
@@ -353,14 +299,9 @@ export function ProcessesSection({ processes }: ProcessesSectionProps) {
                       </TableCell>
                       <TableCell>
                         <StopSessionButton
-                          isStopping={stoppingSessionIds.has(process.sessionId)}
-                          disabled={process.status === 'COMPLETED' || process.status === 'FAILED'}
-                          onStop={() => {
-                            runInBackground(
-                              handleStopSession(process.sessionId),
-                              "Couldn't stop process."
-                            );
-                          }}
+                          isStopping={isStopping(process.sessionId)}
+                          disabled={!canStopSession(process.status)}
+                          onStop={() => onStop(process.sessionId)}
                         />
                       </TableCell>
                     </TableRow>

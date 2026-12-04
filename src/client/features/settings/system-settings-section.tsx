@@ -10,8 +10,13 @@ import { ApiUsageSection } from './api-usage-section';
 import { AppInfoSection } from './app-info-section';
 import { ArchivedBranchCleanupSection } from './archived-branch-cleanup-section';
 import { DataBackupSection } from './data-backup-section';
-import { ProcessesSection, ProcessesSectionSkeleton } from './processes-section';
+import {
+  type ProcessesData,
+  ProcessesSection,
+  ProcessesSectionSkeleton,
+} from './processes-section';
 import { ServerLogsSection } from './server-logs-section';
+import { useStopSession } from './use-stop-session';
 import { WorktreeCleanupSection } from './worktree-cleanup-section';
 
 function SectionQueryError(props: React.ComponentProps<typeof QueryErrorState>) {
@@ -21,6 +26,19 @@ function SectionQueryError(props: React.ComponentProps<typeof QueryErrorState>) 
         <QueryErrorState {...props} />
       </CardContent>
     </Card>
+  );
+}
+
+function ActiveProcesses({ processes }: { processes: ProcessesData | undefined }) {
+  const { data: maxSessions } = trpc.session.getMaxSessionsPerWorkspace.useQuery();
+  const { stop, isStopping } = useStopSession();
+  return (
+    <ProcessesSection
+      processes={processes}
+      maxSessions={maxSessions}
+      isStopping={isStopping}
+      onStop={stop}
+    />
   );
 }
 
@@ -73,7 +91,7 @@ export function SystemSettingsSection() {
           isRetrying={processesQuery.isFetching}
         />
       ) : (
-        <ProcessesSection processes={processes} />
+        <ActiveProcesses processes={processes} />
       )}
 
       {stats && (
