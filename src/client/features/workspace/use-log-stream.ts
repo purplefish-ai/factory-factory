@@ -55,7 +55,7 @@ interface PendingOutputFlush {
 /**
  * Hook to manage a push-only log WebSocket connection (dev logs or post-run
  * logs). Returns connection status and output data for use in both the tab
- * indicator and the DevLogsPanel content.
+ * indicator and the log panel content.
  *
  * Note: The WebSocket connection remains active even when the corresponding
  * tab is not visible. This is intentional to:

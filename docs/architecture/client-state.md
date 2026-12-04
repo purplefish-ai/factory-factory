@@ -111,8 +111,9 @@ inside `memo`. Keep the value stable and let consumers subscribe narrowly:
   the file tree's expanded folders do; only the items whose answer changes
   re-render.
 - **Lift state to its owner** instead of pushing it up from a child in an
-  effect. `RightPanel` calls `useTerminalTabs` and renders both the tab bar and
-  a controlled `TerminalPanel`, so they change in the same commit.
+  effect. The right panel's model hook (`useRightPanelModel`) calls
+  `useTerminalTabs`, and `RightPanelView` renders both the tab bar and a
+  controlled `TerminalPanel` from it, so they change in the same commit.
 
 `factory/stable-context-value` rejects a context `value` built in the JSX: an
 object, array or JSX literal, a function, `new`, or a call other than a hook
@@ -130,4 +131,6 @@ that keeps its result (`useMemo`, `useCallback`, `useRef`, `useStableCallback`,
   where `ResizeObserver` exists, size changes such as a narrower view rewrapping
   long lines. Smooth scrolling comes from the element's CSS (`scroll-smooth`).
   The chat transcript has its own controller because it also restores saved
-  positions in a virtualized list.
+  positions in a virtualized list. Plain-text logs (dev, post-run, setup and
+  init output) render through the workspace feature's `FollowLog`, which adds
+  the shared mono style and placeholder.

@@ -4,13 +4,14 @@ import { TabsContent } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { MobileToolSwitcher } from './mobile-tool-switcher';
 import type { TopPanelTab } from './right-panel-state';
-import { useWorkspacePanelState } from './workspace-panel-context';
+import type { BottomPanelTab } from './workspace-panel-context';
 
 export function RightPanelLayout({
   workspaceId,
   isMobile,
   mobilePanel,
   activeTopTab,
+  activeBottomTab,
   unreadCount,
   showRuns,
   onOpenLogs,
@@ -22,6 +23,7 @@ export function RightPanelLayout({
   isMobile: boolean;
   mobilePanel: 'top' | 'bottom';
   activeTopTab: TopPanelTab;
+  activeBottomTab: BottomPanelTab;
   unreadCount?: number;
   /** Whether the workspace has a Runs tab (an automation origin). */
   showRuns: boolean;
@@ -30,7 +32,6 @@ export function RightPanelLayout({
   topPanel: ReactNode;
   bottomPanel: ReactNode;
 }) {
-  const { activeBottomTab } = useWorkspacePanelState();
   const [bottomMountedFor, setBottomMountedFor] = useState<string | null>(null);
   if (mobilePanel === 'bottom' && bottomMountedFor !== workspaceId) {
     setBottomMountedFor(workspaceId);

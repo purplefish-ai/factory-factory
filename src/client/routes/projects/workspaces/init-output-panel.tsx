@@ -1,5 +1,5 @@
-import { useFollowOutput } from '@/client/hooks/use-follow-output';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { FollowLog } from '@/client/features/workspace/follow-log';
+import { cn } from '@/lib/utils';
 
 interface InitOutputPanelProps {
   output: string | null;
@@ -12,13 +12,5 @@ export function InitOutputPanel({
   className,
   emptyMessage = 'Waiting for output…',
 }: InitOutputPanelProps) {
-  const followOutputRef = useFollowOutput();
-
-  return (
-    <ScrollArea viewportRef={followOutputRef} className={className}>
-      <pre className="p-2 text-xs font-mono text-foreground whitespace-pre-wrap break-words">
-        {output || <span className="text-foreground italic">{emptyMessage}</span>}
-      </pre>
-    </ScrollArea>
-  );
+  return <FollowLog output={output} emptyMessage={emptyMessage} className={cn('p-2', className)} />;
 }
