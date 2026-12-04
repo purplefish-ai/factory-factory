@@ -2,6 +2,7 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { LinkIcon } from '@phosphor-icons/react/dist/csr/Link';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { z } from 'zod';
 import { SETTING_FIELD_WIDTH, SettingsSection } from '@/client/components/settings-section';
 import { StatusChip } from '@/client/components/status-indicators';
 import { runInBackground } from '@/client/lib/background-task';
@@ -24,6 +25,8 @@ import type {
   PublicIssueTrackerConfig,
   PublicLinearConfig,
 } from '@/shared/schemas/issue-tracker-config.schema';
+
+const IssueProviderSchema = z.enum(IssueProvider);
 
 function LinearConfigFields({
   projectId,
@@ -159,7 +162,7 @@ function LinearConfigFields({
                 setSelectedTeamId(value);
               }}
             >
-              <SelectTrigger className="w-full sm:w-[220px]">
+              <SelectTrigger className={SETTING_FIELD_WIDTH}>
                 <SelectValue placeholder="Select a team" />
               </SelectTrigger>
               <SelectContent>
@@ -245,14 +248,14 @@ export function ProjectIssueTrackingCard({
     }
   };
 
-  const handleProviderChange = async (value: string) => {
+  const handleProviderChange = async (value: IssueProvider) => {
     const generation = ++providerGeneration.current;
     pendingProviderSaves.current += 1;
     setOptimisticProvider(value);
     try {
       const saved = await updateProvider.mutateAsync({
         id: projectId,
-        issueProvider: value as IssueProvider,
+        issueProvider: value,
       });
       // Keep the last confirmed provider even if the following refetch fails.
       patchCachedProject(utils, saved.id, { issueProvider: saved.issueProvider });
@@ -305,11 +308,17 @@ export function ProjectIssueTrackingCard({
           <Select
             value={provider}
             onValueChange={(value) => {
-              runInBackground(handleProviderChange(value), "Couldn't update issue tracking.");
+              const chosen = IssueProviderSchema.safeParse(value);
+              if (chosen.success) {
+                runInBackground(
+                  handleProviderChange(chosen.data),
+                  "Couldn't update issue tracking."
+                );
+              }
             }}
             disabled={updateProvider.isPending || updateProject.isPending}
           >
-            <SelectTrigger id={`issue-provider-${projectId}`} className="w-full sm:w-[180px]">
+            <SelectTrigger id={`issue-provider-${projectId}`} className={SETTING_FIELD_WIDTH}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

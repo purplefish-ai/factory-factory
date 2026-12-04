@@ -189,6 +189,22 @@ describe('issue provider selection', () => {
     }
   );
 
+  it('ignores a value that is not an issue provider', async () => {
+    await mount(IssueProvider.GITHUB);
+    const select = container.querySelector('select');
+    act(() => {
+      // A native select reports no option as an empty value.
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(
+        select,
+        'JIRA'
+      );
+      select?.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await settle(5);
+    expect(saves).toHaveLength(0);
+    expectProvider(IssueProvider.GITHUB);
+  });
+
   it('resyncs an idle selector when the same project refetch changes its provider', async () => {
     await mount(IssueProvider.GITHUB);
     serverProvider = IssueProvider.LINEAR;
