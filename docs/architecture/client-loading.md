@@ -249,7 +249,7 @@ flags a `use…Query` result that reads `isLoading`, `isPending` or
 `isInitialLoading` without `error`, `isError`, `status`, `isLoadingError` or
 `isRefetchError` ([rule](../../lint-rules/rules/query-error-handled.mjs)).
 
-`createAppQueryClient` (`src/client/lib/query-client.ts`) installs a
+`createAppQueryClient` (`src/client/data/query-client.ts`) installs a
 `MutationCache.onError` fallback so that no mutation fails silently. The cache
 only sees options passed to `useMutation(...)`: per-call
 `mutate(vars, { onError })` callbacks live on the observer, and a `mutateAsync`
@@ -278,8 +278,8 @@ cached data shows its not-found or error UI at once (cached data keeps rendering
 as above); network failures, 5xx and non-tRPC errors retry twice with backoff (1
 s, then 2 s). Don't restate either default at a call site. When a query must not
 retry, use a named reason from `QUERY_RETRY`
-(`src/client/lib/query-options.ts`): `costlyRead` for reads that spawn `gh` or a
-provider process or call an external service, `permanentServerError` for
+(`src/client/data/query-options.ts`): `costlyRead` for reads that spawn `gh` or
+a provider process or call an external service, `permanentServerError` for
 procedures that report permanent failures as server errors, and `nextPoll` for a
 tight poll whose next tick is the retry.
 
@@ -311,7 +311,7 @@ hooks and cache helpers anywhere else outside tests. Invalidation stays free.
   `codexAccounts.list`: listing observes every account, so readers share one
   stale time and no automatic retry.
 - `useProjectList`, `useProjects`, `useProjectBySlug` and `patchCachedProject`
-  (`src/client/lib/project-queries.ts`) for `project.list` and
+  (`src/client/data/project-queries.ts`) for `project.list` and
   `project.getBySlug`: a slug read is idle for an empty slug, and a patch
   reaches every cached list variant.
 - `useChildWorkspaces` and `useArchiveChildCount`
@@ -325,12 +325,12 @@ hooks and cache helpers anywhere else outside tests. Invalidation stays free.
   follow creation order across the session.
 
 Workspace reads and user settings have their own owners, described in the
-[client library guide](../../src/client/lib/AGENTS.md) and below.
+[client data layer guide](../../src/client/data/AGENTS.md) and below.
 
 ## User settings and settings sections
 
 Read and write user settings only through `useUserSettings` and
-`useUpdateUserSettings` (`src/client/lib/user-settings-queries.ts`); the
+`useUpdateUserSettings` (`src/client/data/user-settings-queries.ts`); the
 `factory/query-owner` lint rule rejects other `userSettings.get` and
 `userSettings.update` hooks and cache helpers. Writes run in order and patch the
 cache before the request, so a switch or select shows its new value at once. A
@@ -339,7 +339,7 @@ toast; a newer pending write of the same field keeps its value and inherits the
 one to restore if it fails too; when the last pending write settles, the saved
 settings are committed and refetched. `isSaving(field)` is true while a write of
 that field is pending. `useOptimisticConfigPatch`
-(`src/client/lib/optimistic-patch.ts`) implements this strategy; another cached
+(`src/client/data/optimistic-patch.ts`) implements this strategy; another cached
 object saved field by field, such as the voice configuration, uses it too.
 
 Settings cards use `SettingsSection`

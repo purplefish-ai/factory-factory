@@ -32,7 +32,7 @@ import { STALE_TIME_MS } from '@/client/data/query-options';
  * `setData` on one of these keys would therefore commit HTTP data without the
  * reconciler and leave it uninstalled for later refetches. Every reader here
  * installs the reconciler; `factory/query-owner` keeps callers on
- * this module (see src/client/lib/AGENTS.md).
+ * this module (see src/client/data/AGENTS.md).
  */
 
 /** The parts of the vanilla tRPC client (`trpc.useUtils().client`) these reads use. */

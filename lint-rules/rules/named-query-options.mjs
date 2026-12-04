@@ -104,8 +104,8 @@ export default {
     },
   },
   create(context) {
-    // Query defaults live in src/client/lib/query-client.ts and named
-    // intervals, stale times and retry exceptions in src/client/lib/query-options.ts.
+    // Query defaults live in src/client/data/query-client.ts and named
+    // intervals, stale times and retry exceptions in src/client/data/query-options.ts.
     return {
       Property(node) {
         if (isQueryClientDefault(node)) {
@@ -119,7 +119,7 @@ export default {
             const tiers = key === 'refetchInterval' ? 'POLL_INTERVAL_MS' : 'STALE_TIME_MS';
             context.report({
               node: literal,
-              message: `Use a ${tiers} tier from src/client/lib/query-options.ts instead of a numeric ${key}.`,
+              message: `Use a ${tiers} tier from src/client/data/query-options.ts instead of a numeric ${key}.`,
             });
           }
         } else if (
@@ -130,7 +130,7 @@ export default {
           context.report({
             node,
             message:
-              'Remove refetchOnWindowFocus: false; it is the app default (src/client/lib/query-client.ts).',
+              'Remove refetchOnWindowFocus: false; it is the app default (src/client/data/query-client.ts).',
           });
         } else if (
           key === 'retry' &&
@@ -140,7 +140,7 @@ export default {
           context.report({
             node,
             message:
-              'Rely on the app retry policy (src/client/lib/query-client.ts) or use a named QUERY_RETRY reason from src/client/lib/query-options.ts.',
+              'Rely on the app retry policy (src/client/data/query-client.ts) or use a named QUERY_RETRY reason from src/client/data/query-options.ts.',
           });
         }
       },

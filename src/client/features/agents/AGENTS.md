@@ -16,7 +16,7 @@ sends. It does not own:
   `src/backend/trpc/agent.trpc.ts` and the
   [agent-definition capsule guide](../../../backend/services/agent-definition/AGENTS.md).
 - Which cached reads each write invalidates:
-  `src/client/lib/agent-query-cache.ts`.
+  `src/client/data/agent-query-cache.ts`.
 - The Runs tab of a workspace an event run started:
   `src/client/features/workspace/automation-origin-panel.tsx`.
 - The chat proposal card: `src/client/features/agent-authoring/`.

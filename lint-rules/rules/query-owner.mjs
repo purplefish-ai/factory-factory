@@ -6,10 +6,10 @@
 // covers every hook, cache helper and key helper, including `useMutation`.
 //
 // `workspace.get` and `workspace.listForProject` use `cache`, so every read
-// installs the snapshot reconciler (src/client/lib/AGENTS.md).
+// installs the snapshot reconciler (src/client/data/AGENTS.md).
 // `userSettings.get` and `userSettings.update` use `all`: settings are read and
 // written only through `useUserSettings` and `useUpdateUserSettings` in
-// src/client/lib/user-settings-queries.ts, which own the optimistic cache
+// src/client/data/user-settings-queries.ts, which own the optimistic cache
 // strategy and error toast. `userSettings.getProviderOptions` uses `cache` and
 // is read through `useProviderOptions` in the same module, so every reader of
 // the live model catalog shares one stale time. Tests are exempt so they can
@@ -97,7 +97,7 @@ export default {
   create(context) {
     // Each group names procedures whose reads and writes must go through
     // one owner module, e.g. so every workspace read installs the snapshot
-    // reconciler (src/client/lib/AGENTS.md).
+    // reconciler (src/client/data/AGENTS.md).
     const groups = (context.options[0]?.groups ?? []).filter(
       (group) => !isListedFile(context, group.owners)
     );

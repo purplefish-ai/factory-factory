@@ -10,13 +10,15 @@ and root modules such as `src/client/root.tsx`; their few path imports, all lazy
 split points such as the sidebar's, are listed in `clientShellDeepImports` in
 `.dependency-cruiser.cjs`. Routes are composition code and may import feature
 internals directly. Only routes, root modules and layouts import `layouts/`.
-`src/client/lib/` imports no features, components, hooks or layouts, and
-`src/components/ui/` imports no app components, hooks, layouts or features.
-`pnpm deps:check` enforces all of this for static and dynamic imports. Exempt:
-tests and stories in those shell directories may import feature internals;
-tests, stories and story fixtures in features, components and hooks may compose
-layouts; design-system stories may use app components and layouts. Nothing else
-is.
+`src/client/lib/` imports no other client layer and no design system;
+`src/client/data/` imports no features, components, hooks or layouts;
+`src/components/ui/` imports no app components, hooks, layouts, features or
+data; and only tests, stories, fixtures and test support import
+`src/client/testing/`. `pnpm deps:check` enforces all of this for static and
+dynamic imports. Exempt: tests and stories in those shell directories may import
+feature internals; tests, stories and story fixtures in features, components and
+hooks may compose layouts; design-system stories may use app components and
+layouts. Nothing else is.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
 intentional public capability, not to expose an internal helper to one caller.
@@ -50,15 +52,19 @@ needs is shared, not shell: `src/client/components/app-header-context.tsx` and
 
 When multiple features need the same code:
 
-- Pure utility → `src/client/lib/`, which also holds the tRPC client and the
-  workspace query cache ([guide](../lib/AGENTS.md)).
-- Feature-agnostic React hook → `src/client/hooks/`, beside the workspace cache
-  readers the lib guide names. A hook about one domain belongs to its feature,
-  which exports it when another feature or the shell needs it (as `workspace`
-  does `useToggleRatcheting`). Two shared reads stay there:
-  `use-workspace-drawer`, the workspace breakpoint the shared terminal also
-  reads, and `use-port-sharing`, a server capability that `markdown` and
+- Pure utility or presentation helper, with no tRPC or query cache →
+  `src/client/lib/` ([guide](../lib/AGENTS.md)).
+- The tRPC client, query defaults, and the owner of a tRPC resource whose
+  readers must share a policy or whose cache others write (its options, hooks
+  and cache helpers) → `src/client/data/` ([guide](../data/AGENTS.md)).
+- Feature-agnostic React hook → `src/client/hooks/`. A hook about one domain
+  belongs to its feature, which exports it when another feature or the shell
+  needs it (as `workspace` does `useToggleRatcheting`). Two shared reads stay
+  there: `use-workspace-drawer`, the workspace breakpoint the shared terminal
+  also reads, and `use-port-sharing`, a server capability that `markdown` and
   `workspace` both read and no feature owns.
+- Test or Storybook helper that tests or stories in other directories use →
+  `src/client/testing/`; one that backend tests also use → `src/test-utils/`.
 - Shared component → `src/client/components/`. Preserve lazy split points;
   routing `src/client/components/terminal-instance.tsx` through a barrel would
   pull the feature into the lazy chunk.

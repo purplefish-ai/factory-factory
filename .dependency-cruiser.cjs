@@ -348,17 +348,42 @@ module.exports = {
       name: 'client-lib-imports-no-app-layers',
       severity: 'error',
       comment:
-        'src/client/lib/ holds utilities and the workspace data/cache layer that features, components and hooks build on; it must not depend back on any of them.',
+        'src/client/lib/ holds pure utilities and presentation helpers that every other client layer builds on; it must not depend on the data layer, test helpers, the design system, or any app layer. Code that needs the tRPC client or the query cache belongs in src/client/data/.',
       from: { path: '^src/client/lib/' },
+      to: {
+        path: ['^src/client/(features|components|hooks|layouts|data|testing)/', '^src/components/'],
+      },
+    },
+    {
+      name: 'client-data-imports-no-app-layers',
+      severity: 'error',
+      comment:
+        'src/client/data/ holds the tRPC client, the query client and the per-resource cache owners that features, components, hooks and layouts build on; it must not depend back on any of them. It may use src/client/lib/ and the design system (the query error toast).',
+      from: { path: '^src/client/data/' },
       to: { path: '^src/client/(features|components|hooks|layouts)/' },
+    },
+    {
+      name: 'client-testing-only-from-tests-and-stories',
+      severity: 'error',
+      comment:
+        'src/client/testing/ holds test and Storybook helpers (the Storybook tRPC provider, shared harnesses); only tests, stories, story fixtures, dev-only fixture routes, other test support and .storybook/ may import it, so none of it reaches the production bundle.',
+      from: {
+        pathNot: [
+          TEST_OR_STORY,
+          '(\\.story-fixtures|[.-]fixture)\\.tsx?$',
+          '\\.test-(helpers|harness|support)\\.tsx?$',
+          '^src/client/testing/',
+        ],
+      },
+      to: { path: '^src/client/testing/' },
     },
     {
       name: 'design-system-imports-no-app-ui',
       severity: 'error',
       comment:
-        'src/components/ui/ is the shadcn design system. It may use src/client/lib/ utilities but not app components, hooks or features; pass app-specific UI in through props. Stories may compose app components.',
+        'src/components/ui/ is the shadcn design system. It may use src/client/lib/ utilities but not the data layer, app components, hooks or features; pass app-specific UI in through props. Stories may compose app components.',
       from: { path: '^src/components/ui/', pathNot: '\\.stories\\.tsx?$' },
-      to: { path: '^src/client/(features|components|hooks|layouts)/' },
+      to: { path: '^src/client/(features|components|hooks|layouts|data|testing)/' },
     },
     {
       name: 'session-model-import-boundary',

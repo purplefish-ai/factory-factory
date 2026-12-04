@@ -20,7 +20,8 @@ guides beside the code:
   the runtime's jobs, Slack intake, saved management and authoring.
 - [Automations page](../../src/client/features/agents/AGENTS.md) and
   [agent authoring](../../src/client/features/agent-authoring/AGENTS.md).
-- [Client library](../../src/client/lib/AGENTS.md): the tRPC client's transport.
+- [Client data layer](../../src/client/data/AGENTS.md): the tRPC client's
+  transport.
 
 The reasons are in the `2026-11-13-*` and `2026-11-14-*` records in
 [decisions](../decisions/), and the tests those guides name describe the

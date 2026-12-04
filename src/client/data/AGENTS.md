@@ -1,24 +1,21 @@
-# Client library
+# Client data layer
 
-Pure utilities that several features share, plus the tRPC client and the
-workspace query cache this guide covers: the `workspace.listForProject` and
-`workspace.get` React Query caches and their reconciliation with the
-`/snapshots` stream. Nothing here imports a feature, an app component or a hook
-(`client-lib-imports-no-app-layers` in `.dependency-cruiser.cjs`); the
-[features guide](../features/AGENTS.md) says what belongs here. Bare file names
-below are in this directory; paths that start with `src/` are from the
-repository root.
+The tRPC client, the QueryClient and the owners of cached tRPC resources; most
+of this guide covers the workspace query cache (`workspace.listForProject` and
+`workspace.get` and their reconciliation with the `/snapshots` stream). Modules
+here may use `src/client/lib/` and the design system, but no feature, app
+component, layout or `src/client/hooks/` hook
+(`client-data-imports-no-app-layers` in `.dependency-cruiser.cjs`). Bare file
+names are in this directory; other paths are from the repository root.
 
 ## Owns, and does not own
 
 The workspace cache modules own the options, fetches and writes for those two
-keys, the commit hook that reconciles HTTP responses with accepted snapshots,
-live-list departures and their detail resets, the optimistic archive overlay and
-the projection of a snapshot entry into a list row or a detail. They do not own:
+keys, the snapshot socket that feeds them (`use-project-snapshot-sync.ts`), the
+commit hook that reconciles HTTP responses with accepted snapshots, live-list
+departures and their detail resets, the optimistic archive overlay and the
+projection of a snapshot entry into a list row or a detail. They do not own:
 
-- The snapshot socket and its message handling:
-  `src/client/hooks/use-project-snapshot-sync.ts`, which applies messages
-  through these modules.
 - The summary and snapshot contracts: `src/shared/workspace-summary.ts`,
   `src/shared/workspace-snapshot.ts`,
   `src/shared/workspace-projection-fields.ts`.
@@ -28,17 +25,18 @@ the projection of a snapshot entry into a list row or a detail. They do not own:
 - The archive command and its route and board callers:
   `src/client/features/workspace/use-workspace-archive-command.ts`.
 
+Other owners: `user-settings-queries.ts`, `project-queries.ts`,
+`project-cache.ts`, `agent-query-cache.ts`, `cli-health-cache.ts`,
+`optimistic-patch.ts`, `pending-workspace.ts`.
+
 ## Public surface
 
-Everything goes through `workspace-queries.ts`, directly or through the two hook
-readers in `src/client/hooks/` that wrap its options:
+Everything goes through `workspace-queries.ts` or the hook readers that wrap it:
 
-- Readers: `useProjectWorkspaceQuery`
-  (`src/client/hooks/use-project-workspace-query.ts`, observer-only
-  `staleTime`), `useWorkspaceDetailQuery`
-  (`src/client/hooks/use-workspace-detail-query.ts`, observer-only `enabled`,
-  `refetchInterval` and `staleTime`), `fetchWorkspaceDetail` and
-  `ensureWorkspaceDetail`.
+- Readers: `useProjectWorkspaceQuery` (`use-project-workspace-query.ts`,
+  observer-only `staleTime`), `useWorkspaceDetailQuery`
+  (`use-workspace-detail-query.ts`, observer-only `enabled`, `refetchInterval`
+  and `staleTime`), `fetchWorkspaceDetail` and `ensureWorkspaceDetail`.
 - Writers: `setProjectWorkspaceList` for optimistic rows, `seedWorkspaceDetail`
   for creation seeds, `mergeWorkspaceDetailSnapshot` for stream merges.
 - Connection changes: `restartPendingProjectWorkspaceReads` restarts a project's
@@ -49,12 +47,12 @@ readers in `src/client/hooks/` that wrap its options:
   `getCachedWorkspaceDetails`, `cancelProjectWorkspaceList`.
 - Live stream reads: `getLiveWorkspaceSnapshot` and
   `subscribeLiveWorkspaceSnapshots`, read through `useLiveWorkspaceSnapshot`
-  (`src/client/hooks/use-live-workspace-snapshot.ts`). Polls for state the
-  stream also carries use them to poll less while the stream is live and to
-  refetch when it reports a change: the run-script status stops polling while
-  the script is idle, and the session list drops to the slow tier. The page-load
-  PR sync skips its `workspace.get` refetch while the stream carries the
-  workspace, since the synced PR facts arrive as deltas.
+  (`use-live-workspace-snapshot.ts`). Polls for state the stream also carries
+  use them to poll less while the stream is live and to refetch when it reports
+  a change: the run-script status stops polling while the script is idle, and
+  the session list drops to the slow tier. The page-load PR sync skips its
+  `workspace.get` refetch while the stream carries the workspace, since the
+  synced PR facts arrive as deltas.
 
 Other tRPC invalidation, cancellation and cache reads may stay as they are,
 because they reuse the options already installed. Query options carry their key
@@ -74,7 +72,7 @@ for `useQuery`; never pass it to a raw QueryClient fetch or write.
   live fields; after it, HTTP only hydrates metadata that snapshots omit and
   cannot restore removed rows or replace live fields.
   `workspace-cache-reconciler.test.ts`,
-  `src/client/hooks/workspace-cache-reconciler.integration.test.tsx`.
+  `workspace-cache-reconciler.integration.test.tsx`.
 - Each HTTP response is recognised once, at its first commit, so an explicit
   write of the same object keeps default sharing.
   `workspace-cache-reconciler.test.ts`.
@@ -92,14 +90,15 @@ for `useQuery`; never pass it to a raw QueryClient fetch or write.
 - A snapshot removal resets an existing detail once until a snapshot
   reintroduces the workspace, and a snapshot never creates a missing detail.
   `workspace-detail-snapshot-transitions.test.ts`,
-  `src/client/hooks/workspace-detail-removal.integration.test.ts`.
+  `workspace-detail-removal.integration.test.ts`.
 
 An external proxy that buffers responses still holds streamed query results
 until the whole batch finishes.
 
 ## Map
 
-- `trpc.ts`: the tRPC client and its transport.
+- `trpc.ts`: the tRPC client and its transport; `query-client.ts` and
+  `query-options.ts`: the QueryClient defaults and named tiers.
 - `workspace-queries.ts`: the only entry point (its header says why).
 - `workspace-cache-reconciler.ts`: one reconciler per QueryClient and project,
   scoped to a connection; the `structuralSharing` commit hook for list and
@@ -107,8 +106,9 @@ until the whole batch finishes.
 - `workspace-detail-snapshot-transitions.ts`: per hook mount departure history
   and exact detail resets.
 - `snapshot-to-workspace.ts`: snapshot entry to list row and detail.
-- `workspace-summary.ts`: optimistic list rows; `workspace-cache-helpers.ts`:
-  creation seeds; `workspace-archive-operation.ts`: archive capture.
+- `src/client/lib/workspace-summary.ts`: optimistic list rows;
+  `workspace-cache-helpers.ts`: creation seeds;
+  `workspace-archive-operation.ts`: archive capture.
 
 ## Checks
 

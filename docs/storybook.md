@@ -89,10 +89,10 @@ Cover each state a user can reach, not just the happy path:
 Stories never talk to a live backend. The global decorator in
 `.storybook/preview.ts` wraps every story in a router, tooltip provider, the
 app's `Toaster` (following the toolbar theme), and `StoryTrpcProvider` from
-`src/client/lib/storybook-trpc.tsx`. That provider answers each tRPC procedure
-path from `parameters.trpc.handlers`; a request without a handler stays pending,
-so the component shows its loading state rather than a network error. Each story
-starts with an empty query cache.
+`src/client/testing/storybook-trpc.tsx`. That provider answers each tRPC
+procedure path from `parameters.trpc.handlers`; a request without a handler
+stays pending, so the component shows its loading state rather than a network
+error. Each story starts with an empty query cache.
 
 ```tsx
 export const LoadError: Story = {

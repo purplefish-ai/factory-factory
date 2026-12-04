@@ -12,7 +12,7 @@ guides beside the code:
 - [Run-script capsule](../../src/backend/services/run-script/AGENTS.md) and
   [data backup](../../src/backend/orchestration/data-backup/AGENTS.md).
 - [Kanban feature](../../src/client/features/kanban/AGENTS.md) and the
-  [client workspace query cache](../../src/client/lib/AGENTS.md).
+  [client workspace query cache](../../src/client/data/AGENTS.md).
 - [Backend services](../../src/backend/services/AGENTS.md): blob columns on hot
   reads.
 
