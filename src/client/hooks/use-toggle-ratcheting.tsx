@@ -1,6 +1,6 @@
 import { useMutationState } from '@tanstack/react-query';
 import { getMutationKey } from '@trpc/react-query';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   type PRRecipientChoice,
@@ -75,10 +75,16 @@ export function useToggleRatcheting(projectId?: string): UseToggleRatchetingRetu
       }
     },
   });
-  const pendingWorkspaceIds = useMutationState({
+  // useMutationState keeps its result while nothing changes; filtering it once
+  // per change keeps the list stable for memoized context values.
+  const pendingVariables = useMutationState({
     filters: { mutationKey: getMutationKey(trpc.workspace.toggleRatcheting), status: 'pending' },
     select: (pending) => pendingWorkspaceId(pending.state.variables),
-  }).filter((id) => id !== undefined);
+  });
+  const pendingWorkspaceIds = useMemo(
+    () => pendingVariables.filter((id) => id !== undefined),
+    [pendingVariables]
+  );
   return {
     mutate: mutation.mutate,
     mutateAsync: mutation.mutateAsync,

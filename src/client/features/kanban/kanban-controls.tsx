@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useKanban } from './kanban-context';
+import { useKanbanActions, useKanbanState } from './kanban-context';
 
 export interface KanbanControlsViewProps {
   isMobile: boolean;
@@ -94,14 +94,8 @@ export function KanbanControlsView({
 }
 
 export function KanbanControls() {
-  const {
-    syncAndRefetch,
-    isSyncing,
-    requestInlineForm,
-    isSelecting,
-    startSelecting,
-    stopSelecting,
-  } = useKanban();
+  const { isSyncing, isSelecting } = useKanbanState();
+  const { syncAndRefetch, requestInlineForm, startSelecting, stopSelecting } = useKanbanActions();
   const isMobile = useIsMobile();
 
   return (

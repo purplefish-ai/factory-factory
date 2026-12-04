@@ -22,7 +22,12 @@ import { BoardViewControls } from './board-view-controls';
 import { IssuesColumn } from './issues-column';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { getKanbanColumns, KanbanColumn } from './kanban-column';
-import { useKanban } from './kanban-context';
+import {
+  useKanbanActions,
+  useKanbanIssues,
+  useKanbanState,
+  useKanbanWorkspaces,
+} from './kanban-context';
 import { KanbanFamilyProvider } from './kanban-family-highlight';
 import { LazyQuickChatSheet } from './lazy-quick-chat-sheet';
 import { MobileBoardSections } from './mobile-board-sections';
@@ -51,7 +56,8 @@ function isEditableTarget(target: EventTarget | null) {
 }
 
 export function KanbanBoard() {
-  const { workspaces, projectId } = useKanban();
+  const { projectId } = useKanbanState();
+  const { workspaces } = useKanbanWorkspaces();
   return (
     <KanbanFamilyProvider key={projectId} workspaces={workspaces ?? EMPTY_WORKSPACES}>
       <KanbanBoardContent />
@@ -61,34 +67,32 @@ export function KanbanBoard() {
 
 function KanbanBoardContent() {
   const {
-    unreadMailCounts,
     projectId,
     projectSlug,
     issueProvider,
-    workspaces,
-    issues,
-    isLoading,
-    error,
-    isFetching,
-    refetch,
-    toggleWorkspaceRatcheting,
     togglingWorkspaceIds,
-    renameWorkspace,
-    archiveWorkspace,
-    archiveWorkspaces,
     isSelecting,
-    stopSelecting,
     archiveGitLockWorkspaceIds,
-    dismissArchiveGitLock,
-    retryGitLockedArchives,
     isBulkArchiving,
     isArchiving,
     showInlineForm,
     inlineFormRequest,
     quickChatWorkspaceId,
+  } = useKanbanState();
+  const { workspaces, unreadMailCounts, isLoading, error, isFetching } = useKanbanWorkspaces();
+  const { issues } = useKanbanIssues();
+  const {
+    refetch,
+    toggleWorkspaceRatcheting,
+    renameWorkspace,
+    archiveWorkspace,
+    archiveWorkspaces,
+    stopSelecting,
+    dismissArchiveGitLock,
+    retryGitLockedArchives,
     openQuickChat,
     closeQuickChat,
-  } = useKanban();
+  } = useKanbanActions();
 
   // Cards take a fire-and-forget archive; the command itself resolves for the git-lock retry.
   const handleArchiveWorkspace = useCallback(

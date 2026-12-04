@@ -21,6 +21,11 @@ vi.mock('@/client/features/workspace', () => ({
   RunScriptButton: () => null,
   RunScriptPortBadge: () => null,
   ArchiveWorkspaceDialog: () => null,
+  useArchiveChildCount: () => ({
+    activeChildCount: 0,
+    childCountStatus: 'ready',
+    retryChildCount: () => undefined,
+  }),
   RatchetToggleButton: () => null,
   WorkspaceStatusBadge: () => null,
 }));

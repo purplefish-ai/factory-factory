@@ -18,7 +18,7 @@ vi.mock('./quick-chat-sheet', () => {
   return chunk.promise;
 });
 vi.mock('./kanban-context', () => ({
-  useKanbanState: () => ({ workspaces: [{ id: 'w1', name: 'Fix login' }] }),
+  useKanbanWorkspaces: () => ({ workspaces: [{ id: 'w1', name: 'Fix login' }] }),
 }));
 
 const memories: QuickChatScrollMemory[] = [];

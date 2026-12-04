@@ -18,6 +18,13 @@ export type CreateWorkspaceInput = inferRouterInputs<AppRouter>['workspace']['cr
 export type ProjectWorkspaceList = inferRouterOutputs<AppRouter>['workspace']['listForProject'];
 type WorkspaceRow = ProjectWorkspaceList['workspaces'][number];
 
+/** Temporary IDs of launches the server has not answered yet. */
+const OPTIMISTIC_ID_PREFIX = 'optimistic-';
+
+export function createOptimisticWorkspaceId() {
+  return `${OPTIMISTIC_ID_PREFIX}${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /** Puts `row` at the head of the list, dropping any row with one of `replacedIds`. */
 function withRowFirst(
   list: ProjectWorkspaceList | undefined,
@@ -74,4 +81,32 @@ export function dropOptimistic(
   optimisticWorkspaceId: string
 ): ProjectWorkspaceList | undefined {
   return removeWorkspaceFromProjectWorkspaceCache(list, optimisticWorkspaceId);
+}
+
+/**
+ * Drops the optimistic row once the list holds the created workspace, which
+ * can come from a snapshot before the create response does. That is the first
+ * server row with the optimistic row's name that was not listed when the
+ * request was sent; `reconcileCreated` still runs when the response arrives.
+ * Undefined, so nothing is written, while there is nothing to drop.
+ *
+ * Nothing correlates a snapshot with the request, so the name stands in for
+ * it. The form makes the name unique against the listed names; if another
+ * client creates the same name meanwhile, the row goes early and the response
+ * puts the created workspace in its place.
+ */
+export function dropDeliveredOptimistic(
+  list: ProjectWorkspaceList | undefined,
+  optimistic: Pick<WorkspaceRow, 'id' | 'name'>,
+  listedIds: ReadonlySet<string>
+): ProjectWorkspaceList | undefined {
+  if (!list?.workspaces.some((workspace) => workspace.id === optimistic.id)) {
+    return undefined;
+  }
+  const delivered = list.workspaces.some(
+    (workspace) =>
+      !(workspace.id.startsWith(OPTIMISTIC_ID_PREFIX) || listedIds.has(workspace.id)) &&
+      workspace.name === optimistic.name
+  );
+  return delivered ? dropOptimistic(list, optimistic.id) : undefined;
 }

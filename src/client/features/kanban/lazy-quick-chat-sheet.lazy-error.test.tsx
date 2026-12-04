@@ -14,7 +14,7 @@ const chunk = vi.hoisted(() => {
 });
 vi.mock('./quick-chat-sheet', () => chunk.promise);
 vi.mock('./kanban-context', () => ({
-  useKanbanState: () => ({ workspaces: [{ id: 'w1', name: 'Fix login' }] }),
+  useKanbanWorkspaces: () => ({ workspaces: [{ id: 'w1', name: 'Fix login' }] }),
 }));
 
 it('contains a failed Quick Chat chunk in the sheet and keeps it closable', async () => {

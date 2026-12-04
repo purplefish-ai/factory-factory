@@ -7,10 +7,15 @@ import {
   type CreatedWorkspace,
   seedCreatedWorkspaceDetail,
 } from '@/client/lib/workspace-cache-helpers';
-import { setProjectWorkspaceList } from '@/client/lib/workspace-queries';
+import {
+  setProjectWorkspaceList,
+  subscribeLiveWorkspaceSnapshots,
+} from '@/client/lib/workspace-queries';
 import {
   applyOptimisticCreate,
   type CreateWorkspaceInput,
+  createOptimisticWorkspaceId,
+  dropDeliveredOptimistic,
   dropOptimistic,
   optimisticWorkspaceRow,
   reconcileCreated,
@@ -37,15 +42,13 @@ interface Request<TMeta> {
 interface CreateWorkspaceContext<TMeta> {
   optimisticWorkspaceId: string | null;
   request: Request<TMeta> | null;
+  /** Stops watching snapshots for the created workspace. */
+  stopWatching?: () => void;
 }
 
 /** What the composer and the pending workspace route show for a failed request. */
 export function workspaceCreationFailureMessage(error: { message: string }) {
   return `Couldn't create workspace. ${error.message}`;
-}
-
-function createOptimisticWorkspaceId() {
-  return `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /**
@@ -77,12 +80,23 @@ export function useCreateWorkspace<TMeta = void>({
       setPendingWorkspace(optimisticWorkspaceId, { status: 'creating', name: row.name });
       onLaunching?.(optimisticWorkspaceId);
       await utils.workspace.listForProject.cancel({ projectId: input.projectId });
-      setProjectWorkspaceList(queryClient, input.projectId, (list) =>
-        applyOptimisticCreate(list, row)
+      // The request is not sent yet, so no row listed now is the created workspace.
+      let listedIds: ReadonlySet<string> = new Set();
+      setProjectWorkspaceList(queryClient, input.projectId, (list) => {
+        listedIds = new Set(list?.workspaces.map((workspace) => workspace.id));
+        return applyOptimisticCreate(list, row);
+      });
+      // A snapshot can deliver the workspace before the response does; the
+      // optimistic row then goes at once instead of showing beside it.
+      const stopWatching = subscribeLiveWorkspaceSnapshots(queryClient, () =>
+        setProjectWorkspaceList(queryClient, input.projectId, (list) =>
+          dropDeliveredOptimistic(list, row, listedIds)
+        )
       );
-      return { optimisticWorkspaceId, request };
+      return { optimisticWorkspaceId, request, stopWatching };
     },
     onSuccess: (workspace, _input, context) => {
+      context?.stopWatching?.();
       const optimisticWorkspaceId = context?.optimisticWorkspaceId;
       if (optimisticWorkspaceId) {
         setProjectWorkspaceList(queryClient, workspace.projectId, (list) =>
@@ -106,6 +120,7 @@ export function useCreateWorkspace<TMeta = void>({
       }
     },
     onError: (error, input, context) => {
+      context?.stopWatching?.();
       const optimisticWorkspaceId = context?.optimisticWorkspaceId;
       if (optimisticWorkspaceId) {
         setPendingWorkspace(optimisticWorkspaceId, {

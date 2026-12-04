@@ -88,11 +88,15 @@ vi.mock('@/client/features/workspace', () => ({
   useWorkspacePanel: () => mocks.panel,
   useChatTranscriptPersistence: mocks.usePersistence,
   ArchiveGitLockDialog: () => null,
+  useArchiveChildCount: () => ({
+    activeChildCount: 0,
+    childCountStatus: 'ready',
+    retryChildCount: () => undefined,
+  }),
 }));
 vi.mock('@/client/lib/trpc', () => ({
   trpc: {
     useUtils: () => mocks.utils,
-    workspace: { listChildren: { useQuery: () => ({ data: [] }) } },
   },
 }));
 vi.mock('@/client/routes/projects/workspaces/workspace-detail-header', () => ({

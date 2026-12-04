@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import {
   applyOptimisticCreate,
+  createOptimisticWorkspaceId,
+  dropDeliveredOptimistic,
   dropOptimistic,
   optimisticWorkspaceRow,
   type ProjectWorkspaceList,
@@ -140,5 +142,42 @@ describe('dropOptimistic', () => {
     const current = list(['existing']);
     expect(dropOptimistic(current, 'optimistic-1')).toBe(current);
     expect(dropOptimistic(undefined, 'optimistic-1')).toBeUndefined();
+  });
+});
+
+describe('dropDeliveredOptimistic', () => {
+  const optimistic = row('optimistic-1', 'Fix the bug');
+  const listedIds = new Set(['optimistic-1', 'existing']);
+  const withRows = (...rows: ReturnType<typeof row>[]): ProjectWorkspaceList => ({
+    workspaces: rows,
+    reviewCount: 3,
+  });
+
+  it('drops the optimistic row once a new row with its name is listed', () => {
+    const next = dropDeliveredOptimistic(
+      withRows(optimistic, row('existing'), row('real-id', 'Fix the bug')),
+      optimistic,
+      listedIds
+    );
+    expect(ids(next)).toEqual(['existing', 'real-id']);
+    expect(next?.reviewCount).toBe(3);
+  });
+
+  it('writes nothing until the created workspace is listed', () => {
+    // A same-named row listed before the request, a new row with another name
+    // and another launch's placeholder with the same name.
+    const current = withRows(
+      optimistic,
+      row('existing', 'Fix the bug'),
+      row('live'),
+      row(createOptimisticWorkspaceId(), 'Fix the bug')
+    );
+    expect(dropDeliveredOptimistic(current, optimistic, listedIds)).toBeUndefined();
+  });
+
+  it('writes nothing once the optimistic row is gone, or without a list', () => {
+    const current = withRows(row('existing'), row('real-id', 'Fix the bug'));
+    expect(dropDeliveredOptimistic(current, optimistic, listedIds)).toBeUndefined();
+    expect(dropDeliveredOptimistic(undefined, optimistic, listedIds)).toBeUndefined();
   });
 });

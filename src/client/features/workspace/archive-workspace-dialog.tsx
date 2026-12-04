@@ -1,5 +1,8 @@
 import { StatusCallout } from '@/client/components/status-callout';
+import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Spinner } from '@/components/ui/spinner';
+import type { ArchiveChildCount } from './use-archive-child-count';
 
 const defaultDescription =
   'Running agents and processes will stop. Uncommitted changes will be committed before the worktree is removed. Chat history and the branch are kept. Worktree removal cannot be undone in the app.';
@@ -19,9 +22,58 @@ export type ArchiveWorkspaceDialogProps = {
   description?: string;
   /** The workspace's last archive did not finish; see `isWorkspaceArchiveIncomplete`. */
   archiveIncomplete?: boolean;
-  /** Number of active (non-archived) child workspaces */
-  activeChildCount?: number;
+  /**
+   * Active (non-archived) child workspaces, from `useArchiveChildCount`.
+   * Required, so no caller reads as childless while the count is unknown: the
+   * dialog says when it is loading or failed. Archiving stays available either
+   * way, since it never archives children.
+   */
+  childCount: ArchiveChildCount;
 };
+
+function ChildCountNotice({
+  childCount: { activeChildCount: count, childCountStatus: status, retryChildCount },
+}: {
+  childCount: ArchiveChildCount;
+}) {
+  if (status === 'loading') {
+    return (
+      <StatusCallout
+        role="status"
+        tone="neutral"
+        size="sm"
+        icon={<Spinner aria-hidden="true" className="size-3.5" />}
+      >
+        Checking for child workspaces…
+      </StatusCallout>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <StatusCallout
+        role="alert"
+        tone="warning"
+        size="sm"
+        action={
+          <Button variant="ghost" size="xs" onClick={retryChildCount}>
+            Retry
+          </Button>
+        }
+      >
+        Couldn't check for child workspaces. Archiving will not archive any it has.
+      </StatusCallout>
+    );
+  }
+  if (count === 0) {
+    return null;
+  }
+  return (
+    <StatusCallout tone="warning">
+      This workspace has {count} active child workspace
+      {count !== 1 ? 's' : ''}. Archiving will not automatically archive them.
+    </StatusCallout>
+  );
+}
 
 /**
  * Archiving is optimistic: confirming closes the dialog at once and the
@@ -34,7 +86,7 @@ export function ArchiveWorkspaceDialog({
   onConfirm,
   description,
   archiveIncomplete = false,
-  activeChildCount = 0,
+  childCount,
 }: ArchiveWorkspaceDialogProps) {
   return (
     <ConfirmDialog
@@ -51,12 +103,7 @@ export function ArchiveWorkspaceDialog({
         onOpenChange(false);
       }}
     >
-      {activeChildCount > 0 && (
-        <StatusCallout tone="warning">
-          This workspace has {activeChildCount} active child workspace
-          {activeChildCount !== 1 ? 's' : ''}. Archiving will not automatically archive them.
-        </StatusCallout>
-      )}
+      <ChildCountNotice childCount={childCount} />
     </ConfirmDialog>
   );
 }

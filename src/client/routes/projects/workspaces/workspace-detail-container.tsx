@@ -8,12 +8,12 @@ import {
 import { getLiveSessionControlId } from '@/client/features/session-controls';
 import {
   ArchiveGitLockDialog,
+  useArchiveChildCount,
   useChatTranscriptPersistence,
   useWorkspacePanel,
 } from '@/client/features/workspace';
 import { getNewChatUnavailableReason } from '@/client/features/workspace/session-limit';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
@@ -102,14 +102,12 @@ export function WorkspaceDetailContainer() {
   };
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [archiveGitLockDialogOpen, setArchiveGitLockDialogOpen] = useState(false);
-  const isParentWorkspace = workspace?.creationSource !== 'CHILD_WORKSPACE';
 
   const isDoneOrMergedWorkspace = isWorkspaceDoneOrMerged(workspace);
-  const { data: childWorkspaces } = trpc.workspace.listChildren.useQuery(
-    { parentWorkspaceId: workspaceId },
-    { enabled: !isDoneOrMergedWorkspace && archiveDialogOpen && isParentWorkspace }
+  const childCount = useArchiveChildCount(
+    { id: workspaceId, creationSource: workspace?.creationSource },
+    !isDoneOrMergedWorkspace && archiveDialogOpen
   );
-  const activeChildCount = childWorkspaces?.length ?? 0;
 
   // The chat session lives in ChatSessionProvider below. This component reads
   // only its summary, so streamed events do not re-render it or the layout.
@@ -341,7 +339,7 @@ export function WorkspaceDetailContainer() {
           archiveDialog={{
             open: archiveDialogOpen,
             setOpen: setArchiveDialogOpen,
-            activeChildCount,
+            childCount,
             archiveIncomplete: isWorkspaceArchiveIncomplete(workspace),
             onConfirm: () => handleArchive(),
           }}

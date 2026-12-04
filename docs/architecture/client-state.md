@@ -99,8 +99,10 @@ inside `memo`. Keep the value stable and let consumers subscribe narrowly:
 - **Memoize the value**, and give commands one identity for the provider's
   lifetime with `useStableCallback`. A command that reads state through its
   closure (`openTab` reading the tabs) would otherwise change with that state.
-- **Split state from commands** when consumers want only one side.
-  `KanbanProvider` serves `useKanbanState` and `useKanbanActions`;
+- **Split state from commands** when consumers want only one side, and server
+  data from UI state when it refetches on its own schedule. `KanbanProvider`
+  serves `useKanbanState` (board UI), `useKanbanWorkspaces`, `useKanbanIssues`
+  and `useKanbanActions`, so an issue refetch leaves the header controls alone;
   `WorkspacePanelProvider` serves `useWorkspacePanelState`,
   `useWorkspacePanelActions` and `useWorkspacePanelScroll`. A component that
   only opens tabs never re-renders when a tab changes. Split state by how often

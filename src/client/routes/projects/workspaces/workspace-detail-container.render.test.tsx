@@ -102,7 +102,6 @@ const selection = vi.hoisted(() => ({
   setSelectedDbSessionId: () => undefined,
 }));
 const utils = vi.hoisted(() => ({}));
-const childWorkspaces = vi.hoisted(() => ({ data: [] }));
 const initStatus = vi.hoisted(() => ({
   workspaceInitStatus: null,
   isScriptFailed: false,
@@ -146,6 +145,11 @@ vi.mock('@/client/features/workspace', () => ({
   useChatTranscriptPersistence: () => persistence,
   ArchiveGitLockDialog: () => null,
   ArchiveWorkspaceDialog: () => null,
+  useArchiveChildCount: () => ({
+    activeChildCount: 0,
+    childCountStatus: 'ready',
+    retryChildCount: () => undefined,
+  }),
 }));
 vi.mock('@/client/features/workspace/right-panel', () => ({
   RightPanel: () => {
@@ -178,7 +182,6 @@ vi.mock('./workspace-side-panel', () => ({
 vi.mock('@/client/lib/trpc', () => ({
   trpc: {
     useUtils: () => utils,
-    workspace: { listChildren: { useQuery: () => childWorkspaces } },
   },
 }));
 vi.mock('@/client/routes/projects/workspaces/workspace-detail-header', () => ({

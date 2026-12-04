@@ -8,7 +8,12 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { InlineWorkspaceForm } from './inline-workspace-form';
 import { IssueCard } from './issue-card';
 import type { ColumnConfig } from './kanban-column';
-import { useKanban } from './kanban-context';
+import {
+  useKanbanActions,
+  useKanbanIssues,
+  useKanbanState,
+  useKanbanWorkspaces,
+} from './kanban-context';
 
 // Separate component for the Issues column
 interface IssuesColumnProps {
@@ -26,17 +31,10 @@ export function IssuesColumn({
   onWorkspaceCreated,
   filtered,
 }: IssuesColumnProps) {
-  const {
-    workspaces,
-    showInlineForm,
-    setShowInlineForm,
-    requestInlineForm,
-    issuesStatus,
-    isFetchingIssues,
-    issuesError,
-    refetchIssues,
-    projectSlug,
-  } = useKanban();
+  const { showInlineForm, projectSlug } = useKanbanState();
+  const { workspaces } = useKanbanWorkspaces();
+  const { issuesStatus, isFetchingIssues, issuesError } = useKanbanIssues();
+  const { setShowInlineForm, requestInlineForm, refetchIssues } = useKanbanActions();
   const existingNames = useMemo(() => workspaces?.map((w) => w.name) ?? [], [workspaces]);
   const isEmpty = issues.length === 0;
   const isMobile = useIsMobile();

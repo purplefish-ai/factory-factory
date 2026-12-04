@@ -64,7 +64,9 @@ project switch.
   `kanban-board.test.tsx`, `mobile-board-sections.test.tsx`.
 - A failed creation removes only its optimistic row, never restoring the list
   from before the request, and a row a snapshot already delivered for the
-  created workspace wins over the create response.
+  created workspace wins over the create response. The optimistic row leaves
+  once a snapshot delivers a new server row with its name (a same-named create
+  elsewhere also removes it early; the response then restores the workspace).
   `workspace-create-cache.test.ts`, `use-create-workspace.test.tsx`.
 - An issue stays out of intake until every archive of its workspace has settled,
   including overlapping archives. `kanban-context.test.tsx`.
@@ -79,13 +81,15 @@ project switch.
 
 ## Map
 
-- `kanban-context.tsx`: `KanbanProvider`, the project's list, issues, archive,
-  rename, ratchet and Quick Chat actions, and issue suppression.
+- `kanban-context.tsx`: `KanbanProvider`, with one context each for board UI
+  state, the list, the issues and the commands; `use-board-archive.tsx`:
+  archives, failure reports, the Git index-lock retry and issue suppression.
 - `kanban-board.tsx`: columns on desktop, `mobile-board-sections.tsx` on phones;
   `board-view.ts` filters and sorts, `use-waiting-sort-order.ts` stores the
   Waiting choice, `waiting-sort-menu.tsx` offers it.
 - `kanban-column.tsx` (`getKanbanColumns`: Todo is the provider's issue column),
-  `kanban-card.tsx`, `kanban-card-status-chip.tsx`, `kanban-pr-states.tsx`,
+  `kanban-card.tsx` (`kanban-card-state.ts` derives what it shows),
+  `kanban-card-status-chip.tsx`, `kanban-pr-states.tsx`,
   `kanban-family-highlight.tsx` (family hover outside React state).
 - `kanban-controls.tsx`, `board-view-controls.tsx`: header controls (Board
   actions, which enters selection mode) and filter.

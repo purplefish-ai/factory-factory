@@ -13,6 +13,7 @@ import { getCachedWorkspaceDetails, setProjectWorkspaceList } from '@/client/lib
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { waitForReact } from '@/test-utils/react-act';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
+import { makeCompleteWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 import { useCreateWorkspace } from './use-create-workspace';
 import type { ProjectWorkspaceList } from './workspace-create-cache';
 
@@ -171,6 +172,35 @@ it('replaces the optimistic row, seeds detail and reports the workspace after th
     workspaceId: 'real-id',
     name: 'Fix the bug',
   });
+});
+
+it('drops the optimistic row as soon as a snapshot delivers the workspace', async () => {
+  const onLaunching = vi.fn();
+  const onCreated = vi.fn();
+  await launch({ optimistic: true, onLaunching, onCreated });
+  const optimisticId = onLaunching.mock.calls[0]![0];
+  expect(ids()).toEqual([optimisticId, 'existing']);
+
+  // The server publishes the new workspace before the create response arrives.
+  const owner = getProjectWorkspaceCacheReconciler(queryClient, projectId);
+  const connection = owner.beginConnection();
+  await act(() => {
+    owner.apply(connection, {
+      type: 'snapshot_changed',
+      workspaceId: 'real-id',
+      entry: makeCompleteWorkspaceSnapshotEntry({
+        workspaceId: 'real-id',
+        projectId,
+        name: 'Fix the bug',
+      }),
+    });
+  });
+  expect(onCreated).not.toHaveBeenCalled();
+  expect(ids()).toEqual(['existing', 'real-id']);
+
+  await act(() => respond.resolve(created));
+  await waitForReact(() => expect(onCreated).toHaveBeenCalledExactlyOnceWith(created, 'meta-1'));
+  expect(ids()).toEqual(['real-id', 'existing']);
 });
 
 it('drops only the optimistic row on failure and reports it after the caller unmounts', async () => {

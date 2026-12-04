@@ -4,7 +4,11 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { SubagentSelection } from '@/client/features/subagents';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
 import { MainViewTabBar } from './main-view-tab-bar';
-import { useWorkspacePanel, WorkspacePanelProvider } from './workspace-panel-context';
+import {
+  useWorkspacePanel,
+  useWorkspacePanelActions,
+  WorkspacePanelProvider,
+} from './workspace-panel-context';
 
 const runningSelection: SubagentSelection = {
   parentSessionId: 'session-1',
@@ -29,7 +33,7 @@ function SubagentTabBarStory({
   selection,
   workspaceId,
 }: SubagentTabBarStoryProps & { workspaceId: string }) {
-  const { openSubagentTab } = useWorkspacePanel();
+  const { openSubagentTab } = useWorkspacePanelActions();
 
   useEffect(() => {
     openSubagentTab(selection);

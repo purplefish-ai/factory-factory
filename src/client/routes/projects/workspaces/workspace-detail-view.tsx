@@ -7,7 +7,7 @@ import { isNotFoundError } from '@/client/components/query-state';
 import { WorkspaceToolsDrawer } from '@/client/components/workspace-tools-drawer';
 import { ErrorBoundary } from '@/client/error-boundary';
 import type { SubagentSelection } from '@/client/features/subagents';
-import { ArchiveWorkspaceDialog } from '@/client/features/workspace';
+import { type ArchiveChildCount, ArchiveWorkspaceDialog } from '@/client/features/workspace';
 import { RightPanel } from '@/client/features/workspace/right-panel';
 import type { SessionQueuedMessageCount } from '@/client/features/workspace/session-close-guard';
 import { WorkspaceContentView } from '@/client/features/workspace/workspace-content-view';
@@ -69,7 +69,7 @@ interface SessionTabsProps {
 interface ArchiveDialogProps {
   open: boolean;
   setOpen: Dispatch<SetStateAction<boolean>>;
-  activeChildCount: number;
+  childCount: ArchiveChildCount;
   archiveIncomplete: boolean;
   onConfirm: () => void;
 }
@@ -323,7 +323,7 @@ export function WorkspaceDetailView({
       <ArchiveWorkspaceDialog
         open={archiveDialog.open}
         onOpenChange={archiveDialog.setOpen}
-        activeChildCount={archiveDialog.activeChildCount}
+        childCount={archiveDialog.childCount}
         archiveIncomplete={archiveDialog.archiveIncomplete}
         onConfirm={archiveDialog.onConfirm}
       />
