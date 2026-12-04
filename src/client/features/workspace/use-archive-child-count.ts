@@ -12,10 +12,12 @@ export interface ArchiveChildCount {
 /**
  * How many children a parent workspace still has, for its archive
  * confirmation; the only `workspace.listChildren` read for archiving. Fetched
- * only while `confirming`; a child workspace has none.
+ * only while `confirming`; a child workspace has none. `creationSource` is
+ * `undefined` while the workspace has not loaded, which counts as a parent.
+ * Pass the result to `ArchiveWorkspaceDialog` as `childCount`.
  */
 export function useArchiveChildCount(
-  workspace: { id: string; creationSource?: WorkspaceSummary<Date>['creationSource'] },
+  workspace: { id: string; creationSource: WorkspaceSummary<Date>['creationSource'] | undefined },
   confirming: boolean
 ): ArchiveChildCount {
   const enabled = confirming && workspace.creationSource !== 'CHILD_WORKSPACE';
