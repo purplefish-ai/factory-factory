@@ -23,7 +23,11 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.navigation.mockReturnValue({ projects, projectsError: null, selectedProjectSlug: 'beta' });
 });
+const unmounts: Array<() => void> = [];
 afterEach(() => {
+  for (const unmount of unmounts.splice(0)) {
+    unmount();
+  }
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -47,20 +51,17 @@ function render() {
       )
     )
   );
-  return { container, unmount: () => actFlushSync(() => root.unmount()) };
+  unmounts.push(() => actFlushSync(() => root.unmount()));
+  return container;
 }
 
 it('redirects to the selected project, not one another tab stored since', () => {
   localStorage.setItem(SELECTED_PROJECT_KEY, 'alpha');
-  const view = render();
-  expect(view.container.textContent).toBe('/projects/beta/agents');
-  view.unmount();
+  expect(render().textContent).toBe('/projects/beta/agents');
 });
 
 it('falls back to the stored or first project when the selection names none', () => {
   mocks.navigation.mockReturnValue({ projects, projectsError: null, selectedProjectSlug: '' });
   localStorage.setItem(SELECTED_PROJECT_KEY, 'beta');
-  const view = render();
-  expect(view.container.textContent).toBe('/projects/beta/agents');
-  view.unmount();
+  expect(render().textContent).toBe('/projects/beta/agents');
 });
