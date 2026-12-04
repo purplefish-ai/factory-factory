@@ -103,6 +103,9 @@ streamed events re-render the chat and not the layout
 ([client state](../docs/architecture/client-state.md)). Type imports stay
 allowed.
 
+`unicorn/filename-case` keeps every linted file name kebab-case (a component
+`FooBar` lives in `foo-bar.tsx`), so a directory never mixes conventions.
+
 ## Module mocks
 
 Keep the implementation named by a co-located test real. The subject rule

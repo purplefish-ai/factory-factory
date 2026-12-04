@@ -76,6 +76,7 @@
     "typescript/no-this-alias": "error",
     "typescript/no-unnecessary-type-constraint": "error",
     "unicorn/prefer-array-flat-map": "error",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
     "react/no-danger": "error",
     "jsx-a11y/no-autofocus": "off",
     "jsx-a11y/label-has-associated-control": "off",
