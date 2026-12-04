@@ -31,8 +31,14 @@ const cached: Record<string, QueryKey> = {
     { projectId: 'p' },
     'query'
   ),
-  'automation.list p': getQueryKey(trpc.automation.list, { projectId: 'p' }, 'query'),
-  'automation.list other': getQueryKey(trpc.automation.list, { projectId: 'other' }, 'query'),
+  'periodicTask.navigationSummary other': getQueryKey(
+    trpc.periodicTask.navigationSummary,
+    { projectId: 'other' },
+    'query'
+  ),
+  // The automations page reads its list as keyset pages.
+  'automation.list p': getQueryKey(trpc.automation.list, { projectId: 'p' }, 'infinite'),
+  'automation.list other': getQueryKey(trpc.automation.list, { projectId: 'other' }, 'infinite'),
   'automation.navigationSummary p': getQueryKey(
     trpc.automation.navigationSummary,
     { projectId: 'p' },

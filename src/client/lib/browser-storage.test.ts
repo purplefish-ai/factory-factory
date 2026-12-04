@@ -13,10 +13,18 @@ import {
 } from './browser-storage';
 
 const unsubscribes: Array<() => void> = [];
+/** Subscribes until the test unsubscribes or ends, whichever comes first; never twice. */
 function subscribe(...args: Parameters<typeof subscribeStorageItem>) {
+  let subscribed = true;
   const unsubscribe = subscribeStorageItem(...args);
-  unsubscribes.push(unsubscribe);
-  return unsubscribe;
+  const once = () => {
+    if (subscribed) {
+      subscribed = false;
+      unsubscribe();
+    }
+  };
+  unsubscribes.push(once);
+  return once;
 }
 
 afterEach(() => {
