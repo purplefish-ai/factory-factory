@@ -4,10 +4,10 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/client/components/page-header';
-import { PRDetailPanel } from '@/client/components/pr-detail-panel';
-import { PRInboxItem } from '@/client/components/pr-inbox-item';
 import { ChatInput } from '@/client/features/chat';
 import { ProjectRepoForm } from '@/client/features/project/project-repo-form';
+import { type PRDetailTab, PRDetailPanel } from '@/client/features/reviews/pr-detail-panel';
+import { PRInboxItem } from '@/client/features/reviews/pr-inbox-item';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -186,6 +186,7 @@ function GeneralMobileBaselinePage() {
   const [scriptType, setScriptType] = useState<'command' | 'path'>('command');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewTab, setReviewTab] = useState<PRDetailTab>('info');
   const [draft, setDraft] = useState('');
   const [running, setRunning] = useState(() => searchParams.get('running') === '1');
   const pendingMessageCount = searchParams.get('pendingSend') === '1' ? 1 : 0;
@@ -265,6 +266,7 @@ function GeneralMobileBaselinePage() {
                 isSelected={selectedIndex === index}
                 onSelect={() => {
                   setSelectedIndex(index);
+                  setReviewTab('info');
                   setReviewOpen(true);
                 }}
               />
@@ -279,9 +281,11 @@ function GeneralMobileBaselinePage() {
               </SheetHeader>
               <PRDetailPanel
                 pr={selectedPR}
+                activeTab={reviewTab}
+                onTabChange={setReviewTab}
                 diff={`diff --git a/src/app.tsx b/src/app.tsx\nindex 111..222 100644\n--- a/src/app.tsx\n+++ b/src/app.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { useMemo } from 'react';\n export default function App() {\n   return <div>Hello</div>;\n }`}
                 diffLoading={false}
-                onFetchDiff={noop}
+                onRetryDiff={noop}
                 onOpenGitHub={noop}
                 onApprove={noop}
               />

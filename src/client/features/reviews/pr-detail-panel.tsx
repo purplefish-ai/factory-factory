@@ -1,10 +1,12 @@
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
-import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
+import { EmptyState } from '@/client/components/empty-state';
+import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
+import { StatusChip } from '@/client/components/status-indicators';
 import { useShortcut } from '@/client/features/shortcuts';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import {
@@ -24,23 +26,24 @@ import {
 } from '@/lib/diff';
 import { formatDateTimeShort } from '@/lib/formatters';
 import type { GitHubComment, PRWithFullDetails } from '@/shared/github-types';
-import { EmptyState } from './empty-state';
-import { Loading } from './loading';
+import { getPRLabelStyle, PR_LABEL_TEXT_CLASS_NAME } from './pr-label-colors';
 import { CIChecksSection, CIStatusBadge, ReviewDecisionBadge } from './pr-status-badges';
-import { StatusChip } from './status-indicators';
 
-interface PRDetailPanelProps {
+export type PRDetailTab = 'info' | 'diff';
+
+export interface PRDetailPanelProps {
   pr: PRWithFullDetails | null;
+  /** The owner resets this to Info for each PR and loads the diff while it is Diff. */
+  activeTab: PRDetailTab;
+  onTabChange: (tab: PRDetailTab) => void;
   diff: string | null;
   diffLoading: boolean;
   diffError?: string | null;
-  onFetchDiff: () => void;
+  onRetryDiff: () => void;
   onOpenGitHub: () => void;
   onApprove: () => void;
   approving?: boolean;
 }
-
-type Tab = 'info' | 'diff';
 
 function getApproveButtonText(approving: boolean, reviewDecision: string | null): string {
   if (approving) {
@@ -117,11 +120,8 @@ function PRHeader({ pr }: PRHeaderProps) {
           {pr.labels.map((label) => (
             <span
               key={label.name}
-              className="text-xs px-1.5 py-0.5 rounded"
-              style={{
-                backgroundColor: `#${label.color}20`,
-                color: `#${label.color}`,
-              }}
+              className={`text-xs px-1.5 py-0.5 rounded ${PR_LABEL_TEXT_CLASS_NAME}`}
+              style={getPRLabelStyle(label.color)}
             >
               {label.name}
             </span>
@@ -258,14 +258,13 @@ function DiffTabContent({ diffLoading, diff, diffError, onRetry }: DiffTabConten
       />
     );
   }
-  if (diffLoading) {
-    return <Loading size="compact" message="Loading diff…" />;
-  }
-
+  // A loaded diff stays on screen while it refreshes.
   if (diff) {
     return <DiffViewer diff={diff} />;
   }
-
+  if (diffLoading) {
+    return <Loading size="compact" message="Loading diff…" />;
+  }
   return <EmptyState size="compact" title="No diff available" />;
 }
 
@@ -282,14 +281,17 @@ function NoPRSelected() {
 }
 
 interface TabBarProps {
-  activeTab: Tab;
-  onTabChange: (tab: Tab) => void;
+  activeTab: PRDetailTab;
+  onTabChange: (tab: PRDetailTab) => void;
 }
 
 function TabBar({ activeTab, onTabChange }: TabBarProps) {
   return (
     <div className="px-4 py-2 border-b flex items-center justify-between flex-shrink-0 bg-muted">
-      <Tabs value={activeTab} onValueChange={(value) => onTabChange(value as Tab)}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => onTabChange(value === 'diff' ? 'diff' : 'info')}
+      >
         <TabsList className="h-8">
           <TabsTrigger value="info" data-review-tab="info">
             Info
@@ -348,38 +350,30 @@ export function PRDetailPanel(props: PRDetailPanelProps) {
   if (!pr) {
     return <NoPRSelected />;
   }
-  // Each PR opens on its Info tab.
-  return <PRDetail key={`${pr.repository.nameWithOwner}#${pr.number}`} {...props} pr={pr} />;
+  return <PRDetail {...props} pr={pr} />;
 }
 
 function PRDetail({
   pr,
+  activeTab,
+  onTabChange,
   diff,
   diffLoading,
   diffError,
-  onFetchDiff,
+  onRetryDiff,
   onOpenGitHub,
   onApprove,
   approving = false,
 }: PRDetailPanelProps & { pr: PRWithFullDetails }) {
-  const [activeTab, setActiveTab] = useState<Tab>('info');
-
-  // Fetch diff when diff tab is selected
-  useEffect(() => {
-    if (activeTab === 'diff' && !diff && !diffLoading && !diffError) {
-      onFetchDiff();
-    }
-  }, [activeTab, diff, diffLoading, diffError, onFetchDiff]);
-
   // Plain-key shortcuts yield to modified keys (⌘D bookmarks the page), text fields and menus.
-  useShortcut('reviews.showDiff', () => setActiveTab('diff'));
-  useShortcut('reviews.showInfo', () => setActiveTab('info'));
+  useShortcut('reviews.showDiff', () => onTabChange('diff'));
+  useShortcut('reviews.showInfo', () => onTabChange('info'));
 
   return (
     <div className="h-full flex flex-col text-sm overflow-hidden">
       <PRHeader pr={pr} />
       <PRStats pr={pr} />
-      <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+      <TabBar activeTab={activeTab} onTabChange={onTabChange} />
       <div className="flex-1 overflow-auto">
         {activeTab === 'info' ? (
           <InfoTabContent pr={pr} />
@@ -388,7 +382,7 @@ function PRDetail({
             diffLoading={diffLoading}
             diff={diff}
             diffError={diffError}
-            onRetry={onFetchDiff}
+            onRetry={onRetryDiff}
           />
         )}
       </div>

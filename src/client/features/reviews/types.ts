@@ -13,3 +13,8 @@ export type ReviewRequest = {
   deletions: number;
   changedFiles: number;
 };
+
+/** Identifies a PR across the review list, its detail caches and the selection. */
+export function reviewKey(pr: ReviewRequest): string {
+  return `${pr.repository.nameWithOwner}#${pr.number}`;
+}

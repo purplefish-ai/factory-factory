@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ProjectHeaderNavigation } from '@/client/components/project-header';
+import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { settle, waitForCheck } from '@/test-utils/react-act';
 import { ReviewDashboard } from './review-dashboard';
 
 const mocks = vi.hoisted(() => ({ approve: vi.fn(), open: vi.fn() }));
@@ -19,38 +21,23 @@ vi.mock('@/client/hooks/use-app-navigation-data', () => ({
     selectProjectSlug: vi.fn(),
   }),
 }));
-vi.mock('@/client/components/pr-detail-panel', () => ({ PRDetailPanel: () => null }));
-vi.mock('@/client/lib/trpc', () => ({
-  trpc: {
-    useUtils: () => ({
-      prReview: { listReviewRequests: { invalidate: vi.fn() } },
-      client: { prReview: { getDiff: { query: vi.fn() } } },
-    }),
-    prReview: {
-      listReviewRequests: {
-        useQuery: () => ({
-          data: {
-            prs: [1, 2].map((number) => ({
-              number,
-              repository: { nameWithOwner: 'o/r' },
-              title: `PR ${number}`,
-              url: `https://github.com/o/r/pull/${number}`,
-              author: { login: 'author' },
-              createdAt: '2026-01-01T00:00:00Z',
-              isDraft: false,
-              reviewDecision: 'REVIEW_REQUIRED',
-              additions: 1,
-              deletions: 0,
-              changedFiles: 1,
-            })),
-          },
-        }),
-      },
-      getPRDetails: { useQuery: () => ({}) },
-      submitReview: { useMutation: () => ({ mutate: mocks.approve, isPending: false }) },
-    },
-  },
-}));
+const reviewRequests = {
+  prs: [1, 2].map((number) => ({
+    number,
+    repository: { nameWithOwner: 'o/r' },
+    title: `PR ${number}`,
+    url: `https://github.com/o/r/pull/${number}`,
+    author: { login: 'author' },
+    createdAt: '2026-01-01T00:00:00Z',
+    isDraft: false,
+    reviewDecision: 'REVIEW_REQUIRED',
+    additions: 1,
+    deletions: 0,
+    changedFiles: 1,
+  })),
+  health: { isInstalled: true, isAuthenticated: true },
+  error: null,
+};
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.clearAllMocks();
@@ -70,12 +57,25 @@ async function render() {
   const root = createRoot(container);
   await act(() =>
     root.render(
-      <MemoryRouter initialEntries={['/projects/beta/reviews']}>
-        <ProjectHeaderNavigation project={{ id: 'b', slug: 'beta', name: 'Beta' }} />
-        <ReviewDashboard project={{ id: 'b', githubOwner: 'o', githubRepo: 'r' }} />
-      </MemoryRouter>
+      <StoryTrpcProvider
+        handlers={{
+          'prReview.listReviewRequests': () => reviewRequests,
+          'prReview.submitReview': () => ({ success: true }),
+        }}
+        onRequest={(path, input) => {
+          if (path === 'prReview.submitReview') {
+            mocks.approve(input);
+          }
+        }}
+      >
+        <MemoryRouter initialEntries={['/projects/beta/reviews']}>
+          <ProjectHeaderNavigation project={{ id: 'b', slug: 'beta', name: 'Beta' }} />
+          <ReviewDashboard project={{ id: 'b', githubOwner: 'o', githubRepo: 'r' }} />
+        </MemoryRouter>
+      </StoryTrpcProvider>
     )
   );
+  await waitForCheck(() => expect(selected(container)).toBe('PR 1'));
   return {
     container,
     cleanup: async () => {
@@ -102,6 +102,8 @@ async function key(
   await act(() => {
     target.dispatchEvent(event);
   });
+  // An approval reaches the transport after the mutation's first microtasks.
+  await settle(1);
 }
 /** Every review shortcut, with approval as its deliberate Shift+A chord. */
 const reviewShortcutPresses: [string, KeyboardEventInit][] = [

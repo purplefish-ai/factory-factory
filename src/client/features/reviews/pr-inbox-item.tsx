@@ -1,9 +1,9 @@
 import type { Ref } from 'react';
+import { StatusChip } from '@/client/components/status-indicators';
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
 import { formatRelativeTime } from '@/lib/utils';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { CIStatusDot } from './pr-status-badges';
-import { StatusChip } from './status-indicators';
 
 function formatRelativeTimeWithAgo(dateString: string): string {
   const relative = formatRelativeTime(dateString);

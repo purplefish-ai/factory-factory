@@ -10,6 +10,7 @@ import { NewSessionAccountAction } from '@/client/features/session-selection';
 import { useShortcut } from '@/client/features/shortcuts';
 import { type SubagentSelection, useLiveSubagent } from '@/client/features/subagents';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
+import { stepIndex } from '@/client/lib/list-navigation';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
 import {
   deriveSessionTabRuntime,
@@ -350,13 +351,7 @@ export function MainViewTabBar({
       return false;
     }
     const index = sessions.findIndex((session) => session.id === currentSessionId);
-    const nextIndex =
-      index < 0
-        ? step === 1
-          ? 0
-          : sessions.length - 1
-        : (index + step + sessions.length) % sessions.length;
-    const next = sessions[nextIndex];
+    const next = sessions[stepIndex(index, sessions.length, step, { wrap: true })];
     if (!next) {
       return false;
     }
