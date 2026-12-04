@@ -37,7 +37,9 @@ describeRuleFixtures('no-raw-prose', {
     'const message = "Keep this prose short.";',
     'const x = <p aria-label="Plain prose">{"Readable prose"}</p>;',
     'toast.info("Rewrote the prose");',
-    // Known gap: a class string under a name that does not say "class".
+    // Known gaps: a class string under a name that does not say "class", or
+    // returned from a callback rather than passed to a class helper.
     'const surface = "prose prose-sm";',
+    'const styles = variants.map((variant) => `prose-${variant}`);',
   ],
 });
