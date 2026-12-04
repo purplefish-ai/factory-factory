@@ -9,16 +9,18 @@ describeRuleFixtures('icon-button-tooltip', {
     // A raw icon-only button: no Button focus style and no tooltip.
     'const x = <button type="button" aria-label="Delete" className="rounded-full"><XIcon className="size-3" /></button>;',
     'const x = <button title="Close"><Toolkit.CloseIcon /></button>;',
+    // Wrapped icons and a screen-reader-only name still show only an icon.
+    'const x = <button type="button" aria-label="Delete"><span><XIcon /></span></button>;',
+    'const x = <button type="button"><XIcon aria-hidden="true" /><span className="sr-only">Close</span></button>;',
   ],
   accepted: [
     'const x = <IconButton label="Close" size="icon-xs"><XIcon /></IconButton>;',
     'const x = <Tooltip><TooltipTrigger asChild><Button size="sm">Archive</Button></TooltipTrigger></Tooltip>;',
     'const x = <Button size="sm" title="Archive every workspace">Archive</Button>;',
-    // Raw buttons with text, or an icon beside other content, are rows and hit targets.
+    // Raw buttons with visible text, an image or an expression are rows and hit targets.
     'const x = <button type="button"><XIcon aria-hidden="true" /> Remove</button>;',
-    'const x = <button type="button"><XIcon aria-hidden="true" /><span className="sr-only">Close</span></button>;',
+    'const x = <button type="button" aria-label="Delete"><span><XIcon /></span>Remove</button>;',
     'const x = <button type="button" aria-label="Open screenshot"><img alt="" src="a.png" /></button>;',
-    // Only a lone …Icon child counts, so other markup keeps the check low-noise.
-    'const x = <button type="button" aria-label="Delete"><span><XIcon /></span></button>;',
+    'const x = <button type="button" aria-label="Toggle">{open ? <MinusIcon /> : <PlusIcon />}</button>;',
   ],
 });

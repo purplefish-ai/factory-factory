@@ -3,12 +3,16 @@
 // (docs/shadcn.md#keyboard-focus). Enabled for src/client and src/components.
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 
-// Hand-rolled keyboard focus styles that the utilities replace: a ring width
-// or an outline under `focus-visible:` or `focus:`, also behind stacked
-// variants (`focus-visible:after:ring-2`, `focus:outline-hidden`). Ring colors,
-// `ring-inset`, `ring-offset-*` and `ring-0` adjust the utility and pass.
+// Hand-rolled keyboard focus styles that the utilities replace, under
+// `focus-visible:` or `focus:` and any stacked variants, arbitrary ones
+// included (`focus-visible:after:ring-2`, `focus-visible:[&>svg]:ring-2`): a
+// ring width (`ring`, `ring-2`, `ring-[3px]`) or any outline utility (`outline`,
+// `outline-none`, `outline-hidden`, `outline-2`, `outline-dashed`,
+// `outline-ring/50`, `outline-offset-2`, `outline-[3px]`), since the utilities
+// own the outline. Ring colors, `ring-inset`, `ring-offset-*` and `ring-0`
+// adjust the utility and pass.
 const HAND_ROLLED_FOCUS_CLASS =
-  /(?<=^|[\s'"`:!])focus(?:-visible)?:(?:[\w-]+:)*(?:ring(?:-[1-9]\d*|-\[\d+(?:\.\d+)?(?:px|r?em)\])?|outline(?:-none|-hidden|-ring|-\d+)?)(?![\w-])/;
+  /(?<=^|[\s'"`:!])focus(?:-visible)?:(?:[\w-]*(?:\[[^\]\s]*\])?(?:\/[\w-]+)?:)*!?(?:ring(?:-[1-9]\d*|-\[\d+(?:\.\d+)?(?:px|r?em)\])?|outline(?:-\[[^\]\s]*\]|-[\w./-]+)?)(?![\w-])/;
 
 export default {
   meta: {

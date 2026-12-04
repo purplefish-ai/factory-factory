@@ -10,21 +10,71 @@ function hasIconSize(opening) {
   return size?.value?.type === 'Literal' && /^icon(?:-|$)/.test(size.value.value);
 }
 
-/** A named button: one without a name is factory/icon-button-name's to report. */
+/** A static, non-empty `aria-label`, `aria-labelledby` or `title`. */
 function hasNameAttribute(opening) {
-  return ['aria-label', 'aria-labelledby', 'title'].some((name) => jsxAttribute(opening, name));
+  return ['aria-label', 'aria-labelledby', 'title'].some((name) => {
+    const value = jsxAttribute(opening, name)?.value;
+    const expression = value?.type === 'JSXExpressionContainer' ? value.expression : value;
+    if (!expression) {
+      return false;
+    }
+    if (expression.type === 'Literal') {
+      return typeof expression.value === 'string' && Boolean(expression.value.trim());
+    }
+    return !(expression.type === 'Identifier' && expression.name === 'undefined');
+  });
 }
 
-/** A JSX element such as `<XIcon />`: a component named …Icon. */
-function isLoneIcon(element) {
-  return element !== undefined && /Icon$/.test(jsxTagName(element.openingElement.name));
+/** Children other than whitespace and empty expressions. */
+function meaningfulChildren(node) {
+  return node.children.filter(
+    (child) =>
+      !(child.type === 'JSXText' && !child.value.trim()) &&
+      !(child.type === 'JSXExpressionContainer' && child.expression.type === 'JSXEmptyExpression')
+  );
+}
+
+/** A `<span className="sr-only">` holding the button's screen-reader name. */
+function isScreenReaderText(node) {
+  if (node.type !== 'JSXElement' || jsxTagName(node.openingElement.name) !== 'span') {
+    return false;
+  }
+  const className = jsxAttribute(node.openingElement, 'className')?.value;
+  return className?.type === 'Literal' && /(?:^|\s)sr-only(?:\s|$)/.test(className.value);
+}
+
+/** An …Icon component, alone or in plain span/div wrappers. */
+function isIcon(node) {
+  if (node.type !== 'JSXElement') {
+    return false;
+  }
+  const name = jsxTagName(node.openingElement.name);
+  if (/Icon$/.test(name)) {
+    return true;
+  }
+  const children = meaningfulChildren(node);
+  return ['span', 'div'].includes(name) && children.length > 0 && children.every(isIcon);
+}
+
+/**
+ * A raw button that shows only icons, beside nothing but screen-reader text,
+ * and is named. Visible text, an image or an expression makes it a row or hit
+ * target; an unnamed icon button is factory/icon-button-name's to report.
+ */
+function isNamedIconOnlyButton(node) {
+  const children = meaningfulChildren(node);
+  return (
+    children.some(isIcon) &&
+    children.every((child) => isIcon(child) || isScreenReaderText(child)) &&
+    (hasNameAttribute(node.openingElement) || children.some(isScreenReaderText))
+  );
 }
 
 export default {
   meta: {
     docs: {
       description:
-        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title, and a named raw <button> whose only child is an …Icon component; use IconButton.',
+        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title, and a named raw <button> that shows only …Icon components (also in span/div wrappers, beside sr-only text); use IconButton.',
     },
     schema: EXCEPTIONS_SCHEMA,
   },
@@ -39,7 +89,7 @@ export default {
         const opening = node.openingElement;
         const name = jsxTagName(opening.name);
         // A raw icon-only button has neither the Button focus style nor a tooltip.
-        if (name === 'button' && hasNameAttribute(opening) && isLoneIcon(onlyElementChild(node))) {
+        if (name === 'button' && isNamedIconOnlyButton(node)) {
           context.report({ node: opening, message });
           return;
         }
