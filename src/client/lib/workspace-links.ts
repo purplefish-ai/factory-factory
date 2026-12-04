@@ -22,7 +22,7 @@ type WorkspaceIssueSource = {
  * Stored URLs reach `href` unchanged and creation inputs and imported backups
  * accept any string, so only a web URL is linked.
  */
-function isWebUrl(url: string | null | undefined): url is string {
+export function isWebUrl(url: string | null | undefined): url is string {
   if (!url) {
     return false;
   }

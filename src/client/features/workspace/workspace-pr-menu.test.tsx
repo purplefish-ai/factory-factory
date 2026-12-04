@@ -95,6 +95,23 @@ describe('WorkspacePrMenu', () => {
     await key(item('Run review'), 'Enter');
     expect(onReview).toHaveBeenCalledWith('b');
   });
+  it('offers no link for a PR whose URL is not a web URL', async () => {
+    await render(
+      <WorkspacePrMenu
+        prs={[{ ...makePR('a'), url: 'javascript:alert(1)' }]}
+        onReview={vi.fn()}
+        onRemove={vi.fn()}
+      />
+    );
+    await open();
+    const row = document.querySelector('[role="menuitem"]')!;
+    await key(row, 'ArrowRight');
+    await vi.waitFor(() => expect(item('Run review')).toBeTruthy());
+    expect(document.querySelector('a')).toBeNull();
+    expect(
+      Array.from(document.querySelectorAll('[role="menuitem"]')).map((e) => e.textContent)
+    ).not.toContain('Open on GitHub');
+  });
   it.each(['MERGED', 'CLOSED', 'NONE'] as const)(
     'disables review for %s without disabling removal',
     async (state) => {
