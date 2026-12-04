@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { StatusCallout } from '@/client/components/status-callout';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { invalidateAllAutomationQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
 import { trpcErrorCode } from '@/client/lib/query-client';
@@ -67,13 +68,8 @@ function resetErrorMessage(error: unknown) {
 export function EventSourceRecovery({ agent, archived }: { agent: EventAgent; archived: boolean }) {
   const utils = trpc.useUtils();
   const reset = trpc.automation.resetSource.useMutation({ meta: { errorToast: false } });
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  // A reset that settles after the dialog's owner unmounts reports through a toast.
+  const mounted = useMounted();
   const submitting = useRef(false);
   const [target, setTarget] = useState<ResetTarget | null>(null);
   const [error, setError] = useState<string | null>(null);

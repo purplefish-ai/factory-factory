@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createElement, createRef } from 'react';
+import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,6 +9,8 @@ import { useSessionManagement } from './use-workspace-detail';
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn().mockResolvedValue({ id: 'new' }),
+  requestComposerFocus: vi.fn(),
+  setSelected: vi.fn(),
 }));
 vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('@/client/lib/trpc', () => ({
@@ -43,9 +45,9 @@ function SessionManagementHarness({
       workspaceId: 'workspace',
       slug: 'project',
       sessions: [],
-      inputRef: createRef(),
+      requestComposerFocus: mocks.requestComposerFocus,
       selectedDbSessionId: 'active-codex',
-      setSelectedDbSessionId: vi.fn(),
+      setSelectedDbSessionId: mocks.setSelected,
       onArchiveGitIndexLocked: vi.fn(),
     })
   );
@@ -92,4 +94,38 @@ describe('new session provider boundary', () => {
       }
     }
   );
+});
+
+describe('chat selection focus', () => {
+  it('asks the container to focus the composer instead of scheduling its own timer', () => {
+    vi.useFakeTimers();
+    mocks.requestComposerFocus.mockClear();
+    mocks.setSelected.mockClear();
+    let result: ReturnType<typeof useSessionManagement> | undefined;
+    const queryClient = new QueryClient();
+    const root = createRoot(document.createElement('div'));
+    try {
+      flushSync(() =>
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(SessionManagementHarness, {
+              onResult: (next) => {
+                result = next;
+              },
+            })
+          )
+        )
+      );
+      result?.handleSelectSession('other-chat');
+      expect(mocks.setSelected).toHaveBeenCalledWith('other-chat');
+      expect(mocks.requestComposerFocus).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      flushSync(() => root.unmount());
+      queryClient.clear();
+      vi.useRealTimers();
+    }
+  });
 });

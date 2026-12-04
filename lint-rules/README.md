@@ -130,9 +130,9 @@ conversion.
 
 Biome remains a linter for CSS and checks without equivalent Oxlint coverage. It
 no longer formats files, sorts imports or runs Grit plugins.
-`useExhaustiveDependencies` treats the results of `useLatestRef` and
-`useStableCallback` as stable, like `useRef`, so they stay out of dependency
-arrays. Explicit rules that remain are `noImplicitAnyLet`,
+`useExhaustiveDependencies` treats the results of `useLatestRef`,
+`useStableCallback` and `useMounted` as stable, like `useRef`, so they stay out
+of dependency arrays. Explicit rules that remain are `noImplicitAnyLet`,
 `noAssignInExpressions`, `noBannedTypes`, `noExcessiveCognitiveComplexity`,
 `useSimplifiedLogicExpression`, `noDelete`, `useExhaustiveDependencies`,
 `useHookAtTopLevel`, `useConsistentArrayType`, `noConfusingVoidType`,

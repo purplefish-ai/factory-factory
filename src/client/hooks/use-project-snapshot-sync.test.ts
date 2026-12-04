@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import {
   makeWorkspaceSnapshotEntry as makeEntry,
@@ -918,7 +919,7 @@ describe('useProjectSnapshotSync', () => {
       expect(mockGlobalDispatchEvent).toHaveBeenCalledTimes(1);
       expect(mockGlobalDispatchEvent).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'workspace-attention-required',
+          type: workspaceAttentionEvents.name,
           detail: { workspaceId: 'ws-1' },
         })
       );
@@ -943,7 +944,7 @@ describe('useProjectSnapshotSync', () => {
       expect(mockGlobalDispatchEvent).toHaveBeenCalledTimes(1);
       expect(mockGlobalDispatchEvent).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: 'workspace-attention-required',
+          type: workspaceAttentionEvents.name,
           detail: { workspaceId: 'ws-1' },
         })
       );

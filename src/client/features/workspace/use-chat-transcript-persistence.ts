@@ -1,5 +1,6 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo } from 'react';
 import type { TranscriptPosition } from '@/client/features/chat';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { useWorkspacePanelScroll } from './workspace-panel-context';
 
 interface UseChatTranscriptPersistenceOptions {
@@ -18,13 +19,7 @@ export function useTranscriptPositionPersistence({
   const { getScrollState, createScrollStateWriter, clearScrollState } = useWorkspacePanelScroll();
   const ready = workspaceId !== null && tabId !== null;
   // Closing a tab after unmount must not clear another workspace's saved scroll.
-  const mountedRef = useRef(false);
-  useLayoutEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const mounted = useMounted();
   const scope = useMemo(() => {
     const saved = ready && tabId ? getScrollState(tabId, 'chat') : null;
     const initialPosition: TranscriptPosition | null = saved
@@ -59,7 +54,7 @@ export function useTranscriptPositionPersistence({
 
   const clearTab = useCallback(
     (closedTabId: string) => {
-      if (mountedRef.current && workspaceId !== null) {
+      if (mounted.current && workspaceId !== null) {
         clearScrollState(closedTabId);
       }
     },

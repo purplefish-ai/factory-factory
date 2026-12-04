@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Loading } from '@/client/components/loading';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -158,12 +159,10 @@ export function CodexAccountsSettings() {
   const start = trpc.codexAccounts.startLogin.useMutation({ meta: { errorToast: false } });
   const cancel = trpc.codexAccounts.cancelLogin.useMutation({ meta: { errorToast: false } });
   // A login still starting when the settings close is cancelled instead of left running.
-  const mounted = useRef(true);
+  const mounted = useMounted();
   const activeLoginId = useRef<string | undefined>(undefined);
   useEffect(() => {
-    mounted.current = true;
     return () => {
-      mounted.current = false;
       if (activeLoginId.current) {
         void cancel.mutateAsync({ id: activeLoginId.current }).catch(() => undefined);
       }

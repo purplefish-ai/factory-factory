@@ -25,6 +25,7 @@ import { toast } from 'sonner';
 import { runInBackground } from '@/client/lib/background-task';
 import { isCompleteWorkspaceSnapshot } from '@/client/lib/snapshot-to-workspace';
 import { trpc } from '@/client/lib/trpc';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceDetailQueryFilter,
@@ -52,21 +53,6 @@ import {
 
 type PendingRequestType = WorkspaceSnapshotEntry['pendingRequestType'];
 type TrpcUtils = ReturnType<typeof trpc.useUtils>;
-
-function triggerWorkspaceAttention(workspaceId: string): void {
-  const event = new CustomEvent('workspace-attention-required', {
-    detail: { workspaceId },
-  });
-
-  if (typeof globalThis.dispatchEvent === 'function') {
-    globalThis.dispatchEvent(event);
-    return;
-  }
-
-  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
-    window.dispatchEvent(event);
-  }
-}
 
 /**
  * Heals the workspace caches after any snapshot_full baseline past a project's
@@ -117,7 +103,7 @@ function maybeTriggerPendingRequestAttention(
   const nextPending = entry.pendingRequestType;
   const pendingTransitionedToRequiredInput = !previousPending && Boolean(nextPending);
   if (pendingTransitionedToRequiredInput) {
-    triggerWorkspaceAttention(entry.workspaceId);
+    workspaceAttentionEvents.dispatch({ workspaceId: entry.workspaceId });
   }
   pendingRequests.set(entry.workspaceId, nextPending);
 }

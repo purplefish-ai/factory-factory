@@ -3,6 +3,9 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { voiceModeEvents } from '@/client/lib/voice-mode-events';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
+import { workspaceNotificationEvents } from '@/client/lib/workspace-notification-events';
 import { WorkspaceNotificationManager } from './WorkspaceNotificationManager';
 
 const mocks = vi.hoisted(() => ({
@@ -78,7 +81,8 @@ async function emit(
   }
 ) {
   await act(async () => {
-    window.dispatchEvent(new CustomEvent('workspace-notification-request', { detail }));
+    // Raw, so malformed details reach the subscriber's validation.
+    window.dispatchEvent(new CustomEvent(workspaceNotificationEvents.name, { detail }));
     await Promise.resolve();
   });
 }
@@ -115,7 +119,7 @@ it('uses workspace identity for tags and resolves its real owner on click', asyn
   expect(mocks.navigate).toHaveBeenCalledWith('/projects/real%20project/workspaces/ws-1');
 });
 it('keeps voice suppression and server sound preferences independent of desktop notifications', async () => {
-  window.dispatchEvent(new CustomEvent('voice-mode-changed', { detail: { active: true } }));
+  voiceModeEvents.dispatch({ active: true });
   await emit();
   expect(mocks.sound).not.toHaveBeenCalled();
 });
@@ -185,7 +189,7 @@ it('claims one completion across manager instances before sound and desktop deli
     )
   );
   const attention = vi.fn();
-  window.addEventListener('workspace-attention-required', attention);
+  const unsubscribe = workspaceAttentionEvents.subscribe(attention);
   try {
     await act(async () => {
       await emit();
@@ -194,8 +198,9 @@ it('claims one completion across manager instances before sound and desktop deli
     expect(mocks.sound).toHaveBeenCalledOnce();
     expect(notices).toHaveLength(1);
     expect(attention).toHaveBeenCalledTimes(2);
+    expect(attention).toHaveBeenCalledWith({ workspaceId: 'ws-1' });
   } finally {
-    window.removeEventListener('workspace-attention-required', attention);
+    unsubscribe();
   }
 });
 

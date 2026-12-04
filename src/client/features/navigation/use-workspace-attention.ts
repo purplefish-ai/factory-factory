@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 
 /**
  * How long a workspace counts as needing attention (30 seconds)
@@ -22,30 +23,18 @@ export function useWorkspaceAttention(currentWorkspaceId: string | undefined) {
     setAttentionWorkspaces(next);
   }
 
-  useEffect(() => {
-    const handleAttentionRequest = (event: CustomEvent<{ workspaceId: string }>) => {
-      const { workspaceId } = event.detail;
-      const timestamp = Date.now();
-
-      setAttentionWorkspaces((prev) => {
-        const next = new Map(prev);
-        next.set(workspaceId, timestamp);
-        return next;
-      });
-    };
-
-    window.addEventListener(
-      'workspace-attention-required',
-      handleAttentionRequest as EventListener
-    );
-
-    return () => {
-      window.removeEventListener(
-        'workspace-attention-required',
-        handleAttentionRequest as EventListener
-      );
-    };
-  }, []);
+  useEffect(
+    () =>
+      workspaceAttentionEvents.subscribe(({ workspaceId }) => {
+        const timestamp = Date.now();
+        setAttentionWorkspaces((prev) => {
+          const next = new Map(prev);
+          next.set(workspaceId, timestamp);
+          return next;
+        });
+      }),
+    []
+  );
 
   // Clean up expired attention markers every second
   useEffect(() => {

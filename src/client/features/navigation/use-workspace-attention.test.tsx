@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import { useWorkspaceAttention } from './use-workspace-attention';
 
 let needsAttention: (workspaceId: string) => boolean = () => false;
@@ -10,9 +11,7 @@ function Probe({ currentWorkspaceId }: { currentWorkspaceId?: string }) {
   return null;
 }
 function requestAttention(workspaceId: string) {
-  window.dispatchEvent(
-    new CustomEvent('workspace-attention-required', { detail: { workspaceId } })
-  );
+  workspaceAttentionEvents.dispatch({ workspaceId });
 }
 
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));

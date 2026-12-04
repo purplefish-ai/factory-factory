@@ -1,4 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useLatestRef } from '@/client/hooks/use-stable-callback';
+
+interface RenameIdentity {
+  workspaceId: string;
+  projectId: string;
+}
+
+/** The editor of one visit to a workspace, with its re-entry guards. */
+interface RenameOwner {
+  identity: RenameIdentity;
+  editing: boolean;
+  saving: boolean;
+}
 
 /** Own an inline edit and its entire save, including cache reconciliation. */
 export function useInlineWorkspaceRename({
@@ -16,21 +29,24 @@ export function useInlineWorkspaceRename({
   const [editValue, setEditValue] = useState(name);
   const [isSaving, setIsSaving] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const ownerRef = useRef<{
-    workspaceId: string;
-    projectId: string;
-    editing: boolean;
-    saving: boolean;
-  } | null>(null);
 
-  useLayoutEffect(() => {
-    ownerRef.current = { workspaceId, projectId, editing: false, saving: false };
+  // Another workspace or project starts closed, in the same render. Each visit
+  // gets a new identity, so navigation, including A/B/A, gives the new editor
+  // a different owner.
+  const [identity, setIdentity] = useState<RenameIdentity>({ workspaceId, projectId });
+  if (identity.workspaceId !== workspaceId || identity.projectId !== projectId) {
+    setIdentity({ workspaceId, projectId });
     setIsEditing(false);
     setIsSaving(false);
-    return () => {
-      ownerRef.current = null;
-    };
-  }, [workspaceId, projectId]);
+  }
+  const committedIdentity = useLatestRef(identity);
+  const ownerRef = useRef<RenameOwner | null>(null);
+  const currentOwner = (): RenameOwner => {
+    if (ownerRef.current?.identity !== identity) {
+      ownerRef.current = { identity, editing: false, saving: false };
+    }
+    return ownerRef.current;
+  };
 
   useLayoutEffect(() => {
     if (isEditing) {
@@ -39,8 +55,8 @@ export function useInlineWorkspaceRename({
   }, [isEditing]);
 
   const handleStartEdit = () => {
-    const owner = ownerRef.current;
-    if (!owner || owner.editing || owner.saving || !onRename) {
+    const owner = currentOwner();
+    if (owner.editing || owner.saving || !onRename) {
       return;
     }
     owner.editing = true;
@@ -49,17 +65,15 @@ export function useInlineWorkspaceRename({
   };
 
   const handleCancelRename = () => {
-    if (ownerRef.current) {
-      ownerRef.current.editing = false;
-    }
+    currentOwner().editing = false;
     setIsEditing(false);
     setEditValue(name);
   };
 
   const handleSaveRename = async () => {
-    const owner = ownerRef.current;
+    const owner = currentOwner();
     // A ref blocks re-entry even before React commits the pending state.
-    if (!owner?.editing || owner.saving) {
+    if (!owner.editing || owner.saving) {
       return;
     }
     const trimmed = editValue.trim();
@@ -73,14 +87,13 @@ export function useInlineWorkspaceRename({
       await onRename(workspaceId, trimmed);
     } catch {
       // The mutation surfaces the error; close and allow a fresh edit to retry.
-      if (ownerRef.current === owner) {
+      if (committedIdentity.current === owner.identity) {
         setEditValue(name);
       }
     } finally {
-      // Navigation, including A/B/A, gives the new editor a different owner.
-      if (ownerRef.current === owner) {
-        owner.editing = false;
-        owner.saving = false;
+      owner.editing = false;
+      owner.saving = false;
+      if (committedIdentity.current === owner.identity) {
         setIsEditing(false);
         setIsSaving(false);
       }

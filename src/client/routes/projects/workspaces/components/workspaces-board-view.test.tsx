@@ -512,8 +512,7 @@ describe('WorkspacesBoardView project lifetime', () => {
 });
 
 describe('WorkspacesBoardView new workspace URL request', () => {
-  it('opens the inline form once and lets the route consume the request', async () => {
-    const onOpened = vi.fn();
+  async function renderRequest(openNewWorkspaceForm: boolean, onOpened: () => void) {
     await act(async () =>
       root.render(
         <QueryClientProvider client={queryClient}>
@@ -522,12 +521,29 @@ describe('WorkspacesBoardView new workspace URL request', () => {
             slug="a"
             projects={[]}
             issueProvider="GITHUB"
-            openNewWorkspaceForm
+            openNewWorkspaceForm={openNewWorkspaceForm}
             onNewWorkspaceFormOpened={onOpened}
           />
         </QueryClientProvider>
       )
     );
+  }
+
+  it('opens the inline form once and lets the route consume the request', async () => {
+    const onOpened = vi.fn();
+    await renderRequest(true, onOpened);
+    expect(mocks.context!.showInlineForm).toBe(true);
+    expect(onOpened).toHaveBeenCalledOnce();
+    await renderRequest(false, onOpened);
+    expect(onOpened).toHaveBeenCalledOnce();
+  });
+
+  it('opens the inline form for a request that arrives while the board is shown', async () => {
+    const onOpened = vi.fn();
+    await renderRequest(false, onOpened);
+    expect(mocks.context!.showInlineForm).toBe(false);
+    expect(onOpened).not.toHaveBeenCalled();
+    await renderRequest(true, onOpened);
     expect(mocks.context!.showInlineForm).toBe(true);
     expect(onOpened).toHaveBeenCalledOnce();
   });

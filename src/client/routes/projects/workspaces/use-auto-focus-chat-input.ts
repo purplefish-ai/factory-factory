@@ -1,7 +1,39 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import type { useWorkspaceData } from './use-workspace-detail';
 
-/** Focuses the composer once, when the workspace first shows a loaded chat. */
+/**
+ * A request to focus the composer once the selected chat can take input. `id`
+ * 0 is the workspace entry; `from` is the element focused when the user asked,
+ * so a chat that loads after they moved on does not take focus back.
+ */
+export interface ComposerFocusRequest {
+  id: number;
+  from: Element | null;
+}
+
+const ENTRY_REQUEST: ComposerFocusRequest = { id: 0, from: null };
+
+/** The pending composer focus request, and the command that replaces it. */
+export function useComposerFocusRequest() {
+  const [request, setRequest] = useState(ENTRY_REQUEST);
+  const requestFocus = useCallback(() => {
+    const from = document.activeElement;
+    setRequest((current) => ({ id: current.id + 1, from }));
+  }, []);
+  return { request, requestFocus };
+}
+
+function focusStillWanted({ from }: ComposerFocusRequest): boolean {
+  const active = document.activeElement;
+  return from === null || active === from || active === null || active === document.body;
+}
+
+/**
+ * Focuses the composer once per request: when the workspace first shows a
+ * loaded chat, and after the user opens or creates a chat. The composer is
+ * disabled until the chat is connected and has loaded the selected session, so
+ * focus waits for both.
+ */
 export function useAutoFocusChatInput({
   workspaceLoading,
   workspace,
@@ -9,6 +41,8 @@ export function useAutoFocusChatInput({
   activeTabId,
   loadingSession,
   connected,
+  runtimeSessionId,
+  focusRequest,
   inputRef,
 }: {
   workspaceLoading: boolean;
@@ -16,43 +50,51 @@ export function useAutoFocusChatInput({
   selectedDbSessionId: string | null;
   activeTabId: string | null;
   loadingSession: boolean;
-  /** The composer is disabled while the chat is disconnected, so focus waits for it. */
   connected: boolean;
+  /** The session the chat state has loaded; until it is the selected one, the composer belongs to another. */
+  runtimeSessionId: string | null;
+  focusRequest: ComposerFocusRequest;
   inputRef: RefObject<HTMLTextAreaElement | null>;
 }) {
-  const hasFocusedOnEntryRef = useRef(false);
+  const fulfilledRequestRef = useRef<number | null>(null);
   useEffect(() => {
     if (
-      hasFocusedOnEntryRef.current ||
+      fulfilledRequestRef.current === focusRequest.id ||
       workspaceLoading ||
       !workspace ||
       !selectedDbSessionId ||
       activeTabId !== 'chat' ||
       loadingSession ||
-      !connected
+      !connected ||
+      runtimeSessionId !== selectedDbSessionId
     ) {
       return;
     }
-    hasFocusedOnEntryRef.current = true;
+    const previous = fulfilledRequestRef.current;
+    fulfilledRequestRef.current = focusRequest.id;
     // Focus after the composer mounts. A cleanup before the timer fires (an
     // unmount, or a render that changes these inputs) cancels it and lets a
     // later run that still qualifies try again.
-    let focused = false;
+    let fired = false;
     const timer = setTimeout(() => {
-      focused = true;
-      inputRef.current?.focus();
+      fired = true;
+      if (focusStillWanted(focusRequest)) {
+        inputRef.current?.focus();
+      }
     }, 0);
     return () => {
-      if (!focused) {
+      if (!fired) {
         clearTimeout(timer);
-        hasFocusedOnEntryRef.current = false;
+        fulfilledRequestRef.current = previous;
       }
     };
   }, [
+    focusRequest,
     selectedDbSessionId,
     activeTabId,
     loadingSession,
     connected,
+    runtimeSessionId,
     workspaceLoading,
     workspace,
     inputRef,

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { trpc } from '@/client/lib/trpc';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
@@ -19,14 +20,10 @@ export function SessionNameEditor({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   // A save that settles after the editor closes must not close a newer editor.
-  const mounted = useRef(false);
+  const mounted = useMounted();
   useLayoutEffect(() => {
-    mounted.current = true;
     inputRef.current?.focus();
     inputRef.current?.select();
-    return () => {
-      mounted.current = false;
-    };
   }, []);
   const [value, setValue] = useState(name);
   const [error, setError] = useState(false);

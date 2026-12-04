@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
+import { workspaceNotificationEvents } from '@/client/lib/workspace-notification-events';
 import type { AgentMessage, WebSocketMessage } from '@/lib/chat-protocol';
 import { parseChatServerMessage } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
 import type { ChatAction } from './reducer';
@@ -82,6 +83,36 @@ describe('sub-agent invalidation transport', () => {
         },
       }).success
     ).toBe(false);
+  });
+});
+
+describe('workspace notification transport', () => {
+  it('forwards a complete request on the notification channel, drops an incomplete one, and dispatches no chat action', () => {
+    const listener = vi.fn();
+    const unsubscribe = workspaceNotificationEvents.subscribe(listener);
+    const dispatch = vi.fn<(action: ChatAction) => void>();
+    const transport = renderTransport(dispatch);
+    try {
+      transport.handleMessage({
+        type: 'workspace_notification_request',
+        workspaceId: 'ws-1',
+        workspaceName: 'Workspace',
+        sessionCount: 2,
+        finishedAt: '2026-12-04T00:00:00Z',
+      });
+      transport.handleMessage({ type: 'workspace_notification_request', workspaceId: 'ws-2' });
+
+      expect(listener).toHaveBeenCalledExactlyOnceWith({
+        workspaceId: 'ws-1',
+        workspaceName: 'Workspace',
+        sessionCount: 2,
+        finishedAt: '2026-12-04T00:00:00Z',
+      });
+      expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+      transport.cleanup();
+    }
   });
 });
 

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
+import { forwardWorkspaceNotificationRequest } from '@/client/lib/workspace-notification-events';
 import type { WebSocketMessage } from '@/lib/chat-protocol';
 import type { ChatAction, ChatState } from './reducer';
 import { createActionFromWebSocketMessage } from './reducer';
@@ -54,16 +55,12 @@ function dispatchEphemeralBrowserEvent(wsMessage: WebSocketMessage): boolean {
   }
 
   if (wsMessage.type === 'workspace_notification_request') {
-    window.dispatchEvent(
-      new CustomEvent('workspace-notification-request', {
-        detail: {
-          workspaceId: wsMessage.workspaceId,
-          workspaceName: wsMessage.workspaceName,
-          sessionCount: wsMessage.sessionCount,
-          finishedAt: wsMessage.finishedAt,
-        },
-      })
-    );
+    forwardWorkspaceNotificationRequest({
+      workspaceId: wsMessage.workspaceId,
+      workspaceName: wsMessage.workspaceName,
+      sessionCount: wsMessage.sessionCount,
+      finishedAt: wsMessage.finishedAt,
+    });
     return true;
   }
 
