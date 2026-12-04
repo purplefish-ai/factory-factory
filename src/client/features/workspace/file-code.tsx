@@ -104,15 +104,14 @@ function SourceBlockView({
     });
   };
   return (
-    <div ref={ref} style={{ display: 'flex', minHeight: `${block.lines.length * 1.5}em` }}>
+    <div ref={ref} className="flex" style={{ minHeight: `${block.lines.length * 1.5}em` }}>
       <span
         aria-hidden="true"
         className="react-syntax-highlighter-line-number select-none text-muted-foreground"
-        style={{ flexShrink: 0, width: '4em', paddingRight: '1em', textAlign: 'right' }}
       >
         {block.lines.map((_, index) => block.firstLine + index).join('\n')}
       </span>
-      <code className={`language-${language}`} style={{ fontFamily: 'var(--font-mono)' }}>
+      <code className={`language-${language}`}>
         {block.withinByteBudget && displayedTokens?.has(block.firstLine - 1)
           ? block.lines.map((line, index) => {
               const number = block.firstLine + index;
@@ -163,18 +162,7 @@ export function FileCode({
     blocks.some((block) => block.withinByteBudget) && !plainLanguages.has(language.toLowerCase())
   );
   return (
-    <pre
-      className="file-code"
-      data-syntax-theme={theme}
-      aria-busy={pending}
-      style={{
-        margin: 0,
-        padding: '1rem',
-        fontSize: '0.75rem',
-        fontFamily: 'var(--font-mono)',
-        lineHeight: '1.5',
-      }}
-    >
+    <pre className="file-code" data-syntax-theme={theme} aria-busy={pending}>
       {blocks.map((block) => (
         <SourceBlockView key={block.firstLine} block={block} tokens={tokens} language={language} />
       ))}

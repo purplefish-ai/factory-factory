@@ -402,7 +402,7 @@ function CardName({
       ) : (
         <Link
           to={`/projects/${projectSlug}/workspaces/${workspace.id}`}
-          className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+          className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
         >
           {workspace.name}
         </Link>

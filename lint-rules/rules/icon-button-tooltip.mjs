@@ -2,6 +2,7 @@
 // tooltip (docs/shadcn.md#buttons-icon-buttons-and-tooltips).
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import { jsxAttribute, jsxTagName, onlyElementChild } from '../lib/jsx.mjs';
+import exceptions from './icon-button-tooltip.exceptions.json' with { type: 'json' };
 
 /** A literal `size="icon…"` on a Button. */
 function hasIconSize(opening) {
@@ -9,16 +10,21 @@ function hasIconSize(opening) {
   return size?.value?.type === 'Literal' && /^icon(?:-|$)/.test(size.value.value);
 }
 
+/** A JSX element such as `<XIcon />`: a component named …Icon. */
+function isLoneIcon(element) {
+  return element !== undefined && /Icon$/.test(jsxTagName(element.openingElement.name));
+}
+
 export default {
   meta: {
     docs: {
       description:
-        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title; use IconButton.',
+        'Reject an icon-size Button rendered by TooltipTrigger asChild (also through nested …Trigger asChild elements) or carrying a native title, and a raw <button> whose only child is an …Icon component; use IconButton.',
     },
     schema: EXCEPTIONS_SCHEMA,
   },
   create(context) {
-    if (isExceptedFile(context)) {
+    if (isExceptedFile(context, exceptions)) {
       return {};
     }
     const message =
@@ -27,6 +33,11 @@ export default {
       JSXElement(node) {
         const opening = node.openingElement;
         const name = jsxTagName(opening.name);
+        // A raw icon-only button has neither the Button focus style nor a tooltip.
+        if (name === 'button' && isLoneIcon(onlyElementChild(node))) {
+          context.report({ node: opening, message });
+          return;
+        }
         if (name === 'Button' && hasIconSize(opening) && jsxAttribute(opening, 'title')) {
           context.report({ node: opening, message });
           return;

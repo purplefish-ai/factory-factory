@@ -43,6 +43,19 @@ export const Light: Story = {
       'rgb(166, 38, 164)'
     );
     await expect(canvasElement.querySelector('.token[style]')).toBeNull();
+    // Layout and type come from file-code.css, not inline styles.
+    const pre = canvasElement.querySelector('pre.file-code')!;
+    await expect(pre).not.toHaveAttribute('style');
+    const style = getComputedStyle(pre);
+    await expect([style.fontSize, style.lineHeight, style.padding]).toEqual([
+      '12px',
+      '18px',
+      '16px',
+    ]);
+    const lineNumbers = getComputedStyle(
+      canvasElement.querySelector('.react-syntax-highlighter-line-number')!
+    );
+    await expect([lineNumbers.width, lineNumbers.textAlign]).toEqual(['48px', 'right']);
   },
 };
 

@@ -7,6 +7,7 @@ import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { WORKSPACE_DRAWER_BREAKPOINT } from '@/client/hooks/use-workspace-drawer';
 import { getShortcutEnvironment, matchesShortcut } from '@/client/lib/keyboard-shortcuts';
 import type { TerminalOutputStream } from '@/client/lib/terminal-output-stream';
+import { cn } from '@/lib/utils';
 import { scaledTerminalFontSize } from '@/shared/appearance';
 import { readTerminalTheme } from './terminal-theme';
 
@@ -207,8 +208,7 @@ export function TerminalInstance({
       ref={containerRef}
       role="application"
       aria-label="Terminal"
-      className={className}
-      style={{ width: '100%', height: '100%' }}
+      className={cn('size-full', className)}
       onClick={handleClick}
       onKeyDown={handleClick}
     />

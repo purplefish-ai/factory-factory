@@ -12,6 +12,12 @@
   --syntax-interpolation: hsl(344, 84%, 43%);
   --syntax-selection: hsl(230, 1%, 90%);
   color: var(--syntax-text);
+  margin: 0;
+  padding: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  /* Block placeholders reserve 1.5em per line, so keep this unitless 1.5. */
+  line-height: 1.5;
   direction: ltr;
   text-align: left;
   white-space: pre;
@@ -37,6 +43,7 @@
 }
 
 .file-code code {
+  font-family: var(--font-mono);
   white-space: pre;
 }
 
@@ -48,6 +55,10 @@
 
 .file-code .react-syntax-highlighter-line-number {
   display: inline-block;
+  flex-shrink: 0;
+  width: 4em;
+  padding-right: 1em;
+  text-align: right;
   user-select: none;
   font-style: normal;
 }

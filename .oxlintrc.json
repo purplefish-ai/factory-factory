@@ -186,7 +186,7 @@
       }
     },
     {
-      "files": ["src/client/**/*.{ts,tsx}"],
+      "files": ["src/client/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
       "rules": {
         "factory/focus-ring": "error",
         "factory/no-raw-date-format": "error",

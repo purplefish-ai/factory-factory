@@ -88,10 +88,10 @@ delay) render one;
 lists each exception and its reason. Tests that mount a component directly wrap
 it in a provider.
 
-Raw `<button>`s are for rows, overlay hit targets and primitive internals. Their
-keyboard focus uses the `focus-ring` utility from `src/client/globals.css` (add
-`focus-visible:ring-inset` where an outer ring would be clipped). Pressed
-toggles use `Toggle`.
+Raw `<button>`s are for rows, overlay hit targets and primitive internals; a raw
+button whose only child is an icon is an `IconButton` instead. Their keyboard
+focus uses the `focus-ring` utility described below. Pressed toggles use
+`Toggle`.
 
 The `factory/button-icon-size`, `factory/button-size-variant`,
 `factory/icon-button-tooltip`, `factory/tooltip-provider-root` and
@@ -114,6 +114,30 @@ in `src/client/features/chat/agent-activity`, outside tests and stories. Code
 viewers, terminals, diff lines and log panels keep their own `<pre>`. A copy
 action is `CopyButton` from `src/client/components/copy-button.tsx`: labelled or
 icon-only, with a check while copied and a polite announcement.
+
+## Keyboard focus
+
+Every control shows the same focus: the `focus-ring` utility from
+`src/client/globals.css`, a solid 2px ring in the theme's `--ring` color. The
+primitives use it too, in place of upstream's 3px half-opacity ring and its
+`focus-visible:border-ring` and destructive or invalid ring tints; an invalid
+field keeps its destructive border. Add `focus-visible:ring-inset` where an
+outer ring would be clipped, and `focus-visible:ring-offset-2` to set the ring
+off the control, as tab panels and dialog close buttons do.
+
+A stretched link, whose `::after` covers its card or row, uses
+`focus-ring-stretched`: the ring is drawn inset on the pseudo-element, so the
+card's `overflow-hidden` does not clip it. Composite widgets that ring their
+container (`TabButton`, `InputGroup`, calendar days) keep their `has-[…]` or
+`group-*` rings.
+
+Forced-colors mode removes box-shadow rings, so both utilities also set a
+transparent 2px outline, which that mode paints in the system color. They set it
+only while focused: an outline on an unfocused element shows on every control in
+that mode, so `outline-hidden` and the old unconditional `focus-ring` outline
+are not used. `factory/focus-ring` rejects ring widths and outlines under
+`focus-visible:` or `focus:`, including stacked variants such as
+`focus-visible:after:ring-2`, in `src/client` and `src/components`.
 
 ## Touch and keyboard action visibility
 

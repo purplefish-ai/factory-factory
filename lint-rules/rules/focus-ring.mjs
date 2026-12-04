@@ -1,17 +1,20 @@
-// Keyboard focus styles use the `focus-ring` utility in src/client/globals.css
-// (docs/shadcn.md#buttons-icon-buttons-and-tooltips). Enabled for src/client.
+// Keyboard focus styles use the `focus-ring` utility in src/client/globals.css,
+// or `focus-ring-stretched` for a stretched link's `::after`
+// (docs/shadcn.md#keyboard-focus). Enabled for src/client and src/components.
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 
-// Hand-rolled keyboard focus styles that the `focus-ring` utility replaces:
-// `focus-visible:ring-2`, `focus-visible:outline-none`, `focus-visible:outline-ring`.
+// Hand-rolled keyboard focus styles that the utilities replace: a ring width
+// or an outline under `focus-visible:` or `focus:`, also behind stacked
+// variants (`focus-visible:after:ring-2`, `focus:outline-hidden`). Ring colors,
+// `ring-inset`, `ring-offset-*` and `ring-0` adjust the utility and pass.
 const HAND_ROLLED_FOCUS_CLASS =
-  /(?<=^|[\s'"`:!])focus-visible:(?:ring-2|outline(?:-none|-ring|-2)?)(?![\w-])/;
+  /(?<=^|[\s'"`:!])focus(?:-visible)?:(?:[\w-]+:)*(?:ring(?:-[1-9]\d*|-\[\d+(?:\.\d+)?(?:px|r?em)\])?|outline(?:-none|-hidden|-ring|-\d+)?)(?![\w-])/;
 
 export default {
   meta: {
     docs: {
       description:
-        'Reject the hand-rolled focus-visible:ring-2 and focus-visible:outline… styles that the focus-ring utility replaces.',
+        'Reject hand-rolled focus-visible:/focus: ring widths and outlines (also behind stacked variants) that the focus-ring and focus-ring-stretched utilities replace.',
     },
     schema: EXCEPTIONS_SCHEMA,
   },
@@ -24,7 +27,7 @@ export default {
       if (match) {
         context.report({
           node,
-          message: `Use the focus-ring utility (src/client/globals.css) instead of "${match[0]}".`,
+          message: `Use the focus-ring utility, or focus-ring-stretched for a stretched link (src/client/globals.css), instead of "${match[0]}".`,
         });
       }
     };

@@ -46,17 +46,33 @@
   }
 }
 
-/* Keyboard focus for raw interactive elements (row buttons, inline links,
- * summaries). `Button` and the shadcn primitives bring their own focus style.
- * Add `focus-visible:ring-inset` where an outer ring would be clipped.
+/* The one keyboard focus style, for the shadcn primitives and raw interactive
+ * elements alike (docs/shadcn.md#keyboard-focus). Add
+ * `focus-visible:ring-inset` where an outer ring would be clipped.
  */
 @utility focus-ring {
-  /* A transparent outline, not none, so forced-colors mode still shows focus. */
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-
   &:focus-visible {
+    /* Forced-colors mode drops the ring's box-shadow but paints this
+       transparent outline. Set only while focused, or every element would
+       show it. */
+    outline: 2px solid transparent;
+    outline-offset: 2px;
     @apply ring-2 ring-ring;
+  }
+}
+
+/* For a stretched link, whose `::after` covers its card or row: the ring is
+ * drawn inset on the pseudo-element, so a parent's overflow clip keeps it.
+ */
+@utility focus-ring-stretched {
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    @apply ring-2 ring-inset ring-ring;
   }
 }
 
