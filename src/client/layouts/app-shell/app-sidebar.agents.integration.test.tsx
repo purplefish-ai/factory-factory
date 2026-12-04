@@ -21,7 +21,9 @@ vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotS
 vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
   useWorkspaceAttention: () => () => false,
 }));
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => ({ issues: [] }),
+}));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
 vi.mock('./theme-toggle', () => ({ ThemeToggle: () => null }));
 const alpha = { id: 'alpha', slug: 'alpha', name: 'Alpha' };

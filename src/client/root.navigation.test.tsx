@@ -17,7 +17,7 @@ vi.mock('@/client/components/theme-provider', () => ({
 vi.mock('@/client/components/appearance-provider', () => ({
   AppearanceProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/components/resizable-layout', () => ({
+vi.mock('@/client/layouts/app-shell/resizable-layout', () => ({
   AppLayout: ({ children, banners }: { children: ReactNode; banners?: ReactNode }) => (
     <>
       {banners}
@@ -25,9 +25,9 @@ vi.mock('@/client/components/resizable-layout', () => ({
     </>
   ),
 }));
-vi.mock('@/client/components/factory-update-banner', async (original) => {
+vi.mock('@/client/layouts/app-shell/factory-update-banner', async (original) => {
   const { FactoryUpdateBannerContent } =
-    await original<typeof import('@/client/components/factory-update-banner')>();
+    await original<typeof import('@/client/layouts/app-shell/factory-update-banner')>();
   return {
     FactoryUpdateBanner: () => (
       <FactoryUpdateBannerContent
@@ -53,8 +53,10 @@ vi.mock('@/client/components/factory-update-banner', async (original) => {
     ),
   };
 });
-vi.mock('@/client/components/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
-vi.mock('@/client/components/model-catalog-warning', () => ({ ModelCatalogWarning: () => null }));
+vi.mock('@/client/layouts/app-shell/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
+vi.mock('@/client/layouts/app-shell/model-catalog-warning', () => ({
+  ModelCatalogWarning: () => null,
+}));
 vi.mock('@/client/features/workspace/workspace-notification-manager', () => ({
   WorkspaceNotificationManager: () => null,
 }));

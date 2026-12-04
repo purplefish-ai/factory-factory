@@ -12,12 +12,12 @@ const { navigation, sidebar, header } = vi.hoisted(() => ({
   sidebar: { isMobile: false, open: true, openMobile: false, crash: false },
   header: { crash: false },
 }));
-vi.mock('@/client/components/app-shortcuts', () => ({ AppShortcuts: () => null }));
+vi.mock('@/client/layouts/app-shell/app-shortcuts', () => ({ AppShortcuts: () => null }));
 vi.mock('@/client/features/navigation', () => ({
   useNavigationProjects: () => navigation,
   AppNavigationProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/hooks/use-sidebar-default-open', () => ({
+vi.mock('@/client/layouts/app-shell/use-sidebar-default-open', () => ({
   useRouteSidebarState: () => [true, vi.fn()],
 }));
 vi.mock('@/client/components/app-header-context', () => ({
@@ -30,7 +30,7 @@ vi.mock('@/components/ui/sidebar', () => ({
 vi.mock('@/components/ui/tooltip', () => ({
   TooltipProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/components/app-sidebar', () => ({
+vi.mock('@/client/layouts/app-shell/app-sidebar', () => ({
   AppSidebar: () => {
     if (sidebar.crash) {
       throw new Error('Sidebar exploded');
@@ -38,7 +38,7 @@ vi.mock('@/client/components/app-sidebar', () => ({
     return <aside>Project navigation</aside>;
   },
 }));
-vi.mock('@/client/components/app-header', () => ({
+vi.mock('@/client/layouts/app-shell/app-header', () => ({
   AppHeader: ({ showSidebarToggle = true }: { showSidebarToggle?: boolean }) => {
     if (header.crash) {
       throw new Error('Header exploded');

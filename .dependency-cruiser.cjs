@@ -11,7 +11,7 @@ const FEATURE_BARREL = '^src/client/features/[^/]+/index\\.(ts|tsx)$';
 const clientShellDeepImports = [
   {
     // Lazy split points documented in src/client/features/kanban/AGENTS.md.
-    from: 'src/client/components/app-sidebar.tsx',
+    from: 'src/client/layouts/app-shell/app-sidebar.tsx',
     to: [
       'src/client/features/kanban/inline-workspace-form.tsx',
       'src/client/features/kanban/issue-launch-sheet.tsx',
@@ -19,22 +19,11 @@ const clientShellDeepImports = [
     ],
   },
   {
-    // pending ux2-client-reorg: not exported by the workspace barrel.
-    from: 'src/client/root.tsx',
-    to: ['src/client/features/workspace/workspace-notification-manager.tsx'],
-  },
-  {
-    // pending ux2-client-reorg: the chat barrel re-exports todo-panel, which
-    // renders this component, so a barrel import would be a cycle.
-    from: 'src/client/components/todo-item.tsx',
-    to: ['src/client/features/chat/use-todo-tracker.ts'],
-  },
-  {
-    // pending ux2-client-reorg: the workspace barrel re-exports
-    // workspace-pr-menu, which calls this hook, so a barrel import would be a
-    // cycle.
-    from: 'src/client/hooks/use-toggle-ratcheting.tsx',
-    to: ['src/client/features/workspace/pr-recipient-picker.tsx'],
+    // Lazy split point: the banner loads the project barrel only when its
+    // setup terminal opens, so the refresh hook it renders with is imported by
+    // path.
+    from: 'src/client/layouts/app-shell/cli-health-banner.tsx',
+    to: ['src/client/features/project/use-cli-health-refresh.ts'],
   },
 ];
 
@@ -345,12 +334,23 @@ module.exports = {
       to: { path: FEATURE_INTERNAL, pathNot: [FEATURE_BARREL, ...to.map(exactPath)] },
     })),
     {
+      name: 'client-layouts-are-composition-only',
+      severity: 'error',
+      comment:
+        'src/client/layouts/ (the app shell and project layout) composes features and shared components; only routes, root modules and other layouts may import it. A feature, shared component or hook that needs something from it means that thing is shared and belongs in src/client/components/ or src/client/hooks/. Tests, stories and story fixtures may compose it.',
+      from: {
+        path: '^src/client/(features|components|hooks)/',
+        pathNot: [TEST_OR_STORY, '\\.story-fixtures\\.tsx?$'],
+      },
+      to: { path: '^src/client/layouts/' },
+    },
+    {
       name: 'client-lib-imports-no-app-layers',
       severity: 'error',
       comment:
         'src/client/lib/ holds utilities and the workspace data/cache layer that features, components and hooks build on; it must not depend back on any of them.',
       from: { path: '^src/client/lib/' },
-      to: { path: '^src/client/(features|components|hooks)/' },
+      to: { path: '^src/client/(features|components|hooks|layouts)/' },
     },
     {
       name: 'design-system-imports-no-app-ui',
@@ -358,7 +358,7 @@ module.exports = {
       comment:
         'src/components/ui/ is the shadcn design system. It may use src/client/lib/ utilities but not app components, hooks or features; pass app-specific UI in through props. Stories may compose app components.',
       from: { path: '^src/components/ui/', pathNot: '\\.stories\\.tsx?$' },
-      to: { path: '^src/client/(features|components|hooks)/' },
+      to: { path: '^src/client/(features|components|hooks|layouts)/' },
     },
     {
       name: 'session-model-import-boundary',

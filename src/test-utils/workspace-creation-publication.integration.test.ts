@@ -24,7 +24,7 @@ import {
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
-import { groupWorkspacesForSidebar } from '@/client/components/workspace-sidebar-grouping';
+import { groupWorkspacesForSidebar } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 import {
   getProjectWorkspaceCacheReconciler,
   type ProjectWorkspaceCache,

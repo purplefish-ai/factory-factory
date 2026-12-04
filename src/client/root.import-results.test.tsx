@@ -53,12 +53,16 @@ vi.mock('@/client/lib/providers', () => ({
 vi.mock('@/client/lib/project-queries', () => ({
   useProjects: () => ({ projects: [{}] }),
 }));
-vi.mock('@/client/components/resizable-layout', () => ({
+vi.mock('@/client/layouts/app-shell/resizable-layout', () => ({
   AppLayout: ({ children }: { children: ReactNode }) => <main>{children}</main>,
 }));
-vi.mock('@/client/components/factory-update-banner', () => ({ FactoryUpdateBanner: () => null }));
-vi.mock('@/client/components/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
-vi.mock('@/client/components/model-catalog-warning', () => ({ ModelCatalogWarning: () => null }));
+vi.mock('@/client/layouts/app-shell/factory-update-banner', () => ({
+  FactoryUpdateBanner: () => null,
+}));
+vi.mock('@/client/layouts/app-shell/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
+vi.mock('@/client/layouts/app-shell/model-catalog-warning', () => ({
+  ModelCatalogWarning: () => null,
+}));
 vi.mock('@/client/features/workspace/workspace-notification-manager', () => ({
   WorkspaceNotificationManager: () => null,
 }));

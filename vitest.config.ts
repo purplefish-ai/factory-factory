@@ -6,7 +6,7 @@ import { coverage } from './vitest.coverage';
 // Keep whole-window replacements, native HTTP, cache reference identity and
 // cross-realm strict equality tests in their original process realms.
 const frontendForkTests = new Set([
-  'src/client/components/factory-update-banner.test.tsx',
+  'src/client/layouts/app-shell/factory-update-banner.test.tsx',
   'src/client/features/chat/agent-activity/tool-renderers/tool-expansion-state.test.ts',
   'src/client/features/workspace/closed-session-transcript-items.test.ts',
   'src/client/hooks/workspace-cache-reconciler.integration.test.tsx',

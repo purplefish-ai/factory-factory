@@ -24,7 +24,9 @@ vi.mock('@/client/lib/trpc', () => ({
     adversarialReview: { trigger: { useMutation: () => ({ ...review, isPending: false }) } },
   },
 }));
-vi.mock('@/client/hooks/use-toggle-ratcheting', () => ({ useToggleRatcheting: vi.fn() }));
+vi.mock('@/client/features/workspace/use-toggle-ratcheting', () => ({
+  useToggleRatcheting: vi.fn(),
+}));
 
 let root: Root;
 beforeEach(() => {

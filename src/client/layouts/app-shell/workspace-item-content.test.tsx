@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { within } from 'storybook/test';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
+import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { actFlushSync } from '@/test-utils/react-act';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -20,7 +20,7 @@ vi.mock('@phosphor-icons/react/dist/csr/GitPullRequest', () => ({
 }));
 vi.mock('@phosphor-icons/react/dist/csr/TreeStructure', () => ({ TreeStructureIcon: () => null }));
 
-vi.mock('@/client/components/workspace-status-icon', () => ({
+vi.mock('@/client/layouts/app-shell/workspace-status-icon', () => ({
   WorkspaceStatusIcon: () => createElement('span', null),
 }));
 

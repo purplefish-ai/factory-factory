@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
-import type { ProjectIssuesStatus } from '@/client/hooks/use-project-issues';
+import type { ProjectIssuesStatus } from '@/client/features/project-issues/use-project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
 import { SidebarProvider } from '@/components/ui/sidebar';
@@ -27,7 +27,9 @@ const issueState = vi.hoisted(() => ({
   issues: [] as NormalizedIssue[] | undefined,
   status: 'ready' as ProjectIssuesStatus,
 }));
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => issueState }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => issueState,
+}));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
 vi.mock('./theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./workspace-item-content', () => ({

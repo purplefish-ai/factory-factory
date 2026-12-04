@@ -2,16 +2,16 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import {
+  IssueRefreshRecoveryFixture,
+  exerciseIssueRefreshRecovery,
+} from '@/client/components/project-issues-recovery.story-fixtures';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
 import { trpc } from '@/client/lib/trpc';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
-import {
-  IssueRefreshRecoveryFixture,
-  exerciseIssueRefreshRecovery,
-} from './project-issues-recovery.story-fixtures';
 
 type State =
   | 'board-counts'

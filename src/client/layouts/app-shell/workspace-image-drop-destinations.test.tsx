@@ -13,7 +13,9 @@ import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { waitForReact } from '@/test-utils/react-act';
 import { AppSidebar } from './app-sidebar';
 
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => ({ issues: [] }),
+}));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
 vi.mock('./theme-toggle', () => ({ ThemeToggle: () => null }));
 // Keep draft storage real; the creation form's provider/backend discovery is unrelated to drop routing.

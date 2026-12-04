@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
-import { Logo } from '@/client/components/logo';
 import { PageShell } from '@/client/components/page-shell';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
@@ -14,8 +13,9 @@ import {
 } from '@/client/features/project/project-repo-form';
 import { SetupTerminalModal } from '@/client/features/project/setup-terminal-modal';
 import type { ScriptType } from '@/client/features/project/startup-script-form';
-import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
+import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-refresh';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
+import { Logo } from '@/client/layouts/app-shell/logo';
 import { runInBackground } from '@/client/lib/background-task';
 import { invalidateProjectLists } from '@/client/lib/project-cache';
 import { trpc } from '@/client/lib/trpc';

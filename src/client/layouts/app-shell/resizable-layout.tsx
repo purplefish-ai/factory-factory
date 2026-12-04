@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
-import { AppShortcuts } from '@/client/components/app-shortcuts';
-import { AppSidebar } from '@/client/components/app-sidebar';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { AppNavigationProvider, useNavigationProjects } from '@/client/features/navigation';
-import { useRouteSidebarState } from '@/client/hooks/use-sidebar-default-open';
+import { AppHeader } from '@/client/layouts/app-shell/app-header';
+import { AppShortcuts } from '@/client/layouts/app-shell/app-shortcuts';
+import { AppSidebar } from '@/client/layouts/app-shell/app-sidebar';
+import { useRouteSidebarState } from '@/client/layouts/app-shell/use-sidebar-default-open';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { HeaderRightSlot } from '@/client/components/app-header-context';
-import { ProjectHeader } from '@/client/components/project-header';
 import {
   KanbanBoard,
   KanbanControls,
@@ -8,6 +7,7 @@ import {
   KanbanProvider,
   useKanbanActions,
 } from '@/client/features/kanban';
+import { ProjectHeader } from '@/client/layouts/app-shell/project-header';
 import type { IssueProvider } from '@/shared/core';
 
 function BoardHeaderSlot({ project }: { project: { id: string; slug: string; name: string } }) {

@@ -2,8 +2,6 @@
 import { createContext, useContext } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { actFlushSync } from '@/test-utils/react-act';
-import { AppHeader } from './app-header';
 import {
   AppHeaderProvider,
   HeaderLeftExtraSlot,
@@ -11,7 +9,9 @@ import {
   HeaderRightSlot,
   HeaderRightEndSlot,
   useAppHeader,
-} from './app-header-context';
+} from '@/client/components/app-header-context';
+import { actFlushSync } from '@/test-utils/react-act';
+import { AppHeader } from './app-header';
 
 vi.mock('@/client/features/search', () => ({ GlobalSearch: () => <button>Search</button> }));
 vi.mock('@/client/features/host-metrics', () => ({ HostLoadIndicator: () => null }));

@@ -20,7 +20,7 @@ vi.mock('@/client/components/app-header-context', () => ({
   useAppHeader: () => undefined,
   HeaderLeftStartSlot: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/components/logo', () => ({ Logo: () => null }));
+vi.mock('@/client/layouts/app-shell/logo', () => ({ Logo: () => null }));
 vi.mock('@/client/components/project-selector', () => ({ ProjectSelectorDropdown: () => null }));
 vi.mock('@/client/features/data-import/data-import-button', () => ({
   DataImportButton: () => null,
@@ -35,7 +35,7 @@ vi.mock('@/client/features/project/startup-script-form', () => ({ StartupScriptF
 vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
   useProjectHeaderNavigation: () => ({ projects: [], selectedProjectSlug: '' }),
 }));
-vi.mock('@/client/hooks/use-cli-health-refresh', () => ({
+vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('@/client/lib/trpc', () => ({

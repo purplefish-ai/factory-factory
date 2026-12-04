@@ -23,7 +23,7 @@ vi.mock('react-router', () => ({
     createElement('a', { href: to }, children),
 }));
 
-vi.mock('@/client/components/pr-state-badge', () => ({
+vi.mock('@/client/features/workspace/pr-state-badge', () => ({
   PrStateBadge: () => createElement('span', null, 'PR'),
 }));
 

@@ -1,9 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import {
-  type ReviewProject,
-  useProjectReviewRequests,
-} from '@/client/hooks/use-project-review-requests';
 import { useIsMobile } from '@/hooks/use-mobile';
 import {
   ReviewDashboardSkeleton,
@@ -14,6 +10,7 @@ import { ReviewDetail } from './review-detail';
 import { useApproveReview, useCachedReviewDetails, useReviewDetailsQuery } from './review-queries';
 import { ReviewRouteState } from './review-route-state';
 import { reviewKey } from './types';
+import { type ReviewProject, useProjectReviewRequests } from './use-project-review-requests';
 import {
   useInitialReviewSelection,
   useReviewKeyboardShortcuts,

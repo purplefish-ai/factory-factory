@@ -1,6 +1,6 @@
-import type { UseToggleRatchetingReturn } from '@/client/hooks/use-toggle-ratcheting';
 import { PRDeliveryMode, type PRMonitoringProjection } from '@/shared/pr-monitoring';
 import type { PRMonitoringMenuProps } from './pr-monitoring-menu-items';
+import type { UseToggleRatchetingReturn } from './use-toggle-ratcheting';
 
 type MonitoringMenuState = Pick<PRMonitoringProjection, 'enabled'> &
   Partial<Pick<PRMonitoringProjection, 'deliveryMode' | 'bindingRevision' | 'pauseReason'>>;

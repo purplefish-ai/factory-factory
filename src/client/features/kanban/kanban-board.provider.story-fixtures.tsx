@@ -1,10 +1,10 @@
 import type { Meta } from '@storybook/react';
-import { AppHeader } from '@/client/components/app-header';
 import {
   AppHeaderProvider,
   HeaderLeftStartSlot,
   HeaderRightSlot,
 } from '@/client/components/app-header-context';
+import { AppHeader } from '@/client/layouts/app-shell/app-header';
 import type { StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { IssueProvider } from '@/shared/core/enums';

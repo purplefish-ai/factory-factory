@@ -9,7 +9,9 @@ import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { AppSidebar } from './app-sidebar';
 
-vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
+vi.mock('@/client/features/project-issues/use-project-issues', () => ({
+  useProjectIssues: () => ({ issues: [] }),
+}));
 const viewport = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('@/hooks/use-mobile', () => ({
   MOBILE_BREAKPOINT: 768,

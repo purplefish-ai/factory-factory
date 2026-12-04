@@ -43,7 +43,7 @@
   "src/backend/services/session/service/metadata/workspace-metadata-generator.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/backend/services/session/service/store/slash-command-cache.service.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/backend/trpc/session.trpc.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
-  "src/client/components/model-catalog-warning.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
+  "src/client/layouts/app-shell/model-catalog-warning.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/components/provider-cli-warning.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/chat/chat-input/chat-input.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/chat/chat-settings.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",

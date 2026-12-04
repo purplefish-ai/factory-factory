@@ -1,4 +1,4 @@
-import type { ServerWorkspace } from '@/client/components/use-workspace-list-state';
+import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import type { WorkspaceHeaderWorkspace, WorkspaceSwitchGroups } from './types';
 
 export function getCreatedAtMs(value: string | Date): number {

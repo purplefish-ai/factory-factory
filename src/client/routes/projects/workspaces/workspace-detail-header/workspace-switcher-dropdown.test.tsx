@@ -43,7 +43,7 @@ vi.mock('@/client/lib/trpc', () => ({
   },
 }));
 
-vi.mock('@/client/components/workspace-item-content', () => ({
+vi.mock('@/client/layouts/app-shell/workspace-item-content', () => ({
   WorkspaceItemContent: ({ workspace }: { workspace: { name: string } }) => (
     <span>{workspace.name}</span>
   ),

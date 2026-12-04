@@ -4,11 +4,11 @@ import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
-import { useCLIHealthRefresh } from '@/client/hooks/use-cli-health-refresh';
 import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useCLIHealthRefresh } from './use-cli-health-refresh';
 
 interface OnboardingCliHealthProps {
   onOpenTerminal: () => void;

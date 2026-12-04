@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { ServerLogsSection } from './server-logs-section';
 
-vi.mock('@/client/hooks/use-download-server-log', () => ({
+vi.mock('@/client/features/settings/use-download-server-log', () => ({
   useDownloadServerLog: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 

@@ -1,6 +1,6 @@
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { StatusDot, StatusIcon } from '@/client/components/status-indicators';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
-import { StatusDot, StatusIcon } from './status-indicators';
 
 interface WorkspaceStatusIconProps {
   pendingRequestType?: 'permission_request' | 'plan_approval' | 'user_question' | null;

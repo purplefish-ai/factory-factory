@@ -2,8 +2,8 @@ import { DownloadIcon } from '@phosphor-icons/react/dist/csr/Download';
 import { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText';
 import { Link as RouterLink } from 'react-router';
 import { SettingsSection } from '@/client/components/settings-section';
-import { useDownloadServerLog } from '@/client/hooks/use-download-server-log';
 import { Button } from '@/components/ui/button';
+import { useDownloadServerLog } from './use-download-server-log';
 
 export function ServerLogsSection() {
   const downloadLog = useDownloadServerLog();

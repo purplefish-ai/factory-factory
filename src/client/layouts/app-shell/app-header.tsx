@@ -1,13 +1,13 @@
 import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
 import { SidebarSimpleIcon } from '@phosphor-icons/react/dist/csr/SidebarSimple';
+import { useAppHeaderSetters, useAppHeaderState } from '@/client/components/app-header-context';
+import { IconButton } from '@/client/components/icon-button';
 import { HostLoadIndicator } from '@/client/features/host-metrics';
 import { GlobalSearch } from '@/client/features/search';
 import { ShortcutKeys } from '@/client/features/shortcuts';
 import { getAriaKeyShortcuts } from '@/client/lib/keyboard-shortcuts';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { useAppHeaderSetters, useAppHeaderState } from './app-header-context';
-import { IconButton } from './icon-button';
 import './app-header.css';
 
 function SidebarToggleButton() {

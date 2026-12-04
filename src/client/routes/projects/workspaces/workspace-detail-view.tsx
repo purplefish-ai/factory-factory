@@ -4,7 +4,6 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
-import { WorkspaceToolsDrawer } from '@/client/components/workspace-tools-drawer';
 import { ErrorBoundary } from '@/client/error-boundary';
 import type { SubagentSelection } from '@/client/features/subagents';
 import { type ArchiveChildCount, ArchiveWorkspaceDialog } from '@/client/features/workspace';
@@ -13,6 +12,7 @@ import type { SessionQueuedMessageCount } from '@/client/features/workspace/sess
 import { WorkspaceContentView } from '@/client/features/workspace/workspace-content-view';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
+import { WorkspaceToolsDrawer } from '@/client/routes/projects/workspaces/workspace-tools-drawer';
 import { Button } from '@/components/ui/button';
 import { ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable';
 import { SessionlessSetupFailure } from './sessionless-setup-failure';

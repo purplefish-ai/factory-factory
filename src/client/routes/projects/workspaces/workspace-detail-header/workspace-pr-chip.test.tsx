@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ToggleRatchetingInput } from '@/client/hooks/use-toggle-ratcheting';
+import type { ToggleRatchetingInput } from '@/client/features/workspace/use-toggle-ratcheting';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { WorkspaceHeaderWorkspace } from './types';
 import { WorkspacePrChip } from './workspace-pr-chip';

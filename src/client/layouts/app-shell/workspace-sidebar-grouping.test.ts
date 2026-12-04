@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
-import type { ServerWorkspace } from './use-workspace-list-state';
+import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
 
 function makeWorkspace(

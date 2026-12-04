@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { WorkspaceToolsDrawer } from '@/client/components/workspace-tools-drawer';
+import { WorkspaceToolsDrawer } from '@/client/routes/projects/workspaces/workspace-tools-drawer';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { WorkspaceHeaderFixture } from './workspace-header-fixture';

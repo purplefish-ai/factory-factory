@@ -1,4 +1,4 @@
-import type { ServerWorkspace } from './use-workspace-list-state';
+import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
 
 type NavigableWorkspace = Pick<ServerWorkspace, 'id' | 'pendingRequestType'>;

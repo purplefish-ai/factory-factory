@@ -6,9 +6,9 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceItemContent } from '@/client/components/workspace-item-content';
 import { KanbanCard } from '@/client/features/kanban';
 import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
+import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import {
   type ProjectWorkspace,
   projectSnapshotToWorkspace,
@@ -26,7 +26,7 @@ const actions = vi.hoisted(() => ({
   review: vi.fn(),
   toggle: vi.fn(),
 }));
-vi.mock('@/client/hooks/use-toggle-ratcheting', () => ({
+vi.mock('@/client/features/workspace/use-toggle-ratcheting', () => ({
   useToggleRatcheting: () => ({
     mutate: actions.toggle,
     isPending: false,

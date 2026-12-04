@@ -21,7 +21,7 @@ vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
     handleCurrentProjectSelect: vi.fn(),
   }),
 }));
-vi.mock('@/client/hooks/use-download-server-log', () => ({
+vi.mock('@/client/features/settings/use-download-server-log', () => ({
   useDownloadServerLog: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock('@/components/ui/select', () => ({

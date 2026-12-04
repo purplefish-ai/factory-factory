@@ -4,7 +4,7 @@ import type { ReactElement } from 'react';
 import { memo } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
 import { OutputBlock } from '@/client/components/output-block';
-import { TodoItem } from '@/client/components/todo-item';
+import { TodoItem } from '@/client/features/chat/todo-item';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { Progress } from '@/components/ui/progress';
 import type { ToolResultContentValue } from '@/lib/chat-protocol';
