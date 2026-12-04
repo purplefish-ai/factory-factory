@@ -213,3 +213,30 @@ it('starts every settled search from the first page, including a return to an ea
   search('foo');
   expect(lastQuery()).toMatchObject({ search: 'foo', offset: 0 });
 });
+
+it('ignores a level or time range the selects do not offer', () => {
+  void act(() =>
+    root.render(
+      <MemoryRouter initialEntries={['/admin/logs']}>
+        <ServerLogsPage />
+      </MemoryRouter>
+    )
+  );
+  const [level, range] = container.querySelectorAll('select');
+  const choose = (select: HTMLSelectElement | undefined, value: string) =>
+    void act(() => {
+      if (select) {
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+  choose(level, 'warn');
+  choose(range, '60');
+  const chosen = mocks.query.mock.lastCall?.[0];
+  expect(chosen).toMatchObject({ level: 'warn', since: expect.any(String) });
+
+  // No option has these values, so each select reports an empty one.
+  choose(level, 'fatal');
+  choose(range, '7');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(chosen);
+});

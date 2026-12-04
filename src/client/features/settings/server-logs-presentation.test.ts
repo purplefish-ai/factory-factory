@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { LOGS_PAGE_SIZE } from './server-log-filters';
+import {
+  formatPageLabel,
+  formatTotalEntriesLabel,
+  getLevelBadgeVariant,
+  getPaginationState,
+} from './server-logs-presentation';
+
+describe('getLevelBadgeVariant', () => {
+  it('maps each level to a badge variant', () => {
+    expect(getLevelBadgeVariant('error')).toBe('destructive');
+    expect(getLevelBadgeVariant('warn')).toBe('default');
+    expect(getLevelBadgeVariant('info')).toBe('secondary');
+    expect(getLevelBadgeVariant('debug')).toBe('outline');
+    expect(getLevelBadgeVariant('trace')).toBe('outline');
+  });
+});
+
+describe('formatTotalEntriesLabel', () => {
+  it('shows an exact count, a lower bound, or zero before data', () => {
+    expect(formatTotalEntriesLabel({ total: 12, totalIsExact: true, hasMore: false })).toBe('12');
+    expect(formatTotalEntriesLabel({ total: 5000, totalIsExact: false, hasMore: true })).toBe(
+      'at least 5000'
+    );
+    expect(formatTotalEntriesLabel(undefined)).toBe('0');
+  });
+});
+
+describe('getPaginationState', () => {
+  it('hides pagination for a single page', () => {
+    expect(getPaginationState({ total: 3, totalIsExact: true, hasMore: false }, 0)).toEqual({
+      currentPage: 1,
+      totalPages: 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+      showPagination: false,
+    });
+  });
+
+  it('counts pages when the total is exact', () => {
+    expect(
+      getPaginationState(
+        { total: 2 * LOGS_PAGE_SIZE + 1, totalIsExact: true, hasMore: true },
+        LOGS_PAGE_SIZE
+      )
+    ).toEqual({
+      currentPage: 2,
+      totalPages: 3,
+      hasPreviousPage: true,
+      hasNextPage: true,
+      showPagination: true,
+    });
+  });
+
+  it('has no page count when the total is a lower bound', () => {
+    expect(
+      getPaginationState({ total: LOGS_PAGE_SIZE, totalIsExact: false, hasMore: true }, 0)
+    ).toMatchObject({ totalPages: null, hasNextPage: true, showPagination: true });
+  });
+
+  it('keeps Previous on a later page with no data yet', () => {
+    expect(getPaginationState(undefined, LOGS_PAGE_SIZE)).toMatchObject({
+      currentPage: 2,
+      hasPreviousPage: true,
+      hasNextPage: false,
+      showPagination: true,
+    });
+  });
+});
+
+describe('formatPageLabel', () => {
+  it('includes the page count when known', () => {
+    expect(formatPageLabel(2, 5)).toBe('Page 2 of 5');
+    expect(formatPageLabel(2, null)).toBe('Page 2');
+  });
+});

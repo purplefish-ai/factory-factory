@@ -1,21 +1,16 @@
 import { CalendarIcon } from '@phosphor-icons/react/dist/csr/Calendar';
-import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DownloadIcon } from '@phosphor-icons/react/dist/csr/Download';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { keepPreviousData } from '@tanstack/react-query';
-import { Fragment, useEffect, useState } from 'react';
-import { EmptyState } from '@/client/components/empty-state';
+import { useState } from 'react';
 import { QueryState } from '@/client/components/query-state';
 import { SectionLabel } from '@/client/components/section-label';
 import { SettingsSection } from '@/client/components/settings-section';
-import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { useDownloadServerLog } from '@/client/hooks/use-download-server-log';
-import { formatDate, formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { formatDate } from '@/client/lib/date-time';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar as DatePickerCalendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
@@ -27,45 +22,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { LOG_LEVEL_OPTIONS, LOG_TIME_RANGE_OPTIONS } from './server-log-filters';
+import { ServerLogTable } from './server-log-table';
+import {
+  formatPageLabel,
+  formatTotalEntriesLabel,
+  getPaginationState,
+} from './server-logs-presentation';
 import { SettingsPageLayout } from './settings-page-layout';
-
-const PAGE_SIZE = 200;
-
-type LogLevel = 'error' | 'warn' | 'info' | 'debug';
-type LogsResultMeta = {
-  total: number;
-  totalIsExact: boolean;
-  hasMore: boolean;
-};
-
-function getLevelBadgeVariant(level: string): 'default' | 'secondary' | 'destructive' | 'outline' {
-  switch (level) {
-    case 'error':
-      return 'destructive';
-    case 'warn':
-      return 'default';
-    case 'info':
-      return 'secondary';
-    default:
-      return 'outline';
-  }
-}
-
-function formatDateLabel(date: Date | undefined): string {
-  if (!date) {
-    return '';
-  }
-  return formatDate(date);
-}
+import { useServerLogFilters } from './use-server-log-filters';
 
 function DatePicker({
   date,
@@ -92,7 +58,7 @@ function DatePicker({
             )}
           >
             <CalendarIcon />
-            <span className="truncate">{date ? formatDateLabel(date) : placeholder}</span>
+            <span className="truncate">{date ? formatDate(date) : placeholder}</span>
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
@@ -112,160 +78,17 @@ function DatePicker({
   );
 }
 
-function computeTimeRange(
-  timeRange: string,
-  sinceDate: Date | undefined,
-  untilDate: Date | undefined,
-  relativeMinute: number
-): { since?: string; until?: string } {
-  if (timeRange === 'custom') {
-    return {
-      since: sinceDate
-        ? new Date(sinceDate.getFullYear(), sinceDate.getMonth(), sinceDate.getDate()).toISOString()
-        : undefined,
-      until: untilDate
-        ? new Date(
-            untilDate.getFullYear(),
-            untilDate.getMonth(),
-            untilDate.getDate(),
-            23,
-            59,
-            59,
-            999
-          ).toISOString()
-        : undefined,
-    };
-  }
-  if (timeRange !== 'all') {
-    return {
-      since: new Date((relativeMinute - Number.parseInt(timeRange, 10)) * 60_000).toISOString(),
-    };
-  }
-  return {};
-}
-
-function formatTotalEntriesLabel(data: LogsResultMeta | undefined): string {
-  if (!data) {
-    return '0';
-  }
-  if (data.totalIsExact) {
-    return String(data.total);
-  }
-  return `at least ${data.total}`;
-}
-
-function getPaginationState(data: LogsResultMeta | undefined, offset: number) {
-  const totalPages = data?.totalIsExact ? Math.ceil(data.total / PAGE_SIZE) : null;
-  const hasPreviousPage = offset > 0;
-  const hasNextPage = Boolean(data?.hasMore);
-  return {
-    totalPages,
-    hasPreviousPage,
-    hasNextPage,
-    showPagination: hasPreviousPage || hasNextPage || (totalPages != null && totalPages > 1),
-  };
-}
-
-function formatPageLabel(currentPage: number, totalPages: number | null): string {
-  if (totalPages == null) {
-    return `Page ${currentPage}`;
-  }
-  return `Page ${currentPage} of ${totalPages}`;
-}
-
+/** The server logs page: search, level and time filters over the structured server log. */
 export function ServerLogsPage() {
-  const [search, setSearch] = useState('');
-  const [level, setLevel] = useState<LogLevel | 'all'>('all');
-  const [timeRange, setTimeRange] = useState<string>('all');
-  const [relativeMinute, setRelativeMinute] = useState(() => Math.floor(Date.now() / 60_000));
-
-  // Advance relative windows even when polling returns structurally identical data.
-  // Minute precision keeps ordinary renders from creating new query keys.
-  useEffect(() => {
-    if (timeRange === 'all' || timeRange === 'custom') {
-      return;
-    }
-    const timer = setInterval(() => setRelativeMinute(Math.floor(Date.now() / 60_000)), 10_000);
-    return () => clearInterval(timer);
-  }, [timeRange]);
-  const [sinceDate, setSinceDate] = useState<Date | undefined>();
-  const [untilDate, setUntilDate] = useState<Date | undefined>();
-  const debouncedSearch = useDebouncedValue(search, 300);
-  const [offset, setOffset] = useState(0);
-  // Each new search starts from the first page.
-  const [pagedSearch, setPagedSearch] = useState(debouncedSearch);
-  if (pagedSearch !== debouncedSearch) {
-    setPagedSearch(debouncedSearch);
-    setOffset(0);
-  }
-  const [expandedRows, setExpandedRows] = useState<Set<string>>(new Set());
-
-  const handleLevelChange = (v: string) => {
-    setLevel(v as LogLevel | 'all');
-    setOffset(0);
-  };
-
-  const handleTimeRangeChange = (v: string) => {
-    setTimeRange(v);
-    setRelativeMinute(Math.floor(Date.now() / 60_000));
-    if (v !== 'custom') {
-      setSinceDate(undefined);
-      setUntilDate(undefined);
-    }
-    setOffset(0);
-  };
-
-  const handleSinceDateChange = (date: Date | undefined) => {
-    setSinceDate(date);
-    setTimeRange('custom');
-    setOffset(0);
-  };
-
-  const handleUntilDateChange = (date: Date | undefined) => {
-    setUntilDate(date);
-    setTimeRange('custom');
-    setOffset(0);
-  };
-
-  const handleClearDates = () => {
-    setSinceDate(undefined);
-    setUntilDate(undefined);
-    setTimeRange('all');
-    setOffset(0);
-  };
-
-  const { since, until } = computeTimeRange(timeRange, sinceDate, untilDate, relativeMinute);
-
-  const logsQuery = trpc.admin.getLogs.useQuery(
-    {
-      search: debouncedSearch || undefined,
-      level: level === 'all' ? undefined : level,
-      since,
-      until,
-      limit: PAGE_SIZE,
-      offset,
-    },
-    { refetchInterval: POLL_INTERVAL_MS.activity, placeholderData: keepPreviousData }
-  );
+  const logFilters = useServerLogFilters();
+  const { filters } = logFilters;
+  const logsQuery = trpc.admin.getLogs.useQuery(logFilters.queryInput, {
+    refetchInterval: POLL_INTERVAL_MS.activity,
+    placeholderData: keepPreviousData,
+  });
   const { data } = logsQuery;
-
   const downloadLog = useDownloadServerLog();
-
-  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
-  const pagination = getPaginationState(data, offset);
-  const totalEntriesLabel = formatTotalEntriesLabel(data);
-
-  const toggleRow = (rowId: string) => {
-    setExpandedRows((prev) => {
-      const next = new Set(prev);
-      if (next.has(rowId)) {
-        next.delete(rowId);
-      } else {
-        next.add(rowId);
-      }
-      return next;
-    });
-  };
+  const pagination = getPaginationState(data, filters.offset);
 
   return (
     <SettingsPageLayout>
@@ -292,54 +115,50 @@ export function ServerLogsPage() {
           </Button>
         }
       >
-        {/* Controls */}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full sm:min-w-[200px] sm:max-w-sm sm:flex-1">
             <MagnifyingGlassIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search logs"
               placeholder="Search messages or components…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={logFilters.searchInput}
+              onChange={(e) => logFilters.setSearchInput(e.target.value)}
               className="pl-9"
             />
           </div>
-          <Select value={level} onValueChange={handleLevelChange}>
+          <Select value={filters.level} onValueChange={logFilters.setLevel}>
             <SelectTrigger aria-label="Log level" className="w-full sm:w-[130px]">
               <SelectValue placeholder="Level" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All levels</SelectItem>
-              <SelectItem value="error">Error</SelectItem>
-              <SelectItem value="warn">Warn</SelectItem>
-              <SelectItem value="info">Info</SelectItem>
-              <SelectItem value="debug">Debug</SelectItem>
+              {LOG_LEVEL_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
-          <Select value={timeRange} onValueChange={handleTimeRangeChange}>
+          <Select value={filters.timeRange} onValueChange={logFilters.setTimeRange}>
             <SelectTrigger aria-label="Time range" className="w-full sm:w-[150px]">
               <SelectValue placeholder="Time range" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All time</SelectItem>
-              <SelectItem value="5">Last 5 minutes</SelectItem>
-              <SelectItem value="15">Last 15 minutes</SelectItem>
-              <SelectItem value="60">Last hour</SelectItem>
-              <SelectItem value="360">Last 6 hours</SelectItem>
-              <SelectItem value="1440">Last 24 hours</SelectItem>
-              <SelectItem value="custom">Custom range</SelectItem>
+              {LOG_TIME_RANGE_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Custom date range pickers */}
-        {timeRange === 'custom' && (
+        {filters.timeRange === 'custom' && (
           <div className="rounded-lg border border-dashed bg-muted/30 px-3 py-3 sm:px-4">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
               <div className="w-full sm:w-auto">
                 <DatePicker
-                  date={sinceDate}
-                  onSelect={handleSinceDateChange}
+                  date={filters.sinceDate}
+                  onSelect={logFilters.setSinceDate}
                   label="From"
                   placeholder="Start date"
                 />
@@ -349,15 +168,15 @@ export function ServerLogsPage() {
               </div>
               <div className="w-full sm:w-auto">
                 <DatePicker
-                  date={untilDate}
-                  onSelect={handleUntilDateChange}
+                  date={filters.untilDate}
+                  onSelect={logFilters.setUntilDate}
                   label="To"
                   placeholder="End date"
                 />
               </div>
-              {(sinceDate || untilDate) && (
+              {(filters.sinceDate || filters.untilDate) && (
                 <div className="flex h-9 items-center">
-                  <Button variant="ghost" size="sm" onClick={handleClearDates}>
+                  <Button variant="ghost" size="sm" onClick={logFilters.clearDates}>
                     <XIcon />
                     Clear
                   </Button>
@@ -375,119 +194,33 @@ export function ServerLogsPage() {
         >
           {(logs) => (
             <>
-              {/* Results info */}
               <div className="text-sm text-muted-foreground">
-                {totalEntriesLabel} entries
-                {debouncedSearch && ' matching search'}
-                {level !== 'all' && ` (${level})`}
+                {formatTotalEntriesLabel(logs)} entries
+                {filters.search && ' matching search'}
+                {filters.level !== 'all' && ` (${filters.level})`}
               </div>
 
-              {/* Table */}
-              <div className="overflow-hidden rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="w-[180px]">Timestamp</TableHead>
-                      <TableHead className="w-[80px]">Level</TableHead>
-                      <TableHead className="w-[160px]">Component</TableHead>
-                      <TableHead>Message</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {logs.entries.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4}>
-                          <EmptyState
-                            size="compact"
-                            title="No log entries found"
-                            description="Try a different search, log level, or time range."
-                          />
-                        </TableCell>
-                      </TableRow>
-                    )}
-                    {logs.entries.map((entry, i) => {
-                      // Content-based prefix for stability across refetches, with index suffix for uniqueness
-                      const rowId = `${entry.timestamp}-${entry.level}-${entry.component}-${i}`;
-                      const isExpanded = expandedRows.has(rowId);
-                      const fullEntry = {
-                        level: entry.level,
-                        timestamp: entry.timestamp,
-                        component: entry.component,
-                        message: entry.message,
-                        context: entry.context,
-                      };
-                      return (
-                        <Fragment key={rowId}>
-                          <TableRow
-                            className="cursor-pointer hover:bg-muted/50"
-                            onClick={() => toggleRow(rowId)}
-                          >
-                            <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                              <div className="flex items-center gap-1">
-                                {isExpanded ? (
-                                  <CaretDownIcon className="w-3.5 h-3.5 shrink-0" />
-                                ) : (
-                                  <CaretRightIcon className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                                <time
-                                  dateTime={toDateTimeIso(entry.timestamp)}
-                                  title={entry.timestamp}
-                                >
-                                  {formatDateTime(entry.timestamp, { precision: 'second' })}
-                                </time>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={getLevelBadgeVariant(entry.level)}>
-                                {entry.level}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">{entry.component}</TableCell>
-                            <TableCell className="max-w-md truncate" title={entry.message}>
-                              {entry.message}
-                            </TableCell>
-                          </TableRow>
-                          {isExpanded && (
-                            <TableRow>
-                              <TableCell colSpan={4} className="bg-muted/30 p-4">
-                                <div className="space-y-2">
-                                  <SectionLabel asChild>
-                                    <div>Raw JSON</div>
-                                  </SectionLabel>
-                                  <pre className="bg-background border rounded-md p-3 text-xs overflow-x-auto max-h-96 overflow-y-auto">
-                                    {JSON.stringify(fullEntry, null, 2)}
-                                  </pre>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+              <ServerLogTable entries={logs.entries} />
 
-              {/* Pagination */}
               {pagination.showPagination && (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={!pagination.hasPreviousPage}
-                    onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                    onClick={logFilters.previousPage}
                     className="w-full sm:w-auto"
                   >
                     Previous
                   </Button>
                   <span className="text-sm text-muted-foreground">
-                    {formatPageLabel(currentPage, pagination.totalPages)}
+                    {formatPageLabel(pagination.currentPage, pagination.totalPages)}
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={!pagination.hasNextPage}
-                    onClick={() => setOffset(offset + PAGE_SIZE)}
+                    onClick={logFilters.nextPage}
                     className="w-full sm:w-auto"
                   >
                     Next
