@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
 import { trpc } from '@/client/lib/trpc';
@@ -249,7 +250,11 @@ function SlackChannelPicker({
           </option>
         ))}
       </select>
-      {channels.isError && <FieldError>{channels.error.message}</FieldError>}
+      {channels.isError && (
+        <StatusCallout tone="danger" role="alert" title="Couldn't load Slack channels">
+          {channels.error.message}
+        </StatusCallout>
+      )}
       {channels.hasNextPage && (
         <Button
           type="button"

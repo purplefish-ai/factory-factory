@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -66,7 +66,11 @@ export function SlackConnectionsView(props: SlackConnectionsViewProps) {
       <CardContent className="space-y-4">
         <SlackSetupGuide />
         {props.loading && <Loading size="compact" message="Loading Slack connections…" />}
-        {props.error && <FieldError>{props.error}</FieldError>}
+        {props.error && (
+          <StatusCallout tone="danger" role="alert">
+            {props.error}
+          </StatusCallout>
+        )}
         {props.notice && (
           <p role="status" className="text-sm">
             {props.notice}

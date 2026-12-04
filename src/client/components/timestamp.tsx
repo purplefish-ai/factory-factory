@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { useNow } from '@/client/hooks/use-now';
 import {
   type DateInput,
   formatDate,
@@ -21,10 +22,35 @@ export interface TimestampProps extends Omit<ComponentProps<'time'>, 'dateTime' 
   precision?: 'minute' | 'second';
 }
 
-function formatVisible(value: DateInput, format: TimestampFormat, precision: 'minute' | 'second') {
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+
+/** How often a relative label can change: seconds, then minutes, then hours. */
+function relativeResolution(value: Date | undefined, now: number) {
+  const age = value ? Math.abs(now - value.getTime()) : Number.POSITIVE_INFINITY;
+  if (age < MINUTE) {
+    return SECOND;
+  }
+  if (age < HOUR) {
+    return 30 * SECOND;
+  }
+  return age < 24 * HOUR ? 5 * MINUTE : HOUR;
+}
+
+/** Re-renders from the shared clock, only as often as its label can change. */
+function RelativeText({ value }: { value: DateInput }) {
+  const date = toDateTimeIso(value);
+  const now = useNow(relativeResolution(date ? new Date(date) : undefined, Date.now()));
+  return formatRelativeTime(value, now);
+}
+
+function formatAbsolute(
+  value: DateInput,
+  format: Exclude<TimestampFormat, 'relative'>,
+  precision: 'minute' | 'second'
+) {
   switch (format) {
-    case 'relative':
-      return formatRelativeTime(value);
     case 'date':
       return formatDate(value);
     case 'datetime':
@@ -37,7 +63,7 @@ function formatVisible(value: DateInput, format: TimestampFormat, precision: 'mi
 /**
  * The one way to show a date: a `<time>` element with the machine-readable
  * value, the text from `src/client/lib/date-time.ts` in the browser's locale
- * and, unless the text already says it, the full date and time to the second as
+ * (a relative label keeps itself current from one shared clock) and, unless the text already says it, the full date and time to the second as
  * its title, so a relative or short value can be read exactly on hover. Pass
  * `title` to replace it. Strings that are not rendered (titles, toasts) call the
  * library functions directly.
@@ -56,7 +82,11 @@ export function Timestamp({
       : undefined;
   return (
     <time {...props} dateTime={dateTime} title={title ?? fullTitle}>
-      {formatVisible(value, format, precision)}
+      {format === 'relative' ? (
+        <RelativeText value={value} />
+      ) : (
+        formatAbsolute(value, format, precision)
+      )}
     </time>
   );
 }

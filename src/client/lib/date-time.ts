@@ -105,13 +105,14 @@ const NOW_WINDOW_MS = 5000;
  */
 export function formatRelativeTime(value: DateInput, now: Date | number = Date.now()): string {
   const date = parseDate(value);
-  if (!date) {
+  const reference = parseDate(now);
+  if (!(date && reference)) {
     return 'Unknown date';
   }
-  if (Math.abs(Number(now) - date.getTime()) <= NOW_WINDOW_MS) {
+  if (Math.abs(reference.getTime() - date.getTime()) <= NOW_WINDOW_MS) {
     return 'now';
   }
-  return formatDistanceStrict(date, now, { addSuffix: true });
+  return formatDistanceStrict(date, reference, { addSuffix: true });
 }
 
 /** Valid machine-readable time, including milliseconds; invalid dates omit the attribute. */

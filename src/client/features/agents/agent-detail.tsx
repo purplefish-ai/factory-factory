@@ -1,6 +1,6 @@
 import { CalendarIcon } from '@phosphor-icons/react/dist/csr/Calendar';
 import type { ReactNode } from 'react';
-import { FieldError } from '@/client/components/field-error';
+import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -65,7 +65,11 @@ export function AgentDetail({
         <p className="text-xs text-muted-foreground">
           Pause affects future runs. A running workspace continues unchanged.
         </p>
-        {error && <FieldError>{error}</FieldError>}
+        {error && (
+          <StatusCallout tone="danger" role="alert">
+            {error}
+          </StatusCallout>
+        )}
       </div>
       <section className="space-y-3 border-t pt-6">
         <h3 className="text-sm font-semibold">Instructions</h3>

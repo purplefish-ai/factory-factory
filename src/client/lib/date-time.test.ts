@@ -130,6 +130,13 @@ describe('client date and time presentation', () => {
     );
   });
 
+  it.each([new Date(Number.NaN), Number.NaN, Infinity])(
+    'describes any date as unknown against an invalid reference time %s',
+    (now) => {
+      expect(formatRelativeTime(instant, now)).toBe('Unknown date');
+    }
+  );
+
   it.each([null, undefined, '', 'not a date', new Date(Number.NaN), Number.NaN, Infinity])(
     'provides a readable fallback and omits invalid machine dates for %s',
     (value) => {

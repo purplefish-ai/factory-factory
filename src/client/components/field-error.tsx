@@ -7,17 +7,23 @@ export interface FieldErrorProps extends Omit<ComponentProps<'p'>, 'role'> {
 }
 
 /**
- * An inline error under a field or a form: why a value was rejected or why the
- * request it made failed. It is announced when it appears (`role="alert"`);
+ * An inline error under a field or a form: why a value was rejected or why
+ * submitting the form failed. It is announced when it appears (`role="alert"`);
  * pass `id` and point the field's `aria-describedby` at it to tie the two
  * together. Renders nothing without children, so callers can pass a possibly
  * empty message.
  *
- * A block-level error (a failed load, an error with actions or a title) is a
- * `StatusCallout` instead.
+ * A failed load, a failed action from a button outside a form, and an error
+ * with actions or a title are a danger `StatusCallout` instead
+ * (docs/status-colors.md#callouts-and-chips).
  */
 export function FieldError({ size = 'md', className, children, ...props }: FieldErrorProps) {
-  if (children === null || children === undefined || children === false || children === '') {
+  if (
+    children === null ||
+    children === undefined ||
+    typeof children === 'boolean' ||
+    children === ''
+  ) {
     return null;
   }
   return (

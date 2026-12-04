@@ -1,5 +1,5 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
-import { FieldError } from '@/client/components/field-error';
+import { StatusCallout } from '@/client/components/status-callout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EventRun } from './types';
@@ -135,7 +135,11 @@ export function EventRunSlackDeliveries({
           );
         })}
       </ul>
-      {error && <FieldError>{error}</FieldError>}
+      {error && (
+        <StatusCallout tone="danger" role="alert" size="sm">
+          {error}
+        </StatusCallout>
+      )}
     </div>
   );
 }

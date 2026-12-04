@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
@@ -252,7 +251,11 @@ export function CodexAccountsSettings() {
         }}
         onUpdate={(id, enabled) => update.mutate({ id, enabled })}
       />
-      {!open && error && <FieldError>{error}</FieldError>}
+      {!open && error && (
+        <StatusCallout tone="danger" role="alert">
+          {error}
+        </StatusCallout>
+      )}
       <CodexAccountLoginDialog
         key={open ? 'open' : 'closed'}
         open={open}

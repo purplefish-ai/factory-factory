@@ -26,7 +26,10 @@ describe('FieldError', () => {
     expect(dense?.classList).not.toContain('text-sm');
   });
 
-  it.each([null, undefined, false, ''])('renders nothing for an empty message: %j', (message) => {
-    expect(render(<FieldError>{message}</FieldError>).innerHTML).toBe('');
-  });
+  it.each([null, undefined, false, true, ''])(
+    'renders nothing for an empty message: %j',
+    (message) => {
+      expect(render(<FieldError>{message}</FieldError>).innerHTML).toBe('');
+    }
+  );
 });

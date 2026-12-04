@@ -126,11 +126,13 @@ Its layout is `Callout` in `src/components/ui/callout.tsx`. App code uses
 composes `Callout` with the tone map's surface and icon, as
 `mermaid-diagram.tsx` does.
 
-`FieldError` is the plain inline error under a field or a form, for a rejected
-value or a failed request: `text-destructive` at `text-sm`, or `text-xs` with
-`size="sm"` on dense surfaces, always with `role="alert"`. Give it an `id` and
-point the field's `aria-describedby` at it. An error that has a title or
-actions, or that replaces a section's content, is a `StatusCallout`.
+`FieldError` is the plain inline error under a field or a form: a rejected
+value, or a failed submit of that form. It is `text-destructive` at `text-sm`,
+or `text-xs` with `size="sm"` on dense surfaces, always with `role="alert"`.
+Give it an `id` and point the field's `aria-describedby` at it. A failed load, a
+failed action from a button outside a form (pause, delete, acknowledge, retry)
+and an error with a title or actions are danger `StatusCallout`s
+(`QueryErrorState` for a query with nothing to show).
 
 `StatusChip` uses `text-2xs` at its default `sm` size and `text-xs` at `md`,
 with an optional tone icon, and passes span attributes through (`title`, `role`,

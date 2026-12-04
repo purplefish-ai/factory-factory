@@ -1,8 +1,8 @@
 import { ArrowLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowLeft';
 import { useEffect, useState } from 'react';
-import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
+import { StatusCallout } from '@/client/components/status-callout';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import type { WorkspaceMailSummary } from '@/shared/workspace-mail';
@@ -154,7 +154,9 @@ export function WorkspaceMailDetail({
             : 'Acknowledging confirms receipt of this message.'}
         </p>
         {ackError && (
-          <FieldError className="mb-3">Couldn't acknowledge message. {ackError}</FieldError>
+          <StatusCallout tone="danger" role="alert" size="sm" className="mb-3">
+            Couldn't acknowledge message. {ackError}
+          </StatusCallout>
         )}
         {body && (
           <div className="whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">
