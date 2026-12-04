@@ -11,6 +11,7 @@ import {
   type ReviewDashboardViewProps,
   ReviewsEmptyState,
 } from './review-dashboard-view';
+import { ReviewRouteState } from './review-route-state';
 import { type ReviewRequest, reviewKey } from './types';
 
 const CREATED_AT = '2026-11-30T09:00:00Z';
@@ -148,6 +149,21 @@ export const Loading: Story = {
 
 export const Empty: Story = {
   render: () => <ReviewsEmptyState onRefresh={fn()} />,
+};
+
+/** The review list failed to load: a danger callout with Retry in place of the list. */
+export const LoadError: Story = {
+  render: () => (
+    <ReviewRouteState
+      error="GitHub CLI must be installed and authenticated to load reviews"
+      onRetry={fn()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole('alert');
+    await expect(alert).toHaveTextContent('GitHub CLI must be installed');
+    await expect(within(alert).getByRole('button', { name: 'Retry' })).toBeVisible();
+  },
 };
 
 const project = { id: 'acme-id', githubOwner: 'acme', githubRepo: 'app' };
