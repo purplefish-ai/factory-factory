@@ -48,7 +48,7 @@ export function WorkspaceStatusBadge({
     <StatusChip tone={config.tone} size="md" className={className}>
       <Icon
         aria-hidden="true"
-        className={cn('h-3 w-3', config.spin && 'animate-spin motion-reduce:animate-none')}
+        className={cn('size-3', config.spin && 'animate-spin motion-reduce:animate-none')}
       />
       {config.label}
     </StatusChip>

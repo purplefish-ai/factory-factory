@@ -210,7 +210,7 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
                 className="text-primary underline hover:no-underline inline-flex items-center gap-0.5"
               >
                 {children}
-                <FileCodeIcon className="h-3 w-3 shrink-0" />
+                <FileCodeIcon className="size-3 shrink-0" />
               </a>
             </MarkdownLinkContext>
           );
@@ -224,7 +224,7 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
             className="text-primary underline hover:no-underline inline-flex items-center gap-0.5"
           >
             {children}
-            <ArrowSquareOutIcon className="h-3 w-3 shrink-0" />
+            <ArrowSquareOutIcon className="size-3 shrink-0" />
           </a>
         );
         return (

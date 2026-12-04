@@ -2,9 +2,9 @@ import { describeRuleFixtures } from '../testing/rule-fixtures';
 
 describeRuleFixtures('button-icon-size', {
   rejected: [
-    'const x = <Button size="sm"><PlayIcon className="h-3 w-3" />Run</Button>;',
+    'const x = <Button size="sm"><PlayIcon className="h-3" />Run</Button>;',
     'const x = <Button>{busy ? <XIcon className="mr-1 md:w-4" /> : null}Go</Button>;',
-    'const x = <IconButton label="Close"><span><XIcon className="h-5 w-5" /></span></IconButton>;',
+    'const x = <IconButton label="Close"><span><XIcon className="w-5" /></span></IconButton>;',
     'const x = <Button size="sm"><DownloadIcon className="mr-2" />Export</Button>;',
     'const x = <Button size="sm"><DownloadIcon className="m-1" />Export</Button>;',
     'const x = <Button>Next<CaretRightIcon className="md:ml-1.5" /></Button>;',
@@ -14,7 +14,7 @@ describeRuleFixtures('button-icon-size', {
   accepted: [
     'const x = <Button size="sm"><PlayIcon />Run</Button>;',
     'const x = <Button size="sm"><PlayIcon className="size-3 shrink-0" />Run</Button>;',
-    'const x = <div className="h-6 w-6"><XIcon className="h-3 w-3" /></div>;',
+    'const x = <div className="h-6 w-8"><XIcon className="h-3 w-4" /></div>;',
     // Optical offsets, pushing an icon to the end and spacing inside a wrapper pass.
     'const x = <Button size="sm"><PlayIcon className="-ml-0.5" />Run</Button>;',
     'const x = <Button size="sm"><PlayIcon className="my-0.5" />Run</Button>;',

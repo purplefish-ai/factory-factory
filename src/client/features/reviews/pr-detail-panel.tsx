@@ -1,6 +1,7 @@
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { StatusChip } from '@/client/components/status-indicators';
 import { Timestamp } from '@/client/components/timestamp';
@@ -104,20 +105,19 @@ interface PRHeaderProps {
 
 function PRHeader({ pr }: PRHeaderProps) {
   return (
-    <div className="px-4 py-3 border-b bg-muted/30 flex-shrink-0">
-      <div className="flex items-center gap-2 mb-1 flex-wrap">
+    <PanelHeader className="px-4" title={<span className="line-clamp-2">{pr.title}</span>}>
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary" className="font-mono text-xs">
           {pr.repository.nameWithOwner}
         </Badge>
         <span className="text-xs text-muted-foreground">→ {pr.baseRefName}</span>
       </div>
-      <h2 className="font-semibold leading-tight line-clamp-2 text-sm">{pr.title}</h2>
       {pr.labels && pr.labels.length > 0 && (
-        <div className="flex items-center gap-1 mt-1 flex-wrap">
+        <div className="flex flex-wrap items-center gap-1">
           {pr.labels.map((label) => (
             <span
               key={label.name}
-              className={`text-xs px-1.5 py-0.5 rounded ${PR_LABEL_TEXT_CLASS_NAME}`}
+              className={`text-xs px-1.5 py-0.5 rounded-md ${PR_LABEL_TEXT_CLASS_NAME}`}
               style={getPRLabelStyle(label.color)}
             >
               {label.name}
@@ -125,7 +125,7 @@ function PRHeader({ pr }: PRHeaderProps) {
           ))}
         </div>
       )}
-    </div>
+    </PanelHeader>
   );
 }
 

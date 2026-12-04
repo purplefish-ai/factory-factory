@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { getStatusToneStyle, type StatusTone } from '@/client/lib/status-tones';
 import { cn } from '@/lib/utils';
 
-const DOT_SIZES = { xs: 'h-1.5 w-1.5', sm: 'h-2 w-2', md: 'h-2.5 w-2.5' } as const;
+const DOT_SIZES = { xs: 'size-1.5', sm: 'size-2', md: 'size-2.5' } as const;
 
 interface StatusDotProps {
   tone: StatusTone;
@@ -57,7 +57,7 @@ export function StatusIcon({ tone, icon, pulse, className }: StatusIconProps) {
       aria-hidden="true"
       data-status-tone={tone}
       className={cn(
-        'h-3.5 w-3.5 shrink-0',
+        'size-3.5 shrink-0',
         style.text,
         (pulse ?? style.pulse) && 'animate-pulse motion-reduce:animate-none',
         className
@@ -93,14 +93,14 @@ export function StatusChip({
       {...props}
       data-status-tone={tone}
       className={cn(
-        'inline-flex w-fit shrink-0 items-center gap-1 rounded-sm border font-medium whitespace-nowrap',
+        'inline-flex w-fit shrink-0 items-center gap-1 rounded-md border font-medium whitespace-nowrap',
         size === 'sm' ? 'px-1.5 py-0.5 text-2xs' : 'px-2 py-0.5 text-xs',
         style.chip,
         className
       )}
     >
       {ChipIcon && (
-        <ChipIcon aria-hidden="true" className={size === 'sm' ? 'h-2.5 w-2.5' : 'h-3 w-3'} />
+        <ChipIcon aria-hidden="true" className={size === 'sm' ? 'size-2.5' : 'size-3'} />
       )}
       {children}
     </span>

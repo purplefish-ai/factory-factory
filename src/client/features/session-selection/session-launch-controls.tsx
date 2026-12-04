@@ -130,7 +130,7 @@ function ThinkingLevelSelector({
           {label}
         </ComposerMenuTrigger>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent align="start" className="w-64">
         <DropdownMenuLabel>Thinking level</DropdownMenuLabel>
         {control.loading && (
           <div

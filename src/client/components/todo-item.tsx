@@ -16,11 +16,11 @@ export const TodoItem = memo(function TodoItem({ todo }: TodoItemProps) {
     <div className="flex items-start gap-2.5 text-sm">
       <span role="img" aria-label={label} className="mt-0.5 shrink-0 text-muted-foreground">
         {completed ? (
-          <CheckCircleIcon weight="fill" className="h-4 w-4" />
+          <CheckCircleIcon weight="fill" className="size-4" />
         ) : (
           <span
             className={cn(
-              'block h-4 w-4 rounded-full border-2',
+              'block size-4 rounded-full border-2',
               active
                 ? 'border-primary/40 border-t-primary animate-spin motion-reduce:animate-none'
                 : 'border-dashed border-muted-foreground/60'

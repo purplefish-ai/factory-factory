@@ -10,7 +10,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
 import { FileChangeItem, type FileChangeKind, FileChangeStatus } from './file-change-item';
-import { FILE_TREE_ROW_HEIGHT, FileTreeRow } from './file-tree-row';
+import { FILE_TREE_ROW_HEIGHT, FileTreeRow, fileTreeIndent } from './file-tree-row';
 import { useWorkspacePanelActions } from './workspace-panel-context';
 
 export interface ChangeListEntry {
@@ -309,11 +309,11 @@ function UntrackedDirContents({
     { workspaceId, path: dirPath },
     { staleTime: STALE_TIME_MS.files }
   );
-  const rowStyle = { height: FILE_TREE_ROW_HEIGHT, paddingLeft: depth * 12 + 8 };
+  const rowStyle = { height: FILE_TREE_ROW_HEIGHT, paddingLeft: fileTreeIndent(depth) };
   // Listed entries stay when a later read fails; the row above them offers Retry.
   const errorRow = query.error ? (
     <div className="flex items-center gap-1 px-2 text-sm text-destructive" style={rowStyle}>
-      <WarningCircleIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+      <WarningCircleIcon className="size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0 truncate" title={query.error.message}>
         {query.data ? "Couldn't refresh directory contents" : "Couldn't load directory contents"}
       </span>
@@ -396,7 +396,7 @@ function UntrackedSubDir({
         depth={depth}
         expanded={isExpanded}
         title={`Untracked: ${dirPath}`}
-        icon={<FolderIcon className="h-4 w-4 text-muted-foreground" />}
+        icon={<FolderIcon className="size-4 text-muted-foreground" />}
         label={name}
       />
       {isExpanded && (
@@ -432,7 +432,7 @@ const GitReportedDirRow = memo(function GitReportedDirRow({
         depth={depth}
         expanded={isExpanded}
         title={`Untracked: ${node.path}`}
-        icon={<FolderIcon className="h-4 w-4 text-muted-foreground" />}
+        icon={<FolderIcon className="size-4 text-muted-foreground" />}
         label={node.name}
       >
         {node.entry && (
@@ -508,7 +508,7 @@ const ChangeTreeItemRow = memo(function ChangeTreeItemRow({
       title={isGitReported ? `Untracked: ${node.path}` : node.path}
       icon={
         <FolderIcon
-          className={cn('h-4 w-4', isGitReported ? 'text-muted-foreground' : 'text-brand')}
+          className={cn('size-4', isGitReported ? 'text-muted-foreground' : 'text-brand')}
         />
       }
       label={node.name}

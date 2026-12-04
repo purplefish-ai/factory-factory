@@ -83,7 +83,7 @@ export const FilePathDisplay = memo(function FilePathDisplay({ path }: { path: s
 
   return (
     <div className="flex items-center gap-1 text-sm min-w-0">
-      <FileCodeIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+      <FileCodeIcon className="size-4 shrink-0 text-muted-foreground" />
       <span className="text-muted-foreground truncate">{directory}/</span>
       <span className="font-medium shrink-0">{filename}</span>
     </div>
@@ -112,7 +112,7 @@ const TaskToolRenderer = memo(function TaskToolRenderer({
   return (
     <div className="space-y-2 w-0 min-w-full">
       <div className="flex items-center gap-1.5">
-        <LightningIcon className="h-4 w-4 shrink-0 text-primary" />
+        <LightningIcon className="size-4 shrink-0 text-primary" />
         <span className="font-semibold text-sm">
           {subagentType ? `${subagentType} agent` : 'Subagent'}
         </span>

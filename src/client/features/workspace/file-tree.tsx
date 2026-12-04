@@ -8,7 +8,7 @@ import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useFileTreeExpansion } from './file-tree-context';
-import { FileTreeRow } from './file-tree-row';
+import { FileTreeRow, fileTreeIndent } from './file-tree-row';
 
 // =============================================================================
 // Types
@@ -62,9 +62,9 @@ export function getFileIcon(name: string) {
   ];
 
   if (ext && codeExtensions.includes(ext)) {
-    return <FileCodeIcon className="h-4 w-4" />;
+    return <FileCodeIcon className="size-4" />;
   }
-  return <FileIcon className="h-4 w-4" />;
+  return <FileIcon className="size-4" />;
 }
 
 export function NoWorkspaceFiles() {
@@ -103,7 +103,7 @@ const DirectoryNode = memo(function DirectoryNode({
         onClick={toggle}
         depth={depth}
         expanded={isExpanded}
-        icon={<FolderIcon className="h-4 w-4 text-brand" />}
+        icon={<FolderIcon className="size-4 text-brand" />}
         label={entry.name}
       />
 
@@ -162,7 +162,7 @@ export function FileTree({ workspaceId, path = '', depth = 0, onFileSelect }: Fi
     return (
       <div
         className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground"
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
+        style={{ paddingLeft: fileTreeIndent(depth) }}
       >
         <Spinner aria-hidden="true" />
         <span>Loading…</span>
@@ -175,7 +175,7 @@ export function FileTree({ workspaceId, path = '', depth = 0, onFileSelect }: Fi
       <div
         role="alert"
         className="flex items-center gap-2 px-2 py-1 text-sm text-destructive"
-        style={{ paddingLeft: `${depth * 12 + 8}px` }}
+        style={{ paddingLeft: fileTreeIndent(depth) }}
       >
         <span>Couldn't load folder. {error.message}</span>
         <Button
@@ -204,7 +204,8 @@ export function FileTree({ workspaceId, path = '', depth = 0, onFileSelect }: Fi
     return (
       <div
         className="px-2 py-1 text-sm text-muted-foreground italic"
-        style={{ paddingLeft: `${depth * 12 + 8 + 20}px` }}
+        // Past the disclosure column (size-4 plus the row gap).
+        style={{ paddingLeft: fileTreeIndent(depth) + 20 }}
       >
         Empty directory
       </div>

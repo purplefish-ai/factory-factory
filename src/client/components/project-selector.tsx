@@ -117,7 +117,7 @@ export function ProjectSelectorDropdown({
     <div className="flex min-w-0 items-center gap-0.5">
       {showLeadingSlash ? (
         <span className="hidden shrink-0 text-muted-foreground md:inline-flex" aria-hidden>
-          <CaretRightIcon className="h-3.5 w-3.5" />
+          <CaretRightIcon className="size-3.5" />
         </span>
       ) : null}
       <DropdownMenu
@@ -155,13 +155,10 @@ export function ProjectSelectorDropdown({
                 </span>
               ) : null}
             </span>
-            <CaretUpDownIcon
-              aria-hidden
-              className="h-3 w-3 shrink-0 opacity-70 md:h-3.5 md:w-3.5"
-            />
+            <CaretUpDownIcon aria-hidden className="size-3 shrink-0 opacity-70 md:size-3.5" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="max-w-[calc(100vw-2rem)]">
+        <DropdownMenuContent align="start">
           {projects?.map((project) => {
             const isCurrent = project.slug === selectedProjectSlug;
             const openCurrent = isCurrent && onCurrentProjectSelect;
@@ -238,7 +235,7 @@ export function ProjectSelectorDropdown({
           {trailingSeparatorType === 'slash' ? (
             <span className="text-xs">/</span>
           ) : (
-            <CaretRightIcon className="h-3.5 w-3.5" />
+            <CaretRightIcon className="size-3.5" />
           )}
         </span>
       ) : null}

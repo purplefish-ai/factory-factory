@@ -121,7 +121,7 @@ function WorkspaceSettings({
       <PopoverContent
         align="start"
         side="top"
-        className="w-64 max-w-[calc(100vw-2rem)] space-y-3 p-3"
+        className="w-64 space-y-3 p-3"
         aria-label="Workspace settings"
         onKeyDown={(event) => event.stopPropagation()}
       >

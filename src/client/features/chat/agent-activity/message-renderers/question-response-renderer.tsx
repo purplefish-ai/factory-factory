@@ -57,7 +57,7 @@ export function QuestionResponseRenderer({
                 )}
                 <MarkdownRenderer
                   content={question}
-                  className="[&_p]:my-0"
+                  variant="compact"
                   resolveWorkspaceFileLink={resolveWorkspaceFileLink}
                   onWorkspaceFileLink={onWorkspaceFileLink}
                 />

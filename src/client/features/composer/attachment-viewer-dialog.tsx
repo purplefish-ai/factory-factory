@@ -25,7 +25,7 @@ function FullSizeImage({ attachment }: { attachment: MessageAttachment }) {
   if (!src || failedSrc === src) {
     return (
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <ImageBrokenIcon className="h-5 w-5" aria-hidden="true" />
+        <ImageBrokenIcon className="size-5" aria-hidden="true" />
         Image unavailable
       </p>
     );
@@ -64,7 +64,7 @@ export function AttachmentViewerDialog({
       <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {isText && <FileTextIcon className="h-5 w-5 text-muted-foreground" />}
+            {isText && <FileTextIcon className="size-5 text-muted-foreground" />}
             {attachment.name}
           </DialogTitle>
           <DialogDescription>

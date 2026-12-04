@@ -55,7 +55,7 @@ export function TerminalTabBar({
             <TabButton
               key={tab.id}
               size="sm"
-              icon={<TerminalIcon className="h-3 w-3 shrink-0" />}
+              icon={<TerminalIcon className="size-3 shrink-0" />}
               label={tab.label}
               isActive={tab.id === activeTabId}
               tabStop={tab.id === activeTabId || (!(leadingTabs || hasActiveTab) && index === 0)}

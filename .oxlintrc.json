@@ -235,7 +235,15 @@
     {
       "files": ["src/client/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
       "rules": {
-        "factory/focus-ring": "error"
+        "factory/focus-ring": "error",
+        "factory/no-raw-prose": "error",
+        "factory/size-utility": "error"
+      }
+    },
+    {
+      "files": ["src/client/features/markdown/**"],
+      "rules": {
+        "factory/no-raw-prose": "off"
       }
     },
     {
@@ -268,6 +276,8 @@
         "factory/no-raw-details": "off",
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
+        "factory/no-raw-prose": "off",
+        "factory/size-utility": "off",
         "factory/typed-browser-events": "off"
       }
     },
@@ -321,6 +331,7 @@
         "factory/no-raw-details": "off",
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
+        "factory/no-raw-prose": "off",
         "factory/typed-browser-events": "off"
       }
     },

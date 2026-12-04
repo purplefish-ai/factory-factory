@@ -67,11 +67,6 @@ const TOKEN_GROUPS: TokenGroup[] = [
     ],
   },
   {
-    title: 'Charts',
-    description: 'Data visualization series.',
-    tokens: [1, 2, 3, 4, 5].map((index) => ({ name: `chart-${index}`, on: 'background' })),
-  },
-  {
     title: 'Sidebar',
     description: 'Navigation sidebar surfaces.',
     tokens: [

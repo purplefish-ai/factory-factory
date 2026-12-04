@@ -46,7 +46,6 @@
   --border: #d1d9e0;
   --input: #d1d9e0;
   --ring: #0969da;
-  --chart-1: #0969da;
   --sidebar: var(--shell);
   --sidebar-foreground: #1f2328;
   --sidebar-primary: #0969da;
@@ -98,7 +97,6 @@
   --border: #30363d;
   --input: #30363d;
   --ring: #4493f8;
-  --chart-1: #4493f8;
   --sidebar: var(--shell);
   --sidebar-foreground: #e6edf3;
   --sidebar-primary: #4493f8;
@@ -153,7 +151,6 @@
   --border: #dbdbdc;
   --input: #dbdbdc;
   --ring: #4078f2;
-  --chart-1: #4078f2;
   --sidebar: var(--shell);
   --sidebar-foreground: #383a42;
   --sidebar-primary: #4078f2;
@@ -205,7 +202,6 @@
   --border: #3e4451;
   --input: #3e4451;
   --ring: #61afef;
-  --chart-1: #61afef;
   --sidebar: var(--shell);
   --sidebar-foreground: #abb2bf;
   --sidebar-primary: #61afef;
@@ -260,7 +256,6 @@
   --border: #e0d8c3;
   --input: #e0d8c3;
   --ring: #268bd2;
-  --chart-1: #268bd2;
   --sidebar: var(--shell);
   --sidebar-foreground: #586e75;
   --sidebar-primary: #268bd2;
@@ -312,7 +307,6 @@
   --border: #1a4a56;
   --input: #1a4a56;
   --ring: #268bd2;
-  --chart-1: #268bd2;
   --sidebar: var(--shell);
   --sidebar-foreground: #93a1a1;
   --sidebar-primary: #268bd2;
@@ -367,7 +361,6 @@
   --border: #000000;
   --input: #000000;
   --ring: #0000cc;
-  --chart-1: #0000cc;
   --sidebar: var(--shell);
   --sidebar-foreground: #000000;
   --sidebar-primary: #0000cc;
@@ -419,7 +412,6 @@
   --border: #ffffff;
   --input: #ffffff;
   --ring: #ffff00;
-  --chart-1: #ffff00;
   --sidebar: var(--shell);
   --sidebar-foreground: #ffffff;
   --sidebar-primary: #ffff00;

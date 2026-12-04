@@ -24,12 +24,12 @@ interface StatusItem {
 
 function StatusIcon({ status }: { status: ItemStatus }) {
   if (status === 'ok') {
-    return <CheckCircleIcon className="h-4 w-4 text-success" />;
+    return <CheckCircleIcon className="size-4 text-success" />;
   }
   if (status === 'warning') {
-    return <WarningIcon className="h-4 w-4 text-warning" />;
+    return <WarningIcon className="size-4 text-warning" />;
   }
-  return <CircleDashedIcon className="h-4 w-4 text-muted-foreground" />;
+  return <CircleDashedIcon className="size-4 text-muted-foreground" />;
 }
 
 function buildItems(health: {
@@ -113,7 +113,7 @@ export function OnboardingCliHealth({ onOpenTerminal }: OnboardingCliHealthProps
       />
     ) : (
       <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-        <Spinner className="h-4 w-4" />
+        <Spinner className="size-4" />
         <span>Checking CLI prerequisites…</span>
       </div>
     );

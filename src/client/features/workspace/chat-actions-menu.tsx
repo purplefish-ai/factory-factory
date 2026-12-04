@@ -67,7 +67,7 @@ export function ChatActionsMenu({
               renameRequested.current = true;
             }}
           >
-            <PencilIcon className="h-4 w-4" /> Rename chat
+            <PencilIcon className="size-4" /> Rename chat
           </DropdownMenuItem>
         )}
         <DropdownMenuItem
@@ -76,7 +76,7 @@ export function ChatActionsMenu({
           onSelect={onRestartSession}
           className="items-start"
         >
-          <ArrowsClockwiseIcon className="mt-0.5 h-4 w-4" />
+          <ArrowsClockwiseIcon className="mt-0.5 size-4" />
           <span className="flex flex-col">
             <span>Restart agent</span>
             <span className="text-xs text-muted-foreground">

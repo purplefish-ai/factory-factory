@@ -63,7 +63,7 @@ export function WorkspacePrAction({
   if (renderAsMenuItem) {
     return (
       <DropdownMenuItem disabled={disabled} pending={isCreatingSession} onSelect={createPr}>
-        <GitPullRequestIcon className="h-3 w-3" />
+        <GitPullRequestIcon />
         {label}
       </DropdownMenuItem>
     );
@@ -105,7 +105,7 @@ export function WorkspaceIssueLink({
     return (
       <DropdownMenuItem asChild>
         <a href={issue.url} target="_blank" rel="noopener noreferrer">
-          <DotOutlineIcon className="h-3 w-3" />
+          <DotOutlineIcon />
           {issue.label}
         </a>
       </DropdownMenuItem>
@@ -119,7 +119,7 @@ export function WorkspaceIssueLink({
       aria-label={`Open issue ${issue.label}`}
       className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-opacity hover:opacity-80"
     >
-      <DotOutlineIcon className="h-3 w-3" />
+      <DotOutlineIcon />
       {issue.label}
     </a>
   );

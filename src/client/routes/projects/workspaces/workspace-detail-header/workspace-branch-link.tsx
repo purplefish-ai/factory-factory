@@ -30,7 +30,7 @@ export function WorkspaceBranchLink({
     return (
       <DropdownMenuItem asChild>
         <a href={branchUrl} target="_blank" rel="noopener noreferrer">
-          <GithubLogoIcon className="h-4 w-4" />
+          <GithubLogoIcon className="size-4" />
           Open branch on GitHub
         </a>
       </DropdownMenuItem>

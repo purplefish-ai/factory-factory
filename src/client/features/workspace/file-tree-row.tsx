@@ -4,6 +4,11 @@ import { memo, type ReactNode } from 'react';
 
 export const FILE_TREE_ROW_HEIGHT = 28;
 
+/** Left padding, in pixels, of a Files or Changes row (or its status row) at `depth`. */
+export function fileTreeIndent(depth: number): number {
+  return depth * 12 + 8;
+}
+
 interface FileTreeRowProps {
   depth?: number;
   expanded?: boolean;
@@ -31,7 +36,7 @@ export const FileTreeRow = memo(function FileTreeRow({
       aria-expanded={expanded}
       title={title}
       className="w-full flex items-center gap-1 px-2 text-sm text-left font-normal hover:bg-muted/50 rounded-sm transition-colors focus-ring focus-visible:ring-inset"
-      style={{ height: FILE_TREE_ROW_HEIGHT, paddingLeft: depth * 12 + 8 }}
+      style={{ height: FILE_TREE_ROW_HEIGHT, paddingLeft: fileTreeIndent(depth) }}
     >
       {expanded === undefined ? (
         <span className="size-4 shrink-0" />

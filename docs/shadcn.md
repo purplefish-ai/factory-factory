@@ -48,6 +48,9 @@ current toast styling.
   default, and thumb surfaces use the application background in both themes.
 - Menu inset attributes are present only when enabled. Keep semantic popover
   headings, visible tab-panel focus rings, and the existing sheet title size.
+- `PopoverContent`, `DropdownMenuContent` and `DropdownMenuSubContent` cap their
+  width at the viewport less 2rem (`max-w-[calc(100vw-2rem)]`), so a fixed `w-*`
+  from the caller still fits a phone; callers do not repeat the cap.
 
 ## Buttons, icon buttons and tooltips
 
@@ -97,6 +100,36 @@ The `factory/button-icon-size`, `factory/button-size-variant`,
 `factory/icon-button-tooltip`, `factory/tooltip-provider-root` and
 `factory/focus-ring` lint rules enforce this ([rules](../lint-rules/rules/)).
 
+## Radius and icon sizing
+
+Radii come from the theme's `--radius` (0.375rem) through the `rounded-*`
+tokens. Pick the token by what the element is:
+
+| Token          | Radius | Use                                                                                                        |
+| -------------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| `rounded-sm`   | 2px    | Rows and marks inside another surface: menu, select and tree rows, `Kbd`, focus targets around inline text |
+| `rounded-md`   | 4px    | Controls and small surfaces: buttons, inputs, badges, status chips and labels, popovers, output blocks     |
+| `rounded-lg`   | 6px    | Cards, panels, dialogs and board columns                                                                   |
+| `rounded-full` |        | Dots, avatars, pills and switches                                                                          |
+
+Bare `rounded` is Tailwind's fixed 0.25rem: it matches `rounded-md` today but
+does not follow `--radius`, so new code uses `rounded-md`. Avoid arbitrary radii
+such as `rounded-[4px]`.
+
+A square element, an icon above all, takes one `size-*` class rather than an
+equal `h-*`/`w-*` pair. Like `Button`, the menu, select, command and tab items,
+toggles, input groups and `Kbd` size every svg inside them that has no `size-*`
+class (`[&_svg:not([class*='size-'])]`), so an `h-3 w-3` icon in a menu item
+renders at the item's 16px while a `size-3` one keeps 12px. Leave an item's own
+icon unsized; a shared component with a fixed size, such as a status chip's
+icon, keeps it wherever it is placed. A shared icon that should instead follow
+its host control's icon size, such as `Spinner`, keeps its `h-*`/`w-*` pair and
+is listed in
+[`size-utility.exceptions.json`](../lint-rules/rules/size-utility.exceptions.json).
+`factory/size-utility` rejects an equal `h-*`/`w-*` pair with a length value in
+`src/client` and `src/components`, outside tests; keyword pairs such as
+`h-full w-full` pass.
+
 ## Disclosures, output and copy
 
 Show-and-hide sections use `Disclosure` from
@@ -134,15 +167,19 @@ Two kinds of control keep their own focus treatment:
 
 - Items in lists that move a highlight rather than tab focus (`Select`,
   `DropdownMenu`, `ContextMenu` and `Command` items, and the `Command` input)
-  keep upstream's `outline-hidden` with `focus:`/`data-[highlighted]` background
-  styling, as do `Popover` content panels.
+  keep `focus:`/`data-[highlighted]`/`data-[selected=true]` background styling
+  with the `highlight-outline` utility in place of upstream's `outline-hidden`.
+  `Popover` content panels keep `outline-hidden`.
 - Composite widgets that ring their container (`TabButton`, `InputGroup`,
-  calendar days) keep their `has-[…]`, `group-*` or `data-*` rings.
+  calendar days and month dropdowns) keep their `has-[…]`, `group-*` or `data-*`
+  rings, at the same 2px width and `--ring` color.
 
-Forced-colors mode removes box-shadow rings, so both utilities also set a
-transparent 2px outline, which that mode paints in the system color. They set it
-only while focused: an outline set on an unfocused element would show on every
-control in that mode, as the old unconditional `focus-ring` outline did.
+Forced-colors mode removes box-shadow rings and background highlights, so these
+utilities also set a transparent 2px outline, which that mode paints in the
+system color. They set it only while focused or highlighted: an outline set on
+an unfocused element would show on every control in that mode, as the old
+unconditional `focus-ring` outline and upstream's `outline-hidden` on menu items
+did.
 
 `factory/focus-ring` checks `src/client` and `src/components`. Under
 `focus-visible:` or `focus:`, also behind stacked or arbitrary variants

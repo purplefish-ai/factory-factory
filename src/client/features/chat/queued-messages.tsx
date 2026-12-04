@@ -20,7 +20,7 @@ export function QueuedMessages({ messages, onRemove }: QueuedMessagesProps) {
   return (
     <div className="border-t border-dashed px-4 py-2 bg-muted/30">
       <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
-        <ClockIcon className="h-3 w-3" />
+        <ClockIcon className="size-3" />
         <span>Queued ({messages.length})</span>
       </div>
       <div className="space-y-1">

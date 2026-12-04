@@ -33,7 +33,7 @@ export function OpenInIdeAction({
         pending={openInIde.isPending}
         disabled={!hasWorktreePath}
       >
-        <AppWindowIcon className="h-4 w-4" />
+        <AppWindowIcon className="size-4" />
         Open in {preferredIdeName}
       </DropdownMenuItem>
     );

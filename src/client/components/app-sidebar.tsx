@@ -141,7 +141,7 @@ function SidebarIssueItem({ issue, onLaunch }: { issue: NormalizedIssue; onLaunc
           aria-label={`Start ${issue.title}`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <DotOutlineIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+            <DotOutlineIcon className="size-3 shrink-0 text-muted-foreground" />
             <span className="truncate text-sm">{issue.title}</span>
             <span className="text-xs font-medium text-muted-foreground shrink-0 ml-auto">
               {issue.displayId}
@@ -155,7 +155,7 @@ function SidebarIssueItem({ issue, onLaunch }: { issue: NormalizedIssue; onLaunc
           aria-label={`Open ${issue.displayId} externally`}
           className="p-2"
         >
-          <ArrowSquareOutIcon className="h-3 w-3" />
+          <ArrowSquareOutIcon className="size-3" />
         </a>
       </div>
     </SidebarMenuItem>
@@ -345,7 +345,7 @@ function AgentNavigationBadge({
         size="count"
         className="ml-auto"
       >
-        {summary.failedCount > 0 ? <WarningIcon className="h-3 w-3" /> : null}
+        {summary.failedCount > 0 ? <WarningIcon className="size-3" /> : null}
         {summary.totalCount}
       </Badge>
       <span id={descriptionId} className="sr-only">
@@ -426,7 +426,7 @@ function ProjectFooterLinks({
     const active = isActive(section);
     const content = (
       <>
-        <Icon className="h-4 w-4" />
+        <Icon className="size-4" />
         <span>{label}</span>
         {badges[section]}
       </>
@@ -567,7 +567,7 @@ function SidebarInner({
                     disabled={!canCreateWorkspace}
                     className="h-9"
                   >
-                    <PlusIcon className="h-4 w-4" />
+                    <PlusIcon className="size-4" />
                     <span>New workspace</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -631,7 +631,7 @@ function SidebarInner({
                 className="flex-1"
               >
                 <Link to="/admin" onClick={onNavigate}>
-                  <GearIcon className="h-4 w-4" />
+                  <GearIcon className="size-4" />
                   <span>Settings</span>
                 </Link>
               </SidebarMenuButton>

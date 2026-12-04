@@ -76,12 +76,25 @@
   }
 }
 
+/* Menu, select and command items move a highlight rather than tab focus
+ * (docs/shadcn.md#keyboard-focus). Forced-colors mode drops the highlight's
+ * background but paints this transparent outline, set only on the focused or
+ * highlighted item: Tailwind's `outline-hidden` would outline every item.
+ */
+@utility highlight-outline {
+  outline: none;
+
+  &:focus,
+  &[data-highlighted],
+  &[data-selected='true'] {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+}
+
 :root {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), 'IBM Plex Mono', ui-monospace, monospace;
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
   --radius: 0.375rem;
   /* Shared navigation surface: title bar, sidebar and pane headers. */
   --shell: color-mix(in oklab, var(--background) 96%, var(--foreground) 4%);
@@ -135,11 +148,6 @@
   --destructive-accent: #ef4444;
   --info-accent: #3b82f6;
   --merged-accent: #a855f7;
-  --chart-1: oklch(0.5 0.105 95);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.646 0.222 41.116);
   --sidebar: var(--shell);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.145 0 0);
@@ -222,11 +230,6 @@
   --color-info: var(--info);
   --color-info-accent: var(--info-accent);
   --color-info-foreground: var(--info-foreground);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -303,11 +306,6 @@
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
-  --chart-1: oklch(0.93 0.21 102);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.623 0.194 259.1);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
   --sidebar: var(--shell);
   --sidebar-foreground: oklch(0.98 0 0);
   --sidebar-primary: oklch(0.93 0.21 102);

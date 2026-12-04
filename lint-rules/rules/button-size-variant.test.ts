@@ -2,7 +2,7 @@ import { describeRuleFixtures } from '../testing/rule-fixtures';
 
 describeRuleFixtures('button-size-variant', {
   rejected: [
-    'const x = <Button size="icon" className="h-6 w-6" aria-label="Close"><XIcon /></Button>;',
+    'const x = <Button size="icon" className="h-6" aria-label="Close"><XIcon /></Button>;',
     'const x = <Button size="sm" className={cn("md:h-8", x)}>Run</Button>;',
     'const x = <IconButton label="Close" className="size-7"><XIcon /></IconButton>;',
   ],

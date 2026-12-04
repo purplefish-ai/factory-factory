@@ -73,7 +73,7 @@ export function KanbanControlsView({
           }}
         >
           <DropdownMenuItem onSelect={onRefresh} pending={isSyncing}>
-            <ArrowsClockwiseIcon className="h-4 w-4" />
+            <ArrowsClockwiseIcon className="size-4" />
             {isSyncing ? 'Syncing…' : 'Sync now'}
           </DropdownMenuItem>
           {onToggleSelecting && (
@@ -83,7 +83,7 @@ export function KanbanControlsView({
                 onToggleSelecting();
               }}
             >
-              <CheckSquareIcon className="h-4 w-4" />
+              <CheckSquareIcon className="size-4" />
               {isSelecting ? 'Stop selecting' : 'Select workspaces'}
             </DropdownMenuItem>
           )}

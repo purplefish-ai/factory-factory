@@ -161,7 +161,7 @@ export function TabButton({
           )}
           aria-label={`Close ${label}`}
         >
-          <XIcon className="h-3 w-3" />
+          <XIcon className="size-3" />
         </button>
       )}
     </div>

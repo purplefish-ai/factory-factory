@@ -104,7 +104,7 @@ function SessionTabStatus({
             <RatchetWrenchIcon
               enabled
               animated={status.isRunning}
-              className="h-3.5 w-3.5 rounded-[4px] shrink-0"
+              className="size-3.5 shrink-0"
               iconClassName={cn(
                 status.isRunning && 'animate-pulse text-running motion-reduce:animate-none',
                 !status.isRunning && 'text-warning'
@@ -152,7 +152,7 @@ function TabItem({ tab, isActive, tabStop, onSelect, onClose }: TabItemProps) {
   return (
     <TabButton
       size="sm"
-      icon={<Icon className="h-3.5 w-3.5 shrink-0" />}
+      icon={<Icon className="size-3.5 shrink-0" />}
       label={tab.label}
       isActive={isActive}
       tabStop={tabStop}
@@ -204,7 +204,7 @@ function SubagentTabItem({
               'animate-pulse motion-reduce:animate-none'
           )}
         >
-          <SubagentIcon index={iconIndex} className="h-3.5 w-3.5" />
+          <SubagentIcon index={iconIndex} className="size-3.5" />
         </span>
       }
       label={label}

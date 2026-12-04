@@ -5,6 +5,7 @@ import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { KANBAN_COLUMN_CLASS_NAME } from './board-view';
 import { InlineWorkspaceForm } from './inline-workspace-form';
 import { IssueCard } from './issue-card';
 import type { ColumnConfig } from './kanban-column';
@@ -40,10 +41,7 @@ export function IssuesColumn({
   const isMobile = useIsMobile();
 
   return (
-    <div
-      data-todo-column
-      className="flex flex-col w-full md:flex-1 md:min-w-[280px] md:max-w-[440px] md:h-full"
-    >
+    <div data-todo-column className={KANBAN_COLUMN_CLASS_NAME}>
       {/* Column header and mobile section heading */}
       <div className="flex h-13 shrink-0 items-center justify-between px-3 py-3 bg-muted/50 rounded-t-lg">
         <div className="flex items-center gap-2">

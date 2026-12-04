@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import type { KanbanColumn as KanbanColumnType } from '@/shared/core';
 import type { ColumnSelectionState } from './board-selection';
-import type { WaitingSortOrder } from './board-view';
+import { KANBAN_COLUMN_CLASS_NAME, type WaitingSortOrder } from './board-view';
 import { KanbanCard, type WorkspaceWithKanban } from './kanban-card';
 import { WaitingSortMenu } from './waiting-sort-menu';
 
@@ -80,7 +80,7 @@ export function KanbanColumn({
   const showBulkArchiveButton = column.id === 'DONE' && !isEmpty && !selection;
 
   return (
-    <div className="flex flex-col w-full md:flex-1 md:min-w-[280px] md:max-w-[440px] md:h-full">
+    <div className={KANBAN_COLUMN_CLASS_NAME}>
       {/* Section headings remain visible in the stacked mobile list. */}
       <div className="flex h-13 shrink-0 items-center justify-between px-3 py-3 bg-muted/50 rounded-t-lg">
         <div className="flex items-center gap-2">

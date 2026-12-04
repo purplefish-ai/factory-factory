@@ -65,7 +65,7 @@ export function WorkspaceLaunchButton({
               Launch as Standard Workspace
             </DropdownMenuItem>
             <DropdownMenuItem className="text-xs" onClick={() => onModeChange('PERIODIC_TASK')}>
-              <RobotIcon className="mr-1.5 h-3 w-3" />
+              <RobotIcon className="size-3" />
               Create automation
             </DropdownMenuItem>
           </DropdownMenuContent>

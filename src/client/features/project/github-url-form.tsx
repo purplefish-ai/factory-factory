@@ -61,7 +61,7 @@ function AuthStatusDetail({
     return (
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner className="h-4 w-4" />
+          <Spinner className="size-4" />
           <span>Checking GitHub authentication…</span>
         </div>
       </div>
@@ -76,7 +76,7 @@ function AuthStatusDetail({
     return (
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-sm text-success">
-          <CheckCircleIcon className="h-4 w-4" />
+          <CheckCircleIcon className="size-4" />
           <span>Authenticated{authStatus.user ? ` as ${authStatus.user}` : ''}</span>
         </div>
       </div>
@@ -86,7 +86,7 @@ function AuthStatusDetail({
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 text-sm text-warning">
-        <WarningIcon className="h-4 w-4" />
+        <WarningIcon className="size-4" />
         <span>Not authenticated — private repos will fail to clone</span>
       </div>
       <Button type="button" variant="outline" size="sm" onClick={onOpenTerminal}>

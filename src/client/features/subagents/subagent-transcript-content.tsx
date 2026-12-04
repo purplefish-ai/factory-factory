@@ -1,6 +1,7 @@
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { SectionLabel } from '@/client/components/section-label';
 import { StatusCallout } from '@/client/components/status-callout';
 import { ChatTranscript, type TranscriptScrollOptions } from '@/client/features/chat';
@@ -141,9 +142,14 @@ export function SubagentTranscriptContent({
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {selection.subagent.model && (
-        <div className="border-b px-4 py-2 text-xs text-muted-foreground">
-          Model: <span className="break-all">{selection.subagent.model}</span>
-        </div>
+        <PanelHeader
+          variant="toolbar"
+          description={
+            <>
+              Model: <span className="break-all">{selection.subagent.model}</span>
+            </>
+          }
+        />
       )}
       <div className="min-h-0 flex-1">
         {state.kind === 'loading' && <Loading size="compact" message="Loading transcript…" />}

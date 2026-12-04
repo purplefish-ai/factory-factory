@@ -86,11 +86,7 @@ export function SetupTerminalModal({ open, onClose, initialProvider }: SetupTerm
         </div>
         <div className="relative flex-1 min-h-0 rounded-md overflow-hidden border bg-background">
           {showTerminal && (
-            <ErrorBoundary
-              variant="compact"
-              title="Couldn't load the terminal"
-              className="bg-background"
-            >
+            <ErrorBoundary variant="compact" title="Couldn't load the terminal">
               <Suspense fallback={null}>
                 <TerminalInstance
                   onData={handleData}

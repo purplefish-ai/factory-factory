@@ -92,7 +92,7 @@ export function WorkspaceSwitcherDropdown({
           )}
           aria-hidden
         >
-          <CaretUpDownIcon className="h-3 w-3 shrink-0 opacity-70 md:h-3.5 md:w-3.5" />
+          <CaretUpDownIcon className="size-3 shrink-0 opacity-70 md:size-3.5" />
         </span>
       </SelectTrigger>
       <SelectContent className="w-[min(95vw,34rem)]">

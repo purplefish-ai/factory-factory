@@ -70,7 +70,7 @@ export function RunScriptButton({ workspaceId }: RunScriptButtonProps) {
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem onClick={openSetupPanel}>
-            <PencilIcon className="mr-2 h-4 w-4" />
+            <PencilIcon className="mr-2 size-4" />
             Edit dev server configuration
           </ContextMenuItem>
         </ContextMenuContent>

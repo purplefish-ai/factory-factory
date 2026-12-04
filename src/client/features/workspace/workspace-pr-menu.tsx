@@ -92,7 +92,7 @@ export function WorkspacePrMenu({
       <DropdownMenuContent
         align="end"
         collisionPadding={8}
-        className="w-80 max-w-[calc(100vw-1rem)]"
+        className="w-80"
         onClick={(event) => event.stopPropagation()}
       >
         <DropdownMenuLabel className="shrink-0 text-xs text-muted-foreground">
