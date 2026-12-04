@@ -7,7 +7,7 @@ import { useShortcut } from '@/client/features/shortcuts';
 import { GlobalSearch } from './global-search';
 
 const { query, issueQuery } = vi.hoisted(() => ({ query: vi.fn(), issueQuery: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { search: { metadata: { useQuery: query }, githubIssues: { useQuery: issueQuery } } },
 }));
 vi.mock('@/client/features/kanban', () => ({

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
+import { TRPCProvider } from '@/client/data/providers';
 import { ChatInput, ChatTranscript } from '@/client/features/chat';
 import { WorkspacePanelProvider, useChatTranscriptPersistence } from '@/client/features/workspace';
-import { TRPCProvider } from '@/client/lib/providers';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import { TranscriptEngineFixture } from './transcript-engine-fixture';

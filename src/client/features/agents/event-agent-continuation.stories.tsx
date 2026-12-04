@@ -4,7 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useEffect, useRef, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { agentGetInputSchema, managedTriggerSchema } from '@/shared/agent-management';
 import { EventAgentDetail } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';

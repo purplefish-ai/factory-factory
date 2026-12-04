@@ -20,7 +20,7 @@ const state = vi.hoisted(() => ({
     },
   },
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ admin: { checkCLIHealth: { invalidate: vi.fn(), setData: vi.fn() } } }),
     codexAccounts: {

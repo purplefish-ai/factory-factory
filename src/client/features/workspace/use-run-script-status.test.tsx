@@ -5,11 +5,11 @@ import { observable } from '@trpc/server/observable';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import {
   getProjectWorkspaceCacheReconciler,
   type WorkspaceConnection,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import type { RunScriptStatus } from '@/shared/core';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 import { useRunScriptStatus } from './use-run-script-status';

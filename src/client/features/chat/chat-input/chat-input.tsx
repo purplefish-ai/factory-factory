@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import type { AcpConfigOption } from '@/client/features/chat/reducer';
 import { ProviderUsageControl } from '@/client/features/chat/usage-stats/provider-usage-control';
 import {
@@ -10,7 +11,6 @@ import {
 } from '@/client/features/composer';
 import { useShortcut } from '@/client/features/shortcuts';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import type { ChatSettings, CommandInfo, MessageAttachment, TokenStats } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';

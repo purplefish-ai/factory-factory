@@ -1,5 +1,5 @@
 import type { inferRouterOutputs } from '@trpc/server';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 import { childHeldOutcome } from '@/shared/event-child-rest';
 import type { EventRun } from './types';
 

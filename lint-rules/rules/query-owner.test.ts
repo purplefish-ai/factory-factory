@@ -169,23 +169,23 @@ describe('query owners', () => {
     ).toEqual([
       {
         procedures: ['workspace.get', 'workspace.listForProject'],
-        use: 'src/client/lib/workspace-queries.ts',
+        use: 'src/client/data/workspace-queries.ts',
         owners: [
-          'src/client/lib/workspace-queries.ts',
-          'src/client/lib/workspace-cache-reconciler.ts',
+          'src/client/data/workspace-queries.ts',
+          'src/client/data/workspace-cache-reconciler.ts',
         ],
         helpers: 'cache',
       },
       {
         procedures: ['userSettings.get', 'userSettings.update'],
-        use: 'src/client/lib/user-settings-queries.ts',
-        owners: ['src/client/lib/user-settings-queries.ts'],
+        use: 'src/client/data/user-settings-queries.ts',
+        owners: ['src/client/data/user-settings-queries.ts'],
         helpers: 'all',
       },
       {
         procedures: ['userSettings.getProviderOptions'],
-        use: 'src/client/lib/user-settings-queries.ts',
-        owners: ['src/client/lib/user-settings-queries.ts'],
+        use: 'src/client/data/user-settings-queries.ts',
+        owners: ['src/client/data/user-settings-queries.ts'],
         helpers: 'cache',
       },
       {
@@ -196,8 +196,8 @@ describe('query owners', () => {
       },
       {
         procedures: ['project.list', 'project.getBySlug'],
-        use: 'src/client/lib/project-queries.ts',
-        owners: ['src/client/lib/project-queries.ts'],
+        use: 'src/client/data/project-queries.ts',
+        owners: ['src/client/data/project-queries.ts'],
         helpers: 'cache',
       },
       {

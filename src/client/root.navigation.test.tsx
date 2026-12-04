@@ -5,10 +5,10 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { Root } from './root';
 
-vi.mock('@/client/lib/providers', () => ({
+vi.mock('@/client/data/providers', () => ({
   TRPCProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/lib/project-queries', () => ({
+vi.mock('@/client/data/project-queries', () => ({
   useProjects: () => ({ projects: [] }),
 }));
 vi.mock('@/client/components/theme-provider', () => ({

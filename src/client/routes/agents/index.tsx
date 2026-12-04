@@ -1,7 +1,7 @@
 import { useParams } from 'react-router';
+import { useProjectBySlug } from '@/client/data/project-queries';
 import { AgentsPage } from '@/client/features/agents/agents-page';
 import { ProjectHeader } from '@/client/layouts/app-shell/project-header';
-import { useProjectBySlug } from '@/client/lib/project-queries';
 import { EventAgentWorkspaceForm } from './event-agent-workspace-form';
 
 export default function AgentsRoute() {

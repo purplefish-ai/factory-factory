@@ -6,7 +6,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { managedTriggerSchema } from '@/shared/agent-management';
 import { agentProjectSourcesSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';

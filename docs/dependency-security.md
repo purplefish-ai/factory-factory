@@ -304,11 +304,12 @@ reads to verify stable snapshots while retaining validated history and
 recovering on success.
 
 The workspace cache reconciler depends on React Query internals that
-`src/client/lib/query-core-commit-contract.test.ts` pins. These are when a
+`src/client/data/query-core-commit-contract.test.ts` pins. These are when a
 function `structuralSharing` runs, a revert when it throws `CancelledError`, and
 option ownership by the latest fetch or observer. If an upgrade fails that test,
-adapt the reconciler and the [client library guide](../src/client/lib/AGENTS.md)
-rather than the assertions.
+adapt the reconciler and the
+[client data layer guide](../src/client/data/AGENTS.md) rather than the
+assertions.
 
 Keep `react-resizable-panels` pinned to 4.24.3 until the workspace side-panel
 closing animation supports fractional flex growth. With 4.27.0, the chat panel

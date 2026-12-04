@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   boardProps: [] as Array<{ slug: string; openNewWorkspaceForm?: boolean }>,
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       getBySlug: {

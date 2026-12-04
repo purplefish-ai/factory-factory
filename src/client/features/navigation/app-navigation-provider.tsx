@@ -1,17 +1,17 @@
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
+import { useProjectBySlug, useProjectList } from '@/client/data/project-queries';
+import { trpc } from '@/client/data/trpc';
+import { useProjectSnapshotSync } from '@/client/data/use-project-snapshot-sync';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
 import {
   getReviewRepository,
   type ReviewProject,
   useProjectReviewRequests,
 } from '@/client/features/reviews';
-import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
-import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { getProjectSlugFromPath } from '@/client/lib/project-navigation';
-import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
-import { trpc } from '@/client/lib/trpc';
 import { AppNavigationDataProvider, type NavigationProject } from './navigation-context';
 import { useCombinedAgentSummary } from './use-combined-agent-summary';
 import { usePRStatusSync } from './use-pr-status-sync';

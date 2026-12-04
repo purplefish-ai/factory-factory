@@ -3,6 +3,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
+import { trpc } from '@/client/data/trpc';
 import { useNavigationActions, useNavigationProjects } from '@/client/features/navigation';
 import {
   getAgentRouteKind,
@@ -10,7 +11,6 @@ import {
   getProjectSectionPath,
 } from '@/client/lib/project-navigation';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 
 function LegacyAgentDetail({ id }: { id: string }) {
   const { projects } = useNavigationProjects();

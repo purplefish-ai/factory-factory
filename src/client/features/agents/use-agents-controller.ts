@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { invalidateAgentProjectQueries } from '@/client/data/agent-query-cache';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
-import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
 import {
   getProjectAgentPath,
   getProjectSectionPath,
   type AgentKind,
 } from '@/client/lib/project-navigation';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import type {
   AgentCreationKind,
   AgentFormValues,

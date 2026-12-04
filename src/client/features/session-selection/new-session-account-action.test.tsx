@@ -5,7 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { NewSessionAccountAction, NewSessionAccountActionView } from './new-session-account-action';
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     codexAccounts: {
       list: { useQuery: () => ({ data: undefined, error: new Error('Local only') }) },

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommitProbe } from '@/test-utils/commit-probe';
 import { useAgentsController } from './use-agents-controller';
 
-vi.mock('@/client/lib/trpc', () => {
+vi.mock('@/client/data/trpc', () => {
   const query = { data: undefined, isSuccess: false, error: null, isLoading: false };
   const mutation = { isPending: false, mutateAsync: vi.fn() };
   return {

@@ -8,8 +8,8 @@ import {
   useState,
 } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
+import type { AppRouter } from '@/client/data/trpc';
 import { downloadFile } from '@/client/lib/download-file';
-import type { AppRouter } from '@/client/lib/trpc';
 import {
   AlertDialog,
   AlertDialogCancel,

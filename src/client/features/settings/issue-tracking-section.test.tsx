@@ -9,7 +9,7 @@ import { ProjectIssueTrackingCard } from './issue-tracking-section';
 
 const mocks = vi.hoisted(() => ({ validate: vi.fn(), save: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ project: { list: { invalidate: vi.fn() } } }),
     linear: {

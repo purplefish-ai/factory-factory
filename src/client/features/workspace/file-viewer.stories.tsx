@@ -4,7 +4,7 @@ import { TRPCError } from '@trpc/server';
 import { ThemeProvider } from 'next-themes';
 import type { CSSProperties } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { FileCode } from './file-code';
 import { FileViewer } from './file-viewer';
 import { WorkspacePanelProvider } from './workspace-panel-context';

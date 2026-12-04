@@ -73,7 +73,7 @@ vi.mock('sonner', () => ({
   },
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     codexAccounts: {
       list: {

@@ -10,9 +10,9 @@ import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusIcon } from '@/client/components/status-indicators';
-import { useProjects } from '@/client/lib/project-queries';
+import { useProjects } from '@/client/data/project-queries';
+import { trpc } from '@/client/data/trpc';
 import type { StatusTone } from '@/client/lib/status-tones';
-import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {

@@ -5,11 +5,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { createTrpcClient, trpc } from '@/client/data/trpc';
 import {
   useChatWebSocket,
   type UseChatWebSocketReturn,
 } from '@/client/features/chat/use-chat-websocket';
-import { createTrpcClient, trpc } from '@/client/lib/trpc';
 import type { ChatConfigOption, CommandInfo } from '@/lib/chat-protocol';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 

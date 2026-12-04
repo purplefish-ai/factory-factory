@@ -11,9 +11,9 @@ import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { useState } from 'react';
 import { IconButton } from '@/client/components/icon-button';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { ShortcutKeys } from '@/client/features/shortcuts';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import {
   DropdownMenu,
   DropdownMenuContent,

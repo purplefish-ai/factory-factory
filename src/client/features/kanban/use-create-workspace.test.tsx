@@ -5,11 +5,14 @@ import { observable } from '@trpc/server/observable';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { usePendingWorkspace } from '@/client/lib/pending-workspace';
-import { trpc } from '@/client/lib/trpc';
-import type { CreatedWorkspace } from '@/client/lib/workspace-cache-helpers';
-import { getProjectWorkspaceCacheReconciler } from '@/client/lib/workspace-cache-reconciler';
-import { getCachedWorkspaceDetails, setProjectWorkspaceList } from '@/client/lib/workspace-queries';
+import { usePendingWorkspace } from '@/client/data/pending-workspace';
+import { trpc } from '@/client/data/trpc';
+import type { CreatedWorkspace } from '@/client/data/workspace-cache-helpers';
+import { getProjectWorkspaceCacheReconciler } from '@/client/data/workspace-cache-reconciler';
+import {
+  getCachedWorkspaceDetails,
+  setProjectWorkspaceList,
+} from '@/client/data/workspace-queries';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { waitForReact } from '@/test-utils/react-act';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';

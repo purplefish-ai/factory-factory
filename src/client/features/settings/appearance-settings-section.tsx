@@ -11,15 +11,15 @@ import {
   useSliderDraft,
 } from '@/client/components/settings-section';
 import {
+  type UserSettingsPatch,
+  useUpdateUserSettings,
+  useUserSettings,
+} from '@/client/data/user-settings-queries';
+import {
   COLOR_SCHEME_ATTRIBUTE,
   readRenderedThemeColors,
   type RenderedThemeColors,
 } from '@/client/lib/appearance';
-import {
-  type UserSettingsPatch,
-  useUpdateUserSettings,
-  useUserSettings,
-} from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';

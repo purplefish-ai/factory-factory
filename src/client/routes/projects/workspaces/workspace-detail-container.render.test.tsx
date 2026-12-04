@@ -179,7 +179,7 @@ vi.mock('@/components/ui/resizable', () => ({
 vi.mock('./workspace-side-panel', () => ({
   WorkspaceSidePanel: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => utils,
   },

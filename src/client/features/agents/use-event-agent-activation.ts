@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { invalidateAutomationActivationQueries } from '@/client/data/agent-query-cache';
+import { trpcErrorCode } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { invalidateAutomationActivationQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpcErrorCode } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
 import { isTriggerRunning } from './event-trigger-status';
 import type { EventAgent } from './types';
 

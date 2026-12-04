@@ -4,7 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { COLOR_SCHEME_IDS, type ColorSchemeId } from '@/shared/appearance';
 import { contrastRatio, mixOver, parseThemeColor, type Rgb, rgbToHex } from './lib/color-contrast';
 import { getStatusToneStyle, STATUS_TONES } from './lib/status-tones';
-import { readThemeDeclarations, resolveThemeVariables, type ThemeMode } from './lib/theme-palette';
+import {
+  readThemeDeclarations,
+  resolveThemeVariables,
+  type ThemeMode,
+} from './testing/theme-palette';
 
 /*
  * Guards the status palette documented in docs/status-colors.md: every status

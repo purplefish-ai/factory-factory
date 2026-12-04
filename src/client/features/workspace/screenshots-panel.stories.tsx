@@ -5,7 +5,7 @@ import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { ScreenshotsPanel } from './screenshots-panel';
 import { WorkspacePanelProvider } from './workspace-panel-context';
 

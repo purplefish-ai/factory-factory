@@ -1,6 +1,6 @@
 import { QueryState } from '@/client/components/query-state';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 
 interface ScreenshotViewerTabProps {
   workspaceId: string;

@@ -2,8 +2,8 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { Timestamp } from '@/client/components/timestamp';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RunHistoryCard, RunHistoryWorkspace } from './run-history-card';

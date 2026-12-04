@@ -1,9 +1,9 @@
 import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { SettingsSection } from '@/client/components/settings-section';
+import { useProjectList } from '@/client/data/project-queries';
 import { CodexAccountsSettings } from '@/client/features/codex-accounts';
 import { SlackSettings } from '@/client/features/slack';
-import { useProjectList } from '@/client/lib/project-queries';
 import { AdversarialReviewSection } from './adversarial-review-section';
 import { AppearanceSettingsSection } from './appearance-settings-section';
 import { ChatProviderDefaultsSection } from './chat-provider-defaults-section';

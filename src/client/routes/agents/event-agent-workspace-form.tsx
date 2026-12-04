@@ -2,13 +2,13 @@ import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
 import { QueryState } from '@/client/components/query-state';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import { InlineWorkspaceForm } from '@/client/features/kanban/inline-workspace-form';
 import { useWorkspaceCreationDraft } from '@/client/features/kanban/use-workspace-creation-draft';
 import { useWorkspaceCreationSubmission } from '@/client/features/kanban/use-workspace-creation-submission';
 import { getWorkspaceCreationDraftSnapshot } from '@/client/features/kanban/workspace-creation-draft-storage';
-import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { runInBackground } from '@/client/lib/background-task';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
 import { Button } from '@/components/ui/button';
 
 /** Route composition keeps workspace creation out of the agents/kanban feature cycle. */

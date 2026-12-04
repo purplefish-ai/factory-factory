@@ -3,7 +3,7 @@ import React from 'react';
 import { MemoryRouter } from 'react-router';
 import { MINIMAL_VIEWPORTS } from 'storybook/viewport';
 import { COLOR_SCHEME_ATTRIBUTE } from '@/client/lib/appearance';
-import { StoryTrpcProvider, storyTrpcHandlersFrom } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider, storyTrpcHandlersFrom } from '@/client/testing/storybook-trpc';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { COLOR_SCHEME_OPTIONS, DEFAULT_COLOR_SCHEME } from '@/shared/appearance';

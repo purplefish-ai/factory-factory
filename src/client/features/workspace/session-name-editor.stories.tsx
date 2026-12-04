@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { SessionNameEditor } from './session-name-editor';
 const meta = {
   title: 'Workspace/SessionNameEditor',

@@ -16,7 +16,7 @@ revisions. It does not own:
   `src/backend/mcp/automation-authoring-tools.ts`.
 - Proposals, their revisions and acceptance: the
   [agent-definition capsule guide](../../../backend/services/agent-definition/AGENTS.md).
-- Which cached reads a save invalidates: `src/client/lib/agent-query-cache.ts`.
+- Which cached reads a save invalidates: `src/client/data/agent-query-cache.ts`.
 - The Automations page: the [agents feature guide](../agents/AGENTS.md).
 
 ## Public surface

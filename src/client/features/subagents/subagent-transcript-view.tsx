@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { projectAcpTranscriptUpdates } from '@/client/features/chat';
 import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
-import { trpc } from '@/client/lib/trpc';
 import { getSubagentThreadId } from '@/shared/acp-protocol/subagents';
 import {
   SubagentTranscriptContent,

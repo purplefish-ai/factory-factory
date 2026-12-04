@@ -19,7 +19,7 @@ does not own:
   `src/shared/kanban-column-projection.ts`, a total map over status reason
   codes, so a code without a column fails `pnpm typecheck`.
 - The workspace list and detail caches and their reconciliation with snapshots:
-  the [client library guide](../../lib/AGENTS.md).
+  the [client data layer guide](../../data/AGENTS.md).
 - The archive command and its optimistic removal:
   `src/client/features/workspace/use-workspace-archive-command.ts`.
 - The sidebar and its Board link counts:

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { type ReactNode, useState } from 'react';
 import { fn } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { IssueLaunchSheet } from './issue-launch-sheet';
 
 function PreviewSession({ children }: { children: ReactNode }) {

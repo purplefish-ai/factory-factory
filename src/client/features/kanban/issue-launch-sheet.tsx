@@ -3,10 +3,10 @@ import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import { RatchetToggleButton } from '@/client/features/workspace';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {

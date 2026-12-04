@@ -30,7 +30,7 @@ vi.mock('./navigation-context', async (importOriginal) => ({
   useNavigationActions: () => ({ selectProjectSlug, refetchProjects: navState.refetchProjects }),
   useNavigationSummary: () => ({ boardCounts: navState.boardCounts }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: {

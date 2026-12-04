@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { useLatestRef, useStableCallback } from '@/client/hooks/use-stable-callback';
-import { trpc } from '@/client/lib/trpc';
 import {
   DEFAULT_VOICE_BARGE_IN_SUSTAINED_MS,
   DEFAULT_VOICE_UTTERANCE_END_MS,

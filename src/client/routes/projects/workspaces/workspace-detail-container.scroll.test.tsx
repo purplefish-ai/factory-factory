@@ -94,7 +94,7 @@ vi.mock('@/client/features/workspace', () => ({
     retryChildCount: () => undefined,
   }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => mocks.utils,
   },

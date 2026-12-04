@@ -4,7 +4,7 @@ import { observable } from '@trpc/server/observable';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { useWorkspaceUnreadCounts } from './use-workspace-unread-counts';
 
 function Consumer({ workspaceId }: { workspaceId: string }) {

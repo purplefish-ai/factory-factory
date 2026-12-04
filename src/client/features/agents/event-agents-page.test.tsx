@@ -16,7 +16,7 @@ import {
 } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { managedAgentSchema, agentSavedUpdateSchema } from '@/shared/agent-management';
 import { agentDraftValidationSchema } from '@/shared/agent-validation';
 import { waitForReact } from '@/test-utils/react-act';

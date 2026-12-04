@@ -9,7 +9,7 @@ import { useWorkspaceHasChanges } from './use-workspace-has-changes';
 const hasChangesUseQueryMock = vi.hoisted(() => vi.fn());
 const workspaceHasChangesInvalidateMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { hasChanges: { invalidate: workspaceHasChangesInvalidateMock } },

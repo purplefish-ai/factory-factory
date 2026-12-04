@@ -1,9 +1,9 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
 import { StatusCallout } from '@/client/components/status-callout';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { runInBackground } from '@/client/lib/background-task';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import type { CodexAccountSummary } from '@/shared/codex-accounts';
 

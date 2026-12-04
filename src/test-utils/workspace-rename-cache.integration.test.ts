@@ -12,12 +12,12 @@ import {
   disposeSnapshotsHandlerState,
 } from '@/backend/routers/websocket/snapshots.handler';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   type ProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { SnapshotServerMessageSchema } from '@/shared/workspace-snapshot';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 

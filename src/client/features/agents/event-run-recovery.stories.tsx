@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, within } from 'storybook/test';
-import { STORY_TRPC_PENDING, type StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING, type StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
 import { EventAgentHistory } from './event-agent-history';
 import { eventAgentFixture } from './event-agent.test-support';
 import { eventRunFixture } from './event-history.story-fixtures';

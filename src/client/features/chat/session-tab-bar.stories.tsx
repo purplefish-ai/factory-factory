@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { type PropsWithChildren, useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import type { SessionData } from './session-tab-bar';
 import { SessionTabBar } from './session-tab-bar';
 

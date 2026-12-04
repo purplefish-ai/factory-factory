@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { baseWorkspace } from '@/client/features/kanban/kanban-card.stories';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcherDropdown } from './workspace-switcher-dropdown';
 

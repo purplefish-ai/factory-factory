@@ -1,8 +1,8 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import { useProjectBySlug } from '@/client/data/project-queries';
 import { NEW_WORKSPACE_SEARCH_PARAM } from '@/client/lib/project-navigation';
-import { useProjectBySlug } from '@/client/lib/project-queries';
 import { WorkspacesBoardView } from './components';
 import { useWorkspaceProjectNavigation } from './use-workspace-project-navigation';
 

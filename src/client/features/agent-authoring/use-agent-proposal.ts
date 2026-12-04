@@ -2,9 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import type { z } from 'zod';
-import { invalidateSavedAgentQueries } from '@/client/lib/agent-query-cache';
-import { trpc } from '@/client/lib/trpc';
-import { ensureWorkspaceDetail } from '@/client/lib/workspace-queries';
+import { invalidateSavedAgentQueries } from '@/client/data/agent-query-cache';
+import { trpc } from '@/client/data/trpc';
+import { ensureWorkspaceDetail } from '@/client/data/workspace-queries';
 import type {
   AgentProposal,
   AgentProposalReference,

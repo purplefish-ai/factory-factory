@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, within } from 'storybook/test';
 import { z } from 'zod';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { Button } from '@/components/ui/button';
 import { eventRunFixture, eventRunPageFixture } from './event-history.story-fixtures';
 import { EventRunHistory } from './event-run-history';

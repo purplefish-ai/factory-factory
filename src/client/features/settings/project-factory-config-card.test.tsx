@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   invalidate: vi.fn(),
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ workspace: { getFactoryConfig: { invalidate: mocks.invalidate } } }),
     workspace: {

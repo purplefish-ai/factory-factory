@@ -8,7 +8,7 @@ import { SessionActivityIndicator } from './session-activity-indicator';
 import { TranscriptTail } from './transcript-layout';
 
 const mocks = vi.hoisted(() => ({ stop: vi.fn(), error: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { session: { stopTarget: { useMutation: () => ({ mutateAsync: mocks.stop }) } } },
 }));
 vi.mock('sonner', () => ({ toast: { error: mocks.error } }));

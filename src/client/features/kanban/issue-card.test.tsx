@@ -25,7 +25,7 @@ vi.mock('@phosphor-icons/react/dist/csr/Play', () => ({ PlayIcon: () => null }))
 vi.mock('@phosphor-icons/react/dist/csr/User', () => ({ UserIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/X', () => ({ XIcon: () => null }));
 
-vi.mock('@/client/lib/workspace-cache-helpers', () => ({
+vi.mock('@/client/data/workspace-cache-helpers', () => ({
   seedCreatedWorkspaceDetail: mocks.seedCreatedWorkspaceDetailMock,
 }));
 
@@ -35,7 +35,7 @@ vi.mock('sonner', () => ({
   },
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: {

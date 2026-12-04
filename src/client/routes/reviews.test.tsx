@@ -3,7 +3,7 @@
 import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StoryTrpcProvider, STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider, STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { deferred } from '@/test-utils/deferred';
 import { settle, waitForCheck } from '@/test-utils/react-act';

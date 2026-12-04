@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   quickActionOpeners: [] as unknown[],
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     codexAccounts: {
       list: { useQuery: () => ({ data: [{ id: 'work', label: 'Work' }] }) },

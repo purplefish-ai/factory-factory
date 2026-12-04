@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useLiveWorkspaceSnapshot } from '@/client/hooks/use-live-workspace-snapshot';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
+import { useLiveWorkspaceSnapshot } from '@/client/data/use-live-workspace-snapshot';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import type { RunScriptStatus } from '@/shared/core';
 
 const ACTIVE_STATUSES = new Set<RunScriptStatus | undefined>(['STARTING', 'RUNNING', 'STOPPING']);

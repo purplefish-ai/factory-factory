@@ -1,5 +1,5 @@
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 
 /**
  * The only reader of `codexAccounts.list`; `factory/query-owner` keeps other

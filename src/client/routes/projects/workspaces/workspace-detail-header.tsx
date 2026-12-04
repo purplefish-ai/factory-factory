@@ -5,6 +5,7 @@ import {
   HeaderRightEndSlot,
   useAppHeader,
 } from '@/client/components/app-header-context';
+import { useProjectBySlug } from '@/client/data/project-queries';
 import {
   RunScriptButton,
   RunScriptPortBadge,
@@ -13,7 +14,6 @@ import {
 } from '@/client/features/workspace';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { runInBackground } from '@/client/lib/background-task';
-import { useProjectBySlug } from '@/client/lib/project-queries';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useWorkspaceProjectNavigation } from './use-workspace-project-navigation';
 import {

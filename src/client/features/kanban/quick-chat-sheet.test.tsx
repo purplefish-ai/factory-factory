@@ -41,7 +41,7 @@ vi.mock('./quick-chat-content', () => ({
     return null;
   },
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       getMaxSessionsPerWorkspace: {

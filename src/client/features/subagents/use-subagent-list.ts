@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { getNextSubagentPageParam, getSubagentListError } from './subagent-pagination';
 
 const PAGE_SIZE = 100;

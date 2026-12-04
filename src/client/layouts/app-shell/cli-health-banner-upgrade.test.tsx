@@ -6,7 +6,7 @@ import { observable } from '@trpc/server/observable';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { CLIHealthBanner } from './cli-health-banner';
 

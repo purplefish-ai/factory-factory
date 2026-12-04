@@ -9,8 +9,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   invalidateDeletedAutomationQueries,
   invalidateSavedAgentQueries,
-} from '@/client/lib/agent-query-cache';
-import { trpc } from '@/client/lib/trpc';
+} from '@/client/data/agent-query-cache';
+import { trpc } from '@/client/data/trpc';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { waitForReact } from '@/test-utils/react-act';
 import { AgentProposalCard } from './agent-proposal-card';

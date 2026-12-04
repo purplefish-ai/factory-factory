@@ -12,7 +12,7 @@ describe('vi.mock metrics', () => {
     ]);
     expect([...capsules].toSorted()).toEqual(['github', 'session', 'workspace']);
     const cases: [string | null, string][] = [
-      ['@/client/lib/trpc', 'client modules'],
+      ['@/client/data/trpc', 'client modules'],
       ['@/components/ui/button', 'client modules'],
       ['@/hooks/use-mobile', 'client modules'],
       ['@/lib/image-utils', 'client modules'],
@@ -96,7 +96,7 @@ describe('vi.mock metrics', () => {
             'const source = "vi.mock(\'node:fs\')";',
             "const template = `vi.mock('node:path')`;",
             "// vi.mock('node:os')",
-            "vi.mock('@/client/lib/trpc');",
+            "vi.mock('@/client/data/trpc');",
             `vi.mock(\`./\${name}\`);`,
             'const element = <div />;',
           ].join('\n'),

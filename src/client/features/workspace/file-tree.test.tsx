@@ -14,7 +14,7 @@ const query = vi.hoisted(() => ({
 const queryInput = vi.hoisted(() => vi.fn());
 // Per-folder results; folders not listed here return `query`.
 const nestedQueries = vi.hoisted(() => new Map<string, unknown>());
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       listFiles: {

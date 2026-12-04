@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router';
 import { AppearanceProvider } from '@/client/components/appearance-provider';
 import { Loading } from '@/client/components/loading';
 import { ThemeProvider } from '@/client/components/theme-provider';
+import { useProjects } from '@/client/data/project-queries';
+import { TRPCProvider } from '@/client/data/providers';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { DataImportResultsProvider } from '@/client/features/data-import';
 import { WorkspaceNotificationManager } from '@/client/features/workspace';
@@ -12,8 +14,6 @@ import { FactoryUpdateBanner } from '@/client/layouts/app-shell/factory-update-b
 import { ModelCatalogWarning } from '@/client/layouts/app-shell/model-catalog-warning';
 import { AppLayout } from '@/client/layouts/app-shell/resizable-layout';
 import { hasExplicitLegacyProjectOwner } from '@/client/lib/project-navigation';
-import { useProjects } from '@/client/lib/project-queries';
-import { TRPCProvider } from '@/client/lib/providers';
 import { Toaster } from '@/components/ui/sonner';
 import { useVisualViewportHeight } from '@/hooks/use-visual-viewport-height';
 import {

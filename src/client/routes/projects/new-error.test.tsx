@@ -5,9 +5,9 @@ import { act, createElement, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trpc } from '@/client/data/trpc';
 import { AppNavigationProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 import NewProjectPage from './new';
 
 const { listProjects, listReviews } = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ const projects = [
   { id: 'beta-id', slug: 'beta', name: 'Beta', githubOwner: null, githubRepo: null },
 ];
 
-vi.mock('@/client/hooks/use-project-workspace-query', () => {
+vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
       trpc.workspace.listForProject.useQuery(
@@ -29,7 +29,7 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => {
   };
 });
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       project: { list: { invalidate: vi.fn() } },
@@ -77,7 +77,7 @@ vi.mock('@/client/lib/trpc', () => ({
     },
   },
 }));
-vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
+vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
 vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));

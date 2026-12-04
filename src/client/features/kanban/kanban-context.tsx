@@ -1,13 +1,13 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
 import { type ProjectIssuesStatus, useProjectIssues } from '@/client/features/project-issues';
 import { useRenameWorkspace, useToggleRatcheting } from '@/client/features/workspace';
-import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import { trpc } from '@/client/lib/trpc';
 import type { IssueProvider } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { useBoardArchive } from './use-board-archive';

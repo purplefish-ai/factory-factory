@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import {
   applyAppearance,
   readStoredAppearance,
   writeStoredAppearance,
 } from '@/client/lib/appearance';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import {
   type AppearanceSettings,
   appearanceFromUserSettings,

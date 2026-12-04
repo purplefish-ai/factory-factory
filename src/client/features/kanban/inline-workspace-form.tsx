@@ -2,6 +2,10 @@ import { useId, useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
 import { StatusCallout } from '@/client/components/status-callout';
+import { invalidateAgentProjectQueries } from '@/client/data/agent-query-cache';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import {
   AgentScheduleFields,
   resolveAgentSchedule,
@@ -17,11 +21,7 @@ import {
   useSlashCommands,
 } from '@/client/features/composer';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';

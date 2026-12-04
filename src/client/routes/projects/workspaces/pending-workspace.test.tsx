@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppHeaderProvider, useAppHeaderSetters } from '@/client/components/app-header-context';
-import { setPendingWorkspace } from '@/client/lib/pending-workspace';
+import { setPendingWorkspace } from '@/client/data/pending-workspace';
 import WorkspaceDetailPage from './detail';
 
 vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
@@ -17,7 +17,7 @@ vi.mock('@/client/features/navigation/navigation-context', async (importOriginal
   useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
   useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: { useQuery: () => ({ data: undefined, error: null, refetch: vi.fn() }) },

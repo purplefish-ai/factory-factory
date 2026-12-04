@@ -1,10 +1,10 @@
 import { useCallback, useState } from 'react';
 import { z } from 'zod';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
+import { useProviderOptions, useUserSettings } from '@/client/data/user-settings-queries';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
-import { useProviderOptions, useUserSettings } from '@/client/lib/user-settings-queries';
 import { resolveEffectiveSessionProvider } from '@/lib/session-provider-selection';
 import type { ChatModelOption, ChatProvider } from '@/shared/chat-capabilities';
 import type { CodexAccountSummary } from '@/shared/codex-accounts';

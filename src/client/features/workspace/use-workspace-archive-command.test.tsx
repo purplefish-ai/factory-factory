@@ -10,14 +10,14 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useWorkspaceArchiveCommand } from '@/client/features/workspace/use-workspace-archive-command';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   type ProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
+import { useWorkspaceArchiveCommand } from '@/client/features/workspace/use-workspace-archive-command';
 import { useArchivedWorkspaceRedirect } from '@/client/routes/projects/workspaces/use-archived-workspace-redirect';
 import { useSessionManagement } from '@/client/routes/projects/workspaces/use-workspace-detail';
 import { ARCHIVE_MANY_MAX_IDS } from '@/shared/workspace-archive';

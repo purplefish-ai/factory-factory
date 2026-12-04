@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { useWorkspacePanel, WorkspacePanelProvider } from '@/client/features/workspace';
 import { RightPanel } from '@/client/features/workspace/right-panel';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
-import { trpc } from '@/client/lib/trpc';
 import { WorkspaceToolsDrawer } from '@/client/routes/projects/workspaces/workspace-tools-drawer';
 import { Button } from '@/components/ui/button';
 

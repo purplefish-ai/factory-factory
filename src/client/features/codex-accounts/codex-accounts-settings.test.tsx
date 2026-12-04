@@ -39,7 +39,7 @@ const utils = {
     },
   },
 };
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => utils,
     codexAccounts: {

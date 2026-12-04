@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FieldError } from '@/client/components/field-error';
 import { QueryState } from '@/client/components/query-state';
 import { SettingRow, SettingsSection } from '@/client/components/settings-section';
+import { useUpdateUserSettings, useUserSettings } from '@/client/data/user-settings-queries';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import {
   BROWSER_NOTIFICATIONS_KEY,
@@ -9,7 +10,6 @@ import {
   readNotificationPermission,
   writeBrowserNotificationsEnabled,
 } from '@/client/lib/browser-notifications';
-import { useUpdateUserSettings, useUserSettings } from '@/client/lib/user-settings-queries';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 

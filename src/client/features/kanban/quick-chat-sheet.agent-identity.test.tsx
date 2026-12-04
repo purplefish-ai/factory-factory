@@ -44,7 +44,7 @@ vi.mock('./kanban-context', () => ({
 }));
 vi.mock('./quick-chat-content', () => ({ QuickChatContent: () => null }));
 vi.mock('@/client/features/workspace', () => ({ getNewChatUnavailableReason: () => null }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     userSettings: { get: { useQuery: () => ({ data: { defaultSessionProvider: 'CLAUDE' } }) } },
     session: {

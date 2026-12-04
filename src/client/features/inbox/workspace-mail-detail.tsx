@@ -4,7 +4,7 @@ import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
 import type { WorkspaceMailSummary } from '@/shared/workspace-mail';
 import { MailMetadata } from './workspace-mail-metadata';

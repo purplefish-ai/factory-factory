@@ -1,6 +1,6 @@
+import { invalidateSavedAgentQueries } from '@/client/data/agent-query-cache';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { invalidateSavedAgentQueries } from '@/client/lib/agent-query-cache';
-import { trpc } from '@/client/lib/trpc';
 import { EventAgentEditor } from './event-agent-editor';
 import type { EventAgent } from './types';
 

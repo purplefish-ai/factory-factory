@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { useState, type ReactNode } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { trpc } from '@/client/data/trpc';
 import { SubagentList } from '@/client/features/subagents';
-import { trpc } from '@/client/lib/trpc';
 import { SessionActivityIndicator } from './session-activity-indicator';
 
 function StopStoryProvider({ children }: { children: ReactNode }) {

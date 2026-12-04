@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Link, MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { z } from 'zod';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { waitForReact } from '@/test-utils/react-act';
 import { renderEventCreationCancel } from './agent-menu.test-support';
 import { AgentsPage } from './agents-page';

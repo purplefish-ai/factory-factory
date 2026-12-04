@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { z } from 'zod';
-import type { StoryTrpcHandler } from '@/client/lib/storybook-trpc';
+import type { StoryTrpcHandler } from '@/client/testing/storybook-trpc';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import type { KanbanBoard } from './kanban-board';
 import { handlers, kanbanBoardMeta } from './kanban-board.provider.story-fixtures';

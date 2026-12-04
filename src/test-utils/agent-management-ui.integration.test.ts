@@ -146,7 +146,7 @@ it('edits the exact saved set through the mixed page after real proposal removal
   expect(before.retainedTriggers).toEqual([
     expect.objectContaining({ id: `${proposal.id}:second`, isConfigured: false }),
   ]);
-  const { trpc } = await vi.importActual<typeof import('@/client/lib/trpc')>('@/client/lib/trpc');
+  const { trpc } = await vi.importActual<typeof import('@/client/data/trpc')>('@/client/data/trpc');
   const { AgentsPage } = await vi.importActual<
     typeof import('@/client/features/agents/agents-page')
   >('@/client/features/agents/agents-page');

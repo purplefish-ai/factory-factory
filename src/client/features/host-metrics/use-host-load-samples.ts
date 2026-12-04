@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import type { HostLoadSample } from './host-load';
 import { hostLoadCursor, mergeHostLoadHistory } from './host-load-window';
 

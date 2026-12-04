@@ -4,7 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import { ProjectIssueTrackingCard } from './issue-tracking-section';
 

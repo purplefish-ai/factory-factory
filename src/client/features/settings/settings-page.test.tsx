@@ -120,7 +120,7 @@ vi.mock('./worktree-cleanup-section', () => ({
 vi.mock('./archived-branch-cleanup-section', () => ({
   ArchivedBranchCleanupSection: () => createElement('section', null, 'Branch Cleanup'),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     admin: {
       getSystemStats: {

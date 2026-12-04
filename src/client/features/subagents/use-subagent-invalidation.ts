@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useRef } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
-import { trpc } from '@/client/lib/trpc';
 
 export function useSubagentInvalidation(sessionId: string | null, enabled: boolean): boolean {
   const utils = trpc.useUtils();

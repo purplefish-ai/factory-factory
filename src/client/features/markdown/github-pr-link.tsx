@@ -1,12 +1,12 @@
 import { GitMergeIcon } from '@phosphor-icons/react/dist/csr/GitMerge';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
+import { trpc } from '@/client/data/trpc';
 import {
   DIFF_STAT_CLASS_NAMES,
   getPrStatePresentation,
   getStatusToneStyle,
 } from '@/client/lib/status-tones';
-import { trpc } from '@/client/lib/trpc';
 import { type GitHubPRPreview, parseGitHubPRLink } from '@/shared/github-pr-preview';
 import {
   GitHubPreviewFrame,

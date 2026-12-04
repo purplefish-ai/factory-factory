@@ -4,7 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { DropdownMenu, DropdownMenuContent } from '@/components/ui/dropdown-menu';
 import { AdversarialReviewButton } from './adversarial-review-button';
 import type { WorkspaceHeaderWorkspace } from './types';

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { getWorkspacePRAssociationId } from '@/client/lib/workspace-selected-pr';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import { useTriggerAdversarialReview } from './use-workspace-mutations';

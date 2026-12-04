@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   readSubagentTranscript: vi.fn(),
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       readSubagentTranscript: {

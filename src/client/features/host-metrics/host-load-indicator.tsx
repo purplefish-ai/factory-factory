@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { getStatusToneStyle, type StatusTone } from '@/client/lib/status-tones';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useIsMobile } from '@/hooks/use-mobile';

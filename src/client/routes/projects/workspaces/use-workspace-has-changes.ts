@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import type { useWorkspaceData } from './use-workspace-detail';
 
 type WorkspaceHasChangesSource = Pick<

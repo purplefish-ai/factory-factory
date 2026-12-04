@@ -4,9 +4,9 @@ import { useMutation } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SettingsSection } from '@/client/components/settings-section';
+import { trpc } from '@/client/data/trpc';
 import { DataImportButton } from '@/client/features/data-import';
 import { downloadFile } from '@/client/lib/download-file';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 
 function useExportBackup() {

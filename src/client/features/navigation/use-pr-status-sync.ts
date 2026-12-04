@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 
 /**
  * Syncs PR statuses when the app loads or the project changes. This sweep is

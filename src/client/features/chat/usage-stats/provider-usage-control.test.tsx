@@ -13,7 +13,7 @@ import {
 } from './provider-usage-control';
 
 const queryMocks = vi.hoisted(() => ({ useQuery: vi.fn(), refetch: vi.fn(async () => undefined) }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       getProviderUsage: {

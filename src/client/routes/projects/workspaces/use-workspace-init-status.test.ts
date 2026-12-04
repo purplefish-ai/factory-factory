@@ -10,7 +10,7 @@ import { useWorkspaceInitStatus } from './use-workspace-init-status';
 const getInitStatusUseQueryMock = vi.hoisted(() => vi.fn());
 const workspaceGetInvalidateMock = vi.hoisted(() => vi.fn());
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ workspace: { get: { invalidate: workspaceGetInvalidateMock } } }),
     workspace: { getInitStatus: { useQuery: getInitStatusUseQueryMock } },

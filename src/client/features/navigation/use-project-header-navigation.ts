@@ -1,11 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useProjectList } from '@/client/data/project-queries';
 import {
   getProjectSectionPath,
   getProjectSlugFromPath,
   getProjectSwitchPath,
 } from '@/client/lib/project-navigation';
-import { useProjectList } from '@/client/lib/project-queries';
 import {
   useNavigationActions,
   useNavigationProjects,

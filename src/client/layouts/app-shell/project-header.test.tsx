@@ -15,7 +15,7 @@ vi.mock('@/client/features/navigation/navigation-context', async (importOriginal
   useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
   useNavigationSummary: () => ({ boardCounts: undefined }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: { useQuery: () => ({ data: undefined, error: null, refetch: vi.fn() }) },

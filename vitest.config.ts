@@ -9,11 +9,11 @@ const frontendForkTests = new Set([
   'src/client/layouts/app-shell/factory-update-banner.test.tsx',
   'src/client/features/chat/agent-activity/tool-renderers/tool-expansion-state.test.ts',
   'src/client/features/workspace/closed-session-transcript-items.test.ts',
-  'src/client/hooks/workspace-cache-reconciler.integration.test.tsx',
-  'src/client/hooks/workspace-detail-removal.integration.test.ts',
-  'src/client/lib/trpc.integration.test.ts',
-  'src/client/lib/workspace-cache-reconciler.test.ts',
-  'src/client/lib/workspace-summary-reconciliation.test.ts',
+  'src/client/data/workspace-cache-reconciler.integration.test.tsx',
+  'src/client/data/workspace-detail-removal.integration.test.ts',
+  'src/client/data/trpc.integration.test.ts',
+  'src/client/data/workspace-cache-reconciler.test.ts',
+  'src/client/data/workspace-summary-reconciliation.test.ts',
   'src/client/features/markdown/mermaid-diagram.integration.test.tsx',
 ]);
 

@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   pageParams: [null] as unknown[],
   error: null as Error | null,
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ session: { listSubagents: { invalidate: mocks.invalidate } } }),
     session: {

@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { WorkspaceSwitcherDropdown } from './workspace-switcher-dropdown';
 
 const queryState = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
 }));
 
-vi.mock('@/client/hooks/use-project-workspace-query', () => {
+vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
       trpc.workspace.listForProject.useQuery(
@@ -33,7 +33,7 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => {
   };
 });
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       listForProject: {

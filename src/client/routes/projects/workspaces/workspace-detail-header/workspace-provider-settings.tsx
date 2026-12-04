@@ -1,8 +1,8 @@
 import { memo, useEffect, useState } from 'react';
 import { ProviderCliWarning } from '@/client/components/provider-cli-warning';
+import { trpc } from '@/client/data/trpc';
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

@@ -8,19 +8,19 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { trpc } from '@/client/data/trpc';
 import { AppNavigationProvider, useNavigationProjects } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 import LegacyAgentsRoute from '@/client/routes/agents/legacy';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import type { Agent } from './types';
 
 // Keep real navigation state/normalization; unrelated workspace subscriptions
 // do not participate in the project-list/task-get race being exercised.
-vi.mock('@/client/hooks/use-project-workspace-query', () => ({
+vi.mock('@/client/data/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({ data: undefined }),
 }));
-vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
+vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
 vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
   useWorkspaceAttention: () => () => false,
 }));

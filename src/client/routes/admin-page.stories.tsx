@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { expect, userEvent, within } from 'storybook/test';
 import { DataImportResultsProvider } from '@/client/features/data-import';
 import { SettingsStoryLayout } from '@/client/features/settings/settings-page-layout.story-fixtures';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import AdminDashboardPage from './admin-page';
 
 const meta = {

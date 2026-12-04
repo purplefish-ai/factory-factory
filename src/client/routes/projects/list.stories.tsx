@@ -5,7 +5,7 @@ import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, within } from 'storybook/test';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import ProjectsListPage from './list';
 
 type ProjectsResponse = 'error' | 'empty' | 'projects';

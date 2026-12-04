@@ -7,7 +7,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import { waitForReact } from '@/test-utils/react-act';
 import { ProjectIssueTrackingCard } from './issue-tracking-section';

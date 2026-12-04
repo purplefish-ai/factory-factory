@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
     onError(error: Error): void;
   },
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: {

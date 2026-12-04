@@ -125,7 +125,7 @@ vi.mock('@/components/ui/tabs', () => ({
     createElement('button', { type: 'button' }, children),
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       project: { list: { invalidate: vi.fn() } },

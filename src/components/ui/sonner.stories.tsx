@@ -3,7 +3,7 @@ import { MutationObserver } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { expect, waitFor, within } from 'storybook/test';
-import { createAppQueryClient } from '@/client/lib/query-client';
+import { createAppQueryClient } from '@/client/data/query-client';
 import { Button } from './button';
 import { Toaster } from './sonner';
 

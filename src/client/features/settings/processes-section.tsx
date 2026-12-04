@@ -8,7 +8,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { SettingsSection } from '@/client/components/settings-section';
 import { Timestamp } from '@/client/components/timestamp';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import {

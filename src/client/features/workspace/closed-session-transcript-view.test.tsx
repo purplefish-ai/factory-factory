@@ -7,7 +7,7 @@ import { observable } from '@trpc/server/observable';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { trpc, type AppRouter } from '@/client/lib/trpc';
+import { trpc, type AppRouter } from '@/client/data/trpc';
 import { parseClosedSessionReadTranscript } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
 import { ClosedSessionTranscriptView } from './closed-session-transcript-view';
 

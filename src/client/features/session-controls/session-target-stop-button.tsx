@@ -1,7 +1,7 @@
 import { SquareIcon } from '@phosphor-icons/react/dist/csr/Square';
 import { useSyncExternalStore } from 'react';
 import { IconButton } from '@/client/components/icon-button';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import type { SessionStopTarget } from '@/shared/acp-protocol/subagents';
 import {
   subscribePendingStops,

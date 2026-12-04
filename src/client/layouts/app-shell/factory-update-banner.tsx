@@ -8,9 +8,9 @@ import {
   DisclosureTrigger,
 } from '@/client/components/disclosure';
 import { StatusChip } from '@/client/components/status-indicators';
+import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
-import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { ApplicationUpdates, ApplicationUpdateStatus } from '@/shared/application-updates';

@@ -6,9 +6,9 @@ import { memo, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
 import type { GitHubIssueRaw } from '@/client/lib/issue-normalization';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { makeCompleteWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 import {
@@ -113,7 +113,7 @@ function rejectingMutation(
   };
 }
 
-vi.mock('@/client/hooks/use-project-workspace-query', () => {
+vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
       trpc.workspace.listForProject.useQuery(
@@ -123,7 +123,7 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => {
   };
 });
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       admin: {

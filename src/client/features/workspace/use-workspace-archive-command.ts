@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
 import { useState } from 'react';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
-import { beginWorkspaceArchiveOperation } from '@/client/lib/workspace-archive-operation';
+import { type AppRouter, trpc } from '@/client/data/trpc';
+import { beginWorkspaceArchiveOperation } from '@/client/data/workspace-archive-operation';
 import { ARCHIVE_MANY_MAX_IDS } from '@/shared/workspace-archive';
 
 export type WorkspaceArchiveOutcome =

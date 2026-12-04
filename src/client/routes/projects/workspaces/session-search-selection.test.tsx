@@ -8,7 +8,7 @@ import {
 } from '@/client/features/workspace/workspace-panel-context';
 import { useSelectedSessionId } from './use-selected-session-id';
 
-vi.mock('@/client/lib/trpc', () => ({ trpc: {} }));
+vi.mock('@/client/data/trpc', () => ({ trpc: {} }));
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => false }));
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 beforeEach(() => {

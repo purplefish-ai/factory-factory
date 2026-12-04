@@ -2,8 +2,8 @@ import { getMutationKey } from '@trpc/react-query';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { createPatchRollback, useOptimisticConfigPatch } from '@/client/lib/optimistic-patch';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
+import { createPatchRollback, useOptimisticConfigPatch } from '@/client/data/optimistic-patch';
+import { type AppRouter, trpc } from '@/client/data/trpc';
 
 export type VoiceConfigPatch = inferRouterInputs<AppRouter>['voice']['updateConfig'];
 export type VoiceConfig = inferRouterOutputs<AppRouter>['voice']['getConfig'];

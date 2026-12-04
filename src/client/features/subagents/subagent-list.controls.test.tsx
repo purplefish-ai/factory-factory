@@ -9,7 +9,7 @@ import type { SubagentListItem } from './types';
 
 const mocks = vi.hoisted(() => ({ stop: vi.fn().mockResolvedValue(undefined), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: { error: mocks.error } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { session: { stopTarget: { useMutation: () => ({ mutateAsync: mocks.stop }) } } },
 }));
 let container: HTMLDivElement;

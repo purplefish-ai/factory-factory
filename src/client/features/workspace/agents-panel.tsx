@@ -1,5 +1,5 @@
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import { ProviderSubagentsSection, type SubagentSelection } from '@/client/features/subagents';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { ChildWorkspacesPanel } from './child-workspaces-panel';
 
 export interface AgentsPanelProps {

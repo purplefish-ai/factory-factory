@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, mixOver, parseThemeColor, type Rgb } from '@/client/lib/color-contrast';
-import { resolveThemeVariables, type ThemeMode } from '@/client/lib/theme-palette';
+import { resolveThemeVariables, type ThemeMode } from '@/client/testing/theme-palette';
 import { COLOR_SCHEME_IDS } from '@/shared/appearance';
 import { getPRLabelStyle, readableLabelText } from './pr-label-colors';
 

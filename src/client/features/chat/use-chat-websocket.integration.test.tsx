@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { createTrpcClient, trpc } from '@/client/data/trpc';
 import { LeftControls } from '@/client/features/chat/chat-input/components/input-controls';
 import { loadSettings, persistSettings } from '@/client/features/chat/chat-persistence';
 import type { AcpConfigOption } from '@/client/features/chat/reducer';
@@ -15,7 +16,6 @@ import {
   type UseChatWebSocketReturn,
 } from '@/client/features/chat/use-chat-websocket';
 import { getLiveSessionControlId } from '@/client/features/session-controls';
-import { createTrpcClient, trpc } from '@/client/lib/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { SessionActivityIndicator } from './session-activity-indicator';

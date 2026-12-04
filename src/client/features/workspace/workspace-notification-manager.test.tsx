@@ -19,11 +19,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/client/lib/sound', () => ({ playSound: mocks.sound }));
 vi.mock('react-router', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => mocks.queryClient }));
-vi.mock('@/client/lib/workspace-queries', () => ({
+vi.mock('@/client/data/workspace-queries', () => ({
   fetchWorkspaceDetail: (_queryClient: unknown, _client: unknown, id: string) =>
     mocks.fetch({ id }),
 }));
-vi.mock('@/client/lib/trpc', () => {
+vi.mock('@/client/data/trpc', () => {
   const utils = {
     client: {},
     project: { getById: { fetch: mocks.project } },

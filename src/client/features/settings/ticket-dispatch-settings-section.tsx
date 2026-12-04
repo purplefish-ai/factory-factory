@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { SettingField, SettingsSection } from '@/client/components/settings-section';
-import { useUpdateUserSettings, useUserSettings } from '@/client/lib/user-settings-queries';
+import { useUpdateUserSettings, useUserSettings } from '@/client/data/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { DEFAULT_TICKET_DISPATCH_PROMPT } from '@/shared/issue-start-prompt';

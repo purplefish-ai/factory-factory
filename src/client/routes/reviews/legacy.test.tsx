@@ -13,7 +13,7 @@ vi.mock('@/client/features/navigation/navigation-context', async (importOriginal
   useNavigationActions: mocks.navigation,
 }));
 vi.mock('@/client/layouts/app-shell/project-header', () => ({ ProjectHeader: () => null }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: { useQuery: mocks.archived },

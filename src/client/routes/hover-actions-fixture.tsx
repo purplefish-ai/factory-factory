@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { MessageItem } from '@/client/features/chat/agent-activity/agent-activity';
 import { QueuedMessages } from '@/client/features/chat/queued-messages';
 import { KanbanCard } from '@/client/features/kanban/kanban-card';
@@ -9,7 +10,6 @@ import { baseWorkspace } from '@/client/features/kanban/kanban-card.story-fixtur
 import { ScreenshotsPanel } from '@/client/features/workspace/screenshots-panel';
 import { TerminalTabBar } from '@/client/features/workspace/terminal-tab-bar';
 import { WorkspacePanelProvider } from '@/client/features/workspace/workspace-panel-context';
-import { trpc } from '@/client/lib/trpc';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SidebarMenuAction } from '@/components/ui/sidebar';
 import { TabButton, TabList } from '@/components/ui/tab-button';

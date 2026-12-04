@@ -8,7 +8,7 @@ import {
 } from '@/client/lib/browser-notifications';
 import { NotificationSettingsSection } from './notification-settings-section';
 
-vi.mock('@/client/lib/user-settings-queries', () => ({
+vi.mock('@/client/data/user-settings-queries', () => ({
   useUserSettings: () => ({
     data: { playSoundOnComplete: true },
     error: null,

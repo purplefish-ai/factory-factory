@@ -5,12 +5,12 @@ import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { StatusChip } from '@/client/components/status-indicators';
-import { invalidateRunRecoveryQueries } from '@/client/lib/agent-query-cache';
+import { invalidateRunRecoveryQueries } from '@/client/data/agent-query-cache';
+import { trpcErrorCode } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
 import { formatDateTime } from '@/client/lib/date-time';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
-import { trpcErrorCode } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {

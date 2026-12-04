@@ -7,8 +7,8 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { trpc } from '@/client/data/trpc';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
-import { trpc } from '@/client/lib/trpc';
 import { ProviderSubagentsSection } from './provider-subagents-section';
 import type { SubagentListItem } from './types';
 

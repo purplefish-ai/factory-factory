@@ -2,10 +2,10 @@ import { GearIcon } from '@phosphor-icons/react/dist/csr/Gear';
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/client/components/icon-button';
 import { StatusCallout } from '@/client/components/status-callout';
+import { invalidateProject } from '@/client/data/project-cache';
+import { trpc } from '@/client/data/trpc';
 import { type ScriptType, StartupScriptForm } from '@/client/features/project/startup-script-form';
 import { runInBackground } from '@/client/lib/background-task';
-import { invalidateProject } from '@/client/lib/project-cache';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,

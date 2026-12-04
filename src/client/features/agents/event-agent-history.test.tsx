@@ -3,7 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { waitForCheck } from '@/test-utils/react-act';
 import { EventAgentHistory } from './event-agent-history';
 import { eventAgentFixture } from './event-agent.test-support';

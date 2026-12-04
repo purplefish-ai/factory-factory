@@ -1,8 +1,8 @@
 import type { inferRouterInputs } from '@trpc/server';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
+import { type AppRouter, trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
 
 type CreateSessionInput = inferRouterInputs<AppRouter>['session']['createAndStartSession'];
 interface CreatedSession {

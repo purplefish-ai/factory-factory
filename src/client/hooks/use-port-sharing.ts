@@ -1,6 +1,6 @@
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { isLoopbackHostname } from '@/client/lib/loopback-links';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 
 /**
  * Whether loopback links should open through `/proxy/<port>`: the server runs

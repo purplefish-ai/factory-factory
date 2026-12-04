@@ -8,7 +8,7 @@ import {
   renderWithSettingsServer,
   type SettingsServer,
   stubRadixLayout,
-} from '@/client/lib/user-settings-queries.test-harness';
+} from '@/client/testing/user-settings-queries.test-harness';
 import { waitForCheck } from '@/test-utils/react-act';
 import { VoiceModeSection } from './voice-mode-section';
 

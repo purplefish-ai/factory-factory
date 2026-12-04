@@ -17,7 +17,7 @@ const query = vi.hoisted(() => ({
 vi.mock('./workspace-panel-context', () => ({
   useWorkspacePanelScroll: () => ({ getScrollState: () => null, setScrollState: () => undefined }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       getFileDiff: {

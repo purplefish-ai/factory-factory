@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { StatusCallout } from '@/client/components/status-callout';
+import { invalidateAllAutomationQueries } from '@/client/data/agent-query-cache';
+import { trpcErrorCode } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { invalidateAllAutomationQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpcErrorCode } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { describeSourceHealth } from './event-trigger-status';
