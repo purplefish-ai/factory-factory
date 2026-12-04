@@ -120,6 +120,11 @@ color: the palette test checks it on every tone's surface, while the foreground
 color falls below AA on some tints (Solarized). Pass `role="alert"` for an error
 raised by an action and `role="status"` for a polite live update.
 
+Its layout is `Callout` in `src/components/ui/callout.tsx`. App code uses
+`StatusCallout`; only the design system, which cannot import app components,
+composes `Callout` with the tone map's surface and icon, as
+`mermaid-diagram.tsx` does.
+
 `StatusChip` uses `text-2xs` at its default `sm` size and `text-xs` at `md`,
 with an optional tone icon, and passes span attributes through (`title`, `role`,
 `aria-label`). `CiStatusChip`, `PrStateBadge`, `KanbanStatusChip` and

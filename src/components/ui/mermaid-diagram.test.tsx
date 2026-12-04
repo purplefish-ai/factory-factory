@@ -88,6 +88,16 @@ it('recovers when an invalid chart becomes valid', async () => {
   expect(container.textContent).not.toContain('Incomplete diagram');
 });
 
+it('reports a render failure in a danger-toned box', async () => {
+  vi.mocked(mermaid.render).mockRejectedValueOnce(new Error('Parse error on line 1'));
+  await act(async () => root.render(<MermaidDiagram chart="graph" />));
+  const callout = container.querySelector('[data-status-tone="danger"]');
+  expect(callout?.textContent).toContain('Error rendering diagram');
+  expect(callout?.querySelector('pre')?.textContent).toBe('Parse error on line 1');
+  expect(callout?.className).toContain('text-destructive');
+  expect(container.firstElementChild?.hasAttribute('hidden')).toBe(true);
+});
+
 it.each(['success', 'error'] as const)(
   'ignores a stale render %s after the chart changes',
   async (outcome) => {

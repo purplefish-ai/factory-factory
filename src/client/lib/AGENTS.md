@@ -1,11 +1,13 @@
 # Client library
 
-Most files here are dependency-free utilities that several features share; the
-[features guide](../features/AGENTS.md) says what belongs here. This guide
-covers the tRPC client's transport and the workspace query cache: the
-`workspace.listForProject` and `workspace.get` React Query caches and their
-reconciliation with the `/snapshots` stream. Bare file names below are in this
-directory; paths that start with `src/` are from the repository root.
+Pure utilities that several features share, plus the tRPC client and the
+workspace query cache this guide covers: the `workspace.listForProject` and
+`workspace.get` React Query caches and their reconciliation with the
+`/snapshots` stream. Nothing here imports a feature, an app component or a hook
+(`client-lib-imports-no-app-layers` in `.dependency-cruiser.cjs`); the
+[features guide](../features/AGENTS.md) says what belongs here. Bare file names
+below are in this directory; paths that start with `src/` are from the
+repository root.
 
 ## Owns, and does not own
 
