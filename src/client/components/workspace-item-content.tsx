@@ -61,7 +61,8 @@ function WorkspaceName({
     <Link
       to={to}
       aria-current={isCurrent ? 'page' : undefined}
-      className="truncate text-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-sidebar-ring"
+      // The ring is inset: the menu button's overflow-hidden would clip an outer one.
+      className="truncate text-sm outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-sidebar-ring"
     >
       {name}
     </Link>

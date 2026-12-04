@@ -113,6 +113,7 @@ export function WorkspaceIssueLink({
       href={issue.url}
       target="_blank"
       rel="noopener noreferrer"
+      aria-label={`Open issue ${issue.label}`}
       className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-opacity hover:opacity-80"
     >
       <DotOutlineIcon className="h-3 w-3" />

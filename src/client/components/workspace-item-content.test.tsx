@@ -193,7 +193,6 @@ describe('WorkspaceItemContent', () => {
     const links = within(container).getAllByRole('link');
     const rowLink = within(container).getByRole('link', { name: 'Workspace' });
     expect(rowLink.getAttribute('href')).toBe('/projects/p/workspaces/ws-1');
-    expect(rowLink.className).toContain('after:inset-0');
     expect(links.map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual([
       'Workspace',
       'Open issue #1905',

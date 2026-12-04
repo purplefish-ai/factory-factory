@@ -361,6 +361,13 @@ export const WorkspaceRowLinks: Story = {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole('link', { name: 'Fix login redirect' });
     await expect(row).toHaveAttribute('href', `${boardHref}/workspace-1`);
+    // The name link covers the row: a click on the branch text lands on it.
+    const branch = canvas.getByText('fix-login-redirect').getBoundingClientRect();
+    await expect(
+      canvasElement.ownerDocument
+        .elementFromPoint(branch.left + branch.width / 2, branch.top + branch.height / 2)
+        ?.closest('a')
+    ).toBe(row);
     await expect(canvas.getByRole('link', { name: 'Open issue #42' })).toHaveAttribute(
       'href',
       'https://github.com/acme/repo/issues/42'

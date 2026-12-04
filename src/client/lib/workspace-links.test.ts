@@ -52,6 +52,16 @@ describe('getWorkspaceIssueLink', () => {
     });
   });
 
+  it('links only web URLs, falling back to the other provider', () => {
+    expect(
+      getWorkspaceIssueLink({ ...github, ...linear, linearIssueUrl: 'javascript:alert(1)' })
+    ).toMatchObject({ label: '#1905', provider: 'github' });
+    expect(getWorkspaceIssueLink({ ...github, githubIssueUrl: 'not a url' })).toBeNull();
+    expect(
+      getWorkspacePrLink({ id: 'ws', prUrl: 'javascript:alert(1)', prNumber: 57, prState: 'OPEN' })
+    ).toBeNull();
+  });
+
   it('shows nothing for an issue without a URL or a label', () => {
     expect(getWorkspaceIssueLink({ ...linear, linearIssueUrl: null })).toBeNull();
     expect(getWorkspaceIssueLink({ ...github, githubIssueUrl: undefined })).toBeNull();
@@ -75,6 +85,13 @@ const pr: WorkspacePullRequest = {
 };
 
 describe('getWorkspacePrLink', () => {
+  it('links the selected pull request in any state once it has a number', () => {
+    expect(getWorkspacePrLink({ id: 'ws', prs: [{ ...pr, state: 'MERGED' }] })).toMatchObject({
+      number: 57,
+      state: 'MERGED',
+    });
+  });
+
   it('links the selected pull request once it has a number and a state', () => {
     expect(getWorkspacePrLink({ id: 'ws', prs: [pr] })).toMatchObject({
       number: 57,

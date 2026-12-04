@@ -8,7 +8,6 @@ import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { AppSidebar } from './app-sidebar';
-import type { ServerWorkspace } from './use-workspace-list-state';
 
 vi.mock('@/client/hooks/use-project-issues', () => ({ useProjectIssues: () => ({ issues: [] }) }));
 const viewport = vi.hoisted(() => ({ isMobile: false }));
@@ -240,7 +239,7 @@ it('offers Board in the mobile sheet and closes the sheet after navigating to it
   }
 });
 it('opens a workspace from its row link, with the issue and PR links beside it rather than inside', async () => {
-  const workspace = unsafeCoerce<ServerWorkspace>({
+  const workspace = unsafeCoerce<NonNullable<AppNavigationData['serverWorkspaces']>[number]>({
     ...createOptimisticWorkspaceSummary({
       id: 'workspace-1',
       projectId: 'stale-id',

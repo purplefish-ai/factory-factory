@@ -19,19 +19,35 @@ type WorkspaceIssueSource = {
 };
 
 /**
+ * Stored URLs reach `href` unchanged and creation inputs and imported backups
+ * accept any string, so only a web URL is linked.
+ */
+function isWebUrl(url: string | null | undefined): url is string {
+  if (!url) {
+    return false;
+  }
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'https:' || protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * A workspace may carry both a Linear and a GitHub issue. Only an issue with a
- * URL is shown, and Linear wins when both have one, so the label always names
- * the issue the link opens.
+ * web URL is shown, and Linear wins when both have one, so the label always
+ * names the issue the link opens.
  */
 export function getWorkspaceIssueLink(workspace: WorkspaceIssueSource): ExternalIssueLink | null {
-  if (workspace.linearIssueIdentifier && workspace.linearIssueUrl) {
+  if (workspace.linearIssueIdentifier && isWebUrl(workspace.linearIssueUrl)) {
     return {
       label: workspace.linearIssueIdentifier,
       url: workspace.linearIssueUrl,
       provider: 'linear',
     };
   }
-  if (workspace.githubIssueNumber != null && workspace.githubIssueUrl) {
+  if (workspace.githubIssueNumber != null && isWebUrl(workspace.githubIssueUrl)) {
     return {
       label: `#${workspace.githubIssueNumber}`,
       url: workspace.githubIssueUrl,
@@ -46,10 +62,13 @@ export type WorkspacePrLink = WorkspacePullRequest & { number: number };
 
 type WorkspacePrSource = Parameters<typeof getWorkspaceSelectedPR>[0];
 
-/** The selected pull request to link to, or null until it is open on GitHub with a number. */
+/**
+ * The selected pull request to link to, in any state once it exists on GitHub
+ * with a number and a web URL; null before that.
+ */
 export function getWorkspacePrLink(workspace: WorkspacePrSource): WorkspacePrLink | null {
   const pr = getWorkspaceSelectedPR(workspace);
-  if (!pr || pr.state === 'NONE' || !pr.number) {
+  if (!pr || pr.state === 'NONE' || !pr.number || !isWebUrl(pr.url)) {
     return null;
   }
   return { ...pr, number: pr.number };
