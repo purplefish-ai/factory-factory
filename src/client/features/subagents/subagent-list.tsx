@@ -1,7 +1,6 @@
-import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { useEffect, useMemo, useState } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
@@ -318,36 +317,29 @@ export function SubagentList({
       )}
 
       {!activeOnly && groups.terminal.length > 0 && (
-        <div className={cn(groups.active.length > 0 && 'border-t')}>
-          <button
-            type="button"
-            aria-expanded={completedExpanded}
-            onClick={() => setCompletedExpanded(!completedExpanded)}
-            className="flex w-full cursor-pointer items-center gap-1.5 px-3 py-2 text-left text-xs font-medium text-muted-foreground transition-colors focus-ring focus-visible:ring-inset hover:bg-muted/50 hover:text-foreground"
-          >
-            {completedExpanded ? (
-              <CaretDownIcon className="h-3.5 w-3.5" />
-            ) : (
-              <CaretRightIcon className="h-3.5 w-3.5" />
-            )}
-            <span>Completed · {groups.terminal.length}</span>
-          </button>
-          {completedExpanded && (
-            <ul className="divide-y divide-border/50 border-t border-border/50">
-              {groups.terminal.map((subagent) => (
-                <SubagentRow
-                  key={subagent.id}
-                  subagent={subagent}
-                  controlSessionId={controlSessionId}
-                  controlRuntimeId={controlRuntimeId}
-                  iconIndex={iconIndices.get(subagent.id) ?? 0}
-                  selected={selectedSubagentId === subagent.id}
-                  onSelect={onSelect}
-                />
-              ))}
-            </ul>
-          )}
-        </div>
+        <Disclosure
+          lazy
+          open={completedExpanded}
+          onOpenChange={setCompletedExpanded}
+          className={cn(groups.active.length > 0 && 'border-t')}
+          triggerClassName="w-full gap-1.5 rounded-none px-3 py-2 text-xs font-medium focus-visible:ring-inset hover:bg-muted/50"
+          contentClassName="mt-0"
+          summary={<span>Completed · {groups.terminal.length}</span>}
+        >
+          <ul className="divide-y divide-border/50 border-t border-border/50">
+            {groups.terminal.map((subagent) => (
+              <SubagentRow
+                key={subagent.id}
+                subagent={subagent}
+                controlSessionId={controlSessionId}
+                controlRuntimeId={controlRuntimeId}
+                iconIndex={iconIndices.get(subagent.id) ?? 0}
+                selected={selectedSubagentId === subagent.id}
+                onSelect={onSelect}
+              />
+            ))}
+          </ul>
+        </Disclosure>
       )}
       {state.hasMore && state.onLoadMore && !state.error && (
         <div className="flex justify-center border-t px-3 py-2">

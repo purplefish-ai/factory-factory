@@ -1,10 +1,11 @@
 import { memo } from 'react';
 import { ChatImage, imageDataUrl } from '@/client/components/chat-image';
+import { Disclosure } from '@/client/components/disclosure';
 import { MarkdownRenderer } from '@/client/components/markdown';
+import { OutputBlock } from '@/client/components/output-block';
 import { SectionLabel } from '@/client/components/section-label';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import type { ImageItem, TextItem, ToolResultContentValue } from '@/lib/chat-protocol';
-import { cn } from '@/lib/utils';
 import { chatImageUrl } from '@/shared/chat-image-ref';
 import {
   type CodexFileChangePayload,
@@ -146,14 +147,9 @@ export const ToolResultContentRenderer = memo(function ToolResultContentRenderer
             <MarkdownRenderer content={rendered} />
           </div>
         </div>
-        <details className="text-xs">
-          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-            Raw payload
-          </summary>
-          <pre className="mt-1 overflow-x-auto max-h-40 overflow-y-auto rounded bg-muted px-1.5 py-1">
-            {raw}
-          </pre>
-        </details>
+        <Disclosure summary="Raw payload" className="text-xs">
+          <OutputBlock maxHeight="md">{raw}</OutputBlock>
+        </Disclosure>
       </div>
     );
   }
@@ -161,14 +157,9 @@ export const ToolResultContentRenderer = memo(function ToolResultContentRenderer
   if (typeof content === 'string') {
     return (
       <div className="w-0 min-w-full">
-        <pre
-          className={cn(
-            'text-xs overflow-x-auto max-h-40 overflow-y-auto rounded px-1.5 py-1',
-            isError ? 'bg-destructive/10 text-destructive' : 'bg-muted'
-          )}
-        >
+        <OutputBlock maxHeight="md" tone={isError ? 'danger' : 'muted'}>
           {truncateContent(content, TOOL_RESULT_CONTENT_TRUNCATE)}
-        </pre>
+        </OutputBlock>
       </div>
     );
   }
@@ -181,15 +172,9 @@ export const ToolResultContentRenderer = memo(function ToolResultContentRenderer
           item.type === 'text' ? `text-${index}-${(item.text ?? '').slice(0, 20)}` : `img-${index}`;
         if (item.type === 'text') {
           return (
-            <pre
-              key={key}
-              className={cn(
-                'text-xs overflow-x-auto max-h-40 overflow-y-auto rounded px-1.5 py-1',
-                isError ? 'bg-destructive/10 text-destructive' : 'bg-muted'
-              )}
-            >
+            <OutputBlock key={key} maxHeight="md" tone={isError ? 'danger' : 'muted'}>
               {truncateContent(item.text ?? '', TOOL_RESULT_ITEM_TEXT_TRUNCATE)}
-            </pre>
+            </OutputBlock>
           );
         }
         return null;

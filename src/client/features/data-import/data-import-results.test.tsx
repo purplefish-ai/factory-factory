@@ -222,8 +222,8 @@ it('discloses the exact partial manifest with an expandable model list and exclu
     expect(document.body.textContent).toContain(label);
   }
   expect(document.body.textContent).not.toContain('PHYSICAL_NULLABLE_JSON_FIDELITY');
-  const details = document.querySelector('details');
-  expect(details?.querySelector('summary')?.textContent).toContain('37 model classifications');
+  const details = document.querySelector('[data-slot="collapsible"]');
+  expect(details?.querySelector('button')?.textContent).toContain('37 model classifications');
   expect(details?.querySelectorAll('li')).toHaveLength(37);
   expect(details?.textContent).toContain('WorkspaceMailState: EXCLUDED');
   await click('Download JSON');
@@ -235,7 +235,7 @@ it('shows legacy uncertainty without inventing model coverage', async () => {
   await click('Dismiss');
   await act(() => publish({ ...result, recovery: createRecoveryImportReport(undefined) }));
   expect(document.body.textContent).toContain('no versioned coverage declaration');
-  expect(document.querySelector('details')).toBeNull();
+  expect(document.querySelector('[data-slot="collapsible"]')).toBeNull();
 });
 
 it('renders and downloads the exact full catalog report without a physical-fidelity exclusion', async () => {

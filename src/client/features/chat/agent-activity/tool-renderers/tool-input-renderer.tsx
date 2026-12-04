@@ -2,6 +2,8 @@ import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { LightningIcon } from '@phosphor-icons/react/dist/csr/Lightning';
 import type { ReactElement } from 'react';
 import { memo } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
+import { OutputBlock } from '@/client/components/output-block';
 import { TodoItem } from '@/client/components/todo-item';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { Progress } from '@/components/ui/progress';
@@ -50,11 +52,23 @@ function truncateContent(content: string, maxLength: number): string {
 function RawToolInput({ input }: { input: Record<string, unknown> }) {
   return (
     <div className="w-0 min-w-full">
-      <pre className="text-xs overflow-x-auto max-h-32 overflow-y-auto rounded bg-muted px-1.5 py-1">
-        {JSON.stringify(input, null, 2)}
-      </pre>
+      <OutputBlock maxHeight="sm">{JSON.stringify(input, null, 2)}</OutputBlock>
     </div>
   );
+}
+
+/** A collapsed JSON value, such as the parameters a renderer does not show. */
+function JsonDisclosure({ summary, value }: { summary: string; value: unknown }) {
+  return (
+    <Disclosure summary={summary} className="text-xs">
+      <OutputBlock>{JSON.stringify(value, null, 2)}</OutputBlock>
+    </Disclosure>
+  );
+}
+
+/** The entries of `input` whose keys a renderer does not show on their own. */
+function omitKeys(input: Record<string, unknown>, shown: readonly string[]) {
+  return Object.fromEntries(Object.entries(input).filter(([key]) => !shown.includes(key)));
 }
 
 export const FilePathDisplay = memo(function FilePathDisplay({ path }: { path: string }) {
@@ -93,6 +107,7 @@ const TaskToolRenderer = memo(function TaskToolRenderer({
     return <RawToolInput input={input} />;
   }
   const { subagent_type: subagentType, description, prompt } = parsed;
+  const additionalParams = omitKeys(input, ['subagent_type', 'description', 'prompt']);
 
   return (
     <div className="space-y-2 w-0 min-w-full">
@@ -106,30 +121,13 @@ const TaskToolRenderer = memo(function TaskToolRenderer({
       {prompt && (
         <div className="rounded bg-muted/50 px-2 py-1.5">
           <div className="text-2xs font-medium text-muted-foreground mb-0.5">Task</div>
-          <pre className="text-xs whitespace-pre-wrap overflow-x-auto max-h-32 overflow-y-auto">
+          <OutputBlock tone="none" maxHeight="sm" wrap>
             {prompt}
-          </pre>
+          </OutputBlock>
         </div>
       )}
-      {/* Show other parameters if present */}
-      {Object.keys(input).filter((k) => !['subagent_type', 'description', 'prompt'].includes(k))
-        .length > 0 && (
-        <details className="text-xs">
-          <summary className="text-muted-foreground cursor-pointer hover:text-foreground">
-            Additional parameters
-          </summary>
-          <pre className="mt-1 text-xs overflow-x-auto rounded bg-muted px-1.5 py-1">
-            {JSON.stringify(
-              Object.fromEntries(
-                Object.entries(input).filter(
-                  ([k]) => !['subagent_type', 'description', 'prompt'].includes(k)
-                )
-              ),
-              null,
-              2
-            )}
-          </pre>
-        </details>
+      {Object.keys(additionalParams).length > 0 && (
+        <JsonDisclosure summary="Additional parameters" value={additionalParams} />
       )}
     </div>
   );
@@ -203,17 +201,11 @@ const RunToolRenderer = memo(function RunToolRenderer({
         ? JSON.stringify(commandValue, null, 2)
         : '(no command)');
 
-  const additionalParams = Object.fromEntries(
-    Object.entries(input).filter(([key]) => !['command', 'description', 'cwd'].includes(key))
-  );
+  const additionalParams = omitKeys(input, ['command', 'description', 'cwd']);
 
   return (
     <div className="space-y-1 w-0 min-w-full">
-      <div className="rounded bg-muted px-1.5 py-1 font-mono">
-        <pre className="text-xs overflow-x-auto whitespace-pre-wrap break-words">
-          {truncateContent(fallback, TOOL_INPUT_CONTENT_TRUNCATE)}
-        </pre>
-      </div>
+      <OutputBlock wrap>{truncateContent(fallback, TOOL_INPUT_CONTENT_TRUNCATE)}</OutputBlock>
 
       {typeof input.cwd === 'string' && input.cwd.length > 0 && (
         <div className="text-2xs text-muted-foreground">cwd: {input.cwd}</div>
@@ -223,26 +215,10 @@ const RunToolRenderer = memo(function RunToolRenderer({
         <div className="text-2xs text-muted-foreground">{input.description}</div>
       )}
 
-      {invocationArgs && (
-        <details className="text-xs">
-          <summary className="text-muted-foreground cursor-pointer hover:text-foreground">
-            Invocation args
-          </summary>
-          <pre className="mt-1 text-xs overflow-x-auto rounded bg-muted px-1.5 py-1">
-            {JSON.stringify(invocationArgs, null, 2)}
-          </pre>
-        </details>
-      )}
+      {invocationArgs && <JsonDisclosure summary="Invocation args" value={invocationArgs} />}
 
       {Object.keys(additionalParams).length > 0 && (
-        <details className="text-xs">
-          <summary className="text-muted-foreground cursor-pointer hover:text-foreground">
-            Additional parameters
-          </summary>
-          <pre className="mt-1 text-xs overflow-x-auto rounded bg-muted px-1.5 py-1">
-            {JSON.stringify(additionalParams, null, 2)}
-          </pre>
-        </details>
+        <JsonDisclosure summary="Additional parameters" value={additionalParams} />
       )}
     </div>
   );
@@ -266,22 +242,9 @@ const WebSearchToolRenderer = memo(function WebSearchToolRenderer({
 
   return (
     <div className="space-y-1 w-0 min-w-full">
-      <div className="rounded bg-muted px-1.5 py-1 font-mono">
-        <pre className="text-xs overflow-x-auto whitespace-pre-wrap break-words">
-          {payload.query || '(query not resolved yet)'}
-        </pre>
-      </div>
+      <OutputBlock wrap>{payload.query || '(query not resolved yet)'}</OutputBlock>
       <div className="text-2xs text-muted-foreground">action: {payload.action.type}</div>
-      {queries.length > 0 && (
-        <details className="text-xs">
-          <summary className="text-muted-foreground cursor-pointer hover:text-foreground">
-            Queries
-          </summary>
-          <pre className="mt-1 text-xs overflow-x-auto rounded bg-muted px-1.5 py-1">
-            {JSON.stringify(queries, null, 2)}
-          </pre>
-        </details>
-      )}
+      {queries.length > 0 && <JsonDisclosure summary="Queries" value={queries} />}
     </div>
   );
 });
@@ -316,11 +279,9 @@ function WriteToolRenderer({ input }: { input: Record<string, unknown> }) {
   return (
     <div className="space-y-1 w-0 min-w-full">
       <FilePathDisplay path={parsed.file_path ?? ''} />
-      <div className="rounded bg-muted px-1.5 py-1">
-        <pre className="text-xs overflow-x-auto max-h-32 overflow-y-auto">
-          {truncateContent(parsed.content ?? '', TOOL_INPUT_CONTENT_TRUNCATE)}
-        </pre>
-      </div>
+      <OutputBlock maxHeight="sm">
+        {truncateContent(parsed.content ?? '', TOOL_INPUT_CONTENT_TRUNCATE)}
+      </OutputBlock>
     </div>
   );
 }
@@ -336,15 +297,15 @@ function EditToolRenderer({ input }: { input: Record<string, unknown> }) {
       <div className="grid grid-cols-2 gap-1.5">
         <div className="rounded bg-destructive/10 px-1.5 py-1 min-w-0">
           <div className="text-2xs font-medium text-destructive mb-0.5">Remove</div>
-          <pre className="text-xs overflow-x-auto max-h-16 overflow-y-auto">
+          <OutputBlock tone="none" maxHeight="xs">
             {truncateContent(parsed.old_string ?? '', TOOL_INPUT_DIFF_TRUNCATE)}
-          </pre>
+          </OutputBlock>
         </div>
         <div className="rounded bg-success/10 px-1.5 py-1 min-w-0">
           <div className="text-2xs font-medium text-success mb-0.5">Add</div>
-          <pre className="text-xs overflow-x-auto max-h-16 overflow-y-auto">
+          <OutputBlock tone="none" maxHeight="xs">
             {truncateContent(parsed.new_string ?? '', TOOL_INPUT_DIFF_TRUNCATE)}
-          </pre>
+          </OutputBlock>
         </div>
       </div>
     </div>
@@ -419,11 +380,7 @@ export const ToolInputRenderer = memo(function ToolInputRenderer({
     case 'Bash':
       return (
         <div className="space-y-0.5 w-0 min-w-full">
-          <div className="rounded bg-muted px-1.5 py-1 font-mono">
-            <pre className="text-xs overflow-x-auto whitespace-pre-wrap">
-              {String(input.command ?? '')}
-            </pre>
-          </div>
+          <OutputBlock wrap>{String(input.command ?? '')}</OutputBlock>
           {input.description != null && (
             <div className="text-2xs text-muted-foreground">{String(input.description)}</div>
           )}

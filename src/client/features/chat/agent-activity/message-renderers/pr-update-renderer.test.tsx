@@ -11,7 +11,7 @@ it('shows only a status line while a PR update is waiting for dispatch', () => {
     })
   );
   expect(html).toContain('PR update · queued for next turn');
-  expect(html).not.toContain('<details');
+  expect(html).not.toContain('aria-expanded');
   expect(html).not.toContain('PR update queued for the next turn');
 });
 
@@ -21,7 +21,7 @@ it('renders a noneditable, escaped PR update card and hides its receipt marker',
       text: '<!-- factory-factory-pr-event:delivery -->\n<script>untrusted()</script>',
     })
   );
-  expect(html).toContain('<summary');
+  expect(html).toContain('aria-expanded="false"');
   expect(html).not.toContain('View update');
   expect(html).toContain('&lt;script&gt;');
   expect(html).not.toContain('factory-factory-pr-event');

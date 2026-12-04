@@ -7,6 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
 import { downloadFile } from '@/client/lib/download-file';
 import type { AppRouter } from '@/client/lib/trpc';
 import {
@@ -199,10 +200,9 @@ export function DataImportResultsProvider({
                         .map((exclusion) => exclusion.replaceAll('_', ' ').toLowerCase())
                         .join(', ')}
                     </p>
-                    <details>
-                      <summary>
-                        {active.recovery.manifest.coverage.length} model classifications
-                      </summary>
+                    <Disclosure
+                      summary={`${active.recovery.manifest.coverage.length} model classifications`}
+                    >
                       <ul className="space-y-2">
                         {active.recovery.manifest.coverage.map((entry) => (
                           <li key={entry.model}>
@@ -210,7 +210,7 @@ export function DataImportResultsProvider({
                           </li>
                         ))}
                       </ul>
-                    </details>
+                    </Disclosure>
                   </>
                 )}
               </section>

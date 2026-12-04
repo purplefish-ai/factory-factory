@@ -77,8 +77,9 @@ it('loads the recipient inbox only on expansion, then reads and acknowledges sel
       )
     );
     expect(requests).toEqual([]);
-    expect(container.querySelector('details')?.open).toBe(false);
-    await act(() => container.querySelector('summary')?.click());
+    const toggle = container.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    await act(() => toggle?.click());
     await waitForText('Review ready');
     expect(requests).toEqual([
       {
@@ -104,7 +105,7 @@ it('loads the recipient inbox only on expansion, then reads and acknowledges sel
         input: { workspaceId: 'recipient', ids: ['mail-1'], throughRevision: 229 },
       },
     ]);
-    await act(() => container.querySelector('summary')?.click());
+    await act(() => toggle?.click());
     await act(async () => {
       await vi.waitFor(() => expect(container.querySelector('section')).toBeNull());
     });

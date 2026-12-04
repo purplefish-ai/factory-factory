@@ -1,5 +1,8 @@
+import { Disclosure } from '@/client/components/disclosure';
+import { OutputBlock } from '@/client/components/output-block';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { DescriptionList } from './description-list';
 import { EventAgentActivation } from './event-agent-activation';
 import { EventAgentDelete } from './event-agent-delete';
 import { EventSourceRecovery } from './event-source-reset';
@@ -19,14 +22,10 @@ function ExecutionSummary({ config }: { config: NonNullable<EventAgent['executio
     ['Reasoning effort', config.reasoningEffort],
   ] as const;
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-      {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 break-words">{value ?? 'Your default'}</dd>
-        </div>
-      ))}
-    </dl>
+    <DescriptionList
+      className="text-sm"
+      rows={rows.map(([label, value]) => [label, value ?? 'Your default'] as const)}
+    />
   );
 }
 
@@ -51,12 +50,15 @@ export function EventAgentInspection({
         {agent.executionConfig ? (
           <>
             <ExecutionSummary config={agent.executionConfig} />
-            <details className="text-xs text-muted-foreground">
-              <summary className="cursor-pointer">Saved execution settings JSON</summary>
-              <pre className="mt-2 whitespace-pre-wrap break-words">
+            <Disclosure
+              summary="Saved execution settings JSON"
+              className="text-xs text-muted-foreground"
+              contentClassName="mt-2"
+            >
+              <OutputBlock tone="none" wrap>
                 {JSON.stringify(agent.executionConfig, null, 2)}
-              </pre>
-            </details>
+              </OutputBlock>
+            </Disclosure>
           </>
         ) : (
           <p className="text-sm">
@@ -135,14 +137,17 @@ export function EventAgentDetail({
             source and deleting require an active project.
           </p>
         )}
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer">Details</summary>
-          <p className="mt-2 break-words">
+        <Disclosure
+          summary="Details"
+          className="text-xs text-muted-foreground"
+          contentClassName="mt-2"
+        >
+          <p className="break-words">
             Event-triggered automation {agent.id} · Definition{' '}
             {agent.isEnabled ? 'enabled' : 'disabled'} · Management revision{' '}
             {agent.managementRevision} · Definition revision {agent.definitionRevision}
           </p>
-        </details>
+        </Disclosure>
       </header>
       {saved && (
         <p role="status" className="text-sm">

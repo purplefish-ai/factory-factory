@@ -188,13 +188,20 @@
     {
       "files": ["src/client/**/*.{ts,tsx}"],
       "rules": {
-        "factory/focus-ring": "error"
+        "factory/focus-ring": "error",
+        "factory/no-raw-details": "error"
       }
     },
     {
       "files": ["src/client/features/chat/**/*.{ts,tsx}"],
       "rules": {
         "factory/no-tool-input-cast": "error"
+      }
+    },
+    {
+      "files": ["src/client/features/chat/agent-activity/**/*.{ts,tsx}"],
+      "rules": {
+        "factory/no-raw-pre": "error"
       }
     },
     {
@@ -211,7 +218,9 @@
         "factory/no-state-sync-effect": "off",
         "factory/tooltip-provider-root": "off",
         "factory/no-raw-tab-role": "off",
-        "factory/stable-context-value": "off"
+        "factory/stable-context-value": "off",
+        "factory/no-raw-details": "off",
+        "factory/no-raw-pre": "off"
       }
     },
     {
@@ -250,7 +259,9 @@
     {
       "files": ["**/*.stories.tsx"],
       "rules": {
-        "factory/no-state-sync-effect": "off"
+        "factory/no-state-sync-effect": "off",
+        "factory/no-raw-details": "off",
+        "factory/no-raw-pre": "off"
       }
     },
     {

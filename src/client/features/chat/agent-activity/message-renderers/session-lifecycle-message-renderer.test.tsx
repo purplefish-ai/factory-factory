@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { SessionLifecycleMessageRenderer } from './session-lifecycle-message-renderer';
 
@@ -48,7 +49,13 @@ describe('SessionLifecycleMessageRenderer', () => {
 
     flushSync(() => {
       root.render(
-        createElement(SessionLifecycleMessageRenderer, { message: lifecycleMessage(reason, copy) })
+        createElement(
+          TooltipProvider,
+          null,
+          createElement(SessionLifecycleMessageRenderer, {
+            message: lifecycleMessage(reason, copy),
+          })
+        )
       );
     });
 
@@ -106,9 +113,13 @@ describe('SessionLifecycleMessageRenderer', () => {
 
     flushSync(() => {
       root.render(
-        createElement(SessionLifecycleMessageRenderer, {
-          message: lifecycleMessage('PROVIDER_ERROR', longError),
-        })
+        createElement(
+          TooltipProvider,
+          null,
+          createElement(SessionLifecycleMessageRenderer, {
+            message: lifecycleMessage('PROVIDER_ERROR', longError),
+          })
+        )
       );
     });
 
@@ -118,7 +129,8 @@ describe('SessionLifecycleMessageRenderer', () => {
     expect(message?.classList.contains('truncate')).toBe(true);
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     expect(toggle?.getAttribute('aria-label')).toBe('Show full error');
-    expect(toggle?.getAttribute('aria-controls')).toBe(message?.id);
+    // The controlled region (the full text) exists only while expanded.
+    expect(toggle?.hasAttribute('aria-controls')).toBe(false);
     expect(row?.querySelector('button[aria-label="Copy error"]')).toBeNull();
 
     flushSync(() => toggle?.click());

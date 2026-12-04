@@ -1,5 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { ZodError } from 'zod';
+import { Disclosure } from '@/client/components/disclosure';
 import { Loading } from '@/client/components/loading';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
@@ -268,16 +269,15 @@ export function AgentProposalEditor(props: EditorProps) {
                 Add emoji rule
               </Button>
             )}
-            <details className="text-xs">
-              <summary className="cursor-pointer text-muted-foreground">Execution settings</summary>
+            <Disclosure summary="Execution settings" className="text-xs" contentClassName="mt-2">
               <Textarea
                 aria-label="Execution settings"
-                className="mt-2 font-mono text-xs"
+                className="font-mono text-xs"
                 value={draft.executionConfig}
                 onChange={(event) => setDraft({ ...draft, executionConfig: event.target.value })}
                 rows={5}
               />
-            </details>
+            </Disclosure>
           </fieldset>
           {error && (
             <p role="alert" className="text-sm text-destructive">

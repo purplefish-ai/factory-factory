@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DescriptionList } from './description-list';
 import {
   abandonOutcome,
   ACTION_LABELS,
@@ -308,12 +309,12 @@ function RecoveryReadState({
   const blocked = inspection.blocked;
   return (
     <div className="min-w-0 space-y-3 text-sm">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt className="text-muted-foreground">First message</dt>
-        <dd>{FIRST_MESSAGE[inspection.run.deliveryState]}</dd>
-        <dt className="text-muted-foreground">Agent</dt>
-        <dd>{agentState(inspection)}</dd>
-      </dl>
+      <DescriptionList
+        rows={[
+          ['First message', FIRST_MESSAGE[inspection.run.deliveryState]],
+          ['Agent', agentState(inspection)],
+        ]}
+      />
       {inspection.childHold && (
         <ChildHoldNotice hold={inspection.childHold} projectSlug={projectSlug} />
       )}

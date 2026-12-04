@@ -15,7 +15,9 @@ import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
 import noNextDirectives from './rules/no-next-directives.mjs';
 import noProviderLiteralBranch from './rules/no-provider-literal-branch.mjs';
+import noRawDetails from './rules/no-raw-details.mjs';
 import noRawPaletteClasses from './rules/no-raw-palette-classes.mjs';
+import noRawPre from './rules/no-raw-pre.mjs';
 import noRawSpinner from './rules/no-raw-spinner.mjs';
 import noRawTabRole from './rules/no-raw-tab-role.mjs';
 import noRenderRefWrite from './rules/no-render-ref-write.mjs';
@@ -51,7 +53,9 @@ export default {
     'no-native-dialogs': noNativeDialogs,
     'no-next-directives': noNextDirectives,
     'no-provider-literal-branch': noProviderLiteralBranch,
+    'no-raw-details': noRawDetails,
     'no-raw-palette-classes': noRawPaletteClasses,
+    'no-raw-pre': noRawPre,
     'no-raw-spinner': noRawSpinner,
     'no-raw-tab-role': noRawTabRole,
     'no-render-ref-write': noRenderRefWrite,

@@ -50,8 +50,9 @@ it('renders an answered question as readable pairs with collapsed tool details',
     ]);
     expect(container.querySelector('dd')?.textContent).toContain('Group by workspace');
     expect(container.textContent).toContain('Answer unavailable');
-    expect(container.querySelector('details')?.open).toBe(false);
-    expect(container.querySelector('summary')?.textContent).toBe('Raw tool details');
+    const toggle = container.querySelector('button[aria-expanded]');
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle?.textContent).toBe('Raw tool details');
   } finally {
     root.unmount();
   }

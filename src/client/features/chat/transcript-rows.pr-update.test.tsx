@@ -41,14 +41,14 @@ it('keeps a queued PR update below live thinking, then returns it to the transcr
     expect(container.textContent!.indexOf('Considering the implementation')).toBeLessThan(
       container.textContent!.indexOf('PR update')
     );
-    expect(container.querySelector('details')).toBeNull();
+    expect(container.querySelector('[data-slot="collapsible"]')).toBeNull();
     render(false);
     expect(container.textContent).toContain('Considering the implementation');
     expect(container.textContent?.match(/PR update/g)).toHaveLength(1);
     expect(container.textContent!.indexOf('PR update')).toBeLessThan(
       container.textContent!.indexOf('Considering the implementation')
     );
-    expect(container.querySelector('details')).not.toBeNull();
+    expect(container.querySelector('[data-slot="collapsible"]')).not.toBeNull();
   } finally {
     flushSync(() => root.unmount());
     container.remove();
@@ -126,7 +126,9 @@ it('shows one PR queue status until all updates settle, preserving individual ou
         settled < 3 ? 1 : 0
       );
       expect(container.textContent).toContain(human.text);
-      expect(container.querySelectorAll('details')).toHaveLength(Math.min(settled, 2));
+      expect(container.querySelectorAll('[data-slot="collapsible"]')).toHaveLength(
+        Math.min(settled, 2)
+      );
       if (settled < 3) {
         expect(container.textContent!.indexOf('Checking the implementation')).toBeLessThan(
           container.textContent!.indexOf('PR update · queued for next turn')

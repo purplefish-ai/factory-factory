@@ -193,7 +193,7 @@ function visibleText(element: Element) {
   if (!(copy instanceof Element)) {
     return '';
   }
-  for (const details of copy.querySelectorAll('details')) {
+  for (const details of copy.querySelectorAll('[data-slot="collapsible-content"][hidden]')) {
     details.remove();
   }
   return copy.textContent ?? '';
@@ -447,7 +447,11 @@ it('tells the user to reload when the source no longer needs a reset', async () 
 it('keeps revisions and raw JSON in collapsed details and never says listening is unavailable', async () => {
   await render();
   const main = container.querySelector('main')!;
-  expect([...main.querySelectorAll('details')].every((details) => !details.open)).toBe(true);
+  expect(
+    [...main.querySelectorAll('button[aria-expanded]')].every(
+      (toggle) => toggle.getAttribute('aria-expanded') === 'false'
+    )
+  ).toBe(true);
   expect(main.textContent).toContain('Management revision 2');
   expect(visibleText(main)).not.toMatch(/revision/i);
   expect(visibleText(main)).not.toContain('"version"');
