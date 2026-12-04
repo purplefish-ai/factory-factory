@@ -3,19 +3,20 @@ import type { useWorkspaceData } from './use-workspace-detail';
 
 /**
  * A request to focus the composer once the selected chat can take input. `id`
- * 0 is the workspace entry; `from` is the element focused when the user asked,
- * so a chat that loads after they moved on does not take focus back.
+ * 0 is the workspace entry; `from` is the element focused when the request was
+ * made, so a chat that loads after the user moved on does not take focus back.
  */
 export interface ComposerFocusRequest {
   id: number;
   from: Element | null;
 }
 
-const ENTRY_REQUEST: ComposerFocusRequest = { id: 0, from: null };
-
 /** The pending composer focus request, and the command that replaces it. */
 export function useComposerFocusRequest() {
-  const [request, setRequest] = useState(ENTRY_REQUEST);
+  const [request, setRequest] = useState<ComposerFocusRequest>(() => ({
+    id: 0,
+    from: document.activeElement,
+  }));
   const requestFocus = useCallback(() => {
     const from = document.activeElement;
     setRequest((current) => ({ id: current.id + 1, from }));
@@ -25,7 +26,7 @@ export function useComposerFocusRequest() {
 
 function focusStillWanted({ from }: ComposerFocusRequest): boolean {
   const active = document.activeElement;
-  return from === null || active === from || active === null || active === document.body;
+  return active === from || active === null || active === document.body;
 }
 
 /**

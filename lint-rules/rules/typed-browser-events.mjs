@@ -1,18 +1,20 @@
 // Components that talk through window events have no other view into each
 // other, so the event name and detail are their whole contract. Each channel
-// is defined once with `defineBrowserEvent` in a `src/client/lib/*-events.ts`
-// module, which validates the detail with Zod and gives producers and
-// consumers typed dispatch and subscribe helpers. Elsewhere this rejects
-// `new CustomEvent(…)`, dispatching on the window, `globalThis`, `self` or the
-// document, and listening for a custom-named event (one with `-` or `:` in its
-// name; standard DOM event names have neither). Enabled for src/client,
+// is defined once with `defineBrowserEvent` (src/client/lib/browser-events.ts,
+// the only module that touches the window for them) in a
+// `src/client/lib/*-events.ts` module, which validates the detail with Zod and
+// gives producers and consumers typed dispatch and subscribe helpers.
+// Everywhere else this rejects `new CustomEvent(…)`, dispatching on the
+// window, `globalThis`, `self` or the document, and listening for a
+// custom-named event given as a literal (one with `-` or `:` in its name;
+// standard DOM event names have neither). Enabled for src/client,
 // src/components, src/hooks and src/lib; tests, test helpers and stories may
 // dispatch directly. Guide: docs/architecture/client-state.md#window-events.
 import { isIdentifier, memberName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './typed-browser-events.exceptions.json' with { type: 'json' };
 
-const CHANNEL_MODULE = /(^|\/)src\/client\/lib\/[^/]+-events\.ts$/;
+const CHANNEL_HELPER = /(^|\/)src\/client\/lib\/browser-events\.ts$/;
 const GLOBAL_TARGETS = ['window', 'globalThis', 'self', 'document'];
 const LISTENER_METHODS = new Set(['addEventListener', 'removeEventListener']);
 
@@ -37,7 +39,7 @@ export default {
   meta: {
     docs: {
       description:
-        'Reject new CustomEvent, window/globalThis/self/document dispatchEvent and listeners for custom-named events outside src/client/lib/*-events.ts.',
+        'Reject new CustomEvent, window/globalThis/self/document dispatchEvent and listeners for literal custom-named events outside src/client/lib/browser-events.ts.',
     },
     schema: EXCEPTIONS_SCHEMA,
   },
@@ -45,7 +47,7 @@ export default {
     // `exceptions` maps repository-relative paths to the reason each file may
     // handle a custom event directly, such as one a library dispatches.
     if (
-      CHANNEL_MODULE.test(context.filename.replaceAll('\\', '/')) ||
+      CHANNEL_HELPER.test(context.filename.replaceAll('\\', '/')) ||
       isExceptedFile(context, exceptions)
     ) {
       return {};

@@ -6,6 +6,8 @@ describeRuleFixtures('typed-browser-events', {
   rejected: [
     'const event = new CustomEvent("voice-mode-changed", { detail: { active: true } });',
     'const event = new window.CustomEvent("ping");',
+    'const event = new globalThis.CustomEvent("ping");',
+    'export function send(event: Event) { self.dispatchEvent(event); }',
     'export function send(event: Event) { window.dispatchEvent(event); }',
     'export function send(event: Event) { globalThis.dispatchEvent(event); }',
     'export function send(event: Event) { document.dispatchEvent(event); }',
@@ -18,6 +20,11 @@ describeRuleFixtures('typed-browser-events', {
       file: 'src/client/features/voice/voice-events.ts',
       source: 'const event = new CustomEvent("voice-mode-changed");',
     },
+    {
+      // Channel modules use defineBrowserEvent rather than raw events.
+      file: 'src/client/lib/voice-mode-events.ts',
+      source: 'const event = new CustomEvent("voice-mode-changed");',
+    },
   ],
   accepted: [
     'window.addEventListener("resize", listener);',
@@ -27,9 +34,9 @@ describeRuleFixtures('typed-browser-events', {
     'const unsubscribe = voiceModeEvents.subscribe(listener); voiceModeEvents.dispatch({ active: true });',
     'window.addEventListener(eventName, listener);',
     {
-      file: 'src/client/lib/voice-mode-events.ts',
+      file: 'src/client/lib/browser-events.ts',
       source:
-        'export function send() { window.dispatchEvent(new CustomEvent("voice-mode-changed")); window.addEventListener("voice-mode-changed", listener); }',
+        'export function send() { globalThis.dispatchEvent(new CustomEvent("voice-mode-changed")); globalThis.addEventListener("voice-mode-changed", listener); }',
     },
   ],
 });

@@ -2,7 +2,11 @@
 import { act, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { type ComposerFocusRequest, useAutoFocusChatInput } from './use-auto-focus-chat-input';
+import {
+  type ComposerFocusRequest,
+  useAutoFocusChatInput,
+  useComposerFocusRequest,
+} from './use-auto-focus-chat-input';
 import type { useWorkspaceData } from './use-workspace-detail';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -169,4 +173,34 @@ it('leaves focus where the user moved it while the opened chat loaded', async ()
   );
   await act(() => vi.runAllTimers());
   expect(focus).not.toHaveBeenCalled();
+});
+
+function EntryProbe({
+  loadingSession,
+  input,
+}: {
+  loadingSession: boolean;
+  input: React.RefObject<HTMLTextAreaElement | null>;
+}) {
+  const { request } = useComposerFocusRequest();
+  return <Probe input={input} loadingSession={loadingSession} request={request} />;
+}
+
+it('does not take focus back on entry when the user moved into another field while the chat loaded', async () => {
+  focusedButton('Open workspace');
+  await act(() => root.render(<EntryProbe input={input} loadingSession />));
+  const field = document.createElement('input');
+  document.body.append(field);
+  field.focus();
+  await act(() => root.render(<EntryProbe input={input} loadingSession={false} />));
+  await act(() => vi.runAllTimers());
+  expect(focus).not.toHaveBeenCalled();
+});
+
+it('focuses on entry when focus stayed where the workspace was opened from', async () => {
+  focusedButton('Open workspace');
+  await act(() => root.render(<EntryProbe input={input} loadingSession />));
+  await act(() => root.render(<EntryProbe input={input} loadingSession={false} />));
+  await act(() => vi.runAllTimers());
+  expect(focus).toHaveBeenCalledOnce();
 });

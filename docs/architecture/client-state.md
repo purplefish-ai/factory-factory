@@ -146,6 +146,9 @@ Components with no other view into each other, such as the app-root notification
 manager and the voice toggle, talk through typed window events. A channel is one
 `defineBrowserEvent(name, schema)` (`src/client/lib/browser-events.ts`) in its
 own `src/client/lib/*-events.ts` module; subscribers receive only details that
-pass the schema. `factory/typed-browser-events` rejects `new CustomEvent`,
-window dispatches and custom-named listeners anywhere else outside tests and
-stories.
+pass the schema. In `src/client/`, `src/components/`, `src/hooks/` and
+`src/lib/`, `factory/typed-browser-events` rejects `new CustomEvent`, dispatches
+on the window, `globalThis`, `self` or the document, and listeners for a literal
+custom event name (one with `-` or `:`) everywhere but `browser-events.ts`.
+Tests, test helpers and stories are exempt, and its exceptions file lists the
+one listener for an event Vite dispatches.

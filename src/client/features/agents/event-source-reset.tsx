@@ -68,7 +68,7 @@ function resetErrorMessage(error: unknown) {
 export function EventSourceRecovery({ agent, archived }: { agent: EventAgent; archived: boolean }) {
   const utils = trpc.useUtils();
   const reset = trpc.automation.resetSource.useMutation({ meta: { errorToast: false } });
-  // A reset that settles after the dialog's owner unmounts reports through a toast.
+  // A failed reset that settles after the dialog's owner unmounts reports through a toast.
   const mounted = useMounted();
   const submitting = useRef(false);
   const [target, setTarget] = useState<ResetTarget | null>(null);

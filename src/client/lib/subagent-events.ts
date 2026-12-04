@@ -1,22 +1,23 @@
-import type { SubagentsChangedParams } from '@/shared/acp-protocol/subagents';
-
-export const SUBAGENTS_CHANGED_BROWSER_EVENT = 'factoryfactory:subagents-changed';
+import {
+  type SubagentsChangedParams,
+  subagentsChangedParamsSchema,
+} from '@/shared/acp-protocol/subagents';
+import { defineBrowserEvent } from './browser-events';
 
 export type SubagentChangeDetail = SubagentsChangedParams;
 
+/** A provider subagent of a session was created, updated or completed. */
+const subagentChangeEvents = defineBrowserEvent(
+  'factoryfactory:subagents-changed',
+  subagentsChangedParamsSchema
+);
+
 export function dispatchSubagentChange(detail: SubagentChangeDetail): void {
-  window.dispatchEvent(
-    new CustomEvent<SubagentChangeDetail>(SUBAGENTS_CHANGED_BROWSER_EVENT, { detail })
-  );
+  subagentChangeEvents.dispatch(detail);
 }
 
 export function subscribeToSubagentChanges(
   listener: (detail: SubagentChangeDetail) => void
 ): () => void {
-  const handleEvent = (event: Event) => {
-    listener((event as CustomEvent<SubagentChangeDetail>).detail);
-  };
-
-  window.addEventListener(SUBAGENTS_CHANGED_BROWSER_EVENT, handleEvent);
-  return () => window.removeEventListener(SUBAGENTS_CHANGED_BROWSER_EVENT, handleEvent);
+  return subagentChangeEvents.subscribe(listener);
 }
