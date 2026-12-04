@@ -1,5 +1,6 @@
 import { CalendarIcon } from '@phosphor-icons/react/dist/csr/Calendar';
 import type { ReactNode } from 'react';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Timestamp } from '@/client/components/timestamp';
 import { Badge } from '@/components/ui/badge';
@@ -34,7 +35,7 @@ export function AgentDetail({
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="break-words text-xl font-semibold tracking-tight">{agent.name}</h2>
+            <PageSectionTitle className="break-words">{agent.name}</PageSectionTitle>
           </div>
           <Badge variant="secondary">{agent.isEnabled ? 'Active' : 'Paused'}</Badge>
         </div>

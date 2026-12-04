@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { AgentDetail } from './agent-detail';
 import { AgentForm } from './agent-form';
@@ -83,11 +84,9 @@ function StoryContent({
 }) {
   return mode === 'create' || mode === 'edit' ? (
     <>
-      <div>
-        <h2 className="text-xl font-semibold">
-          {mode === 'edit' ? 'Edit automation' : 'Create automation'}
-        </h2>
-      </div>
+      <PageSectionTitle>
+        {mode === 'edit' ? 'Edit automation' : 'Create automation'}
+      </PageSectionTitle>
       <AgentForm
         initialValues={mode === 'edit' ? agent : undefined}
         onSave={() => {
@@ -107,7 +106,7 @@ function StoryContent({
     </p>
   ) : mode === 'empty' ? (
     <div className="py-16 text-center">
-      <h2 className="text-lg font-semibold">Automate recurring work</h2>
+      <PageSectionTitle>Automate recurring work</PageSectionTitle>
       <p className="mt-2 text-sm text-muted-foreground">
         Create an automation with instructions and a schedule to get started.
       </p>
@@ -399,7 +398,7 @@ function LongPhoneRail() {
         onAgentSelect={setSelected}
         onCreate={() => undefined}
       >
-        <h2 className="text-lg font-semibold">{rail.find((item) => item.id === selected)?.name}</h2>
+        <PageSectionTitle>{rail.find((item) => item.id === selected)?.name}</PageSectionTitle>
         <p>Automation details and controls</p>
       </AgentsDashboardShell>
     </div>

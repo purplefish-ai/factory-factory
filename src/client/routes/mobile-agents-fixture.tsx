@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/client/components/app-header';
 import { AppHeaderProvider } from '@/client/components/app-header-context';
 import { AppSidebar } from '@/client/components/app-sidebar';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { ProjectHeader } from '@/client/components/project-header';
 import { AgentDetail } from '@/client/features/agents/agent-detail';
 import { AgentForm } from '@/client/features/agents/agent-form';
@@ -256,9 +257,9 @@ function MobileAgentsSession() {
                         />
                       ) : formMode ? (
                         <>
-                          <h2 className="text-xl font-semibold">
+                          <PageSectionTitle>
                             {formMode === 'edit' ? 'Edit automation' : 'Create automation'}
-                          </h2>
+                          </PageSectionTitle>
                           <AgentForm
                             key={`${formMode}-${selectedId}`}
                             initialValues={formMode === 'edit' ? selected : undefined}

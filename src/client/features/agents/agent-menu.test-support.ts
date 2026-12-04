@@ -3,7 +3,7 @@ import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 
 export function applyAgentPhoneLayout(): HTMLStyleElement {
   const style = document.createElement('style');
-  style.textContent = '[class~="@container/agents"] > div { flex-direction: column; }';
+  style.textContent = '[data-agents-layout] { flex-direction: column; }';
   document.head.append(style);
   return style;
 }

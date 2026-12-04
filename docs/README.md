@@ -26,6 +26,7 @@ context, not a new task or a substitute for current repository guidance.
 | User and project configuration                     | [Settings](admin-settings.md)                                                                         |
 | Maintain UI primitives and dependencies            | [shadcn](shadcn.md) and [Knip](knip.md)                                                               |
 | Button sizes, icon buttons and tooltips            | [Buttons and tooltips](shadcn.md#buttons-icon-buttons-and-tooltips)                                   |
+| Page titles, padding and header actions            | [Page shell](shadcn.md#page-shell)                                                                    |
 | Write and organize Storybook stories               | [Storybook](storybook.md)                                                                             |
 | Theme tokens and status colors                     | [Status colors](status-colors.md)                                                                     |
 | Terminal palette and live appearance changes       | [Terminal theme](terminal-theme.md)                                                                   |

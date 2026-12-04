@@ -3,7 +3,7 @@ import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { PageHeader } from '@/client/components/page-header';
+import { PageShell } from '@/client/components/page-shell';
 import { ChatInput } from '@/client/features/chat';
 import { ProjectRepoForm } from '@/client/features/project/project-repo-form';
 import { type PRDetailTab, PRDetailPanel } from '@/client/features/reviews/pr-detail-panel';
@@ -203,9 +203,12 @@ function GeneralMobileBaselinePage() {
 
   const selectedPR = mobileBaselinePRs[selectedIndex] ?? null;
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-4 p-3 md:p-6">
-        <PageHeader title="Mobile Baseline" description="Playwright mobile regression surface">
+    <PageShell
+      title="Mobile Baseline"
+      description="Playwright mobile regression surface"
+      className="mx-auto max-w-3xl"
+      actions={
+        <>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-full sm:w-[150px]">
               <SelectValue />
@@ -228,115 +231,115 @@ function GeneralMobileBaselinePage() {
             <PlusIcon />
             New workspace
           </Button>
-        </PageHeader>
+        </>
+      }
+    >
+      <div className="rounded-lg border bg-card p-3 md:p-4">
+        <ProjectRepoForm
+          error=""
+          repoPath={repoPath}
+          setRepoPath={setRepoPath}
+          factoryConfigExists
+          helperText="Path to a git repository on your local machine."
+          scriptType={scriptType}
+          setScriptType={setScriptType}
+          startupScript={startupScript}
+          setStartupScript={setStartupScript}
+          idPrefix="mobile-baseline"
+          onSubmit={(event) => {
+            event.preventDefault();
+          }}
+          isSubmitting={false}
+          submitLabel="Add project"
+          submittingLabel="Adding…"
+          footerActions={
+            <Button variant="secondary" type="button">
+              Cancel
+            </Button>
+          }
+        />
+      </div>
 
-        <div className="rounded-lg border bg-card p-3 md:p-4">
-          <ProjectRepoForm
-            error=""
-            repoPath={repoPath}
-            setRepoPath={setRepoPath}
-            factoryConfigExists
-            helperText="Path to a git repository on your local machine."
-            scriptType={scriptType}
-            setScriptType={setScriptType}
-            startupScript={startupScript}
-            setStartupScript={setStartupScript}
-            idPrefix="mobile-baseline"
-            onSubmit={(event) => {
-              event.preventDefault();
-            }}
-            isSubmitting={false}
-            submitLabel="Add project"
-            submittingLabel="Adding…"
-            footerActions={
-              <Button variant="secondary" type="button">
-                Cancel
-              </Button>
-            }
-          />
+      <div className="rounded-lg border bg-card p-2">
+        <div className="px-2 py-1.5 text-sm font-medium border-b">Reviews Demo</div>
+        <div className="space-y-2 p-2">
+          {mobileBaselinePRs.map((pr, index) => (
+            <PRInboxItem
+              key={`${pr.repository.nameWithOwner}#${pr.number}`}
+              pr={pr}
+              isSelected={selectedIndex === index}
+              onSelect={() => {
+                setSelectedIndex(index);
+                setReviewTab('info');
+                setReviewOpen(true);
+              }}
+            />
+          ))}
         </div>
 
-        <div className="rounded-lg border bg-card p-2">
-          <div className="px-2 py-1.5 text-sm font-medium border-b">Reviews Demo</div>
-          <div className="space-y-2 p-2">
-            {mobileBaselinePRs.map((pr, index) => (
-              <PRInboxItem
-                key={`${pr.repository.nameWithOwner}#${pr.number}`}
-                pr={pr}
-                isSelected={selectedIndex === index}
-                onSelect={() => {
-                  setSelectedIndex(index);
-                  setReviewTab('info');
-                  setReviewOpen(true);
-                }}
-              />
+        <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
+          <SheetContent side="bottom" className="h-[88dvh] w-full max-w-none p-0 pb-safe">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Review details</SheetTitle>
+              <SheetDescription>Mobile review request detail panel</SheetDescription>
+            </SheetHeader>
+            <PRDetailPanel
+              pr={selectedPR}
+              activeTab={reviewTab}
+              onTabChange={setReviewTab}
+              diff={`diff --git a/src/app.tsx b/src/app.tsx\nindex 111..222 100644\n--- a/src/app.tsx\n+++ b/src/app.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { useMemo } from 'react';\n export default function App() {\n   return <div>Hello</div>;\n }`}
+              diffLoading={false}
+              onRetryDiff={noop}
+              onOpenGitHub={noop}
+              onApprove={noop}
+            />
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      <div
+        data-testid="mobile-chat-demo"
+        data-sent-commands={JSON.stringify(sentCommands)}
+        className="rounded-lg border bg-card p-2"
+      >
+        <div className="px-2 py-1.5 text-sm font-medium border-b">Chat Composer Demo</div>
+        <div className="h-[60dvh] min-h-0 flex flex-col overflow-hidden">
+          <div
+            data-testid="mobile-chat-messages"
+            className="flex-1 overflow-y-auto p-3 space-y-2 text-sm"
+          >
+            {Array.from({ length: 20 }, (_, i) => `msg-${i}`).map((id, index) => (
+              <div key={id} className="rounded-md border bg-muted/40 px-3 py-2">
+                Sample message {index + 1}
+              </div>
             ))}
           </div>
-
-          <Sheet open={reviewOpen} onOpenChange={setReviewOpen}>
-            <SheetContent side="bottom" className="h-[88dvh] w-full max-w-none p-0 pb-safe">
-              <SheetHeader className="sr-only">
-                <SheetTitle>Review details</SheetTitle>
-                <SheetDescription>Mobile review request detail panel</SheetDescription>
-              </SheetHeader>
-              <PRDetailPanel
-                pr={selectedPR}
-                activeTab={reviewTab}
-                onTabChange={setReviewTab}
-                diff={`diff --git a/src/app.tsx b/src/app.tsx\nindex 111..222 100644\n--- a/src/app.tsx\n+++ b/src/app.tsx\n@@ -1,3 +1,4 @@\n import React from 'react';\n+import { useMemo } from 'react';\n export default function App() {\n   return <div>Hello</div>;\n }`}
-                diffLoading={false}
-                onRetryDiff={noop}
-                onOpenGitHub={noop}
-                onApprove={noop}
-              />
-            </SheetContent>
-          </Sheet>
-        </div>
-
-        <div
-          data-testid="mobile-chat-demo"
-          data-sent-commands={JSON.stringify(sentCommands)}
-          className="rounded-lg border bg-card p-2"
-        >
-          <div className="px-2 py-1.5 text-sm font-medium border-b">Chat Composer Demo</div>
-          <div className="h-[60dvh] min-h-0 flex flex-col overflow-hidden">
-            <div
-              data-testid="mobile-chat-messages"
-              className="flex-1 overflow-y-auto p-3 space-y-2 text-sm"
-            >
-              {Array.from({ length: 20 }, (_, i) => `msg-${i}`).map((id, index) => (
-                <div key={id} className="rounded-md border bg-muted/40 px-3 py-2">
-                  Sample message {index + 1}
-                </div>
-              ))}
-            </div>
-            <div data-testid="mobile-chat-composer" className="z-20 border-t bg-background pb-safe">
-              <ChatInput
-                onSend={recordCommand}
-                onCompact={() => recordCommand('/compact')}
-                disabled={false}
-                running={running}
-                onStop={() => setRunning(false)}
-                pendingMessageCount={pendingMessageCount}
-                value={draft}
-                onChange={setDraft}
-                settings={chatSettings}
-                capabilities={mobileBaselineCapabilities}
-                onSettingsChange={(next) => {
-                  setChatSettings((prev) => ({ ...prev, ...next }));
-                }}
-                tokenStats={baselineTokenStats}
-                slashCommands={[
-                  { name: '/plan', description: 'Draft a plan' },
-                  { name: '/review', description: 'Review recent changes' },
-                ]}
-                slashCommandsLoaded
-                workspaceId="mobile-baseline-workspace"
-              />
-            </div>
+          <div data-testid="mobile-chat-composer" className="z-20 border-t bg-background pb-safe">
+            <ChatInput
+              onSend={recordCommand}
+              onCompact={() => recordCommand('/compact')}
+              disabled={false}
+              running={running}
+              onStop={() => setRunning(false)}
+              pendingMessageCount={pendingMessageCount}
+              value={draft}
+              onChange={setDraft}
+              settings={chatSettings}
+              capabilities={mobileBaselineCapabilities}
+              onSettingsChange={(next) => {
+                setChatSettings((prev) => ({ ...prev, ...next }));
+              }}
+              tokenStats={baselineTokenStats}
+              slashCommands={[
+                { name: '/plan', description: 'Draft a plan' },
+                { name: '/review', description: 'Review recent changes' },
+              ]}
+              slashCommandsLoaded
+              workspaceId="mobile-baseline-workspace"
+            />
           </div>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

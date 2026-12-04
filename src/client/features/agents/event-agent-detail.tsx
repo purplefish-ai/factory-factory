@@ -1,5 +1,6 @@
 import { Disclosure } from '@/client/components/disclosure';
 import { OutputBlock } from '@/client/components/output-block';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DescriptionList } from './description-list';
@@ -116,7 +117,7 @@ export function EventAgentDetail({
     <div className="min-w-0 space-y-6">
       <header className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <h2 className="min-w-0 break-words text-xl font-semibold tracking-tight">{agent.name}</h2>
+          <PageSectionTitle className="min-w-0 break-words">{agent.name}</PageSectionTitle>
           <Badge variant="secondary">{state}</Badge>
         </div>
         <EventAgentActivation

@@ -153,6 +153,28 @@ arbitrary values. Ring colors, `ring-0`, `ring-inset` and `ring-offset-*` pass,
 as do unprefixed outline classes and focus styles behind `has-[…]`, `group-*` or
 `peer-*`.
 
+## Page shell
+
+Every top-level page renders inside `PageShell` from
+`src/client/components/page-shell.tsx`, which owns the page's one `<h1>`, an
+optional description, the actions slot and the padding (`PAGE_PADDING`,
+`p-3 md:p-6`). Pick the variant by what the page holds:
+
+- `content`: forms, tables or cards in one scrolling, padded column, such as
+  Projects, Add project and Settings. Pass `className` for a maximum width.
+- `tool`: a full-height working surface, such as Automations and Reviews. The
+  title row is a bar across the top; the content fills the rest, owns its
+  scrolling and pads its panes with `PAGE_PADDING`.
+
+The app header is navigation: its breadcrumb or title says where you are. A page
+never shows its name twice, so pass `hideTitle` when the header already names
+the page; the `<h1>` stays for assistive technology and the description and
+actions stay visible. Pages the header does not name, such as Add project and
+Page not found, show the title. Headings inside a page start at `<h2>`; a
+section's title, such as an automation's name above its details, is
+`PageSectionTitle`. Side panels use `PanelHeader`. `factory/no-raw-h1` rejects
+`<h1>` in `src/client` outside the shell, tests and stories.
+
 ## Touch and keyboard action visibility
 
 Secondary actions use the `hover-reveal` utility from `src/client/globals.css`.

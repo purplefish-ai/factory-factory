@@ -2,6 +2,7 @@ import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwis
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import type { ReactNode, RefObject } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
+import { PageShell } from '@/client/components/page-shell';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -96,14 +97,24 @@ function ReviewsListPanel({
   );
 }
 
-function ReviewsHeader({ count, className }: { count: number; className: string }) {
+/**
+ * The Reviews page around each of its states. The project header's breadcrumb
+ * names the page, so the title is for assistive technology only.
+ */
+function ReviewsPageShell({ count, children }: { count?: number; children: ReactNode }) {
   return (
-    <div className={className}>
-      <h1 className="text-sm font-semibold">Review requests</h1>
-      <p className="text-xs text-muted-foreground">
-        {count} PR{count !== 1 ? 's' : ''} awaiting your review
-      </p>
-    </div>
+    <PageShell
+      variant="tool"
+      title="Reviews"
+      hideTitle
+      description={
+        count === undefined
+          ? undefined
+          : `${count} PR${count !== 1 ? 's' : ''} awaiting your review`
+      }
+    >
+      {children}
+    </PageShell>
   );
 }
 
@@ -130,8 +141,7 @@ export function ReviewDashboardView({
   );
   if (isMobile) {
     return (
-      <div className="h-full flex flex-col">
-        <ReviewsHeader count={prs.length} className="px-3 py-3 border-b bg-muted/30" />
+      <ReviewsPageShell count={prs.length}>
         {list}
         <Sheet open={mobileDetailsOpen} onOpenChange={onMobileDetailsOpenChange}>
           <SheetContent side="bottom" className="h-[92dvh] w-full max-w-none p-0 pb-safe">
@@ -142,60 +152,64 @@ export function ReviewDashboardView({
             {detail}
           </SheetContent>
         </Sheet>
-      </div>
+      </ReviewsPageShell>
     );
   }
   return (
-    <div className="h-full grid grid-cols-[minmax(380px,440px)_1fr] gap-0">
-      <div className="border-r flex flex-col h-full overflow-hidden">
-        <ReviewsHeader count={prs.length} className="px-4 py-3 border-b bg-muted/30" />
-        {list}
+    <ReviewsPageShell count={prs.length}>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(380px,440px)_1fr] gap-0">
+        <div className="border-r flex flex-col h-full overflow-hidden">{list}</div>
+        <div className="h-full overflow-hidden">{detail}</div>
       </div>
-      <div className="h-full overflow-hidden">{detail}</div>
-    </div>
+    </ReviewsPageShell>
   );
 }
 
 export function ReviewsEmptyState({ onRefresh }: { onRefresh: () => void }) {
   return (
-    <EmptyState
-      icon={GitPullRequestIcon}
-      title="No review requests"
-      description="PRs that request your review appear here."
-      action={
-        <Button variant="outline" size="sm" onClick={onRefresh}>
-          <ArrowClockwiseIcon aria-hidden="true" />
-          Refresh
-        </Button>
-      }
-      className="h-full"
-    />
+    <ReviewsPageShell>
+      <EmptyState
+        icon={GitPullRequestIcon}
+        title="No review requests"
+        description="PRs that request your review appear here."
+        action={
+          <Button variant="outline" size="sm" onClick={onRefresh}>
+            <ArrowClockwiseIcon aria-hidden="true" />
+            Refresh
+          </Button>
+        }
+        className="h-full"
+      />
+    </ReviewsPageShell>
   );
 }
 
 export function ReviewDashboardSkeleton({ isMobile }: { isMobile: boolean }) {
   if (isMobile) {
     return (
-      <div className="h-full p-2 space-y-2">
-        {Array.from({ length: 8 }, (_, i) => `mobile-skeleton-${i}`).map((id) => (
-          <Skeleton key={id} className="h-16 w-full" />
-        ))}
-      </div>
+      <ReviewsPageShell>
+        <div className="min-h-0 flex-1 overflow-hidden p-2 space-y-2">
+          {Array.from({ length: 8 }, (_, i) => `mobile-skeleton-${i}`).map((id) => (
+            <Skeleton key={id} className="h-16 w-full" />
+          ))}
+        </div>
+      </ReviewsPageShell>
     );
   }
   return (
-    <div className="h-full grid grid-cols-[minmax(380px,440px)_1fr] gap-0">
-      <div className="border-r p-2 space-y-2">
-        <Skeleton className="h-10 w-full" />
-        {Array.from({ length: 8 }, (_, i) => `skeleton-${i}`).map((id) => (
-          <Skeleton key={id} className="h-16 w-full" />
-        ))}
+    <ReviewsPageShell>
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(380px,440px)_1fr] gap-0 overflow-hidden">
+        <div className="border-r p-2 space-y-2">
+          {Array.from({ length: 8 }, (_, i) => `skeleton-${i}`).map((id) => (
+            <Skeleton key={id} className="h-16 w-full" />
+          ))}
+        </div>
+        <div className="p-4">
+          <Skeleton className="h-20 w-full mb-4" />
+          <Skeleton className="h-8 w-full mb-2" />
+          <Skeleton className="h-64 w-full" />
+        </div>
       </div>
-      <div className="p-4">
-        <Skeleton className="h-20 w-full mb-4" />
-        <Skeleton className="h-8 w-full mb-2" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    </div>
+    </ReviewsPageShell>
   );
 }

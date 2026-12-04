@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
 import { FieldError } from '@/client/components/field-error';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import {
   AgentTriggerEditor,
   firstSlackReaction,
@@ -24,7 +25,7 @@ export function EventAgentEditor(props: EventAgentEditorProps) {
   const inspectOnly = !(draft || editor.replacementMode);
   return (
     <section className="min-w-0 space-y-5" aria-label="Saved event editor">
-      <h2 className="text-xl font-semibold">Edit automation</h2>
+      <PageSectionTitle>Edit automation</PageSectionTitle>
       <p className="text-sm break-words">{editor.baseline.name}</p>
       <Disclosure
         summary="Details"
