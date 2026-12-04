@@ -1,26 +1,14 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
-import { useParams } from 'react-router';
-import type { z } from 'zod';
+import { useId, useRef, useState } from 'react';
 import { ZodError } from 'zod';
 import { Loading } from '@/client/components/loading';
-import { invalidateSavedAgentQueries } from '@/client/lib/agent-query-cache';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
-import { trpc } from '@/client/lib/trpc';
-import { ensureWorkspaceDetail } from '@/client/lib/workspace-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  type AgentProposal,
-  type AgentProposalReference,
-  type createAgentFromProposalSchema,
-} from '@/shared/agent-proposal';
+import type { AgentProposal, AgentProposalReference } from '@/shared/agent-proposal';
 import { SLACK_REACTION_DEFAULT_INSTRUCTIONS } from '@/shared/schemas/agent-definition.schema';
-
-type CreateInput = z.infer<typeof createAgentFromProposalSchema>;
 import { draftFrom, reconcileDraft, specificationFromDraft } from './agent-proposal-draft';
 import { AgentTriggerEditor } from './agent-trigger-editor';
 import {
@@ -29,10 +17,11 @@ import {
   newSlackReactionRule,
 } from './slack-reaction-draft';
 import { SlackReactionGroupFields } from './slack-reaction-fields';
+import { type CreateAgentFromProposalInput, useAgentProposal } from './use-agent-proposal';
 
 type EditorProps = {
   proposal: AgentProposal;
-  onCreate: (input: CreateInput) => Promise<AgentProposal>;
+  onCreate: (input: CreateAgentFromProposalInput) => Promise<AgentProposal>;
   projectSlug?: string;
 };
 function heading(hasAgent: boolean, editing: boolean) {
@@ -88,7 +77,7 @@ function useProposalEditor({ proposal, onCreate }: EditorProps) {
       return;
     }
     setError(undefined);
-    let input: CreateInput;
+    let input: CreateAgentFromProposalInput;
     try {
       input = {
         workspaceId: proposal.workspaceId,
@@ -369,65 +358,17 @@ function LatestProposalButton({
 }
 
 export function AgentProposalCard({ reference }: { reference: AgentProposalReference }) {
-  const { id, slug } = useParams<{ id: string; slug: string }>();
-  const input = { workspaceId: reference.workspaceId, proposalId: reference.proposalId };
-  const query = trpc.automation.getProposal.useQuery(input);
-  // The editor shows save failures inline beside the draft.
-  const mutation = trpc.automation.create.useMutation({ meta: { errorToast: false } });
-  const update = trpc.automation.update.useMutation({ meta: { errorToast: false } });
-  const utils = trpc.useUtils();
-  const queryClient = useQueryClient();
-  const { refetch } = query;
-  useEffect(() => {
-    if (reference.revision && query.data && reference.revision > query.data.revision) {
-      void refetch();
-    }
-  }, [reference.revision, query.data, refetch]);
-  if (!query.data) {
-    return query.error ? (
+  const { proposal, error, projectSlug, save } = useAgentProposal(reference);
+  if (!proposal) {
+    return error ? (
       <p role="alert" className="my-3 text-sm">
-        {query.error.data?.code === 'NOT_FOUND'
+        {error.data?.code === 'NOT_FOUND'
           ? 'This automation proposal is no longer available. Deleting a saved automation also deletes the proposal that created it.'
-          : query.error.message}
+          : error.message}
       </p>
     ) : (
       <Loading size="compact" message="Loading automation proposal…" className="my-3" />
     );
   }
-  return (
-    <AgentProposalEditor
-      proposal={query.data}
-      projectSlug={id === reference.workspaceId ? slug : undefined}
-      onCreate={async (value) => {
-        let projectId: string;
-        try {
-          const owner = await ensureWorkspaceDetail(
-            queryClient,
-            utils.client,
-            reference.workspaceId
-          );
-          if (!owner?.projectId) {
-            throw new Error('Missing authoring workspace project.');
-          }
-          projectId = owner.projectId;
-        } catch {
-          throw new Error(
-            "Couldn't load the authoring workspace project. Reload this proposal before saving."
-          );
-        }
-        let result: AgentProposal;
-        try {
-          result = await (query.data?.agentDefinitionId ? update : mutation).mutateAsync(value);
-        } catch (error) {
-          await refetch();
-          throw error;
-        }
-        utils.automation.getProposal.setData(input, result);
-        if (result.agentDefinitionId) {
-          await invalidateSavedAgentQueries(utils, projectId, result.agentDefinitionId);
-        }
-        return result;
-      }}
-    />
-  );
+  return <AgentProposalEditor proposal={proposal} projectSlug={projectSlug} onCreate={save} />;
 }

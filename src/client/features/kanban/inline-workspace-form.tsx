@@ -1,5 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
-import type { inferRouterOutputs } from '@trpc/server';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import {
@@ -16,18 +14,11 @@ import {
   usePasteDropHandler,
   useSlashCommands,
 } from '@/client/features/composer';
+import { useMounted } from '@/client/hooks/use-mounted';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
-import { setPendingWorkspace } from '@/client/lib/pending-workspace';
-import type { AppRouter } from '@/client/lib/trpc';
 import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
-import {
-  seedCreatedWorkspaceDetail,
-  removeWorkspaceFromProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-helpers';
-import { setProjectWorkspaceList } from '@/client/lib/workspace-queries';
-import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -38,6 +29,7 @@ import {
   generateUniqueWorkspaceName,
   generateWorkspaceNameFromPrompt,
 } from '@/shared/workspace-words';
+import { useCreateWorkspace, workspaceCreationFailureMessage } from './use-create-workspace';
 import { useInlineWorkspaceDraft } from './use-inline-workspace-draft';
 import {
   useWorkspaceCreationSubmission,
@@ -112,29 +104,6 @@ async function processFileInput(event: React.ChangeEvent<HTMLInputElement>) {
   return { newAttachments };
 }
 
-type RouterOutputs = inferRouterOutputs<AppRouter>;
-type ProjectWorkspaceCache = RouterOutputs['workspace']['listForProject'];
-
-interface CreateWorkspaceMutationContext {
-  optimisticWorkspaceId: string;
-  submission: WorkspaceCreationSubmission | null;
-}
-
-/** Put an optimistic row at the head of the shared project list. */
-function withOptimisticWorkspaceFirst(
-  cache: ProjectWorkspaceCache | undefined,
-  optimisticWorkspace: ProjectWorkspaceCache['workspaces'][number],
-  replacedIds: string[]
-): ProjectWorkspaceCache {
-  const withoutReplaced = (cache?.workspaces ?? []).filter(
-    (workspace) => !replacedIds.includes(workspace.id)
-  );
-  return {
-    workspaces: [optimisticWorkspace, ...withoutReplaced],
-    reviewCount: cache?.reviewCount ?? 0,
-  };
-}
-
 function PeriodicTaskConfigPanel({
   cadence,
   setCadence,
@@ -184,7 +153,6 @@ export function InlineWorkspaceForm({
   onLaunching,
 }: InlineWorkspaceFormProps) {
   const utils = trpc.useUtils();
-  const queryClient = useQueryClient();
   const { data: userSettings, isLoading: isLoadingSettings } = useUserSettings();
 
   const instructionsId = useId();
@@ -244,23 +212,9 @@ export function InlineWorkspaceForm({
     }
   }, [recovery.isRestoring]);
   const submission = useWorkspaceCreationSubmission(draftId);
-  const submitted = useRef<WorkspaceCreationSubmission | null>(null);
-  // Mutation callbacks outlive the form; a failure after it closes needs a toast.
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const completeCreation = (
-    token: WorkspaceCreationSubmission | null | undefined,
-    onComplete: () => void
-  ) => {
-    if (!token) {
-      onComplete();
-      return;
-    }
+  // Requests outlive the form; an automation failure after it closes needs a toast.
+  const mounted = useMounted();
+  const completeCreation = (token: WorkspaceCreationSubmission, onComplete: () => void) => {
     runInBackground(
       submission.succeed(token).then((mayClose) => {
         if (mayClose) {
@@ -291,60 +245,11 @@ export function InlineWorkspaceForm({
     onChange: setInitialPrompt,
   });
 
-  const createWorkspaceMutation = trpc.workspace.create.useMutation({
-    onMutate: async (input): Promise<CreateWorkspaceMutationContext> => {
-      const token = submitted.current;
-      const optimisticWorkspaceId = `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const optimisticWorkspace = createOptimisticWorkspaceSummary({
-        id: optimisticWorkspaceId,
-        projectId: input.projectId,
-        name: input.type === 'MANUAL' ? input.name : 'New workspace',
-        ratchetEnabled: input.type === 'MANUAL' ? (input.ratchetEnabled ?? true) : true,
-      });
-
-      setPendingWorkspace(optimisticWorkspaceId, {
-        status: 'creating',
-        name: optimisticWorkspace.name,
-      });
-      onLaunching?.(optimisticWorkspaceId);
-
-      await utils.workspace.listForProject.cancel({ projectId: input.projectId });
-
-      setProjectWorkspaceList(queryClient, input.projectId, (old) =>
-        withOptimisticWorkspaceFirst(old, optimisticWorkspace, [optimisticWorkspaceId])
-      );
-
-      return { optimisticWorkspaceId, submission: token };
-    },
-    onSuccess: (workspace, _input, context) => {
-      const optimisticWorkspace = createOptimisticWorkspaceSummary({
-        id: workspace.id,
-        projectId: workspace.projectId,
-        name: workspace.name,
-        ratchetEnabled: workspace.ratchetEnabled,
-        createdAt: workspace.createdAt,
-      });
-
-      setProjectWorkspaceList(queryClient, workspace.projectId, (old) =>
-        withOptimisticWorkspaceFirst(
-          old,
-          old?.workspaces.find((row) => row.id === workspace.id) ?? optimisticWorkspace,
-          [workspace.id, ...(context?.optimisticWorkspaceId ? [context.optimisticWorkspaceId] : [])]
-        )
-      );
-
-      seedCreatedWorkspaceDetail(queryClient, workspace);
-      if (context?.optimisticWorkspaceId) {
-        setPendingWorkspace(context.optimisticWorkspaceId, {
-          status: 'created',
-          workspaceId: workspace.id,
-          name: workspace.name,
-        });
-      }
-      runInBackground(
-        utils.workspace.listForProject.invalidate({ projectId: workspace.projectId })
-      );
-      completeCreation(context?.submission ?? submitted.current, () => {
+  const createWorkspace = useCreateWorkspace<WorkspaceCreationSubmission>({
+    optimistic: true,
+    onLaunching,
+    onCreated: (workspace, token) => {
+      completeCreation(token, () => {
         // The selected pending route owns navigation after an immediate launch.
         // Never pull the user back if they navigated elsewhere during creation.
         if (!onLaunching) {
@@ -352,57 +257,15 @@ export function InlineWorkspaceForm({
         }
       });
     },
-    onError: (error, input, context) => {
-      const message = `Couldn't create workspace. ${error.message}`;
-      const token = context?.submission ?? submitted.current;
-      // One channel per failure: the composer's inline error (kept per project
-      // while it is unmounted) and the pending workspace route both show it.
-      // Only a create without a submission falls back to a toast.
-      if (token) {
-        submission.fail(token, message);
-      } else {
-        toast.error(message);
-      }
-      if (context) {
-        setPendingWorkspace(context.optimisticWorkspaceId, { status: 'failed', message });
-        // Drop only the optimistic row. Restoring the pre-mutation cache would
-        // also revert snapshot deltas and concurrent mutations that landed
-        // while the create was in flight, and this cache backs the sidebar as
-        // well as the board.
-        setProjectWorkspaceList(
-          queryClient,
-          input?.projectId ?? token?.projectId ?? projectId,
-          (old) => removeWorkspaceFromProjectWorkspaceCache(old, context.optimisticWorkspaceId)
-        );
-      }
-    },
+    // One channel per failure: the composer's inline error (kept per project
+    // while it is unmounted) and the pending workspace route both show it.
+    onFailed: (error, token) => submission.fail(token, workspaceCreationFailureMessage(error)),
   });
-
-  const createPeriodicTaskMutation = trpc.periodicTask.create.useMutation({
-    onMutate: () => ({ submission: submitted.current }),
-    onSuccess: (task, _input, context) => {
-      toast.success(`Automation "${task.name}" created`);
-      runInBackground(invalidateAgentProjectQueries(utils, task.projectId));
-      completeCreation(context?.submission ?? submitted.current, onCancel);
-    },
-    onError: (error, _input, context) => {
-      const message = `Couldn't create automation. ${error.message}`;
-      const token = context?.submission ?? submitted.current;
-      // The open form shows the failure inline; once it has closed (the user
-      // navigated away), a toast reports it instead.
-      if (token) {
-        submission.fail(token, message);
-      }
-      if (!(token && mounted.current)) {
-        toast.error(message);
-      }
-    },
-  });
+  // The submission shows a failure inline, or a toast once the form has closed.
+  const createPeriodicTask = trpc.periodicTask.create.useMutation({ meta: { errorToast: false } });
 
   const isCreating =
-    submission.isPending ||
-    createWorkspaceMutation.isPending ||
-    createPeriodicTaskMutation.isPending;
+    submission.isPending || createWorkspace.isPending || createPeriodicTask.isPending;
   const isBusy = isCreating || recovery.isRestoring;
   const supportsWorkspaceOptions = mode !== 'PERIODIC_TASK';
   const isLaunchDisabled = isBusy || (supportsWorkspaceOptions && !launchSelection.ready);
@@ -439,15 +302,33 @@ export function InlineWorkspaceForm({
     if (!token) {
       return;
     }
-    submitted.current = token;
     const name = generateWorkspaceNameFromPrompt(trimmedPrompt, existingNames);
-    createPeriodicTaskMutation.mutate({
-      projectId,
-      name,
-      prompt: trimmedPrompt,
-      cadence,
-      ...resolveAgentSchedule({ cadence, scheduledTime }),
-    });
+    const request = createPeriodicTask
+      .mutateAsync({
+        projectId,
+        name,
+        prompt: trimmedPrompt,
+        cadence,
+        ...resolveAgentSchedule({ cadence, scheduledTime }),
+      })
+      .then(
+        (task) => {
+          toast.success(`Automation "${task.name}" created`);
+          runInBackground(invalidateAgentProjectQueries(utils, task.projectId));
+          completeCreation(token, onCancel);
+        },
+        (error: unknown) => {
+          const reason = error instanceof Error ? error.message : String(error);
+          const message = `Couldn't create automation. ${reason}`;
+          submission.fail(token, message);
+          // The open form shows the failure inline; once it has closed (the
+          // user navigated away), a toast reports it instead.
+          if (!mounted.current) {
+            toast.error(message);
+          }
+        }
+      );
+    runInBackground(request, "Couldn't finalize task creation.");
   };
 
   const launchWorkspace = (trimmedPrompt: string) => {
@@ -455,20 +336,22 @@ export function InlineWorkspaceForm({
     if (!token) {
       return;
     }
-    submitted.current = token;
     const name = trimmedPrompt
       ? generateWorkspaceNameFromPrompt(trimmedPrompt, existingNames)
       : generateUniqueWorkspaceName(existingNames);
-    createWorkspaceMutation.mutate({
-      type: 'MANUAL',
-      projectId,
-      name,
-      initialPrompt: trimmedPrompt || undefined,
-      nameIsGenerated: Boolean(trimmedPrompt),
-      initialAttachments: attachments.length > 0 ? attachments : undefined,
-      ratchetEnabled,
-      ...launchSelection.creationDefaults,
-    });
+    createWorkspace.create(
+      {
+        type: 'MANUAL',
+        projectId,
+        name,
+        initialPrompt: trimmedPrompt || undefined,
+        nameIsGenerated: Boolean(trimmedPrompt),
+        initialAttachments: attachments.length > 0 ? attachments : undefined,
+        ratchetEnabled,
+        ...launchSelection.creationDefaults,
+      },
+      token
+    );
   };
 
   const handleLaunch = (launchMode: 'STANDARD' | 'PERIODIC_TASK' = mode) => {

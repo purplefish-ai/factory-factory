@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createElement, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query';
+import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import { actFlushSync } from '@/test-utils/react-act';
+import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import { IssueCard } from './issue-card';
 
 const mocks = vi.hoisted(() => ({
   listForProjectInvalidateMock: vi.fn(),
   getSetDataMock: vi.fn(),
-  createWorkspaceMutateMock: vi.fn(),
+  createWorkspaceRequest: vi.fn(),
   createWorkspaceMutationOptions: undefined as Record<string, unknown> | undefined,
   seedCreatedWorkspaceDetailMock: vi.fn(),
   toastErrorMock: vi.fn(),
@@ -66,12 +66,13 @@ vi.mock('@/client/lib/trpc', () => ({
     },
     workspace: {
       create: {
+        // A real mutation, so a test settles the request instead of calling callbacks.
         useMutation: (options: Record<string, unknown>) => {
           mocks.createWorkspaceMutationOptions = options;
-          return {
-            mutate: mocks.createWorkspaceMutateMock,
-            isPending: false,
-          };
+          return useMutation({
+            ...options,
+            mutationFn: (input: unknown) => mocks.createWorkspaceRequest(input),
+          });
         },
       },
     },
@@ -166,6 +167,15 @@ function openLaunchSheet(container: HTMLDivElement) {
   });
 }
 
+/** The open sheet's Start button, after the card's own. */
+function startFromSheet() {
+  const starts = [...document.body.querySelectorAll('button')].filter(
+    (button) => button.textContent === 'Start'
+  );
+  expect(starts).toHaveLength(2);
+  starts[1]?.click();
+}
+
 beforeEach(() => {
   Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
     configurable: true,
@@ -245,20 +255,20 @@ describe('IssueCard', () => {
     container.remove();
   });
 
-  it('invalidates the project workspace list after creating a workspace from an issue', () => {
+  it('invalidates the project workspace list after creating a workspace from an issue', async () => {
     const { container, root } = renderCard();
+    mocks.createWorkspaceRequest.mockResolvedValue({ id: 'ws-1', projectId: 'project-1' });
 
     openLaunchSheet(container);
+    await act(() => startFromSheet());
 
-    const mutationOptions = mocks.createWorkspaceMutationOptions as {
-      onSuccess: (workspace: { id: string }) => void;
-    };
-
-    mocks.seedCreatedWorkspaceDetailMock.mockReturnValue({ id: 'ws-1' });
-
-    actFlushSync(() => mutationOptions.onSuccess({ id: 'ws-1' }));
-
-    expect(mocks.listForProjectInvalidateMock).toHaveBeenCalledWith({
+    await waitForReact(() =>
+      expect(mocks.listForProjectInvalidateMock).toHaveBeenCalledWith({
+        projectId: 'project-1',
+      })
+    );
+    expect(mocks.seedCreatedWorkspaceDetailMock).toHaveBeenCalledWith(expect.anything(), {
+      id: 'ws-1',
       projectId: 'project-1',
     });
 
@@ -266,18 +276,16 @@ describe('IssueCard', () => {
     container.remove();
   });
 
-  it('shows a toast when creating a workspace from an issue fails', () => {
+  it('shows a toast when creating a workspace from an issue fails', async () => {
     const { container, root } = renderCard();
+    mocks.createWorkspaceRequest.mockRejectedValue(new Error('Workspace creation failed'));
 
     openLaunchSheet(container);
+    await act(() => startFromSheet());
 
-    const mutationOptions = mocks.createWorkspaceMutationOptions as {
-      onError: (error: Error) => void;
-    };
-
-    mutationOptions.onError(new Error('Workspace creation failed'));
-
-    expect(mocks.toastErrorMock).toHaveBeenCalledWith('Workspace creation failed');
+    await waitForReact(() =>
+      expect(mocks.toastErrorMock).toHaveBeenCalledWith('Workspace creation failed')
+    );
 
     actFlushSync(() => root.unmount());
     container.remove();

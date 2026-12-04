@@ -126,60 +126,6 @@ describe('InlineWorkspaceForm', () => {
     expect(textarea.style.height).toBe('240px');
     expect(textarea.scrollTop).toBe(180);
   });
-
-  it('drops only the optimistic row when workspace creation fails', async () => {
-    // Rolling the whole cache back to its pre-mutation value would also revert
-    // snapshot deltas that arrived during the create, and this cache backs the
-    // sidebar too.
-    mocks.workspaceListCache = { workspaces: [{ id: 'ws-existing' }], reviewCount: 3 };
-
-    const { container, root } = renderForm();
-    const mutationOptions = mocks.createWorkspaceMutationOptions as {
-      onMutate: (input: {
-        type: 'MANUAL';
-        projectId: string;
-        name: string;
-        ratchetEnabled?: boolean;
-      }) => Promise<{ optimisticWorkspaceId: string }>;
-      onError: (error: Error, input: unknown, context: unknown) => void;
-    };
-
-    const context = await mutationOptions.onMutate({
-      type: 'MANUAL',
-      projectId: getTestProjectId(),
-      name: 'New workspace',
-      ratchetEnabled: true,
-    });
-
-    expect(mocks.workspaceListCache?.workspaces).toHaveLength(2);
-    expect(mocks.workspaceListCache?.workspaces[0]).toMatchObject({
-      id: context.optimisticWorkspaceId,
-      worktreePath: null,
-      name: 'New workspace',
-      prMonitoring: {
-        deliveryMode: 'MAIN',
-        enabled: true,
-        recipientSessionId: null,
-        bindingRevision: 0,
-        pauseReason: null,
-        pendingEventCount: 0,
-      },
-    });
-
-    // A snapshot delta lands while the create is still in flight.
-    mocks.workspaceListCache?.workspaces.push({ id: 'ws-live' });
-    mutationOptions.onError(new Error('boom'), undefined, context);
-
-    expect(mocks.workspaceListCache?.workspaces.map((workspace) => workspace.id)).toEqual([
-      'ws-existing',
-      'ws-live',
-    ]);
-    expect(mocks.workspaceListCache?.reviewCount).toBe(3);
-    expect(mocks.toastErrorMock).toHaveBeenCalledWith("Couldn't create workspace. boom");
-
-    actFlushSync(() => root.unmount());
-    container.remove();
-  });
 });
 
 it('sends the saved provider model when launching a workspace', () => {
@@ -298,7 +244,10 @@ it('explains why keyboard workspace creation is blocked while defaults are unava
   });
 });
 
-it('creates an agent with shared schedule fields and clears time and timezone for minute schedules', () => {
+it('creates an agent with shared schedule fields and clears time and timezone for minute schedules', async () => {
+  mocks.createPeriodicTaskMutateMock.mockRejectedValueOnce(
+    new Error('Change schedule before retry')
+  );
   const { container, root, textarea } = renderForm();
   try {
     actFlushSync(() =>
@@ -328,9 +277,8 @@ it('creates an agent with shared schedule fields and clears time and timezone fo
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       })
     );
-    actFlushSync(() => {
-      mocks.agentMutationOptions?.onError?.(new Error('Change schedule before retry'));
-    });
+    // The rejected request releases the form for a retry.
+    await act(async () => undefined);
     actFlushSync(() =>
       container.querySelector<HTMLElement>('[data-select-value="EVERY_MINUTE"]')?.click()
     );
@@ -344,13 +292,27 @@ it('creates an agent with shared schedule fields and clears time and timezone fo
   }
 });
 
-it('invalidates the created agent owner summary after Kanban creation', () => {
+it('invalidates the created agent owner summary after Kanban creation', async () => {
   mocks.navigationSummaryInvalidate.mockClear();
-  const { root, container } = renderForm();
+  mocks.createPeriodicTaskMutateMock.mockResolvedValueOnce({ name: 'Agent', projectId: 'origin' });
+  const { root, container, textarea } = renderForm();
   try {
     actFlushSync(() =>
-      mocks.agentMutationOptions?.onSuccess({ name: 'Agent', projectId: 'origin' })
+      [...container.querySelectorAll('div')]
+        .find((element) => element.textContent === 'Create automation')
+        ?.click()
     );
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+    actFlushSync(() => {
+      setter?.call(textarea, 'Review changes');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    actFlushSync(() =>
+      [...container.querySelectorAll('button')]
+        .find((button) => button.textContent === 'Create automation')
+        ?.click()
+    );
+    await act(async () => undefined);
     expect(mocks.navigationSummaryInvalidate).toHaveBeenCalledWith({ projectId: 'origin' });
   } finally {
     actFlushSync(() => root.unmount());
@@ -577,6 +539,7 @@ it('restores periodic schedules and explicit ratchet settings without applying l
       ratchetInitialized: true,
     })
   ).rejects.toThrow('could not be saved');
+  mocks.createPeriodicTaskMutateMock.mockRejectedValueOnce(new Error('Change mode before retry'));
   const mounted = renderForm();
   expect(mounted.textarea.value).toBe('Periodic review');
   expect(mounted.container.querySelector<HTMLInputElement>('input[type="time"]')?.value).toBe(
@@ -594,9 +557,8 @@ it('restores periodic schedules and explicit ratchet settings without applying l
       scheduledTime: '09:30',
     })
   );
-  actFlushSync(() => {
-    mocks.agentMutationOptions?.onError?.(new Error('Change mode before retry'));
-  });
+  // The rejected request releases the form for a retry.
+  await act(async () => undefined);
   actFlushSync(() =>
     [...mounted.container.querySelectorAll('div')]
       .find((element) => element.textContent === 'Launch as Standard Workspace')

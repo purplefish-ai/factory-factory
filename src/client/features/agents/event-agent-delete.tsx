@@ -1,21 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
 import { StatusCallout } from '@/client/components/status-callout';
-import { invalidateDeletedAutomationQueries } from '@/client/lib/agent-query-cache';
-import { runInBackground } from '@/client/lib/background-task';
-import { trpcErrorCode } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { EventAgent } from './types';
-
-interface Failure {
-  conflict: boolean;
-  message: string;
-  /** The revision the request was sent with; a conflict clears once a newer read arrives. */
-  revision: number;
-}
+import { useEventAgentDelete } from './use-event-agent-delete';
 
 /**
  * Delete for one saved event automation, confirmed through a dialog. The
@@ -33,51 +20,15 @@ export function EventAgentDelete({
   /** Closes the detail and returns to the list. */
   onDeleted: (agentId: string) => void;
 }) {
-  const utils = trpc.useUtils();
-  const queryClient = useQueryClient();
-  const remove = trpc.automation.delete.useMutation({ meta: { errorToast: false } });
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const submitting = useRef(false);
-  const [open, setOpen] = useState(false);
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const shownFailure =
-    failure?.conflict && failure.revision !== agent.managementRevision ? null : failure;
-  const owner = { projectId: agent.projectId, agentId: agent.id };
-
-  const deleteAgent = async () => {
-    if (submitting.current || archived) {
-      return;
-    }
-    const revision = agent.managementRevision;
-    submitting.current = true;
-    setFailure(null);
-    try {
-      await remove.mutateAsync({ ...owner, expectedManagementRevision: revision });
-      if (mounted.current) {
-        setOpen(false);
-      }
-      onDeleted(owner.agentId);
-      runInBackground(
-        invalidateDeletedAutomationQueries(utils, queryClient, owner.projectId, owner.agentId),
-        "Couldn't refresh automations."
-      );
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Try again.';
-      if (mounted.current) {
-        setFailure({ conflict: trpcErrorCode(error) === 'CONFLICT', message, revision });
-      } else {
-        toast.error(`Couldn't delete automation. ${message}`);
-      }
-    } finally {
-      submitting.current = false;
-    }
-  };
+  const {
+    open,
+    setOpen,
+    openDialog,
+    failure: shownFailure,
+    isPending,
+    deleteAgent,
+    reload,
+  } = useEventAgentDelete({ agent, archived, onDeleted });
 
   return (
     <>
@@ -86,27 +37,19 @@ export function EventAgentDelete({
         size="sm"
         className="text-destructive hover:text-destructive"
         disabled={archived}
-        onClick={() => {
-          setFailure(null);
-          setOpen(true);
-        }}
+        onClick={openDialog}
       >
         Delete
       </Button>
       <ConfirmDialog
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) {
-            setFailure(null);
-          }
-        }}
+        onOpenChange={setOpen}
         title={`Delete ${agent.name}?`}
         description="This permanently deletes the automation with its triggers, its run and event history, and the saved proposal in the chat that created it. This cannot be undone."
         confirmText="Delete automation"
         pendingText="Deleting…"
         variant="destructive"
-        isPending={remove.isPending}
+        isPending={isPending}
         onConfirm={() => void deleteAgent()}
       >
         <div className="space-y-2 text-sm text-muted-foreground">
@@ -121,16 +64,7 @@ export function EventAgentDelete({
               role="status"
               title="This automation changed since it was loaded."
               action={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    runInBackground(
-                      utils.automation.get.invalidate(owner),
-                      "Couldn't reload the automation."
-                    )
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={reload}>
                   Reload automation
                 </Button>
               }

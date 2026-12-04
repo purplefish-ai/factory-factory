@@ -62,6 +62,10 @@ project switch.
 - Only a successful creation request clears the filter and, on phones, reveals
   Working; mounting, remounting or cancelling does neither.
   `kanban-board.test.tsx`, `mobile-board-sections.test.tsx`.
+- A failed creation removes only its optimistic row, never restoring the list
+  from before the request, and a row a snapshot already delivered for the
+  created workspace wins over the create response.
+  `workspace-create-cache.test.ts`, `use-create-workspace.test.tsx`.
 - An issue stays out of intake until every archive of its workspace has settled,
   including overlapping archives. `kanban-context.test.tsx`.
 - Quick Chat's sheet opens at once and loads its body, and with it the chat
@@ -92,6 +96,9 @@ project switch.
   in-app issue launch.
 - `inline-workspace-form.tsx`, `workspace-creation-options.tsx`,
   `use-workspace-creation-submission.ts`: the creation form and its request.
+  `use-create-workspace.ts` creates a workspace for the form and the issue
+  launch sheet and keeps the list, detail and pending workspace caches in step;
+  `workspace-create-cache.ts` holds its pure list transitions.
 - `workspace-creation-draft-storage.ts` (IndexedDB),
   `use-workspace-creation-draft.ts`, `use-inline-workspace-draft.ts`,
   `workspace-draft-revisions.ts`: one draft per project.
