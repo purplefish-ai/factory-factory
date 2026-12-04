@@ -224,7 +224,8 @@ export interface ShellPRCreateIntent {
   editedBodyFile: string | null;
 }
 
-const recoveryToken = /(?:[ \t]+|2>&1(?=$|[ \t\n;|])|>\/dev\/null(?=$|[ \t\n;|])|&&|\|\||[;\n|])/y;
+const recoveryToken =
+  /(?:\\\n|[ \t]+|2>&1(?=$|[ \t\n;|])|>\/dev\/null(?=$|[ \t\n;|])|&&|\|\||[;\n|])/y;
 const literalRef = /^[\w.-]+(?:\/[\w.-]+)*$/;
 const recoveryFlags = new Map([
   ['-H', '--head'],
@@ -254,7 +255,7 @@ function recoveryCommands(script: string): string[][] | null {
       } else if (token === ';') {
         return null;
       }
-    } else if (!/^[ \t]+$/.test(token)) {
+    } else if (!/^(?:[ \t]+|\\\n)$/.test(token)) {
       current.push(token);
     }
   }

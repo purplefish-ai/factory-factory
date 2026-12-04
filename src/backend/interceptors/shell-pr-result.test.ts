@@ -78,7 +78,6 @@ describe('PR create recovery intent', () => {
     `${cd}${create} 2>&1 | tail -2`,
     `${cd}${create} >/dev/null 2>&1; ${view}`,
     `${cd}${create} >/dev/null 2>&1; ${view} 2>&1 | tail -1; gh pr view 42 --json state --jq .state`,
-    `${cd}sed -i '' 's/(PUSH_TESTS)/(278 files, 3,393 tests)/' .tmp/pr-body.md && ${create} 2>&1 | tail -1`,
     `${cd}${create}; cd /another/worktree`,
   ])('extracts the checkout and exact refs from %s', (command) => {
     expect(intent(command)).toMatchObject({
@@ -86,6 +85,20 @@ describe('PR create recovery intent', () => {
       headBranch: 'user/feature',
       baseBranch: 'main',
     });
+  });
+
+  it('carries the edited body file to checkout validation', () => {
+    expect(
+      intent(
+        `${cd}sed -i '' 's/(PUSH_TESTS)/(278 files, 3,393 tests)/' .tmp/pr-body.md && ${create} 2>&1 | tail -1`
+      )
+    ).toMatchObject({ editedBodyFile: '.tmp/pr-body.md' });
+  });
+
+  it('accepts escaped-newline continuations between literal tokens', () => {
+    expect(
+      intent(`${cd}gh pr create \\\n --base main \\\n --head user/feature 2>&1 | tail -1`)
+    ).toMatchObject({ headBranch: 'user/feature', baseBranch: 'main' });
   });
 
   it('accepts an explicit GitHub repo and complete flag tokens', () => {
@@ -124,7 +137,7 @@ describe('PR create recovery intent', () => {
     `cd /not/sure/* && ${create}`,
     `${cd}${create.replace('user/feature', 'user:feature')}`,
     `${cd}${create.replace('user/feature', '$BRANCH')}`,
-    `${cd}${create.replace('user/feature', '${BRANCH}')}`,
+    `${cd}${create.replace('user/feature', `\${BRANCH}`)}`,
     `echo "${create}"; ${cd}${create}`,
     `${cd}sed -i '' 's/x/y/e' .tmp/pr-body.md && ${create}`,
     `${cd}sed -i '' 's/x/y/' .git/config && ${create.replace('.tmp/pr-body.md', '.git/config')}`,
