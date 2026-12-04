@@ -16,6 +16,19 @@ import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
 import { localStore, readStorageItem } from '@/client/lib/browser-storage';
 import { subagentSummarySchema } from '@/shared/acp-protocol';
 import {
+  activeTabAfterClose,
+  CHAT_TAB,
+  createTab,
+  findOpenTab,
+  getSubagentTabId,
+  type MainViewTab,
+  normalizeStoredTabs,
+  type OpenableTabType,
+  refreshSubagentTab,
+  removeTab,
+  upsertSubagentTab,
+} from './panel-tabs';
+import {
   STORAGE_KEY_TOP_TAB_PREFIX,
   StoredTopTabSchema,
   type TopPanelTab,
@@ -36,14 +49,7 @@ import {
 
 export type BottomPanelTab = 'terminal' | 'dev-logs' | 'post-run-logs' | 'setup-logs';
 
-export interface MainViewTab {
-  id: string;
-  type: 'chat' | 'file' | 'diff' | 'screenshot' | 'closed-session' | 'subagent';
-  path?: string; // for file/diff/screenshot tabs
-  closedSessionId?: string; // for closed-session tabs
-  subagentSelection?: SubagentSelection;
-  label: string;
-}
+export type { MainViewTab } from './panel-tabs';
 
 export interface WorkspacePanelState {
   tabs: MainViewTab[]; // Always has at least 'chat' tab
@@ -61,7 +67,7 @@ export interface WorkspacePanelState {
 
 /** Commands that keep their identity for the provider's lifetime. */
 export interface WorkspacePanelActions {
-  openTab: (type: Exclude<MainViewTab['type'], 'subagent'>, path?: string, label?: string) => void;
+  openTab: (type: OpenableTabType, path?: string, label?: string) => void;
   openSubagentTab: (selection: SubagentSelection) => void;
   updateSubagentTab: (selection: SubagentSelection) => void;
   closeTab: (id: string) => void;
@@ -93,12 +99,6 @@ const STORAGE_KEY_TABS_PREFIX = 'workspace-panel-tabs-';
 const STORAGE_KEY_ACTIVE_TAB_PREFIX = 'workspace-panel-active-tab-';
 const STORAGE_KEY_BOTTOM_TAB_PREFIX = 'workspace-panel-bottom-tab-';
 const STORAGE_KEY_BOTTOM_TAB_OLD_PREFIX = 'workspace-right-panel-bottom-tab-'; // Old key for migration
-
-const CHAT_TAB: MainViewTab = {
-  id: 'chat',
-  type: 'chat',
-  label: 'Chat',
-};
 
 const SubagentSelectionSchema = z.object({
   parentSessionId: z.string().min(1),
@@ -140,31 +140,6 @@ const SCROLL_STATE_PERSIST_DEBOUNCE_MS = 120;
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-function getSubagentTabLabel(selection: SubagentSelection): string {
-  return selection.subagent.name?.trim() || `Subagent ${selection.subagent.id.slice(0, 8)}`;
-}
-
-function getSubagentTabId(selection: SubagentSelection): string {
-  return `subagent-${selection.parentSessionId}-${selection.subagent.id}`;
-}
-
-/** Restores generated labels of unnamed legacy tabs and keeps the chat tab first. */
-function normalizeStoredTabs(stored: MainViewTab[]): MainViewTab[] {
-  const tabs = stored.map((tab) => {
-    const selection = tab.subagentSelection;
-    if (
-      tab.type === 'subagent' &&
-      selection &&
-      !selection.subagent.name?.trim() &&
-      tab.label === `Sub-agent ${selection.subagent.id.slice(0, 8)}`
-    ) {
-      return { ...tab, label: getSubagentTabLabel(selection) };
-    }
-    return tab;
-  });
-  return tabs.some((tab) => tab.id === 'chat') ? tabs : [CHAT_TAB, ...tabs];
-}
 
 const StoredTabsSchema = MainViewTabsSchema.transform(normalizeStoredTabs);
 const DEFAULT_TABS = [CHAT_TAB];
@@ -380,99 +355,45 @@ function WorkspacePanelState({
     [scheduleScrollPersist, scrollRevisions]
   );
 
-  const openTab = useStableCallback(
-    (type: Exclude<MainViewTab['type'], 'subagent'>, path?: string, label?: string) => {
-      if (isMobile) {
-        setMobileRightPanelVisible(false);
-      }
-      // Check for existing tab
-      const existing = tabs.find((tab) => {
-        if (type === 'closed-session' && path) {
-          return tab.type === 'closed-session' && tab.closedSessionId === path;
-        }
-        if ((type === 'file' || type === 'diff' || type === 'screenshot') && path) {
-          return tab.type === type && tab.path === path;
-        }
-        return false;
-      });
-
-      if (existing) {
-        setActiveTabId(existing.id);
-        return;
-      }
-
-      // Create new tab
-      const id = `${type}-${path ?? Date.now()}`;
-      const tabLabel = label ?? (path ? (path.split('/').pop() ?? path) : type);
-
-      const newTab: MainViewTab = {
-        id,
-        type,
-        path: type === 'file' || type === 'diff' || type === 'screenshot' ? path : undefined,
-        closedSessionId: type === 'closed-session' ? path : undefined,
-        label: tabLabel,
-      };
-
-      setTabs((prev) => [...prev, newTab]);
-      setActiveTabId(id);
+  const openTab = useStableCallback((type: OpenableTabType, path?: string, label?: string) => {
+    if (isMobile) {
+      setMobileRightPanelVisible(false);
     }
-  );
+    const existing = findOpenTab(tabs, type, path);
+    if (existing) {
+      setActiveTabId(existing.id);
+      return;
+    }
+    const tab = createTab(type, path, label, Date.now());
+    setTabs((prev) => [...prev, tab]);
+    setActiveTabId(tab.id);
+  });
 
   const openSubagentTab = useCallback(
     (selection: SubagentSelection) => {
-      const id = getSubagentTabId(selection);
-      setTabs((current) => {
-        const existing = current.some((tab) => tab.id === id && tab.type === 'subagent');
-        const refreshed = current.map((tab) =>
-          tab.id === id
-            ? { ...tab, label: getSubagentTabLabel(selection), subagentSelection: selection }
-            : tab
-        );
-        return existing
-          ? refreshed
-          : [
-              ...current,
-              {
-                id,
-                type: 'subagent',
-                label: getSubagentTabLabel(selection),
-                subagentSelection: selection,
-              },
-            ];
-      });
-      setActiveTabId(id);
+      setTabs((current) => upsertSubagentTab(current, selection));
+      setActiveTabId(getSubagentTabId(selection));
     },
     [setTabs, setActiveTabId]
   );
 
   const updateSubagentTab = useCallback(
     (selection: SubagentSelection) => {
-      const id = getSubagentTabId(selection);
-      setTabs((current) =>
-        current.map((tab) =>
-          tab.id === id && tab.type === 'subagent'
-            ? { ...tab, label: getSubagentTabLabel(selection), subagentSelection: selection }
-            : tab
-        )
-      );
+      setTabs((current) => refreshSubagentTab(current, selection));
     },
     [setTabs]
   );
 
   const closeTab = useStableCallback((id: string) => {
-    // Prevent closing the chat tab
-    if (id === 'chat') {
+    if (id === CHAT_TAB.id) {
       return;
     }
-
     clearScrollState(id);
-    // If we closed the active tab, switch to the tab on its left, or chat.
-    if (activeTabId === id) {
-      const closedIndex = tabs.findIndex((tab) => tab.id === id);
-      const remaining = tabs.filter((tab) => tab.id !== id);
-      setActiveTabId((remaining[closedIndex - 1] ?? remaining[0] ?? CHAT_TAB).id);
+    const nextActiveTabId = activeTabAfterClose(tabs, activeTabId, id);
+    if (nextActiveTabId !== activeTabId) {
+      setActiveTabId(nextActiveTabId);
     }
-    setTabs((prev) => prev.filter((tab) => tab.id !== id));
+    setTabs((prev) => removeTab(prev, id));
   });
 
   const setActiveBottomTab = useCallback(

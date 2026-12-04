@@ -19,24 +19,24 @@ import {
   WorkspaceParentLink,
 } from '@/client/features/workspace';
 import { useInlineWorkspaceRename } from '@/client/hooks/use-inline-workspace-rename';
-import { trpc } from '@/client/lib/trpc';
 import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
-import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
+import { getConversationSummaryTitle } from '@/client/lib/workspace-links';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { WorkspaceStatus } from '@/shared/core';
-import { findWorkspaceSessionRuntimeError } from '@/shared/session-runtime';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
+import { deriveCardState } from './kanban-card-state';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
 import { KanbanPrStates } from './kanban-pr-states';
+import { useArchiveChildCount } from './use-archive-child-count';
 
 /**
  * A card renders one row of the shared project workspace list, so its props
@@ -96,7 +96,42 @@ function BranchRow({ branchName }: { branchName: string | null }) {
   );
 }
 
+/** The card's archive button; an incomplete archive keeps it visible and red. */
 function CardArchiveButton({
+  archiveIncomplete,
+  requiresConfirmation,
+  onClick,
+}: {
+  archiveIncomplete: boolean;
+  requiresConfirmation: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <IconButton
+      label={archiveIncomplete ? 'Archive again' : 'Archive workspace'}
+      size="icon-xs"
+      className={cn(
+        'hover:bg-destructive/10 hover:text-destructive shrink-0',
+        archiveIncomplete
+          ? 'text-destructive'
+          : requiresConfirmation && 'hover-reveal transition-opacity'
+      )}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      }}
+    >
+      <ArchiveIcon />
+    </IconButton>
+  );
+}
+
+/**
+ * Archives a done or merged workspace at once; any other asks first, warning
+ * about the children a parent still has.
+ */
+function CardArchiveControl({
   workspace,
   onArchive,
 }: {
@@ -107,38 +142,15 @@ function CardArchiveButton({
   const requiresConfirmation = !isWorkspaceDoneOrMerged(workspace);
   // Archiving again is the only way forward, so the button stays visible.
   const archiveIncomplete = isWorkspaceArchiveIncomplete(workspace);
-  const isParent = workspace.creationSource !== 'CHILD_WORKSPACE';
-  const { data: children } = trpc.workspace.listChildren.useQuery(
-    { parentWorkspaceId: workspace.id },
-    { enabled: requiresConfirmation && dialogOpen && isParent }
-  );
-  const activeChildCount = children?.length ?? 0;
-
-  const handleClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!requiresConfirmation) {
-      onArchive(workspace.id);
-      return;
-    }
-    setDialogOpen(true);
-  };
+  const activeChildCount = useArchiveChildCount(workspace, requiresConfirmation && dialogOpen);
 
   return (
     <>
-      <IconButton
-        label={archiveIncomplete ? 'Archive again' : 'Archive workspace'}
-        size="icon-xs"
-        className={cn(
-          'hover:bg-destructive/10 hover:text-destructive shrink-0',
-          archiveIncomplete
-            ? 'text-destructive'
-            : requiresConfirmation && 'hover-reveal transition-opacity'
-        )}
-        onClick={handleClick}
-      >
-        <ArchiveIcon />
-      </IconButton>
+      <CardArchiveButton
+        archiveIncomplete={archiveIncomplete}
+        requiresConfirmation={requiresConfirmation}
+        onClick={() => (requiresConfirmation ? setDialogOpen(true) : onArchive(workspace.id))}
+      />
       {requiresConfirmation && (
         <ArchiveWorkspaceDialog
           open={dialogOpen}
@@ -261,32 +273,10 @@ function CardTitleIcons({
         <CardStatusIndicator status={workspace.status} errorMessage={workspace.initErrorMessage} />
       )}
       {showActions && !isArchived && onArchive && (
-        <CardArchiveButton workspace={workspace} onArchive={onArchive} />
+        <CardArchiveControl workspace={workspace} onArchive={onArchive} />
       )}
     </div>
   );
-}
-
-function deriveCardState(workspace: WorkspaceWithKanban) {
-  const isArchived = workspace.status === 'ARCHIVING' || workspace.status === 'ARCHIVED';
-  const ratchetEnabled = workspace.ratchetEnabled ?? true;
-  const sessionRuntimeError = findWorkspaceSessionRuntimeError(workspace.sessionSummaries)?.message;
-  const showBranch = Boolean(workspace.branchName);
-  const hasMetadata =
-    Boolean(workspace.conversationSummary) ||
-    Boolean(workspace.statusReason) ||
-    showBranch ||
-    hasWorkspaceLinks(workspace) ||
-    !!sessionRuntimeError ||
-    workspace.creationSource === 'CHILD_WORKSPACE' ||
-    Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);
-  return {
-    isArchived,
-    ratchetEnabled,
-    sessionRuntimeError: sessionRuntimeError ?? null,
-    showBranch,
-    hasMetadata,
-  };
 }
 
 function CardFamilyMetadata({

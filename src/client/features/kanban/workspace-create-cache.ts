@@ -75,3 +75,27 @@ export function dropOptimistic(
 ): ProjectWorkspaceList | undefined {
   return removeWorkspaceFromProjectWorkspaceCache(list, optimisticWorkspaceId);
 }
+
+/**
+ * Drops the optimistic row once the list holds the created workspace, which
+ * can come from a snapshot before the create response does. That is the first
+ * row with the optimistic row's name that was not listed when the request was
+ * sent; `reconcileCreated` still runs when the response arrives. Undefined, so
+ * nothing is written, while there is nothing to drop.
+ */
+export function dropDeliveredOptimistic(
+  list: ProjectWorkspaceList | undefined,
+  optimistic: Pick<WorkspaceRow, 'id' | 'name'>,
+  listedIds: ReadonlySet<string>
+): ProjectWorkspaceList | undefined {
+  if (!list?.workspaces.some((workspace) => workspace.id === optimistic.id)) {
+    return undefined;
+  }
+  const delivered = list.workspaces.some(
+    (workspace) =>
+      workspace.id !== optimistic.id &&
+      !listedIds.has(workspace.id) &&
+      workspace.name === optimistic.name
+  );
+  return delivered ? dropOptimistic(list, optimistic.id) : undefined;
+}

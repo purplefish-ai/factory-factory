@@ -7,7 +7,7 @@ import { getNewChatUnavailableReason } from '@/client/features/workspace';
 import { trpc } from '@/client/lib/trpc';
 import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { Button } from '@/components/ui/button';
-import { useKanbanState } from './kanban-context';
+import { useKanbanWorkspaces } from './kanban-context';
 import { QuickChatContent } from './quick-chat-content';
 import { useQuickChat } from './use-quick-chat';
 import type { QuickChatScrollMemory } from './use-quick-chat-scroll';
@@ -117,7 +117,7 @@ function getChatLimitUnavailableReason(query: {
  * open sheet, so it unmounts whenever the sheet closes.
  */
 export function QuickChatSheetBody({ workspaceId, scrollMemory }: QuickChatSheetBodyProps) {
-  const { workspaces } = useKanbanState();
+  const { workspaces } = useKanbanWorkspaces();
   const workspace = useMemo(
     () => workspaces?.find((w) => w.id === workspaceId) ?? null,
     [workspaces, workspaceId]

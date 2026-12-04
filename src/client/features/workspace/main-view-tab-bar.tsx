@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import { ChatActionsMenu } from './chat-actions-menu';
 import { ClosedSessionsDropdown } from './closed-sessions-dropdown';
+import type { MainViewTab } from './panel-tabs';
 import { RatchetWrenchIcon } from './ratchet-wrench-icon';
 import {
   describeSessionCloseRisk,
@@ -32,7 +33,6 @@ import {
 } from './session-close-guard';
 import { isWorkspaceSessionLimitReached } from './session-limit';
 import { SessionNameEditor } from './session-name-editor';
-import type { MainViewTab } from './workspace-panel-context';
 import { useWorkspacePanel } from './workspace-panel-context';
 
 // =============================================================================

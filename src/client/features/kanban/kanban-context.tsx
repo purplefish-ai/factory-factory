@@ -1,89 +1,27 @@
 import { createContext, type ReactNode, useContext, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
-import {
-  useRenameWorkspace,
-  useWorkspaceArchiveCommand,
-  type WorkspaceArchiveOutcome,
-} from '@/client/features/workspace';
+import { useRenameWorkspace } from '@/client/features/workspace';
 import { type ProjectIssuesStatus, useProjectIssues } from '@/client/hooks/use-project-issues';
 import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { useToggleRatcheting } from '@/client/hooks/use-toggle-ratcheting';
 import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import type { WorkspaceIssueLink } from '@/client/lib/project-issue-visibility';
 import { trpc } from '@/client/lib/trpc';
-import { isArchiveGitIndexLockedError } from '@/client/lib/workspace-archive';
 import type { IssueProvider } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
-
-function archiveErrorMessage(error: unknown): string | null {
-  return typeof error === 'object' &&
-    error !== null &&
-    'message' in error &&
-    typeof error.message === 'string'
-    ? error.message
-    : null;
-}
-
-/** A server message as a sentence inside app copy, ending with punctuation. */
-function archiveErrorSentence(error: unknown): string | null {
-  const message = archiveErrorMessage(error)?.trim();
-  if (!message) {
-    return null;
-  }
-  return /[.!?]$/.test(message) ? message : `${message}.`;
-}
+import { useBoardArchive } from './use-board-archive';
 
 /**
- * One toast for the failures of a multi-workspace archive, naming each
- * workspace. A request that failed as a whole shares one error, shown once.
+ * Board UI state: the project, selection mode, the inline form, Quick Chat and
+ * commands in flight. Server data has its own contexts, so a refetch of the
+ * list or the issues does not re-render a consumer that reads only this.
  */
-function reportArchiveFailures(failures: { id: string; name: string; error: unknown }[]) {
-  const [first] = failures;
-  if (!first) {
-    return;
-  }
-  if (failures.length === 1) {
-    const message = archiveErrorSentence(first.error);
-    toast.error(`Couldn't archive ${first.name}.${message ? ` ${message}` : ''}`);
-    return;
-  }
-  const title = `Couldn't archive ${failures.length} workspaces.`;
-  if (failures.every((failure) => failure.error === first.error)) {
-    const message = archiveErrorSentence(first.error);
-    toast.error(message ? `${title} ${message}` : title);
-    return;
-  }
-  toast.error(title, {
-    description: (
-      <ul className="list-disc pl-4">
-        {failures.map((failure) => (
-          <li key={failure.id}>
-            {failure.name}: {archiveErrorSentence(failure.error) ?? 'Archive failed.'}
-          </li>
-        ))}
-      </ul>
-    ),
-  });
-}
-
-/** Board data; a new value only when one of these fields changes. */
 interface KanbanState {
   projectId: string;
   projectSlug: string;
-  unreadMailCounts?: Record<string, number>;
   issueProvider: IssueProvider;
-  workspaces: WorkspaceWithKanban[] | undefined;
-  issues: NormalizedIssue[] | undefined;
-  issuesStatus: ProjectIssuesStatus;
-  issuesError: string | null;
-  isFetchingIssues: boolean;
-  isLoading: boolean;
-  /** The workspace list's error; cached workspaces stay listed beside it. */
-  error: { message: string } | null;
-  isFetching: boolean;
   isSyncing: boolean;
   /** Workspaces whose PR-updates toggle is in flight; each card shows its own. */
   togglingWorkspaceIds: readonly string[];
@@ -96,6 +34,24 @@ interface KanbanState {
   /** Increments on every explicit "New Workspace" request, even if the form is already open. */
   inlineFormRequest: number;
   quickChatWorkspaceId: string | null;
+}
+
+/** The board's workspace list, without workspaces that are archiving. */
+interface KanbanWorkspaces {
+  workspaces: WorkspaceWithKanban[] | undefined;
+  unreadMailCounts?: Record<string, number>;
+  isLoading: boolean;
+  /** The workspace list's error; cached workspaces stay listed beside it. */
+  error: { message: string } | null;
+  isFetching: boolean;
+}
+
+/** The project's assigned issues that no workspace has taken. */
+interface KanbanIssues {
+  issues: NormalizedIssue[] | undefined;
+  issuesStatus: ProjectIssuesStatus;
+  issuesError: string | null;
+  isFetchingIssues: boolean;
 }
 
 /** Board commands; each keeps its identity for the provider's lifetime. */
@@ -124,29 +80,36 @@ interface KanbanActions {
 }
 
 const KanbanStateContext = createContext<KanbanState | null>(null);
+const KanbanWorkspacesContext = createContext<KanbanWorkspaces | null>(null);
+const KanbanIssuesContext = createContext<KanbanIssues | null>(null);
 const KanbanActionsContext = createContext<KanbanActions | null>(null);
 
-/** Board data; the consumer re-renders when any of it changes. */
-export function useKanbanState(): KanbanState {
-  const context = useContext(KanbanStateContext);
-  if (!context) {
-    throw new Error('useKanbanState must be used within a KanbanProvider');
+function useRequiredContext<T>(context: React.Context<T | null>, hook: string): T {
+  const value = useContext(context);
+  if (!value) {
+    throw new Error(`${hook} must be used within a KanbanProvider`);
   }
-  return context;
+  return value;
+}
+
+/** Board UI state; the consumer re-renders when any of it changes, but not on a refetch. */
+export function useKanbanState(): KanbanState {
+  return useRequiredContext(KanbanStateContext, 'useKanbanState');
+}
+
+/** The board's workspace list; the consumer re-renders when the list changes. */
+export function useKanbanWorkspaces(): KanbanWorkspaces {
+  return useRequiredContext(KanbanWorkspacesContext, 'useKanbanWorkspaces');
+}
+
+/** The Todo column's issues; the consumer re-renders when the issues change. */
+export function useKanbanIssues(): KanbanIssues {
+  return useRequiredContext(KanbanIssuesContext, 'useKanbanIssues');
 }
 
 /** Board commands. They never change, so they never re-render a consumer. */
 export function useKanbanActions(): KanbanActions {
-  const context = useContext(KanbanActionsContext);
-  if (!context) {
-    throw new Error('useKanbanActions must be used within a KanbanProvider');
-  }
-  return context;
-}
-
-/** Board data and commands, for consumers that render from the data anyway. */
-export function useKanban(): KanbanState & KanbanActions {
-  return { ...useKanbanState(), ...useKanbanActions() };
+  return useRequiredContext(KanbanActionsContext, 'useKanbanActions');
 }
 
 interface KanbanProviderProps {
@@ -184,26 +147,7 @@ export function KanbanProvider({
   });
   const toggleRatchetingMutation = useToggleRatcheting(projectId);
   const renameMutation = useRenameWorkspace(projectId);
-  const archiveCommand = useWorkspaceArchiveCommand();
-  const [archiveGitLockWorkspaceIds, setArchiveGitLockWorkspaceIds] = useState<string[]>([]);
-  const [archiveIssueOperations, setArchiveIssueOperations] = useState<
-    Map<symbol, Map<string, WorkspaceIssueLink>>
-  >(new Map());
-  const archivingWorkspaceIssueLinks = useMemo(
-    () => new Map([...archiveIssueOperations.values()].flatMap((links) => [...links])),
-    [archiveIssueOperations]
-  );
-
-  const suppressArchiveIssues = (links: Map<string, WorkspaceIssueLink>) => {
-    const operation = Symbol('issue suppression');
-    setArchiveIssueOperations((current) => new Map(current).set(operation, links));
-    return () =>
-      setArchiveIssueOperations((current) => {
-        const next = new Map(current);
-        next.delete(operation);
-        return next;
-      });
-  };
+  const archive = useBoardArchive(projectId, workspaces);
   const {
     issues,
     isFetching: isFetchingIssues,
@@ -215,35 +159,12 @@ export function KanbanProvider({
     // workspaces for the board's benefit, and an archiving workspace still owns
     // its issue until the archive completes.
     workspaceIssueLinks: projectWorkspaces?.workspaces,
-    optimisticWorkspaceIssueLinks: archivingWorkspaceIssueLinks,
+    optimisticWorkspaceIssueLinks: archive.archivingWorkspaceIssueLinks,
   });
   const [showInlineForm, setShowInlineForm] = useState(false);
   const [inlineFormRequest, setInlineFormRequest] = useState(0);
   const [quickChatWorkspaceId, setQuickChatWorkspaceId] = useState<string | null>(null);
   const [isSelecting, setIsSelecting] = useState(false);
-
-  const offerGitLockRecovery = (workspaceIds: readonly string[]) =>
-    setArchiveGitLockWorkspaceIds((current) => [...new Set([...current, ...workspaceIds])]);
-
-  const handleArchiveError = (error: unknown, workspaceIds: string[]) => {
-    if (isArchiveGitIndexLockedError(error)) {
-      offerGitLockRecovery(workspaceIds);
-      return;
-    }
-    toast.error(archiveErrorMessage(error) ?? "Couldn't archive workspace");
-  };
-
-  const handleArchiveOutcomes = (outcomes: WorkspaceArchiveOutcome[]) => {
-    const idsByError = new Map<unknown, string[]>();
-    for (const outcome of outcomes) {
-      if (!outcome.success) {
-        idsByError.set(outcome.error, [...(idsByError.get(outcome.error) ?? []), outcome.id]);
-      }
-    }
-    for (const [error, ids] of idsByError) {
-      handleArchiveError(error, ids);
-    }
-  };
 
   // Commands read this render's values through useStableCallback, so each
   // keeps one identity and the memoized cards skip unrelated board updates.
@@ -273,89 +194,8 @@ export function KanbanProvider({
     await renameMutation.mutateAsync({ id: workspaceId, name });
   });
 
-  const archiveWorkspace = useStableCallback(
-    async (workspaceId: string, removeGitIndexLock?: boolean) => {
-      const workspace = workspaces?.find((item) => item.id === workspaceId);
-
-      const releaseIssueSuppression = suppressArchiveIssues(
-        new Map([
-          [
-            workspaceId,
-            {
-              githubIssueNumber:
-                workspace?.githubIssueNumber ??
-                archivingWorkspaceIssueLinks.get(workspaceId)?.githubIssueNumber ??
-                null,
-              linearIssueId:
-                workspace?.linearIssueId ??
-                archivingWorkspaceIssueLinks.get(workspaceId)?.linearIssueId ??
-                null,
-            },
-          ],
-        ])
-      );
-      try {
-        const outcomes = await archiveCommand.archiveWorkspace({
-          projectId,
-          id: workspaceId,
-          removeGitIndexLock: removeGitIndexLock ?? false,
-        });
-        handleArchiveOutcomes(outcomes);
-      } finally {
-        releaseIssueSuppression();
-      }
-    }
-  );
-
-  const archiveWorkspaces = useStableCallback(async (ids: readonly string[]) => {
-    const requestedIds = [...new Set(ids)];
-    const listed = new Map((workspaces ?? []).map((workspace) => [workspace.id, workspace]));
-    const names = new Map(requestedIds.map((id) => [id, listed.get(id)?.name ?? id]));
-    const releaseIssueSuppression = suppressArchiveIssues(
-      new Map(
-        requestedIds.map((id) => [
-          id,
-          {
-            githubIssueNumber:
-              listed.get(id)?.githubIssueNumber ??
-              archivingWorkspaceIssueLinks.get(id)?.githubIssueNumber ??
-              null,
-            linearIssueId:
-              listed.get(id)?.linearIssueId ??
-              archivingWorkspaceIssueLinks.get(id)?.linearIssueId ??
-              null,
-          },
-        ])
-      )
-    );
-
-    try {
-      const outcomes = await archiveCommand.archiveWorkspaces({ projectId, ids: requestedIds });
-      const failures = outcomes.filter((outcome) => !outcome.success);
-      offerGitLockRecovery(
-        failures
-          .filter((failure) => isArchiveGitIndexLockedError(failure.error))
-          .map((failure) => failure.id)
-      );
-      reportArchiveFailures(
-        failures
-          .filter((failure) => !isArchiveGitIndexLockedError(failure.error))
-          .map((failure) => ({ ...failure, name: names.get(failure.id) ?? failure.id }))
-      );
-      return { failedIds: failures.map((failure) => failure.id) };
-    } finally {
-      releaseIssueSuppression();
-    }
-  });
-
-  const retryGitLockedArchives = useStableCallback(async (removeGitIndexLock: boolean) => {
-    const workspaceIds = archiveGitLockWorkspaceIds;
-    setArchiveGitLockWorkspaceIds([]);
-    for (const workspaceId of workspaceIds) {
-      await archiveWorkspace(workspaceId, removeGitIndexLock);
-    }
-  });
-
+  const { archiveWorkspace, archiveWorkspaces, dismissArchiveGitLock, retryGitLockedArchives } =
+    archive;
   const actions = useMemo<KanbanActions>(
     () => ({
       refetchIssues,
@@ -367,7 +207,7 @@ export function KanbanProvider({
       archiveWorkspaces,
       startSelecting: () => setIsSelecting(true),
       stopSelecting: () => setIsSelecting(false),
-      dismissArchiveGitLock: () => setArchiveGitLockWorkspaceIds([]),
+      dismissArchiveGitLock,
       retryGitLockedArchives,
       setShowInlineForm,
       requestInlineForm: () => {
@@ -377,36 +217,19 @@ export function KanbanProvider({
       openQuickChat: setQuickChatWorkspaceId,
       closeQuickChat: () => setQuickChatWorkspaceId(null),
     }),
-    []
+    [archiveWorkspace, archiveWorkspaces, dismissArchiveGitLock, retryGitLockedArchives]
   );
-
-  const visibleWorkspaces = useMemo(
-    () => workspaces?.filter((workspace) => !archivingWorkspaceIssueLinks.has(workspace.id)),
-    [workspaces, archivingWorkspaceIssueLinks]
-  );
-  const errorMessage = errorWorkspaces?.message;
-  const isArchiving =
-    archiveIssueOperations.size > 0 || archiveCommand.isArchiving || archiveCommand.isBulkArchiving;
 
   const state = useMemo<KanbanState>(
     () => ({
       projectId,
       projectSlug,
-      unreadMailCounts: unreadMailCounts.data,
       issueProvider,
-      workspaces: visibleWorkspaces,
-      issues,
-      issuesStatus,
-      isFetchingIssues,
-      issuesError,
-      isLoading: isLoadingWorkspaces,
-      error: errorMessage === undefined ? null : { message: errorMessage },
-      isFetching: isFetchingWorkspaces,
       isSyncing: syncMutation.isPending,
       togglingWorkspaceIds: toggleRatchetingMutation.pendingWorkspaceIds,
-      archiveGitLockWorkspaceIds,
-      isBulkArchiving: archiveCommand.isBulkArchiving,
-      isArchiving,
+      archiveGitLockWorkspaceIds: archive.archiveGitLockWorkspaceIds,
+      isBulkArchiving: archive.isBulkArchiving,
+      isArchiving: archive.isArchiving,
       isSelecting,
       showInlineForm,
       inlineFormRequest,
@@ -415,21 +238,12 @@ export function KanbanProvider({
     [
       projectId,
       projectSlug,
-      unreadMailCounts.data,
       issueProvider,
-      visibleWorkspaces,
-      issues,
-      issuesStatus,
-      isFetchingIssues,
-      issuesError,
-      isLoadingWorkspaces,
-      errorMessage,
-      isFetchingWorkspaces,
       syncMutation.isPending,
       toggleRatchetingMutation.pendingWorkspaceIds,
-      archiveGitLockWorkspaceIds,
-      archiveCommand.isBulkArchiving,
-      isArchiving,
+      archive.archiveGitLockWorkspaceIds,
+      archive.isBulkArchiving,
+      archive.isArchiving,
       isSelecting,
       showInlineForm,
       inlineFormRequest,
@@ -437,11 +251,43 @@ export function KanbanProvider({
     ]
   );
 
+  const { archivingWorkspaceIssueLinks } = archive;
+  const visibleWorkspaces = useMemo(
+    () => workspaces?.filter((workspace) => !archivingWorkspaceIssueLinks.has(workspace.id)),
+    [workspaces, archivingWorkspaceIssueLinks]
+  );
+  const errorMessage = errorWorkspaces?.message;
+  const boardWorkspaces = useMemo<KanbanWorkspaces>(
+    () => ({
+      workspaces: visibleWorkspaces,
+      unreadMailCounts: unreadMailCounts.data,
+      isLoading: isLoadingWorkspaces,
+      error: errorMessage === undefined ? null : { message: errorMessage },
+      isFetching: isFetchingWorkspaces,
+    }),
+    [
+      visibleWorkspaces,
+      unreadMailCounts.data,
+      isLoadingWorkspaces,
+      errorMessage,
+      isFetchingWorkspaces,
+    ]
+  );
+
+  const boardIssues = useMemo<KanbanIssues>(
+    () => ({ issues, issuesStatus, issuesError, isFetchingIssues }),
+    [issues, issuesStatus, issuesError, isFetchingIssues]
+  );
+
   return (
     <KanbanActionsContext value={actions}>
       <KanbanStateContext value={state}>
-        {children}
-        {toggleRatchetingMutation.recipientPicker}
+        <KanbanWorkspacesContext value={boardWorkspaces}>
+          <KanbanIssuesContext value={boardIssues}>
+            {children}
+            {toggleRatchetingMutation.recipientPicker}
+          </KanbanIssuesContext>
+        </KanbanWorkspacesContext>
       </KanbanStateContext>
     </KanbanActionsContext>
   );

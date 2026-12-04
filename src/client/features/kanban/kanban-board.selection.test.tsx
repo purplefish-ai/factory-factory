@@ -44,14 +44,13 @@ vi.mock('@/hooks/use-mobile', () => ({
   useIsMobile: () => false,
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
-  trpc: { workspace: { listChildren: { useQuery: () => ({ data: undefined }) } } },
-}));
+vi.mock('./use-archive-child-count', () => ({ useArchiveChildCount: () => 0 }));
 
 vi.mock('./quick-chat-sheet', () => ({ QuickChatSheetBody: () => null }));
 
-vi.mock('./kanban-context', () => ({
-  useKanban: () => ({
+// Every board hook reads one merged object; the real provider splits them.
+vi.mock('./kanban-context', () => {
+  const kanban = () => ({
     projectId: 'project-1',
     projectSlug: 'project',
     issueProvider: 'GITHUB',
@@ -83,8 +82,14 @@ vi.mock('./kanban-context', () => ({
     quickChatWorkspaceId: null,
     openQuickChat: vi.fn(),
     closeQuickChat: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useKanbanState: kanban,
+    useKanbanWorkspaces: kanban,
+    useKanbanIssues: kanban,
+    useKanbanActions: kanban,
+  };
+});
 
 function workspace(
   id: string,

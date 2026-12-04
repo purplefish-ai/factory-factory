@@ -9,7 +9,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { useKanbanState } from './kanban-context';
+import { useKanbanWorkspaces } from './kanban-context';
 import { createQuickChatScrollMemory } from './use-quick-chat-scroll';
 
 // Quick Chat renders the chat transcript and its Markdown renderer, about a megabyte
@@ -61,7 +61,7 @@ export function QuickChatUnavailable({ failed = false }: { failed?: boolean }) {
 }
 
 function WorkspaceTitle({ workspaceId }: { workspaceId: string | null }) {
-  const { workspaces } = useKanbanState();
+  const { workspaces } = useKanbanWorkspaces();
   return workspaces?.find((workspace) => workspace.id === workspaceId)?.name ?? 'Quick Chat';
 }
 

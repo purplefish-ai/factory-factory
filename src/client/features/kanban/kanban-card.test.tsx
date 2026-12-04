@@ -54,14 +54,18 @@ vi.mock('@/components/ui/tooltip', () => ({
 }));
 
 const archiveDialogMock = vi.hoisted(() =>
-  vi.fn((props: { open: boolean; archiveIncomplete?: boolean }) =>
-    props.open ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)}` : null
+  vi.fn((props: { open: boolean; archiveIncomplete?: boolean; activeChildCount: number }) =>
+    props.open
+      ? `archive dialog: archiveIncomplete=${String(props.archiveIncomplete)} children=${props.activeChildCount}`
+      : null
   )
 );
+// Children are counted only while the confirmation is open.
+const archiveChildCountMock = vi.hoisted(() =>
+  vi.fn((_workspace: unknown, confirming: boolean) => (confirming ? 2 : 0))
+);
 
-vi.mock('@/client/lib/trpc', () => ({
-  trpc: { workspace: { listChildren: { useQuery: () => ({ data: undefined }) } } },
-}));
+vi.mock('./use-archive-child-count', () => ({ useArchiveChildCount: archiveChildCountMock }));
 
 vi.mock('@/client/features/workspace', async () => ({
   WorkspaceParentLink: (
@@ -345,7 +349,7 @@ describe('KanbanCard', () => {
     expect(archive?.className).not.toContain('hover-reveal');
     actFlushSync(() => archive?.click());
     expect(onArchive).not.toHaveBeenCalled();
-    expect(container.textContent).toContain('archive dialog: archiveIncomplete=true');
+    expect(container.textContent).toContain('archive dialog: archiveIncomplete=true children=2');
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -359,8 +363,35 @@ describe('KanbanCard', () => {
       'button[aria-label="Archive workspace"]'
     );
     expect(archive?.className).toContain('hover-reveal');
+    expect(archiveChildCountMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'ws-1' }),
+      false
+    );
     actFlushSync(() => archive?.click());
-    expect(container.textContent).toContain('archive dialog: archiveIncomplete=false');
+    expect(archiveChildCountMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 'ws-1' }),
+      true
+    );
+    expect(container.textContent).toContain('archive dialog: archiveIncomplete=false children=2');
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('archives a done workspace at once without asking or counting children', () => {
+    const onArchive = vi.fn();
+    const { container, root } = renderCard(
+      { ...baseWorkspace, kanbanColumn: 'DONE' },
+      undefined,
+      undefined,
+      onArchive
+    );
+    actFlushSync(() =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')?.click()
+    );
+    expect(onArchive).toHaveBeenCalledExactlyOnceWith('ws-1');
+    expect(archiveChildCountMock).not.toHaveBeenCalledWith(expect.anything(), true);
+    expect(container.textContent).not.toContain('archive dialog');
 
     actFlushSync(() => root.unmount());
     container.remove();

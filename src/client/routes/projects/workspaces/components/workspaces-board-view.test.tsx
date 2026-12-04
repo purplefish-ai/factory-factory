@@ -5,7 +5,12 @@ import { getQueryKey } from '@trpc/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { useKanban } from '@/client/features/kanban/kanban-context';
+import type {
+  useKanbanActions,
+  useKanbanIssues,
+  useKanbanState,
+  useKanbanWorkspaces,
+} from '@/client/features/kanban/kanban-context';
 import { trpc } from '@/client/lib/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WorkspacesBoardView } from './workspaces-board-view';
@@ -21,7 +26,12 @@ type WorkspaceList = { workspaces: Workspace[]; reviewCount: number };
 
 const mocks = vi.hoisted(() => ({
   isMobile: false,
-  context: null as ReturnType<typeof useKanban> | null,
+  context: null as
+    | (ReturnType<typeof useKanbanState> &
+        ReturnType<typeof useKanbanWorkspaces> &
+        ReturnType<typeof useKanbanIssues> &
+        ReturnType<typeof useKanbanActions>)
+    | null,
   rename: vi.fn(),
   archive: vi.fn(),
   archiveMany: vi.fn(),
@@ -54,11 +64,16 @@ vi.mock('@/client/components/project-header', () => ({
 }));
 vi.mock('@/client/features/kanban', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/client/features/kanban')>();
-  const { useKanban } = await vi.importActual<
-    typeof import('@/client/features/kanban/kanban-context')
-  >('@/client/features/kanban/kanban-context');
+  const kanban = await vi.importActual<typeof import('@/client/features/kanban/kanban-context')>(
+    '@/client/features/kanban/kanban-context'
+  );
   function Probe() {
-    mocks.context = useKanban();
+    mocks.context = {
+      ...kanban.useKanbanState(),
+      ...kanban.useKanbanWorkspaces(),
+      ...kanban.useKanbanIssues(),
+      ...kanban.useKanbanActions(),
+    };
     return <div>Project: {mocks.context.projectId}</div>;
   }
   return {

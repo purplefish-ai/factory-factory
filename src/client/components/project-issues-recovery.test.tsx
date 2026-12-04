@@ -31,8 +31,9 @@ const issues: NormalizedIssue[] = [
 vi.mock('@/client/hooks/use-project-issues', () => ({
   useProjectIssues: () => ({ issues, ...state }),
 }));
-vi.mock('@/client/features/kanban/kanban-context', () => ({
-  useKanban: () => ({
+// Every board hook reads one merged object; the real provider splits them.
+vi.mock('@/client/features/kanban/kanban-context', () => {
+  const kanban = () => ({
     workspaces: [],
     showInlineForm: false,
     setShowInlineForm: vi.fn(),
@@ -41,8 +42,14 @@ vi.mock('@/client/features/kanban/kanban-context', () => ({
     issuesError: state.error,
     isFetchingIssues: state.isFetching,
     refetchIssues: state.refetch,
-  }),
-}));
+  });
+  return {
+    useKanbanState: kanban,
+    useKanbanWorkspaces: kanban,
+    useKanbanIssues: kanban,
+    useKanbanActions: kanban,
+  };
+});
 vi.mock('@/client/features/kanban/issue-card', () => ({
   IssueCard: ({ issue }: { issue: NormalizedIssue }) => <span>{issue.title}</span>,
 }));

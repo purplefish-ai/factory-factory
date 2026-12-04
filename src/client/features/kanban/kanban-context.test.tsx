@@ -11,7 +11,13 @@ import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
 import { trpc } from '@/client/lib/trpc';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { makeCompleteWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
-import { KanbanProvider, useKanban, useKanbanActions } from './kanban-context';
+import {
+  KanbanProvider,
+  useKanbanActions,
+  useKanbanIssues,
+  useKanbanState,
+  useKanbanWorkspaces,
+} from './kanban-context';
 
 interface ArchiveError {
   data?: { code?: string | null; applicationErrorKind?: string | null };
@@ -44,6 +50,9 @@ interface MutationOptions {
 }
 
 let archiveInputs = createTestEventLog<unknown>();
+// One result object, as React Query keeps it while nothing changes.
+const unreadMailCountsQuery = vi.hoisted(() => ({ data: {} }));
+const linearIssuesData = vi.hoisted(() => ({ issues: [] }));
 
 const mocks = vi.hoisted(() => ({
   archiveError: undefined as ArchiveError | undefined,
@@ -142,14 +151,14 @@ vi.mock('@/client/lib/trpc', () => ({
     linear: {
       listIssuesForProject: {
         useQuery: () => ({
-          data: { issues: [] },
+          data: linearIssuesData,
           isLoading: false,
           refetch: mocks.refetchLinearIssuesMock,
         }),
       },
     },
     workspace: {
-      unreadMailCounts: { useQuery: () => ({ data: {} }) },
+      unreadMailCounts: { useQuery: () => unreadMailCountsQuery },
       listForProject: {
         _def: () => ({ path: ['workspace', 'listForProject'] }),
         useQuery: () => ({
@@ -183,10 +192,20 @@ vi.mock('@/client/lib/trpc', () => ({
 let queryClient: QueryClient;
 let unsubscribeCache: () => void;
 let root: Root | undefined;
-let context: ReturnType<typeof useKanban> | undefined;
+/** Every board hook at once, so the tests read one object. */
+function useKanbanProbe() {
+  return {
+    ...useKanbanState(),
+    ...useKanbanWorkspaces(),
+    ...useKanbanIssues(),
+    ...useKanbanActions(),
+  };
+}
+
+let context: ReturnType<typeof useKanbanProbe> | undefined;
 
 function Probe() {
-  context = useKanban();
+  context = useKanbanProbe();
   return null;
 }
 
@@ -693,5 +712,56 @@ describe('KanbanProvider render stability', () => {
     expect(context?.showInlineForm).toBe(true);
     expect(context?.quickChatWorkspaceId).toBe('workspace-1');
     expect(commandRenders).toBe(1);
+  });
+});
+
+const contextRenders = { ui: 0, workspaces: 0, issues: 0 };
+const UiOnly = memo(function UiOnly() {
+  contextRenders.ui += 1;
+  useKanbanState();
+  useKanbanActions();
+  return null;
+});
+const WorkspacesOnly = memo(function WorkspacesOnly() {
+  contextRenders.workspaces += 1;
+  useKanbanWorkspaces();
+  return null;
+});
+const IssuesOnly = memo(function IssuesOnly() {
+  contextRenders.issues += 1;
+  useKanbanIssues();
+  return null;
+});
+
+describe('KanbanProvider server data and UI state', () => {
+  it('re-renders only the consumers of what changed', () => {
+    Object.assign(contextRenders, { ui: 0, workspaces: 0, issues: 0 });
+    const children = (
+      <>
+        <Probe />
+        <UiOnly />
+        <WorkspacesOnly />
+        <IssuesOnly />
+      </>
+    );
+    renderProvider(children);
+
+    // An issue refetch that brings a new issue.
+    mocks.githubIssues = [
+      {
+        number: 7,
+        title: 'New issue',
+        url: 'https://github.com/example/repo/issues/7',
+        createdAt: '2026-01-01T00:00:00Z',
+        author: { login: 'octocat' },
+      },
+    ];
+    flushSync(() => root?.render(providerElement(children)));
+    expect(context?.issues?.map((issue) => issue.title)).toEqual(['New issue']);
+    expect(contextRenders).toEqual({ ui: 1, workspaces: 1, issues: 2 });
+
+    flushSync(() => context?.startSelecting());
+    expect(context?.isSelecting).toBe(true);
+    expect(contextRenders).toEqual({ ui: 2, workspaces: 1, issues: 2 });
   });
 });
