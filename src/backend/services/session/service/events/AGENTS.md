@@ -88,6 +88,11 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   Neither implies a hook outcome. Reported failures and interruptions leave a
   provider notice. `acp-event-processor.notices.test.ts`.
 
+- Tool PR recovery writes only to a READY workspace whose stored worktree path
+  matches the session. Equivalent URLs, including detached associations,
+  suppress insertion and the attachment event.
+  `src/backend/orchestration/pull-requests/pr-attachment.integration.test.ts`.
+
 ## Map
 
 - `acp-event-processor.ts`: `AcpEventProcessor`, one runtime event handler per

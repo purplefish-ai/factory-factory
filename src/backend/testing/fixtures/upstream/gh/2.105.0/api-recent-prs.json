@@ -10,7 +10,7 @@
     "--raw-field",
     "state=all",
     "--raw-field",
-    "head=example-owner:branch-1",
+    "head=example-owner:branch-2",
     "--raw-field",
     "base=main",
     "--raw-field",
@@ -28,8 +28,8 @@
     {
       "baseRef": "main",
       "baseRepo": "example-owner/example-repo",
-      "createdAt": "2026-01-01T00:00:00Z",
-      "headRef": "branch-1",
+      "createdAt": "2026-01-01T00:10:00Z",
+      "headRef": "branch-2",
       "headRepo": "example-owner/example-repo",
       "number": 3349,
       "url": "https://github.com/example-owner/example-repo/pull/3349"

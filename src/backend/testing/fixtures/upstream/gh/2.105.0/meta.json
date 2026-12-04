@@ -46,7 +46,6 @@
     },
     "api-recent-prs.json": {
       "description": "Exact head and base pull request lookup across all states (merged pull request).",
-      "recordedOn": "2026-12-04",
       "droppedKeys": 0
     },
     "pr-view-body.json": {

@@ -517,6 +517,14 @@ describe.each(versions)('gh %s recordings', (version) => {
     if (!candidate) {
       throw new Error('The exact lookup recording contains no matching PR');
     }
+    const full = fullPRDetailsSchema.parse(json('pr-view-full.json'));
+    expect(candidate).toMatchObject({
+      number: full.number,
+      url: full.url,
+      headRef: full.headRefName,
+      baseRef: full.baseRefName,
+      createdAt: full.createdAt,
+    });
     const createdAt = Date.parse(candidate.createdAt);
     await expect(
       githubCLIService.findRecentlyCreatedPR({

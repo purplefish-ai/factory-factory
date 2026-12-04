@@ -111,8 +111,8 @@ class PRSnapshotService extends EventEmitter {
       }
       this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
       return { ...(await this.refreshPR({ workspaceId, prId })), prId };
-    } catch {
-      logger.error('Failed to attach tool-discovered PR', { workspaceId });
+    } catch (error) {
+      logger.error('Failed to attach tool-discovered PR', toError(error), { workspaceId, prUrl });
       return { success: false, reason: 'error' };
     }
   }
