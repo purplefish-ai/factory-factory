@@ -1,3 +1,5 @@
+import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
+
 /**
  * Types for the ToolInterceptor system.
  *
@@ -17,12 +19,6 @@ export interface InterceptorContext {
   subagentId?: string;
 }
 
-/** Minimal adapter launch evidence for resolving a checkout used by a Bash tool. */
-export interface ShellPRLaunchContext {
-  homeDirectory?: string;
-  hasRepositoryContextOverride: boolean;
-}
-
 /**
  * Tool event data passed to interceptors.
  */
@@ -32,7 +28,7 @@ export interface ToolEvent {
   input: Record<string, unknown>;
   /** First observed nonterminal announcement of a live native Claude Bash tool. */
   startedAt?: Date;
-  prCreateLaunchContext?: ShellPRLaunchContext;
+  prCreateLaunchContext?: ShellRepositoryContext;
   output?: {
     content: string;
     isError: boolean;

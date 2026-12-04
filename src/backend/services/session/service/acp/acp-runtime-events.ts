@@ -1,5 +1,7 @@
-import type { ShellPRLaunchContext } from '@/backend/interceptors/types';
-import type { CodexHookRun } from '@/shared/acp-protocol/runtime-observation';
+import type {
+  CodexHookRun,
+  ShellRepositoryContext,
+} from '@/shared/acp-protocol/runtime-observation';
 import type {
   RequestPermissionRequest,
   SessionNotification,
@@ -92,7 +94,7 @@ export type AcpSubagentToolUpdateEvent = {
   subagentId: string;
   update: SubagentToolUpdate;
   /** Live Claude wire observation, captured before startup can buffer the update. */
-  prCreateObservation?: { timestamp: Date; launchContext: ShellPRLaunchContext };
+  prCreateObservation?: { timestamp: Date; launchContext: ShellRepositoryContext };
 };
 
 export type AcpTaskStatusChangedEvent = {

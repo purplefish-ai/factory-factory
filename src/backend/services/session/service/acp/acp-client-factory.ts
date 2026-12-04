@@ -2,8 +2,8 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { isAbsolute } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
-import type { ShellPRLaunchContext } from '@/backend/interceptors/types';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
+import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { AcpClientHandler } from './acp-client-handler';
 import { createAcpConnection, type AcpConnection } from './acp-connection';
@@ -120,7 +120,7 @@ function createAdapterEnvironment(
   return env;
 }
 
-function getPrCreateLaunchContext(env: NodeJS.ProcessEnv): ShellPRLaunchContext {
+function getPrCreateLaunchContext(env: NodeJS.ProcessEnv): ShellRepositoryContext {
   const homeDirectory = env.HOME && isAbsolute(env.HOME) ? env.HOME : undefined;
   return {
     ...(homeDirectory ? { homeDirectory } : {}),

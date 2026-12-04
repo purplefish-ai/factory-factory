@@ -2,9 +2,9 @@ import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { execCommand } from '@/backend/lib/shell';
 import { configService } from '@/backend/services/config.service';
+import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
 import { type GithubRepo, parseGithubUrl } from '@/shared/github-url';
 import type { ShellPRCreateIntent } from './shell-pr-result';
-import type { ShellPRLaunchContext } from './types';
 
 async function isRegularBodyFile(checkout: string, bodyFile: string): Promise<boolean> {
   const directory = await lstat(join(checkout, '.tmp'));
@@ -42,7 +42,7 @@ async function inspectGit(
 export async function resolvePRCreateRepository(
   intent: ShellPRCreateIntent,
   workingDir: string,
-  launch: ShellPRLaunchContext,
+  launch: ShellRepositoryContext,
   signal: AbortSignal
 ): Promise<GithubRepo | null> {
   if (launch.hasRepositoryContextOverride || signal.aborted) {
