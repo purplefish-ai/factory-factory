@@ -2,14 +2,14 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { fn } from 'storybook/test';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
-import { Button } from './button';
-import { MarkdownRenderer } from './markdown';
+import { Button } from '@/components/ui/button';
+import { BaseMarkdownRenderer } from './base-markdown';
 
 const meta = {
-  title: 'UI/Markdown',
-  component: MarkdownRenderer,
+  title: 'Shared/Markdown',
+  component: BaseMarkdownRenderer,
   parameters: { layout: 'padded' },
-} satisfies Meta<typeof MarkdownRenderer>;
+} satisfies Meta<typeof BaseMarkdownRenderer>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -58,7 +58,7 @@ function StreamingMarkdownDemo() {
           Stream 40 characters
         </Button>
       </div>
-      <MarkdownRenderer content={STREAMING_REPLY.slice(0, length)} streaming={streaming} />
+      <BaseMarkdownRenderer content={STREAMING_REPLY.slice(0, length)} streaming={streaming} />
     </div>
   );
 }
@@ -114,7 +114,7 @@ export const MermaidRecovery: Story = {
         <Button onClick={() => setComplete((value) => !value)}>
           {complete ? 'Show incomplete diagram' : 'Complete diagram'}
         </Button>
-        <MarkdownRenderer
+        <BaseMarkdownRenderer
           content={
             complete
               ? '```mermaid\ngraph LR\n  Workspace --> Session\n```'

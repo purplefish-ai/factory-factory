@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
-import { MarkdownRenderer } from '@/client/components/markdown';
 import { SectionLabel } from '@/client/components/section-label';
 import { StatusChip } from '@/client/components/status-indicators';
+import { MarkdownRenderer } from '@/client/features/markdown';
+import { BaseMarkdownRenderer } from '@/client/features/markdown/base-markdown';
 import { contrastRatio, parseThemeColor } from '@/client/lib/color-contrast';
-import { MarkdownRenderer as BaseMarkdownRenderer } from '@/components/ui/markdown';
 import { COLOR_SCHEME_IDS } from '@/shared/appearance';
 
 const CONTENT = [

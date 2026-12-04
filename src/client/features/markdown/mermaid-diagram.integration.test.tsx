@@ -3,7 +3,7 @@
 import mermaid from 'mermaid';
 import { expect, it } from 'vitest';
 import { beforeEach, vi } from 'vitest';
-import { mermaidThemeConfig } from '@/client/lib/mermaid-renderer';
+import { mermaidThemeConfig } from './mermaid-renderer';
 
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({

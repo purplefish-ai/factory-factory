@@ -45,3 +45,35 @@ it('shows historical messages immediately without reveal spans', async () => {
   expect(container.querySelector('strong')?.textContent).toBe('Finished');
   expect(container.querySelector('[data-sd-animate]')).toBeNull();
 });
+
+const GITHUB_COMMENT = [
+  '<details>',
+  '<summary>Walkthrough</summary>',
+  '',
+  'The **change** in detail.',
+  '',
+  '</details>',
+  '',
+  '<script>window.injected = true</script>',
+  '',
+  '<img src="https://example.com/diagram.png" alt="Diagram" onerror="window.injected = true">',
+].join('\n');
+
+it('shows HTML in Markdown as literal text by default', async () => {
+  await act(() => root.render(<MarkdownRenderer content={GITHUB_COMMENT} />));
+  expect(container.querySelector('details')).toBeNull();
+  expect(container.textContent).toContain('<summary>Walkthrough</summary>');
+});
+
+it('renders sanitized HTML for GitHub content', async () => {
+  await act(() => root.render(<MarkdownRenderer content={GITHUB_COMMENT} html="sanitized" />));
+  const details = container.querySelector('details');
+  expect(details?.querySelector('summary')?.textContent).toBe('Walkthrough');
+  expect(details?.querySelector('strong')?.textContent).toBe('change');
+  expect(container.querySelector('script')).toBeNull();
+  expect(container.textContent).not.toContain('window.injected');
+  const image = container.querySelector('img');
+  expect(image?.getAttribute('src')).toBe('https://example.com/diagram.png');
+  expect(image?.getAttribute('alt')).toBe('Diagram');
+  expect(image?.hasAttribute('onerror')).toBe(false);
+});

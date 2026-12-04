@@ -15,6 +15,8 @@ import {
   type ReactNode,
 } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import remarkGfm from 'remark-gfm';
 import { splitMarkdownBlocks } from '@/lib/markdown-blocks';
 import { cn } from '@/lib/utils';
@@ -22,6 +24,32 @@ import { cn } from '@/lib/utils';
 const MermaidDiagram = lazy(() => import('./mermaid-diagram'));
 
 const REMARK_PLUGINS = [remarkGfm];
+
+export type MarkdownVariant = 'default' | 'compact';
+
+/** How HTML in the source renders: as literal text, or through GitHub's sanitizing schema. */
+export type MarkdownHtml = 'literal' | 'sanitized';
+
+type RehypePlugins = NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['rehypePlugins']>;
+
+// Without rehype-raw, HTML in the source renders as literal text.
+const HTML_REHYPE_PLUGINS = {
+  literal: [],
+  sanitized: [rehypeRaw, rehypeSanitize],
+} satisfies Record<MarkdownHtml, RehypePlugins>;
+
+// Every Markdown surface takes its typography from here instead of wrapping the
+// renderer in its own `prose` classes.
+const PROSE_CLASS_NAME =
+  'prose prose-sm dark:prose-invert max-w-none min-w-0 overflow-hidden break-words text-sm [&_a]:break-all [&_li]:break-words [&_p]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto';
+
+const VARIANT_CLASS_NAMES = {
+  // Transcripts and file previews: a relaxed reading rhythm.
+  default: 'leading-loose',
+  // Dense panels such as PR comments: small headings, tight blocks, ruled tables.
+  compact:
+    '[&_:is(h1,h2,h3,h4)]:mt-1 [&_:is(h1,h2,h3,h4)]:mb-0.5 [&_:is(h1,h2,h3,h4)]:text-sm [&_:is(h1,h2,h3,h4)]:font-semibold [&_:is(p,ul,ol)]:my-1 [&_table]:border-collapse [&_table]:text-xs [&_:is(th,td)]:border [&_:is(th,td)]:px-1 [&_:is(th,td)]:py-0.5 [&_pre]:text-xs [&_code]:text-xs [&_code]:break-all',
+} satisfies Record<MarkdownVariant, string>;
 
 // react-markdown percent-encodes backslashes, so `C:\repo` arrives as `C:%5Crepo`.
 const WINDOWS_DRIVE_PATH = /^[A-Za-z]:(?:[\\/]|%5C)/i;
@@ -34,10 +62,15 @@ export interface MarkdownContentProps {
   streaming: boolean;
   components: NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['components']>;
   urlTransform: NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['urlTransform']>;
+  rehypePlugins: RehypePlugins;
 }
 
-export interface MarkdownRendererProps {
+export interface BaseMarkdownRendererProps {
   content: string;
+  /** Typography density. The renderer owns the `prose` classes. */
+  variant?: MarkdownVariant;
+  /** Literal by default; GitHub bodies embed HTML and need `sanitized`. */
+  html?: MarkdownHtml;
   className?: string;
   resolveWorkspaceFileLink?: (href: string) => string | null;
   onWorkspaceFileLink?: (path: string) => void;
@@ -58,14 +91,17 @@ const MarkdownBlock = memo(function MarkdownBlock({
   content,
   components,
   urlTransform,
+  rehypePlugins,
 }: {
   content: string;
   components: MarkdownComponents;
   urlTransform: NonNullable<ComponentPropsWithoutRef<typeof ReactMarkdown>['urlTransform']>;
+  rehypePlugins: RehypePlugins;
 }) {
   return (
     <ReactMarkdown
       remarkPlugins={REMARK_PLUGINS}
+      rehypePlugins={rehypePlugins}
       components={components}
       urlTransform={urlTransform}
     >
@@ -74,8 +110,10 @@ const MarkdownBlock = memo(function MarkdownBlock({
   );
 });
 
-export const MarkdownRenderer = memo(function MarkdownRenderer({
+export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
   content,
+  variant = 'default',
+  html = 'literal',
   className,
   resolveWorkspaceFileLink,
   onWorkspaceFileLink,
@@ -83,7 +121,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   streaming = false,
   renderImage,
   renderContent,
-}: MarkdownRendererProps) {
+}: BaseMarkdownRendererProps) {
+  const rehypePlugins = HTML_REHYPE_PLUGINS[html];
   // Tab changes can replace the navigation callback. Keep renderer identities
   // stable so updating that callback does not remount/reanimate the reply.
   const workspaceFileHandler = useRef(onWorkspaceFileLink);
@@ -230,13 +269,8 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
   }, [content, streaming, renderContent]);
 
   return (
-    <div
-      className={cn(
-        'prose prose-sm dark:prose-invert max-w-none min-w-0 overflow-hidden break-words text-sm leading-loose [&_a]:break-all [&_li]:break-words [&_p]:break-words [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto',
-        className
-      )}
-    >
-      {renderContent?.({ content, streaming, components, urlTransform }) ??
+    <div className={cn(PROSE_CLASS_NAME, VARIANT_CLASS_NAMES[variant], className)}>
+      {renderContent?.({ content, streaming, components, urlTransform, rehypePlugins }) ??
         blocks.map(({ start, text }) => (
           // Earlier blocks keep their start offsets as the tail grows, so they stay memoized.
           <MarkdownBlock
@@ -244,6 +278,7 @@ export const MarkdownRenderer = memo(function MarkdownRenderer({
             content={text}
             components={components}
             urlTransform={urlTransform}
+            rehypePlugins={rehypePlugins}
           />
         ))}
     </div>

@@ -1,6 +1,6 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
 import type { ReactNode } from 'react';
-import { ChatImageWorkspaceContext } from '@/client/components/chat-image-context';
+import { ChatImageWorkspaceContext } from '@/client/features/markdown';
 import { type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import { GroupedMessageItemRenderer } from './agent-activity';
 import {

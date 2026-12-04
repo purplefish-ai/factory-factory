@@ -14,7 +14,7 @@ const frontendForkTests = new Set([
   'src/client/lib/trpc.integration.test.ts',
   'src/client/lib/workspace-cache-reconciler.test.ts',
   'src/client/lib/workspace-summary-reconciliation.test.ts',
-  'src/components/ui/mermaid-diagram.integration.test.tsx',
+  'src/client/features/markdown/mermaid-diagram.integration.test.tsx',
 ]);
 
 // Frontend suites preserve fresh per-file module/global contexts, including

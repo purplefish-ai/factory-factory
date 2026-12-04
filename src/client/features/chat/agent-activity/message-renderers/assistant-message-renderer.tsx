@@ -199,16 +199,13 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
   const text = extractTextFromMessage(message);
   if (text) {
     return (
-      <div
-        className={cn('prose prose-sm dark:prose-invert max-w-none text-sm break-words', className)}
-      >
-        <TextRenderer
-          text={text}
-          messageId={messageId}
-          resolveWorkspaceFileLink={resolveWorkspaceFileLink}
-          onWorkspaceFileLink={onWorkspaceFileLink}
-        />
-      </div>
+      <TextRenderer
+        text={text}
+        messageId={messageId}
+        className={className}
+        resolveWorkspaceFileLink={resolveWorkspaceFileLink}
+        onWorkspaceFileLink={onWorkspaceFileLink}
+      />
     );
   }
 

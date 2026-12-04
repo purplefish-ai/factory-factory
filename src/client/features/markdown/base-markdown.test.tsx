@@ -5,13 +5,13 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
-import { MarkdownRenderer } from './markdown';
+import { BaseMarkdownRenderer } from './base-markdown';
 
 afterEach(() => {
   document.body.innerHTML = '';
 });
 
-describe('MarkdownRenderer workspace file links', () => {
+describe('BaseMarkdownRenderer workspace file links', () => {
   it('intercepts resolved workspace file links', () => {
     const container = document.createElement('div');
     document.body.appendChild(container);
@@ -20,7 +20,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content: '[Concerns](/Users/demo/workspace/.planning/CONCERNS.md:31)',
           resolveWorkspaceFileLink: () => '.planning/CONCERNS.md',
           onWorkspaceFileLink,
@@ -48,7 +48,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content: '[Concerns](/Users/demo/workspace/.planning/CONCERNS.md:31)',
           resolveWorkspaceFileLink: () => '.planning/CONCERNS.md',
           onWorkspaceFileLink,
@@ -78,7 +78,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content: '[Concerns](/Users/demo/workspace/.planning/CONCERNS.md:31)',
           resolveWorkspaceFileLink: () => '.planning/CONCERNS.md',
           onWorkspaceFileLink,
@@ -108,7 +108,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content: '[GitHub](https://github.com/example/repo)',
           resolveWorkspaceFileLink: () => null,
           onWorkspaceFileLink,
@@ -140,7 +140,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content,
           resolveWorkspaceFileLink: (href: string) =>
             resolveWorkspaceFileLink(href, String.raw`C:\repo`),
@@ -172,7 +172,7 @@ describe('MarkdownRenderer workspace file links', () => {
 
     flushSync(() => {
       root.render(
-        createElement(MarkdownRenderer, {
+        createElement(BaseMarkdownRenderer, {
           content: '[click me](javascript:alert(1))',
           resolveWorkspaceFileLink: resolveLink,
           onWorkspaceFileLink: vi.fn(),
@@ -183,6 +183,53 @@ describe('MarkdownRenderer workspace file links', () => {
     const link = container.querySelector('a');
     expect(link?.getAttribute('href')).toBe('');
 
+    root.unmount();
+  });
+});
+
+describe('BaseMarkdownRenderer typography', () => {
+  function renderRoot(props: Parameters<typeof BaseMarkdownRenderer>[0]) {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    flushSync(() => root.render(createElement(BaseMarkdownRenderer, props)));
+    const element = container.firstElementChild;
+    root.unmount();
+    return element;
+  }
+
+  it('owns the prose wrapper, with the relaxed rhythm by default', () => {
+    const element = renderRoot({ content: 'Reply', className: 'text-muted-foreground' });
+    expect(element?.classList).toContain('prose');
+    expect(element?.classList).toContain('leading-loose');
+    expect(element?.classList).toContain('text-muted-foreground');
+  });
+
+  it('tightens headings, blocks and tables in the compact variant', () => {
+    const element = renderRoot({ content: 'Comment', variant: 'compact' });
+    expect(element?.classList).toContain('prose');
+    expect(element?.classList).not.toContain('leading-loose');
+    expect(element?.classList).toContain('[&_:is(p,ul,ol)]:my-1');
+    expect(element?.classList).toContain('[&_:is(th,td)]:border');
+  });
+});
+
+describe('BaseMarkdownRenderer HTML', () => {
+  it('renders sanitized HTML through the react-markdown parser too', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    flushSync(() =>
+      root.render(
+        createElement(BaseMarkdownRenderer, {
+          content: '<details><summary>Checks</summary></details>\n\n<script>alert(1)</script>',
+          html: 'sanitized',
+        })
+      )
+    );
+    expect(container.querySelector('details summary')?.textContent).toBe('Checks');
+    expect(container.querySelector('script')).toBeNull();
+    expect(container.textContent).not.toContain('alert(1)');
     root.unmount();
   });
 });

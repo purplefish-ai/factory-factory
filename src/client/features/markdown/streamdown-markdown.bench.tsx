@@ -3,7 +3,7 @@
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, type TestContext, test, vi } from 'vitest';
-import { MarkdownRenderer } from '@/components/ui/markdown';
+import { BaseMarkdownRenderer } from './base-markdown';
 import { renderStreamdownContent } from './streamdown-markdown';
 import { STREAMING_CODE, STREAMING_PROSE } from './streamdown-markdown.fixture';
 
@@ -38,7 +38,7 @@ function compare(base: string, chunk = ' growing') {
             const content = base + chunk.repeat(++step % 32);
             flushSync(() =>
               roots[index]?.render(
-                <MarkdownRenderer
+                <BaseMarkdownRenderer
                   content={content}
                   streaming={variant.streaming}
                   renderContent={variant.renderContent}
