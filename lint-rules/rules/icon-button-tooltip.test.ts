@@ -25,7 +25,5 @@ describeRuleFixtures('icon-button-tooltip', {
     'const x = <button type="button" aria-label="Delete"><span><XIcon /></span>Remove</button>;',
     'const x = <button type="button" aria-label="Open screenshot"><img alt="" src="a.png" /></button>;',
     'const x = <button type="button" aria-label="Toggle">{open ? <MinusIcon /> : label}</button>;',
-    // An aria-hidden sr-only span is no name, so this unnamed button is not reported here.
-    'const x = <button type="button"><XIcon /><span className="sr-only" aria-hidden>Close</span></button>;',
   ],
 });

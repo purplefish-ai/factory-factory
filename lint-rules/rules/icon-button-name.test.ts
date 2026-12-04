@@ -11,6 +11,8 @@ describeRuleFixtures('icon-button-name', {
     'const x = <Button asChild size="icon"><a aria-label=""><XIcon /></a></Button>;',
     'const x = <Button size="icon"><PlusIcon /></Button>;',
     'const x = <button><XIcon /></button>;',
+    // An aria-hidden sr-only span names nothing (nor counts as one for factory/icon-button-tooltip).
+    'const x = <button><XIcon /><span className="sr-only" aria-hidden>Close</span></button>;',
     // An empty name is reported here only, not also by factory/icon-button-tooltip.
     'const x = <button aria-label="" title={undefined}><XIcon /></button>;',
     'const x = <Button size="icon" />;',

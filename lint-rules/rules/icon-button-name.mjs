@@ -19,7 +19,11 @@ function hasButtonText(node) {
   if (node.type !== 'JSXElement') {
     return false;
   }
-  const hidden = node.openingElement.attributes.some(
+  return !isAriaHidden(node) && node.children.some(hasButtonText);
+}
+
+function isAriaHidden(node) {
+  return node.openingElement.attributes.some(
     (attribute) =>
       attribute.type === 'JSXAttribute' &&
       attribute.name.name === 'aria-hidden' &&
@@ -27,7 +31,6 @@ function hasButtonText(node) {
         attribute.value?.value === 'true' ||
         attribute.value?.expression?.value === true)
   );
-  return !hidden && node.children.some(hasButtonText);
 }
 
 function hasButtonName(attribute) {
@@ -69,10 +72,11 @@ function isButtonIcon(node) {
   if (name === 'svg' || /Icon$/.test(name) || /(?:^|\.)Icons?\./.test(name)) {
     return true;
   }
+  // Hidden text, such as an aria-hidden glyph or label, shows but names nothing.
   return (
     ['span', 'div', 'i'].includes(name) &&
     node.children.length > 0 &&
-    node.children.every(isButtonIcon)
+    (isAriaHidden(node) || node.children.every(isButtonIcon))
   );
 }
 
