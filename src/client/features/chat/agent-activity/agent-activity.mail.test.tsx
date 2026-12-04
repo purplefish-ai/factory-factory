@@ -38,7 +38,7 @@ it('preserves user instructions combined with a mail receipt', () => {
     />
   );
   expect(html).toContain('Please fix the tests.');
-  expect(html).not.toContain('aria-expanded="false"');
+  expect(html).not.toContain('aria-expanded=');
 });
 
 it.each(['attachments', 'mismatched revision', 'assistant quote'])(
@@ -65,7 +65,7 @@ it.each(['attachments', 'mismatched revision', 'assistant quote'])(
     }
     const html = renderToStaticMarkup(<MessageItem message={message} />);
     expect(html).toContain('You have workspace mail');
-    expect(html).not.toContain('aria-expanded="false"');
+    expect(html).not.toContain('aria-expanded=');
   }
 );
 
