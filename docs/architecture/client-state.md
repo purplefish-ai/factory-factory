@@ -11,8 +11,8 @@ the screen shows the previous identity's state (and other effects in that commit
 act on it). Instead:
 
 - **Reset with `key`** when the whole subtree belongs to one identity.
-  `QuestionPrompt` keys its form by request id and `PRDetailPanel` keys the
-  detail by PR, so a new request or PR starts from fresh state.
+  `QuestionPrompt` keys its form by request id and the review dashboard keys
+  `ReviewDetail` by PR, so a new request or PR starts from fresh state.
 - **Adjust state during render** when a remount is too costly or only part of
   the state resets: keep the identity the state belongs to and update both in
   the same render.

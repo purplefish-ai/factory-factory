@@ -2,11 +2,32 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { PRWithFullDetails } from '@/shared/github-types';
-import { PRDetailPanel } from './pr-detail-panel';
+import { type PRDetailPanelProps, type PRDetailTab, PRDetailPanel } from './pr-detail-panel';
+
+/** Holds the tab like the dashboard does, so tab clicks and i/d work in every story. */
+function StatefulPRDetailPanel(props: PRDetailPanelProps) {
+  const [activeTab, setActiveTab] = useState(props.activeTab);
+  return (
+    <PRDetailPanel
+      {...props}
+      activeTab={activeTab}
+      onTabChange={(tab) => {
+        props.onTabChange(tab);
+        setActiveTab(tab);
+      }}
+    />
+  );
+}
 
 const meta = {
   title: 'Reviews/PRDetailPanel',
   component: PRDetailPanel,
+  render: (args) => <StatefulPRDetailPanel {...args} />,
+  args: {
+    activeTab: 'info',
+    onTabChange: fn(),
+    onRetryDiff: fn(),
+  },
   parameters: {
     layout: 'fullscreen',
   },
@@ -184,7 +205,6 @@ export const Default: Story = {
     pr: mockPR,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
@@ -196,7 +216,6 @@ export const NoPRSelected: Story = {
     pr: null,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
@@ -213,7 +232,6 @@ export const WithApprovedStatus: Story = {
     pr: mockApprovedPR,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
@@ -225,7 +243,6 @@ export const WithChangesRequested: Story = {
     pr: mockChangesRequestedPR,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
@@ -237,7 +254,6 @@ export const Approving: Story = {
     pr: mockPR,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: true,
@@ -247,64 +263,53 @@ export const Approving: Story = {
 export const WithDiff: Story = {
   args: {
     pr: mockPR,
+    activeTab: 'diff',
     diff: mockDiff,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
-  },
-  render: function WithDiffStory() {
-    const [diff] = useState<string | null>(mockDiff);
-
-    return (
-      <PRDetailPanel
-        pr={mockPR}
-        diff={diff}
-        diffLoading={false}
-        onFetchDiff={() => undefined}
-        onOpenGitHub={() => window.open(mockPR.url, '_blank')}
-        onApprove={() => undefined}
-        approving={false}
-      />
-    );
   },
 };
 
 export const DiffLoading: Story = {
   args: {
     pr: mockPR,
+    activeTab: 'diff',
     diff: null,
     diffLoading: true,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
   },
 };
 
+/** The diff loads when the Diff tab opens, as the dashboard's diff query does. */
 export const Interactive: Story = {
   args: {
     pr: mockPR,
     diff: null,
     diffLoading: false,
-    onFetchDiff: () => undefined,
     onOpenGitHub: () => undefined,
     onApprove: () => undefined,
     approving: false,
   },
   render: function InteractiveStory() {
+    const [activeTab, setActiveTab] = useState<PRDetailTab>('info');
     const [diff, setDiff] = useState<string | null>(null);
     const [diffLoading, setDiffLoading] = useState(false);
     const [approving, setApproving] = useState(false);
     const [pr, setPR] = useState(mockPR);
 
-    const handleFetchDiff = () => {
-      setDiffLoading(true);
-      setTimeout(() => {
-        setDiff(mockDiff);
-        setDiffLoading(false);
-      }, 1000);
+    const handleTabChange = (tab: PRDetailTab) => {
+      setActiveTab(tab);
+      if (tab === 'diff' && !diff && !diffLoading) {
+        setDiffLoading(true);
+        setTimeout(() => {
+          setDiff(mockDiff);
+          setDiffLoading(false);
+        }, 1000);
+      }
     };
 
     const handleApprove = () => {
@@ -318,9 +323,11 @@ export const Interactive: Story = {
     return (
       <PRDetailPanel
         pr={pr}
+        activeTab={activeTab}
+        onTabChange={handleTabChange}
         diff={diff}
         diffLoading={diffLoading}
-        onFetchDiff={handleFetchDiff}
+        onRetryDiff={() => undefined}
         onOpenGitHub={() => window.open(mockPR.url, '_blank')}
         onApprove={handleApprove}
         approving={approving}
@@ -388,7 +395,6 @@ export const KeyboardShortcuts: Story = {
     pr: mockPR,
     diff: mockDiff,
     diffLoading: false,
-    onFetchDiff: fn(),
     onOpenGitHub: fn(),
     onApprove: fn(),
     approving: false,
@@ -422,7 +428,7 @@ export const KeyboardShortcuts: Story = {
 
 const retryDiff = fn();
 export const DiffError: Story = {
-  args: { ...Default.args, diffError: 'GitHub is unavailable', onFetchDiff: retryDiff },
+  args: { ...Default.args, diffError: 'GitHub is unavailable', onRetryDiff: retryDiff },
   beforeEach: () => {
     retryDiff.mockClear();
   },
@@ -439,4 +445,21 @@ export const DiffErrorDark: Story = { ...DiffError, globals: { theme: 'dark' } }
 export const DiffErrorPhone: Story = {
   ...DiffError,
   globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
+const labelledPR = (colors: string[]): PRWithFullDetails => ({
+  ...mockPR,
+  labels: colors.map((color, index) => ({ name: `label ${index + 1} #${color}`, color })),
+});
+
+/** Dark GitHub label colors get lighter text in dark mode so they stay readable. */
+export const DarkLabelsDark: Story = {
+  args: { ...Default.args, pr: labelledPR(['000000', '1d2125', '5319e7', '0e1a6b', 'b60205']) },
+  globals: { theme: 'dark' },
+};
+
+/** Pale GitHub label colors get darker text in light mode so they stay readable. */
+export const PaleLabels: Story = {
+  args: { ...Default.args, pr: labelledPR(['ffffff', 'fef2c0', 'c5def5', 'fbca04', 'bfdadc']) },
+  globals: { theme: 'light' },
 };

@@ -1,12 +1,12 @@
 import { Navigate, useLocation, useSearchParams } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import { ReviewRouteState } from '@/client/features/reviews/review-route-state';
 import { useAppNavigationDataContext } from '@/client/hooks/use-app-navigation-data';
 import { getReviewRepository } from '@/client/hooks/use-project-review-requests';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
 import { trpc } from '@/client/lib/trpc';
 import { githubPRPreviewInputSchema } from '@/shared/github-pr-preview';
-import { ReviewRouteState } from './route-state';
 
 /** Resolve old repository links before mounting any review details or actions. */
 export default function LegacyReviewsRoute() {

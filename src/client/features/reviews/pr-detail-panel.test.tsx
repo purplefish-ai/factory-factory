@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PRWithFullDetails } from '@/shared/github-types';
-import { CommitProbe } from '@/test-utils/commit-probe';
-import { PRDetailPanel } from './pr-detail-panel';
+import { type PRDetailPanelProps, type PRDetailTab, PRDetailPanel } from './pr-detail-panel';
 
 const pr: PRWithFullDetails = {
   number: 1,
@@ -30,6 +29,27 @@ const pr: PRWithFullDetails = {
   mergeStateStatus: 'CLEAN',
 };
 
+/** Owns the tab like the dashboard does. */
+function Panel(props: Partial<PRDetailPanelProps>) {
+  const [activeTab, setActiveTab] = useState<PRDetailTab>(props.activeTab ?? 'info');
+  return (
+    <PRDetailPanel
+      pr={pr}
+      diff={null}
+      diffLoading={false}
+      onRetryDiff={vi.fn()}
+      onOpenGitHub={vi.fn()}
+      onApprove={vi.fn()}
+      {...props}
+      activeTab={activeTab}
+      onTabChange={(tab) => {
+        props.onTabChange?.(tab);
+        setActiveTab(tab);
+      }}
+    />
+  );
+}
+
 describe('PRDetailPanel diff filenames', () => {
   beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
   afterEach(() => vi.unstubAllGlobals());
@@ -47,18 +67,7 @@ describe('PRDetailPanel diff filenames', () => {
     document.body.append(container);
     const root = createRoot(container);
     try {
-      await act(async () =>
-        root.render(
-          <PRDetailPanel
-            pr={pr}
-            diff={diff}
-            diffLoading={false}
-            onFetchDiff={vi.fn()}
-            onOpenGitHub={vi.fn()}
-            onApprove={vi.fn()}
-          />
-        )
-      );
+      await act(async () => root.render(<Panel diff={diff} />));
       await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' })));
 
       expect(
@@ -87,18 +96,11 @@ describe('PRDetailPanel keyboard shortcuts', () => {
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
-    const onFetchDiff = vi.fn();
+    const onRetryDiff = vi.fn();
+    const onTabChange = vi.fn();
     await act(async () =>
       root.render(
-        <PRDetailPanel
-          pr={pr}
-          diff={null}
-          diffLoading={false}
-          diffError={diffError}
-          onFetchDiff={onFetchDiff}
-          onOpenGitHub={vi.fn()}
-          onApprove={vi.fn()}
-        />
+        <Panel diffError={diffError} onRetryDiff={onRetryDiff} onTabChange={onTabChange} />
       )
     );
     const activeTab = () =>
@@ -109,20 +111,20 @@ describe('PRDetailPanel keyboard shortcuts', () => {
           new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
         );
       });
-    return { container, root, activeTab, press, onFetchDiff };
+    return { container, root, activeTab, press, onRetryDiff, onTabChange };
   }
 
-  it('shows a retained diff error with explicit Retry instead of automatically fetching again', async () => {
+  it('shows a diff error with an explicit Retry', async () => {
     const view = await renderPanel('Offline');
     try {
       await view.press(window, 'd');
       expect(view.container.querySelector('[role="alert"]')?.textContent).toContain('Offline');
-      expect(view.onFetchDiff).not.toHaveBeenCalled();
+      expect(view.onRetryDiff).not.toHaveBeenCalled();
       const retry = [...view.container.querySelectorAll('button')].find(
         (button) => button.textContent === 'Retry'
       );
       await act(() => retry?.click());
-      expect(view.onFetchDiff).toHaveBeenCalledOnce();
+      expect(view.onRetryDiff).toHaveBeenCalledOnce();
     } finally {
       await act(() => view.root.unmount());
     }
@@ -136,37 +138,6 @@ describe('PRDetailPanel keyboard shortcuts', () => {
       expect(document.activeElement).toBe(infoTab);
       await view.press(infoTab!, 'd');
       expect(view.activeTab()).toBe('Diff');
-    } finally {
-      await act(async () => view.root.unmount());
-    }
-  });
-
-  it('opens a newly selected PR on Info without fetching its diff', async () => {
-    const view = await renderPanel();
-    const other: PRWithFullDetails = { ...pr, number: 2, title: 'Other PR' };
-    const committedTabs: Array<string | null | undefined> = [];
-    try {
-      await view.press(window, 'd');
-      expect(view.activeTab()).toBe('Diff');
-      expect(view.onFetchDiff).toHaveBeenCalledOnce();
-      await act(async () =>
-        view.root.render(
-          <>
-            <PRDetailPanel
-              pr={other}
-              diff={null}
-              diffLoading={false}
-              onFetchDiff={view.onFetchDiff}
-              onOpenGitHub={vi.fn()}
-              onApprove={vi.fn()}
-            />
-            <CommitProbe onCommit={() => committedTabs.push(view.activeTab())} />
-          </>
-        )
-      );
-      expect([...new Set(committedTabs)]).toEqual(['Info']);
-      expect(view.activeTab()).toBe('Info');
-      expect(view.onFetchDiff).toHaveBeenCalledOnce();
     } finally {
       await act(async () => view.root.unmount());
     }
@@ -197,7 +168,7 @@ describe('PRDetailPanel keyboard shortcuts', () => {
       });
       expect(event.defaultPrevented).toBe(false);
       expect(view.activeTab()).toBe('Info');
-      expect(view.onFetchDiff).not.toHaveBeenCalled();
+      expect(view.onTabChange).not.toHaveBeenCalled();
     } finally {
       await act(async () => view.root.unmount());
     }
@@ -230,6 +201,30 @@ describe('PRDetailPanel keyboard shortcuts', () => {
       ).toEqual(['⇧', 'A']);
     } finally {
       await act(async () => view.root.unmount());
+    }
+  });
+});
+
+describe('PRDetailPanel labels', () => {
+  beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('tints each label with its color and gives it readable light and dark text', async () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    try {
+      await act(async () =>
+        root.render(<Panel pr={{ ...pr, labels: [{ name: 'blocked', color: '000000' }] }} />)
+      );
+      const label = [...container.querySelectorAll('span')].find(
+        (span) => span.textContent === 'blocked'
+      );
+      expect(label?.style.backgroundColor).toBe('rgba(0, 0, 0, 0.125)');
+      // Black text is readable on the light header but not on the dark one.
+      expect(label?.style.getPropertyValue('--pr-label-text')).toBe('#000000');
+      expect(label?.style.getPropertyValue('--pr-label-text-dark')).not.toBe('#000000');
+    } finally {
+      await act(async () => root.unmount());
     }
   });
 });

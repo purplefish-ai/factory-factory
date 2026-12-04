@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { StatusChip, StatusIcon } from '@/client/components/status-indicators';
 import {
   type CheckOutcome,
   getCheckOutcome,
@@ -14,7 +15,6 @@ import {
   reduceCheckRollupToLatestRunAttempts,
 } from '@/shared/core';
 import type { GitHubStatusCheck, ReviewDecision } from '@/shared/github-types';
-import { StatusChip, StatusIcon } from './status-indicators';
 
 export type CIStatus = CiVisualState;
 
