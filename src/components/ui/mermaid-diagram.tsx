@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { renderThemedMermaid } from '@/client/lib/mermaid-renderer';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
+import { Callout, calloutIconClassName } from '@/components/ui/callout';
 import { cn } from '@/lib/utils';
 
 // Component to render Mermaid diagrams
@@ -57,23 +58,23 @@ export default function MermaidDiagram({ chart }: { chart: string }) {
 
 const danger = getStatusToneStyle('danger');
 
-// The danger StatusCallout's surface, drawn from the tone map because the design
-// system cannot import app components (.dependency-cruiser.cjs).
+// The danger StatusCallout, built from its parts because the design system
+// cannot import app components (.dependency-cruiser.cjs).
 function DiagramError({ message }: { message: string }) {
   const Icon = danger.icon;
   return (
-    <div
+    <Callout
       data-status-tone="danger"
-      className={cn(
-        'my-4 flex items-start gap-2 rounded-md border px-3 py-2 text-sm',
-        danger.surface
-      )}
+      title="Error rendering diagram"
+      icon={
+        <Icon
+          aria-hidden="true"
+          className={cn('shrink-0', danger.text, calloutIconClassName('md', 'start'))}
+        />
+      }
+      className={cn(danger.surface, 'my-4')}
     >
-      <Icon aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0', danger.text)} />
-      <div className="min-w-0 flex-1 break-words">
-        <div className="font-medium">Error rendering diagram</div>
-        <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-xs">{message}</pre>
-      </div>
-    </div>
+      <pre className="mt-1 overflow-x-auto whitespace-pre-wrap text-xs">{message}</pre>
+    </Callout>
   );
 }
