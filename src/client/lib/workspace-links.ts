@@ -1,5 +1,6 @@
 import type { WorkspaceConversationSummary } from '@/shared/workspace-conversation-summary';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
+import { formatDateTime } from './date-time';
 import { getWorkspaceSelectedPR } from './workspace-selected-pr';
 
 export type ExternalIssueProvider = 'linear' | 'github';
@@ -85,5 +86,5 @@ export function hasWorkspaceLinks(workspace: WorkspaceIssueSource & WorkspacePrS
 export function getConversationSummaryTitle(
   summary: Pick<WorkspaceConversationSummary, 'summary' | 'generatedAt'>
 ): string {
-  return `${summary.summary}\nSummary updated ${new Date(summary.generatedAt).toLocaleString()}`;
+  return `${summary.summary}\nSummary updated ${formatDateTime(summary.generatedAt)}`;
 }

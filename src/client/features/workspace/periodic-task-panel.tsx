@@ -4,6 +4,7 @@ import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
+import { Timestamp } from '@/client/components/timestamp';
 import { AgentRunHistoryQuery, describeAgentSchedule } from '@/client/features/agents';
 import { getProjectAgentPath, getProjectSectionPath } from '@/client/lib/project-navigation';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
@@ -142,8 +143,16 @@ export function PeriodicTaskPanel({ periodicTaskId, projectId }: PeriodicTaskPan
           {agent.prompt}
         </p>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {agent.lastRunAt && <span>Last run: {new Date(agent.lastRunAt).toLocaleString()}</span>}
-          {agent.isEnabled && <span>Next run: {new Date(agent.nextRunAt).toLocaleString()}</span>}
+          {agent.lastRunAt && (
+            <span>
+              Last run: <Timestamp value={agent.lastRunAt} format="datetime" />
+            </span>
+          )}
+          {agent.isEnabled && (
+            <span>
+              Next run: <Timestamp value={agent.nextRunAt} format="datetime" />
+            </span>
+          )}
         </div>
         <Link
           to={managementPath(project.data?.slug, periodicTaskId)}

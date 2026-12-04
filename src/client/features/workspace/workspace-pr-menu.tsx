@@ -3,6 +3,7 @@ import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullReques
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { type ReactElement, useState } from 'react';
 import { CiStatusChip } from '@/client/components/ci-status-chip';
+import { FieldError } from '@/client/components/field-error';
 import { PrStateBadge } from '@/client/components/pr-state-badge';
 import { useToggleRatcheting } from '@/client/hooks/use-toggle-ratcheting';
 import { runInBackground } from '@/client/lib/background-task';
@@ -385,11 +386,7 @@ export function ConnectedWorkspacePrMenu({
               onChange={(event) => setUrl(event.target.value)}
               autoFocus
             />
-            {error && (
-              <p role="alert" className="text-xs text-destructive">
-                {error}
-              </p>
-            )}
+            {error && <FieldError size="sm">{error}</FieldError>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancel

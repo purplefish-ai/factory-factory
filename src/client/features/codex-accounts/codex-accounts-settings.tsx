@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
+import { Timestamp } from '@/client/components/timestamp';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -37,9 +39,13 @@ function AccountUsage({ usage }: { usage: CodexAccountSummary['usage'] }) {
           className="h-1"
         />
         <p className="text-muted-foreground">
-          {window.resetsAt === null
-            ? 'Reset time unavailable'
-            : `Resets ${new Date(window.resetsAt * 1000).toLocaleString()}`}
+          {window.resetsAt === null ? (
+            'Reset time unavailable'
+          ) : (
+            <>
+              Resets <Timestamp value={window.resetsAt * 1000} format="datetime" />
+            </>
+          )}
         </p>
       </div>
     ))
@@ -76,9 +82,9 @@ export function CodexAccountsView({
       <CardContent className="space-y-4">
         {loading && <Loading size="compact" message="Loading accounts…" />}
         {error && (
-          <p role="alert" className="text-sm text-muted-foreground">
+          <StatusCallout tone="warning" role="alert">
             {error}
-          </p>
+          </StatusCallout>
         )}
         {accounts?.map((account) => (
           <div key={account.id} className="space-y-2 rounded-lg border p-3">
@@ -246,9 +252,9 @@ export function CodexAccountsSettings() {
         onUpdate={(id, enabled) => update.mutate({ id, enabled })}
       />
       {!open && error && (
-        <p role="alert" className="text-sm text-destructive">
+        <StatusCallout tone="danger" role="alert">
           {error}
-        </p>
+        </StatusCallout>
       )}
       <CodexAccountLoginDialog
         key={open ? 'open' : 'closed'}

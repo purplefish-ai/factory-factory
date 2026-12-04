@@ -1,4 +1,4 @@
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { Timestamp } from '@/client/components/timestamp';
 import { cn } from '@/lib/utils';
 import type { WorkspaceMailKind, WorkspaceMailSummary } from '@/shared/workspace-mail';
 
@@ -20,12 +20,7 @@ export function MailMetadata({ mail }: { mail: WorkspaceMailSummary }) {
       <span className="break-words">
         {mail.sourceWorkspaceName} · {mail.sourceProjectName}
       </span>
-      <time
-        dateTime={toDateTimeIso(mail.createdAt)}
-        title={formatDateTime(mail.createdAt, { precision: 'second' })}
-      >
-        {formatDateTime(mail.createdAt)}
-      </time>
+      <Timestamp value={mail.createdAt} format="datetime" />
     </span>
   );
 }

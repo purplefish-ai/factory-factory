@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -66,9 +67,9 @@ export function SlackConnectionsView(props: SlackConnectionsViewProps) {
         <SlackSetupGuide />
         {props.loading && <Loading size="compact" message="Loading Slack connections…" />}
         {props.error && (
-          <p role="alert" className="text-sm text-destructive">
+          <StatusCallout tone="danger" role="alert">
             {props.error}
-          </p>
+          </StatusCallout>
         )}
         {props.notice && (
           <p role="status" className="text-sm">

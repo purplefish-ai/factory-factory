@@ -1,6 +1,7 @@
 import { CalendarIcon } from '@phosphor-icons/react/dist/csr/Calendar';
 import type { ReactNode } from 'react';
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { StatusCallout } from '@/client/components/status-callout';
+import { Timestamp } from '@/client/components/timestamp';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { describeAgentSchedule } from './agent-schedule';
@@ -65,9 +66,9 @@ export function AgentDetail({
           Pause affects future runs. A running workspace continues unchanged.
         </p>
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <StatusCallout tone="danger" role="alert">
             {error}
-          </p>
+          </StatusCallout>
         )}
       </div>
       <section className="space-y-3 border-t pt-6">
@@ -86,28 +87,14 @@ export function AgentDetail({
           <span>
             Last run:{' '}
             {agent.lastRunAt ? (
-              <time
-                dateTime={toDateTimeIso(agent.lastRunAt)}
-                title={formatDateTime(agent.lastRunAt, { precision: 'second' })}
-              >
-                {formatDateTime(agent.lastRunAt)}
-              </time>
+              <Timestamp value={agent.lastRunAt} format="datetime" />
             ) : (
               'No runs yet'
             )}
           </span>
           <span>
             Next run:{' '}
-            {agent.isEnabled ? (
-              <time
-                dateTime={toDateTimeIso(agent.nextRunAt)}
-                title={formatDateTime(agent.nextRunAt, { precision: 'second' })}
-              >
-                {formatDateTime(agent.nextRunAt)}
-              </time>
-            ) : (
-              'Paused'
-            )}
+            {agent.isEnabled ? <Timestamp value={agent.nextRunAt} format="datetime" /> : 'Paused'}
           </span>
         </div>
       </section>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
+import { formatDateTime } from './date-time';
 import {
   getConversationSummaryTitle,
   getWorkspaceIssueLink,
@@ -127,6 +128,6 @@ describe('hasWorkspaceLinks', () => {
 it('titles a conversation summary with its full text and update time', () => {
   const generatedAt = '2026-10-31T12:00:00.000Z';
   expect(getConversationSummaryTitle({ summary: 'Testing the fix.', generatedAt })).toBe(
-    `Testing the fix.\nSummary updated ${new Date(generatedAt).toLocaleString()}`
+    `Testing the fix.\nSummary updated ${formatDateTime(generatedAt)}`
   );
 });

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { Timestamp } from '@/client/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DescriptionList } from './description-list';
@@ -119,10 +119,7 @@ export function EventReason({ code, fallback }: { code: string | null; fallback?
 export function EventTime({ value, prefix }: { value: string; prefix: string }) {
   return (
     <span className="text-muted-foreground">
-      {prefix}{' '}
-      <time dateTime={toDateTimeIso(value)} title={formatDateTime(value, { precision: 'second' })}>
-        {formatDateTime(value)}
-      </time>
+      {prefix} <Timestamp value={value} format="datetime" />
     </span>
   );
 }

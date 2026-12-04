@@ -1,4 +1,5 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
+import { StatusCallout } from '@/client/components/status-callout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { EventRun } from './types';
@@ -135,9 +136,9 @@ export function EventRunSlackDeliveries({
         })}
       </ul>
       {error && (
-        <p role="alert" className="text-destructive">
+        <StatusCallout tone="danger" role="alert" size="sm">
           {error}
-        </p>
+        </StatusCallout>
       )}
     </div>
   );

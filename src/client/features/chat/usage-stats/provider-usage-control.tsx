@@ -1,5 +1,6 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { useEffect, useRef, useState } from 'react';
+import { Timestamp } from '@/client/components/timestamp';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -26,15 +27,6 @@ export interface UsageControlProps {
 
 function usageColor(percent: number | null) {
   return getUsageColorClass(percent);
-}
-
-function timestamp(value: number | string) {
-  return new Date(typeof value === 'number' ? value * 1000 : value).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 function getPlanWindows(planUsage: ProviderPlanUsage | undefined) {
@@ -169,7 +161,13 @@ export function UsageControl({
         </div>
         <div className="flex items-center justify-between gap-2 border-t pt-3">
           <span className="min-w-0 truncate text-2xs text-muted-foreground">
-            {planUsage ? `Updated ${timestamp(planUsage.updatedAt)}` : 'No reading yet'}
+            {planUsage ? (
+              <>
+                Updated <Timestamp value={planUsage.updatedAt} format="datetime" />
+              </>
+            ) : (
+              'No reading yet'
+            )}
           </span>
           <div className="flex shrink-0 items-center gap-1">
             <Button
@@ -236,9 +234,13 @@ function PlanWindows({
             </div>
             <UsageMeter percent={window.usedPercent} label={`${window.label} used`} />
             <p className="text-2xs text-muted-foreground">
-              {window.resetsAt === null
-                ? 'Reset time unavailable'
-                : `Resets ${timestamp(window.resetsAt)}`}
+              {window.resetsAt === null ? (
+                'Reset time unavailable'
+              ) : (
+                <>
+                  Resets <Timestamp value={window.resetsAt * 1000} format="datetime" />
+                </>
+              )}
             </p>
           </div>
         ))

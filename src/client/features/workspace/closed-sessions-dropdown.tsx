@@ -2,10 +2,10 @@ import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
 import { ChatIcon } from '@phosphor-icons/react/dist/csr/Chat';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
-import { formatDistanceToNow } from 'date-fns';
 import { useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryState } from '@/client/components/query-state';
+import { Timestamp } from '@/client/components/timestamp';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -107,9 +107,7 @@ export function ClosedSessionsDropdown({
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                       <ClockIcon className="h-3 w-3 shrink-0" />
-                      <span>
-                        {formatDistanceToNow(new Date(session.completedAt), { addSuffix: true })}
-                      </span>
+                      <Timestamp value={session.completedAt} format="relative" />
                     </div>
                     <div className="flex items-center gap-1.5 mt-0.5 text-xs text-muted-foreground">
                       <span className="capitalize">{session.provider.toLowerCase()}</span>

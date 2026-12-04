@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { ZodError } from 'zod';
 import { Disclosure } from '@/client/components/disclosure';
+import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
@@ -279,11 +280,7 @@ export function AgentProposalEditor(props: EditorProps) {
               />
             </Disclosure>
           </fieldset>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           {stale ? (
             <div className="space-y-2">
               <p role="status" className="text-sm">

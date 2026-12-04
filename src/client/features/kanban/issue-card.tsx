@@ -3,6 +3,7 @@ import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
 import { useState } from 'react';
+import { Timestamp } from '@/client/components/timestamp';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,7 +64,7 @@ export function IssueCard({ issue, projectId }: IssueCardProps) {
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Opened by {issue.author} on {new Date(issue.createdAt).toLocaleDateString()}
+                  Opened by {issue.author} on <Timestamp value={issue.createdAt} format="date" />
                 </TooltipContent>
               </Tooltip>
             </div>

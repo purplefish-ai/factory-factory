@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { FieldError } from '@/client/components/field-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -118,11 +119,7 @@ export function AgentForm({ initialValues, onSave, onCancel }: AgentFormProps) {
           scheduledTime &&
           ' Clock times use the selected schedule timezone; changing the time uses your browser timezone.'}
       </p>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           Cancel

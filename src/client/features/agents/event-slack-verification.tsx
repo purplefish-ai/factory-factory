@@ -1,5 +1,5 @@
 import { CopyButton } from '@/client/components/copy-button';
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { Timestamp } from '@/client/components/timestamp';
 import type { EventAgent } from './types';
 
 type PendingVerification = NonNullable<
@@ -67,10 +67,8 @@ export function SlackVerification({
       </ul>
       <p className="text-xs text-muted-foreground">
         {received} of {pending.channels.length} received · Expires{' '}
-        <time dateTime={toDateTimeIso(pending.expiresAt)}>
-          {formatDateTime(pending.expiresAt, { precision: 'second' })}
-        </time>
-        . If it expires, enable the automation again for a new message.
+        <Timestamp value={pending.expiresAt} format="datetime" precision="second" />. If it expires,
+        enable the automation again for a new message.
       </p>
     </section>
   );

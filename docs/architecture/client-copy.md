@@ -56,12 +56,28 @@ lost.
 User-facing dates use the browser's locale and local timezone consistently:
 year, abbreviated month and day, with hour and minute for timestamps. Respect
 the locale's hour convention. Logs and detailed timestamp tooltips include
-seconds; calendar filter labels show the same date without a time. Use the
-shared client helpers `formatDate`, `formatDateTime` and `toDateTimeIso` in
-`src/client/lib/date-time.ts` rather than independent `toLocaleString` options.
+seconds; calendar filter labels show the same date without a time. Render a date
+with `Timestamp` (`src/client/components/timestamp.tsx`), whose `format` is
+`relative`, `date`, `datetime` or `time`: a `<time>` element whose title gives
+the full date and time to the second unless the text already does. Strings that
+are not rendered, such as a title or a confirmation body, call `formatDate`,
+`formatDateTime`, `formatTime` or `formatRelativeTime` in
+`src/client/lib/date-time.ts`. Elsewhere in `src/client/`,
+`factory/no-raw-date-format` rejects `toLocaleDateString` and
+`toLocaleTimeString`, `toLocaleString` on `new Date(...)` or a `const` holding
+one, `Intl.DateTimeFormat` formatting, `Intl.RelativeTimeFormat` and the
+date-fns display formatters (`format`, `formatDistance*`, `formatRelative`,
+`intlFormat*`, `lightFormat`), including through a namespace import. Without
+type information it cannot see other Date values, such as a Date prop.
 [The date migration (#2968)](https://github.com/purplefish-ai/factory-factory/pull/2968)
 implements these helpers and migrates agents, inbox and logs; this guide and
 that change share the same contract.
+
+Relative times read “now” within five seconds, then “5 seconds ago”, “3 days
+ago” or “in 2 hours” (date-fns strict distance), with the absolute value on
+hover. A relative `Timestamp` stays current from one shared clock (`useNow` in
+`src/client/hooks/use-now.ts`): every second for its first minute, every 30
+seconds for its first hour, then every 5 minutes and, after a day, hourly.
 
 Keep ISO `dateTime` attributes and raw log timestamps for diagnostic precision.
 An invalid value displays “Unknown date” and omits an invalid ISO attribute.

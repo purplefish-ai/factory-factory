@@ -1,5 +1,11 @@
-/** Shared local date presentation. Keep wire/storage dates in ISO format. */
-type DateInput = Date | string | number | null | undefined;
+/**
+ * Shared local date presentation. Keep wire/storage dates in ISO format.
+ * Components render dates with `Timestamp` (src/client/components/timestamp.tsx);
+ * strings such as titles call these functions (factory/no-raw-date-format).
+ */
+import { formatDistanceStrict } from 'date-fns';
+
+export type DateInput = Date | string | number | null | undefined;
 
 export interface DateDisplayOptions {
   locale?: Intl.LocalesArgument;
@@ -19,7 +25,7 @@ function parseDate(value: DateInput): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-type DatePrecision = 'date' | 'minute' | 'second';
+type DatePrecision = 'date' | 'minute' | 'second' | 'time-minute' | 'time-second';
 const MAX_FORMATTERS = 16;
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -27,12 +33,13 @@ function createFormatter(
   options: DateDisplayOptions,
   precision: DatePrecision
 ): Intl.DateTimeFormat {
+  const timeOnly = precision === 'time-minute' || precision === 'time-second';
   return new Intl.DateTimeFormat(options.locale, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
+    ...(timeOnly ? {} : ({ year: 'numeric', month: 'short', day: 'numeric' } as const)),
     ...(precision !== 'date' ? ({ hour: 'numeric', minute: '2-digit' } as const) : {}),
-    ...(precision === 'second' ? ({ second: '2-digit' } as const) : {}),
+    ...(precision === 'second' || precision === 'time-second'
+      ? ({ second: '2-digit' } as const)
+      : {}),
     timeZone: options.timeZone,
   });
 }
@@ -80,6 +87,32 @@ export function formatDate(value: DateInput, options: DateDisplayOptions = {}): 
 export function formatDateTime(value: DateInput, options: DateTimeDisplayOptions = {}): string {
   const date = parseDate(value);
   return date ? getFormatter(options, options.precision ?? 'minute').format(date) : 'Unknown date';
+}
+
+/** The time of day alone, for rows whose day is already clear (a transcript, today's processes). */
+export function formatTime(value: DateInput, options: DateTimeDisplayOptions = {}): string {
+  const date = parseDate(value);
+  const precision = options.precision === 'second' ? 'time-second' : 'time-minute';
+  return date ? getFormatter(options, precision).format(date) : 'Unknown time';
+}
+
+const NOW_WINDOW_MS = 5000;
+
+/**
+ * Distance from `now` with a suffix ("5 seconds ago", "3 days ago", "in 2 hours"),
+ * or "now" within five seconds either way. The one relative-time wording in the
+ * client; pair it with the absolute value (Timestamp's title does).
+ */
+export function formatRelativeTime(value: DateInput, now: Date | number = Date.now()): string {
+  const date = parseDate(value);
+  const reference = parseDate(now);
+  if (!(date && reference)) {
+    return 'Unknown date';
+  }
+  if (Math.abs(reference.getTime() - date.getTime()) <= NOW_WINDOW_MS) {
+    return 'now';
+  }
+  return formatDistanceStrict(date, reference, { addSuffix: true });
 }
 
 /** Valid machine-readable time, including milliseconds; invalid dates omit the attribute. */

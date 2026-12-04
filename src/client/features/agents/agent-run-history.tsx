@@ -1,7 +1,7 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
-import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
+import { Timestamp } from '@/client/components/timestamp';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
@@ -83,13 +83,11 @@ export function AgentRunHistory({ runs, projectSlug, error }: AgentRunHistoryPro
                   <Badge variant={run.status === 'FAILED' ? 'destructive' : 'secondary'}>
                     {STATUS_LABELS[run.status]}
                   </Badge>
-                  <time
-                    dateTime={toDateTimeIso(run.startedAt)}
-                    title={formatDateTime(run.startedAt, { precision: 'second' })}
+                  <Timestamp
+                    value={run.startedAt}
+                    format="datetime"
                     className="text-muted-foreground"
-                  >
-                    {formatDateTime(run.startedAt)}
-                  </time>
+                  />
                 </div>
               }
             >

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type DateDisplayOptions, formatDate, formatDateTime, toDateTimeIso } from './date-time';
+import {
+  type DateDisplayOptions,
+  formatDate,
+  formatDateTime,
+  formatRelativeTime,
+  formatTime,
+  toDateTimeIso,
+} from './date-time';
 
 const instant = '2026-11-04T10:23:45.678Z';
 const utc = { locale: 'en-US', timeZone: 'UTC' };
@@ -99,11 +106,44 @@ describe('client date and time presentation', () => {
     }
   );
 
+  it('formats the time of day alone, with seconds on request', () => {
+    expect(formatTime(instant, utc)).toBe('10:23 AM');
+    expect(formatTime(instant, { ...utc, precision: 'second' })).toBe('10:23:45 AM');
+    expect(formatTime(instant, { ...utc, locale: 'en-GB' })).toBe('10:23');
+  });
+
+  it.each([
+    { offsetMs: -5000, expected: 'now' },
+    { offsetMs: 0, expected: 'now' },
+    { offsetMs: 5000, expected: 'now' },
+    { offsetMs: 5001, expected: '5 seconds ago' },
+    { offsetMs: 60_000, expected: '1 minute ago' },
+    { offsetMs: 90 * 60_000, expected: '2 hours ago' },
+    { offsetMs: 3 * 86_400_000, expected: '3 days ago' },
+    { offsetMs: 400 * 86_400_000, expected: '1 year ago' },
+    { offsetMs: -2 * 3_600_000, expected: 'in 2 hours' },
+  ])('describes a date $offsetMs ms before now as $expected', ({ offsetMs, expected }) => {
+    const now = Date.parse(instant);
+    expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
+    expect(formatRelativeTime(new Date(now - offsetMs).toISOString(), new Date(now))).toBe(
+      expected
+    );
+  });
+
+  it.each([new Date(Number.NaN), Number.NaN, Infinity])(
+    'describes any date as unknown against an invalid reference time %s',
+    (now) => {
+      expect(formatRelativeTime(instant, now)).toBe('Unknown date');
+    }
+  );
+
   it.each([null, undefined, '', 'not a date', new Date(Number.NaN), Number.NaN, Infinity])(
     'provides a readable fallback and omits invalid machine dates for %s',
     (value) => {
       expect(formatDate(value, utc)).toBe('Unknown date');
       expect(formatDateTime(value, utc)).toBe('Unknown date');
+      expect(formatTime(value, utc)).toBe('Unknown time');
+      expect(formatRelativeTime(value)).toBe('Unknown date');
       expect(toDateTimeIso(value)).toBeUndefined();
     }
   );
