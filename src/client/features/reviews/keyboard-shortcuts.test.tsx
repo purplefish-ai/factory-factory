@@ -11,7 +11,7 @@ import { ReviewDashboard } from './review-dashboard';
 const mocks = vi.hoisted(() => ({ approve: vi.fn(), open: vi.fn() }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/client/features/navigation/navigation-context')>()),
+  ...(await importOriginal<Record<string, unknown>>()),
   useNavigationProjects: () => ({
     projects: [
       { id: 'b', slug: 'beta', name: 'Beta' },

@@ -269,7 +269,9 @@ it('opens a workspace from its row link, with the issue and PR links beside it r
       <MemoryRouter initialEntries={['/projects/stale/workspaces']}>
         <SidebarProvider>
           <CurrentPath />
-          <AppSidebar navData={{ ...navData, serverWorkspaces: [workspace] }} />
+          <AppNavigationDataProvider value={{ ...navData, serverWorkspaces: [workspace] }}>
+            <AppSidebar />
+          </AppNavigationDataProvider>
         </SidebarProvider>
       </MemoryRouter>
     )
