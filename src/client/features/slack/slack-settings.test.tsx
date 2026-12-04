@@ -82,6 +82,28 @@ async function submit() {
     await Promise.resolve();
   });
 }
+
+it('offers a setup guide and links to Slack before a workspace is connected', () => {
+  mount();
+
+  const summary = Array.from(document.querySelectorAll('summary')).find(
+    (item) => item.textContent === 'Slack setup guide'
+  );
+  const guide = summary?.closest('details');
+  expect(guide?.open).toBe(false);
+  summary?.click();
+  expect(guide?.open).toBe(true);
+  expect(guide?.querySelector('a[href="https://api.slack.com/apps"]')?.getAttribute('target')).toBe(
+    '_blank'
+  );
+  expect(
+    guide?.querySelector('a[href="https://docs.slack.dev/apis/events-api/using-socket-mode/"]')
+  ).not.toBeNull();
+  expect(guide?.querySelector('a[href="https://docs.slack.dev/apis/events-api/"]')).not.toBeNull();
+  expect(guide?.textContent).toContain('AGENT_SLACK_INTAKE_ENABLED=true');
+  expect(guide?.textContent).toContain('Listening');
+});
+
 it('masks a new token and clears it after saving', async () => {
   mount();
   enterToken();
@@ -363,7 +385,8 @@ it('shows app-token presence without rendering an entry field until asked', () =
   savedConnection({ hasAppToken: true, appId: 'A-app' });
   expect(document.body.textContent).toContain('App-level token saved');
   expect(document.body.textContent).toContain('A-app');
-  expect(document.body.textContent).not.toContain('xapp-');
+  expect(appTokenInput()).toBeNull();
+  expect(document.body.textContent).not.toMatch(/\bxapp-[A-Za-z0-9-]+/);
 });
 
 it('masks a new app token, never prefills it, and clears it after saving', async () => {

@@ -63,6 +63,8 @@ boundary keeps event history out of the board’s scheduling bundle.
 
 - `agents-page.tsx`, `agents-dashboard-shell.tsx`, `use-agents-controller.ts`:
   the page, its rail and scheduled automations.
+- `slack-reaction-create.tsx`: create a paused Slack reaction automation
+  directly in the selected project using the Slack channel picker.
 - `event-agent-selection.tsx`: the selected event automation and its retained
   trigger pages; `event-agent-detail.tsx`: its saved detail;
   `saved-event-editor.tsx`, `event-agent-editor.tsx`,

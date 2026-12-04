@@ -145,6 +145,7 @@ it('offers the same explicit creation choices after the menu closes', async () =
       expect(items.map((item) => item.textContent)).toEqual([
         'Scheduled automation',
         'Event-triggered automation',
+        'Slack reaction',
       ]);
       expect(onCreate).toHaveBeenCalledTimes(index);
       actFlushSync(() => items[index]?.click());

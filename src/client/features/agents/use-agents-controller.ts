@@ -11,7 +11,13 @@ import {
 } from '@/client/lib/project-navigation';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
 import { trpc } from '@/client/lib/trpc';
-import type { AgentFormValues, AgentProject, AgentListItem, EventAgentSummary } from './types';
+import type {
+  AgentCreationKind,
+  AgentFormValues,
+  AgentProject,
+  AgentListItem,
+  EventAgentSummary,
+} from './types';
 
 function mutationErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Please try again.';
@@ -60,9 +66,9 @@ export function useAgentsController(project: AgentProject, kind: AgentKind = 'sc
   }, []);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [mode, setMode] = useState<'detail' | 'create' | 'create-event' | 'edit'>(
-    location.state?.createAgent === true ? 'create' : 'detail'
-  );
+  const [mode, setMode] = useState<
+    'detail' | 'create' | 'create-event' | 'create-slack-reaction' | 'edit'
+  >(location.state?.createAgent === true ? 'create' : 'detail');
   const currentMode = useLatestRef(mode);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -307,12 +313,17 @@ export function useAgentsController(project: AgentProject, kind: AgentKind = 'sc
       setDeleteOpen(false);
       setActionError(null);
     },
-    startCreate: (createKind: AgentKind) => {
+    slackReactionCreated: (agentId: string) => {
+      void navigate(getProjectAgentPath(project.slug, agentId, 'event'), {
+        state: { revealAgentEditor: true },
+      });
+    },
+    startCreate: (createKind: AgentCreationKind) => {
       if (createDisabled) {
         return;
       }
-      if (createKind === 'event') {
-        setMode('create-event');
+      if (createKind !== 'scheduled') {
+        setMode(createKind === 'event' ? 'create-event' : 'create-slack-reaction');
         setDeleteOpen(false);
         setActionError(null);
         return;

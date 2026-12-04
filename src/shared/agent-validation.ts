@@ -5,7 +5,20 @@ import {
   agentNativeIntentSchema,
   savedAgentSpecificationSchema,
 } from './agent-management';
+import { slackEmojiNameSchema, slackReactionPromptSchema } from './schemas/agent-definition.schema';
 import { slackConnectionSummarySchema } from './slack-connection';
+
+export const createSlackReactionAutomationSchema = z.strictObject({
+  projectId: agentManagementIdSchema,
+  connectionId: agentManagementIdSchema,
+  channelId: z.string().trim().min(1).max(256),
+  emoji: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/^:(.*):$/, '$1'))
+    .pipe(slackEmojiNameSchema),
+  prompt: slackReactionPromptSchema,
+});
 
 export const agentNativeValidationSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('VALIDATED'), intent: agentNativeIntentSchema }),

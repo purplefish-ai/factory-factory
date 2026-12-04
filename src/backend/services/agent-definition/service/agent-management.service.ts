@@ -130,6 +130,13 @@ export class AgentManagementService {
       )
     );
   }
+  createSaved(projectId: string, specification: unknown, evidence: unknown) {
+    return agentManagementAccessor.createSaved(
+      agentManagementIdSchema.parse(projectId),
+      savedAgentSpecificationSchema.parse(specification),
+      agentSourceValidationSchema.parse(evidence)
+    );
+  }
   async updateSaved(input: unknown, evidence: unknown) {
     return managementProjection(
       await agentManagementAccessor.updateSaved(

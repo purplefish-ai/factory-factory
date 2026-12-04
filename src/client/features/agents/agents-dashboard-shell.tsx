@@ -17,7 +17,7 @@ import {
 import { cn } from '@/lib/utils';
 import { describeAgentSchedule } from './agent-schedule';
 import { type AutomationState, automationStateFromCounts } from './event-trigger-status';
-import type { Agent, EventAgentSummary } from './types';
+import type { Agent, AgentCreationKind, EventAgentSummary } from './types';
 
 type ScheduledRailAgent = Pick<
   Agent,
@@ -42,7 +42,7 @@ export interface AgentsDashboardShellProps {
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
-  onCreate: (kind: 'scheduled' | 'event') => void;
+  onCreate: (kind: AgentCreationKind) => void;
   onAgentSelect?: (id: string) => void;
   createDisabled?: boolean;
   children: ReactNode;
@@ -57,7 +57,7 @@ function CreateAgentMenu({
   disabled?: boolean;
   outline?: boolean;
 }) {
-  const pendingCreation = useRef<'scheduled' | 'event' | null>(null);
+  const pendingCreation = useRef<AgentCreationKind | null>(null);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -91,6 +91,13 @@ function CreateAgentMenu({
           }}
         >
           Event-triggered automation
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => {
+            pendingCreation.current = 'slack-reaction';
+          }}
+        >
+          Slack reaction
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

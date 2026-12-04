@@ -11,7 +11,8 @@ import { AgentRunHistory } from '@/client/features/agents/agent-run-history';
 import { AgentsDashboardShell } from '@/client/features/agents/agents-dashboard-shell';
 import { EventAgentCreate } from '@/client/features/agents/event-agent-create';
 import { eventSummaryFixture } from '@/client/features/agents/event-agent.test-support';
-import type { Agent, AgentRun } from '@/client/features/agents/types';
+import { SlackReactionCreate } from '@/client/features/agents/slack-reaction-create';
+import type { Agent, AgentCreationKind, AgentRun } from '@/client/features/agents/types';
 import { hostLoadWindowResponse } from '@/client/features/host-metrics/host-load.story-fixtures';
 import {
   AppNavigationDataProvider,
@@ -30,6 +31,7 @@ const fixtureHandlers: StoryTrpcHandlers = {
   ...eventWorkspaceHandlers,
   'github.listIssuesForProject': () => ({ issues: [] }),
   'admin.getHostMetrics': () => hostLoadWindowResponse(24, 43),
+  'slack.list': () => [],
 };
 
 const project = { id: 'factory', slug: 'factory-factory', name: 'Factory Factory' };
@@ -112,17 +114,24 @@ const dependencies: MobileAgent = {
   executions: previousRuns('dependencies'),
 };
 
+type FixtureCreateMode = 'create' | 'create-event' | 'create-slack-reaction';
+
 function startFixtureCreation(
-  kind: 'scheduled' | 'event',
+  kind: AgentCreationKind,
   selectedKind: 'scheduled' | 'event',
   setSelectedKind: (kind: 'scheduled' | 'event') => void,
-  setFormMode: (mode: 'create' | 'create-event') => void
+  setFormMode: (mode: FixtureCreateMode) => void
 ) {
   setSelectedKind(kind === 'scheduled' ? 'scheduled' : selectedKind);
-  setFormMode(kind === 'event' ? 'create-event' : 'create');
+  setFormMode(
+    kind === 'scheduled' ? 'create' : kind === 'event' ? 'create-event' : 'create-slack-reaction'
+  );
 }
 
 function fixtureEventCreation(mode: string | null, onCancel: () => void) {
+  if (mode === 'create-slack-reaction') {
+    return <SlackReactionCreate projectId={project.id} onCancel={onCancel} onCreated={onCancel} />;
+  }
   return mode === 'create-event' ? (
     <EventAgentCreate>
       <EventAgentWorkspaceForm
@@ -155,7 +164,7 @@ function MobileAgentsSession() {
   const [selectedKind, setSelectedKind] = useState<'scheduled' | 'event'>('scheduled');
   const [events, setEvents] = useState(() => mobileEventFixtures(project.id));
   const selectedEvent = events.find((event) => event.id === selectedId);
-  const [formMode, setFormMode] = useState<'create' | 'create-event' | 'edit' | null>(null);
+  const [formMode, setFormMode] = useState<FixtureCreateMode | 'edit' | null>(null);
   const navData = {
     ...navigation,
     agentsSummary: {

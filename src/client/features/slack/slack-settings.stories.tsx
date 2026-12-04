@@ -32,6 +32,24 @@ const withAppToken: SlackConnectionSummary = {
   appId: 'A0123456789',
 };
 export const Empty: Story = { args: { connections: [] } };
+export const SetupGuide: Story = {
+  args: { connections: [] },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const summary = canvas.getByText('Slack setup guide', { selector: 'summary' });
+    const guide = summary.closest('details');
+    await expect(guide).not.toHaveAttribute('open');
+    await userEvent.click(summary);
+    await expect(guide).toHaveAttribute('open');
+    await expect(canvas.getByRole('link', { name: 'Your Apps in Slack' })).toHaveAttribute(
+      'href',
+      'https://api.slack.com/apps'
+    );
+    await expect(canvas.getByText('Listening')).toBeVisible();
+    await expect(canvas.getByLabelText('Bot token')).toBeVisible();
+  },
+};
 export const AppTokenSaved: Story = { args: { connections: [withAppToken] } };
 export const AppTokenSavedPhone: Story = {
   args: { connections: [withAppToken] },

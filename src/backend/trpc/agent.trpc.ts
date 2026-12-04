@@ -7,6 +7,7 @@ import {
 import {
   agentActivationInputSchema,
   agentDeleteResultSchema,
+  agentManagementIdSchema,
   agentOwnerInputSchema,
   agentGetInputSchema,
   agentHistoryInputSchema,
@@ -28,6 +29,7 @@ import {
   agentProjectSourcesSchema,
   agentDraftValidationInputSchema,
   agentDraftValidationSchema,
+  createSlackReactionAutomationSchema,
 } from '@/shared/agent-validation';
 import {
   agentRecoveryTargetInputSchema,
@@ -79,6 +81,12 @@ export const agentRouter = router({
     .input(agentGetInputSchema)
     .output(managedAgentSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagementService.get(input)),
+  createSlackReaction: trustedLocalProcedure
+    .input(createSlackReactionAutomationSchema)
+    .output(z.strictObject({ id: agentManagementIdSchema }))
+    .mutation(({ ctx, input }) =>
+      ctx.appContext.services.agentManagement.createSlackReaction(input)
+    ),
   updateSaved: trustedLocalProcedure
     .input(agentSavedUpdateSchema)
     .output(managedAgentSchema)

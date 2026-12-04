@@ -11,9 +11,10 @@ bookmark it and use the browser's Back button:
   (`xapp-`) is saved for Socket Mode event intake; add, replace or remove it
   from the workspace row. It must come from the same Slack app as the bot token,
   and the bot needs the `users:read` scope so the app can be confirmed. Saved
-  tokens are never shown or prefilled. Slack automations also need the server
-  started with `AGENT_SLACK_INTAKE_ENABLED=true`; it is off by default. See
-  [Slack automations](#slack-automations).
+  tokens are never shown or prefilled. Open **Slack setup guide** in the Slack
+  card for setup steps and links to Slack. Slack automations also need the
+  server started with `AGENT_SLACK_INTAKE_ENABLED=true`; it is off by default.
+  See [Slack automations](#slack-automations).
 - **Appearance** (`/admin/appearance`): color scheme, text size, and fonts.
 - **Voice** (`/admin/voice`): voice mode and Deepgram credentials.
 - **System** (`/admin/system`): API usage, processes, app information, backups,
@@ -83,12 +84,17 @@ Keep the message subscriptions above for verification. Add `chat:write` if the
 automation can reply in a thread, DM the reactor, or post a forwarding notice.
 Reinstall the app after changing bot scopes.
 
-Ask from a workspace in the project where the investigations should run. For
+In the project where the work should run, choose **Automations → Create
+automation → Slack reaction**. Pick a Slack workspace and channel, enter an
+emoji name and a prompt, then select **Create paused automation**. Use **Edit
+automation** to set shared instructions, restrict reactors by comma-separated
+Slack user IDs, or add another emoji for the same channel.
+
+You can also ask an agent to propose it from a workspace in the project. For
 example, “Create a Slack reaction automation for #bugs. Use :mag: to investigate
-and :test_tube: to reproduce.” Review the proposal, select a channel, and edit
-each emoji rule and its prompt. Provider, model, reasoning, and shared
-instructions apply to all rules in that automation. Enter an emoji by its Slack
-name. A rule can limit who activates it using Slack user IDs.
+and :test_tube: to reproduce.” Review the proposed channel, emoji rules, and
+prompts before selecting **Create automation**. Provider, model, reasoning, and
+shared instructions apply to all rules in an automation.
 
 Create the automation, then select **Enable**. For each rule, post the displayed
 test message as a new channel message and add the rule's emoji to it within ten

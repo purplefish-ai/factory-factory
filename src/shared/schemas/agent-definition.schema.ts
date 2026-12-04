@@ -17,6 +17,7 @@ export const slackEmojiNameSchema = z
   .min(1)
   .max(128)
   .regex(/^[a-z0-9_+-]+(?:::skin-tone-[2-6])?$/);
+export const slackReactionPromptSchema = instructions.max(50_000);
 export const slackReactionSettingsSchema = z.strictObject({
   version: z.literal(1),
   defaultReplyPolicy: z.enum(['READ_ONLY', 'THREAD']).default('READ_ONLY'),
@@ -159,7 +160,7 @@ export const agentTriggerInputSchema = z
         version: z.literal(1),
         channelIds: z.tuple([identifier]),
         emoji: slackEmojiNameSchema,
-        promptTemplate: instructions.max(50_000),
+        promptTemplate: slackReactionPromptSchema,
         reactorIds: z.array(identifier.max(256)).min(1).max(100).optional(),
         includeThread: z.boolean().default(true),
         replyPolicy: z.enum(['INHERIT', 'READ_ONLY', 'THREAD']).default('INHERIT'),

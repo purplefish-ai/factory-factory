@@ -11,6 +11,7 @@ import { AgentRunHistoryQuery } from './agent-run-history';
 import { AgentsDashboardShell } from './agents-dashboard-shell';
 import { EventAgentCreate } from './event-agent-create';
 import { EventAgentSelection } from './event-agent-selection';
+import { SlackReactionCreate } from './slack-reaction-create';
 import type { AgentProject } from './types';
 import { useAgentsController } from './use-agents-controller';
 
@@ -80,6 +81,15 @@ function AgentSelectionContent({
   if (mode === 'create-event') {
     return (
       <EventAgentCreate>{renderEventCreation(() => controller.setMode('detail'))}</EventAgentCreate>
+    );
+  }
+  if (mode === 'create-slack-reaction') {
+    return (
+      <SlackReactionCreate
+        projectId={project.id}
+        onCancel={() => controller.setMode('detail')}
+        onCreated={controller.slackReactionCreated}
+      />
     );
   }
   if (mode === 'create' && project) {
@@ -200,7 +210,7 @@ function AgentsPageSession({
             </Button>
           ) : undefined
         }
-        selectedAgentId={mode === 'create' || mode === 'create-event' ? undefined : id}
+        selectedAgentId={mode.startsWith('create') ? undefined : id}
         isLoading={list.isLoading || controller.events.isLoading}
         error={
           [
