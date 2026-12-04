@@ -4,6 +4,7 @@ import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } fr
 import { Link } from 'react-router';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
+import { PAGE_PADDING, PageShell } from '@/client/components/page-shell';
 import { StatusDot } from '@/client/components/status-indicators';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import type { StatusTone } from '@/client/lib/status-tones';
@@ -234,18 +235,17 @@ export function AgentsDashboardShell({
     setRevealRequest((request) => request + 1);
   };
   return (
-    <div className="@container/agents flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b px-4 py-4 sm:px-6">
-        <div>
-          <h1 className="text-lg font-semibold tracking-tight">Automations</h1>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Run AI agents on a schedule or when events happen.
-          </p>
-        </div>
-        <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />
-      </header>
+    <PageShell
+      variant="tool"
+      title="Automations"
+      hideTitle
+      description="Run AI agents on a schedule or when events happen."
+      actions={<CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />}
+      className="@container/agents"
+    >
       <div
         ref={contentRef}
+        data-agents-layout=""
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[48rem]/agents:flex-row @[48rem]/agents:overflow-hidden"
       >
         <aside className="flex shrink-0 flex-col border-b bg-muted/15 @[48rem]/agents:max-h-none @[48rem]/agents:w-72 @[48rem]/agents:border-r @[48rem]/agents:border-b-0 @[64rem]/agents:w-80">
@@ -307,9 +307,9 @@ export function AgentsDashboardShell({
           aria-label="Automation details"
           className="min-h-0 min-w-0 flex-none overflow-visible @[48rem]/agents:flex-1 @[48rem]/agents:overflow-y-auto"
         >
-          <div className="mx-auto w-full max-w-4xl space-y-7 p-4 sm:p-6 lg:p-8">{children}</div>
+          <div className={cn('mx-auto w-full max-w-4xl space-y-7', PAGE_PADDING)}>{children}</div>
         </main>
       </div>
-    </div>
+    </PageShell>
   );
 }

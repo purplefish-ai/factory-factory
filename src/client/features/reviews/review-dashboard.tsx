@@ -74,6 +74,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
   if (error || data?.error) {
     return (
       <ReviewRouteState
+        hideTitle
         error={error?.message ?? data?.error ?? "Couldn't load reviews"}
         onRetry={() => {
           refresh();
@@ -84,6 +85,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
   if (data?.health && !(data.health.isInstalled && data.health.isAuthenticated)) {
     return (
       <ReviewRouteState
+        hideTitle
         error="GitHub CLI must be installed and authenticated to load reviews"
         onRetry={() => {
           refresh();

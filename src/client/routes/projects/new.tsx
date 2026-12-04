@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
 import { Logo } from '@/client/components/logo';
+import { PageShell } from '@/client/components/page-shell';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
 import { useProjectHeaderNavigation } from '@/client/features/navigation';
@@ -225,7 +226,7 @@ export default function NewProjectPage() {
   if (projects === undefined) {
     if (projectsError) {
       return (
-        <div className="mx-auto max-w-lg p-4 md:p-6">
+        <PageShell title="New Project" hideTitle className="mx-auto max-w-lg">
           <Card>
             <CardHeader>
               <div role="alert">
@@ -240,7 +241,7 @@ export default function NewProjectPage() {
               </Button>
             </CardContent>
           </Card>
-        </div>
+        </PageShell>
       );
     }
     return (
@@ -254,7 +255,11 @@ export default function NewProjectPage() {
   // Onboarding view when no projects exist
   if (!hasExistingProjects) {
     return (
-      <div className="flex min-h-[80vh] items-center justify-center p-4 md:p-6">
+      <PageShell
+        title="New Project"
+        hideTitle
+        className="flex min-h-full flex-col items-center justify-center"
+      >
         <div className="w-full max-w-lg space-y-8">
           <div className="flex flex-col items-center space-y-4">
             <Logo iconClassName="size-16" textClassName="text-2xl" className="flex-col gap-3" />
@@ -300,13 +305,17 @@ export default function NewProjectPage() {
         </div>
 
         <SetupTerminalModal open={terminalOpen} onClose={handleTerminalClose} />
-      </div>
+      </PageShell>
     );
   }
 
   // Normal view when projects already exist
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-3 md:p-6">
+    <PageShell
+      title="Add project"
+      description="Add a repository to manage with FactoryFactory"
+      className="mx-auto max-w-2xl"
+    >
       <HeaderLeftStartSlot>
         <ProjectSelectorDropdown
           selectedProjectSlug={selectedProjectSlug}
@@ -325,15 +334,6 @@ export default function NewProjectPage() {
           triggerId="new-project-header-project-select"
         />
       </HeaderLeftStartSlot>
-
-      <div>
-        <div>
-          <h1 className="text-2xl font-bold">Add project</h1>
-          <p className="text-muted-foreground mt-1">
-            Add a repository to manage with FactoryFactory
-          </p>
-        </div>
-      </div>
 
       <Card>
         <CardHeader>
@@ -378,6 +378,6 @@ export default function NewProjectPage() {
       </Card>
 
       <SetupTerminalModal open={terminalOpen} onClose={handleTerminalClose} />
-    </div>
+    </PageShell>
   );
 }

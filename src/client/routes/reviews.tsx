@@ -31,6 +31,7 @@ export default function ReviewsPage() {
         <ReviewDashboard key={`${project.data.id}:${repository}`} project={project.data} />
       ) : (
         <ReviewRouteState
+          hideTitle
           message={
             project.data.githubOwner && project.data.githubRepo
               ? 'Invalid GitHub repository'

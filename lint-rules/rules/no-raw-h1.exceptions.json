@@ -1,0 +1,4 @@
+{
+  "src/client/components/page-shell.tsx": "The page shell renders the one h1 that every page passes its title to.",
+  "src/client/routes/workspace-tools-fixture.tsx": "A frontend-only Playwright fixture that stands in for a session page without the app shell or its header."
+}

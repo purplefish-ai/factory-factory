@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { z } from 'zod';
 import { Loading } from '@/client/components/loading';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { getAgentRouteKind, type AgentKind } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -95,9 +96,7 @@ function AgentSelectionContent({
   if (mode === 'create' && project) {
     return (
       <>
-        <div>
-          <h2 className="text-xl font-semibold">Create automation</h2>
-        </div>
+        <PageSectionTitle>Create automation</PageSectionTitle>
         <AgentForm
           key={`create-${project.id}`}
           onSave={controller.save}
@@ -125,7 +124,7 @@ function ScheduledAgentSelection({ controller }: { controller: Controller }) {
   if (mode === 'edit' && task.data) {
     return (
       <>
-        <h2 className="text-xl font-semibold">Edit automation</h2>
+        <PageSectionTitle>Edit automation</PageSectionTitle>
         <AgentRequestError task={task} refresh />
         <AgentForm
           key={`edit-${project.id}:scheduled:${task.data.id}`}
@@ -162,7 +161,7 @@ function ScheduledAgentSelection({ controller }: { controller: Controller }) {
   }
   return (
     <div className="py-12 text-center">
-      <h2 className="text-lg font-semibold">Automate recurring work</h2>
+      <PageSectionTitle>Automate recurring work</PageSectionTitle>
       <p className="mt-2 text-sm text-muted-foreground">
         Create an automation with instructions and a schedule.
       </p>

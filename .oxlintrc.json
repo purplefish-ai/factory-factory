@@ -200,7 +200,8 @@
       "files": ["src/client/**/*.{ts,tsx}"],
       "rules": {
         "factory/no-raw-date-format": "error",
-        "factory/no-raw-details": "error"
+        "factory/no-raw-details": "error",
+        "factory/no-raw-h1": "error"
       }
     },
     {
@@ -237,6 +238,7 @@
         "factory/no-raw-tab-role": "off",
         "factory/stable-context-value": "off",
         "factory/no-raw-details": "off",
+        "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
         "factory/typed-browser-events": "off"
       }
@@ -289,6 +291,7 @@
       "rules": {
         "factory/no-state-sync-effect": "off",
         "factory/no-raw-details": "off",
+        "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
         "factory/typed-browser-events": "off"
       }

@@ -17,6 +17,7 @@ import noNextDirectives from './rules/no-next-directives.mjs';
 import noProviderLiteralBranch from './rules/no-provider-literal-branch.mjs';
 import noRawDateFormat from './rules/no-raw-date-format.mjs';
 import noRawDetails from './rules/no-raw-details.mjs';
+import noRawH1 from './rules/no-raw-h1.mjs';
 import noRawPaletteClasses from './rules/no-raw-palette-classes.mjs';
 import noRawPre from './rules/no-raw-pre.mjs';
 import noRawSpinner from './rules/no-raw-spinner.mjs';
@@ -57,6 +58,7 @@ export default {
     'no-provider-literal-branch': noProviderLiteralBranch,
     'no-raw-date-format': noRawDateFormat,
     'no-raw-details': noRawDetails,
+    'no-raw-h1': noRawH1,
     'no-raw-palette-classes': noRawPaletteClasses,
     'no-raw-pre': noRawPre,
     'no-raw-spinner': noRawSpinner,

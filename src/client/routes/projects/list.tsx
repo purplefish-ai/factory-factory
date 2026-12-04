@@ -8,6 +8,7 @@ import { useAppHeader } from '@/client/components/app-header-context';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { Loading } from '@/client/components/loading';
+import { PageShell } from '@/client/components/page-shell';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { ProjectSettingsDialog } from '@/client/features/project/project-settings-dialog';
 import { runInBackground } from '@/client/lib/background-task';
@@ -99,20 +100,19 @@ export default function ProjectsListPage() {
   }
 
   return (
-    <div className="space-y-4 p-3 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Projects</h1>
-          <p className="text-muted-foreground mt-1">Manage your repositories</p>
-        </div>
+    <PageShell
+      title="Projects"
+      hideTitle
+      description="Manage your repositories"
+      actions={
         <Button asChild size={isMobile ? 'sm' : 'default'}>
           <Link to="/projects/new">
             <PlusIcon />
             New Project
           </Link>
         </Button>
-      </div>
-
+      }
+    >
       {/* Project List */}
       <div className="bg-card rounded-lg shadow-sm overflow-hidden border">
         {error && !projects ? (
@@ -250,6 +250,6 @@ export default function ProjectsListPage() {
         }}
         isPending={archiveMutation.isPending}
       />
-    </div>
+    </PageShell>
   );
 }

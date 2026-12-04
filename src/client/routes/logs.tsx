@@ -273,7 +273,7 @@ export default function LogsPage() {
         <CardHeader className="gap-3 sm:flex sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
             <CardTitle>
-              <h1>Server logs</h1>
+              <h2>Server logs</h2>
             </CardTitle>
             <CardDescription>Search and inspect structured server activity.</CardDescription>
             {data?.filePath && (

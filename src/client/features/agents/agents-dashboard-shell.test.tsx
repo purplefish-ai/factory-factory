@@ -186,7 +186,7 @@ it.each(['column', 'row'])('reveals a newly selected editor only in %s layout', 
     );
   try {
     render('one');
-    const body = container.querySelector<HTMLElement>('[class~="@container/agents"] > div')!;
+    const body = container.querySelector<HTMLElement>('[data-agents-layout]')!;
     body.style.flexDirection = direction;
     expect(scroll).not.toHaveBeenCalled();
     render('two');
@@ -238,7 +238,7 @@ it('waits for the loading rail before revealing route intent once, then preserve
     );
   try {
     render(true);
-    const body = container.querySelector<HTMLElement>('[class~="@container/agents"] > div')!;
+    const body = container.querySelector<HTMLElement>('[data-agents-layout]')!;
     body.style.flexDirection = 'column';
     expect(scroll).not.toHaveBeenCalled();
     render(false);

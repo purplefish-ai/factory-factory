@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
+import { PageShell } from '@/client/components/page-shell';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
 import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { SettingsTabsList } from './settings-tabs-list';
@@ -50,12 +51,10 @@ function GlobalSettingsHeader() {
 
 export function SettingsPageLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="h-full overflow-y-auto">
+    <PageShell title="Settings" hideTitle>
       <GlobalSettingsHeader />
-      <div className="space-y-6 p-3 md:p-6">
-        <SettingsTabsList />
-        <div className="space-y-6">{children}</div>
-      </div>
-    </div>
+      <SettingsTabsList />
+      <div className="space-y-6">{children}</div>
+    </PageShell>
   );
 }

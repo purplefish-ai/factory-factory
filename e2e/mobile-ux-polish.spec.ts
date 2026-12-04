@@ -68,7 +68,7 @@ test('phone Automations scrolls its rail and editor as one surface', async ({ pa
       }).length
   );
   expect(nestedPanes).toBe(0);
-  const body = shell.locator(':scope > div').last();
+  const body = shell.locator('[data-agents-layout]');
   await page.getByRole('navigation', { name: 'Automations', exact: true }).hover();
   await page.mouse.wheel(0, 450);
   await expect.poll(() => body.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);

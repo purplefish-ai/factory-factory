@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
 import { Loading } from '@/client/components/loading';
+import { PageSectionTitle } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
 import { invalidateAgentProjectQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
@@ -51,9 +52,7 @@ export function SlackReactionCreate({
 
   return (
     <section className="max-w-xl space-y-4" aria-labelledby={id}>
-      <h2 className="text-xl font-semibold" id={id}>
-        Create a Slack reaction automation
-      </h2>
+      <PageSectionTitle id={id}>Create a Slack reaction automation</PageSectionTitle>
       {workspaces.isLoading && <Loading size="compact" message="Loading Slack workspaces…" />}
       {workspaces.isError && !connections && (
         <div className="space-y-2">
