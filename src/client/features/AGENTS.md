@@ -14,8 +14,9 @@ internals directly. Only routes, root modules and layouts import `layouts/`.
 `src/components/ui/` imports no app components, hooks, layouts or features.
 `pnpm deps:check` enforces all of this for static and dynamic imports. Exempt:
 tests and stories in those shell directories may import feature internals;
-tests, stories and story fixtures anywhere may compose layouts; design-system
-stories may use app components. Nothing else is.
+tests, stories and story fixtures in features, components and hooks may compose
+layouts; design-system stories may use app components and layouts. Nothing else
+is.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
 intentional public capability, not to expose an internal helper to one caller.
