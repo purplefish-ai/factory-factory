@@ -10,10 +10,10 @@ and root modules such as `src/client/root.tsx`; their few path imports, all lazy
 split points such as the sidebar's, are listed in `clientShellDeepImports` in
 `.dependency-cruiser.cjs`. Routes are composition code and may import feature
 internals directly. Only routes, root modules and layouts import `layouts/`.
-`src/client/lib/` imports no other client layer and no design system;
-`src/client/data/` imports no features, components, hooks or layouts;
-`src/components/ui/` imports no app components, hooks, layouts, features or
-data; and only tests, stories, fixtures and test support import
+`src/client/lib/` imports no data, testing, features, components, hooks, layouts
+or design system; `src/client/data/` imports no features, components, hooks or
+layouts; `src/components/ui/` imports no app components, hooks, layouts,
+features or data; and only tests, stories, fixtures and test support import
 `src/client/testing/`. `pnpm deps:check` enforces all of this for static and
 dynamic imports. Exempt: tests and stories in those shell directories may import
 feature internals; tests, stories and story fixtures in features, components and
