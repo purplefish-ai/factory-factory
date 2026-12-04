@@ -1,10 +1,11 @@
 import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
+import type { inferRouterOutputs } from '@trpc/server';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { QueryState } from '@/client/components/query-state';
+import { QueryState, type QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
+import { type AppRouter, trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Separator } from '@/components/ui/separator';
@@ -16,6 +17,14 @@ function pluralizeBranches(count: number): string {
 }
 
 const SAFETY_LABEL = { ON_REMOTE: 'on a remote', MERGED_PR: 'PR merged' } as const;
+
+type BranchGroup = inferRouterOutputs<AppRouter>['admin']['listArchivedBranchCandidates'][number];
+
+interface BranchRequest {
+  projectId: string;
+  name: string;
+  sha: string;
+}
 
 function ArchivedBranchCleanup() {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -51,8 +60,36 @@ function ArchivedBranchCleanup() {
     },
   });
 
-  const groups = candidatesQuery.data ?? [];
-  const requests = groups.flatMap((group) =>
+  return (
+    <ArchivedBranchCleanupView
+      query={candidatesQuery}
+      confirmOpen={confirmOpen}
+      onConfirmOpenChange={setConfirmOpen}
+      onDelete={(branches) => removeBranches.mutate({ branches })}
+      isDeleting={removeBranches.isPending}
+    />
+  );
+}
+
+interface ArchivedBranchCleanupViewProps {
+  query: QueryStateQuery<readonly BranchGroup[]>;
+  /** Whether the deletion confirmation is open. */
+  confirmOpen: boolean;
+  onConfirmOpenChange: (open: boolean) => void;
+  /** Deletes the listed branches; the caller closes the confirmation when it settles. */
+  onDelete: (branches: BranchRequest[]) => void;
+  isDeleting: boolean;
+}
+
+export function ArchivedBranchCleanupView({
+  query,
+  confirmOpen,
+  onConfirmOpenChange,
+  onDelete,
+  isDeleting,
+}: ArchivedBranchCleanupViewProps) {
+  const groups = query.data ?? [];
+  const requests: BranchRequest[] = groups.flatMap((group) =>
     group.branches.map((branch) => ({
       projectId: group.projectId,
       name: branch.name,
@@ -71,7 +108,7 @@ function ArchivedBranchCleanup() {
         </p>
       </div>
       <QueryState
-        query={candidatesQuery}
+        query={query}
         errorTitle="Couldn't scan for archived workspace branches"
         loading={<Skeleton className="h-10 w-full" />}
         refreshErrorClassName="rounded-md border"
@@ -106,8 +143,8 @@ function ArchivedBranchCleanup() {
             <Button
               variant="outline"
               className="w-full sm:w-auto"
-              disabled={count === 0 || removeBranches.isPending}
-              onClick={() => setConfirmOpen(true)}
+              disabled={count === 0 || isDeleting}
+              onClick={() => onConfirmOpenChange(true)}
             >
               <GitBranchIcon />
               {count === 0 ? 'Delete branches' : `Delete ${pluralizeBranches(count)}`}
@@ -117,13 +154,13 @@ function ArchivedBranchCleanup() {
       </QueryState>
       <ConfirmDialog
         open={confirmOpen}
-        onOpenChange={setConfirmOpen}
+        onOpenChange={onConfirmOpenChange}
         title={`Delete ${pluralizeBranches(count)}?`}
         description={`Delete ${pluralizeBranches(count)} from this computer. Remote branches are not changed. Each deleted branch's last commit is kept under refs/factory-factory/deleted-branches/, so Git can recreate it. A branch that changed since this list loaded is skipped.`}
         confirmText="Delete"
         variant="destructive"
-        isPending={removeBranches.isPending}
-        onConfirm={() => removeBranches.mutate({ branches: requests })}
+        isPending={isDeleting}
+        onConfirm={() => onDelete(requests)}
       />
     </div>
   );

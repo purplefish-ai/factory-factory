@@ -44,7 +44,10 @@ function describeRef(candidate: Candidate): string {
     : `Snapshot of deleted workspace ${candidate.workspaceId ?? candidate.ref}`;
 }
 
-function entriesOf(groups: Group[], tier: Tier): Array<{ group: Group; entries: Entry[] }> {
+function entriesOf(
+  groups: readonly Group[],
+  tier: Tier
+): Array<{ group: Group; entries: Entry[] }> {
   return groups.flatMap((group) => {
     const entries = group.refs
       .filter((candidate) => candidate.tier === tier)
@@ -217,14 +220,59 @@ function ArchivedRefLists({ groups }: { groups: Group[] }) {
     },
   });
 
+  return (
+    <ArchivedRefListsView
+      groups={groups}
+      includeRedundant={includeRedundant}
+      onIncludeRedundantChange={setIncludeRedundant}
+      selectedUnique={selectedUnique}
+      onSelectedUniqueChange={setSelectedUnique}
+      confirmOpen={confirmOpen}
+      onConfirmOpenChange={setConfirmOpen}
+      onDelete={(refs) => removeRefs.mutate({ refs })}
+      isDeleting={removeRefs.isPending}
+    />
+  );
+}
+
+type RefRequest = ReturnType<ReturnType<typeof toRequest>>;
+
+const toRequest = (tier: Tier) => (entry: Entry) => ({
+  projectId: entry.projectId,
+  ref: entry.candidate.ref,
+  sha: entry.candidate.sha,
+  tier,
+});
+
+interface ArchivedRefListsViewProps {
+  groups: readonly Group[];
+  /** Whether the redundant snapshots are part of the deletion. */
+  includeRedundant: boolean;
+  onIncludeRedundantChange: (included: boolean) => void;
+  /** Keys of the snapshots holding unique work that the user chose. */
+  selectedUnique: ReadonlySet<string>;
+  onSelectedUniqueChange: (selected: ReadonlySet<string>) => void;
+  /** Whether the deletion confirmation is open. */
+  confirmOpen: boolean;
+  onConfirmOpenChange: (open: boolean) => void;
+  /** Deletes the chosen refs; the caller closes the confirmation and clears the choice. */
+  onDelete: (refs: RefRequest[]) => void;
+  isDeleting: boolean;
+}
+
+export function ArchivedRefListsView({
+  groups,
+  includeRedundant,
+  onIncludeRedundantChange,
+  selectedUnique,
+  onSelectedUniqueChange,
+  confirmOpen,
+  onConfirmOpenChange,
+  onDelete,
+  isDeleting,
+}: ArchivedRefListsViewProps) {
   const redundant = entriesOf(groups, 'REDUNDANT');
   const unique = entriesOf(groups, 'UNIQUE_WORK');
-  const toRequest = (tier: Tier) => (entry: Entry) => ({
-    projectId: entry.projectId,
-    ref: entry.candidate.ref,
-    sha: entry.candidate.sha,
-    tier,
-  });
   const redundantRequests = includeRedundant
     ? redundant.flatMap(({ entries }) => entries.map(toRequest('REDUNDANT')))
     : [];
@@ -251,26 +299,24 @@ function ArchivedRefLists({ groups }: { groups: Group[] }) {
         <RedundantList
           groups={redundant}
           selected={includeRedundant}
-          onSelectedChange={setIncludeRedundant}
+          onSelectedChange={onIncludeRedundantChange}
         />
       ) : null}
       {unique.length > 0 ? (
         <UniqueWorkList
           groups={unique}
           selectedKeys={selectedUnique}
-          onToggle={(key, selected) =>
-            setSelectedUnique((current) => {
-              const next = new Set(current);
-              if (selected) {
-                next.add(key);
-              } else {
-                next.delete(key);
-              }
-              return next;
-            })
-          }
+          onToggle={(key, selected) => {
+            const next = new Set(selectedUnique);
+            if (selected) {
+              next.add(key);
+            } else {
+              next.delete(key);
+            }
+            onSelectedUniqueChange(next);
+          }}
           onSelectAll={(selected) =>
-            setSelectedUnique(
+            onSelectedUniqueChange(
               selected
                 ? new Set(unique.flatMap(({ entries }) => entries.map(({ key }) => key)))
                 : new Set()
@@ -286,21 +332,21 @@ function ArchivedRefLists({ groups }: { groups: Group[] }) {
       <Button
         variant="outline"
         className="w-full sm:w-auto"
-        disabled={count === 0 || removeRefs.isPending}
-        onClick={() => setConfirmOpen(true)}
+        disabled={count === 0 || isDeleting}
+        onClick={() => onConfirmOpenChange(true)}
       >
         <ArchiveIcon />
         {count === 0 ? 'Delete snapshots' : `Delete ${pluralizeSnapshots(count)}`}
       </Button>
       <ConfirmDialog
         open={confirmOpen}
-        onOpenChange={setConfirmOpen}
+        onOpenChange={onConfirmOpenChange}
         title={`Delete ${pluralizeSnapshots(count)}?`}
         description={`Delete ${pluralizeSnapshots(count)} under refs/factory-factory/ from this computer. Branches, remotes and other refs are not changed. A snapshot that changed since this list loaded is skipped.${uniqueWarning}`}
         confirmText="Delete"
         variant="destructive"
-        isPending={removeRefs.isPending}
-        onConfirm={() => removeRefs.mutate({ refs: requests })}
+        isPending={isDeleting}
+        onConfirm={() => onDelete(requests)}
       />
     </>
   );

@@ -6,9 +6,6 @@ import { z } from 'zod';
 import { SETTING_FIELD_WIDTH, SettingsSection } from '@/client/components/settings-section';
 import { StatusChip } from '@/client/components/status-indicators';
 import { runInBackground } from '@/client/lib/background-task';
-import { invalidateProject } from '@/client/lib/project-cache';
-import { patchCachedProject } from '@/client/lib/project-queries';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,6 +22,7 @@ import type {
   PublicIssueTrackerConfig,
   PublicLinearConfig,
 } from '@/shared/schemas/issue-tracker-config.schema';
+import { type LinearKeyValidation, useIssueTracking } from './use-issue-tracking';
 
 const IssueProviderSchema = z.enum(IssueProvider);
 
@@ -33,21 +31,21 @@ function LinearConfigFields({
   linearConfig,
   onSave,
   isSaving,
+  validateKey,
+  isValidating,
 }: {
   projectId: string;
   linearConfig: PublicLinearConfig | null;
   onSave: (config: IssueTrackerConfig) => Promise<void>;
   isSaving: boolean;
+  validateKey: (apiKey: string) => Promise<LinearKeyValidation>;
+  isValidating: boolean;
 }) {
   const [apiKey, setApiKey] = useState('');
   const [viewerName, setViewerName] = useState<string | null>(linearConfig?.viewerName ?? null);
   const [teams, setTeams] = useState<Array<{ id: string; name: string; key: string }>>([]);
   const [selectedTeamId, setSelectedTeamId] = useState<string | null>(null);
   const formGeneration = useRef(0);
-
-  const validateAndList = trpc.linear.validateKeyAndListTeams.useMutation({
-    meta: { errorToast: false },
-  });
 
   const resetValidation = () => {
     formGeneration.current += 1;
@@ -65,7 +63,7 @@ function LinearConfigFields({
     resetValidation();
     const generation = formGeneration.current;
     try {
-      const result = await validateAndList.mutateAsync({ apiKey });
+      const result = await validateKey(apiKey);
       // Key edits and newer validations supersede this response, even if the key changes back.
       if (generation !== formGeneration.current) {
         return;
@@ -143,7 +141,7 @@ function LinearConfigFields({
           onClick={() => {
             runInBackground(handleValidate(), "Couldn't update issue tracking.");
           }}
-          pending={validateAndList.isPending}
+          pending={isValidating}
           pendingLabel="Validating…"
           disabled={!apiKey}
         >
@@ -209,77 +207,32 @@ function LinearConfigFields({
   );
 }
 
-export function ProjectIssueTrackingCard({
-  projectId,
-  projectName,
-  currentProvider,
-  issueTrackerConfig,
-}: {
+interface ProjectIssueTrackingViewProps {
   projectId: string;
   projectName: string;
-  currentProvider: string;
+  /** The chosen provider, shown before its save is confirmed. */
+  provider: string;
   issueTrackerConfig: PublicIssueTrackerConfig | null;
-}) {
-  const utils = trpc.useUtils();
-  const [optimisticProvider, setOptimisticProvider] = useState<string | null>(null);
-  const providerGeneration = useRef(0);
-  const pendingProviderSaves = useRef(0);
-  const provider = optimisticProvider ?? currentProvider;
-  const updateProvider = trpc.project.update.useMutation({ meta: { errorToast: false } });
+  onProviderChange: (provider: IssueProvider) => void;
+  isSavingProvider: boolean;
+  onLinearSave: (config: IssueTrackerConfig) => Promise<void>;
+  isSavingLinear: boolean;
+  validateLinearKey: (apiKey: string) => Promise<LinearKeyValidation>;
+  isValidatingLinearKey: boolean;
+}
 
-  const updateProject = trpc.project.update.useMutation({
-    onSuccess: () => {
-      toast.success('Issue tracking settings saved');
-      runInBackground(invalidateProject(utils, projectId));
-    },
-    onError: (error) => toast.error(`Couldn't save issue tracking settings. ${error.message}`),
-  });
-
-  const resyncProvider = async () => {
-    // Refetch after every outstanding write settles, including an older request finishing last.
-    if (pendingProviderSaves.current !== 0) {
-      return;
-    }
-    const generation = providerGeneration.current;
-    await invalidateProject(utils, projectId);
-    // A new choice made during the refetch still owns the optimistic display.
-    if (generation === providerGeneration.current && pendingProviderSaves.current === 0) {
-      setOptimisticProvider(null);
-    }
-  };
-
-  const handleProviderChange = async (value: IssueProvider) => {
-    const generation = ++providerGeneration.current;
-    pendingProviderSaves.current += 1;
-    setOptimisticProvider(value);
-    try {
-      const saved = await updateProvider.mutateAsync({
-        id: projectId,
-        issueProvider: value,
-      });
-      // Keep the last confirmed provider even if the following refetch fails.
-      patchCachedProject(utils, saved.id, { issueProvider: saved.issueProvider });
-    } catch (error) {
-      if (generation === providerGeneration.current) {
-        setOptimisticProvider(null);
-        toast.error(
-          `Couldn't save issue tracking settings. ${error instanceof Error ? error.message : 'Unknown error'}`
-        );
-      }
-    } finally {
-      pendingProviderSaves.current -= 1;
-      await resyncProvider();
-    }
-  };
-
-  const handleLinearSave = async (config: IssueTrackerConfig) => {
-    await updateProject.mutateAsync({
-      id: projectId,
-      issueProvider: IssueProvider.LINEAR,
-      issueTrackerConfig: config,
-    });
-  };
-
+export function ProjectIssueTrackingView({
+  projectId,
+  projectName,
+  provider,
+  issueTrackerConfig,
+  onProviderChange,
+  isSavingProvider,
+  onLinearSave,
+  isSavingLinear,
+  validateLinearKey,
+  isValidatingLinearKey,
+}: ProjectIssueTrackingViewProps) {
   const isLinear = provider === IssueProvider.LINEAR;
   const isConfigured = !isLinear || issueTrackerConfig?.linear != null;
 
@@ -310,13 +263,10 @@ export function ProjectIssueTrackingCard({
             onValueChange={(value) => {
               const chosen = IssueProviderSchema.safeParse(value);
               if (chosen.success) {
-                runInBackground(
-                  handleProviderChange(chosen.data),
-                  "Couldn't update issue tracking."
-                );
+                onProviderChange(chosen.data);
               }
             }}
-            disabled={updateProvider.isPending || updateProject.isPending}
+            disabled={isSavingProvider || isSavingLinear}
           >
             <SelectTrigger id={`issue-provider-${projectId}`} className={SETTING_FIELD_WIDTH}>
               <SelectValue />
@@ -332,11 +282,41 @@ export function ProjectIssueTrackingCard({
           <LinearConfigFields
             projectId={projectId}
             linearConfig={issueTrackerConfig?.linear ?? null}
-            onSave={handleLinearSave}
-            isSaving={updateProject.isPending}
+            onSave={onLinearSave}
+            isSaving={isSavingLinear}
+            validateKey={validateLinearKey}
+            isValidating={isValidatingLinearKey}
           />
         )}
       </div>
     </SettingsSection>
+  );
+}
+
+export function ProjectIssueTrackingCard({
+  projectId,
+  projectName,
+  currentProvider,
+  issueTrackerConfig,
+}: {
+  projectId: string;
+  projectName: string;
+  currentProvider: string;
+  issueTrackerConfig: PublicIssueTrackerConfig | null;
+}) {
+  const tracking = useIssueTracking(projectId, currentProvider);
+  return (
+    <ProjectIssueTrackingView
+      projectId={projectId}
+      projectName={projectName}
+      provider={tracking.provider}
+      issueTrackerConfig={issueTrackerConfig}
+      onProviderChange={tracking.changeProvider}
+      isSavingProvider={tracking.isSavingProvider}
+      onLinearSave={tracking.saveLinear}
+      isSavingLinear={tracking.isSavingLinear}
+      validateLinearKey={tracking.validateLinearKey}
+      isValidatingLinearKey={tracking.isValidatingLinearKey}
+    />
   );
 }

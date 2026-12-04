@@ -1,9 +1,6 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { MicrophoneIcon } from '@phosphor-icons/react/dist/csr/Microphone';
-import { getMutationKey } from '@trpc/react-query';
-import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import { useState } from 'react';
-import { toast } from 'sonner';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import {
   SETTING_FIELD_WIDTH,
   SettingField,
@@ -12,8 +9,6 @@ import {
   SettingsSection,
   useSliderDraft,
 } from '@/client/components/settings-section';
-import { createPatchRollback, useOptimisticConfigPatch } from '@/client/lib/optimistic-patch';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,11 +29,14 @@ import {
   VOICE_UTTERANCE_END_MS_MIN,
   VOICE_UTTERANCE_END_MS_STEP,
 } from '@/shared/voice-vad';
-
-type VoiceConfigPatch = inferRouterInputs<AppRouter>['voice']['updateConfig'];
-type VoiceConfig = inferRouterOutputs<AppRouter>['voice']['getConfig'];
-
-const voiceRollback = createPatchRollback<VoiceConfig>();
+import {
+  type DeepgramKeyDraft,
+  useDeepgramKeyDraft,
+  useUpdateVoiceConfig,
+  useVoiceConfig,
+  type VoiceConfig,
+  type VoiceConfigPatch,
+} from './use-voice-config';
 
 const VOICE_OPTIONS = DEEPGRAM_FLUX_ENGLISH_VOICES.map((voice) => ({
   value: voice.model,
@@ -97,55 +95,6 @@ function VoiceSlider({
       />
     </SettingField>
   );
-}
-
-/** Split out of VoiceModeSection so its nested success/error branching doesn't count against that component's own complexity budget. */
-function useValidateApiKeyMutation(apiKey: string, setValidatedKey: (key: string | null) => void) {
-  return trpc.voice.validateApiKey.useMutation({
-    onSuccess: (result, variables) => {
-      if (result.valid) {
-        setValidatedKey(variables.apiKey);
-        toast.success('Deepgram API key is valid');
-      } else {
-        // A validation call for a key the user has since edited away from
-        // must not clear the valid state of whatever they're validating
-        // now — only clobber if this failure is actually for the key still
-        // in the field.
-        if (variables.apiKey === apiKey) {
-          setValidatedKey(null);
-        }
-        toast.error(`Couldn't validate the Deepgram API key. ${result.error ?? 'Unknown error'}`);
-      }
-    },
-    onError: (error, variables) => {
-      if (variables.apiKey === apiKey) {
-        setValidatedKey(null);
-      }
-      toast.error(`Couldn't validate the Deepgram API key. ${error.message}`);
-    },
-  });
-}
-
-/** Saves voice settings one at a time, showing each change before the server confirms it. */
-function useUpdateVoiceConfig() {
-  const utils = trpc.useUtils();
-  const { mutationOptions, isSaving } = useOptimisticConfigPatch<VoiceConfig, VoiceConfigPatch>({
-    mutationKey: getMutationKey(trpc.voice.updateConfig),
-    scopeId: 'voice-config',
-    cache: {
-      cancel: () => utils.voice.getConfig.cancel(),
-      getData: () => utils.voice.getConfig.getData(),
-      setData: (updater) => utils.voice.getConfig.setData(undefined, updater),
-      invalidate: () => utils.voice.getConfig.invalidate(),
-    },
-    rollback: voiceRollback,
-    // The config only says whether a key is stored, never the key.
-    visible: ({ apiKey: _apiKey, ...visible }) => visible,
-    saveError: { title: "Couldn't save voice settings." },
-    refreshError: "Couldn't refresh voice settings.",
-  });
-  const mutation = trpc.voice.updateConfig.useMutation(mutationOptions);
-  return { ...mutation, isSaving };
 }
 
 interface DeepgramApiKeyFieldProps {
@@ -209,46 +158,29 @@ function DeepgramApiKeyField({
   );
 }
 
-export function VoiceModeSection() {
-  const configQuery = trpc.voice.getConfig.useQuery();
-  const [apiKey, setApiKey] = useState('');
-  // Tied to the exact key text that was validated, rather than a bare
-  // boolean, so a validation response that resolves after the user has
-  // already edited the field can't mark the new, unvalidated text as valid.
-  const [validatedKey, setValidatedKey] = useState<string | null>(null);
-  const validated = validatedKey !== null && validatedKey === apiKey;
-  const validateApiKey = useValidateApiKeyMutation(apiKey, setValidatedKey);
-  const updateConfig = useUpdateVoiceConfig();
+interface VoiceModeViewProps {
+  query: QueryStateQuery<VoiceConfig>;
+  /** Whether a change to this setting is being saved. */
+  isSaving: (field: Extract<keyof VoiceConfigPatch, string>) => boolean;
+  onUpdate: (patch: VoiceConfigPatch) => void;
+  keyDraft: Omit<DeepgramKeyDraft, 'reset'>;
+  /** Saves the validated key in the draft. */
+  onSaveKey: () => void;
+}
 
-  const handleValidate = () => {
-    if (apiKey) {
-      validateApiKey.mutate({ apiKey });
-    }
-  };
-
-  const handleSaveKey = () => {
-    if (apiKey && validated) {
-      // Cleared only on success — clearing eagerly would force re-entering
-      // and re-validating the key after a failed save, even though the
-      // validated text the user already typed is still sitting right there.
-      updateConfig.mutate(
-        { apiKey },
-        {
-          onSuccess: () => {
-            setApiKey('');
-            setValidatedKey(null);
-          },
-        }
-      );
-    }
-  };
-
+export function VoiceModeView({
+  query,
+  isSaving,
+  onUpdate,
+  keyDraft,
+  onSaveKey,
+}: VoiceModeViewProps) {
   return (
     <SettingsSection
       title="Voice mode"
       icon={<MicrophoneIcon className="w-5 h-5" />}
       description="Talk to Claude/Codex sessions by voice using your own Deepgram API key for speech-to-text and text-to-speech."
-      query={configQuery}
+      query={query}
       errorTitle="Couldn't load voice settings"
     >
       {(config) => (
@@ -259,28 +191,25 @@ export function VoiceModeSection() {
             description={
               config.hasApiKey ? 'Available in workspace chat' : 'Requires a Deepgram API key below'
             }
-            saving={updateConfig.isSaving('enabled')}
+            saving={isSaving('enabled')}
           >
             <Switch
               id="voice-mode-enabled"
               checked={config.enabled}
-              onCheckedChange={(checked) => updateConfig.mutate({ enabled: checked })}
+              onCheckedChange={(checked) => onUpdate({ enabled: checked })}
               disabled={!config.hasApiKey}
             />
           </SettingRow>
 
           <DeepgramApiKeyField
-            apiKey={apiKey}
-            onApiKeyChange={(value) => {
-              setApiKey(value);
-              setValidatedKey(null);
-            }}
-            validated={validated}
+            apiKey={keyDraft.apiKey}
+            onApiKeyChange={keyDraft.onApiKeyChange}
+            validated={keyDraft.validated}
             hasStoredKey={config.hasApiKey}
-            validating={validateApiKey.isPending}
-            saving={updateConfig.isSaving('apiKey')}
-            onValidate={handleValidate}
-            onSave={handleSaveKey}
+            validating={keyDraft.validating}
+            saving={isSaving('apiKey')}
+            onValidate={keyDraft.onValidate}
+            onSave={onSaveKey}
           />
 
           <p className="text-xs text-muted-foreground">
@@ -300,10 +229,10 @@ export function VoiceModeSection() {
               id="voice-model"
               label="Voice"
               description="Deepgram Flux TTS English voices"
-              saving={updateConfig.isSaving('ttsModel')}
+              saving={isSaving('ttsModel')}
               value={config.ttsModel}
               options={VOICE_OPTIONS}
-              onValueChange={(ttsModel) => updateConfig.mutate({ ttsModel })}
+              onValueChange={(ttsModel) => onUpdate({ ttsModel })}
               disabled={!config.hasApiKey}
               triggerClassName={SETTING_FIELD_WIDTH}
             />
@@ -317,8 +246,8 @@ export function VoiceModeSection() {
               step={DEEPGRAM_TTS_SPEED_STEP}
               formatValue={(value) => `${value.toFixed(2)}x`}
               disabled={!config.hasApiKey}
-              saving={updateConfig.isSaving('ttsSpeed')}
-              onCommit={(ttsSpeed) => updateConfig.mutate({ ttsSpeed })}
+              saving={isSaving('ttsSpeed')}
+              onCommit={(ttsSpeed) => onUpdate({ ttsSpeed })}
             />
 
             <VoiceSlider
@@ -333,8 +262,8 @@ export function VoiceModeSection() {
                 `${(value / 1000).toFixed(2)}s · ${deriveAggressivenessLabel(value, VOICE_UTTERANCE_END_MS_MIN, VOICE_UTTERANCE_END_MS_MAX)}`
               }
               disabled={!config.hasApiKey}
-              saving={updateConfig.isSaving('utteranceEndMs')}
-              onCommit={(utteranceEndMs) => updateConfig.mutate({ utteranceEndMs })}
+              saving={isSaving('utteranceEndMs')}
+              onCommit={(utteranceEndMs) => onUpdate({ utteranceEndMs })}
             />
 
             <VoiceSlider
@@ -349,12 +278,34 @@ export function VoiceModeSection() {
                 `${value}ms · ${deriveAggressivenessLabel(value, VOICE_BARGE_IN_SUSTAINED_MS_MIN, VOICE_BARGE_IN_SUSTAINED_MS_MAX)}`
               }
               disabled={!config.hasApiKey}
-              saving={updateConfig.isSaving('bargeInSustainedMs')}
-              onCommit={(bargeInSustainedMs) => updateConfig.mutate({ bargeInSustainedMs })}
+              saving={isSaving('bargeInSustainedMs')}
+              onCommit={(bargeInSustainedMs) => onUpdate({ bargeInSustainedMs })}
             />
           </div>
         </>
       )}
     </SettingsSection>
+  );
+}
+
+export function VoiceModeSection() {
+  const configQuery = useVoiceConfig();
+  const updateConfig = useUpdateVoiceConfig();
+  const keyDraft = useDeepgramKeyDraft();
+  return (
+    <VoiceModeView
+      query={configQuery}
+      isSaving={updateConfig.isSaving}
+      onUpdate={(patch) => updateConfig.mutate(patch)}
+      keyDraft={keyDraft}
+      onSaveKey={() => {
+        if (keyDraft.apiKey && keyDraft.validated) {
+          // Cleared only on success — clearing eagerly would force re-entering
+          // and re-validating the key after a failed save, even though the
+          // validated text the user already typed is still sitting right there.
+          updateConfig.mutate({ apiKey: keyDraft.apiKey }, { onSuccess: keyDraft.reset });
+        }
+      }}
+    />
   );
 }

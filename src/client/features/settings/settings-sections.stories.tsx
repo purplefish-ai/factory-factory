@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
-import { toast } from 'sonner';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppearanceProvider } from '@/client/components/appearance-provider';
 import { ProviderCliWarning } from '@/client/components/provider-cli-warning';
@@ -15,7 +14,6 @@ import { BROWSER_NOTIFICATIONS_KEY } from '@/client/lib/browser-notifications';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { DEFAULT_APPEARANCE } from '@/shared/appearance';
 import { DEFAULT_TICKET_DISPATCH_PROMPT } from '@/shared/issue-start-prompt';
-import { AppInfoSection } from './app-info-section';
 import { AppearanceSettingsSection } from './appearance-settings-section';
 import { ChatProviderDefaultsSection } from './chat-provider-defaults-section';
 import { ChildWorkspaceSettingsSection } from './child-workspace-settings-section';
@@ -25,23 +23,15 @@ import { IdeSettingsSection } from './ide-settings-section';
 import { NotificationSettingsSection } from './notification-settings-section';
 import { ProjectFactoryConfigCard } from './project-factory-config-card';
 import { ProjectSettingsSection } from './project-settings-section';
-import { RatchetSettingsSection } from './ratchet-settings-section';
 import { ServerLogsSection } from './server-logs-section';
-import { onRequest, SettingsStoryProvider } from './settings-sections.story-fixtures';
+import {
+  onRequest,
+  SettingsStoryProvider,
+  settingsSectionsMeta,
+} from './settings-sections.story-fixtures';
 import { TicketDispatchSettingsSection } from './ticket-dispatch-settings-section';
-import { WorktreeCleanupSection } from './worktree-cleanup-section';
 
-const meta = {
-  title: 'Settings/SettingsSections',
-  parameters: { layout: 'padded' },
-  tags: ['autodocs'],
-  beforeEach: () => {
-    onRequest.mockClear();
-    // Settings save failures share one toast id; start each story without an
-    // earlier story's toast so a new failure shows a fresh toast.
-    toast.dismiss();
-  },
-} satisfies Meta;
+const meta = { ...settingsSectionsMeta, title: 'Settings/SettingsSections' } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -419,30 +409,6 @@ export const SavedModelOutsideCatalog: Story = {
   ),
 };
 
-export const Ratchet: Story = {
-  render: () => (
-    <SettingsStoryProvider>
-      <RatchetSettingsSection />
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByLabelText('Review feedback trigger'));
-    await userEvent.click(
-      await within(document.body).findByRole('option', { name: 'All review feedback' })
-    );
-    await waitFor(() =>
-      expect(onRequest).toHaveBeenCalledWith('userSettings.update', {
-        ratchetReviewTriggerMode: 'ALL_REVIEW_FEEDBACK',
-      })
-    );
-    await userEvent.click(await canvas.findByRole('button', { name: /^check all prs now$/i }));
-    await waitFor(() =>
-      expect(onRequest).toHaveBeenCalledWith('admin.triggerRatchetCheck', undefined)
-    );
-  },
-};
-
 export const ProjectSettings: Story = {
   render: () => (
     <SettingsStoryProvider>
@@ -459,35 +425,6 @@ export const ProjectSettings: Story = {
   ),
 };
 
-export const Backup: Story = {
-  render: () => (
-    <SettingsStoryProvider>
-      {/* The app root provides import results to the import button. */}
-      <DataImportResultsProvider>
-        <DataBackupSection />
-      </DataImportResultsProvider>
-    </SettingsStoryProvider>
-  ),
-};
-
-/** Export is a mutation: the button shows its pending state until the data arrives. */
-export const BackupExporting: Story = {
-  render: () => (
-    <SettingsStoryProvider pendingRequests={['admin.exportData']}>
-      <DataImportResultsProvider>
-        <DataBackupSection />
-      </DataImportResultsProvider>
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Export data' }));
-    const exporting = await canvas.findByRole('button', { name: 'Exporting…' });
-    await expect(exporting).toBeDisabled();
-    await expect(exporting).toHaveAttribute('aria-busy', 'true');
-  },
-};
-
 export const BackupExportFailure: Story = {
   render: () => (
     <SettingsStoryProvider failRequests={['admin.exportData']}>
@@ -502,33 +439,6 @@ export const BackupExportFailure: Story = {
     await within(document.body).findByText("Couldn't export backup.");
     await expect(canvas.getByRole('button', { name: 'Export data' })).toBeEnabled();
   },
-};
-
-export const WorktreeCleanup: Story = {
-  render: () => (
-    <SettingsStoryProvider>
-      <WorktreeCleanupSection />
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByText('Found 2 orphaned worktrees not used by any active workspace.');
-    await userEvent.click(canvas.getByRole('button', { name: /^remove orphaned worktrees$/i }));
-    const dialog = within(document.body);
-    await userEvent.click(await dialog.findByRole('button', { name: 'Remove' }));
-    await waitFor(() =>
-      expect(onRequest).toHaveBeenCalledWith('admin.removeOrphanedWorktrees', undefined)
-    );
-    await canvas.findByText('No orphaned worktrees found.');
-  },
-};
-
-export const AppInfo: Story = {
-  render: () => (
-    <SettingsStoryProvider>
-      <AppInfoSection />
-    </SettingsStoryProvider>
-  ),
 };
 
 export const CustomIdeFirstSetup: Story = {
@@ -586,34 +496,6 @@ export const RejectedChatModel: Story = {
     await waitFor(() => expect(model).toHaveTextContent('Sonnet 5'));
     await within(document.body).findByText("Couldn't save settings.");
     await within(document.body).findByText('Request rejected: userSettings.update');
-  },
-};
-
-export const LoadingFactoryConfiguration: Story = {
-  render: () => (
-    <SettingsStoryProvider loading>
-      <ProjectFactoryConfigCard projectId="project-1" projectName="Alpha" />
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Edit factory configuration' })).toBeDisabled();
-    await expect(canvas.getByRole('status')).toHaveTextContent('Loading configuration');
-    await expect(canvas.queryByText('Not configured')).not.toBeInTheDocument();
-  },
-};
-
-export const FailedFactoryConfiguration: Story = {
-  render: () => (
-    <SettingsStoryProvider failRequests={['workspace.getFactoryConfig']}>
-      <ProjectFactoryConfigCard projectId="project-1" projectName="Alpha" />
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByRole('alert');
-    await expect(canvas.getByRole('button', { name: 'Edit factory configuration' })).toBeDisabled();
-    await expect(canvas.queryByText('Not configured')).not.toBeInTheDocument();
   },
 };
 
@@ -890,23 +772,6 @@ export const CustomFontSaveFailure: Story = {
     await expect(canvas.getByRole('textbox', { name: 'Interface font family' })).toHaveValue(
       'OpenDyslexic, sans-serif'
     );
-  },
-};
-
-export const FailedRatchetSettings: Story = {
-  render: () => (
-    <SettingsStoryProvider failRequests={['userSettings.get']}>
-      <RatchetSettingsSection />
-    </SettingsStoryProvider>
-  ),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(
-      "Couldn't load PR update settings"
-    );
-    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
-    await expect(canvas.queryByRole('switch')).not.toBeInTheDocument();
-    await expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
   },
 };
 

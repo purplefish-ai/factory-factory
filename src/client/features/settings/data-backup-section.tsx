@@ -1,6 +1,7 @@
 import { DownloadIcon } from '@phosphor-icons/react/dist/csr/Download';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { useMutation } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 import { SettingsSection } from '@/client/components/settings-section';
 import { DataImportButton } from '@/client/features/data-import';
@@ -8,9 +9,9 @@ import { downloadFile } from '@/client/lib/download-file';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 
-export function DataBackupSection() {
+function useExportBackup() {
   const utils = trpc.useUtils();
-  const exportData = useMutation({
+  return useMutation({
     mutationFn: () => utils.admin.exportData.fetch(),
     onSuccess: (data) => {
       downloadFile({
@@ -22,7 +23,16 @@ export function DataBackupSection() {
     },
     meta: { errorToast: "Couldn't export backup." },
   });
+}
 
+interface DataBackupViewProps {
+  onExport: () => void;
+  isExporting: boolean;
+  /** The import control, e.g. `DataImportButton`, which owns its own requests. */
+  importControl: ReactNode;
+}
+
+export function DataBackupView({ onExport, isExporting, importControl }: DataBackupViewProps) {
   return (
     <SettingsSection
       title="Data backup"
@@ -31,8 +41,8 @@ export function DataBackupSection() {
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:gap-4">
         <Button
-          onClick={() => exportData.mutate()}
-          pending={exportData.isPending}
+          onClick={onExport}
+          pending={isExporting}
           pendingLabel="Exporting…"
           variant="outline"
           className="w-full sm:w-auto"
@@ -40,7 +50,7 @@ export function DataBackupSection() {
           <DownloadIcon />
           Export data
         </Button>
-        <DataImportButton variant="outline" className="w-full sm:w-auto" />
+        {importControl}
       </div>
       <p className="text-sm text-muted-foreground">
         Partial export includes projects, workspaces, session metadata, preferences and scheduled
@@ -60,5 +70,16 @@ export function DataBackupSection() {
         versus top-level JSON null.
       </p>
     </SettingsSection>
+  );
+}
+
+export function DataBackupSection() {
+  const exportData = useExportBackup();
+  return (
+    <DataBackupView
+      onExport={() => exportData.mutate()}
+      isExporting={exportData.isPending}
+      importControl={<DataImportButton variant="outline" className="w-full sm:w-auto" />}
+    />
   );
 }

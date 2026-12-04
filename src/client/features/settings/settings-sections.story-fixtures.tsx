@@ -1,5 +1,7 @@
 import { type ReactNode, useState } from 'react';
+import { toast } from 'sonner';
 import { fn } from 'storybook/test';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import {
   STORY_TRPC_PENDING,
   StoryTrpcProvider,
@@ -7,7 +9,34 @@ import {
 } from '@/client/lib/storybook-trpc';
 import type { FactoryConfig } from '@/shared/schemas/factory-config.schema';
 
+/** A loaded query for a view story. */
+export function loadedStoryQuery<TData>(data: TData): QueryStateQuery<TData> {
+  return { data, error: null, isFetching: false, refetch: fn() };
+}
+
+/** A query still waiting for its first answer. */
+export function loadingStoryQuery(): QueryStateQuery<never> {
+  return { data: undefined, error: null, isFetching: true, refetch: fn() };
+}
+
+/** A query whose first read failed with `message`. */
+export function failedStoryQuery(message: string): QueryStateQuery<never> {
+  return { data: undefined, error: { message }, isFetching: false, refetch: fn() };
+}
+
 export const onRequest = fn<(path: string, input: unknown) => void>();
+
+/** Shared by every `settings-sections.*.stories.tsx` file, which repeat its title. */
+export const settingsSectionsMeta = {
+  parameters: { layout: 'padded' },
+  tags: ['autodocs'],
+  beforeEach: () => {
+    onRequest.mockClear();
+    // Settings save failures share one toast id; start each story without an
+    // earlier story's toast so a new failure shows a fresh toast.
+    toast.dismiss();
+  },
+};
 const defaultSettings = {
   playSoundOnComplete: true,
   childWorkspacesEnabled: true,
@@ -54,18 +83,6 @@ export function SettingsStoryProvider({
 }) {
   const [handlers] = useState(() => {
     let settings = { ...defaultSettings, ...initialSettings };
-    let orphanedWorktrees = [
-      {
-        projectId: 'project-1',
-        projectName: 'factory-factory',
-        path: '/Users/me/factory-factory/worktrees/factory-factory/workspace-abc123',
-      },
-      {
-        projectId: 'project-1',
-        projectName: 'factory-factory',
-        path: '/Users/me/factory-factory/worktrees/factory-factory/workspace-def456',
-      },
-    ];
     const responses: StoryTrpcHandlers = {
       'codexAccounts.list': () => [],
       'userSettings.get': () =>
@@ -110,26 +127,7 @@ export function SettingsStoryProvider({
         };
       },
       'admin.downloadLogFile': () => 'Sample server log',
-      'admin.getServerInfo': () => ({ backendPort: 3001 }),
-      'admin.triggerRatchetCheck': () => ({ checked: 3, stateChanges: 1, actionsTriggered: 1 }),
       'workspace.getFactoryConfig': () => factoryConfig,
-      'workspace.refreshFactoryConfigs': () => ({ updatedCount: 2, errors: [] }),
-      'admin.listOrphanedWorktrees': () => orphanedWorktrees,
-      'admin.removeOrphanedWorktrees': () => {
-        const removed = orphanedWorktrees.map((orphan) => orphan.path);
-        orphanedWorktrees = [];
-        return { removed, failed: [] };
-      },
-      'admin.exportData': () => ({
-        meta: { exportedAt: '2026-09-08T12:00:00Z', version: '0.4.7', schemaVersion: 4 },
-        data: {
-          projects: [],
-          workspaces: [],
-          agentSessions: [],
-          terminalSessions: [],
-          userSettings: null,
-        },
-      }),
     };
     const paths = new Set([...Object.keys(responses), ...failRequests]);
     return Object.fromEntries(

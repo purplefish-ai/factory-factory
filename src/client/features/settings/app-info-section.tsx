@@ -1,43 +1,26 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
 import { trpc } from '@/client/lib/trpc';
 import { Label } from '@/components/ui/label';
+import { formatPortLabel, getFrontendPortLabel } from './app-info-presentation';
 
-function formatPortLabel(
-  port: number | null | undefined,
-  missingLabel = '(restart to detect)'
-): string {
-  return port != null ? String(port) : missingLabel;
+interface ServerInfo {
+  backendPort: number | null | undefined;
 }
 
-function getFrontendPortLabel(location: Location): string {
-  if (location.port) {
-    const parsedPort = Number.parseInt(location.port, 10);
-    if (!Number.isNaN(parsedPort)) {
-      return String(parsedPort);
-    }
-  }
-
-  if (location.protocol === 'http:') {
-    return '80';
-  }
-
-  if (location.protocol === 'https:') {
-    return '443';
-  }
-
-  return '(not available)';
-}
-
-export function AppInfoSection() {
-  const serverInfoQuery = trpc.admin.getServerInfo.useQuery();
-  const frontendPort = getFrontendPortLabel(window.location);
-
+export function AppInfoView({
+  query,
+  frontendPort,
+}: {
+  query: QueryStateQuery<ServerInfo>;
+  frontendPort: string;
+}) {
   return (
     <SettingsSection
       title="App info"
       description="Repository and runtime details"
-      query={serverInfoQuery}
+      query={query}
       errorTitle="Couldn't load app info"
     >
       {(serverInfo) => (
@@ -72,5 +55,12 @@ export function AppInfoSection() {
         </>
       )}
     </SettingsSection>
+  );
+}
+
+export function AppInfoSection() {
+  const serverInfoQuery = trpc.admin.getServerInfo.useQuery();
+  return (
+    <AppInfoView query={serverInfoQuery} frontendPort={getFrontendPortLabel(window.location)} />
   );
 }
