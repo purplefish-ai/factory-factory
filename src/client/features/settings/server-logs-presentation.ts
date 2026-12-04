@@ -45,6 +45,23 @@ export function getPaginationState(data: LogsResultMeta | undefined, offset: num
   };
 }
 
+/**
+ * A row id for each entry that survives polling: its content, plus how many
+ * identical entries come before it, so a newer entry at the top does not shift
+ * the ids of the rows below and move an expanded row.
+ */
+export function logEntryRowIds(
+  entries: ReadonlyArray<{ timestamp: string; level: string; component: string; message: string }>
+): string[] {
+  const seen = new Map<string, number>();
+  return entries.map((entry) => {
+    const content = JSON.stringify([entry.timestamp, entry.level, entry.component, entry.message]);
+    const occurrence = seen.get(content) ?? 0;
+    seen.set(content, occurrence + 1);
+    return `${content}#${occurrence}`;
+  });
+}
+
 export function formatPageLabel(currentPage: number, totalPages: number | null): string {
   if (totalPages == null) {
     return `Page ${currentPage}`;

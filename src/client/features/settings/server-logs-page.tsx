@@ -52,6 +52,8 @@ function DatePicker({
         <PopoverTrigger asChild>
           <Button
             variant="outline"
+            // The label above is not a <label>, so the name says which end of the range this is.
+            aria-label={`${label}: ${date ? formatDate(date) : placeholder}`}
             className={cn(
               'w-full sm:w-[160px] justify-start text-left font-normal',
               !date && 'text-muted-foreground'

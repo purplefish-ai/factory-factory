@@ -165,9 +165,9 @@ describe('Linear settings save completion', () => {
     await settle(() => requests[0]?.fail());
     expectValidated();
     expect(button('Save')?.disabled).toBe(false);
-    expect(toast.error).toHaveBeenCalledExactlyOnceWith(
-      "Couldn't save issue tracking settings. Mock save failure"
-    );
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith("Couldn't save issue tracking settings.", {
+      description: 'Mock save failure',
+    });
     await settle(() => button('Save')?.click(), 1);
     expect(requests[1]?.input).toEqual(savedInput);
     expect(validationCount).toBe(1);

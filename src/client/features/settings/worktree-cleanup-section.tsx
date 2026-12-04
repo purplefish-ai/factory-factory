@@ -95,15 +95,15 @@ export function WorktreeCleanupSection() {
   const removeOrphans = trpc.admin.removeOrphanedWorktrees.useMutation({
     onSuccess: ({ removed, failed }) => {
       if (failed.length > 0) {
-        toast.error(
-          `Couldn't remove all worktrees. Removed ${removed.length}; failed to remove ${failed.length}. ${failed[0]?.error}`
-        );
+        toast.error("Couldn't remove all worktrees.", {
+          description: `Removed ${removed.length}; failed to remove ${failed.length}. ${failed[0]?.error}`,
+        });
       } else {
         toast.success(`Removed ${pluralizeWorktrees(removed.length)}`);
       }
     },
     onError: (error) => {
-      toast.error(`Couldn't remove orphaned worktrees. ${error.message}`);
+      toast.error("Couldn't remove orphaned worktrees.", { description: error.message });
     },
     onSettled: () => {
       setConfirmOpen(false);

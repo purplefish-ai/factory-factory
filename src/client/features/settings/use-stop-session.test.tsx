@@ -65,8 +65,8 @@ it('keeps each row pending until its own stop settles', async () => {
   await act(async () => stops()[1]?.reject('Session is gone'));
   await waitForCheck(() => expect(stopping('b')).toBe('false'));
   expect(toast.error).toHaveBeenCalledWith(
-    "Couldn't stop session. Session is gone",
-    expect.anything()
+    "Couldn't stop session.",
+    expect.objectContaining({ description: 'Session is gone' })
   );
 });
 

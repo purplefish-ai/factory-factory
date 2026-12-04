@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { getLevelBadgeVariant } from './server-logs-presentation';
+import { getLevelBadgeVariant, logEntryRowIds } from './server-logs-presentation';
 
 export interface ServerLogEntry {
   timestamp: string;
@@ -26,6 +26,7 @@ export interface ServerLogEntry {
 /** Log entries, newest first; select a row to show its raw JSON. */
 export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[] }) {
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
+  const rowIds = logEntryRowIds(entries);
   const toggleRow = (rowId: string) => {
     setExpandedRows((previous) => {
       const next = new Set(previous);
@@ -62,8 +63,7 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
             </TableRow>
           )}
           {entries.map((entry, i) => {
-            // Content-based prefix for stability across refetches, with index suffix for uniqueness
-            const rowId = `${entry.timestamp}-${entry.level}-${entry.component}-${i}`;
+            const rowId = rowIds[i] ?? String(i);
             const isExpanded = expandedRows.has(rowId);
             const fullEntry = {
               level: entry.level,
@@ -79,7 +79,12 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
                   onClick={() => toggleRow(rowId)}
                 >
                   <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                    <div className="flex items-center gap-1">
+                    {/* The row toggles on click; this button gives keyboards the same toggle. */}
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      className="flex items-center gap-1 rounded-sm focus-ring"
+                    >
                       {isExpanded ? (
                         <CaretDownIcon className="size-3.5 shrink-0" />
                       ) : (
@@ -91,7 +96,7 @@ export function ServerLogTable({ entries }: { entries: readonly ServerLogEntry[]
                         precision="second"
                         title={entry.timestamp}
                       />
-                    </div>
+                    </button>
                   </TableCell>
                   <TableCell>
                     <Badge variant={getLevelBadgeVariant(entry.level)}>{entry.level}</Badge>

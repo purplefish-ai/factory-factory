@@ -24,7 +24,8 @@ export function useIssueTracking(projectId: string, currentProvider: string) {
       toast.success('Issue tracking settings saved');
       runInBackground(invalidateProject(utils, projectId));
     },
-    onError: (error) => toast.error(`Couldn't save issue tracking settings. ${error.message}`),
+    onError: (error) =>
+      toast.error("Couldn't save issue tracking settings.", { description: error.message }),
   });
   const validateAndList = trpc.linear.validateKeyAndListTeams.useMutation({
     meta: { errorToast: false },
@@ -57,9 +58,9 @@ export function useIssueTracking(projectId: string, currentProvider: string) {
     } catch (error) {
       if (generation === providerGeneration.current) {
         setOptimisticProvider(null);
-        toast.error(
-          `Couldn't save issue tracking settings. ${error instanceof Error ? error.message : 'Unknown error'}`
-        );
+        toast.error("Couldn't save issue tracking settings.", {
+          description: error instanceof Error ? error.message : 'Unknown error',
+        });
       }
     } finally {
       pendingProviderSaves.current -= 1;

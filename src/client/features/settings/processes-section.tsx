@@ -208,7 +208,7 @@ export function ProcessesSection({
             {maxSessions !== undefined && maxSessionsPerWorkspace > 0 && (
               <Badge
                 variant={maxSessionsPerWorkspace >= maxSessions * 0.8 ? 'destructive' : 'outline'}
-                title={`Highest session count across all workspaces. Limit is ${maxSessions} per workspace.`}
+                title={`Most sessions holding a slot in one workspace, among these processes. Limit is ${maxSessions} per workspace.`}
               >
                 Max per workspace: {maxSessionsPerWorkspace}/{maxSessions}
               </Badge>

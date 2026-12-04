@@ -214,6 +214,38 @@ it('starts every settled search from the first page, including a return to an ea
   expect(lastQuery()).toMatchObject({ search: 'foo', offset: 0 });
 });
 
+it('expands an entry from a button that reports its state', () => {
+  mocks.query.mockReturnValue({
+    data: {
+      entries: [
+        {
+          timestamp: '2026-10-27T12:34:00.000Z',
+          level: 'info',
+          component: 'server',
+          message: 'Started',
+          context: { port: 3001 },
+        },
+      ],
+      total: 1,
+      totalIsExact: true,
+      hasMore: false,
+    },
+    isLoading: false,
+  });
+  void act(() =>
+    root.render(
+      <MemoryRouter initialEntries={['/admin/logs']}>
+        <ServerLogsPage />
+      </MemoryRouter>
+    )
+  );
+  const toggle = container.querySelector<HTMLButtonElement>('tbody button[aria-expanded]');
+  expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+  void act(() => toggle?.click());
+  expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+  expect(container.querySelector('pre')?.textContent).toContain('"port": 3001');
+});
+
 it('ignores a level or time range the selects do not offer', () => {
   void act(() =>
     root.render(

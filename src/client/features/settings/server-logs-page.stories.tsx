@@ -139,8 +139,8 @@ export const CustomRange: Story = {
     await userEvent.click(
       await within(document.body).findByRole('option', { name: 'Custom range' })
     );
-    await expect(canvas.getByRole('button', { name: 'Start date' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'End date' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'From: Start date' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'To: End date' })).toBeVisible();
   },
 };
 export const Phone: Story = {

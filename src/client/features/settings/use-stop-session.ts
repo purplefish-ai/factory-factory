@@ -31,7 +31,7 @@ export function useStopSession() {
       runInBackground(utils.admin.getActiveProcesses.invalidate());
     },
     onError: (error) => {
-      toast.error(`Couldn't stop session. ${error.message}`);
+      toast.error("Couldn't stop session.", { description: error.message });
     },
   });
   const stoppingSessionIds = useMutationState({

@@ -5,6 +5,7 @@ import {
   formatTotalEntriesLabel,
   getLevelBadgeVariant,
   getPaginationState,
+  logEntryRowIds,
 } from './server-logs-presentation';
 
 describe('getLevelBadgeVariant', () => {
@@ -66,6 +67,29 @@ describe('getPaginationState', () => {
       hasNextPage: false,
       showPagination: true,
     });
+  });
+});
+
+describe('logEntryRowIds', () => {
+  const entry = (message: string, timestamp = '2026-12-04T21:00:00.000Z') => ({
+    timestamp,
+    level: 'info',
+    component: 'server',
+    message,
+  });
+
+  it('keeps existing ids when a newer entry arrives first', () => {
+    const before = logEntryRowIds([entry('a'), entry('b')]);
+    const after = logEntryRowIds([
+      entry('new', '2026-12-04T21:00:01.000Z'),
+      entry('a'),
+      entry('b'),
+    ]);
+    expect(after.slice(1)).toEqual(before);
+  });
+
+  it('tells identical entries apart', () => {
+    expect(new Set(logEntryRowIds([entry('same'), entry('same')])).size).toBe(2);
   });
 });
 

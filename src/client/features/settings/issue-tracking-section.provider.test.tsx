@@ -183,9 +183,9 @@ describe('issue provider selection', () => {
       await settle(5);
       expectProvider(initial);
       expect(listReads).toBe(2);
-      expect(toast.error).toHaveBeenCalledWith(
-        "Couldn't save issue tracking settings. Mock save failed"
-      );
+      expect(toast.error).toHaveBeenCalledWith("Couldn't save issue tracking settings.", {
+        description: 'Mock save failed',
+      });
     }
   );
 
