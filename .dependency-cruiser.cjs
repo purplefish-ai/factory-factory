@@ -366,6 +366,7 @@ module.exports = {
           '(\\.story-fixtures|[.-]fixture)\\.tsx?$',
           '\\.test-(helpers|harness|support)\\.tsx?$',
           '^src/client/testing/',
+          '^\\.storybook/',
         ],
       },
       to: { path: '^src/client/testing/' },

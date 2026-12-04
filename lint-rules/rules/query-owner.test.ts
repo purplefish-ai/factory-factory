@@ -10,6 +10,9 @@ const projectOwner = 'owned/project-queries.ts';
 const subagentListOwner = 'owned/use-subagent-list.ts';
 const codexAccountsOwner = 'owned/use-codex-accounts.ts';
 const childWorkspacesOwner = 'owned/use-child-workspaces.ts';
+const cliHealthOwner = 'owned/cli-health-queries.ts';
+const cliHealthRefresh = 'owned/use-cli-health-refresh.ts';
+const quickActionsOwner = 'owned/quick-action-queries.ts';
 
 describeRuleFixtures('query-owner', {
   options: {
@@ -63,6 +66,20 @@ describeRuleFixtures('query-owner', {
         helpers: 'cache',
         reason: 'its readers share one poll tier',
       },
+      {
+        procedures: ['admin.checkCLIHealth'],
+        use: cliHealthOwner,
+        owners: [cliHealthOwner, cliHealthRefresh],
+        helpers: 'cache',
+        reason: 'its readers share one cached check',
+      },
+      {
+        procedures: ['session.listQuickActions'],
+        use: quickActionsOwner,
+        owners: [quickActionsOwner],
+        helpers: 'cache',
+        reason: 'its readers share one catalog read',
+      },
     ],
   },
   rejected: [
@@ -93,6 +110,10 @@ describeRuleFixtures('query-owner', {
     'utils.codexAccounts.list.setData(undefined, []);',
     'const children = trpc.workspace.listChildren.useQuery({ parentWorkspaceId });',
     "const key = getQueryKey(trpc.workspace.listChildren, { parentWorkspaceId }, 'query');",
+    'const health = trpc.admin.checkCLIHealth.useQuery({ forceRefresh: false }, { staleTime });',
+    'await utils.admin.checkCLIHealth.fetch({ forceRefresh: true });',
+    'utils.admin.checkCLIHealth.setData({ forceRefresh: false }, health);',
+    'const actions = trpc.session.listQuickActions.useQuery(undefined, { staleTime });',
   ],
   accepted: [
     'await utils.workspace.get.invalidate({ id });',
@@ -116,6 +137,10 @@ describeRuleFixtures('query-owner', {
     'const project = trpc.project.getById.useQuery({ id });',
     'await utils.session.listSubagents.invalidate({ sessionId });',
     'const list = useSubagentList(sessionId, enabled);',
+    'await utils.admin.checkCLIHealth.invalidate();',
+    'syncGitHubCLIHealth(utils.admin.checkCLIHealth, github);',
+    'const health = useCLIHealth();',
+    'const actions = useQuickActions();',
     {
       // The configured owner is the one file allowed to build these options.
       source: 'utils.workspace.get.setData({ id }, detail); getQueryKey(trpc.workspace.get);',
@@ -142,6 +167,20 @@ describeRuleFixtures('query-owner', {
     {
       source: 'trpc.workspace.listChildren.useQuery({ parentWorkspaceId }, { enabled });',
       file: childWorkspacesOwner,
+    },
+    {
+      source: 'trpc.admin.checkCLIHealth.useQuery({ forceRefresh: false }, options);',
+      file: cliHealthOwner,
+    },
+    {
+      // Recheck fetches a fresh check and publishes it to the shared key.
+      source:
+        'const health = await utils.admin.checkCLIHealth.fetch({ forceRefresh: true }); utils.admin.checkCLIHealth.setData({ forceRefresh: false }, health);',
+      file: cliHealthRefresh,
+    },
+    {
+      source: 'trpc.session.listQuickActions.useQuery(undefined, options);',
+      file: quickActionsOwner,
     },
   ],
 });
@@ -210,6 +249,33 @@ describe('query owners', () => {
         procedures: ['session.listSubagents'],
         use: 'src/client/features/subagents/use-subagent-list.ts',
         owners: ['src/client/features/subagents/use-subagent-list.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['admin.checkCLIHealth'],
+        use: 'src/client/data/cli-health-queries.ts',
+        owners: [
+          'src/client/data/cli-health-queries.ts',
+          'src/client/data/use-cli-health-refresh.ts',
+        ],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['session.listQuickActions'],
+        use: 'src/client/data/quick-action-queries.ts',
+        owners: ['src/client/data/quick-action-queries.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['project.listSlashCommands'],
+        use: 'src/client/data/slash-command-queries.ts',
+        owners: ['src/client/data/slash-command-queries.ts'],
+        helpers: 'cache',
+      },
+      {
+        procedures: ['portShare.getStatus'],
+        use: 'src/client/data/use-port-sharing.ts',
+        owners: ['src/client/data/use-port-sharing.ts'],
         helpers: 'cache',
       },
     ]);

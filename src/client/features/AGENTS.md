@@ -21,7 +21,9 @@ features, components and hooks may compose layouts; design-system stories may
 use app components and layouts. Nothing else is.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
-intentional public capability, not to expose an internal helper to one caller.
+intentional public capability, not to expose an internal helper to one caller. A
+barrel exports each name; `factory/no-barrel-export-star` rejects `export *` in
+a feature's `index.ts`.
 
 ## View and container
 
@@ -59,10 +61,10 @@ When multiple features need the same code:
   and cache helpers) → `src/client/data/` ([guide](../data/AGENTS.md)).
 - Feature-agnostic React hook → `src/client/hooks/`. A hook about one domain
   belongs to its feature, which exports it when another feature or the shell
-  needs it (as `workspace` does `useToggleRatcheting`). Two shared reads stay
-  there: `use-workspace-drawer`, the workspace breakpoint the shared terminal
-  also reads, and `use-port-sharing`, a server capability that `markdown` and
-  `workspace` both read and no feature owns.
+  needs it (as `workspace` does `useToggleRatcheting`). `use-workspace-drawer`,
+  the workspace breakpoint the shared terminal also reads, stays there; a shared
+  tRPC read that no feature owns, such as `use-port-sharing`, goes to
+  `src/client/data/`.
 - Test or Storybook helper that tests or stories in other directories use →
   `src/client/testing/`; one that backend tests also use → `src/test-utils/`.
 - Shared component → `src/client/components/`. Preserve lazy split points;

@@ -121,10 +121,10 @@ color: the palette test checks it on every tone's surface, while the foreground
 color falls below AA on some tints (Solarized). Pass `role="alert"` for an error
 raised by an action and `role="status"` for a polite live update.
 
-Its layout is `Callout` in `src/components/ui/callout.tsx`. App code uses
-`StatusCallout`; only the design system, which cannot import app components,
-composes `Callout` with the tone map's surface and icon, as
-`mermaid-diagram.tsx` does.
+Its layout is a private `Callout` in the same file. The callout stays in
+`src/client/components/` with `StatusIcon`, `StatusDot` and `StatusChip` rather
+than in the design system: no primitive renders a status message, so moving the
+family would only widen `src/components/ui/`.
 
 `FieldError` is the plain inline error under a field or a form: a rejected
 value, or a failed submit of that form. It is `text-destructive` at `text-sm`,
@@ -133,6 +133,13 @@ Give it an `id` and point the field's `aria-describedby` at it. A failed load, a
 failed action from a button outside a form (pause, delete, acknowledge, retry)
 and an error with a title or actions are danger `StatusCallout`s
 (`QueryErrorState` for a query with nothing to show).
+
+`factory/no-raw-alert-role` rejects `role="alert"` in `src/client` on any
+element but `StatusCallout`, outside tests and stories; a visually hidden
+(`sr-only`) live region passes.
+[`no-raw-alert-role.exceptions.json`](../lint-rules/rules/no-raw-alert-role.exceptions.json)
+lists `FieldError` itself, the error boundary's recovery pages and the agent
+error strip's nested alert.
 
 `StatusChip` uses `text-2xs` at its default `sm` size and `text-xs` at `md`,
 with an optional tone icon, and passes span attributes through (`title`, `role`,
