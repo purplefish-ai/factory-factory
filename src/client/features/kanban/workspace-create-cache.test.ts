@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import {
   applyOptimisticCreate,
+  createOptimisticWorkspaceId,
   dropDeliveredOptimistic,
   dropOptimistic,
   optimisticWorkspaceRow,
@@ -163,8 +164,14 @@ describe('dropDeliveredOptimistic', () => {
   });
 
   it('writes nothing until the created workspace is listed', () => {
-    // A same-named row listed before the request and a new row with another name.
-    const current = withRows(optimistic, row('existing', 'Fix the bug'), row('live'));
+    // A same-named row listed before the request, a new row with another name
+    // and another launch's placeholder with the same name.
+    const current = withRows(
+      optimistic,
+      row('existing', 'Fix the bug'),
+      row('live'),
+      row(createOptimisticWorkspaceId(), 'Fix the bug')
+    );
     expect(dropDeliveredOptimistic(current, optimistic, listedIds)).toBeUndefined();
   });
 

@@ -14,6 +14,7 @@ import {
 import {
   applyOptimisticCreate,
   type CreateWorkspaceInput,
+  createOptimisticWorkspaceId,
   dropDeliveredOptimistic,
   dropOptimistic,
   optimisticWorkspaceRow,
@@ -48,10 +49,6 @@ interface CreateWorkspaceContext<TMeta> {
 /** What the composer and the pending workspace route show for a failed request. */
 export function workspaceCreationFailureMessage(error: { message: string }) {
   return `Couldn't create workspace. ${error.message}`;
-}
-
-function createOptimisticWorkspaceId() {
-  return `optimistic-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 /**
