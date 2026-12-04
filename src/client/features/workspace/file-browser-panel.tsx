@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { runInBackground } from '@/client/lib/background-task';
@@ -52,8 +53,19 @@ function WorkspaceFiles({ workspaceId }: FileBrowserPanelProps) {
   return (
     <FileTreeProvider workspaceId={workspaceId}>
       <div className="h-full flex flex-col">
-        <div className="flex shrink-0 items-center gap-1 border-b px-2 py-1">
-          <div className="relative min-w-0 flex-1">
+        <PanelHeader
+          variant="toolbar"
+          actions={
+            <IconButton
+              label={searchTerm ? 'Refresh file search' : 'Refresh file tree'}
+              size="icon-xs"
+              onClick={handleRefresh}
+            >
+              <ArrowsClockwiseIcon />
+            </IconButton>
+          }
+        >
+          <div className="relative">
             <MagnifyingGlassIcon
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -88,14 +100,7 @@ function WorkspaceFiles({ workspaceId }: FileBrowserPanelProps) {
               </IconButton>
             )}
           </div>
-          <IconButton
-            label={searchTerm ? 'Refresh file search' : 'Refresh file tree'}
-            size="icon-xs"
-            onClick={handleRefresh}
-          >
-            <ArrowsClockwiseIcon />
-          </IconButton>
-        </div>
+        </PanelHeader>
 
         <ScrollArea className="flex-1">
           <div className="p-1">

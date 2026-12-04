@@ -1,6 +1,7 @@
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { Link } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
 import { AgentRunHistoryQuery, describeAgentSchedule } from '@/client/features/agents';
@@ -131,13 +132,12 @@ export function PeriodicTaskPanel({ periodicTaskId, projectId }: PeriodicTaskPan
           isRetrying={task.isFetching}
         />
       ) : null}
-      <div className="space-y-2 border-b bg-muted/30 px-3 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <RobotIcon className="size-3.5 text-muted-foreground" />
-          <span className="min-w-0 break-words text-sm font-medium">{agent.name}</span>
-          <Badge variant="secondary">{agent.isEnabled ? 'Active' : 'Paused'}</Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">{describeAgentSchedule(agent)}</p>
+      <PanelHeader
+        icon={<RobotIcon />}
+        title={agent.name}
+        meta={<Badge variant="secondary">{agent.isEnabled ? 'Active' : 'Paused'}</Badge>}
+        description={describeAgentSchedule(agent)}
+      >
         <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
           {agent.prompt}
         </p>
@@ -151,7 +151,7 @@ export function PeriodicTaskPanel({ periodicTaskId, projectId }: PeriodicTaskPan
         >
           Manage automation
         </Link>
-      </div>
+      </PanelHeader>
       <div className="p-3">
         {project.error && project.data ? (
           <QueryRefreshError

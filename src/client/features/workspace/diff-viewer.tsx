@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { EmptyState } from '@/client/components/empty-state';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -128,24 +129,23 @@ export function DiffViewer({ workspaceId, filePath, tabId }: DiffViewerProps) {
       >
         {() => (
           <div className="flex min-h-0 flex-1 flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between gap-2 px-4 py-2 border-b bg-muted/30">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileCodeIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="text-sm font-mono text-foreground truncate">{filePath}</span>
-              </div>
-              {isMarkdown && (
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  onClick={() => setShowPreview(!showPreview)}
-                  className="flex-shrink-0"
-                >
-                  {showPreview ? <FileCodeIcon /> : <EyeIcon />}
-                  {showPreview ? 'Diff' : 'Preview'}
-                </Button>
-              )}
-            </div>
+            <PanelHeader
+              variant="file"
+              icon={<FileCodeIcon />}
+              title={filePath}
+              actions={
+                isMarkdown && (
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => setShowPreview(!showPreview)}
+                  >
+                    {showPreview ? <FileCodeIcon /> : <EyeIcon />}
+                    {showPreview ? 'Diff' : 'Preview'}
+                  </Button>
+                )
+              }
+            />
 
             {/* Content */}
             {isMarkdown && showPreview ? (

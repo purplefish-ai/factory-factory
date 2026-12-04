@@ -2,6 +2,7 @@ import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { StatusDot } from '@/client/components/status-indicators';
@@ -222,7 +223,7 @@ function CombinedChangesContent({
     return (
       <div className="h-full flex flex-col">
         {(noMergeBase || hasIndicatorEntries || partialDataWarning) && (
-          <div className="p-2 border-b">{decorators}</div>
+          <PanelHeader variant="toolbar">{decorators}</PanelHeader>
         )}
         <div className="flex-1 min-h-0 p-1">
           <ChangeTreeView

@@ -1,6 +1,7 @@
 import { EnvelopeSimpleIcon } from '@phosphor-icons/react/dist/csr/EnvelopeSimple';
 import { useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { StatusChip } from '@/client/components/status-indicators';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
@@ -63,7 +64,7 @@ function WorkspaceInbox({ workspaceId }: { workspaceId: string }) {
     <section aria-label="Workspace inbox" className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         {mail.data?.pages.at(-1)?.wakeAmbiguous && (
-          <div className="space-y-2 border-b bg-muted/30 p-3 text-xs">
+          <PanelHeader className="text-xs">
             <p>Delivery could not be confirmed. Retrying may notify the agent again.</p>
             <Button
               variant="outline"
@@ -79,7 +80,7 @@ function WorkspaceInbox({ workspaceId }: { workspaceId: string }) {
                 Couldn't retry mail notification. {retryWake.error.message}
               </p>
             )}
-          </div>
+          </PanelHeader>
         )}
         <QueryState
           query={mailQuery}
