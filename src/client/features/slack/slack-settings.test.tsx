@@ -91,7 +91,7 @@ it('offers a setup guide and links to Slack before a workspace is connected', ()
   ).find((item) => item.textContent === 'Slack setup guide');
   const guide = summary?.closest('[data-slot="collapsible"]');
   expect(summary?.getAttribute('aria-expanded')).toBe('false');
-  flushSync(() => summary?.click());
+  act(() => summary?.click());
   expect(summary?.getAttribute('aria-expanded')).toBe('true');
   expect(guide?.querySelector('a[href="https://api.slack.com/apps"]')?.getAttribute('target')).toBe(
     '_blank'
