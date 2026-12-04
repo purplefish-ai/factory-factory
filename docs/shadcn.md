@@ -97,6 +97,24 @@ The `factory/button-icon-size`, `factory/button-size-variant`,
 `factory/icon-button-tooltip`, `factory/tooltip-provider-root` and
 `factory/focus-ring` lint rules enforce this ([rules](../lint-rules/rules/)).
 
+## Disclosures, output and copy
+
+Show-and-hide sections use `Disclosure` from
+`src/client/components/disclosure.tsx`, built on `Collapsible`: one summary
+button with the shared chevron and `focus-ring`. Closed content stays mounted
+and hidden, as in `<details>`; `lazy` mounts it only while open. A trigger
+placed away from its content composes `DisclosureRoot`, `DisclosureTrigger`,
+`DisclosureContent` and `DisclosureChevron`. `factory/no-raw-details` rejects
+`<details>` in `src/client`, outside tests and stories.
+
+Preformatted tool output, commands and raw JSON use `OutputBlock` from
+`src/client/components/output-block.tsx`, with a `tone` and a `maxHeight` (no
+cap by default, or `xs`, `sm`, `md` or `lg`); `factory/no-raw-pre` enforces it
+in `src/client/features/chat/agent-activity`, outside tests and stories. Code
+viewers, terminals, diff lines and log panels keep their own `<pre>`. A copy
+action is `CopyButton` from `src/client/components/copy-button.tsx`: labelled or
+icon-only, with a check while copied and a polite announcement.
+
 ## Touch and keyboard action visibility
 
 Secondary actions use the `hover-reveal` utility from `src/client/globals.css`.

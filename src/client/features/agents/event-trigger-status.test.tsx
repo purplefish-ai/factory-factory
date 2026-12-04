@@ -158,10 +158,10 @@ describe('EventTriggerCard', () => {
         />
       )
     );
-    const details = container.querySelector('details');
-    expect(details?.open).toBe(false);
+    const details = container.querySelector('[data-slot="collapsible"]');
+    expect(details?.getAttribute('data-state')).toBe('closed');
     const visible = [...container.querySelector('article')!.children]
-      .filter((child) => child.tagName !== 'DETAILS')
+      .filter((child) => child !== details)
       .map((child) => child.textContent)
       .join(' ');
     expect(visible).toContain('Investigate labeled issues');

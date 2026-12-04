@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
+import { OutputBlock } from '@/client/components/output-block';
 import { StatusChip } from '@/client/components/status-indicators';
 import type { StatusTone } from '@/client/lib/status-tones';
 import type { AgentPausedReasonCode } from '@/shared/agent-management';
@@ -164,33 +166,34 @@ export function EventTriggerCard({ trigger, action }: { trigger: Trigger; action
           />
         )}
       {action}
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Details</summary>
-        <div className="mt-2 space-y-1">
-          <p className="break-words">Trigger {trigger.id}</p>
-          <p>
-            {membership(trigger)} · Activation state {trigger.activationState} ·{' '}
-            {trigger.isEnabled ? 'Enabled' : 'Disabled'}
-            {trigger.pausedReasonCode ? ` · ${trigger.pausedReasonCode}` : ''}
-          </p>
-          <p>
-            Trigger revision {trigger.triggerRevision} · Activation generation{' '}
-            {trigger.activationGeneration}
-          </p>
-          <p>Capability {trigger.capability.reasonCode}</p>
-          <p>
-            Source health{' '}
-            {trigger.sourceHealth
-              ? `${trigger.sourceHealth.state}${trigger.sourceHealth.reasonCode ? ` · ${trigger.sourceHealth.reasonCode}` : ''}`
-              : 'unavailable'}
-          </p>
-          {trigger.configuration && (
-            <pre className="whitespace-pre-wrap break-words">
-              {JSON.stringify(trigger.configuration, null, 2)}
-            </pre>
-          )}
-        </div>
-      </details>
+      <Disclosure
+        summary="Details"
+        className="text-xs text-muted-foreground"
+        contentClassName="mt-2 space-y-1"
+      >
+        <p className="break-words">Trigger {trigger.id}</p>
+        <p>
+          {membership(trigger)} · Activation state {trigger.activationState} ·{' '}
+          {trigger.isEnabled ? 'Enabled' : 'Disabled'}
+          {trigger.pausedReasonCode ? ` · ${trigger.pausedReasonCode}` : ''}
+        </p>
+        <p>
+          Trigger revision {trigger.triggerRevision} · Activation generation{' '}
+          {trigger.activationGeneration}
+        </p>
+        <p>Capability {trigger.capability.reasonCode}</p>
+        <p>
+          Source health{' '}
+          {trigger.sourceHealth
+            ? `${trigger.sourceHealth.state}${trigger.sourceHealth.reasonCode ? ` · ${trigger.sourceHealth.reasonCode}` : ''}`
+            : 'unavailable'}
+        </p>
+        {trigger.configuration && (
+          <OutputBlock tone="none" wrap>
+            {JSON.stringify(trigger.configuration, null, 2)}
+          </OutputBlock>
+        )}
+      </Disclosure>
     </article>
   );
 }

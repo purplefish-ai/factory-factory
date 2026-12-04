@@ -42,10 +42,11 @@ export const Answered: Story = {
     await expect(canvas.getByRole('region', { name: 'Answered' })).toBeVisible();
     await expect(canvas.getByText('Include the workspace name when available.')).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(2);
-    const detail = canvas.getByText('Raw tool details');
-    await expect(detail.closest('details')).not.toHaveAttribute('open');
+    const detail = canvas.getByRole('button', { name: 'Raw tool details' });
+    await expect(detail).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(detail);
-    await expect(detail.closest('details')).toHaveAttribute('open');
+    await expect(detail).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText(/"tool": "AskUserQuestion"/)).toBeVisible();
   },
 };
 

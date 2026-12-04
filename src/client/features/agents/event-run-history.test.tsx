@@ -329,7 +329,9 @@ describe('EventRunHistory', () => {
     expect(attention.textContent).toContain('The first message may have reached the agent');
     // The reason code stays available for support, behind its readable phrase.
     expect(attention.querySelector('[title="DELIVERY_UNCERTAIN"]')).not.toBeNull();
-    expect(attention.querySelector('details')?.textContent).toContain('DELIVERY_UNCERTAIN');
+    expect(attention.querySelector('[data-slot="collapsible"]')?.textContent).toContain(
+      'DELIVERY_UNCERTAIN'
+    );
 
     const queued = runArticle('run-queued');
     expect(queued.textContent).toContain('Queued');

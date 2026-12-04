@@ -36,6 +36,11 @@ afterEach(async () => {
   await act(() => root.unmount());
   document.body.innerHTML = '';
 });
+// The settings disclosures are buttons too; these are the form's own actions.
+const ACTION_BUTTONS = 'button:not([aria-expanded])';
+function actionButton() {
+  return document.querySelector<HTMLButtonElement>(ACTION_BUTTONS);
+}
 function edit(label: string, value: string) {
   const input = document.querySelector(`[aria-label="${label}"]`);
   if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) {
@@ -200,9 +205,9 @@ it('creates with the user-edited instructions and filter, preserving event setti
   const create = vi.fn().mockResolvedValue({ ...proposal, agentDefinitionId: 'agent-1' });
   await act(() => root.render(createElement(AgentProposalEditor, { proposal, onCreate: create })));
   expect(document.body.textContent).toContain('#customer-feedback');
-  expect([...document.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
-    'Create automation',
-  ]);
+  expect(
+    [...document.querySelectorAll(ACTION_BUTTONS)].map((button) => button.textContent)
+  ).toEqual(['Create automation']);
   edit('Instructions', 'Investigate using the dev database.');
   edit('Filter 1', 'Investigate uncertain cases too.');
   await submit();
@@ -225,7 +230,7 @@ it('creates with the user-edited instructions and filter, preserving event setti
     })
   );
   expect(document.body.textContent).toContain('Automation created');
-  expect(document.querySelector('button')?.textContent).toBe('Edit automation');
+  expect(actionButton()?.textContent).toBe('Edit automation');
 });
 
 it('preserves edits and surfaces a failed acceptance', async () => {
@@ -284,7 +289,7 @@ it('disables creation while a request is pending', async () => {
   );
   await act(() => root.render(createElement(AgentProposalEditor, { proposal, onCreate: create })));
   await submit();
-  expect(document.querySelector('button')?.disabled).toBe(true);
+  expect(actionButton()?.disabled).toBe(true);
   await act(async () => {
     finish({ ...proposal, agentDefinitionId: 'agent-1' });
     await Promise.resolve();
@@ -302,9 +307,9 @@ it('allows editing an already-created agent through the same widget', async () =
   await act(() =>
     root.render(createElement(AgentProposalEditor, { proposal: saved, onCreate: update }))
   );
-  await act(() => document.querySelector('button')?.click());
+  await act(() => actionButton()?.click());
   edit('Instructions', 'Revised task instructions.');
-  expect(document.querySelector('button')?.textContent).toBe('Save changes');
+  expect(actionButton()?.textContent).toBe('Save changes');
   await submit();
   expect(update).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -327,7 +332,7 @@ it('combines local filter edits with newer conversational instructions', async (
     root.render(createElement(AgentProposalEditor, { proposal: revised, onCreate: create }))
   );
   expect(document.body.textContent).toContain('newer proposal');
-  await act(() => document.querySelector('button')?.click());
+  await act(() => actionButton()?.click());
   expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Instructions"]')?.value).toBe(
     'Use a fresh development database.'
   );

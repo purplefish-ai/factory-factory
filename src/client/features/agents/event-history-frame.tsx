@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DescriptionList } from './description-list';
 import { describeEventReason } from './event-history-reasons';
 
 /** The parts of a paged history query the frame reads. */
@@ -132,16 +134,8 @@ export function EventHistoryDetails({
   rows: ReadonlyArray<readonly [label: string, value: ReactNode]>;
 }) {
   return (
-    <details className="text-muted-foreground">
-      <summary className="cursor-pointer select-none">Details</summary>
-      <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt>{label}</dt>
-            <dd className="break-all">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <Disclosure summary="Details" className="text-muted-foreground" contentClassName="mt-2">
+      <DescriptionList rows={rows} valueClassName="break-all" />
+    </Disclosure>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { Disclosure } from '@/client/components/disclosure';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { AgentSpecification } from '@/shared/agent-proposal';
@@ -104,16 +105,15 @@ export function AgentTriggerEditor({
           rows={3}
         />
       </div>
-      <details className="min-w-0 text-xs">
-        <summary className="cursor-pointer text-muted-foreground">Event settings</summary>
+      <Disclosure summary="Event settings" className="text-xs" contentClassName="mt-2">
         <Textarea
           aria-label={`Event settings ${index + 1}`}
-          className="mt-2 max-w-full font-mono text-xs"
+          className="max-w-full font-mono text-xs"
           value={trigger.event}
           onChange={(event) => onChange('event', event.target.value)}
           rows={8}
         />
-      </details>
+      </Disclosure>
     </div>
   );
 }

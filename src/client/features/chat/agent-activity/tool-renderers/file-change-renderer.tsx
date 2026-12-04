@@ -5,6 +5,8 @@ import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
 import { FilePlusIcon } from '@phosphor-icons/react/dist/csr/FilePlus';
 import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { memo } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
+import { OutputBlock } from '@/client/components/output-block';
 import { StatusChip, StatusIcon } from '@/client/components/status-indicators';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import type { StatusTone } from '@/client/lib/status-tones';
@@ -154,14 +156,11 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
                   </div>
                 )}
                 {change.diff && (
-                  <details className="mt-1 text-xs">
-                    <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-                      Diff preview
-                    </summary>
-                    <pre className="mt-1 overflow-x-auto max-h-36 overflow-y-auto rounded bg-muted px-1.5 py-1">
+                  <Disclosure summary="Diff preview" className="mt-1 text-xs">
+                    <OutputBlock maxHeight="md">
                       {truncateContent(change.diff, DIFF_PREVIEW_TRUNCATE)}
-                    </pre>
-                  </details>
+                    </OutputBlock>
+                  </Disclosure>
                 )}
               </div>
             );
@@ -176,14 +175,9 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
       )}
 
       {raw && (
-        <details className="text-xs">
-          <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-            Raw payload
-          </summary>
-          <pre className="mt-1 overflow-x-auto max-h-40 overflow-y-auto rounded bg-muted px-1.5 py-1">
-            {truncateContent(raw, RAW_PAYLOAD_TRUNCATE)}
-          </pre>
-        </details>
+        <Disclosure summary="Raw payload" className="text-xs">
+          <OutputBlock maxHeight="md">{truncateContent(raw, RAW_PAYLOAD_TRUNCATE)}</OutputBlock>
+        </Disclosure>
       )}
     </div>
   );

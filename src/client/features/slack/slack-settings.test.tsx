@@ -86,13 +86,13 @@ async function submit() {
 it('offers a setup guide and links to Slack before a workspace is connected', () => {
   mount();
 
-  const summary = Array.from(document.querySelectorAll('summary')).find(
-    (item) => item.textContent === 'Slack setup guide'
-  );
-  const guide = summary?.closest('details');
-  expect(guide?.open).toBe(false);
-  summary?.click();
-  expect(guide?.open).toBe(true);
+  const summary = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')
+  ).find((item) => item.textContent === 'Slack setup guide');
+  const guide = summary?.closest('[data-slot="collapsible"]');
+  expect(summary?.getAttribute('aria-expanded')).toBe('false');
+  act(() => summary?.click());
+  expect(summary?.getAttribute('aria-expanded')).toBe('true');
   expect(guide?.querySelector('a[href="https://api.slack.com/apps"]')?.getAttribute('target')).toBe(
     '_blank'
   );

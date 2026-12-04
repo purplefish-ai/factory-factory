@@ -16,22 +16,22 @@ it('keeps an expanded diff attached to its file when another change is inserted'
 
   try {
     render([change]);
-    const details = container.querySelector('details');
-    expect(details).not.toBeNull();
-    if (!details) {
+    const preview = container.querySelector('[data-slot="collapsible"]');
+    const toggle = preview?.querySelector<HTMLButtonElement>('button[aria-expanded]');
+    if (!(preview && toggle)) {
       throw new Error('Expected a diff preview');
     }
-    details.open = true;
+    flushSync(() => toggle.click());
 
     render([
       { path: 'src/b.ts', kind: 'create', diff: '+new' },
       { ...change, diff: '+updated' },
     ]);
 
-    const previews = container.querySelectorAll('details');
-    expect(previews[0]?.open).toBe(false);
-    expect(previews[1]).toBe(details);
-    expect(previews[1]?.open).toBe(true);
+    const previews = container.querySelectorAll('[data-slot="collapsible"]');
+    expect(previews[0]?.getAttribute('data-state')).toBe('closed');
+    expect(previews[1]).toBe(preview);
+    expect(previews[1]?.getAttribute('data-state')).toBe('open');
     expect(previews[1]?.textContent).toContain('+updated');
   } finally {
     root.unmount();

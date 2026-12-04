@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { Disclosure } from '@/client/components/disclosure';
 import {
   AgentTriggerEditor,
   firstSlackReaction,
@@ -24,10 +25,13 @@ export function EventAgentEditor(props: EventAgentEditorProps) {
     <section className="min-w-0 space-y-5" aria-label="Saved event editor">
       <h2 className="text-xl font-semibold">Edit automation</h2>
       <p className="text-sm break-words">{editor.baseline.name}</p>
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Details</summary>
-        <p className="mt-2">Saved management revision {editor.baseline.managementRevision}</p>
-      </details>
+      <Disclosure
+        summary="Details"
+        className="text-xs text-muted-foreground"
+        contentClassName="mt-2"
+      >
+        <p>Saved management revision {editor.baseline.managementRevision}</p>
+      </Disclosure>
       {(inspectOnly || editor.replacementMode) && <EventAgentInspection agent={editor.baseline} />}
       {inspectOnly ? (
         <div className="space-y-3">

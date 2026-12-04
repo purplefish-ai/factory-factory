@@ -1,5 +1,5 @@
-import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
+import { Disclosure } from '@/client/components/disclosure';
 import { PR_UPDATE_QUEUED_TEXT, type PRUpdateDeliveryState } from '@/shared/pr-monitoring';
 
 export function PRUpdateRenderer({
@@ -29,16 +29,14 @@ export function PRUpdateRenderer({
   return (
     <div className="min-w-0 py-1">
       {hasDetails ? (
-        <details className="group">
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-sm focus-ring [&::-webkit-details-marker]:hidden">
-            {heading}
-            <CaretRightIcon
-              className="h-3 w-3 shrink-0 text-muted-foreground transition-transform group-open:rotate-90"
-              aria-hidden="true"
-            />
-          </summary>
-          <p className="mt-2 pl-5.5 text-sm whitespace-pre-wrap break-words">{body}</p>
-        </details>
+        <Disclosure
+          summary={heading}
+          chevron="end"
+          triggerClassName="gap-2"
+          contentClassName="mt-2"
+        >
+          <p className="pl-5.5 text-sm whitespace-pre-wrap break-words">{body}</p>
+        </Disclosure>
       ) : (
         <div role="status">{heading}</div>
       )}

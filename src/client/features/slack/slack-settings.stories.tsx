@@ -37,11 +37,10 @@ export const SetupGuide: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const summary = canvas.getByText('Slack setup guide', { selector: 'summary' });
-    const guide = summary.closest('details');
-    await expect(guide).not.toHaveAttribute('open');
+    const summary = canvas.getByRole('button', { name: 'Slack setup guide' });
+    await expect(summary).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(summary);
-    await expect(guide).toHaveAttribute('open');
+    await expect(summary).toHaveAttribute('aria-expanded', 'true');
     await expect(canvas.getByRole('link', { name: 'Your Apps in Slack' })).toHaveAttribute(
       'href',
       'https://api.slack.com/apps'

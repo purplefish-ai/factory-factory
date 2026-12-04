@@ -1,10 +1,14 @@
+import { Disclosure } from '@/client/components/disclosure';
+
 export function SlackSetupGuide() {
   return (
-    <details className="rounded-lg border p-3 text-sm">
-      <summary className="cursor-pointer rounded-sm font-medium focus-ring">
-        Slack setup guide
-      </summary>
-      <ol className="mt-3 list-decimal space-y-3 ps-5 text-muted-foreground [&_code]:font-mono [&_strong]:font-medium [&_strong]:text-foreground">
+    <Disclosure
+      summary="Slack setup guide"
+      className="rounded-lg border p-3 text-sm"
+      triggerClassName="font-medium text-foreground"
+      contentClassName="mt-3"
+    >
+      <ol className="list-decimal space-y-3 ps-5 text-muted-foreground [&_code]:font-mono [&_strong]:font-medium [&_strong]:text-foreground">
         <li>
           <strong>Create a dedicated Slack app.</strong> Open{' '}
           <a
@@ -76,6 +80,6 @@ export function SlackSetupGuide() {
           minutes. The trigger shows <strong>Listening</strong> after the test succeeds.
         </li>
       </ol>
-    </details>
+    </Disclosure>
   );
 }

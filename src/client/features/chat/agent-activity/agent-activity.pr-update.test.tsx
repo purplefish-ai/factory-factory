@@ -54,7 +54,7 @@ it.each(['queued', 'committed', 'restored', 'failed'] as const)(
       })
     );
     expect(html).toContain('PR update');
-    expect(html.includes('<details')).toBe(phase !== 'queued');
+    expect(html.includes('aria-expanded=')).toBe(phase !== 'queued');
     expect(html.includes('CI_FAILED: test failed')).toBe(phase !== 'queued');
     expect(html.includes('queued for next turn')).toBe(phase === 'queued');
     if (phase === 'failed') {

@@ -1,7 +1,9 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
+import { Disclosure } from '@/client/components/disclosure';
 import { MarkdownRenderer } from '@/client/components/markdown';
+import { OutputBlock } from '@/client/components/output-block';
 import { withOccurrenceKeys } from '@/client/lib/list-keys';
 import { cn } from '@/lib/utils';
 import type { AgentMessage } from '@/shared/acp-protocol';
@@ -74,16 +76,19 @@ export function QuestionResponseRenderer({
         </dl>
       )}
       {showDetails && (
-        <details className="mt-2 text-xs text-muted-foreground">
-          <summary className="cursor-pointer hover:text-foreground">Raw tool details</summary>
-          <pre className="mt-1.5 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded bg-muted/50 p-2">
+        <Disclosure
+          summary="Raw tool details"
+          className="mt-2 text-xs text-muted-foreground"
+          contentClassName="mt-1.5"
+        >
+          <OutputBlock tone="subtle" maxHeight="lg" wrap>
             {JSON.stringify(
               { tool: details.toolName, input: details.input, result: details.result },
               null,
               2
             )}
-          </pre>
-        </details>
+          </OutputBlock>
+        </Disclosure>
       )}
     </section>
   );

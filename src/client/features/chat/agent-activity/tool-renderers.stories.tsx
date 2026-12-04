@@ -301,6 +301,45 @@ export const ToolUseUnknown: Story = {
   },
 };
 
+/** A subagent launch; parameters it does not show sit in a collapsed disclosure. */
+export const ToolUseTaskWithParameters: Story = {
+  args: {
+    message: createToolUseClaudeMessage('Task', {
+      subagent_type: 'Explore',
+      description: 'Find the tool renderers',
+      prompt: 'List every component under agent-activity that renders a <pre> block.',
+      run_in_background: true,
+    }),
+    defaultOpen: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const parameters = await canvas.findByRole('button', { name: 'Additional parameters' });
+    await expect(parameters).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(parameters);
+    await expect(canvas.getByText(/"run_in_background": true/)).toBeVisible();
+    await expect(canvas.queryByText(/"prompt"/)).not.toBeInTheDocument();
+  },
+};
+
+/** A Codex run: the command wraps; its argv and other parameters are collapsed. */
+export const ToolUseRunWithArguments: Story = {
+  args: {
+    message: createToolUseClaudeMessage('Run pnpm test', {
+      command: ['pnpm', 'test', '--', 'src/client/components/disclosure.test.tsx'],
+      cwd: '/workspace/factory-factory',
+      timeout_ms: 120_000,
+    }),
+    defaultOpen: true,
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Invocation args' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Additional parameters' }));
+    await expect(canvas.getByText(/"timeout_ms": 120000/)).toBeVisible();
+  },
+};
+
 export const ToolUseFileChange: Story = {
   args: {
     message: createToolUseClaudeMessage('fileChange', createSampleCodexFileChangeInput()),

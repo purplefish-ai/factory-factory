@@ -1,10 +1,13 @@
-import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
-import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
-import { useId, useState } from 'react';
+import { useState } from 'react';
+import { CopyButton } from '@/client/components/copy-button';
+import {
+  DisclosureChevron,
+  DisclosureContent,
+  DisclosureRoot,
+  DisclosureTrigger,
+} from '@/client/components/disclosure';
+import { IconButton } from '@/client/components/icon-button';
 import { StatusCallout } from '@/client/components/status-callout';
-import { useCopyToClipboard } from '@/client/hooks/use-copy-to-clipboard';
-import { Button } from '@/components/ui/button';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 
@@ -40,67 +43,53 @@ function ErrorLifecycleRow({
   className?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const { copied, copy } = useCopyToClipboard();
-  const detailsId = useId();
-  const CopyStateIcon = copied ? CheckIcon : CopyIcon;
 
   return (
-    <StatusCallout
-      tone="danger"
-      data-testid="session-lifecycle-message"
-      data-severity="error"
-      data-expanded={expanded}
-      title={expanded ? 'Error details' : undefined}
-      className={cn('my-2', className)}
-      action={
-        <>
-          <LifecycleTime timestamp={timestamp} />
-          {expanded && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="shrink-0 text-destructive hover:text-destructive"
-              aria-label={copied ? 'Error copied' : 'Copy error'}
-              onClick={() => void copy(text)}
-            >
-              <CopyStateIcon aria-hidden="true" />
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="shrink-0 text-destructive hover:text-destructive"
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            aria-label={expanded ? 'Collapse error' : 'Show full error'}
-            onClick={() => setExpanded((open) => !open)}
-          >
-            <CaretDownIcon
-              aria-hidden="true"
-              className={cn('transition-transform', expanded && 'rotate-180')}
-            />
-          </Button>
-          <span role="status" className="sr-only">
-            {copied ? 'Error copied to the clipboard' : ''}
-          </span>
-        </>
-      }
-    >
-      {expanded ? (
-        <p
-          id={detailsId}
-          className="max-h-80 overflow-y-auto rounded-sm whitespace-pre-wrap focus-ring"
-        >
-          {text}
-        </p>
-      ) : (
-        <p id={detailsId} className="truncate" title={text}>
-          {text}
-        </p>
-      )}
-    </StatusCallout>
+    <DisclosureRoot asChild open={expanded} onOpenChange={setExpanded}>
+      <StatusCallout
+        tone="danger"
+        data-testid="session-lifecycle-message"
+        data-severity="error"
+        data-expanded={expanded}
+        title={expanded ? 'Error details' : undefined}
+        className={cn('my-2', className)}
+        action={
+          <>
+            <LifecycleTime timestamp={timestamp} />
+            {expanded && (
+              <CopyButton
+                display="icon"
+                text={text}
+                label="Copy error"
+                copiedLabel="Error copied"
+                announcement="Error copied to the clipboard"
+                className="shrink-0 text-destructive hover:text-destructive"
+              />
+            )}
+            <DisclosureTrigger asChild>
+              <IconButton
+                size="icon-sm"
+                className="shrink-0 text-destructive hover:text-destructive"
+                label={expanded ? 'Collapse error' : 'Show full error'}
+              >
+                <DisclosureChevron />
+              </IconButton>
+            </DisclosureTrigger>
+          </>
+        }
+      >
+        {!expanded && (
+          <p className="truncate" title={text}>
+            {text}
+          </p>
+        )}
+        <DisclosureContent asChild>
+          <p className="max-h-80 overflow-y-auto rounded-sm whitespace-pre-wrap focus-ring">
+            {text}
+          </p>
+        </DisclosureContent>
+      </StatusCallout>
+    </DisclosureRoot>
   );
 }
 

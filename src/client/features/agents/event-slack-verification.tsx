@@ -1,8 +1,5 @@
-import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
-import { useCopyToClipboard } from '@/client/hooks/use-copy-to-clipboard';
+import { CopyButton } from '@/client/components/copy-button';
 import { formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
-import { Button } from '@/components/ui/button';
 import type { EventAgent } from './types';
 
 type PendingVerification = NonNullable<
@@ -23,8 +20,6 @@ export function SlackVerification({
   reactionEmoji?: string;
   reactorRestricted?: boolean;
 }) {
-  const { copied, copy } = useCopyToClipboard();
-  const CopyStateIcon = copied ? CheckIcon : CopyIcon;
   const received = pending.channels.filter((channel) => channel.verified).length;
   return (
     <section aria-label="Slack test message" className="space-y-2 rounded-md bg-muted/50 p-3">
@@ -53,15 +48,12 @@ export function SlackVerification({
         <code className="min-w-0 break-all rounded border bg-background px-2 py-1 font-mono text-sm">
           {pending.message}
         </code>
-        <Button
-          type="button"
-          size="sm"
+        <CopyButton
+          text={pending.message}
+          label="Copy message"
+          announcement="Test message copied to the clipboard"
           variant="outline"
-          onClick={() => void copy(pending.message)}
-        >
-          <CopyStateIcon aria-hidden="true" />
-          {copied ? 'Copied' : 'Copy message'}
-        </Button>
+        />
       </div>
       <ul className="space-y-1" aria-label="Channels" aria-live="polite">
         {pending.channels.map((channel) => (

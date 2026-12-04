@@ -1,7 +1,12 @@
 import { ArrowCircleUpIcon } from '@phosphor-icons/react/dist/csr/ArrowCircleUp';
-import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useState } from 'react';
+import {
+  DisclosureChevron,
+  DisclosureContent,
+  DisclosureRoot,
+  DisclosureTrigger,
+} from '@/client/components/disclosure';
 import { StatusChip } from '@/client/components/status-indicators';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/lib/query-options';
@@ -120,7 +125,6 @@ export function FactoryUpdateBannerContent({
 }: Props) {
   const { notices, status, automaticUpdate, manualCommand } = updates;
   const [showInstructions, setShowInstructions] = useState(false);
-  const instructionsId = useId();
   const active = isActive(status);
   if (notices.length === 0 && !active && status.phase !== 'failed') {
     return null;
@@ -134,96 +138,93 @@ export function FactoryUpdateBannerContent({
   }[status.phase];
 
   return (
-    <section
-      aria-label="Application updates"
-      className="shrink-0 border-b border-primary/15 bg-primary/5 px-3 py-2 sm:px-4"
-    >
-      <ul className="space-y-2">
-        {notices.map((notice, index) => (
-          <li key={notice.id} className="flex items-start gap-2.5 text-xs">
-            <ArrowCircleUpIcon className="mt-1.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-0.5 [overflow-wrap:anywhere]">
-              <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
-                <p className="font-medium">{notice.label} update available</p>
-                <span className="inline-flex items-center gap-1.5 font-mono text-2xs tabular-nums">
-                  <span className="text-muted-foreground">{notice.currentVersion}</span>
-                  <span className="text-muted-foreground" aria-hidden="true">
-                    →
+    <DisclosureRoot asChild open={showInstructions} onOpenChange={setShowInstructions}>
+      <section
+        aria-label="Application updates"
+        className="shrink-0 border-b border-primary/15 bg-primary/5 px-3 py-2 sm:px-4"
+      >
+        <ul className="space-y-2">
+          {notices.map((notice, index) => (
+            <li key={notice.id} className="flex items-start gap-2.5 text-xs">
+              <ArrowCircleUpIcon
+                className="mt-1.5 size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 space-y-0.5 [overflow-wrap:anywhere]">
+                <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="font-medium">{notice.label} update available</p>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-2xs tabular-nums">
+                    <span className="text-muted-foreground">{notice.currentVersion}</span>
+                    <span className="text-muted-foreground" aria-hidden="true">
+                      →
+                    </span>
+                    <StatusChip tone="info">{notice.latestVersion}</StatusChip>
                   </span>
-                  <StatusChip tone="info">{notice.latestVersion}</StatusChip>
-                </span>
-                {index === 0 && !(active || automaticUpdate) && (
-                  <Button
-                    variant="ghost"
-                    size="compact"
-                    className="text-muted-foreground"
-                    aria-expanded={showInstructions}
-                    aria-controls={showInstructions ? instructionsId : undefined}
-                    onClick={() => setShowInstructions((previous) => !previous)}
-                  >
-                    How to update
-                    <CaretDownIcon
-                      className={`transition-transform ${showInstructions ? 'rotate-180' : ''}`}
-                    />
-                  </Button>
+                  {index === 0 && !(active || automaticUpdate) && (
+                    <DisclosureTrigger asChild>
+                      <Button variant="ghost" size="compact" className="text-muted-foreground">
+                        How to update
+                        <DisclosureChevron />
+                      </Button>
+                    </DisclosureTrigger>
+                  )}
+                </div>
+                {notice.id !== 'factory-factory' && (
+                  <p className="text-muted-foreground">Updates with Factory Factory.</p>
                 )}
               </div>
-              {notice.id !== 'factory-factory' && (
-                <p className="text-muted-foreground">Updates with Factory Factory.</p>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onDismiss(notice.id, notice.latestVersion)}
+                className="shrink-0 text-muted-foreground"
+                aria-label={`Dismiss ${notice.label} update`}
+              >
+                <XIcon />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        {!(active || automaticUpdate) && (
+          <DisclosureContent className="ml-6.5 mt-2 space-y-2 rounded-md border border-border/60 bg-background/60 px-3 py-2.5 text-xs">
+            <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">
+              {manualCommand}
+            </p>
+            <p className="text-muted-foreground">
+              A restart is required after updating. This stops terminals and run scripts.
+            </p>
+          </DisclosureContent>
+        )}
+        {(progress || active || automaticUpdate) && (
+          <div className="ml-6.5 mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+            <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0">
+              {progress && (
+                <p
+                  role={status.phase === 'failed' ? 'alert' : 'status'}
+                  className={
+                    status.phase === 'failed' ? 'text-destructive' : 'text-muted-foreground'
+                  }
+                >
+                  {progress}
+                </p>
+              )}
+              {!active && automaticUpdate && (
+                <p className="text-muted-foreground">
+                  Waits for active agent work to finish. Restart stops terminals and run scripts.
+                </p>
               )}
             </div>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => onDismiss(notice.id, notice.latestVersion)}
-              className="shrink-0 text-muted-foreground"
-              aria-label={`Dismiss ${notice.label} update`}
-            >
-              <XIcon />
-            </Button>
-          </li>
-        ))}
-      </ul>
-      {showInstructions && !(active || automaticUpdate) && (
-        <div
-          id={instructionsId}
-          className="ml-6.5 mt-2 space-y-2 rounded-md border border-border/60 bg-background/60 px-3 py-2.5 text-xs"
-        >
-          <p className="whitespace-pre-wrap leading-relaxed [overflow-wrap:anywhere]">
-            {manualCommand}
-          </p>
-          <p className="text-muted-foreground">
-            A restart is required after updating. This stops terminals and run scripts.
-          </p>
-        </div>
-      )}
-      {(progress || active || automaticUpdate) && (
-        <div className="ml-6.5 mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0">
-            {progress && (
-              <p
-                role={status.phase === 'failed' ? 'alert' : 'status'}
-                className={status.phase === 'failed' ? 'text-destructive' : 'text-muted-foreground'}
-              >
-                {progress}
-              </p>
-            )}
-            {!active && automaticUpdate && (
-              <p className="text-muted-foreground">
-                Waits for active agent work to finish. Restart stops terminals and run scripts.
-              </p>
-            )}
+            <UpdateActions
+              updates={updates}
+              isPending={isPending}
+              onUpdate={onUpdate}
+              onCancel={onCancel}
+              onDismiss={onDismiss}
+            />
           </div>
-          <UpdateActions
-            updates={updates}
-            isPending={isPending}
-            onUpdate={onUpdate}
-            onCancel={onCancel}
-            onDismiss={onDismiss}
-          />
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+    </DisclosureRoot>
   );
 }
 

@@ -1,11 +1,9 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
-import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
+import { CopyButton } from '@/client/components/copy-button';
 import { StatusCallout } from '@/client/components/status-callout';
-import { useCopyToClipboard } from '@/client/hooks/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -36,9 +34,6 @@ export function AgentErrorStrip({
   retryDisabled = false,
   className,
 }: AgentErrorStripProps) {
-  const { copied, copy } = useCopyToClipboard();
-  const CopyStateIcon = copied ? CheckIcon : CopyIcon;
-
   return (
     <section
       aria-label="Agent error"
@@ -99,13 +94,12 @@ export function AgentErrorStrip({
               Restart agent
             </Button>
           )}
-          <Button type="button" size="sm" variant="ghost" onClick={() => void copy(message)}>
-            <CopyStateIcon aria-hidden="true" />
-            {copied ? 'Copied' : 'Copy error'}
-          </Button>
-          <span role="status" className="sr-only">
-            {copied ? 'Error copied to the clipboard' : ''}
-          </span>
+          <CopyButton
+            text={message}
+            label="Copy error"
+            announcement="Error copied to the clipboard"
+            variant="ghost"
+          />
         </div>
       </StatusCallout>
     </section>

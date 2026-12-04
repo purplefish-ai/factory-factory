@@ -151,7 +151,9 @@ describe('EventEvaluationHistory', () => {
     expect(errored.textContent).toContain('Error');
     expect(errored.textContent).toContain("Couldn't read the automation's execution settings");
     expect(errored.textContent).toContain('Next attempt');
-    expect(errored.querySelector('details')?.textContent).toContain('EXECUTION_RESOLUTION_RETRY');
+    expect(errored.querySelector('[data-slot="collapsible"]')?.textContent).toContain(
+      'EXECUTION_RESOLUTION_RETRY'
+    );
 
     // The stored explanation shows only where it says more than the reason phrase.
     expect(skipped.textContent).toContain('The added label does not match.');
