@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { slackConnectInputSchema, type SlackConnectionSummary } from '@/shared/slack-connection';
 import { SlackAppTokenControls } from './slack-app-token';
 import { SlackFollowupHistory, type SlackFollowupHistoryEntry } from './slack-followup-history';
+import { SlackSetupGuide } from './slack-setup-guide';
 
 /** The Slack operation in flight; the row or form that started it shows the spinner. */
 export type SlackPendingOperation =
@@ -62,6 +63,7 @@ export function SlackConnectionsView(props: SlackConnectionsViewProps) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
+        <SlackSetupGuide />
         {props.loading && <Loading size="compact" message="Loading Slack connections…" />}
         {props.error && (
           <p role="alert" className="text-sm text-destructive">

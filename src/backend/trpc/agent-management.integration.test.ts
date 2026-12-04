@@ -17,6 +17,7 @@ let createAgentManagement: typeof import('@/backend/orchestration/agents/agent-m
 let createAgentAuthoring: typeof import('@/backend/orchestration/agents/agent-authoring.orchestrator').createAgentAuthoring;
 let createContext: typeof import('./trpc').createContext;
 let agentRouter: typeof import('./agent.trpc').agentRouter;
+let slackRouter: typeof import('./slack.trpc').slackRouter;
 
 let db: IntegrationDatabase;
 let runtime: typeof import('@/backend/services/agent-definition');
@@ -71,6 +72,7 @@ function makeServices() {
 beforeAll(async () => {
   db = await createIntegrationDatabase();
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
+  ({ slackRouter } = await vi.importActual<typeof import('./slack.trpc')>('./slack.trpc'));
   ({ createContext } = await vi.importActual<typeof import('./trpc')>('./trpc'));
   ({ createAgentManagement } = await vi.importActual<
     typeof import('@/backend/orchestration/agents/agent-management.orchestrator')
@@ -162,6 +164,173 @@ async function save() {
   });
   return { projectId, agentId: accepted.agentDefinitionId! };
 }
+
+async function connectSlack(requestSlack: typeof fetch) {
+  const slack = await db.prisma.agentConnection.create({
+    data: {
+      provider: 'SLACK',
+      externalId: 'team-1',
+      name: 'Team',
+      credentialsEncrypted: 'fake-test-token',
+    },
+  });
+  services.slackConnectionService = new runtime.SlackConnectionService(
+    { encrypt: (value) => value, decrypt: (value) => value },
+    requestSlack
+  );
+  return slack.id;
+}
+
+const reactionChannel = { id: 'C1', name: 'agents', is_member: true, is_archived: false };
+
+function reactionInput(connectionId: string) {
+  return {
+    projectId,
+    connectionId,
+    channelId: 'C1',
+    emoji: ':eyes:',
+    prompt: '  Investigate it.  ',
+  };
+}
+
+it('creates a configured, paused Slack reaction in the project without an authoring workspace', async () => {
+  const slack = await connectSlack((input) => {
+    const url = new URL(String(input));
+    if (url.pathname !== '/api/conversations.info' || url.searchParams.get('channel') !== 'C1') {
+      return Promise.resolve(Response.json({ ok: false, error: 'channel_not_found' }));
+    }
+    return Promise.resolve(Response.json({ ok: true, channel: reactionChannel }));
+  });
+
+  const { id } = await caller.createSlackReaction(reactionInput(slack));
+
+  expect(await caller.get({ projectId, agentId: id })).toMatchObject({
+    specification: {
+      name: ':eyes: in #agents',
+      executionConfig: { version: 1 },
+      slackReactionSettings: {
+        defaultReplyPolicy: 'READ_ONLY',
+        forwardThreadReplies: false,
+        notifyOutcome: true,
+        notifyQuestion: false,
+      },
+      triggers: [
+        {
+          type: 'SLACK_REACTION',
+          connectionId: slack,
+          isEnabled: false,
+          filterInstructions: null,
+          config: {
+            channelIds: ['C1'],
+            emoji: 'eyes',
+            promptTemplate: 'Investigate it.',
+            includeThread: true,
+            replyPolicy: 'INHERIT',
+          },
+        },
+      ],
+    },
+    configuredTriggers: [{ isConfigured: true, activationState: 'PAUSED', isEnabled: false }],
+  });
+  expect(
+    await db.prisma.agentDefinition.findMany({ select: { id: true, isEnabled: true } })
+  ).toEqual([{ id, isEnabled: false }]);
+  expect(await db.prisma.workspace.count()).toBe(0);
+  expect(await db.prisma.agentProposal.count()).toBe(0);
+  expect(repository).not.toHaveBeenCalled();
+  expect(native).not.toHaveBeenCalled();
+});
+
+it.each([
+  'no membership',
+  'archived channel',
+  'already archived project',
+  'project archived during lookup',
+  'disconnected source',
+] as const)('refuses direct Slack reaction creation with %s', async (failure) => {
+  if (failure === 'already archived project') {
+    await db.prisma.project.update({ where: { id: projectId }, data: { isArchived: true } });
+  }
+  const slack = await connectSlack(async () => {
+    if (failure === 'project archived during lookup') {
+      await db.prisma.project.update({ where: { id: projectId }, data: { isArchived: true } });
+    } else if (failure === 'disconnected source') {
+      await services.slackConnectionService.disconnect(slack);
+    }
+    return Response.json({
+      ok: true,
+      channel: {
+        ...reactionChannel,
+        is_member: failure !== 'no membership',
+        is_archived: failure === 'archived channel',
+      },
+    });
+  });
+
+  await expect(caller.createSlackReaction(reactionInput(slack))).rejects.toMatchObject({
+    code: 'PRECONDITION_FAILED',
+  });
+  expect(await db.prisma.agentDefinition.count()).toBe(0);
+});
+
+it.each([{ emoji: '👀' }, { emoji: ':eyes' }, { prompt: ' ' }, { prompt: 'a'.repeat(50_001) }])(
+  'validates emoji and prompt at the direct creation boundary (case %#)',
+  async (invalidInput) => {
+    await expect(
+      caller.createSlackReaction({ ...reactionInput('invalid'), ...invalidInput })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(await db.prisma.agentDefinition.count()).toBe(0);
+  }
+);
+
+it('rejects remote direct Slack reaction creation before writing an automation', async () => {
+  const remoteCaller = agentRouter.createCaller({
+    appContext: {
+      services: { ...services, agentManagement: createAgentManagement(() => services) },
+    },
+    requestTrust: { isLocal: false, remoteAddress: '203.0.113.1' },
+  } as never);
+  await expect(remoteCaller.createSlackReaction(reactionInput(connectionId))).rejects.toMatchObject(
+    {
+      code: 'FORBIDDEN',
+    }
+  );
+  expect(await db.prisma.agentDefinition.count()).toBe(0);
+});
+
+it('pages the Slack channels the bot can read without GitHub discovery', async () => {
+  const slack = await connectSlack((input) => {
+    const url = new URL(String(input));
+    if (url.pathname !== '/api/conversations.list') {
+      return Promise.resolve(Response.json({ ok: false, error: 'unknown_method' }));
+    }
+    if (url.searchParams.get('cursor') === 'next') {
+      return Promise.resolve(
+        Response.json({ ok: true, channels: [{ ...reactionChannel, id: 'C2', name: 'alerts' }] })
+      );
+    }
+    return Promise.resolve(
+      Response.json({
+        ok: true,
+        channels: [reactionChannel, { ...reactionChannel, id: 'C3', is_member: false }],
+        response_metadata: { next_cursor: 'next' },
+      })
+    );
+  });
+  const slackCaller = slackRouter.createCaller({ appContext: { services } } as never);
+
+  await expect(
+    slackCaller.channels({ connectionId: slack, direction: 'forward' })
+  ).resolves.toEqual({
+    channels: [{ id: 'C1', name: 'agents' }],
+    nextCursor: 'next',
+  });
+  await expect(
+    slackCaller.channels({ connectionId: slack, cursor: 'next', direction: 'forward' })
+  ).resolves.toEqual({ channels: [{ id: 'C2', name: 'alerts' }], nextCursor: null });
+  expect(repository).not.toHaveBeenCalled();
+});
+
 it('offers project-owned discovery and truthful explicit preview without native calls on ordinary reads', async () => {
   const owner = await save();
   const sources = await caller.projectSources({ projectId });

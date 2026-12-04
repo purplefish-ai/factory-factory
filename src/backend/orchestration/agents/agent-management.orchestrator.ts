@@ -13,6 +13,7 @@ import {
   agentActivationInputSchema,
   agentSavedUpdateSchema,
   agentSourceResetInputSchema,
+  savedAgentSpecificationSchema,
   type SavedAgentSpecification,
   type AgentSourceValidation,
 } from '@/shared/agent-management';
@@ -20,6 +21,7 @@ import {
   agentDraftValidationInputSchema,
   agentDraftValidationSchema,
   agentProjectSourcesInputSchema,
+  createSlackReactionAutomationSchema,
 } from '@/shared/agent-validation';
 import type { SessionProvider } from '@/shared/core/enums';
 import {
@@ -257,6 +259,34 @@ export function createAgentManagement(getServices: () => Services) {
       } catch {
         throw new ApplicationError('CONFLICT', 'Event recovery context is unavailable or changed.');
       }
+    },
+    async createSlackReaction(input: unknown) {
+      const { projectId, connectionId, channelId, emoji, prompt } =
+        createSlackReactionAutomationSchema.parse(input);
+      const services = getServices();
+      const project = await activeProject(projectId, services);
+      const specification = savedAgentSpecificationSchema.parse({
+        name: `:${emoji}:`,
+        slackReactionSettings: { version: 1 },
+        triggers: [
+          {
+            type: 'SLACK_REACTION',
+            connectionId,
+            description: `React with :${emoji}:`,
+            config: { version: 1, channelIds: [channelId], emoji, promptTemplate: prompt },
+          },
+        ],
+      });
+      const evidence = await resolveProjectAgentSources(project, specification, services);
+      const channel = evidence.sourceNames[`${connectionId}:${channelId}`];
+      const name = channel
+        ? `${specification.name} in ${channel}`.slice(0, 200)
+        : specification.name;
+      return services.agentManagementService.createSaved(
+        projectId,
+        { ...specification, name },
+        evidence
+      );
     },
     async updateSaved(input: unknown) {
       const parsed = agentSavedUpdateSchema.parse(input);

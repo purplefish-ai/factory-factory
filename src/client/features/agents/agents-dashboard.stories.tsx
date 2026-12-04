@@ -19,6 +19,7 @@ import {
   eventStoryAgent,
   type EventStoryState,
 } from './event-dashboard-story';
+import { SlackReactionCreate } from './slack-reaction-create';
 import type { Agent } from './types';
 
 const project = { id: 'factory', slug: 'factory-factory', name: 'Factory Factory' };
@@ -67,6 +68,7 @@ type StoryMode =
   | 'create'
   | 'edit'
   | 'create-event'
+  | 'create-slack-reaction'
   | EventStoryState;
 function StoryContent({
   mode,
@@ -179,9 +181,32 @@ function StoryContent({
   );
 }
 
+function eventCreationContent(mode: StoryMode, onCancel: () => void) {
+  if (mode === 'create-event') {
+    return (
+      <EventAgentCreate>
+        <Button variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+      </EventAgentCreate>
+    );
+  }
+  if (mode === 'create-slack-reaction') {
+    return <SlackReactionCreate projectId={project.id} onCancel={onCancel} onCreated={onCancel} />;
+  }
+  return null;
+}
+
+const creationModes = {
+  scheduled: 'create',
+  event: 'create-event',
+  'slack-reaction': 'create-slack-reaction',
+} as const;
+
 function DashboardSession({ state = 'populated' }: { state?: StoryMode }) {
   const [mode, setMode] = useState(state);
   const [enabled, setEnabled] = useState(true);
+  const eventCreation = eventCreationContent(mode, () => setMode(state));
   const eventState = mode.startsWith('event') ? (mode as EventStoryState) : null;
   return (
     <div className="h-dvh bg-background text-foreground">
@@ -202,33 +227,24 @@ function DashboardSession({ state = 'populated' }: { state?: StoryMode }) {
         }
         selectedKind={eventState ? 'event' : 'scheduled'}
         selectedAgentId={
-          mode === 'create' || mode === 'create-event'
-            ? undefined
-            : eventState
-              ? 'event-agent'
-              : agent.id
+          mode.startsWith('create') ? undefined : eventState ? 'event-agent' : agent.id
         }
         isLoading={mode === 'loading'}
         error={mode === 'error' ? 'Could not load automations: Connection unavailable.' : undefined}
         onRetry={() => setMode('populated')}
-        onCreate={(kind) => setMode(kind === 'event' ? 'create-event' : 'create')}
+        onCreate={(kind) => setMode(creationModes[kind])}
       >
-        {mode === 'create-event' ? (
-          <EventAgentCreate>
-            <Button variant="outline" onClick={() => setMode(state)}>
-              Cancel
-            </Button>
-          </EventAgentCreate>
-        ) : eventState ? (
-          <EventDashboardStory key={eventState} state={eventState} />
-        ) : (
-          <StoryContent
-            mode={mode}
-            setMode={setMode}
-            enabled={enabled}
-            onToggle={() => setEnabled(!enabled)}
-          />
-        )}
+        {eventCreation ??
+          (eventState ? (
+            <EventDashboardStory key={eventState} state={eventState} />
+          ) : (
+            <StoryContent
+              mode={mode}
+              setMode={setMode}
+              enabled={enabled}
+              onToggle={() => setEnabled(!enabled)}
+            />
+          ))}
       </AgentsDashboardShell>
     </div>
   );
@@ -301,7 +317,47 @@ export const CreateMenu: Story = {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.getByRole('menuitem', { name: 'Scheduled automation' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Event-triggered automation' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Slack reaction' })).toBeVisible();
   },
+};
+export const CreateSlackReaction: Story = {
+  args: { state: 'create-slack-reaction' },
+  parameters: {
+    trpc: {
+      handlers: {
+        'slack.list': () => [
+          {
+            id: 'connection',
+            name: 'Example Slack',
+            workspaceId: 'T123',
+            isEnabled: true,
+            hasCredentials: true,
+            hasAppToken: true,
+            appId: 'A123',
+          },
+        ],
+        'slack.channels': () => ({
+          channels: [
+            { id: 'bugs', name: 'bugs' },
+            { id: 'support', name: 'support' },
+          ],
+          nextCursor: null,
+        }),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('option', { name: '#bugs' });
+    await userEvent.selectOptions(canvas.getByLabelText('Slack channel'), 'bugs');
+    await userEvent.type(canvas.getByLabelText('Emoji name'), ':mag:');
+    await userEvent.type(canvas.getByLabelText('Prompt'), 'Investigate the report.');
+    await expect(canvas.getByRole('button', { name: 'Create paused automation' })).toBeEnabled();
+  },
+};
+export const CreateSlackReactionPhone: Story = {
+  ...CreateSlackReaction,
+  globals: { viewport: { value: 'phone', isRotated: false } },
 };
 export const EmptyCreateMenu: Story = {
   args: { state: 'empty' },

@@ -5,6 +5,7 @@ const services = {
   slackFollowupInbox: { recentReasons: vi.fn() },
   slackConnectionService: {
     list: vi.fn(),
+    channels: vi.fn(),
     connect: vi.fn(),
     test: vi.fn(),
     disconnect: vi.fn(),
@@ -21,6 +22,7 @@ it('blocks remote clients from reading or managing Slack credentials', async () 
   } as never);
   for (const operation of [
     () => caller.list(),
+    () => caller.channels({ connectionId: 'slack-1' }),
     () => caller.followupHistory(),
     () => caller.connect({ botToken: 'xoxb-secret' }),
     () => caller.test({ id: 'slack-1' }),
@@ -30,6 +32,7 @@ it('blocks remote clients from reading or managing Slack credentials', async () 
   ]) {
     await expect(operation()).rejects.toMatchObject({ code: 'FORBIDDEN' });
   }
+  expect(services.slackConnectionService.channels).not.toHaveBeenCalled();
   expect(services.slackConnectionService.setAppToken).not.toHaveBeenCalled();
   expect(services.slackFollowupInbox.recentReasons).not.toHaveBeenCalled();
 });

@@ -10,7 +10,7 @@ export function applyAgentPhoneLayout(): HTMLStyleElement {
 
 export async function chooseAgentCreation(
   scope: ParentNode,
-  kind: 'scheduled' | 'event' = 'scheduled'
+  kind: 'scheduled' | 'event' | 'slack-reaction' = 'scheduled'
 ) {
   const trigger = [...scope.querySelectorAll('button')].find(
     (button) => button.textContent === 'Create automation'
@@ -21,10 +21,13 @@ export async function chooseAgentCreation(
   actFlushSync(() =>
     trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
   );
+  const labels = {
+    scheduled: 'Scheduled automation',
+    event: 'Event-triggered automation',
+    'slack-reaction': 'Slack reaction',
+  };
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (element) =>
-      element.textContent ===
-      (kind === 'scheduled' ? 'Scheduled automation' : 'Event-triggered automation')
+    (element) => element.textContent === labels[kind]
   );
   if (!item) {
     throw new Error(`Missing ${kind} creation choice`);

@@ -83,14 +83,19 @@ functions for definitions and Slack connections.
 - A proposal creates its automation paused; a repeated acceptance returns it
   only for the same revision and specification.
   `service/agent-proposal.integration.test.ts`.
+- Direct Slack reaction creation writes one configured, paused rule in the
+  project. The write rechecks that the project is active and the Slack
+  connection still matches the validated source.
+  `src/backend/trpc/agent-management.integration.test.ts`.
 
 Trusted-local checks the socket address, Origin and forwarding headers, so any
 local process passes it, an agent included.
 
 ## Map
 
-- `service/agent-management.service.ts`: saved definitions, edits, Delete and
-  reset; `service/agent-activation.service.ts`: Enable and Pause.
+- `service/agent-management.service.ts`: saved definitions, direct creation,
+  edits, Delete and reset; `service/agent-activation.service.ts`: Enable and
+  Pause.
 - [Service guide](service/AGENTS.md): evaluation, natural-language filters and
   history reads; [Slack services](service/slack/AGENTS.md): tokens, the listener
   and run context.

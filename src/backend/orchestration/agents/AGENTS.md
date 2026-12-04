@@ -73,8 +73,8 @@ There is no separate activation or retention job.
 - Stopping the Slack intake disconnects every socket and records the stop before
   it returns, and the intake opens no socket while its gate is off.
   `slack-intake.orchestrator.integration.test.ts`.
-- `updateSaved`, `projectSources` and `validateDraft` refuse an archived
-  project; `get` does not.
+- `createSlackReaction`, `updateSaved`, `projectSources` and `validateDraft`
+  require an active project.
   `src/backend/trpc/agent-management.integration.test.ts`.
 - Proposals accept only the project's repository, labels it has and Slack
   channels the bot can read, and a saved edit fails when the project's

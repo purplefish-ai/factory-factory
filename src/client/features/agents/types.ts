@@ -1,4 +1,5 @@
 import type { inferRouterOutputs } from '@trpc/server';
+import type { AgentKind } from '@/client/lib/project-navigation';
 import type { AppRouter } from '@/client/lib/trpc';
 
 type Outputs = inferRouterOutputs<AppRouter>;
@@ -13,6 +14,7 @@ export type AgentListItem = Outputs['periodicTask']['list'][number];
 export type AgentRun = Outputs['periodicTask']['listExecutions'][number];
 export type AgentCadence = Agent['cadence'];
 export type AgentProject = { id: string; name: string; slug: string; isArchived?: boolean };
+export type AgentCreationKind = AgentKind | 'slack-reaction';
 export interface AgentFormValues {
   name: string;
   prompt: string;

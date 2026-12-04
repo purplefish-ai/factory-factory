@@ -14,6 +14,23 @@ export const slackRouter = router({
   list: trustedLocalProcedure
     .output(z.array(slackConnectionSummarySchema))
     .query(({ ctx }) => ctx.appContext.services.slackConnectionService.list()),
+  channels: trustedLocalProcedure
+    .input(
+      z.strictObject({
+        connectionId: z.string().min(1).max(256),
+        cursor: z.string().max(1000).optional(),
+        direction: z.literal('forward').optional(),
+      })
+    )
+    .output(
+      z.strictObject({
+        channels: z.array(z.strictObject({ id: z.string(), name: z.string() })),
+        nextCursor: z.string().nullable(),
+      })
+    )
+    .query(({ ctx, input }) =>
+      ctx.appContext.services.slackConnectionService.channels(input.connectionId, input.cursor)
+    ),
   followupHistory: trustedLocalProcedure
     .output(z.array(slackFollowupHistoryItemSchema).max(20))
     .query(async ({ ctx }) => {

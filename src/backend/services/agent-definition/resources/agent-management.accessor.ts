@@ -185,6 +185,25 @@ export const agentManagementAccessor = {
       }));
     });
   },
+  createSaved(
+    projectId: string,
+    specification: SavedAgentSpecification,
+    evidence: AgentSourceValidation
+  ) {
+    return ledgerTransaction(async (tx) => {
+      await validateManagementSources(tx, projectId, specification, evidence);
+      const { triggers, ...definition } = specification;
+      return tx.agentDefinition.create({
+        data: {
+          ...definition,
+          projectId,
+          isEnabled: false,
+          triggers: { create: triggers.map((trigger) => ({ ...trigger, isConfigured: true })) },
+        },
+        select: { id: true },
+      });
+    });
+  },
   updateSaved(input: z.infer<typeof agentSavedUpdateSchema>, evidence: AgentSourceValidation) {
     return ledgerTransaction(async (tx) => {
       await ownedAgent(tx, input.projectId, input.agentId);
