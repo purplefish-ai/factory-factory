@@ -317,8 +317,8 @@ hooks and cache helpers anywhere else outside tests. Invalidation stays free.
 - `useChildWorkspaces` and `useArchiveChildCount`
   (`src/client/features/workspace/use-child-workspaces.ts`) for
   `workspace.listChildren`: family views poll it; archive confirmations on the
-  board and in the workspace read it only while open, and show a count only
-  once it is known (loading and failed reads have their own states).
+  board and in the workspace read it only while open, and show a count only once
+  it is known (loading and failed reads have their own states).
 - `useSubagentList` (`src/client/features/subagents/use-subagent-list.ts`) for
   `session.listSubagents`: every reader refetches on mount, because change
   events reach only mounted readers, and loads every page, because icon indices
