@@ -113,7 +113,6 @@ function ScriptBanner({
         archiveIncomplete={workspaceInitStatus?.archiveIncomplete}
         initErrorMessage={workspaceInitStatus?.initErrorMessage ?? null}
         initOutput={workspaceInitStatus?.initOutput ?? null}
-        hasStartupScript={workspaceInitStatus?.hasStartupScript ?? false}
         showPlay={visibleBanner.showPlay}
         onPlay={resumeQueuedMessages}
         showDismiss={visibleBanner.showDismiss}

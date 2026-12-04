@@ -64,6 +64,10 @@ afterEach(() => {
 describe('AutomationOriginPanel', () => {
   it('shows the automation and the run that started this workspace, linking to the automation', async () => {
     render();
+    await waitForCheck(() => expect(container.textContent).toContain('Event-triggered'));
+    // The run renderer below the badge is a lazy chunk. Its import takes wall-clock time, which
+    // the zero-delay turns in waitForCheck do not bound, so wait for the import itself.
+    await vi.dynamicImportSettled();
     await waitForCheck(() => {
       expect(container.textContent).toContain('Investigate labeled issues');
       expect(container.textContent).toContain('PR created');

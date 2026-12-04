@@ -114,8 +114,8 @@ it('reads the narrow worktree context and init status', async () => {
     worktreePath: '/tmp/w/attachments',
     initOutput: 'installing...\n'.repeat(1000),
     initRetryCount: 0,
-    project: { startupScriptCommand: 'pnpm install', startupScriptPath: null },
   });
   expect(status).not.toHaveProperty('creationMetadata');
+  expect(status).not.toHaveProperty('project');
   await expect(workspaceDetailReadAccessor.findInitStatus('missing')).resolves.toBeNull();
 });

@@ -465,7 +465,7 @@ export const KanbanCard = memo(function KanbanCard({
   onToggleSelected,
 }: KanbanCardProps) {
   const { highlighted, ...familyEvents } = useKanbanFamilyHighlight(workspace);
-  const { isArchived, ratchetEnabled, sessionRuntimeError, showBranch, hasMetadata } =
+  const { isArchived, ratchetEnabled, sessionRuntimeError, showBranch } =
     deriveCardState(workspace);
 
   const {
@@ -535,41 +535,39 @@ export const KanbanCard = memo(function KanbanCard({
           />
         </div>
       </CardHeader>
-      {hasMetadata && (
-        <CardContent className="space-y-1">
-          {workspace.conversationSummary && (
-            <p
-              className="line-clamp-2 text-xs text-muted-foreground"
-              title={getConversationSummaryTitle(workspace.conversationSummary)}
-            >
-              {workspace.conversationSummary.summary}
-            </p>
-          )}
-          {workspace.statusReason && <KanbanStatusChip statusReason={workspace.statusReason} />}
-          {isWorkspaceArchiveIncomplete(workspace) && (
-            <p className="text-2xs text-muted-foreground">
-              The last archive stopped partway. Archive again to finish.
-            </p>
-          )}
-          <WorkspaceLinksRow
-            data-testid="issue-pr-row"
-            workspace={workspace}
-            renderPrStates={renderPrStates}
-          />
-          {showBranch && (
-            <div className="flex items-center">
-              <BranchRow branchName={workspace.branchName} />
-            </div>
-          )}
-          <CardFamilyMetadata workspace={workspace} projectSlug={projectSlug} />
-          {sessionRuntimeError && (
-            <div className="flex items-center gap-2 text-2xs text-destructive min-w-0">
-              <WarningIcon className="h-3 w-3 shrink-0" />
-              <span className="truncate">{sessionRuntimeError}</span>
-            </div>
-          )}
-        </CardContent>
-      )}
+      <CardContent className="space-y-1">
+        {workspace.conversationSummary && (
+          <p
+            className="line-clamp-2 text-xs text-muted-foreground"
+            title={getConversationSummaryTitle(workspace.conversationSummary)}
+          >
+            {workspace.conversationSummary.summary}
+          </p>
+        )}
+        <KanbanStatusChip statusReason={workspace.statusReason} />
+        {isWorkspaceArchiveIncomplete(workspace) && (
+          <p className="text-2xs text-muted-foreground">
+            The last archive stopped partway. Archive again to finish.
+          </p>
+        )}
+        <WorkspaceLinksRow
+          data-testid="issue-pr-row"
+          workspace={workspace}
+          renderPrStates={renderPrStates}
+        />
+        {showBranch && (
+          <div className="flex items-center">
+            <BranchRow branchName={workspace.branchName} />
+          </div>
+        )}
+        <CardFamilyMetadata workspace={workspace} projectSlug={projectSlug} />
+        {sessionRuntimeError && (
+          <div className="flex items-center gap-2 text-2xs text-destructive min-w-0">
+            <WarningIcon className="h-3 w-3 shrink-0" />
+            <span className="truncate">{sessionRuntimeError}</span>
+          </div>
+        )}
+      </CardContent>
     </Card>
   );
 });

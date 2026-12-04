@@ -12,8 +12,6 @@ describe('deriveCardState', () => {
       ratchetEnabled: true,
       sessionRuntimeError: null,
       showBranch: false,
-      // Every row carries a status reason, which the body shows as a chip.
-      hasMetadata: true,
     });
   });
 

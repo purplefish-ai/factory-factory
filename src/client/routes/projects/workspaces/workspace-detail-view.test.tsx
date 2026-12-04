@@ -176,7 +176,6 @@ function createInitStatus(
       showPlay: false,
       showDismiss,
     },
-    hasStartupScript: true,
     hasWorktreePath: true,
     initQueuePosition: null,
     initPending: false,

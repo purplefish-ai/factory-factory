@@ -21,8 +21,8 @@ interface ScriptFailedBannerProps {
   workspaceId: string;
   initErrorMessage: string | null;
   archiveIncomplete?: boolean;
+  /** Output of the setup script, from factory-factory.json or the project's startup script. */
   initOutput: string | null;
-  hasStartupScript: boolean;
   showPlay?: boolean;
   onPlay?: () => void;
   showDismiss?: boolean;
@@ -35,7 +35,6 @@ export function ScriptFailedBanner({
   initErrorMessage,
   archiveIncomplete: persistedIncomplete,
   initOutput,
-  hasStartupScript,
   showPlay = false,
   onPlay,
   showDismiss = false,
@@ -57,7 +56,7 @@ export function ScriptFailedBanner({
       align={expanded ? 'start' : 'center'}
       action={
         <>
-          {hasStartupScript && initOutput && (
+          {initOutput && (
             <Button variant="ghost" size="xs" onClick={() => setExpanded(!expanded)}>
               {expanded ? <CaretDownIcon /> : <CaretRightIcon />}
               {expanded ? 'Hide output' : 'Show output'}
@@ -102,7 +101,7 @@ export function ScriptFailedBanner({
             : 'Checking setup retry availability…'}
         </p>
       )}
-      {expanded && hasStartupScript && (
+      {expanded && initOutput && (
         <InitOutputPanel
           output={initOutput}
           className="mt-2 h-32 w-full rounded-md border bg-background"

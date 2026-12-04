@@ -217,9 +217,6 @@ export const workspaceInitRouter = router({
         initCompletedAt: workspace.initCompletedAt,
         phase: initPolicy.phase,
         chatBanner: initPolicy.banner,
-        hasStartupScript: !!(
-          workspace.project.startupScriptCommand || workspace.project.startupScriptPath
-        ),
         hasWorktreePath: !!workspace.worktreePath,
         /** Initializations ahead in the provisioning queue; null when not waiting. */
         initQueuePosition: ctx.appContext.services.getWorkspaceInitQueuePosition(workspace.id),

@@ -39,7 +39,6 @@ export const ScriptFailedLongMessage: Story = {
       workspaceId="test-workspace"
       initErrorMessage="Command failed: pnpm install --filter very-long-package-name --reporter append-only because the generated lockfile checksum did not match the expected workspace state after bootstrap and postinstall hooks"
       initOutput="Installing dependencies...\npnpm install\nERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL"
-      hasStartupScript={true}
     />
   ),
 };
@@ -51,7 +50,6 @@ export const SetupFailureWithArchivePrefix: Story = {
       archiveIncomplete={false}
       initErrorMessage="Archive incomplete: bootstrap could not unpack dependencies"
       initOutput={null}
-      hasStartupScript
       retryAvailability={{ status: 'AVAILABLE' }}
     />
   ),
@@ -81,7 +79,6 @@ export const DismissibleScriptFailure: Story = {
         workspaceId="test-workspace"
         initErrorMessage="Init script failed"
         initOutput="Setup exited with code 1"
-        hasStartupScript
         showDismiss
         onDismiss={() => setDismissed(true)}
       />
@@ -99,7 +96,6 @@ export const ScriptFailureWithManualDispatch: Story = {
           workspaceId="test-workspace"
           initErrorMessage="Setup failed; the worktree is available"
           initOutput="Setup exited with code 1"
-          hasStartupScript
           showPlay
           onPlay={() => setDispatched(true)}
         />
@@ -115,7 +111,6 @@ export const EventInitialUnresolved: Story = {
       workspaceId="test-workspace"
       initErrorMessage="Setup exited with code 1"
       initOutput="Saved setup output"
-      hasStartupScript
       retryAvailability={{
         status: 'BLOCKED',
         reason: 'INITIAL_UNRESOLVED',
@@ -139,7 +134,6 @@ export const ArchiveIncomplete: Story = {
       archiveIncomplete
       initErrorMessage="Archive incomplete: Failed to delete worktree: git worktree remove timed out after 300000ms. Archive again to finish."
       initOutput="Saved setup output"
-      hasStartupScript
       retryAvailability={{
         status: 'BLOCKED',
         reason: 'ARCHIVE_INCOMPLETE',
@@ -163,7 +157,6 @@ export const UnknownRetryAuthority: Story = {
       workspaceId="test-workspace"
       initErrorMessage="Setup exited with code 1"
       initOutput="Saved setup output"
-      hasStartupScript
     />
   ),
 };
