@@ -35,7 +35,7 @@ vi.mock('@/client/features/project/startup-script-form', () => ({ StartupScriptF
 vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
   useProjectHeaderNavigation: () => ({ projects: [], selectedProjectSlug: '' }),
 }));
-vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
+vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('@/client/data/trpc', () => ({

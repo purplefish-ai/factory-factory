@@ -10,7 +10,7 @@ import { deriveSessionTabRuntime } from '@/client/lib/session-tab-runtime';
 import { TabButton, TabList } from './tab-button';
 
 const meta = {
-  title: 'UI/TabButton',
+  title: 'Shared/TabButton',
   component: TabButton,
 } satisfies Meta<typeof TabButton>;
 

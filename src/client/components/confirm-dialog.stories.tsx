@@ -4,7 +4,7 @@ import { StatusCallout } from '@/client/components/status-callout';
 import { ConfirmDialog } from './confirm-dialog';
 
 const meta = {
-  title: 'UI/ConfirmDialog',
+  title: 'Shared/ConfirmDialog',
   component: ConfirmDialog,
   args: {
     open: true,

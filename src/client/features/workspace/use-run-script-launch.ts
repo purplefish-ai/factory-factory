@@ -1,4 +1,4 @@
-import { usePortSharing } from '@/client/hooks/use-port-sharing';
+import { usePortSharing } from '@/client/data/use-port-sharing';
 import { useRunScriptStatus } from './use-run-script-status';
 
 interface RunScriptLaunchInfo {

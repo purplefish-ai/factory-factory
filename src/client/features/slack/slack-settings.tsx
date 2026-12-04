@@ -1,11 +1,11 @@
 import { useState } from 'react';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { Loading } from '@/client/components/loading';
 import { SettingsSection } from '@/client/components/settings-section';
 import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { slackConnectInputSchema, type SlackConnectionSummary } from '@/shared/slack-connection';

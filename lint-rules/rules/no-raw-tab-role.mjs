@@ -1,5 +1,5 @@
 // Every tab bar shares one look and keyboard behavior through the shared
-// TabList and TabButton in src/components/ui/tab-button.tsx
+// TabList and TabButton in src/client/components/tab-button.tsx
 // (docs/keyboard-shortcuts.md). Tests are exempt.
 import { staticKeyName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
@@ -48,7 +48,7 @@ export default {
         if (TAB_ROLES.has(role)) {
           context.report({
             node,
-            message: `Render tab bars with TabList and TabButton (src/components/ui/tab-button.tsx) or the shadcn Tabs instead of writing role="${role}", so every tab bar shares one look and keyboard behavior.`,
+            message: `Render tab bars with TabList and TabButton (src/client/components/tab-button.tsx) or the shadcn Tabs instead of writing role="${role}", so every tab bar shares one look and keyboard behavior.`,
           });
           return;
         }

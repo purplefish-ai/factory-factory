@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TabButton, TabList } from '@/components/ui/tab-button';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { EventEvaluationHistory } from './event-evaluation-history';
 import { EventRunHistory } from './event-run-history';
 import { EventRunRecovery } from './event-run-recovery';

@@ -4,8 +4,10 @@ import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { GitDiffIcon } from '@phosphor-icons/react/dist/csr/GitDiff';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { useEffect, useState } from 'react';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { SessionStatusIcon } from '@/client/components/session-status-icon';
 import { SubagentIcon } from '@/client/components/subagent-icon';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { NewSessionAccountAction } from '@/client/features/session-selection';
 import { useShortcut } from '@/client/features/shortcuts';
 import { type SubagentSelection, useLiveSubagent } from '@/client/features/subagents';
@@ -16,8 +18,6 @@ import {
   deriveSessionTabRuntime,
   type WorkspaceSessionRuntimeSummary,
 } from '@/client/lib/session-tab-runtime';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { TabButton, TabList } from '@/components/ui/tab-button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';

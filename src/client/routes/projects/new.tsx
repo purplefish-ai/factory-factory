@@ -5,6 +5,7 @@ import { PageShell } from '@/client/components/page-shell';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
 import { invalidateProjectLists } from '@/client/data/project-cache';
 import { trpc } from '@/client/data/trpc';
+import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
 import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { GithubUrlForm } from '@/client/features/project/github-url-form';
@@ -15,7 +16,6 @@ import {
 } from '@/client/features/project/project-repo-form';
 import { SetupTerminalModal } from '@/client/features/project/setup-terminal-modal';
 import type { ScriptType } from '@/client/features/project/startup-script-form';
-import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-refresh';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { Logo } from '@/client/layouts/app-shell/logo';
 import { runInBackground } from '@/client/lib/background-task';

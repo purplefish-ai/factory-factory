@@ -6,9 +6,9 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
+import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { useCLIHealthRefresh } from './use-cli-health-refresh';
 
 interface OnboardingCliHealthProps {
   onOpenTerminal: () => void;

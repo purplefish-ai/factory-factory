@@ -18,13 +18,6 @@ const clientShellDeepImports = [
       'src/client/features/kanban/workspace-creation-image-drop-zone.tsx',
     ],
   },
-  {
-    // Lazy split point: the banner loads the project barrel only when its
-    // setup terminal opens, so the refresh hook it renders with is imported by
-    // path.
-    from: 'src/client/layouts/app-shell/cli-health-banner.tsx',
-    to: ['src/client/features/project/use-cli-health-refresh.ts'],
-  },
 ];
 
 const exactPath = (file) => `^${file.replaceAll('.', '\\.')}$`;

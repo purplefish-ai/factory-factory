@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 
 export interface ArchiveGitLockDialogProps {
   open: boolean;

@@ -78,7 +78,7 @@ vi.mock('@/client/data/trpc', () => ({
   },
 }));
 vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
+vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('@/client/components/app-header-context', () => ({

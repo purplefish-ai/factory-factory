@@ -1,12 +1,12 @@
 import { BroomIcon } from '@phosphor-icons/react/dist/csr/Broom';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
 import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 function pluralizeWorktrees(count: number): string {
   return `${count} orphaned worktree${count === 1 ? '' : 's'}`;

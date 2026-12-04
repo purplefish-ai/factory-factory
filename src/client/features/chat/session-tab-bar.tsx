@@ -2,12 +2,12 @@ import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { SessionStatusIcon } from '@/client/components/session-status-icon';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { NewSessionAccountAction } from '@/client/features/session-selection';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
 import { deriveSessionTabRuntime } from '@/client/lib/session-tab-runtime';
 import { Button } from '@/components/ui/button';
-import { TabButton, TabList } from '@/components/ui/tab-button';
 import { cn } from '@/lib/utils';
 import type { SessionStatus } from '@/shared/core';
 

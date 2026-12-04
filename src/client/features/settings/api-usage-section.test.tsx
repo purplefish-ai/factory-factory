@@ -6,7 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiUsageSection, type ApiUsageSectionProps } from './api-usage-section';
 
-vi.mock('@/components/ui/confirm-dialog', () => ({
+vi.mock('@/client/components/confirm-dialog', () => ({
   ConfirmDialog: ({
     open,
     title,
