@@ -45,7 +45,7 @@ vi.mock('@/client/lib/trpc', () => ({
 vi.mock('@trpc/react-query', () => ({ getMutationKey: () => ['voice', 'updateConfig'] }));
 vi.mock('@/client/lib/optimistic-patch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client/lib/optimistic-patch')>()),
-  useSavingFields: () => () => false,
+  useOptimisticConfigPatch: () => ({ mutationOptions: {}, isSaving: () => false }),
 }));
 vi.mock('@/components/ui/slider', () => ({
   Slider: ({

@@ -2,20 +2,16 @@ import type { TRPCClientErrorLike } from '@trpc/client';
 import { getMutationKey } from '@trpc/react-query';
 import type { UseTRPCQueryResult } from '@trpc/react-query/shared';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import { toast } from 'sonner';
 import { runInBackground } from '@/client/lib/background-task';
-import {
-  createPatchRollback,
-  pendingPatches,
-  useSavingFields,
-} from '@/client/lib/optimistic-patch';
+import { createPatchRollback, useOptimisticConfigPatch } from '@/client/lib/optimistic-patch';
 import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
 import { type AppRouter, trpc } from '@/client/lib/trpc';
 
 /**
  * The only place that reads and writes the `userSettings.get` cache and runs
  * `userSettings.update`, and the only reader of `userSettings.getProviderOptions`. `factory/query-owner` keeps other files on these
- * hooks, so every settings control shares one cache strategy:
+ * hooks, so every settings control shares one cache strategy
+ * (`useOptimisticConfigPatch` in `./optimistic-patch.ts`):
  *
  * - Writes run one at a time, in the order they were made (one mutation scope).
  * - Each write patches the cache before the request, so a control shows its
@@ -81,43 +77,25 @@ const IDE_FIELDS = ['preferredIde', 'customIdeCommand'] as const;
  */
 export function useUpdateUserSettings() {
   const utils = trpc.useUtils();
-  const mutationKey = getMutationKey(trpc.userSettings.update);
-  const mutation = trpc.userSettings.update.useMutation({
-    scope: { id: 'user-settings' },
-    onMutate: async (patch) => {
-      // An older read must not overwrite the optimistic value when it lands.
-      await utils.userSettings.get.cancel();
-      const previous = utils.userSettings.get.getData();
-      if (previous) {
-        rollback.remember(patch, previous);
-      }
-      utils.userSettings.get.setData(undefined, (current) =>
-        current ? { ...current, ...patch } : current
-      );
+  const { mutationOptions, isSaving } = useOptimisticConfigPatch<UserSettings, UserSettingsPatch>({
+    mutationKey: getMutationKey(trpc.userSettings.update),
+    scopeId: 'user-settings',
+    cache: {
+      cancel: () => utils.userSettings.get.cancel(),
+      getData: () => utils.userSettings.get.getData(),
+      setData: (updater) => utils.userSettings.get.setData(undefined, updater),
+      invalidate: () => utils.userSettings.get.invalidate(),
     },
-    onError: (error, patch, _context, { client }) => {
-      utils.userSettings.get.setData(undefined, (current) =>
-        current ? rollback.restore(current, patch, pendingPatches(client, mutationKey)) : current
-      );
-      toast.error(SAVE_SETTINGS_ERROR, { id: SAVE_SETTINGS_ERROR, description: error.message });
-    },
-    onSuccess: (_settings, patch) => {
+    rollback,
+    visible: (patch) => patch,
+    saveError: { title: SAVE_SETTINGS_ERROR, id: SAVE_SETTINGS_ERROR },
+    refreshError: "Couldn't refresh settings.",
+    onSuccess: (patch) => {
       if (IDE_FIELDS.some((field) => patch[field] !== undefined)) {
         runInBackground(utils.workspace.getAvailableIdes.invalidate(), "Couldn't refresh IDEs.");
       }
     },
-    onSettled: (settings, _error, _patch, _context, { client }) => {
-      // Earlier results would hide newer optimistic values; the last write
-      // returns every saved field.
-      if (client.isMutating({ mutationKey }) > 1) {
-        return;
-      }
-      if (settings) {
-        utils.userSettings.get.setData(undefined, settings);
-      }
-      runInBackground(utils.userSettings.get.invalidate(), "Couldn't refresh settings.");
-    },
   });
-  const isSaving: (field: keyof UserSettingsPatch) => boolean = useSavingFields(mutationKey);
+  const mutation = trpc.userSettings.update.useMutation(mutationOptions);
   return { ...mutation, isSaving };
 }

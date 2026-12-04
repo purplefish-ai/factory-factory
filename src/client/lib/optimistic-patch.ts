@@ -1,8 +1,11 @@
 import { type MutationKey, type QueryClient, useMutationState } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { runInBackground } from '@/client/lib/background-task';
 
 /**
  * Helpers for mutations that save a partial patch of one cached object,
  * apply it optimistically, and run one at a time in a shared scope.
+ * `useOptimisticConfigPatch` combines them for a tRPC mutation.
  */
 
 function patchesField(patch: unknown, field: string): boolean {
@@ -29,6 +32,8 @@ export function useSavingFields(mutationKey: MutationKey): (field: string) => bo
 function isField<T extends object>(value: T, field: string): field is Extract<keyof T, string> {
   return field in value;
 }
+
+export type PatchRollback<T extends object> = ReturnType<typeof createPatchRollback<T>>;
 
 /**
  * Remembers what each optimistic patch replaced, so a failed patch can be
@@ -75,4 +80,94 @@ export function createPatchRollback<T extends object>() {
       return next;
     },
   };
+}
+
+/** The cached object a patch mutation writes, through its tRPC utils. */
+export interface OptimisticPatchCache<TData> {
+  cancel: () => Promise<unknown>;
+  getData: () => TData | undefined;
+  setData: (updater: (current: TData | undefined) => TData | undefined) => void;
+  invalidate: () => Promise<unknown>;
+}
+
+interface OptimisticConfigPatchConfig<TData extends object, TPatch extends object> {
+  /** `getMutationKey` of the mutation, so saving state and ordering span every caller. */
+  mutationKey: MutationKey;
+  /** One scope per cached object: its writes run one at a time, in order. */
+  scopeId: string;
+  cache: OptimisticPatchCache<TData>;
+  /** Module-level, so every component writing the object shares it. */
+  rollback: PatchRollback<TData>;
+  /** What the cache shows of a patch, e.g. without a secret the object never holds. */
+  visible: (patch: TPatch) => Partial<TData>;
+  /** Toast for a failed write; its description is the error message. */
+  saveError: { title: string; id?: string };
+  /** Toast for a failed refetch after the last write. */
+  refreshError: string;
+  onSuccess?: (patch: TPatch) => void;
+}
+
+/**
+ * Mutation options for saving a partial patch of one cached object, and
+ * `isSaving(field)`. Each write patches the cache before the request, so a
+ * control shows its new value immediately; a failure restores the fields it
+ * patched (a newer pending write of the same field inherits the value to
+ * restore) and shows one error toast. When the last pending write settles,
+ * its result is committed and the object refetched, so the page converges on
+ * the server's values.
+ */
+export function useOptimisticConfigPatch<TData extends object, TPatch extends object>({
+  mutationKey,
+  scopeId,
+  cache,
+  rollback,
+  visible,
+  saveError,
+  refreshError,
+  onSuccess,
+}: OptimisticConfigPatchConfig<TData, TPatch>) {
+  const isSaving: (field: Extract<keyof TPatch, string>) => boolean = useSavingFields(mutationKey);
+  const mutationOptions = {
+    scope: { id: scopeId },
+    onMutate: async (patch: TPatch) => {
+      // An older read must not overwrite the optimistic value when it lands.
+      await cache.cancel();
+      const previous = cache.getData();
+      if (previous) {
+        rollback.remember(patch, previous);
+      }
+      const shown = visible(patch);
+      cache.setData((current) => (current ? { ...current, ...shown } : current));
+    },
+    onError: (
+      error: { message: string },
+      patch: TPatch,
+      _context: unknown,
+      { client }: { client: QueryClient }
+    ) => {
+      cache.setData((current) =>
+        current ? rollback.restore(current, patch, pendingPatches(client, mutationKey)) : current
+      );
+      toast.error(saveError.title, { id: saveError.id, description: error.message });
+    },
+    onSuccess: (_data: unknown, patch: TPatch) => onSuccess?.(patch),
+    onSettled: (
+      data: TData | undefined,
+      _error: unknown,
+      _patch: TPatch,
+      _context: unknown,
+      { client }: { client: QueryClient }
+    ) => {
+      // Earlier results would hide newer optimistic values; the last write
+      // returns every saved field.
+      if (client.isMutating({ mutationKey }) > 1) {
+        return;
+      }
+      if (data) {
+        cache.setData(() => data);
+      }
+      runInBackground(cache.invalidate(), refreshError);
+    },
+  };
+  return { mutationOptions, isSaving };
 }

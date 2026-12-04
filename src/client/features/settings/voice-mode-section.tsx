@@ -12,12 +12,7 @@ import {
   SettingsSection,
   useSliderDraft,
 } from '@/client/components/settings-section';
-import { runInBackground } from '@/client/lib/background-task';
-import {
-  createPatchRollback,
-  pendingPatches,
-  useSavingFields,
-} from '@/client/lib/optimistic-patch';
+import { createPatchRollback, useOptimisticConfigPatch } from '@/client/lib/optimistic-patch';
 import { type AppRouter, trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -134,40 +129,22 @@ function useValidateApiKeyMutation(apiKey: string, setValidatedKey: (key: string
 /** Saves voice settings one at a time, showing each change before the server confirms it. */
 function useUpdateVoiceConfig() {
   const utils = trpc.useUtils();
-  const mutationKey = getMutationKey(trpc.voice.updateConfig);
-  const mutation = trpc.voice.updateConfig.useMutation({
-    scope: { id: 'voice-config' },
-    onMutate: async (patch) => {
-      await utils.voice.getConfig.cancel();
-      const previous = utils.voice.getConfig.getData();
-      if (previous) {
-        voiceRollback.remember(patch, previous);
-      }
-      const { apiKey: _apiKey, ...visible } = patch;
-      utils.voice.getConfig.setData(undefined, (current) =>
-        current ? { ...current, ...visible } : current
-      );
+  const { mutationOptions, isSaving } = useOptimisticConfigPatch<VoiceConfig, VoiceConfigPatch>({
+    mutationKey: getMutationKey(trpc.voice.updateConfig),
+    scopeId: 'voice-config',
+    cache: {
+      cancel: () => utils.voice.getConfig.cancel(),
+      getData: () => utils.voice.getConfig.getData(),
+      setData: (updater) => utils.voice.getConfig.setData(undefined, updater),
+      invalidate: () => utils.voice.getConfig.invalidate(),
     },
-    onError: (error, patch, _context, { client }) => {
-      utils.voice.getConfig.setData(undefined, (current) =>
-        current
-          ? voiceRollback.restore(current, patch, pendingPatches(client, mutationKey))
-          : current
-      );
-      toast.error("Couldn't save voice settings.", { description: error.message });
-    },
-    onSettled: (config, _error, _patch, _context, { client }) => {
-      // Earlier results would hide newer optimistic values.
-      if (client.isMutating({ mutationKey }) > 1) {
-        return;
-      }
-      if (config) {
-        utils.voice.getConfig.setData(undefined, config);
-      }
-      runInBackground(utils.voice.getConfig.invalidate(), "Couldn't refresh voice settings.");
-    },
+    rollback: voiceRollback,
+    // The config only says whether a key is stored, never the key.
+    visible: ({ apiKey: _apiKey, ...visible }) => visible,
+    saveError: { title: "Couldn't save voice settings." },
+    refreshError: "Couldn't refresh voice settings.",
   });
-  const isSaving: (field: keyof VoiceConfigPatch) => boolean = useSavingFields(mutationKey);
+  const mutation = trpc.voice.updateConfig.useMutation(mutationOptions);
   return { ...mutation, isSaving };
 }
 
