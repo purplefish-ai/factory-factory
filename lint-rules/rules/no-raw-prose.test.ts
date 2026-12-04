@@ -25,6 +25,8 @@ describeRuleFixtures('no-raw-prose', {
     'const PROSE_CLASS_NAME = "max-w-none prose-headings:mt-0";',
     'const styles = { bodyClassName: `${base} prose` };',
     'const variants = cva("prose", { variants: {} });',
+    'const x = <div className={cx("prose-sm", muted && "text-muted-foreground")} />;',
+    'const card = tv({ base: "prose dark:prose-invert" });',
   ],
   accepted: [
     'const x = <MarkdownRenderer content={body} variant="compact" />;',
@@ -35,5 +37,7 @@ describeRuleFixtures('no-raw-prose', {
     'const message = "Keep this prose short.";',
     'const x = <p aria-label="Plain prose">{"Readable prose"}</p>;',
     'toast.info("Rewrote the prose");',
+    // Known gap: a class string under a name that does not say "class".
+    'const surface = "prose prose-sm";',
   ],
 });

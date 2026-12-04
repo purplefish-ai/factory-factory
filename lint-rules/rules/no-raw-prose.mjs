@@ -12,7 +12,9 @@ const PROSE_CLASS = /(?<=^|[\s'"`:!])prose(?:-[\w-]+)?(?![\w-])/;
 // "prose" is also an English word, so only strings that hold classes are
 // checked: a `className`/`class` attribute, an argument of a class helper, or
 // a variable or property named for classes (`PROSE_CLASS_NAME`, `classes`).
-const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'twMerge', 'classNames']);
+// A class string held in an unrelated name (`const surface = 'prose'`) is
+// missed; the trade keeps copy that mentions prose from being reported.
+const CLASS_HELPERS = new Set(['cn', 'clsx', 'cva', 'cx', 'tv', 'twMerge', 'classNames']);
 const CLASS_NAME = /class/i;
 
 function keyName(node) {
