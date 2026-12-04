@@ -1,7 +1,8 @@
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { SpinnerGapIcon } from '@phosphor-icons/react/dist/csr/SpinnerGap';
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
-import { Badge } from '@/components/ui/badge';
+import { StatusChip } from '@/client/components/status-indicators';
+import type { StatusTone } from '@/client/lib/status-tones';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import type { WorkspaceStatus } from '@/shared/core';
@@ -17,34 +18,17 @@ interface WorkspaceStatusBadgeProps {
 interface StatusConfig {
   icon: typeof ClockIcon;
   label: string;
-  variant: 'outline' | 'secondary' | 'destructive';
-  iconClassName?: string;
+  tone: StatusTone;
+  /** Spins the icon while the workspace is changing. */
+  spin?: boolean;
 }
 
 // Only include statuses that are actually rendered (READY/ARCHIVED return null)
 const statusConfig: Record<Exclude<WorkspaceStatus, 'READY' | 'ARCHIVED'>, StatusConfig> = {
-  NEW: {
-    icon: ClockIcon,
-    label: 'Pending',
-    variant: 'outline',
-  },
-  PROVISIONING: {
-    icon: SpinnerGapIcon,
-    label: 'Setting up',
-    variant: 'secondary',
-    iconClassName: 'animate-spin',
-  },
-  FAILED: {
-    icon: WarningCircleIcon,
-    label: 'Setup failed',
-    variant: 'destructive',
-  },
-  ARCHIVING: {
-    icon: SpinnerGapIcon,
-    label: 'Archiving',
-    variant: 'secondary',
-    iconClassName: 'animate-spin',
-  },
+  NEW: { icon: ClockIcon, label: 'Pending', tone: 'neutral' },
+  PROVISIONING: { icon: SpinnerGapIcon, label: 'Setting up', tone: 'working', spin: true },
+  FAILED: { icon: WarningCircleIcon, label: 'Setup failed', tone: 'danger' },
+  ARCHIVING: { icon: SpinnerGapIcon, label: 'Archiving', tone: 'neutral', spin: true },
 };
 
 export function WorkspaceStatusBadge({
@@ -61,13 +45,13 @@ export function WorkspaceStatusBadge({
   const Icon = config.icon;
 
   const badge = (
-    <Badge
-      variant={config.variant}
-      className={cn('gap-1 text-xs whitespace-nowrap shrink-0', className)}
-    >
-      <Icon className={cn('h-3 w-3', config.iconClassName)} />
+    <StatusChip tone={config.tone} size="md" className={className}>
+      <Icon
+        aria-hidden="true"
+        className={cn('h-3 w-3', config.spin && 'animate-spin motion-reduce:animate-none')}
+      />
       {config.label}
-    </Badge>
+    </StatusChip>
   );
 
   // Show tooltip with error message for failed status

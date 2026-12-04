@@ -179,7 +179,7 @@ describe('slash-command-palette regression coverage', () => {
       ];
 
       const onSelect = vi.fn();
-      const onClose = vi.fn();
+      const onOpenChange = vi.fn();
       const anchorEl = document.createElement('div');
       document.body.appendChild(anchorEl);
       const anchorRef = { current: anchorEl };
@@ -190,8 +190,8 @@ describe('slash-command-palette regression coverage', () => {
           root.render(
             createElement(SlashCommandPalette, {
               commands,
-              isOpen: true,
-              onClose,
+              open: true,
+              onOpenChange,
               onSelect,
               filter: '',
               anchorRef,
@@ -211,8 +211,8 @@ describe('slash-command-palette regression coverage', () => {
           root.render(
             createElement(SlashCommandPalette, {
               commands,
-              isOpen: false,
-              onClose,
+              open: false,
+              onOpenChange,
               onSelect,
               filter: '',
               anchorRef,
@@ -225,8 +225,8 @@ describe('slash-command-palette regression coverage', () => {
           root.render(
             createElement(SlashCommandPalette, {
               commands,
-              isOpen: true,
-              onClose,
+              open: true,
+              onOpenChange,
               onSelect,
               filter: '',
               anchorRef,
@@ -255,7 +255,7 @@ describe('slash-command-palette regression coverage', () => {
     ];
 
     const onSelect = vi.fn();
-    const onClose = vi.fn();
+    const onOpenChange = vi.fn();
     const anchorEl = document.createElement('div');
     document.body.appendChild(anchorEl);
     const anchorRef = { current: anchorEl };
@@ -266,8 +266,8 @@ describe('slash-command-palette regression coverage', () => {
         root.render(
           createElement(SlashCommandPalette, {
             commands,
-            isOpen: true,
-            onClose,
+            open: true,
+            onOpenChange,
             onSelect,
             filter: '',
             anchorRef,
@@ -287,8 +287,8 @@ describe('slash-command-palette regression coverage', () => {
         root.render(
           createElement(SlashCommandPalette, {
             commands,
-            isOpen: true,
-            onClose,
+            open: true,
+            onOpenChange,
             onSelect,
             filter: 'a',
             anchorRef,
@@ -314,7 +314,7 @@ describe('file-mention-palette regression coverage', () => {
     const files = ['src/alpha.ts', 'src/beta.ts', 'src/gamma.ts'];
 
     const onSelect = vi.fn();
-    const onClose = vi.fn();
+    const onOpenChange = vi.fn();
     const anchorEl = document.createElement('div');
     document.body.appendChild(anchorEl);
     const anchorRef = { current: anchorEl };
@@ -325,8 +325,8 @@ describe('file-mention-palette regression coverage', () => {
         root.render(
           createElement(FileMentionPalette, {
             files,
-            isOpen: true,
-            onClose,
+            open: true,
+            onOpenChange,
             onSelect,
             filter: '',
             anchorRef,
@@ -346,8 +346,8 @@ describe('file-mention-palette regression coverage', () => {
         root.render(
           createElement(FileMentionPalette, {
             files,
-            isOpen: true,
-            onClose,
+            open: true,
+            onOpenChange,
             onSelect,
             filter: 'a',
             anchorRef,
@@ -376,9 +376,9 @@ describe('file-mention-palette regression coverage', () => {
         root.render(
           createElement(FileMentionPalette, {
             files: [],
-            isOpen: true,
+            open: true,
             error: 'Worktree is missing',
-            onClose: vi.fn(),
+            onOpenChange: vi.fn(),
             onSelect: vi.fn(),
             filter: 'src',
             anchorRef: { current: anchorEl },

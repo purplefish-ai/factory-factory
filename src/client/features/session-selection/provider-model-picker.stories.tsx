@@ -63,6 +63,27 @@ export const CatalogLoading: Story = {
     await expect(within(document.body).getByRole('status')).toHaveTextContent('Loading models…');
   },
 };
+const retryModels = fn();
+export const CatalogFailed: Story = {
+  args: {
+    models: [],
+    modelsError: 'Provider offline',
+    onRetryModels: retryModels,
+    onProviderChange: fn(),
+  },
+  beforeEach: () => {
+    retryModels.mockClear();
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button'));
+    const menu = within(document.body);
+    await expect(await menu.findByRole('alert')).toHaveTextContent(
+      "Couldn't load models. Provider offline"
+    );
+    await userEvent.click(menu.getByRole('menuitem', { name: 'Retry' }));
+    await expect(retryModels).toHaveBeenCalledOnce();
+  },
+};
 export const Narrow: Story = {
   decorators: [
     (Story) => (

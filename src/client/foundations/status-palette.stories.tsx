@@ -6,6 +6,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { StatusCallout } from '@/client/components/status-callout';
 import { StatusChip, StatusDot, StatusIcon } from '@/client/components/status-indicators';
 import { contrastRatio, mixOver, type Rgb } from '@/client/lib/color-contrast';
+import { getWorkspaceCiLabel } from '@/client/lib/pr-status-presentation';
 import {
   DIFF_STAT_CLASS_NAMES,
   getCiStateTone,
@@ -16,7 +17,7 @@ import {
 } from '@/client/lib/status-tones';
 import { Badge } from '@/components/ui/badge';
 import { COLOR_SCHEME_OPTIONS, type ColorSchemeId } from '@/shared/appearance';
-import { getWorkspaceCiLabel, WORKSPACE_SIDEBAR_CI_STATES } from '@/shared/core';
+import { WORKSPACE_SIDEBAR_CI_STATES } from '@/shared/core';
 import { useRenderedTokens } from './rendered-colors';
 
 const TONE_USAGE: Record<StatusTone, string> = {

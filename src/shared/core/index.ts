@@ -3,7 +3,6 @@ export {
   deriveCiStatusFromCheckRollup,
   deriveCiVisualStateFromChecks,
   deriveCiVisualStateFromPrCiStatus,
-  getCiVisualLabel,
   reduceCheckRollupToLatestRunAttempts,
 } from './ci-status.js';
 export {
@@ -32,7 +31,6 @@ export { deriveRatchetState, type RatchetStateInput } from './ratchet-state.js';
 
 export {
   deriveWorkspaceSidebarStatus,
-  getWorkspaceCiLabel,
   getWorkspaceCiTooltip,
   WORKSPACE_SIDEBAR_ACTIVITY_STATES,
   WORKSPACE_SIDEBAR_CI_STATES,

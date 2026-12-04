@@ -4,7 +4,11 @@
  * `CHANGES_REQUESTED` or `BLOCKED`. Colors come from `status-tones.ts`.
  */
 
-import { deriveCiStatusFromCheckRollup } from '@/shared/core';
+import {
+  type CiVisualState,
+  deriveCiStatusFromCheckRollup,
+  type WorkspaceSidebarCiState,
+} from '@/shared/core';
 import type {
   GitHubReview,
   GitHubStatusCheck,
@@ -17,6 +21,35 @@ import type { StatusPresentation } from './status-tones';
 export function humanizeGitHubEnum(value: string): string {
   const words = value.toLowerCase().replaceAll('_', ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/**
+ * The one wording for a combined CI state, shared by the PR panel's CI icon,
+ * workspace chips and board cards.
+ */
+const CI_STATE_LABELS = {
+  PASSING: 'CI Passing',
+  FAILING: 'CI Failing',
+  RUNNING: 'CI Running',
+  UNKNOWN: 'CI Unknown',
+} as const satisfies Record<Exclude<CiVisualState, 'NONE'>, string>;
+
+/** Label for the CI state of one PR's checks; `NONE` means the PR has no checks. */
+export function getCiVisualLabel(state: CiVisualState): string {
+  return state === 'NONE' ? 'No checks' : CI_STATE_LABELS[state];
+}
+
+const WORKSPACE_CI_LABELS: Record<WorkspaceSidebarCiState, string> = {
+  ...CI_STATE_LABELS,
+  NONE: 'No PR',
+  CLOSED: 'Closed',
+  MERGED: 'Merged',
+  CONFLICT: 'Conflicts',
+};
+
+/** Label for a workspace's PR and CI state; `NONE` means the workspace has no PR. */
+export function getWorkspaceCiLabel(state: WorkspaceSidebarCiState): string {
+  return WORKSPACE_CI_LABELS[state];
 }
 
 export function getReviewDecisionPresentation(decision: ReviewDecision): StatusPresentation {

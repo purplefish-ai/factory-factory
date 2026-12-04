@@ -9,24 +9,27 @@ import {
 } from './palette-keyboard-navigation';
 
 const committed: number[] = [];
+const noop = () => undefined;
 
 function Palette({
-  isOpen,
+  open,
   resetKey,
   onSelectByIndex,
   paletteRef,
+  onOpenChange = noop,
 }: {
-  isOpen: boolean;
+  open: boolean;
   resetKey: string;
   onSelectByIndex: (index: number) => boolean;
   paletteRef: React.RefObject<PaletteKeyboardHandle | null>;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const anchorRef = useRef<HTMLElement>(null);
   const { selectedIndex } = usePaletteKeyboardNavigation({
-    isOpen,
+    open,
     itemCount: 3,
     resetKey,
-    onClose: vi.fn(),
+    onOpenChange,
     onSelectByIndex,
     anchorRef,
     paletteRef,
@@ -47,9 +50,9 @@ describe('usePaletteKeyboardNavigation', () => {
     const root = createRoot(document.createElement('div'));
     const paletteRef: React.RefObject<PaletteKeyboardHandle | null> = { current: null };
     const onSelectByIndex = vi.fn(() => true);
-    const render = (isOpen: boolean, resetKey: string) =>
+    const render = (open: boolean, resetKey: string) =>
       flushSync(() =>
-        root.render(createElement(Palette, { isOpen, resetKey, onSelectByIndex, paletteRef }))
+        root.render(createElement(Palette, { open, resetKey, onSelectByIndex, paletteRef }))
       );
 
     render(true, '');
@@ -71,5 +74,33 @@ describe('usePaletteKeyboardNavigation', () => {
     expect(paletteRef.current?.handleKeyDown('Tab')).toBe('handled');
     expect(onSelectByIndex).toHaveBeenLastCalledWith(0);
     flushSync(() => root.unmount());
+  });
+
+  it('asks to close on Escape and on a click outside, with onOpenChange(false)', () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const root = createRoot(container);
+    const paletteRef: React.RefObject<PaletteKeyboardHandle | null> = { current: null };
+    const onOpenChange = vi.fn();
+    flushSync(() =>
+      root.render(
+        createElement(Palette, {
+          open: true,
+          resetKey: '',
+          onSelectByIndex: () => true,
+          paletteRef,
+          onOpenChange,
+        })
+      )
+    );
+
+    expect(paletteRef.current?.handleKeyDown('Escape')).toBe('handled');
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+
+    onOpenChange.mockClear();
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+    flushSync(() => root.unmount());
+    container.remove();
   });
 });

@@ -79,7 +79,9 @@ function VoiceModeControl({ disabled, ...options }: UseVoiceModeOptions & { disa
         {isConnecting ? (
           <Spinner aria-hidden="true" />
         ) : isCapturing ? (
-          <MicrophoneIcon className={isSpeaking ? 'animate-pulse' : undefined} />
+          <MicrophoneIcon
+            className={isSpeaking ? 'animate-pulse motion-reduce:animate-none' : undefined}
+          />
         ) : (
           <MicrophoneSlashIcon />
         )}

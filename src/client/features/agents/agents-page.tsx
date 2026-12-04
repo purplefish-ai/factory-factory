@@ -3,6 +3,7 @@ import { useLocation } from 'react-router';
 import { z } from 'zod';
 import { Loading } from '@/client/components/loading';
 import { PageSectionTitle } from '@/client/components/page-shell';
+import { StatusCallout } from '@/client/components/status-callout';
 import { getAgentRouteKind, type AgentKind } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -33,12 +34,17 @@ function RequestError({
   label: string;
 }) {
   return (
-    <div role="alert" className="space-y-3">
-      <p className="text-sm text-destructive">{children}</p>
-      <Button variant="outline" size="sm" onClick={retry}>
-        {label}
-      </Button>
-    </div>
+    <StatusCallout
+      tone="danger"
+      role="alert"
+      action={
+        <Button variant="outline" size="sm" onClick={retry}>
+          {label}
+        </Button>
+      }
+    >
+      {children}
+    </StatusCallout>
   );
 }
 function AgentRequestError({
@@ -74,9 +80,9 @@ function AgentSelectionContent({
   const { id, project, mode } = controller;
   if (controller.wrongOwner) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <StatusCallout tone="danger" role="alert">
         Automation not found in this project.
-      </p>
+      </StatusCallout>
     );
   }
   if (mode === 'create-event') {
@@ -262,9 +268,11 @@ export function AgentsPage({
     (revealState.data.revealAgentEditor === true || revealState.data.createAgent === true);
   if (!kind) {
     return (
-      <p role="alert" className="p-6 text-sm">
-        Invalid automation kind. Use a single scheduled or event selection.
-      </p>
+      <div className="p-6">
+        <StatusCallout tone="danger" role="alert">
+          Invalid automation kind. Use a single scheduled or event selection.
+        </StatusCallout>
+      </div>
     );
   }
   return (

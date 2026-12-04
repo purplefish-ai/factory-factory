@@ -1,6 +1,7 @@
 import { FileIcon } from '@phosphor-icons/react/dist/csr/File';
 import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { useCallback, useLayoutEffect, useState } from 'react';
+import { StatusCallout } from '@/client/components/status-callout';
 import {
   Command,
   CommandEmpty,
@@ -35,13 +36,13 @@ export interface FileMentionPaletteProps {
   /** Available file paths */
   files: string[];
   /** Whether the palette is open */
-  isOpen: boolean;
+  open: boolean;
   /** Whether the files are still loading */
   isLoading?: boolean;
   /** Why the file list failed to load; shown in place of "No files found". */
   error?: string | null;
-  /** Called when the palette should close */
-  onClose: () => void;
+  /** Called with `false` when the palette dismisses itself (Escape, click outside) */
+  onOpenChange: (open: boolean) => void;
   /** Called when a file is selected */
   onSelect: (filePath: string) => void;
   /** Current filter text (text after the @) */
@@ -90,12 +91,12 @@ function formatFilePath(filePath: string): { basename: string; directory: string
  */
 function usePlacement(
   anchorRef: React.RefObject<HTMLElement | null>,
-  isOpen: boolean
+  open: boolean
 ): 'above' | 'below' {
   const [placement, setPlacement] = useState<'above' | 'below'>('above');
 
   useLayoutEffect(() => {
-    if (!(isOpen && anchorRef.current)) {
+    if (!(open && anchorRef.current)) {
       return;
     }
     const rect = anchorRef.current.getBoundingClientRect();
@@ -104,7 +105,7 @@ function usePlacement(
     const spaceBelow = window.innerHeight - rect.bottom;
 
     setPlacement(spaceAbove >= paletteHeight || spaceAbove > spaceBelow ? 'above' : 'below');
-  }, [isOpen, anchorRef]);
+  }, [open, anchorRef]);
 
   return placement;
 }
@@ -113,9 +114,9 @@ function FileListStatus({ isLoading, error }: { isLoading: boolean; error: strin
   // An empty message is still a failure, never "No files found".
   if (error !== null) {
     return (
-      <span role="alert" className="text-xs text-destructive">
+      <StatusCallout tone="danger" role="alert" size="sm" className="mx-2 text-left">
         Couldn't load files.{error ? ` ${error}` : ''}
-      </span>
+      </StatusCallout>
     );
   }
   if (isLoading) {
@@ -131,16 +132,16 @@ function FileListStatus({ isLoading, error }: { isLoading: boolean; error: strin
 
 export function FileMentionPalette({
   files,
-  isOpen,
+  open,
   isLoading = false,
   error = null,
-  onClose,
+  onOpenChange,
   onSelect,
   filter,
   anchorRef,
   paletteRef,
 }: FileMentionPaletteProps) {
-  const placement = usePlacement(anchorRef, isOpen);
+  const placement = usePlacement(anchorRef, open);
 
   const handleSelectByIndex = useCallback(
     (index: number): boolean => {
@@ -155,17 +156,17 @@ export function FileMentionPalette({
   );
 
   const { containerRef, itemRefs, selectedIndex, setSelectedIndex } = usePaletteKeyboardNavigation({
-    isOpen,
+    open,
     itemCount: files.length,
     resetKey: filter,
-    onClose,
+    onOpenChange,
     onSelectByIndex: handleSelectByIndex,
     anchorRef,
     paletteRef,
   });
 
   // Don't render if not open
-  if (!isOpen) {
+  if (!open) {
     return null;
   }
 

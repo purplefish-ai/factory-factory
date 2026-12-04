@@ -148,8 +148,8 @@ describe('CIStatusDot', () => {
     const failing = renderToStaticMarkup(
       <CIStatusDot checks={[createCheck('build', 'FAILURE')]} />
     );
-    expect(passing).toContain('aria-label="CI passed"');
-    expect(failing).toContain('aria-label="CI failed"');
+    expect(passing).toContain('aria-label="CI Passing"');
+    expect(failing).toContain('aria-label="CI Failing"');
     expect(passing.match(/<path[^>]*d="([^"]+)"/)?.[1]).toBeTruthy();
     expect(passing.match(/<path[^>]*d="([^"]+)"/)?.[1]).not.toBe(
       failing.match(/<path[^>]*d="([^"]+)"/)?.[1]

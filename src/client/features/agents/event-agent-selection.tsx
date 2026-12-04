@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loading } from '@/client/components/loading';
+import { StatusCallout } from '@/client/components/status-callout';
 import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -67,9 +68,9 @@ function RetainedPageSession({ agent }: { agent: EventAgent }) {
         </p>
       )}
       {cursor && page.error && (
-        <p role="alert" className="text-sm">
+        <StatusCallout tone="danger" role="alert">
           Couldn't load retained triggers. {page.error.message}
-        </p>
+        </StatusCallout>
       )}
       {stale && !page.isFetching && (
         <div role="status" className="space-y-2 text-sm">
@@ -118,9 +119,9 @@ export function EventAgentSelection({
     return (
       <>
         {event.error && (
-          <p role="alert" className="text-sm">
+          <StatusCallout tone="danger" role="alert">
             Couldn't refresh saved definition. {event.error.message}. Your draft is preserved.
-          </p>
+          </StatusCallout>
         )}
         <SavedEventEditor
           agent={event.data}
@@ -132,16 +133,19 @@ export function EventAgentSelection({
   }
   if (event.error && (!event.data || event.error.data?.code === 'NOT_FOUND')) {
     return (
-      <div role="alert" className="space-y-3 text-sm">
-        <p>
-          {event.error.data?.code === 'NOT_FOUND'
-            ? 'Automation not found in this project.'
-            : `Couldn't load event-triggered automation. ${event.error.message}`}
-        </p>
-        <Button variant="outline" onClick={() => void event.refetch()}>
-          Retry automation
-        </Button>
-      </div>
+      <StatusCallout
+        tone="danger"
+        role="alert"
+        action={
+          <Button variant="outline" size="sm" onClick={() => void event.refetch()}>
+            Retry automation
+          </Button>
+        }
+      >
+        {event.error.data?.code === 'NOT_FOUND'
+          ? 'Automation not found in this project.'
+          : `Couldn't load event-triggered automation. ${event.error.message}`}
+      </StatusCallout>
     );
   }
   if (event.isLoading) {
@@ -153,12 +157,17 @@ export function EventAgentSelection({
   return (
     <>
       {event.error && (
-        <p role="alert" className="text-sm">
+        <StatusCallout
+          tone="danger"
+          role="alert"
+          action={
+            <Button variant="outline" size="sm" onClick={() => void event.refetch()}>
+              Retry automation
+            </Button>
+          }
+        >
           Couldn't refresh event-triggered automation. {event.error.message}
-          <Button variant="outline" onClick={() => void event.refetch()}>
-            Retry automation
-          </Button>
-        </p>
+        </StatusCallout>
       )}
       <EventAgentDetail
         agent={event.data}

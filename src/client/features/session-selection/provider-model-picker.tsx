@@ -1,6 +1,7 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { useState } from 'react';
 import { ComposerMenuTrigger } from '@/client/components/composer-menu-trigger';
+import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -45,9 +46,9 @@ const PROVIDER_NAMES = { CLAUDE: 'Claude', CODEX: 'Codex' };
 function ModelsErrorRow({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <>
-      <p role="alert" className="px-2 py-1.5 text-xs text-destructive">
+      <StatusCallout tone="danger" role="alert" size="sm" className="m-1">
         Couldn't load models. {message}
-      </p>
+      </StatusCallout>
       {onRetry ? (
         <DropdownMenuItem
           className="text-xs"

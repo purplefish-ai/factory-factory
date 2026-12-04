@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
+import { createStore, type Store } from '@/client/lib/create-store';
 
 // =============================================================================
 // Constants
@@ -25,32 +26,7 @@ const NO_EXPANDED_PATHS = new Set<string>();
 
 /** Holds the expanded set outside the context value so each folder subscribes
  * to its own boolean instead of the whole set. */
-interface ExpandedPathsStore {
-  get: () => ReadonlySet<string>;
-  set: (paths: ReadonlySet<string>) => void;
-  subscribe: (listener: () => void) => () => void;
-}
-
-function createExpandedPathsStore(initial: ReadonlySet<string>): ExpandedPathsStore {
-  let paths = initial;
-  const listeners = new Set<() => void>();
-  return {
-    get: () => paths,
-    set: (next) => {
-      if (next === paths) {
-        return;
-      }
-      paths = next;
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  };
-}
+type ExpandedPathsStore = Store<ReadonlySet<string>>;
 
 // =============================================================================
 // Context
@@ -81,7 +57,7 @@ export function FileTreeProvider({ workspaceId, children }: FileTreeProviderProp
     NO_EXPANDED_PATHS,
     { encode: (paths) => JSON.stringify([...paths]) }
   );
-  const [store] = useState(() => createExpandedPathsStore(expandedPaths));
+  const [store] = useState(() => createStore<ReadonlySet<string>>(expandedPaths));
   useLayoutEffect(() => store.set(expandedPaths), [store, expandedPaths]);
 
   const toggleExpanded = useCallback(

@@ -1,7 +1,7 @@
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
-import { QueryErrorState } from '@/client/components/query-error-state';
+import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { StatusChip } from '@/client/components/status-indicators';
 import { Timestamp } from '@/client/components/timestamp';
 import { MarkdownRenderer } from '@/client/features/markdown';
@@ -255,9 +255,21 @@ function DiffTabContent({ diffLoading, diff, diffError, onRetry }: DiffTabConten
       />
     );
   }
-  // A loaded diff stays on screen while it refreshes.
+  // A loaded diff stays on screen while it refreshes, and after a failed refresh.
   if (diff) {
-    return <DiffViewer diff={diff} />;
+    return (
+      <>
+        {diffError && (
+          <QueryRefreshError
+            title="Couldn't refresh pull request diff"
+            error={{ message: diffError }}
+            onRetry={onRetry}
+            isRetrying={diffLoading}
+          />
+        )}
+        <DiffViewer diff={diff} />
+      </>
+    );
   }
   if (diffLoading) {
     return <Loading size="compact" message="Loading diff…" />;

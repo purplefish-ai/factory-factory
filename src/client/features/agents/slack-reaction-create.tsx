@@ -55,19 +55,22 @@ export function SlackReactionCreate({
       <PageSectionTitle id={id}>Create a Slack reaction automation</PageSectionTitle>
       {workspaces.isLoading && <Loading size="compact" message="Loading Slack workspaces…" />}
       {workspaces.isError && !connections && (
-        <div className="space-y-2">
-          <p role="alert" className="text-sm text-destructive">
-            Couldn’t load Slack workspaces.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void workspaces.refetch()}
-          >
-            Retry Slack workspaces
-          </Button>
-        </div>
+        <StatusCallout
+          tone="danger"
+          role="alert"
+          action={
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => void workspaces.refetch()}
+            >
+              Retry Slack workspaces
+            </Button>
+          }
+        >
+          Couldn’t load Slack workspaces.
+        </StatusCallout>
       )}
       {connections?.length === 0 && (
         <p className="text-sm text-muted-foreground">

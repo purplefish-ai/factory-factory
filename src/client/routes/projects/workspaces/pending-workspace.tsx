@@ -2,6 +2,7 @@ import { Link, Navigate } from 'react-router';
 import { HeaderLeftStartSlot } from '@/client/components/app-header-context';
 import { Loading } from '@/client/components/loading';
 import { ProjectHeaderNavigation } from '@/client/components/project-header';
+import { StatusCallout } from '@/client/components/status-callout';
 import { usePendingWorkspace } from '@/client/lib/pending-workspace';
 import { getProjectNewWorkspacePath, getProjectSectionPath } from '@/client/lib/project-navigation';
 import { useProjectBySlug } from '@/client/lib/project-queries';
@@ -38,10 +39,14 @@ export function PendingWorkspace({ id, slug }: { id: string; slug: string }) {
   }
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 p-6">
-      <p role="alert" className="text-sm text-muted-foreground">
+      <StatusCallout
+        tone={workspace ? 'danger' : 'warning'}
+        role="alert"
+        className="w-full max-w-md"
+      >
         {workspace?.message ??
           'This launch is no longer available. Check the board for your workspace.'}
-      </p>
+      </StatusCallout>
       <Link className="text-sm underline" to={getProjectNewWorkspacePath(slug)}>
         Return to workspace form
       </Link>

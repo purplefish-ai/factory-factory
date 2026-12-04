@@ -1,8 +1,9 @@
 import { StatusChip } from '@/client/components/status-indicators';
+import { getCiVisualLabel } from '@/client/lib/pr-status-presentation';
 import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 
 function getKanbanStatusLabel(statusReason: WorkspaceStatusReason): string {
-  return statusReason.code === 'WAITING_FOR_CI' ? 'CI Running' : statusReason.label;
+  return statusReason.code === 'WAITING_FOR_CI' ? getCiVisualLabel('RUNNING') : statusReason.label;
 }
 
 export function KanbanStatusChip({ statusReason }: { statusReason: WorkspaceStatusReason }) {

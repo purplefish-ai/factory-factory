@@ -16,10 +16,10 @@ export interface PaletteKeyboardHandle {
 }
 
 interface UsePaletteKeyboardNavigationOptions {
-  isOpen: boolean;
+  open: boolean;
   itemCount: number;
   resetKey: string;
-  onClose: () => void;
+  onOpenChange: (open: boolean) => void;
   onSelectByIndex: (index: number) => boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
   paletteRef?: React.RefObject<PaletteKeyboardHandle | null>;
@@ -33,10 +33,10 @@ interface UsePaletteKeyboardNavigationReturn {
 }
 
 export function usePaletteKeyboardNavigation({
-  isOpen,
+  open,
   itemCount,
   resetKey,
-  onClose,
+  onOpenChange,
   onSelectByIndex,
   anchorRef,
   paletteRef,
@@ -45,10 +45,10 @@ export function usePaletteKeyboardNavigation({
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
   // Select the first item when the palette opens or its input filter changes.
-  const [selectionScope, setSelectionScope] = useState({ isOpen, resetKey });
-  if (selectionScope.isOpen !== isOpen || selectionScope.resetKey !== resetKey) {
-    setSelectionScope({ isOpen, resetKey });
-    if (isOpen) {
+  const [selectionScope, setSelectionScope] = useState({ open, resetKey });
+  if (selectionScope.open !== open || selectionScope.resetKey !== resetKey) {
+    setSelectionScope({ open, resetKey });
+    if (open) {
       setSelectedIndex(0);
     }
   }
@@ -60,18 +60,18 @@ export function usePaletteKeyboardNavigation({
 
   // Ensure the selected item stays visible when navigating with the keyboard.
   useEffect(() => {
-    if (!isOpen) {
+    if (!open) {
       return;
     }
     const selectedItem = itemRefs.current[selectedIndex];
     if (selectedItem) {
       selectedItem.scrollIntoView({ block: 'nearest' });
     }
-  }, [isOpen, selectedIndex]);
+  }, [open, selectedIndex]);
 
   // Click outside to close.
   useEffect(() => {
-    if (!isOpen) {
+    if (!open) {
       return undefined;
     }
 
@@ -80,12 +80,12 @@ export function usePaletteKeyboardNavigation({
       if (containerRef.current?.contains(target) || anchorRef.current?.contains(target)) {
         return;
       }
-      onClose();
+      onOpenChange(false);
     };
 
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, onClose, anchorRef]);
+  }, [open, onOpenChange, anchorRef]);
 
   const handleArrowDown = useCallback(() => {
     if (itemCount > 0) {
@@ -126,9 +126,9 @@ export function usePaletteKeyboardNavigation({
   }, [selectCurrentItem]);
 
   const handleEscape = useCallback(() => {
-    onClose();
+    onOpenChange(false);
     return 'handled' as const;
-  }, [onClose]);
+  }, [onOpenChange]);
 
   const keyHandlers = useMemo(
     () => ({

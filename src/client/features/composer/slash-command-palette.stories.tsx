@@ -5,7 +5,7 @@ import type { CommandInfo } from '@/lib/chat-protocol';
 import { SlashCommandPalette } from './slash-command-palette';
 
 // Action handlers for Storybook
-const onCloseAction = fn();
+const onOpenChangeAction = fn();
 const onSelectAction = fn();
 
 const meta: Meta<typeof SlashCommandPalette> = {
@@ -76,7 +76,7 @@ const sampleCommands: CommandInfo[] = [
  * Interactive story with state management
  */
 function InteractivePalette() {
-  const [isOpen, setIsOpen] = useState(true);
+  const [open, setOpen] = useState(true);
   const [filter, setFilter] = useState('');
   const anchorRef = useRef<HTMLDivElement>(null);
 
@@ -84,10 +84,10 @@ function InteractivePalette() {
     <div className="w-full">
       <SlashCommandPalette
         commands={sampleCommands}
-        isOpen={isOpen}
-        onClose={() => setIsOpen(false)}
+        open={open}
+        onOpenChange={setOpen}
         onSelect={() => {
-          setIsOpen(false);
+          setOpen(false);
         }}
         filter={filter}
         anchorRef={anchorRef}
@@ -100,21 +100,21 @@ function InteractivePalette() {
             const value = e.target.value;
             if (value.startsWith('/')) {
               setFilter(value.slice(1));
-              setIsOpen(true);
+              setOpen(true);
             } else {
               setFilter('');
-              setIsOpen(false);
+              setOpen(false);
             }
           }}
           onFocus={() => {
-            setIsOpen(true);
+            setOpen(true);
           }}
           placeholder="Type / to see commands..."
           className="flex-1 h-10 border rounded-md px-3 text-sm bg-background"
         />
         <button
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={() => setOpen(!open)}
           className="px-3 h-10 border rounded-md text-sm"
         >
           Toggle
@@ -134,8 +134,8 @@ export const Interactive: Story = {
 export const Default: Story = {
   args: {
     commands: sampleCommands,
-    isOpen: true,
-    onClose: onCloseAction,
+    open: true,
+    onOpenChange: onOpenChangeAction,
     onSelect: onSelectAction,
     filter: '',
     anchorRef: { current: null },
@@ -148,8 +148,8 @@ export const Default: Story = {
 export const WithFilter: Story = {
   args: {
     commands: sampleCommands,
-    isOpen: true,
-    onClose: onCloseAction,
+    open: true,
+    onOpenChange: onOpenChangeAction,
     onSelect: onSelectAction,
     filter: 'co',
     anchorRef: { current: null },
@@ -162,8 +162,8 @@ export const WithFilter: Story = {
 export const FewCommands: Story = {
   args: {
     commands: sampleCommands.slice(0, 3),
-    isOpen: true,
-    onClose: onCloseAction,
+    open: true,
+    onOpenChange: onOpenChangeAction,
     onSelect: onSelectAction,
     filter: '',
     anchorRef: { current: null },
@@ -176,8 +176,8 @@ export const FewCommands: Story = {
 export const NoMatches: Story = {
   args: {
     commands: sampleCommands,
-    isOpen: true,
-    onClose: onCloseAction,
+    open: true,
+    onOpenChange: onOpenChangeAction,
     onSelect: onSelectAction,
     filter: 'xyz',
     anchorRef: { current: null },
@@ -190,8 +190,8 @@ export const NoMatches: Story = {
 export const Closed: Story = {
   args: {
     commands: sampleCommands,
-    isOpen: false,
-    onClose: onCloseAction,
+    open: false,
+    onOpenChange: onOpenChangeAction,
     onSelect: onSelectAction,
     filter: '',
     anchorRef: { current: null },

@@ -258,18 +258,3 @@ export function deriveCiVisualStateFromChecks(
   }
   return deriveCiVisualStateFromPrCiStatus(deriveCiStatusFromCheckRollup(checks));
 }
-
-export function getCiVisualLabel(state: CiVisualState): string {
-  switch (state) {
-    case 'PASSING':
-      return 'CI Passing';
-    case 'FAILING':
-      return 'CI Failing';
-    case 'RUNNING':
-      return 'CI Running';
-    case 'UNKNOWN':
-      return 'CI Unknown';
-    case 'NONE':
-      return 'No checks';
-  }
-}

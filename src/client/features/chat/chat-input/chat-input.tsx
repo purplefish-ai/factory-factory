@@ -276,9 +276,9 @@ export const ChatInput = memo(function ChatInput({
       {/* Slash command palette */}
       <SlashCommandPalette
         commands={slashCommands}
-        isOpen={slash.slashMenuOpen}
+        open={slash.slashMenuOpen}
         isLoading={!slash.commandsReady}
-        onClose={slash.handleSlashMenuClose}
+        onOpenChange={slash.handleSlashMenuClose}
         onSelect={slash.handleSlashCommandSelect}
         filter={slash.slashFilter}
         anchorRef={resolvedInputRef as React.RefObject<HTMLElement | null>}
@@ -288,10 +288,10 @@ export const ChatInput = memo(function ChatInput({
       {/* File mention palette */}
       <FileMentionPalette
         files={fileMentions.files}
-        isOpen={fileMentions.fileMentionMenuOpen}
+        open={fileMentions.fileMentionMenuOpen}
         isLoading={fileMentions.filesLoading}
         error={fileMentions.filesError}
-        onClose={fileMentions.handleFileMentionMenuClose}
+        onOpenChange={fileMentions.handleFileMentionMenuClose}
         onSelect={fileMentions.handleFileMentionSelect}
         filter={fileMentions.fileMentionFilter}
         anchorRef={resolvedInputRef as React.RefObject<HTMLElement | null>}

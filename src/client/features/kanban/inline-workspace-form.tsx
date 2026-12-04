@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
+import { StatusCallout } from '@/client/components/status-callout';
 import {
   AgentScheduleFields,
   resolveAgentSchedule,
@@ -408,9 +409,9 @@ export function InlineWorkspaceForm({
         <div className="relative">
           <SlashCommandPalette
             commands={projectCommands}
-            isOpen={slashCommands.slashMenuOpen}
+            open={slashCommands.slashMenuOpen}
             isLoading={!slashCommands.commandsReady}
-            onClose={slashCommands.handleSlashMenuClose}
+            onOpenChange={slashCommands.handleSlashMenuClose}
             onSelect={slashCommands.handleSlashCommandSelect}
             filter={slashCommands.slashFilter}
             anchorRef={textareaRef as React.RefObject<HTMLElement | null>}
@@ -419,10 +420,10 @@ export function InlineWorkspaceForm({
           />
           <FileMentionPalette
             files={fileMentions.files}
-            isOpen={fileMentions.fileMentionMenuOpen}
+            open={fileMentions.fileMentionMenuOpen}
             isLoading={fileMentions.filesLoading}
             error={fileMentions.filesError}
-            onClose={fileMentions.handleFileMentionMenuClose}
+            onOpenChange={fileMentions.handleFileMentionMenuClose}
             onSelect={fileMentions.handleFileMentionSelect}
             filter={fileMentions.fileMentionFilter}
             anchorRef={textareaRef as React.RefObject<HTMLElement | null>}
@@ -534,13 +535,19 @@ function DraftPersistenceWarning({
   disabled: boolean;
 }) {
   return message ? (
-    <div role="alert" className="space-y-1 text-xs text-destructive">
-      <p>{message}</p>
-      {hasUnreadableDraft && (
-        <Button variant="outline" size="sm" onClick={onReset} disabled={disabled}>
-          Reset saved draft
-        </Button>
-      )}
-    </div>
+    <StatusCallout
+      tone="warning"
+      role="alert"
+      size="sm"
+      action={
+        hasUnreadableDraft && (
+          <Button variant="outline" size="sm" onClick={onReset} disabled={disabled}>
+            Reset saved draft
+          </Button>
+        )
+      }
+    >
+      {message}
+    </StatusCallout>
   ) : null;
 }

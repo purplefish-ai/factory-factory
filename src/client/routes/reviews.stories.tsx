@@ -1,9 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { observable } from '@trpc/server/observable';
-import { useState } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { z } from 'zod';
 import {
   AppHeaderProvider,
   useAppHeaderSetters,
@@ -12,7 +10,7 @@ import {
 import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { useProjectReviewRequests } from '@/client/hooks/use-project-review-requests';
 import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
-import { trpc } from '@/client/lib/trpc';
+import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
 import ReviewsPage from './reviews';
 
 const projects = [
@@ -34,49 +32,33 @@ const projects = [
   },
 ];
 
+const slugInput = z.object({ slug: z.string() });
+
+const handlers = {
+  'project.list': () => projects,
+  'project.getBySlug': (input: unknown) =>
+    projects.find((project) => project.slug === slugInput.parse(input).slug),
+  'prReview.listReviewRequests': () => ({
+    prs: [],
+    health: { isInstalled: true, isAuthenticated: true },
+    error: null,
+  }),
+};
+
 function ReviewsStory({ localOnly = false }: { localOnly?: boolean }) {
-  const [queryClient] = useState(() => new QueryClient());
-  const [client] = useState(() =>
-    trpc.createClient({
-      links: [
-        () =>
-          ({ op }) =>
-            observable((observer) => {
-              const data =
-                op.path === 'project.list'
-                  ? projects
-                  : op.path === 'project.getBySlug'
-                    ? projects.find(
-                        (project) => project.slug === (op.input as { slug: string }).slug
-                      )
-                    : {
-                        prs: [],
-                        health: { isInstalled: true, isAuthenticated: true },
-                        error: null,
-                      };
-              observer.next({ result: { data } });
-              observer.complete();
-            }),
-      ],
-    })
-  );
   return (
-    <trpc.Provider client={client} queryClient={queryClient}>
-      <QueryClientProvider client={queryClient}>
-        <AppHeaderProvider>
-          <ReviewsHeader />
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <Navigate replace to={`/projects/${localOnly ? 'beta' : 'alpha'}/reviews`} />
-              }
-            />
-            <Route path="/projects/:slug/reviews" element={<ReviewsStoryNavigation />} />
-          </Routes>
-        </AppHeaderProvider>
-      </QueryClientProvider>
-    </trpc.Provider>
+    <StoryTrpcProvider handlers={handlers}>
+      <AppHeaderProvider>
+        <ReviewsHeader />
+        <Routes>
+          <Route
+            path="/"
+            element={<Navigate replace to={`/projects/${localOnly ? 'beta' : 'alpha'}/reviews`} />}
+          />
+          <Route path="/projects/:slug/reviews" element={<ReviewsStoryNavigation />} />
+        </Routes>
+      </AppHeaderProvider>
+    </StoryTrpcProvider>
   );
 }
 

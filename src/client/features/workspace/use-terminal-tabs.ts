@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLatestRef, useStableCallback } from '@/client/hooks/use-stable-callback';
+import { createStore } from '@/client/lib/create-store';
 import {
   appendToRollingOutput,
   TERMINAL_OUTPUT_MAX_CHARS,
@@ -47,22 +48,10 @@ const TERMINAL_ROLLING_OUTPUT_OPTIONS = {
  * in a store they can read synchronously; React renders its snapshots.
  */
 function createTabsStore() {
-  let snapshot: TerminalTabsSnapshot = { tabs: [], activeTabId: null };
-  const listeners = new Set<() => void>();
+  const store = createStore<TerminalTabsSnapshot>({ tabs: [], activeTabId: null });
   return {
-    get: () => snapshot,
-    update: (next: Partial<TerminalTabsSnapshot>) => {
-      snapshot = { ...snapshot, ...next };
-      for (const listener of listeners) {
-        listener();
-      }
-    },
-    subscribe: (listener: () => void) => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    ...store,
+    update: (next: Partial<TerminalTabsSnapshot>) => store.set({ ...store.get(), ...next }),
   };
 }
 

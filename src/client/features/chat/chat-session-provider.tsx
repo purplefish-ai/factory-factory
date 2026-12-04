@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { createStore } from '@/client/lib/create-store';
 import type { PendingRequestType } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { getChatPendingRequestType } from './pending-request-type';
@@ -83,25 +84,14 @@ function sameSummary(a: ChatSessionSummary, b: ChatSessionSummary): boolean {
 }
 
 function createChatSessionStore(): ChatSessionStore {
-  let summary = INITIAL_SUMMARY;
+  const summary = createStore(INITIAL_SUMMARY, sameSummary);
   let session: UseChatWebSocketReturn | null = null;
-  const listeners = new Set<() => void>();
   return {
-    getSummary: () => summary,
-    subscribe: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    getSummary: summary.get,
+    subscribe: summary.subscribe,
     publish: (next) => {
       session = next;
-      const nextSummary = summarize(next);
-      if (sameSummary(summary, nextSummary)) {
-        return;
-      }
-      summary = nextSummary;
-      for (const listener of listeners) {
-        listener();
-      }
+      summary.set(summarize(next));
     },
     restartSession: () => session?.restartSession(),
     resumeQueuedMessages: () => session?.resumeQueuedMessages(),

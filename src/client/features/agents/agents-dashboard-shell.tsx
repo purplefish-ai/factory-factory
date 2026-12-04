@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { PAGE_PADDING, PageShell } from '@/client/components/page-shell';
+import { StatusCallout } from '@/client/components/status-callout';
 import { StatusDot } from '@/client/components/status-indicators';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import type { StatusTone } from '@/client/lib/status-tones';
@@ -254,14 +255,21 @@ export function AgentsDashboardShell({
             className="min-h-0 overflow-visible p-2 @[48rem]/agents:overflow-y-auto"
           >
             {error && (
-              <div role="alert" className="space-y-2 p-2 text-xs">
-                <p className="break-words text-destructive">{error}</p>
-                {onRetry && (
-                  <Button variant="outline" size="sm" onClick={onRetry}>
-                    Retry automations
-                  </Button>
-                )}
-              </div>
+              <StatusCallout
+                tone="danger"
+                role="alert"
+                size="sm"
+                className="m-1 break-words"
+                action={
+                  onRetry && (
+                    <Button variant="outline" size="sm" onClick={onRetry}>
+                      Retry automations
+                    </Button>
+                  )
+                }
+              >
+                {error}
+              </StatusCallout>
             )}
             {isLoading && <Loading size="compact" message="Loading automations…" />}
             {!(error || isLoading) && agents?.length === 0 && (
