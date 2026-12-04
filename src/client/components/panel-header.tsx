@@ -1,4 +1,4 @@
-import { cva, type VariantProps } from 'class-variance-authority';
+import { cva } from 'class-variance-authority';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -31,8 +31,9 @@ const titleVariants = cva('min-w-0', {
 // element passes through unchanged.
 const iconSlot = 'flex shrink-0 items-center text-muted-foreground [&>svg]:size-3.5';
 
-export interface PanelHeaderProps
-  extends Omit<ComponentProps<'div'>, 'title'>, VariantProps<typeof panelHeaderVariants> {
+export interface PanelHeaderProps extends Omit<ComponentProps<'div'>, 'title'> {
+  /** See the component comment; defaults to `summary`. */
+  variant?: 'toolbar' | 'summary' | 'file';
   /** Leading icon, such as a Phosphor icon or a `StatusDot`. */
   icon?: ReactNode;
   /** The panel's subject, rendered as a heading at `headingLevel`. */
