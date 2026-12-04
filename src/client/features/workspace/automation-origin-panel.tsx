@@ -2,6 +2,7 @@ import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { Link } from 'react-router';
 import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { EventRunItem } from '@/client/features/agents';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
@@ -109,17 +110,12 @@ export function AutomationOriginPanel({
           isRetrying={origin.isFetching}
         />
       ) : null}
-      <div className="space-y-2 border-b bg-muted/30 px-3 py-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <RobotIcon className="size-3.5 text-muted-foreground" />
-          <span className="min-w-0 break-words text-sm font-medium">
-            {agent.data?.name ?? 'Automation'}
-          </span>
-          <Badge variant="secondary">Event-triggered</Badge>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          This workspace was started by the run below.
-        </p>
+      <PanelHeader
+        icon={<RobotIcon />}
+        title={agent.data?.name ?? 'Automation'}
+        meta={<Badge variant="secondary">Event-triggered</Badge>}
+        description="This workspace was started by the run below."
+      >
         {agent.error ? (
           <QueryRefreshError
             title="Couldn't load automation details"
@@ -146,7 +142,7 @@ export function AutomationOriginPanel({
             Manage automation
           </Link>
         )}
-      </div>
+      </PanelHeader>
       <section aria-label="This workspace's run" className="p-3">
         <EventRunItem run={run} projectSlug={slug ?? ''} showWorkspaceLink={false} />
       </section>

@@ -6,6 +6,7 @@ import { useTheme } from 'next-themes';
 import type { RefObject, UIEvent } from 'react';
 import { useRef, useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { ErrorBoundary } from '@/client/error-boundary';
@@ -95,22 +96,23 @@ function FileViewerHeader({
   language: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 px-4 py-2 border-b bg-muted/30">
-      <div className="flex items-center gap-2 min-w-0">
-        <FileCodeIcon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-        <span className="text-sm font-mono text-foreground truncate">{filePath}</span>
-      </div>
-      <div className="flex items-center gap-2 text-xs text-muted-foreground flex-shrink-0">
-        {isMarkdown && (
-          <Button variant="ghost" size="compact" onClick={onTogglePreview}>
-            {showPreview ? <FileCodeIcon /> : <EyeIcon />}
-            {showPreview ? 'Code' : 'Preview'}
-          </Button>
-        )}
-        <span>{fileSizeLabel}</span>
-        <span className="uppercase">{language}</span>
-      </div>
-    </div>
+    <PanelHeader
+      variant="file"
+      icon={<FileCodeIcon />}
+      title={filePath}
+      actions={
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          {isMarkdown && (
+            <Button variant="ghost" size="compact" onClick={onTogglePreview}>
+              {showPreview ? <FileCodeIcon /> : <EyeIcon />}
+              {showPreview ? 'Code' : 'Preview'}
+            </Button>
+          )}
+          <span>{fileSizeLabel}</span>
+          <span className="uppercase">{language}</span>
+        </div>
+      }
+    />
   );
 }
 

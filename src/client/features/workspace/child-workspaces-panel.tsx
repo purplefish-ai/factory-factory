@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { Loading } from '@/client/components/loading';
+import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusIcon } from '@/client/components/status-indicators';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
@@ -204,21 +205,27 @@ export function ChildWorkspacesPanel({ workspaceId, embedded = false }: ChildWor
 
   return (
     <div className={cn('flex min-h-0 flex-col', !embedded && 'h-full overflow-hidden')}>
-      {/* Header */}
-      <div className="flex items-center justify-between px-3 py-2 border-b bg-muted/30">
-        <div className="flex items-center gap-1.5">
-          <TreeStructureIcon className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-xs font-medium">Child workspaces</span>
-          {children && children.length > 0 && (
+      <PanelHeader
+        icon={<TreeStructureIcon />}
+        title="Child workspaces"
+        meta={
+          children &&
+          children.length > 0 && (
             <Badge variant="secondary" size="count">
               {children.length}
             </Badge>
-          )}
-        </div>
-        <IconButton label="New child workspace" size="icon-xs" onClick={() => setDialogOpen(true)}>
-          <PlusIcon />
-        </IconButton>
-      </div>
+          )
+        }
+        actions={
+          <IconButton
+            label="New child workspace"
+            size="icon-xs"
+            onClick={() => setDialogOpen(true)}
+          >
+            <PlusIcon />
+          </IconButton>
+        }
+      />
 
       {/* Content */}
       <div className={cn(!embedded && 'flex-1 overflow-y-auto')}>

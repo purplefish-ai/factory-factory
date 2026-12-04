@@ -1,3 +1,4 @@
+import { PanelHeader } from '@/client/components/panel-header';
 import { StatusDot } from '@/client/components/status-indicators';
 import { useFollowOutput } from '@/client/hooks/use-follow-output';
 import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
@@ -78,15 +79,17 @@ export function SetupLogsPanel({ workspaceId, className }: SetupLogsPanelProps) 
   return (
     <div className={cn('h-full bg-background flex flex-col', className)}>
       {archived && output && (
-        <div className="px-4 py-1.5 border-b text-xs text-muted-foreground">
-          Archived workspaces keep only the end of a failed setup log.
-        </div>
+        <PanelHeader
+          variant="toolbar"
+          description="Archived workspaces keep only the end of a failed setup log."
+        />
       )}
       {banner && (
-        <div className="flex items-center gap-2 px-4 py-1.5 border-b text-xs text-muted-foreground">
-          <StatusDot tone={banner.tone} size="xs" />
-          <span>Startup script: {banner.label}</span>
-        </div>
+        <PanelHeader
+          variant="toolbar"
+          icon={<StatusDot tone={banner.tone} size="xs" />}
+          description={`Startup script: ${banner.label}`}
+        />
       )}
       <div
         ref={followOutputRef}
