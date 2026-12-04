@@ -91,10 +91,11 @@ and proofs for each step.
 ### Built-in rule options
 
 Oxlint's built-in `no-restricted-imports` keeps `CardHeader`, `CardTitle`,
-`CardDescription` and `CardAction` out of `src/client/features/settings/`, so
-every settings card uses `SettingsSection` from
-`src/client/components/settings-section.tsx`, which also owns the query loading
-and error states. `StatCard` is the only exception, listed in a later override;
+`CardDescription` and `CardAction` out of `src/client/features/settings/` and
+the Codex accounts and Slack cards the settings page composes, so every settings
+card uses `SettingsSection` from `src/client/components/settings-section.tsx`,
+which also owns the section heading and the query loading and error states.
+`StatCard` is the only exception, listed in a later override;
 `no-restricted-imports.test.ts` fails if it stops needing it.
 
 The same rule keeps route code from calling `useChatWebSocket`, through the

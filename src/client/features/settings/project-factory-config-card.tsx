@@ -79,6 +79,7 @@ export function ProjectFactoryConfigCard({
       )}
       <SettingsSection
         title="Factory configuration"
+        headingLevel={4}
         icon={<FileCodeIcon className="h-5 w-5" />}
         description={
           <span className="[overflow-wrap:anywhere]">

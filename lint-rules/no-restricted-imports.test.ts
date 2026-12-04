@@ -26,10 +26,7 @@ describe('settings section card exceptions', () => {
     .flatMap((override) => override.files);
 
   it('lets only the stat tiles build card headers', () => {
-    expect(exceptedFiles).toEqual([
-      'src/client/features/settings/server-logs-page.tsx',
-      'src/client/features/settings/stat-card.tsx',
-    ]);
+    expect(exceptedFiles).toEqual(['src/client/features/settings/stat-card.tsx']);
   });
 
   it.each(exceptedFiles)('%s still needs its exception', (file) => {
@@ -40,13 +37,23 @@ describe('settings section card exceptions', () => {
 });
 
 describe('settings section card restriction', () => {
-  const restriction = readProjectConfig().overrides.find((override) =>
-    override.files.includes('src/client/features/settings/**/*.tsx')
-  )?.rules['no-restricted-imports'];
+  const override = readProjectConfig().overrides.find((candidate) =>
+    candidate.files.includes('src/client/features/settings/**/*.tsx')
+  );
+  const restriction = override?.rules['no-restricted-imports'];
   const fixtures = {
     rejected: "import { CardHeader, CardTitle } from '@/components/ui/card';",
     accepted: "import { Card, CardContent } from '@/components/ui/card';",
   };
+
+  it('covers the cards of other features that the settings page composes', () => {
+    expect(override?.files).toEqual(
+      expect.arrayContaining([
+        'src/client/features/codex-accounts/codex-accounts-settings.tsx',
+        'src/client/features/slack/slack-settings.tsx',
+      ])
+    );
+  });
 
   it('rejects card header parts and allows the card body with the project options', () => {
     expect(restriction).toBeDefined();

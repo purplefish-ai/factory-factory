@@ -9,6 +9,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryState } from '@/client/components/query-state';
 import { SectionLabel } from '@/client/components/section-label';
+import { SettingsSection } from '@/client/components/settings-section';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { useDownloadServerLog } from '@/client/hooks/use-download-server-log';
 import { formatDate, formatDateTime, toDateTimeIso } from '@/client/lib/date-time';
@@ -17,7 +18,6 @@ import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Calendar as DatePickerCalendar } from '@/components/ui/calendar';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -269,237 +269,235 @@ export function ServerLogsPage() {
 
   return (
     <SettingsPageLayout>
-      <Card>
-        <CardHeader className="gap-3 sm:flex sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <CardTitle>
-              <h2>Server logs</h2>
-            </CardTitle>
-            <CardDescription>Search and inspect structured server activity.</CardDescription>
+      <SettingsSection
+        title="Server logs"
+        description={
+          <>
+            Search and inspect structured server activity.
             {data?.filePath && (
-              <p className="break-all font-mono text-xs text-muted-foreground">{data.filePath}</p>
+              <span className="mt-1 block break-all font-mono text-xs">{data.filePath}</span>
             )}
-          </div>
+          </>
+        }
+        action={
           <Button
             variant="outline"
             size="sm"
             onClick={() => downloadLog.mutate()}
             pending={downloadLog.isPending}
             pendingLabel="Downloading…"
-            className="w-full shrink-0 sm:w-auto"
           >
             <DownloadIcon />
             Download log file
           </Button>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {/* Controls */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-            <div className="relative w-full sm:min-w-[200px] sm:max-w-sm sm:flex-1">
-              <MagnifyingGlassIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                aria-label="Search logs"
-                placeholder="Search messages or components…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
-              />
-            </div>
-            <Select value={level} onValueChange={handleLevelChange}>
-              <SelectTrigger aria-label="Log level" className="w-full sm:w-[130px]">
-                <SelectValue placeholder="Level" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All levels</SelectItem>
-                <SelectItem value="error">Error</SelectItem>
-                <SelectItem value="warn">Warn</SelectItem>
-                <SelectItem value="info">Info</SelectItem>
-                <SelectItem value="debug">Debug</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={timeRange} onValueChange={handleTimeRangeChange}>
-              <SelectTrigger aria-label="Time range" className="w-full sm:w-[150px]">
-                <SelectValue placeholder="Time range" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All time</SelectItem>
-                <SelectItem value="5">Last 5 minutes</SelectItem>
-                <SelectItem value="15">Last 15 minutes</SelectItem>
-                <SelectItem value="60">Last hour</SelectItem>
-                <SelectItem value="360">Last 6 hours</SelectItem>
-                <SelectItem value="1440">Last 24 hours</SelectItem>
-                <SelectItem value="custom">Custom range</SelectItem>
-              </SelectContent>
-            </Select>
+        }
+      >
+        {/* Controls */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:min-w-[200px] sm:max-w-sm sm:flex-1">
+            <MagnifyingGlassIcon className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              aria-label="Search logs"
+              placeholder="Search messages or components…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-9"
+            />
           </div>
+          <Select value={level} onValueChange={handleLevelChange}>
+            <SelectTrigger aria-label="Log level" className="w-full sm:w-[130px]">
+              <SelectValue placeholder="Level" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All levels</SelectItem>
+              <SelectItem value="error">Error</SelectItem>
+              <SelectItem value="warn">Warn</SelectItem>
+              <SelectItem value="info">Info</SelectItem>
+              <SelectItem value="debug">Debug</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={timeRange} onValueChange={handleTimeRangeChange}>
+            <SelectTrigger aria-label="Time range" className="w-full sm:w-[150px]">
+              <SelectValue placeholder="Time range" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All time</SelectItem>
+              <SelectItem value="5">Last 5 minutes</SelectItem>
+              <SelectItem value="15">Last 15 minutes</SelectItem>
+              <SelectItem value="60">Last hour</SelectItem>
+              <SelectItem value="360">Last 6 hours</SelectItem>
+              <SelectItem value="1440">Last 24 hours</SelectItem>
+              <SelectItem value="custom">Custom range</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
 
-          {/* Custom date range pickers */}
-          {timeRange === 'custom' && (
-            <div className="rounded-lg border border-dashed bg-muted/30 px-3 py-3 sm:px-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
-                <div className="w-full sm:w-auto">
-                  <DatePicker
-                    date={sinceDate}
-                    onSelect={handleSinceDateChange}
-                    label="From"
-                    placeholder="Start date"
-                  />
-                </div>
-                <div className="hidden h-9 items-center sm:flex">
-                  <span className="text-muted-foreground text-sm">&ndash;</span>
-                </div>
-                <div className="w-full sm:w-auto">
-                  <DatePicker
-                    date={untilDate}
-                    onSelect={handleUntilDateChange}
-                    label="To"
-                    placeholder="End date"
-                  />
-                </div>
-                {(sinceDate || untilDate) && (
-                  <div className="flex h-9 items-center">
-                    <Button variant="ghost" size="sm" onClick={handleClearDates}>
-                      <XIcon />
-                      Clear
-                    </Button>
-                  </div>
-                )}
+        {/* Custom date range pickers */}
+        {timeRange === 'custom' && (
+          <div className="rounded-lg border border-dashed bg-muted/30 px-3 py-3 sm:px-4">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:gap-3">
+              <div className="w-full sm:w-auto">
+                <DatePicker
+                  date={sinceDate}
+                  onSelect={handleSinceDateChange}
+                  label="From"
+                  placeholder="Start date"
+                />
               </div>
-            </div>
-          )}
-
-          <QueryState
-            query={logsQuery}
-            errorTitle="Couldn't load logs"
-            loadingMessage="Loading logs…"
-            size="compact"
-          >
-            {(logs) => (
-              <>
-                {/* Results info */}
-                <div className="text-sm text-muted-foreground">
-                  {totalEntriesLabel} entries
-                  {debouncedSearch && ' matching search'}
-                  {level !== 'all' && ` (${level})`}
+              <div className="hidden h-9 items-center sm:flex">
+                <span className="text-muted-foreground text-sm">&ndash;</span>
+              </div>
+              <div className="w-full sm:w-auto">
+                <DatePicker
+                  date={untilDate}
+                  onSelect={handleUntilDateChange}
+                  label="To"
+                  placeholder="End date"
+                />
+              </div>
+              {(sinceDate || untilDate) && (
+                <div className="flex h-9 items-center">
+                  <Button variant="ghost" size="sm" onClick={handleClearDates}>
+                    <XIcon />
+                    Clear
+                  </Button>
                 </div>
+              )}
+            </div>
+          </div>
+        )}
 
-                {/* Table */}
-                <div className="overflow-hidden rounded-md border">
-                  <Table>
-                    <TableHeader>
+        <QueryState
+          query={logsQuery}
+          errorTitle="Couldn't load logs"
+          loadingMessage="Loading logs…"
+          size="compact"
+        >
+          {(logs) => (
+            <>
+              {/* Results info */}
+              <div className="text-sm text-muted-foreground">
+                {totalEntriesLabel} entries
+                {debouncedSearch && ' matching search'}
+                {level !== 'all' && ` (${level})`}
+              </div>
+
+              {/* Table */}
+              <div className="overflow-hidden rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[180px]">Timestamp</TableHead>
+                      <TableHead className="w-[80px]">Level</TableHead>
+                      <TableHead className="w-[160px]">Component</TableHead>
+                      <TableHead>Message</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {logs.entries.length === 0 && (
                       <TableRow>
-                        <TableHead className="w-[180px]">Timestamp</TableHead>
-                        <TableHead className="w-[80px]">Level</TableHead>
-                        <TableHead className="w-[160px]">Component</TableHead>
-                        <TableHead>Message</TableHead>
+                        <TableCell colSpan={4}>
+                          <EmptyState
+                            size="compact"
+                            title="No log entries found"
+                            description="Try a different search, log level, or time range."
+                          />
+                        </TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {logs.entries.length === 0 && (
-                        <TableRow>
-                          <TableCell colSpan={4}>
-                            <EmptyState
-                              size="compact"
-                              title="No log entries found"
-                              description="Try a different search, log level, or time range."
-                            />
-                          </TableCell>
-                        </TableRow>
-                      )}
-                      {logs.entries.map((entry, i) => {
-                        // Content-based prefix for stability across refetches, with index suffix for uniqueness
-                        const rowId = `${entry.timestamp}-${entry.level}-${entry.component}-${i}`;
-                        const isExpanded = expandedRows.has(rowId);
-                        const fullEntry = {
-                          level: entry.level,
-                          timestamp: entry.timestamp,
-                          component: entry.component,
-                          message: entry.message,
-                          context: entry.context,
-                        };
-                        return (
-                          <Fragment key={rowId}>
-                            <TableRow
-                              className="cursor-pointer hover:bg-muted/50"
-                              onClick={() => toggleRow(rowId)}
-                            >
-                              <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                                <div className="flex items-center gap-1">
-                                  {isExpanded ? (
-                                    <CaretDownIcon className="w-3.5 h-3.5 shrink-0" />
-                                  ) : (
-                                    <CaretRightIcon className="w-3.5 h-3.5 shrink-0" />
-                                  )}
-                                  <time
-                                    dateTime={toDateTimeIso(entry.timestamp)}
-                                    title={entry.timestamp}
-                                  >
-                                    {formatDateTime(entry.timestamp, { precision: 'second' })}
-                                  </time>
+                    )}
+                    {logs.entries.map((entry, i) => {
+                      // Content-based prefix for stability across refetches, with index suffix for uniqueness
+                      const rowId = `${entry.timestamp}-${entry.level}-${entry.component}-${i}`;
+                      const isExpanded = expandedRows.has(rowId);
+                      const fullEntry = {
+                        level: entry.level,
+                        timestamp: entry.timestamp,
+                        component: entry.component,
+                        message: entry.message,
+                        context: entry.context,
+                      };
+                      return (
+                        <Fragment key={rowId}>
+                          <TableRow
+                            className="cursor-pointer hover:bg-muted/50"
+                            onClick={() => toggleRow(rowId)}
+                          >
+                            <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                              <div className="flex items-center gap-1">
+                                {isExpanded ? (
+                                  <CaretDownIcon className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <CaretRightIcon className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <time
+                                  dateTime={toDateTimeIso(entry.timestamp)}
+                                  title={entry.timestamp}
+                                >
+                                  {formatDateTime(entry.timestamp, { precision: 'second' })}
+                                </time>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={getLevelBadgeVariant(entry.level)}>
+                                {entry.level}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">{entry.component}</TableCell>
+                            <TableCell className="max-w-md truncate" title={entry.message}>
+                              {entry.message}
+                            </TableCell>
+                          </TableRow>
+                          {isExpanded && (
+                            <TableRow>
+                              <TableCell colSpan={4} className="bg-muted/30 p-4">
+                                <div className="space-y-2">
+                                  <SectionLabel asChild>
+                                    <div>Raw JSON</div>
+                                  </SectionLabel>
+                                  <pre className="bg-background border rounded-md p-3 text-xs overflow-x-auto max-h-96 overflow-y-auto">
+                                    {JSON.stringify(fullEntry, null, 2)}
+                                  </pre>
                                 </div>
                               </TableCell>
-                              <TableCell>
-                                <Badge variant={getLevelBadgeVariant(entry.level)}>
-                                  {entry.level}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">{entry.component}</TableCell>
-                              <TableCell className="max-w-md truncate" title={entry.message}>
-                                {entry.message}
-                              </TableCell>
                             </TableRow>
-                            {isExpanded && (
-                              <TableRow>
-                                <TableCell colSpan={4} className="bg-muted/30 p-4">
-                                  <div className="space-y-2">
-                                    <SectionLabel asChild>
-                                      <div>Raw JSON</div>
-                                    </SectionLabel>
-                                    <pre className="bg-background border rounded-md p-3 text-xs overflow-x-auto max-h-96 overflow-y-auto">
-                                      {JSON.stringify(fullEntry, null, 2)}
-                                    </pre>
-                                  </div>
-                                </TableCell>
-                              </TableRow>
-                            )}
-                          </Fragment>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
 
-                {/* Pagination */}
-                {pagination.showPagination && (
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!pagination.hasPreviousPage}
-                      onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-                      className="w-full sm:w-auto"
-                    >
-                      Previous
-                    </Button>
-                    <span className="text-sm text-muted-foreground">
-                      {formatPageLabel(currentPage, pagination.totalPages)}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!pagination.hasNextPage}
-                      onClick={() => setOffset(offset + PAGE_SIZE)}
-                      className="w-full sm:w-auto"
-                    >
-                      Next
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-          </QueryState>
-        </CardContent>
-      </Card>
+              {/* Pagination */}
+              {pagination.showPagination && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!pagination.hasPreviousPage}
+                    onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                    className="w-full sm:w-auto"
+                  >
+                    Previous
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    {formatPageLabel(currentPage, pagination.totalPages)}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!pagination.hasNextPage}
+                    onClick={() => setOffset(offset + PAGE_SIZE)}
+                    className="w-full sm:w-auto"
+                  >
+                    Next
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </QueryState>
+      </SettingsSection>
     </SettingsPageLayout>
   );
 }

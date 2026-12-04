@@ -72,6 +72,20 @@ describe('SettingsSection', () => {
     expect(refetch).toHaveBeenCalledOnce();
   });
 
+  it('titles the card with a heading, level 2 unless nested deeper', () => {
+    renderSection({ data: { enabled: true }, error: null, isFetching: false, refetch: vi.fn() });
+    expect(container.querySelector('h2')?.textContent).toBe('Example');
+    act(() =>
+      root.render(
+        <SettingsSection title="Nested" headingLevel={4}>
+          <p>Body</p>
+        </SettingsSection>
+      )
+    );
+    expect(container.querySelector('h2')).toBeNull();
+    expect(container.querySelector('h4')?.textContent).toBe('Nested');
+  });
+
   it('renders the controls with loaded data and marks a saving row', () => {
     renderSection({ data: { enabled: true }, error: null, isFetching: false, refetch: vi.fn() });
     expect(container.querySelector<HTMLInputElement>('#enabled')?.checked).toBe(true);

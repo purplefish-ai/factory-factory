@@ -283,6 +283,7 @@ export function ProjectIssueTrackingCard({
   return (
     <SettingsSection
       title="Issue tracking"
+      headingLevel={4}
       icon={<LinkIcon className="h-5 w-5" />}
       description={
         <span className="[overflow-wrap:anywhere]">

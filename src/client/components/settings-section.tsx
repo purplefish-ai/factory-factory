@@ -25,6 +25,11 @@ export const SETTING_FIELD_WIDTH = 'w-full sm:w-[280px]';
 
 interface SectionShellProps {
   title: ReactNode;
+  /**
+   * The title's heading level: 2 under the page's `h1`, deeper for a card
+   * nested under another heading, such as a project's cards under its row.
+   */
+  headingLevel?: 2 | 3 | 4;
   /** Shown before the title, e.g. `<PaletteIcon className="size-5" />`. */
   icon?: ReactNode;
   description?: ReactNode;
@@ -51,17 +56,22 @@ interface QuerySectionProps<TData> extends SectionShellProps {
   children: (data: TData) => ReactNode;
 }
 
-/** The card every settings section uses: title, icon, description and content. */
+const HEADING_TAGS = { 2: 'h2', 3: 'h3', 4: 'h4' } as const;
+
+/** The card every settings section uses: a heading with its icon, description and content. */
 export function SettingsSection<TData>(props: QuerySectionProps<TData>): ReactNode;
 export function SettingsSection(props: StaticSectionProps): ReactNode;
 export function SettingsSection<TData>(props: StaticSectionProps | QuerySectionProps<TData>) {
-  const { title, icon, description, action, contentClassName } = props;
+  const { title, headingLevel = 2, icon, description, action, contentClassName } = props;
+  const Heading = HEADING_TAGS[headingLevel];
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {icon}
-          {title}
+        <CardTitle>
+          <Heading className="flex flex-wrap items-center gap-2">
+            {icon}
+            {title}
+          </Heading>
         </CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
         {action ? <CardAction>{action}</CardAction> : null}

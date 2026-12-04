@@ -282,10 +282,10 @@ export function ProcessesSection({ processes }: ProcessesSectionProps) {
 
       {hasAgentProcesses && (
         <div>
-          <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+          <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
             <RobotIcon className="w-4 h-4" />
             Agent Sessions ({processes.agent.length})
-          </h4>
+          </h3>
           {isMobile ? (
             <div className="space-y-2">
               {processes.agent.map((process) => (
@@ -374,10 +374,10 @@ export function ProcessesSection({ processes }: ProcessesSectionProps) {
 
       {hasTerminalProcesses && (
         <div>
-          <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
+          <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
             <TerminalIcon className="w-4 h-4" />
             Terminal Processes ({processes.terminal.length})
-          </h4>
+          </h3>
           {isMobile ? (
             <div className="space-y-2">
               {processes.terminal.map((process) => (

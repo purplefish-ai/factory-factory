@@ -20,7 +20,7 @@ export function ProjectSettingsRow({
   return (
     <Collapsible asChild open={open} onOpenChange={onOpenChange}>
       <li>
-        <h2>
+        <h3>
           <CollapsibleTrigger className="group flex w-full items-center justify-between gap-3 rounded-md px-3 py-3 text-left text-sm font-medium transition-colors hover:bg-muted focus-ring">
             <span className="min-w-0 break-words">{project.name}</span>
             <CaretRightIcon
@@ -28,7 +28,7 @@ export function ProjectSettingsRow({
               aria-hidden="true"
             />
           </CollapsibleTrigger>
-        </h2>
+        </h3>
         <CollapsibleContent forceMount hidden={!open} className="min-w-0 space-y-4 p-3 pt-0">
           {/* Mount on first expansion, then preserve unsaved editor state while hidden. */}
           {hasOpened ? <ProjectSettingsSection project={project} /> : null}

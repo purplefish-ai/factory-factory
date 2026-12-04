@@ -361,7 +361,11 @@
       }
     },
     {
-      "files": ["src/client/features/settings/**/*.tsx"],
+      "files": [
+        "src/client/features/settings/**/*.tsx",
+        "src/client/features/codex-accounts/codex-accounts-settings.tsx",
+        "src/client/features/slack/slack-settings.tsx"
+      ],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -378,10 +382,7 @@
       }
     },
     {
-      "files": [
-        "src/client/features/settings/server-logs-page.tsx",
-        "src/client/features/settings/stat-card.tsx"
-      ],
+      "files": ["src/client/features/settings/stat-card.tsx"],
       "rules": {
         "no-restricted-imports": "off"
       }
