@@ -11,9 +11,9 @@ the sidebar's lazy split points, are listed in `clientShellDeepImports` in
 `.dependency-cruiser.cjs`. Routes are composition code and may import feature
 internals directly. `src/client/lib/` imports no features, components or hooks,
 and `src/components/ui/` imports no app components, hooks or features.
-`pnpm deps:check` enforces all of this for static and dynamic imports. Outside
-features, tests and stories may import feature internals, and design-system
-stories may use app components.
+`pnpm deps:check` enforces all of this for static and dynamic imports. Tests and
+stories in those shell directories may import feature internals, and
+design-system stories may use app components; nothing else is exempt.
 
 Add a barrel when another feature needs it, not before. Widen it only for an
 intentional public capability, not to expose an internal helper to one caller.
