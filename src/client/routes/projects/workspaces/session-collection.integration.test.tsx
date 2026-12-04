@@ -12,8 +12,8 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQuickChat } from '@/client/features/kanban/use-quick-chat';
 import { trpc } from '@/client/lib/trpc';
+import { useSelectedSessionId } from '@/client/routes/projects/workspaces/use-selected-session-id';
 import { useSessionManagement } from '@/client/routes/projects/workspaces/use-workspace-detail';
-import { useSelectedSessionId } from '@/client/routes/projects/workspaces/use-workspace-detail-hooks';
 import { waitForCheck } from '@/test-utils/react-act';
 
 vi.mock('@/client/features/chat/use-chat-websocket', () => ({ useChatWebSocket: () => ({}) }));

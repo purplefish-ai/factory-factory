@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
-import type { AgentErrorStripProps, useChatWebSocket } from '@/client/features/chat';
+import type { AgentErrorStripProps } from '@/client/features/chat';
 import type { ChatMessage } from '@/lib/chat-protocol';
 import { getSessionRuntimeErrorMessage, type SessionRuntimeState } from '@/shared/session-runtime';
+import type { SendChatMessage } from './workspace-chat-view-model';
 
 /** The newest sent (not queued) user message with content, which Retry resends. */
 export function findLastResendableUserMessage(
@@ -27,7 +28,7 @@ interface AgentErrorRecoveryInput {
   queuedMessageIds: ReadonlySet<string>;
   connected: boolean;
   hasPendingMessages: boolean;
-  sendMessage: ReturnType<typeof useChatWebSocket>['sendMessage'];
+  sendMessage: SendChatMessage;
   restartSession?: () => void;
   isRestartingSession?: boolean;
 }

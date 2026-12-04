@@ -12,7 +12,12 @@ import {
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { createInitialSessionRuntimeState, type SessionWorkState } from '@/shared/session-runtime';
 import { WorkspaceChatImageDropZone } from './workspace-chat-image-drop-zone';
-import { ChatContent, type ChatContentProps } from './workspace-detail-chat-content';
+import type { ChatComposerView, ChatPendingRequestView } from './workspace-chat-view-model';
+import { ChatContent } from './workspace-detail-chat-content';
+import {
+  CHAT_CONTENT_DEFAULTS,
+  chatContentProps,
+} from './workspace-detail-chat-content.story-fixtures';
 
 const messages = Array.from({ length: 40 }, (_, index) =>
   createUserMessage(`Mock conversation message ${index + 1}. This is local fixture content.`)
@@ -32,6 +37,7 @@ const question = createUserQuestion([
   },
 ]);
 const noop = () => undefined;
+const tokenStats = createTokenStats();
 
 function storyRuntime(work?: SessionWorkState, runtimeError?: string) {
   if (runtimeError) {
@@ -53,6 +59,21 @@ function storyRuntime(work?: SessionWorkState, runtimeError?: string) {
     : createInitialSessionRuntimeState();
 }
 
+const capabilities = {
+  ...EMPTY_CHAT_BAR_CAPABILITIES,
+  attachments: { enabled: true, kinds: ['image', 'text'] },
+} satisfies ChatComposerView['capabilities'];
+const settings = {
+  selectedModel: 'sonnet',
+  reasoningEffort: 'medium',
+  thinkingEnabled: false,
+  planModeEnabled: false,
+} satisfies ChatComposerView['settings'];
+const transcript = {
+  messages,
+  scroll: { ...CHAT_CONTENT_DEFAULTS.transcript.scroll, identity: 'main-story' },
+};
+
 function MockConversation({
   work,
   runtimeError,
@@ -61,14 +82,36 @@ function MockConversation({
 }: {
   work?: SessionWorkState;
   runtimeError?: string;
-  onSendMessage?: ChatContentProps['sendMessage'];
+  onSendMessage?: ChatComposerView['send'];
   onRestartSession?: () => void;
 }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState('');
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
-  const [pendingRequest, setPendingRequest] = useState<ChatContentProps['pendingRequest']>({
+  const [request, setPendingRequest] = useState<ChatPendingRequestView['request']>({
     type: 'none',
+  });
+  const props = chatContentProps({
+    workspace: { workspaceId: 'scroll-button-story' },
+    session: {
+      sessionId: 'story-session',
+      status: { phase: work ? 'running' : 'ready' },
+      runtime: storyRuntime(work, runtimeError),
+      restart: onRestartSession,
+    },
+    transcript,
+    composer: {
+      inputRef,
+      draft,
+      setDraft,
+      attachments,
+      setAttachments,
+      settings,
+      capabilities,
+      tokenStats,
+      send: onSendMessage,
+    },
+    pendingRequest: { request },
   });
 
   return (
@@ -109,69 +152,15 @@ function MockConversation({
       </div>
       <div className="min-h-0 flex-1" data-testid="mock-conversation">
         <WorkspaceChatImageDropZone
-          workspaceId="scroll-button-story"
-          sessionId="story-session"
-          connected
-          sessionStatus={{ phase: work ? 'running' : 'ready' }}
-          chatCapabilities={{
-            ...EMPTY_CHAT_BAR_CAPABILITIES,
-            attachments: { enabled: true, kinds: ['image', 'text'] },
-          }}
-          inputAttachments={attachments}
+          workspaceId={props.workspace.workspaceId}
+          sessionId={props.session.sessionId}
+          connected={props.session.connected}
+          sessionStatus={props.session.status}
+          chatCapabilities={capabilities}
           setInputAttachments={setAttachments}
           inputRef={inputRef}
         >
-          <ChatContent
-            workspaceId="scroll-button-story"
-            sessionId="story-session"
-            messages={messages}
-            sessionStatus={{ phase: work ? 'running' : 'ready' }}
-            sessionRuntime={storyRuntime(work, runtimeError)}
-            transcriptScroll={{
-              identity: 'main-story',
-              active: true,
-              ready: true,
-              initialIntent: 'following',
-              initialPosition: null,
-            }}
-            pendingRequest={pendingRequest}
-            approvePermission={noop}
-            answerQuestion={noop}
-            connected
-            sendMessage={onSendMessage}
-            stopChat={noop}
-            restartSession={onRestartSession}
-            inputRef={inputRef}
-            chatSettings={{
-              selectedModel: 'sonnet',
-              reasoningEffort: 'medium',
-              thinkingEnabled: false,
-              planModeEnabled: false,
-            }}
-            chatCapabilities={{
-              ...EMPTY_CHAT_BAR_CAPABILITIES,
-              attachments: { enabled: true, kinds: ['image', 'text'] },
-            }}
-            updateSettings={noop}
-            inputDraft={draft}
-            setInputDraft={setDraft}
-            inputAttachments={attachments}
-            setInputAttachments={setAttachments}
-            queuedMessages={[]}
-            removeQueuedMessage={noop}
-            steerQueuedMessage={noop}
-            resumeQueuedMessages={noop}
-            latestThinking={null}
-            pendingMessages={new Map()}
-            isCompacting={false}
-            slashCommands={[]}
-            slashCommandsLoaded
-            tokenStats={createTokenStats()}
-            acpConfigOptions={null}
-            setConfigOption={noop}
-            initBanner={null}
-            isScriptFailed={false}
-          />
+          <ChatContent {...props} />
         </WorkspaceChatImageDropZone>
       </div>
     </div>

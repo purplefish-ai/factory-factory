@@ -32,11 +32,9 @@ it.each([
   ({ positionReady, runtimeSessionId, ready }) => {
     session.runtimeSessionId = runtimeSessionId;
     const props: WorkspaceChatProps = {
-      workspaceId: 'workspace-1',
+      workspace: { workspaceId: 'workspace-1', initBanner: null, isScriptFailed: false },
       sessionId: 'session-1',
       inputRef: createRef(),
-      initBanner: null,
-      isScriptFailed: false,
       issueAutoStart: false,
       active: true,
       position: { ready: positionReady, initialPosition: null, onPositionChange: () => undefined },
@@ -44,7 +42,7 @@ it.each([
     const root = createRoot(document.createElement('div'));
     try {
       flushSync(() => root.render(<WorkspaceChat {...props} />));
-      expect(content.mock.lastCall?.[0].transcriptScroll).toMatchObject({
+      expect(content.mock.lastCall?.[0].transcript.scroll).toMatchObject({
         identity: 'workspace-1/main/session-1',
         ready,
       });

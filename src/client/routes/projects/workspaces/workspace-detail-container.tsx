@@ -22,15 +22,14 @@ import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
 import { WorkspaceDetailHeaderSlot } from '@/client/routes/projects/workspaces/workspace-detail-header';
 import { isSessionSummaryWorking } from '@/shared/session-runtime';
 import { forgetResumeWorkspace } from './resume-workspace-storage';
+import { useArchivedWorkspaceRedirect } from './use-archived-workspace-redirect';
+import { useAutoFocusChatInput } from './use-auto-focus-chat-input';
+import { useSelectedSessionId } from './use-selected-session-id';
 import { useSessionManagement, useWorkspaceData } from './use-workspace-detail';
-import {
-  useArchivedWorkspaceRedirect,
-  useAutoFocusChatInput,
-  useSelectedSessionId,
-  useWorkspaceHasChanges,
-  useWorkspaceInitStatus,
-} from './use-workspace-detail-hooks';
+import { useWorkspaceHasChanges } from './use-workspace-has-changes';
+import { useWorkspaceInitStatus } from './use-workspace-init-status';
 import { WorkspaceChat } from './workspace-chat-slot';
+import type { ChatWorkspaceView } from './workspace-chat-view-model';
 import {
   buildSessionSummariesById,
   getVisibleInitBanner,
@@ -43,7 +42,6 @@ export function WorkspaceDetailContainer() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { key: navigationKey } = useLocation();
-  const utils = trpc.useUtils();
 
   const {
     workspace,
@@ -70,7 +68,7 @@ export function WorkspaceDetailContainer() {
   } = useWorkspacePanel();
 
   const { workspaceInitStatus, isScriptFailed, setupWarningDismissed, dismissSetupWarning } =
-    useWorkspaceInitStatus(workspaceId, workspace, utils);
+    useWorkspaceInitStatus(workspaceId, workspace);
   useEffect(() => {
     const phase = workspaceInitStatus?.phase;
     if (phase === 'READY' || phase === 'ARCHIVED') {
@@ -143,7 +141,7 @@ export function WorkspaceDetailContainer() {
     chat.connected && chat.controlsHydrated && chat.runtimeSessionId === selectedDbSessionId,
     chat.sessionRuntime
   );
-  const hasChanges = useWorkspaceHasChanges(workspaceId, workspace, workspaceRunning, utils);
+  const hasChanges = useWorkspaceHasChanges(workspaceId, workspace, workspaceRunning);
 
   const {
     createSession,
@@ -191,8 +189,9 @@ export function WorkspaceDetailContainer() {
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
   const selectedSession = sessions?.find((session) => session.id === selectedDbSessionId);
 
-  // The memoized chat content and transcript rows compare these by identity, so
-  // a layout render does not re-render the transcript.
+  // The memoized chat content compares its view models by identity and the
+  // transcript rows compare these callbacks, so a layout render does not
+  // re-render the chat.
   const resolveWorkspaceChatFileLink = useCallback(
     (href: string) => resolveWorkspaceFileLink(href, workspace?.worktreePath),
     [workspace?.worktreePath]
@@ -212,6 +211,41 @@ export function WorkspaceDetailContainer() {
       runInBackground(handleQuickAction(name, prompt), "Couldn't run quick action.");
     },
     [handleQuickAction]
+  );
+  const retryAvailability = workspaceInitStatus?.retryAvailability;
+  const initBanner = getVisibleInitBanner(workspaceInitStatus?.chatBanner, setupWarningDismissed);
+  const newChatUnavailableReason = getNewChatUnavailableReason({
+    sessions,
+    maxSessions,
+    isCreatingSession: createSession.isPending,
+    isDeletingSession: deleteSession.isPending,
+    hasWorktreePath: Boolean(workspace?.worktreePath),
+  });
+  const chatWorkspace = useMemo<ChatWorkspaceView>(
+    () => ({
+      workspaceId,
+      retryAvailability,
+      initBanner,
+      isScriptFailed,
+      onViewSetupOutput: viewSetupOutput,
+      resolveFileLink: resolveWorkspaceChatFileLink,
+      onFileLink: handleWorkspaceFileLink,
+      onOpenSubagent: openSubagentTab,
+      onRunQuickActionInNewChat: runQuickActionInNewChat,
+      newChatUnavailableReason,
+    }),
+    [
+      workspaceId,
+      retryAvailability,
+      initBanner,
+      isScriptFailed,
+      viewSetupOutput,
+      resolveWorkspaceChatFileLink,
+      handleWorkspaceFileLink,
+      openSubagentTab,
+      runQuickActionInNewChat,
+      newChatUnavailableReason,
+    ]
   );
 
   useAutoFocusChatInput({
@@ -287,32 +321,14 @@ export function WorkspaceDetailContainer() {
           }}
           chat={
             <WorkspaceChat
-              workspaceId={workspaceId}
+              workspace={chatWorkspace}
               sessionId={selectedDbSessionId}
+              sessionName={selectedSession?.name}
               codexAccountId={selectedSession?.codexAccountId}
-              parentSessionName={selectedSession?.name}
+              inputRef={inputRef}
               issueAutoStart={workspace?.creationSource === 'GITHUB_ISSUE'}
               active={!activeMainTab || activeMainTab.type === 'chat'}
               position={persistence}
-              inputRef={inputRef}
-              onViewSetupOutput={viewSetupOutput}
-              retryAvailability={workspaceInitStatus?.retryAvailability}
-              resolveWorkspaceFileLink={resolveWorkspaceChatFileLink}
-              onWorkspaceFileLink={handleWorkspaceFileLink}
-              onOpenSubagent={openSubagentTab}
-              initBanner={getVisibleInitBanner(
-                workspaceInitStatus?.chatBanner,
-                setupWarningDismissed
-              )}
-              isScriptFailed={isScriptFailed}
-              onRunQuickActionInNewChat={runQuickActionInNewChat}
-              newChatUnavailableReason={getNewChatUnavailableReason({
-                sessions,
-                maxSessions,
-                isCreatingSession: createSession.isPending,
-                isDeletingSession: deleteSession.isPending,
-                hasWorktreePath: Boolean(workspace?.worktreePath),
-              })}
             />
           }
           resumeQueuedMessages={chatSession.resumeQueuedMessages}

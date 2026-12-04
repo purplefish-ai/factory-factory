@@ -18,8 +18,8 @@ import {
   projectWorkspaceQueryOptions,
   type ProjectWorkspaceCache,
 } from '@/client/lib/workspace-cache-reconciler';
+import { useArchivedWorkspaceRedirect } from '@/client/routes/projects/workspaces/use-archived-workspace-redirect';
 import { useSessionManagement } from '@/client/routes/projects/workspaces/use-workspace-detail';
-import { useArchivedWorkspaceRedirect } from '@/client/routes/projects/workspaces/use-workspace-detail-hooks';
 import { ARCHIVE_MANY_MAX_IDS } from '@/shared/workspace-archive';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 

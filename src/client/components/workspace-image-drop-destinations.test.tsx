@@ -60,7 +60,6 @@ function MainChat({ sessionId, running }: { sessionId: string; running: boolean 
         attachments: { enabled: true, kinds: ['image', 'text'] },
       }}
       inputDraftGeneration={chat.inputDraftGeneration}
-      inputAttachments={attachments}
       setInputAttachments={setAttachments}
       inputRef={inputRef}
     >
