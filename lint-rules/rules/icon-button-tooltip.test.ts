@@ -12,15 +12,20 @@ describeRuleFixtures('icon-button-tooltip', {
     // Wrapped icons and a screen-reader-only name still show only an icon.
     'const x = <button type="button" aria-label="Delete"><span><XIcon /></span></button>;',
     'const x = <button type="button"><XIcon aria-hidden="true" /><span className="sr-only">Close</span></button>;',
+    'const x = <button type="button" aria-label="Close"><Icons.Close /></button>;',
+    // Every branch renders an icon.
+    'const x = <button type="button" aria-label="Toggle">{open ? <MinusIcon /> : <PlusIcon />}</button>;',
   ],
   accepted: [
     'const x = <IconButton label="Close" size="icon-xs"><XIcon /></IconButton>;',
     'const x = <Tooltip><TooltipTrigger asChild><Button size="sm">Archive</Button></TooltipTrigger></Tooltip>;',
     'const x = <Button size="sm" title="Archive every workspace">Archive</Button>;',
-    // Raw buttons with visible text, an image or an expression are rows and hit targets.
+    // Raw buttons with visible text, an image or other expressions are rows and hit targets.
     'const x = <button type="button"><XIcon aria-hidden="true" /> Remove</button>;',
     'const x = <button type="button" aria-label="Delete"><span><XIcon /></span>Remove</button>;',
     'const x = <button type="button" aria-label="Open screenshot"><img alt="" src="a.png" /></button>;',
-    'const x = <button type="button" aria-label="Toggle">{open ? <MinusIcon /> : <PlusIcon />}</button>;',
+    'const x = <button type="button" aria-label="Toggle">{open ? <MinusIcon /> : label}</button>;',
+    // An aria-hidden sr-only span is no name, so this unnamed button is not reported here.
+    'const x = <button type="button"><XIcon /><span className="sr-only" aria-hidden>Close</span></button>;',
   ],
 });

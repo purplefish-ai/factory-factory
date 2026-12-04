@@ -163,11 +163,11 @@ bracketed color literal (a hex value, a color function such as `oklch(…)` or
 `color-mix(…)`, or a named color such as `bg-[red]`), in string and template
 literals under `src/client`, `src/components` and `src/lib`. Theme tokens pass,
 as do brackets that read a theme variable (`bg-[var(--shell)]`,
-`bg-[hsl(var(--primary))]`) and keywords that are not colors (`transparent`,
-`currentColor`, `inherit`). `white` and `black` pass too: modal scrims and the
-labels and buttons laid over screenshots must stand out from the page or image
-whatever the theme. Tests are exempt so they can assert that raw classes are
-absent.
+`bg-[hsl(var(--primary))]`) and bracketed words that are not CSS named colors
+(`transparent`, `currentColor`, `text-[small]`). `white` and `black` pass too:
+modal scrims and the labels and buttons laid over screenshots must stand out
+from the page or image whatever the theme. Tests are exempt so they can assert
+that raw classes are absent.
 
 The remaining exceptions are listed in
 [`no-raw-palette-classes.exceptions.json`](../lint-rules/rules/no-raw-palette-classes.exceptions.json),

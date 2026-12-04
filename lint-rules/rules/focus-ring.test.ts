@@ -11,6 +11,7 @@ describeRuleFixtures('focus-ring', {
     'const c = "focus:ring-2 focus:ring-ring focus:ring-offset-2";',
     'const c = "focus-visible:ring-4 focus-visible:outline-hidden";',
     'const c = "focus-visible:ring ring-ring";',
+    'const c = "focus-visible:ring-[.5rem]";',
     // Arbitrary and named-group variants.
     'const c = "focus-visible:[&>svg]:ring-2";',
     'const c = "focus-visible:group-data-[state=open]/row:outline-2";',

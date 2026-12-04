@@ -34,22 +34,41 @@ function meaningfulChildren(node) {
   );
 }
 
-/** A `<span className="sr-only">` holding the button's screen-reader name. */
+/** A `<span className="sr-only">`, not aria-hidden, holding the button's screen-reader name. */
 function isScreenReaderText(node) {
   if (node.type !== 'JSXElement' || jsxTagName(node.openingElement.name) !== 'span') {
     return false;
   }
   const className = jsxAttribute(node.openingElement, 'className')?.value;
-  return className?.type === 'Literal' && /(?:^|\s)sr-only(?:\s|$)/.test(className.value);
+  const hidden = jsxAttribute(node.openingElement, 'aria-hidden');
+  return (
+    className?.type === 'Literal' &&
+    /(?:^|\s)sr-only(?:\s|$)/.test(className.value) &&
+    !(
+      hidden &&
+      (hidden.value === null ||
+        hidden.value.value === 'true' ||
+        hidden.value.expression?.value === true)
+    )
+  );
 }
 
-/** An …Icon component, alone or in plain span/div wrappers. */
+/**
+ * An icon component (`XIcon`, `Icons.Close`), alone, in plain span/div
+ * wrappers, or in each branch of a conditional (`{open ? <MinusIcon /> : <PlusIcon />}`).
+ */
 function isIcon(node) {
+  if (node.type === 'JSXExpressionContainer') {
+    return isIcon(node.expression);
+  }
+  if (node.type === 'ConditionalExpression') {
+    return isIcon(node.consequent) && isIcon(node.alternate);
+  }
   if (node.type !== 'JSXElement') {
     return false;
   }
   const name = jsxTagName(node.openingElement.name);
-  if (/Icon$/.test(name)) {
+  if (/Icon$/.test(name) || /(?:^|\.)Icons?\./.test(name)) {
     return true;
   }
   const children = meaningfulChildren(node);

@@ -12,7 +12,7 @@ import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 // own the outline. Ring colors, `ring-inset`, `ring-offset-*` and `ring-0`
 // adjust the utility and pass.
 const HAND_ROLLED_FOCUS_CLASS =
-  /(?<=^|[\s'"`:!])focus(?:-visible)?:(?:[\w-]*(?:\[[^\]\s]*\])?(?:\/[\w-]+)?:)*!?(?:ring(?:-[1-9]\d*|-\[\d+(?:\.\d+)?(?:px|r?em)\])?|outline(?:-\[[^\]\s]*\]|-[\w./-]+)?)(?![\w-])/;
+  /(?<=^|[\s'"`:!])focus(?:-visible)?:(?:[\w-]*(?:\[[^\]\s]*\])?(?:\/[\w-]+)?:)*!?(?:ring(?:-[1-9]\d*|-\[(?:\d+(?:\.\d+)?|\.\d+)(?:px|r?em)\])?|outline(?:-\[[^\]\s]*\]|-[\w./-]+)?)(?![\w-])/;
 
 export default {
   meta: {

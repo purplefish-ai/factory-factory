@@ -32,6 +32,8 @@ describeRuleFixtures('no-raw-palette-classes', {
     // Brackets that read a theme variable, and non-color keywords.
     'const className = "bg-[hsl(var(--primary))] bg-[color-mix(in_oklab,var(--info)_20%,transparent)]";',
     'const className = "bg-[transparent] text-[currentColor] border-[inherit] bg-[white]";',
+    // Bracketed words that are not colors, and custom tokens in capitals.
+    'const className = "text-[small] border-[solid] decoration-[wavy] bg-RED-500";',
     'const pattern = /text-red-500/;',
     'const id = "my-text-red-500-id";',
     'const url = "/api/text-red-500";',
