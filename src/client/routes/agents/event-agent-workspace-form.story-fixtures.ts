@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
+import type { StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
 
 function launchOptions(input: unknown) {
   const { provider, model } = z

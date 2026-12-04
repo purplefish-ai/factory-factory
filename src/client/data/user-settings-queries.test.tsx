@@ -4,8 +4,15 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAppQueryClient } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
+import { createAppQueryClient } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
+import {
+  createSettingsServer,
+  type RenderedSettings,
+  renderWithSettingsServer,
+  type SettingsServer,
+  TEST_USER_SETTINGS,
+} from '@/client/testing/user-settings-queries.test-harness';
 import { settle, waitForCheck } from '@/test-utils/react-act';
 import {
   SAVE_SETTINGS_ERROR,
@@ -14,13 +21,6 @@ import {
   useUpdateUserSettings,
   useUserSettings,
 } from './user-settings-queries';
-import {
-  createSettingsServer,
-  type RenderedSettings,
-  renderWithSettingsServer,
-  type SettingsServer,
-  TEST_USER_SETTINGS,
-} from './user-settings-queries.test-harness';
 
 // The app wraps `toast.error` with its defaults, so assert on the wrapped spy.
 const toastError = vi.hoisted(() => vi.fn());

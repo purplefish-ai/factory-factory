@@ -4,8 +4,8 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { trpc } from '@/client/data/trpc';
 import { ChatTranscript } from '@/client/features/chat';
-import { trpc } from '@/client/lib/trpc';
 import {
   ackMailInputSchema,
   listMailInputSchema,

@@ -50,7 +50,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess, error: mocks.toastError } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       admin: { listArchivedRefCandidates: { invalidate: mocks.invalidate } },

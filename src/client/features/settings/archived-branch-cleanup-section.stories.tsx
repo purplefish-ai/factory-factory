@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
-import { STORY_TRPC_PENDING, StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING, StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { ArchivedBranchCleanupSection } from './archived-branch-cleanup-section';
 
 const onRequest = fn<(path: string, input: unknown) => void>();

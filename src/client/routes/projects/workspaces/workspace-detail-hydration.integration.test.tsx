@@ -11,16 +11,16 @@ import { useLayoutEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
 import {
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
+import { useProjectSnapshotSync } from '@/client/data/use-project-snapshot-sync';
 import {
   getProjectWorkspaceCacheReconciler,
   workspaceDetailQueryOptions,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { useWorkspaceData } from '@/client/routes/projects/workspaces/use-workspace-detail';
 import { useWorkspaceInitStatus } from '@/client/routes/projects/workspaces/use-workspace-init-status';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';

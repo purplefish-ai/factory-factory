@@ -1,5 +1,5 @@
 import type { inferRouterOutputs } from '@trpc/server';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 type CLIHealthStatus = RouterOutputs['admin']['checkCLIHealth'];

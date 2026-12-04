@@ -4,10 +4,10 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { EventRunItem } from '@/client/features/agents';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 
 /**

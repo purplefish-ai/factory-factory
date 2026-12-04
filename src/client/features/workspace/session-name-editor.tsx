@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { trpc } from '@/client/lib/trpc';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';

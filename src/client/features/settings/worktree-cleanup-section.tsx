@@ -3,8 +3,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 

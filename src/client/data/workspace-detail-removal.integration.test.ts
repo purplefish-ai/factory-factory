@@ -10,8 +10,8 @@ import { z } from 'zod';
 import {
   type WorkspaceDetail,
   projectSnapshotToWorkspace,
-} from '@/client/lib/snapshot-to-workspace';
-import { workspaceDetailQueryOptions } from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/snapshot-to-workspace';
+import { workspaceDetailQueryOptions } from '@/client/data/workspace-cache-reconciler';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -36,8 +36,8 @@ vi.mock('@/hooks/use-websocket-transport', () => ({
   },
 }));
 let utils: ReturnType<typeof createTRPCQueryUtils<FixtureRouter>>;
-vi.mock('@/client/lib/trpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/client/lib/trpc')>();
+vi.mock('@/client/data/trpc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/client/data/trpc')>();
   return { ...actual, trpc: { workspace: actual.trpc.workspace, useUtils: () => utils } };
 });
 vi.mock('@tanstack/react-query', async (importOriginal) => ({

@@ -17,7 +17,7 @@ describe('test subject mocks', () => {
   });
 
   it.each([
-    ['src/client/lib/cli-health-cache.test.ts', '@/client/lib/cli-health-cache'],
+    ['src/client/data/cli-health-cache.test.ts', '@/client/data/cli-health-cache'],
     ['src/backend/testing/fixtures/published-v6.test.ts', './published-v6'],
     ['src/backend/testing/fixtures/published-v6.test.ts', './published-v6.json'],
   ])('recognizes the subject in %s through %s', (filename, value) => {

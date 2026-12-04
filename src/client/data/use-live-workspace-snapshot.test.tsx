@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getProjectWorkspaceCacheReconciler } from '@/client/lib/workspace-cache-reconciler';
+import { getProjectWorkspaceCacheReconciler } from '@/client/data/workspace-cache-reconciler';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 import { useLiveWorkspaceSnapshot } from './use-live-workspace-snapshot';
 

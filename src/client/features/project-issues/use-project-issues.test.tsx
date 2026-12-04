@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ admin: { checkCLIHealth: mocks.checkCLIHealth } }),
     github: {
@@ -30,7 +30,7 @@ vi.mock('@/client/lib/trpc', () => ({
   },
 }));
 
-vi.mock('@/client/lib/cli-health-cache', () => ({
+vi.mock('@/client/data/cli-health-cache', () => ({
   shouldSyncGitHubCLIHealthFromIssuesResponse: mocks.shouldSyncHealth,
   syncGitHubCLIHealth: mocks.syncHealth,
 }));

@@ -4,7 +4,7 @@ import {
   useProviderOptions,
   useUpdateUserSettings,
   useUserSettings,
-} from '@/client/lib/user-settings-queries';
+} from '@/client/data/user-settings-queries';
 import { NATIVE_PERMISSION_DESCRIPTION, NATIVE_PERMISSION_OPTIONS } from './native-permission-copy';
 import {
   effortOptions,

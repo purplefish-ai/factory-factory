@@ -83,7 +83,7 @@ vi.mock('@/client/features/composer', () => ({
 }));
 vi.mock('@/client/features/voice', () => ({ VoiceModeToggle: probes.voiceToggle }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listQuickActions: {

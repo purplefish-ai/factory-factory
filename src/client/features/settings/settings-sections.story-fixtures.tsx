@@ -6,7 +6,7 @@ import {
   STORY_TRPC_PENDING,
   StoryTrpcProvider,
   type StoryTrpcHandlers,
-} from '@/client/lib/storybook-trpc';
+} from '@/client/testing/storybook-trpc';
 import type { FactoryConfig } from '@/shared/schemas/factory-config.schema';
 
 /** A loaded query for a view story. */

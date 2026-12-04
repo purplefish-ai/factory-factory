@@ -5,8 +5,8 @@ import { observable } from '@trpc/server/observable';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
-import { createAppQueryClient } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
+import { createAppQueryClient } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { settle } from '@/test-utils/react-act';
 
 class StubResizeObserver {

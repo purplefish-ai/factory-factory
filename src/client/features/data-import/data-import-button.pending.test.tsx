@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DataImportButton } from './data-import-button';
 
 const importState = vi.hoisted(() => ({ isPending: false }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ invalidate: vi.fn() }),
     admin: {

@@ -2,13 +2,13 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { makeWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 import { ConnectedWorkspacePrMenu } from './workspace-pr-menu';
 
 const review = vi.hoisted(() => ({ mutate: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { get: { invalidate: vi.fn() }, listForProject: { invalidate: vi.fn() } },

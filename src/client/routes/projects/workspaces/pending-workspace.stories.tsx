@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
+import { setPendingWorkspace } from '@/client/data/pending-workspace';
 import { AppLayout } from '@/client/layouts/app-shell/resizable-layout';
-import { setPendingWorkspace } from '@/client/lib/pending-workspace';
 import { PendingWorkspace } from './pending-workspace';
 
 const project = { id: 'project-id', slug: 'project', name: 'Factory Factory' };

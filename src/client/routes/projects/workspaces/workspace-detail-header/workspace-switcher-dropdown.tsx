@@ -2,7 +2,7 @@ import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { memo, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { SectionLabel } from '@/client/components/section-label';
-import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import {

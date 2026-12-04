@@ -1,8 +1,8 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
 import type { ComponentPropsWithoutRef, ReactElement } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
-import { trpc } from '@/client/lib/trpc';
 import { type GitHubIssuePreview, parseGitHubIssueLink } from '@/shared/github-issue-preview';
 import {
   GitHubPreviewFrame,

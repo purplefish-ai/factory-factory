@@ -2,7 +2,7 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { expect, it } from 'vitest';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { actFlushSync } from '@/test-utils/react-act';
 import meta from './agents-dashboard.stories';
 import type { EventStoryState } from './event-dashboard-story';

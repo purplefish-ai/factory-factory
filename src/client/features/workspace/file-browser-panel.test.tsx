@@ -5,7 +5,7 @@ import { observable } from '@trpc/server/observable';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { FileBrowserPanel } from './file-browser-panel';
 

@@ -1,8 +1,8 @@
 import { useMutationState } from '@tanstack/react-query';
 import { getMutationKey } from '@trpc/react-query';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 
 function stoppedSessionId(variables: unknown): string | undefined {
   return typeof variables === 'object' &&

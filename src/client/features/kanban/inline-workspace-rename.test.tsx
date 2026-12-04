@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KanbanCard, type WorkspaceWithKanban } from '@/client/features/kanban/kanban-card';
 
 const mocks = vi.hoisted(() => ({ rename: vi.fn(), list: vi.fn(), get: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { listForProject: { invalidate: mocks.list }, get: { invalidate: mocks.get } },

@@ -10,10 +10,10 @@ import { createRoot, type Root } from 'react-dom/client';
 import superjson from 'superjson';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
-import { useProjectWorkspaceQuery } from '@/client/hooks/use-project-workspace-query';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
-import { projectWorkspaceQueryOptions } from '@/client/lib/workspace-cache-reconciler';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
+import { useProjectSnapshotSync } from '@/client/data/use-project-snapshot-sync';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
+import { projectWorkspaceQueryOptions } from '@/client/data/workspace-cache-reconciler';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
@@ -25,8 +25,8 @@ vi.mock('@/hooks/use-websocket-transport', () => ({
     return { connected: true, send: vi.fn(), reconnect: vi.fn() };
   },
 }));
-vi.mock('@/client/lib/trpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/client/lib/trpc')>();
+vi.mock('@/client/data/trpc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/client/data/trpc')>();
   return { ...actual, trpc: { workspace: actual.trpc.workspace, useUtils: () => context } };
 });
 

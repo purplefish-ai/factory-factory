@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
-import { useProjectList } from '@/client/lib/project-queries';
+import { useProjectList } from '@/client/data/project-queries';
 import { resolveSelectedProjectSlug } from '@/client/lib/project-selection';
 
 // Redirect root to project-scoped page

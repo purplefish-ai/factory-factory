@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   refetch: vi.fn(),
   data: undefined as { id: string; name: string; content: string }[] | undefined,
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listQuickActions: {

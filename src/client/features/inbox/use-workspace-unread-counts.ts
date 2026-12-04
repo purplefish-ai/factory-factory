@@ -1,5 +1,5 @@
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import type { WorkspaceUnreadMailCounts } from '@/shared/workspace-mail';
 
 /** One shared project query, not one mail-list request per workspace row. */

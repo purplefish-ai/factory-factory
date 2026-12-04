@@ -1,5 +1,5 @@
 /** Pure rules behind `useWorkspaceInitStatus`. */
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 
 interface InitStatusQueryState {

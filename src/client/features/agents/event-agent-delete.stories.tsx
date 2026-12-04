@@ -3,7 +3,7 @@ import { TRPCError } from '@trpc/server';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { Loading } from '@/client/components/loading';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { managedAgentSchema } from '@/shared/agent-management';
 import { EventAgentDetail } from './event-agent-detail';
 import { eventAgentFixture, triggerInBackendState } from './event-agent.test-support';

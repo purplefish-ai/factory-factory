@@ -3,7 +3,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import {
   getLiveWorkspaceSnapshot,
   subscribeLiveWorkspaceSnapshots,
-} from '@/client/lib/workspace-queries';
+} from '@/client/data/workspace-queries';
 import type { WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 
 /**

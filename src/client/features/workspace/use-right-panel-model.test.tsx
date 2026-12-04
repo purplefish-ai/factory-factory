@@ -3,7 +3,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import type { UseLogStreamResult } from './use-log-stream';
 import { type RightPanelModel, useRightPanelModel } from './use-right-panel-model';
 import { WorkspacePanelProvider } from './workspace-panel-context';
@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/hooks/use-mobile', () => ({ MOBILE_BREAKPOINT: 768, useIsMobile: () => mocks.mobile }));
 
-vi.mock('@/client/hooks/use-workspace-detail-query', () => ({
+vi.mock('@/client/data/use-workspace-detail-query', () => ({
   useWorkspaceDetailQuery: () => ({ data: mocks.workspaceData }),
 }));
 
@@ -39,7 +39,7 @@ vi.mock('@/client/features/inbox', () => ({
   },
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       getInitStatus: {

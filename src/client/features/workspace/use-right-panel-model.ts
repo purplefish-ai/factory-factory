@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
+import { useWorkspaceDetailQuery } from '@/client/data/use-workspace-detail-query';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
-import { useWorkspaceDetailQuery } from '@/client/hooks/use-workspace-detail-query';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { useRunsOrigin } from './automation-origin-panel';
 import {
   getLogsGroupStatus,

@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import { downloadFile } from '@/client/lib/download-file';
-import { trpc } from '@/client/lib/trpc';
 
 /**
  * Downloads the server log file. A mutation rather than a query: the click

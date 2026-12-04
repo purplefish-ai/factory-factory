@@ -22,24 +22,24 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { toast } from 'sonner';
-import { runInBackground } from '@/client/lib/background-task';
-import { isCompleteWorkspaceSnapshot } from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
-import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
+import { isCompleteWorkspaceSnapshot } from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceDetailQueryFilter,
   type ProjectWorkspaceCacheReconciler,
   type WorkspaceConnection,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import {
   createWorkspaceDetailTransitionScope,
   type ProjectWorkspaceDetailTransitions,
-} from '@/client/lib/workspace-detail-snapshot-transitions';
+} from '@/client/data/workspace-detail-snapshot-transitions';
 import {
   cancelProjectWorkspaceList,
   restartPendingProjectWorkspaceReads,
-} from '@/client/lib/workspace-queries';
+} from '@/client/data/workspace-queries';
+import { runInBackground } from '@/client/lib/background-task';
+import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import { useWebSocketChannel } from '@/hooks/use-websocket-channel';
 import { buildWebSocketUrl } from '@/lib/websocket-config';
 import {

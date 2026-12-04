@@ -5,7 +5,7 @@ import {
   HeaderRightSlot,
 } from '@/client/components/app-header-context';
 import { AppHeader } from '@/client/layouts/app-shell/app-header';
-import type { StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
+import type { StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { IssueProvider } from '@/shared/core/enums';
 import { KanbanBoard } from './kanban-board';

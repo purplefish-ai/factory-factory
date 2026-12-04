@@ -6,7 +6,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { toast } from 'sonner';
 import { expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import type { ToolSequence } from '@/lib/chat-protocol';
 import { agentProposalSchema } from '@/shared/agent-proposal';
 import { ToolSequenceGroup } from './tool-info-renderer';

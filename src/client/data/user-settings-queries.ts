@@ -2,10 +2,10 @@ import type { TRPCClientErrorLike } from '@trpc/client';
 import { getMutationKey } from '@trpc/react-query';
 import type { UseTRPCQueryResult } from '@trpc/react-query/shared';
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
+import { createPatchRollback, useOptimisticConfigPatch } from '@/client/data/optimistic-patch';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { type AppRouter, trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { createPatchRollback, useOptimisticConfigPatch } from '@/client/lib/optimistic-patch';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
 
 /**
  * The only place that reads and writes the `userSettings.get` cache and runs

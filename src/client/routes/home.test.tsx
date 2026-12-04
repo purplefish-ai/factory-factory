@@ -14,7 +14,7 @@ const { navigate, query } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-router', () => ({ useNavigate: () => navigate }));
-vi.mock('@/client/lib/trpc', () => ({ trpc: { project: { list: { useQuery: () => query } } } }));
+vi.mock('@/client/data/trpc', () => ({ trpc: { project: { list: { useQuery: () => query } } } }));
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

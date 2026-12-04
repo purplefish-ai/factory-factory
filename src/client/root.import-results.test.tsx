@@ -17,7 +17,7 @@ const rpc = vi.hoisted(() => ({
   mutate: vi.fn(),
   failure: null as Error | null,
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ invalidate: rpc.invalidate }),
     admin: {
@@ -47,10 +47,10 @@ vi.mock('@/client/components/theme-provider', () => ({
 vi.mock('@/client/components/appearance-provider', () => ({
   AppearanceProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/lib/providers', () => ({
+vi.mock('@/client/data/providers', () => ({
   TRPCProvider: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock('@/client/lib/project-queries', () => ({
+vi.mock('@/client/data/project-queries', () => ({
   useProjects: () => ({ projects: [{}] }),
 }));
 vi.mock('@/client/layouts/app-shell/resizable-layout', () => ({

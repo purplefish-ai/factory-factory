@@ -3,7 +3,7 @@ import { useLocation } from 'react-router';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { EventAgentCreate } from '@/client/features/agents/event-agent-create';
 import { discardWorkspaceCreationDraft } from '@/client/features/kanban/workspace-creation-draft-storage';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { EventAgentWorkspaceForm } from './event-agent-workspace-form';
 import { eventWorkspaceHandlers } from './event-agent-workspace-form.story-fixtures';
 

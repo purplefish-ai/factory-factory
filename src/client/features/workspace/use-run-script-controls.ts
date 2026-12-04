@@ -1,6 +1,6 @@
 import { useState } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import { useRunScriptStatus } from './use-run-script-status';
 import { useWorkspacePanelActions } from './workspace-panel-context';
 

@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
+} from '@/client/data/snapshot-to-workspace';
 import {
   getProjectWorkspaceCacheReconciler,
   type ProjectWorkspaceCache,
   projectWorkspaceQueryOptions,
   workspaceDetailQueryOptions,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import {
   WorkspaceSnapshotEntrySchema,
   type WorkspaceSnapshotEntry,

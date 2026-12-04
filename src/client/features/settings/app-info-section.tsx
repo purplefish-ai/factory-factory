@@ -1,7 +1,7 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingsSection } from '@/client/components/settings-section';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { Label } from '@/components/ui/label';
 import { formatPortLabel, getFrontendPortLabel } from './app-info-presentation';
 

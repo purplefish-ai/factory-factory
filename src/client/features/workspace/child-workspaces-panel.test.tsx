@@ -18,7 +18,7 @@ const projects = vi.hoisted(() => [
   { id: 'archived', name: 'Archived project', isArchived: true },
 ]);
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: {

@@ -15,7 +15,7 @@ const chunk = vi.hoisted(() => {
   return { promise, reject };
 });
 vi.mock('@/client/features/kanban', () => chunk.promise);
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     search: {
       metadata: {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import {
@@ -73,7 +73,7 @@ const mockGlobalDispatchEvent = vi.fn();
 // Metadata repairs join a list read already in flight instead of cancelling it.
 const joinListRead = [{ projectId: 'proj-1' }, undefined, { cancelRefetch: false }] as const;
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: { get: {}, listForProject: {} },
     useUtils: () => ({

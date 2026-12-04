@@ -4,7 +4,7 @@ import { observable } from '@trpc/server/observable';
 import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { actFlushSync } from '@/test-utils/react-act';
 import { REVIEW_REQUESTS_POLL_MS, useProjectReviewRequests } from './use-project-review-requests';
 

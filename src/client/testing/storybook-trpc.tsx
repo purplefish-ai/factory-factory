@@ -5,8 +5,8 @@ import { getHTTPStatusCodeFromError } from '@trpc/server/http';
 import { observable } from '@trpc/server/observable';
 import { TRPC_ERROR_CODES_BY_KEY } from '@trpc/server/rpc';
 import { type ReactNode, useState } from 'react';
-import { createAppQueryClient } from './query-client';
-import { trpc } from './trpc';
+import { createAppQueryClient } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 
 /**
  * Storybook-only tRPC transport. Stories never reach a backend: each procedure

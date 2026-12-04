@@ -9,6 +9,7 @@ import { getQueryKey } from '@trpc/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createStoryTrpcClient } from '@/client/testing/storybook-trpc';
 import {
   invalidateAgentProjectQueries,
   invalidateAllAutomationQueries,
@@ -17,7 +18,6 @@ import {
   invalidateEventHistoryQueries,
   invalidateRunRecoveryQueries,
 } from './agent-query-cache';
-import { createStoryTrpcClient } from './storybook-trpc';
 import { trpc } from './trpc';
 
 type Utils = ReturnType<typeof trpc.useUtils>;

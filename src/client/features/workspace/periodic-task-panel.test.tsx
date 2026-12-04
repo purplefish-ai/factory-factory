@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
   projectInput: vi.fn(),
   historyInput: vi.fn(),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     periodicTask: {
       get: { useQuery: () => mocks.task },

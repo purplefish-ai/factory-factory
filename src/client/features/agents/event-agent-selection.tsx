@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Loading } from '@/client/components/loading';
 import { StatusCallout } from '@/client/components/status-callout';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { EventAgentDetail, TriggerInspection } from './event-agent-detail';

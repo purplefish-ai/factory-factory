@@ -24,11 +24,11 @@ import {
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
-import { groupWorkspacesForSidebar } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 import {
   getProjectWorkspaceCacheReconciler,
   type ProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
+import { groupWorkspacesForSidebar } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';

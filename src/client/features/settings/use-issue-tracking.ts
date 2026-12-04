@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { invalidateProject } from '@/client/data/project-cache';
+import { patchCachedProject } from '@/client/data/project-queries';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { invalidateProject } from '@/client/lib/project-cache';
-import { patchCachedProject } from '@/client/lib/project-queries';
-import { trpc } from '@/client/lib/trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import type { IssueTrackerConfig } from '@/shared/schemas/issue-tracker-config.schema';
 

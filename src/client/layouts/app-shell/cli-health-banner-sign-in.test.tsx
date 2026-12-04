@@ -8,7 +8,7 @@ const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh }),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     admin: {
       checkCLIHealth: {

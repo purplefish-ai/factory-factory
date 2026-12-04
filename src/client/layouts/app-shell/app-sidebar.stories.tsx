@@ -6,10 +6,10 @@ import {
   IssueRefreshRecoveryFixture,
   exerciseIssueRefreshRecovery,
 } from '@/client/components/project-issues-recovery.story-fixtures';
+import { trpc } from '@/client/data/trpc';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
-import { trpc } from '@/client/lib/trpc';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
 

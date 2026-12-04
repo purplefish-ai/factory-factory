@@ -2,6 +2,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
+import { useUserSettings } from '@/client/data/user-settings-queries';
+import { fetchWorkspaceDetail } from '@/client/data/workspace-queries';
 import { runInBackground } from '@/client/lib/background-task';
 import {
   readBrowserNotificationsEnabled,
@@ -9,8 +12,6 @@ import {
 } from '@/client/lib/browser-notifications';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { playSound } from '@/client/lib/sound';
-import { trpc } from '@/client/lib/trpc';
-import { useUserSettings } from '@/client/lib/user-settings-queries';
 import { voiceModeEvents } from '@/client/lib/voice-mode-events';
 import { workspaceAttentionEvents } from '@/client/lib/workspace-attention-events';
 import { claimWorkspaceCompletion } from '@/client/lib/workspace-notification-claim';
@@ -18,7 +19,6 @@ import {
   type WorkspaceNotificationRequest as NotificationRequest,
   workspaceNotificationEvents,
 } from '@/client/lib/workspace-notification-events';
-import { fetchWorkspaceDetail } from '@/client/lib/workspace-queries';
 
 function rememberCompletion(seen: Set<string>, request: NotificationRequest): boolean {
   const identity = JSON.stringify([request.workspaceId, request.finishedAt]);

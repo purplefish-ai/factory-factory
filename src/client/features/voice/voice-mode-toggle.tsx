@@ -2,7 +2,7 @@ import { MicrophoneIcon } from '@phosphor-icons/react/dist/csr/Microphone';
 import { MicrophoneSlashIcon } from '@phosphor-icons/react/dist/csr/MicrophoneSlash';
 import { memo } from 'react';
 import { StatusDot } from '@/client/components/status-indicators';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { type UseVoiceModeOptions, useVoiceMode } from './use-voice-mode';

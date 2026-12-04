@@ -3,7 +3,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
-import { useProjectBySlug } from '@/client/lib/project-queries';
+import { useProjectBySlug } from '@/client/data/project-queries';
 import { Button } from '@/components/ui/button';
 
 export function ProjectLayout() {

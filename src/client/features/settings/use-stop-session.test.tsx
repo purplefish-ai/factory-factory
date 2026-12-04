@@ -7,7 +7,7 @@ import {
   type RenderedSettings,
   renderWithSettingsServer,
   type SettingsServer,
-} from '@/client/lib/user-settings-queries.test-harness';
+} from '@/client/testing/user-settings-queries.test-harness';
 import { waitForCheck } from '@/test-utils/react-act';
 import { useStopSession } from './use-stop-session';
 

@@ -1,12 +1,12 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import {
   getLiveWorkspaceSnapshot,
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   subscribeLiveWorkspaceSnapshots,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 
 const clients: QueryClient[] = [];

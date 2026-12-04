@@ -9,8 +9,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import superjson from 'superjson';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
+import { useProjectSnapshotSync } from '@/client/data/use-project-snapshot-sync';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 
@@ -21,8 +21,8 @@ vi.mock('@/hooks/use-websocket-transport', () => ({
     return { connected: true, send: vi.fn(), reconnect: vi.fn() };
   },
 }));
-vi.mock('@/client/lib/trpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/client/lib/trpc')>();
+vi.mock('@/client/data/trpc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/client/data/trpc')>();
   return { ...actual, trpc: { workspace: actual.trpc.workspace, useUtils: () => utils } };
 });
 const row = (status: 'READY' | 'ARCHIVED' = 'READY') =>

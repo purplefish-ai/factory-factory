@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, within } from 'storybook/test';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { EventEvaluationHistory } from './event-evaluation-history';
 import { eventEvaluationPageFixture } from './event-history.story-fixtures';
 

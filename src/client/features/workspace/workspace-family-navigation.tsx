@@ -3,8 +3,8 @@ import { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { Link } from 'react-router';
 import { IconButton } from '@/client/components/icon-button';
-import { useWorkspaceDetailQuery } from '@/client/hooks/use-workspace-detail-query';
-import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/data/query-options';
+import { useWorkspaceDetailQuery } from '@/client/data/use-workspace-detail-query';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

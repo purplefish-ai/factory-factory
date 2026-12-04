@@ -1,9 +1,9 @@
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 import {
   type CreatedWorkspace,
   removeWorkspaceFromProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-helpers';
+} from '@/client/data/workspace-cache-helpers';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 
 /**

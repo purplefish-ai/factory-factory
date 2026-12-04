@@ -4,7 +4,7 @@ import {
   IssueRefreshRecoveryFixture,
   exerciseIssueRefreshRecovery,
 } from '@/client/components/project-issues-recovery.story-fixtures';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { IssueProvider } from '@/shared/core/enums';
 import { KanbanBoard } from './kanban-board';
 import { handlers, kanbanBoardMeta, workspaces } from './kanban-board.provider.story-fixtures';

@@ -7,10 +7,10 @@ import {
   useAppHeaderSetters,
   useAppHeaderState,
 } from '@/client/components/app-header-context';
+import { useProjectBySlug, useProjectList } from '@/client/data/project-queries';
 import { AppNavigationDataProvider } from '@/client/features/navigation';
 import { useProjectReviewRequests } from '@/client/features/reviews/use-project-review-requests';
-import { useProjectBySlug, useProjectList } from '@/client/lib/project-queries';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import ReviewsPage from './reviews';
 
 const projects = [

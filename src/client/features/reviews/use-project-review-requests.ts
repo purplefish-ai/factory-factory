@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import { githubPRPreviewInputSchema } from '@/shared/github-pr-preview';
 
 /** Matches the server's review-request cache, so a poll rarely finds it fresh twice. */

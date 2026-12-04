@@ -40,7 +40,7 @@ const mocks = vi.hoisted(() => ({
     }
   >(),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     codexAccounts: { list: { useQuery: () => ({ data: mocks.accounts }) } },
     session: {

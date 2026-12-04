@@ -10,7 +10,7 @@ import type { WorkspaceHeaderWorkspace } from './types';
 
 const mutation = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ session: { listSessions: { invalidate: vi.fn() } } }),
     adversarialReview: { trigger: { useMutation: () => mutation } },

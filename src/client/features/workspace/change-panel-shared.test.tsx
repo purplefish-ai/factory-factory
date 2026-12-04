@@ -35,7 +35,7 @@ vi.mock('@phosphor-icons/react/dist/csr/Folder', () => ({ FolderIcon: () => null
 vi.mock('@phosphor-icons/react/dist/csr/SpinnerGap', () => ({ SpinnerGapIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/WarningCircle', () => ({ WarningCircleIcon: () => null }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       listFiles: {

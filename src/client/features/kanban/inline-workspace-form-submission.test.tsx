@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { CreatedWorkspace } from '@/client/lib/workspace-cache-helpers';
+import type { CreatedWorkspace } from '@/client/data/workspace-cache-helpers';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { actFlushSync } from '@/test-utils/react-act';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';

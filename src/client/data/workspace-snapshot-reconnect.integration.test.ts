@@ -6,13 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
-import type { AppRouter } from '@/client/lib/trpc';
+} from '@/client/data/snapshot-to-workspace';
+import type { AppRouter } from '@/client/data/trpc';
 import {
   type ProjectWorkspaceCache,
   projectWorkspaceQueryOptions,
   workspaceDetailQueryOptions,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import type { WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 import { createTestEventLog } from '@/test-utils/test-event-log';
@@ -42,8 +42,8 @@ vi.mock('@/hooks/use-websocket-transport', () => ({
 }));
 let utils: ReturnType<typeof createTRPCQueryUtils<AppRouter>>;
 let queryClient: QueryClient;
-vi.mock('@/client/lib/trpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/client/lib/trpc')>();
+vi.mock('@/client/data/trpc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/client/data/trpc')>();
   return { ...actual, trpc: { workspace: actual.trpc.workspace, useUtils: () => utils } };
 });
 vi.mock('@tanstack/react-query', async (importOriginal) => ({

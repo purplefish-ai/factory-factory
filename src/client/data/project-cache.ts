@@ -1,4 +1,4 @@
-import type { trpc } from '@/client/lib/trpc';
+import type { trpc } from '@/client/data/trpc';
 
 type TrpcUtils = ReturnType<typeof trpc.useUtils>;
 

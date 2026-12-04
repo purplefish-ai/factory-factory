@@ -6,8 +6,8 @@ import { useState } from 'react';
 import { EmptyState } from '@/client/components/empty-state';
 import { QueryState } from '@/client/components/query-state';
 import { Timestamp } from '@/client/components/timestamp';
+import { trpc } from '@/client/data/trpc';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,

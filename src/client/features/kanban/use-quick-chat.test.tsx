@@ -43,7 +43,7 @@ vi.mock('@/client/features/chat', async (importOriginal) => ({
   useChatWebSocket: vi.fn(() => ({})),
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       session: {

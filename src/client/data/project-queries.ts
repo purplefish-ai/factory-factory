@@ -1,5 +1,5 @@
 import type { inferRouterInputs, inferRouterOutputs } from '@trpc/server';
-import { type AppRouter, trpc } from '@/client/lib/trpc';
+import { type AppRouter, trpc } from '@/client/data/trpc';
 
 /**
  * The only module that reads `project.list` and `project.getBySlug` or writes

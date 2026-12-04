@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   settings: undefined as { defaultClaudeModel: string; defaultCodexModel: string } | undefined,
   catalog: undefined as { CLAUDE: Catalog; CODEX: Catalog } | undefined,
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     userSettings: {
       get: { useQuery: () => ({ data: mocks.settings }) },

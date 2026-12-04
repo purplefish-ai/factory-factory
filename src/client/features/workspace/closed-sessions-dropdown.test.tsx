@@ -12,7 +12,7 @@ const query = vi.hoisted(() => ({
   isFetching: false,
   refetch: vi.fn(),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { closedSessions: { list: { useQuery: () => query } } },
 }));
 

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { getProjectWorkspaceCacheReconciler } from '@/client/lib/workspace-cache-reconciler';
+import { getProjectWorkspaceCacheReconciler } from '@/client/data/workspace-cache-reconciler';
 
 /** Captures project identity before any asynchronous mutation or route change. */
 export function beginWorkspaceArchiveOperation(

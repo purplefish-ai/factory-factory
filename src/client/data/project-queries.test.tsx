@@ -4,8 +4,8 @@ import { observable } from '@trpc/server/observable';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { patchCachedProject, useProjectList } from '@/client/lib/project-queries';
-import { trpc } from '@/client/lib/trpc';
+import { patchCachedProject, useProjectList } from '@/client/data/project-queries';
+import { trpc } from '@/client/data/trpc';
 
 type Utils = ReturnType<typeof trpc.useUtils>;
 

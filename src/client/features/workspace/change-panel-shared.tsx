@@ -3,8 +3,8 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import { SectionLabel } from '@/client/components/section-label';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';

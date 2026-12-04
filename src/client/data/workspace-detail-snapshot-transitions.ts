@@ -1,12 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { runInBackground } from '@/client/lib/background-task';
 import {
   cancelWorkspaceDetail,
   getCachedWorkspaceDetails,
   mergeWorkspaceDetailSnapshot,
   refetchActiveWorkspaceDetail,
   resetWorkspaceDetail,
-} from '@/client/lib/workspace-queries';
+} from '@/client/data/workspace-queries';
+import { runInBackground } from '@/client/lib/background-task';
 import type { WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 
 export interface ProjectWorkspaceDetailTransitions {

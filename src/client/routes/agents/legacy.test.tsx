@@ -13,7 +13,7 @@ vi.mock('@/client/features/navigation/navigation-context', async (importOriginal
   useNavigationProjects: mocks.navigation,
   useNavigationActions: () => ({ selectProjectSlug: vi.fn(), refetchProjects: vi.fn() }),
 }));
-vi.mock('@/client/lib/trpc', () => ({ trpc: {} }));
+vi.mock('@/client/data/trpc', () => ({ trpc: {} }));
 
 const projects = [
   { id: 'a', slug: 'alpha', name: 'Alpha' },

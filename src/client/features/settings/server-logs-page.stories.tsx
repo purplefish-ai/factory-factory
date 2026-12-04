@@ -5,7 +5,7 @@ import {
   STORY_TRPC_PENDING,
   StoryTrpcProvider,
   storyTrpcHandlersFrom,
-} from '@/client/lib/storybook-trpc';
+} from '@/client/testing/storybook-trpc';
 import { ServerLogsPage } from './server-logs-page';
 import { SettingsStoryLayout } from './settings-page-layout.story-fixtures';
 

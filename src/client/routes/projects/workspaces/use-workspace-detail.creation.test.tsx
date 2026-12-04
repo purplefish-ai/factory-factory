@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   setSelected: vi.fn(),
 }));
 vi.mock('react-router', () => ({ useNavigate: () => vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({}),
     session: {

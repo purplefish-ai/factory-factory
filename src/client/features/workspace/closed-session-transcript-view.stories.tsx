@@ -4,7 +4,7 @@ import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useRef, useState } from 'react';
 import { expect, within } from 'storybook/test';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { ClosedSessionReadTranscriptSchema } from '@/shared/acp-protocol/protocol/closed-session-transcript-schema';
 import { ClosedSessionTranscriptView } from './closed-session-transcript-view';
 

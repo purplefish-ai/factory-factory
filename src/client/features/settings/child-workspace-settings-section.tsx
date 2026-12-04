@@ -1,5 +1,5 @@
 import { SettingRow, SettingsSection } from '@/client/components/settings-section';
-import { useUpdateUserSettings, useUserSettings } from '@/client/lib/user-settings-queries';
+import { useUpdateUserSettings, useUserSettings } from '@/client/data/user-settings-queries';
 import { Switch } from '@/components/ui/switch';
 
 export function ChildWorkspaceSettingsSection() {

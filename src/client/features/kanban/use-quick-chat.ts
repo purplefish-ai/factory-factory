@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { useChatWebSocket, useSessionCollectionCommands } from '@/client/features/chat';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { type QuickChatScrollMemory, useQuickChatScroll } from './use-quick-chat-scroll';
 
 function isPendingCreatedSelection(

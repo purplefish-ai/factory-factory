@@ -1,7 +1,7 @@
 import { PanelHeader } from '@/client/components/panel-header';
 import { StatusDot } from '@/client/components/status-indicators';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { cn } from '@/lib/utils';
 import { countWorkspacesAhead } from '@/shared/workspace-init-queue-copy';
 import { FollowLog } from './follow-log';

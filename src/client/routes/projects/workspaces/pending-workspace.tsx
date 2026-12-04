@@ -2,10 +2,10 @@ import { Link, Navigate } from 'react-router';
 import { HeaderLeftStartSlot } from '@/client/components/app-header-context';
 import { Loading } from '@/client/components/loading';
 import { StatusCallout } from '@/client/components/status-callout';
+import { usePendingWorkspace } from '@/client/data/pending-workspace';
+import { useProjectBySlug } from '@/client/data/project-queries';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
-import { usePendingWorkspace } from '@/client/lib/pending-workspace';
 import { getProjectNewWorkspacePath, getProjectSectionPath } from '@/client/lib/project-navigation';
-import { useProjectBySlug } from '@/client/lib/project-queries';
 
 /** A selected launch stays local until the server has persisted a real workspace. */
 export function PendingWorkspace({ id, slug }: { id: string; slug: string }) {

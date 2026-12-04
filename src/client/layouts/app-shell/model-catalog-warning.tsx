@@ -1,7 +1,7 @@
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { Link } from 'react-router';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { useProviderOptions, useUserSettings } from '@/client/lib/user-settings-queries';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { useProviderOptions, useUserSettings } from '@/client/data/user-settings-queries';
 import { resolveClaudeModelAlias } from '@/shared/acp-protocol/model-selection';
 import type { ChatModelOption, ChatProvider } from '@/shared/chat-capabilities';
 

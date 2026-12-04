@@ -30,7 +30,7 @@ vi.mock('./use-voice-playback', () => ({
   },
 }));
 const voiceConfig = vi.hoisted(() => ({ data: { enabled: true, hasApiKey: true } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     voice: { getConfig: { useQuery: () => ({ data: { ...voiceConfig.data } }) } },
   },

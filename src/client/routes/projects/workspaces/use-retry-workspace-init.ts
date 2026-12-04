@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import { isResumeWorkspace } from './resume-workspace-storage';
 

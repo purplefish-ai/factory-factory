@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useEventEvaluationPages } from '@/client/lib/agent-query-cache';
+import { useEventEvaluationPages } from '@/client/data/agent-query-cache';
 import { formatDateTime } from '@/client/lib/date-time';
 import { Badge } from '@/components/ui/badge';
 import {

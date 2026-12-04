@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ServerLogsPage } from './server-logs-page';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { admin: { getLogs: { useQuery: (input: unknown) => mocks.query(input) } } },
 }));
 vi.mock('@/client/components/app-header-context', () => ({

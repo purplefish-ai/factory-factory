@@ -1,6 +1,6 @@
 import type { ComponentPropsWithoutRef, ReactElement, ReactNode } from 'react';
 import { Timestamp } from '@/client/components/timestamp';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';

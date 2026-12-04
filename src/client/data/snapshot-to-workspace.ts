@@ -1,5 +1,5 @@
 import type { inferRouterOutputs } from '@trpc/server';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import {

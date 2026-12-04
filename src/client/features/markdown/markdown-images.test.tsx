@@ -7,7 +7,7 @@ import { MarkdownRenderer } from './markdown';
 import { renderStreamdownContent } from './streamdown-markdown';
 
 const query = vi.hoisted(() => vi.fn());
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: { workspace: { readChatImage: { useQuery: query } } },
 }));
 describe.each([

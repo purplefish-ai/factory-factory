@@ -2,14 +2,14 @@ import { useEffect, useMemo } from 'react';
 import {
   shouldSyncGitHubCLIHealthFromIssuesResponse,
   syncGitHubCLIHealth,
-} from '@/client/lib/cli-health-cache';
+} from '@/client/data/cli-health-cache';
+import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { normalizeGitHubIssue, normalizeLinearIssue } from '@/client/lib/issue-normalization';
 import {
   filterIssuesForCurrentWorkspaceState,
   type WorkspaceIssueLink,
 } from '@/client/lib/project-issue-visibility';
-import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { IssueProvider } from '@/shared/core';
 
 const PROJECT_ISSUES_QUERY_TIMING = {

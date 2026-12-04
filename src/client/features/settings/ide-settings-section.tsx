@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { SettingField, SettingSelect, SettingsSection } from '@/client/components/settings-section';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import {
   type UserSettingsPatch,
   useUpdateUserSettings,
   useUserSettings,
-} from '@/client/lib/user-settings-queries';
+} from '@/client/data/user-settings-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 

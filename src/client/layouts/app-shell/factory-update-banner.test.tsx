@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   refetch: vi.fn().mockResolvedValue({}),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     admin: {
       checkUpdates: { useQuery: () => ({ data: mocks.data, refetch: mocks.refetch }) },

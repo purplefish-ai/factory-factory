@@ -1,16 +1,16 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
-import { runInBackground } from '@/client/lib/background-task';
-import { setPendingWorkspace } from '@/client/lib/pending-workspace';
-import { trpc } from '@/client/lib/trpc';
+import { setPendingWorkspace } from '@/client/data/pending-workspace';
+import { trpc } from '@/client/data/trpc';
 import {
   type CreatedWorkspace,
   seedCreatedWorkspaceDetail,
-} from '@/client/lib/workspace-cache-helpers';
+} from '@/client/data/workspace-cache-helpers';
 import {
   setProjectWorkspaceList,
   subscribeLiveWorkspaceSnapshots,
-} from '@/client/lib/workspace-queries';
+} from '@/client/data/workspace-queries';
+import { runInBackground } from '@/client/lib/background-task';
 import {
   applyOptimisticCreate,
   type CreateWorkspaceInput,

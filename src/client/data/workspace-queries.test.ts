@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
-import { getProjectWorkspaceCacheReconciler } from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
+import { getProjectWorkspaceCacheReconciler } from '@/client/data/workspace-cache-reconciler';
 import {
   ensureWorkspaceDetail,
   fetchWorkspaceDetail,
@@ -18,7 +18,7 @@ import {
   seedWorkspaceDetail,
   setProjectWorkspaceList,
   workspaceDetailQuery,
-} from '@/client/lib/workspace-queries';
+} from '@/client/data/workspace-queries';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 

@@ -5,13 +5,13 @@ import { getQueryKey } from '@trpc/react-query';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { trpc } from '@/client/data/trpc';
 import type {
   useKanbanActions,
   useKanbanIssues,
   useKanbanState,
   useKanbanWorkspaces,
 } from '@/client/features/kanban/kanban-context';
-import { trpc } from '@/client/lib/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { WorkspacesBoardView } from './workspaces-board-view';
 
@@ -119,7 +119,7 @@ vi.mock('@/client/features/kanban/quick-chat-sheet', () => ({
   QuickChatSheetBody: ({ workspaceId }: { workspaceId: string | null }) =>
     workspaceId ? <div>Quick Chat: {workspaceId}</div> : null,
 }));
-vi.mock('@/client/hooks/use-project-workspace-query', () => {
+vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
       trpc.workspace.listForProject.useQuery(
@@ -129,7 +129,7 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => {
   };
 });
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: {

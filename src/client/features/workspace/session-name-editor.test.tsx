@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SessionNameEditor } from './session-name-editor';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), invalidate: vi.fn(), pending: false }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ session: { listSessions: { invalidate: mocks.invalidate } } }),
     session: {

@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { invalidateDeletedAutomationQueries } from '@/client/data/agent-query-cache';
+import { trpcErrorCode } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
-import { invalidateDeletedAutomationQueries } from '@/client/lib/agent-query-cache';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpcErrorCode } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
 import type { EventAgent } from './types';
 
 interface Failure {

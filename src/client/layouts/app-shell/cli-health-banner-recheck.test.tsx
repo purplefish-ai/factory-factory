@@ -16,7 +16,7 @@ import { CLIHealthBanner, CLIHealthBannerContent, collectIssues } from './cli-he
 const mocks = vi.hoisted(() => ({
   refetch: vi.fn<(options?: RefetchOptions) => Promise<unknown>>(),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ admin: { checkCLIHealth: { setData: vi.fn(), cancel: vi.fn() } } }),
     admin: {

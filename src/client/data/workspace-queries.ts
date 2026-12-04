@@ -3,8 +3,8 @@ import { getQueryKey } from '@trpc/react-query';
 import {
   mergeProjectSnapshotIntoWorkspaceDetail,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
 import {
   getProjectWorkspaceCacheReconciler,
   type ProjectWorkspaceCache,
@@ -12,15 +12,15 @@ import {
   projectWorkspaceQueryOptions,
   workspaceDetailCacheOptions,
   workspaceDetailQueryOptions,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import type { WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 
 /** Live stream reads for deciding whether a workspace's own polls are needed. */
 export {
   getLiveWorkspaceSnapshot,
   subscribeLiveWorkspaceSnapshots,
-} from '@/client/lib/workspace-cache-reconciler';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
+} from '@/client/data/workspace-cache-reconciler';
+import { STALE_TIME_MS } from '@/client/data/query-options';
 
 /**
  * The only place that builds options, fetches and writes for the

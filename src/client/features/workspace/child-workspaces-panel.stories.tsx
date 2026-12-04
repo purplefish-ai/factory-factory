@@ -5,7 +5,7 @@ import { observable } from '@trpc/server/observable';
 import { type ReactNode, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { z } from 'zod';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { ChildWorkspacesPanel } from './child-workspaces-panel';
 
 const projectFilters = z.object({ isArchived: z.boolean().optional() }).optional();

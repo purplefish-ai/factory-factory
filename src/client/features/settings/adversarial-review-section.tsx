@@ -5,7 +5,7 @@ import {
   useProviderOptions,
   useUpdateUserSettings,
   useUserSettings,
-} from '@/client/lib/user-settings-queries';
+} from '@/client/data/user-settings-queries';
 import { Switch } from '@/components/ui/switch';
 import { PROVIDER_OPTIONS, withSavedOption } from './provider-model-options';
 

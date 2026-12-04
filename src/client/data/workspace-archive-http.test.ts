@@ -1,12 +1,12 @@
 import { CancelledError, QueryClient, QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
-import { beginWorkspaceArchiveOperation } from '@/client/lib/workspace-archive-operation';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
+import { beginWorkspaceArchiveOperation } from '@/client/data/workspace-archive-operation';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   type ProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';
 
 const clients: QueryClient[] = [];

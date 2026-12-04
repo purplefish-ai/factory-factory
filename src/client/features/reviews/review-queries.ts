@@ -1,7 +1,7 @@
 import { toast } from 'sonner';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { type ReviewRequest, reviewKey } from './types';
 

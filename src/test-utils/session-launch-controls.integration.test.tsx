@@ -8,6 +8,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { trpc } from '@/client/data/trpc';
 import { InlineWorkspaceForm } from '@/client/features/kanban/inline-workspace-form';
 import {
   clearWorkspaceCreationDraft,
@@ -16,7 +17,6 @@ import {
 } from '@/client/features/kanban/workspace-creation-draft-storage';
 import { SessionLaunchControls } from '@/client/features/session-selection';
 import { useSessionLaunchSelection } from '@/client/features/session-selection';
-import { trpc } from '@/client/lib/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ChatProvider } from '@/shared/chat-capabilities';
 import type { SessionLaunchOptions } from '@/shared/session-launch';

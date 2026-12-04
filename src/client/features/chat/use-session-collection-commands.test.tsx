@@ -9,7 +9,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 import { useSessionCollectionCommands } from '@/client/features/chat/use-session-collection-commands';
 
 const { mutate, mutateAsync } = vi.hoisted(() => ({ mutate: vi.fn(), mutateAsync: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({}),
     session: {

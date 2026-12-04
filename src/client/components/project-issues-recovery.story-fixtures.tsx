@@ -1,7 +1,7 @@
 import { type ReactNode, useRef } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { StoryTrpcProvider, type StoryTrpcHandlers } from '@/client/lib/storybook-trpc';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
+import { StoryTrpcProvider, type StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
 
 const response = {
   issues: [

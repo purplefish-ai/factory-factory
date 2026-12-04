@@ -16,7 +16,7 @@ import { LeftControls, RightControls } from './input-controls';
 
 const mocks = vi.hoisted(() => ({ mobile: false }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => mocks.mobile }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listQuickActions: {

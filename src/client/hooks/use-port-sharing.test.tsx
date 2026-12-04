@@ -5,7 +5,7 @@ import { useRunScriptLaunch } from '@/client/features/workspace/use-run-script-l
 import { usePortSharing } from './use-port-sharing';
 
 const statusQuery = vi.hoisted(() => vi.fn());
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     portShare: { getStatus: { useQuery: statusQuery } },
     workspace: {

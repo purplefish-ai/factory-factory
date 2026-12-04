@@ -11,8 +11,8 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { trpc } from '@/client/data/trpc';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 // @vitest-environment jsdom
 import AdminDashboardPage from '@/client/routes/admin-page';
 import ProjectSettingsRedirect from '@/client/routes/projects/settings';
@@ -55,7 +55,7 @@ const mocks = vi.hoisted(() => ({
   ],
 }));
 const mutation = { mutate: mocks.mutate };
-vi.mock('@/client/hooks/use-project-workspace-query', () => {
+vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
       trpc.workspace.listForProject.useQuery(
@@ -65,7 +65,7 @@ vi.mock('@/client/hooks/use-project-workspace-query', () => {
   };
 });
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ prReview: { listReviewRequests: { reset: mocks.resetReviews } } }),
     prReview: { listReviewRequests: { useQuery: mocks.reviewQuery } },
@@ -95,7 +95,7 @@ vi.mock('@/client/lib/trpc', () => ({
     },
   },
 }));
-vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
+vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
 vi.mock('./use-workspace-attention', () => ({
   // The real hook keeps its callback until the attention set changes.
   useWorkspaceAttention: () => mocks.needsAttention,

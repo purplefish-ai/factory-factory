@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
   followupHistory: vi.fn(),
   refetch: vi.fn(),
 }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     slack: {
       list: { useQuery: () => ({ data: api.connections, isLoading: false, refetch: api.refetch }) },

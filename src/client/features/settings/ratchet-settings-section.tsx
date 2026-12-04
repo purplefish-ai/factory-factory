@@ -2,14 +2,14 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockw
 import { toast } from 'sonner';
 import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingRow, SettingSelect, SettingsSection } from '@/client/components/settings-section';
-import { RatchetWrenchIcon } from '@/client/features/workspace';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import {
   type UserSettings,
   type UserSettingsPatch,
   useUpdateUserSettings,
   useUserSettings,
-} from '@/client/lib/user-settings-queries';
+} from '@/client/data/user-settings-queries';
+import { RatchetWrenchIcon } from '@/client/features/workspace';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 

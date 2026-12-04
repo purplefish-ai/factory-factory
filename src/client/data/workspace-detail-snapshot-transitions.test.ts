@@ -4,9 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type WorkspaceDetail,
   projectSnapshotToWorkspace,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
-import { createWorkspaceDetailTransitionScope } from '@/client/lib/workspace-detail-snapshot-transitions';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
+import { createWorkspaceDetailTransitionScope } from '@/client/data/workspace-detail-snapshot-transitions';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import {
   makeWorkspaceSnapshotEntry as entry,

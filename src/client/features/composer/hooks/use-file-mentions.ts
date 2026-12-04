@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { STALE_TIME_MS } from '@/client/data/query-options';
 import type {
   FileMentionKeyResult,
   FileMentionPaletteHandle,
 } from '@/client/features/composer/file-mention-palette';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
 
 const FILE_LIST_LIMIT = 50;
 

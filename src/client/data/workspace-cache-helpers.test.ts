@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import { workspaceDetailQueryOptions } from '@/client/lib/workspace-cache-reconciler';
+import { workspaceDetailQueryOptions } from '@/client/data/workspace-cache-reconciler';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import {
   type CreatedWorkspace,

@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
   useQuery: vi.fn(),
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       stopTarget: { useMutation: () => ({ mutateAsync: vi.fn().mockResolvedValue(undefined) }) },

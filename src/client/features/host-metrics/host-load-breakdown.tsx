@@ -1,7 +1,7 @@
 import type { inferRouterOutputs } from '@trpc/server';
 import { Link } from 'react-router';
+import type { AppRouter } from '@/client/data/trpc';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
-import type { AppRouter } from '@/client/lib/trpc';
 import { formatBytes } from '@/lib/formatters';
 
 /** The heaviest workspaces, apps and processes on the machine, from one `ps` reading. */

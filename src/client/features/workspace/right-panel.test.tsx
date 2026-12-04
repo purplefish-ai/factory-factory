@@ -28,11 +28,11 @@ const mocks = vi.hoisted(() => ({
   origin: { data: undefined as unknown, error: null },
 }));
 
-vi.mock('@/client/hooks/use-workspace-detail-query', () => ({
+vi.mock('@/client/data/use-workspace-detail-query', () => ({
   useWorkspaceDetailQuery: () => ({ data: mocks.workspaceData }),
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       getInitStatus: { useQuery: () => ({ data: { status: 'READY' } }) },

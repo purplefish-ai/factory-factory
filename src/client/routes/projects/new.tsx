@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router';
 import { HeaderLeftStartSlot, useAppHeader } from '@/client/components/app-header-context';
 import { PageShell } from '@/client/components/page-shell';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
+import { invalidateProjectLists } from '@/client/data/project-cache';
+import { trpc } from '@/client/data/trpc';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
 import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { GithubUrlForm } from '@/client/features/project/github-url-form';
@@ -17,8 +19,6 @@ import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-re
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { Logo } from '@/client/layouts/app-shell/logo';
 import { runInBackground } from '@/client/lib/background-task';
-import { invalidateProjectLists } from '@/client/lib/project-cache';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';

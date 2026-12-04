@@ -1,6 +1,8 @@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { runShortcutCommand, useShortcut, useShortcutCommands } from '@/client/features/shortcuts';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
@@ -10,8 +12,6 @@ import {
   getAriaKeyShortcuts,
   type ShortcutId,
 } from '@/client/lib/keyboard-shortcuts';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';

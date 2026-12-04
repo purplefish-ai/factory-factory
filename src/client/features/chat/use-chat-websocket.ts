@@ -2,8 +2,8 @@ import { useMutationState } from '@tanstack/react-query';
 import { getMutationKey } from '@trpc/react-query';
 import { useCallback, useEffect, useInsertionEffect, useRef } from 'react';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
-import { trpc } from '@/client/lib/trpc';
 import { useWebSocketTransport, type WebSocketSend } from '@/hooks/use-websocket-transport';
 import type {
   ChatMessage,

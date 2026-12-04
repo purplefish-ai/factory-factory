@@ -1,8 +1,8 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import type { ReactNode } from 'react';
-import { useEventRunPages } from '@/client/lib/agent-query-cache';
+import { useEventRunPages } from '@/client/data/agent-query-cache';
+import { trpc } from '@/client/data/trpc';
 import { formatDateTime } from '@/client/lib/date-time';
-import { trpc } from '@/client/lib/trpc';
 import { Badge } from '@/components/ui/badge';
 import {
   EventHistoryDetails,

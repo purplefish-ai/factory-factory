@@ -8,8 +8,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { createAppQueryClient } from '@/client/lib/query-client';
-import { trpc } from '@/client/lib/trpc';
+import { createAppQueryClient } from '@/client/data/query-client';
+import { trpc } from '@/client/data/trpc';
 import { HostLoadIndicator, HostLoadIndicatorView } from './host-load-indicator';
 
 const env = vi.hoisted(() => ({ isMobile: false }));

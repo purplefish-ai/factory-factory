@@ -6,14 +6,14 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { KanbanCard } from '@/client/features/kanban';
-import { useProjectSnapshotSync } from '@/client/hooks/use-project-snapshot-sync';
-import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import {
   type ProjectWorkspace,
   projectSnapshotToWorkspace,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
+import { useProjectSnapshotSync } from '@/client/data/use-project-snapshot-sync';
+import { KanbanCard } from '@/client/features/kanban';
+import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { UseWebSocketTransportOptions } from '@/hooks/use-websocket-transport';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
@@ -41,8 +41,8 @@ const snapshot = vi.hoisted(() => ({
   utils: null as unknown,
   onMessage: undefined as UseWebSocketTransportOptions['onMessage'],
 }));
-vi.mock('@/client/lib/trpc', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/client/lib/trpc')>();
+vi.mock('@/client/data/trpc', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/client/data/trpc')>();
   return { ...actual, trpc: { workspace: actual.trpc.workspace, useUtils: () => snapshot.utils } };
 });
 vi.mock('@/hooks/use-websocket-transport', () => ({

@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 
 type RenameWorkspaceMutation = ReturnType<typeof trpc.workspace.rename.useMutation>;
 type TriggerAdversarialReviewMutation = ReturnType<

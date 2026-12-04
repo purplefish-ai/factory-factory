@@ -66,7 +66,7 @@ vi.mock('@/client/features/project/project-settings-dialog', () => ({
   ProjectSettingsDialog: () => null,
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     project: {
       list: {

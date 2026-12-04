@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
-} from '@/client/lib/snapshot-to-workspace';
+} from '@/client/data/snapshot-to-workspace';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   workspaceDetailQueryOptions,
   workspaceDetailCacheOptions,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { makeWorkspaceSnapshotEntry as entry } from '@/test-utils/workspace-snapshot';

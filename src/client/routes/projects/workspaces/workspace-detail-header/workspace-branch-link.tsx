@@ -1,6 +1,6 @@
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
 import { IconButton } from '@/client/components/icon-button';
-import { trpc } from '@/client/lib/trpc';
+import { trpc } from '@/client/data/trpc';
 import { encodeGitHubTreeRef } from '@/client/routes/projects/workspaces/github-branch-url';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { WorkspaceHeaderWorkspace } from './types';

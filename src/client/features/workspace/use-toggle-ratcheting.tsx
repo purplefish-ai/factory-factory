@@ -2,12 +2,12 @@ import { useMutationState } from '@tanstack/react-query';
 import { getMutationKey } from '@trpc/react-query';
 import { type ReactNode, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { trpc } from '@/client/data/trpc';
 import {
   type PRRecipientChoice,
   PRRecipientPicker,
 } from '@/client/features/workspace/pr-recipient-picker';
 import { runInBackground } from '@/client/lib/background-task';
-import { trpc } from '@/client/lib/trpc';
 import { PRDeliveryMode } from '@/shared/pr-monitoring';
 export interface ToggleRatchetingInput {
   workspaceId: string;

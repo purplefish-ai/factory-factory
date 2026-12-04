@@ -1,6 +1,6 @@
 import type { inferRouterOutputs } from '@trpc/server';
+import type { AppRouter } from '@/client/data/trpc';
 import type { AgentKind } from '@/client/lib/project-navigation';
-import type { AppRouter } from '@/client/lib/trpc';
 
 type Outputs = inferRouterOutputs<AppRouter>;
 export type EventAgent = Outputs['automation']['get'];

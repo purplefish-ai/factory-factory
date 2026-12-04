@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { trpc } from '@/client/lib/trpc';
-import { projectWorkspaceListQuery } from '@/client/lib/workspace-queries';
+import { trpc } from '@/client/data/trpc';
+import { projectWorkspaceListQuery } from '@/client/data/workspace-queries';
 
 /** Observer-only settings; cache options and the commit hook stay with workspace-queries. */
 export interface ProjectWorkspaceQuerySettings {

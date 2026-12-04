@@ -1,7 +1,7 @@
 import { useContext } from 'react';
 import { ChatImage, imageDataUrl, type ChatImageProps } from '@/client/components/chat-image';
-import { QUERY_RETRY, STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { MarkdownLinkContext } from './base-markdown';
 import { ChatImageWorkspaceContext } from './chat-image-context';
 

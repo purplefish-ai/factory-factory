@@ -14,7 +14,7 @@ const mocks = vi.hoisted(() => ({
   reviewPending: false,
 }));
 vi.mock('sonner', () => ({ toast: { success: mocks.success, error: vi.fn() } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { get: { invalidate: vi.fn() }, listForProject: { invalidate: vi.fn() } },

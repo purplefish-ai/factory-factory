@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
-import { StoryTrpcProvider } from '@/client/lib/storybook-trpc';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { settle, waitForCheck } from '@/test-utils/react-act';
 import { ReviewDashboard } from './review-dashboard';
 

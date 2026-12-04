@@ -3,12 +3,12 @@ import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { lazy, Suspense, useEffect, useState } from 'react';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-refresh';
 import { runInBackground } from '@/client/lib/background-task';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
 import { Button } from '@/components/ui/button';
 
 const SetupTerminalModal = lazy(() =>

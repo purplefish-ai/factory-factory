@@ -13,12 +13,12 @@ import {
   type SnapshotChangedEvent,
   type AcceptedWorkspaceBranch,
 } from '@/backend/services/workspace';
-import { projectSnapshotToWorkspace } from '@/client/lib/snapshot-to-workspace';
+import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import {
   getProjectWorkspaceCacheReconciler,
   projectWorkspaceQueryOptions,
   type ProjectWorkspaceCache,
-} from '@/client/lib/workspace-cache-reconciler';
+} from '@/client/data/workspace-cache-reconciler';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';

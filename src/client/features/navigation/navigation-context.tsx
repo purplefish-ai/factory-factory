@@ -1,6 +1,6 @@
 import type { inferRouterOutputs } from '@trpc/server';
 import { type Context, createContext, type ReactNode, useContext, useMemo } from 'react';
-import type { AppRouter } from '@/client/lib/trpc';
+import type { AppRouter } from '@/client/data/trpc';
 import type { IssueProvider } from '@/shared/core';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 

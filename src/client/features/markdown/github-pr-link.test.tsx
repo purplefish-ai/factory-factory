@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MarkdownRenderer } from './markdown';
 
 const { useQuery } = vi.hoisted(() => ({ useQuery: vi.fn() }));
-vi.mock('@/client/lib/trpc', () => ({ trpc: { github: { getPRPreview: { useQuery } } } }));
+vi.mock('@/client/data/trpc', () => ({ trpc: { github: { getPRPreview: { useQuery } } } }));
 
 let root: Root;
 beforeEach(() => {

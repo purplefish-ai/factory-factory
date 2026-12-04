@@ -7,17 +7,17 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { trpc } from '@/client/data/trpc';
 import { AppNavigationProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
-import { trpc } from '@/client/lib/trpc';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { waitForReact } from '@/test-utils/react-act';
 import { AppSidebar } from './app-sidebar';
 
-vi.mock('@/client/hooks/use-project-workspace-query', () => ({
+vi.mock('@/client/data/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({}),
 }));
-vi.mock('@/client/hooks/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
+vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
 vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
   useWorkspaceAttention: () => () => false,
 }));

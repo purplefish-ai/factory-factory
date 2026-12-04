@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
-import { STORY_TRPC_PENDING } from '@/client/lib/storybook-trpc';
+import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { type PRDetailTab, PRDetailPanel } from './pr-detail-panel';
 import { ReviewDashboard } from './review-dashboard';

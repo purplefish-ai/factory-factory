@@ -6,15 +6,15 @@ import {
   replaceEqualDeep,
 } from '@tanstack/react-query';
 import { getQueryKey } from '@trpc/react-query';
-import { runInBackground } from '@/client/lib/background-task';
-import { STALE_TIME_MS } from '@/client/lib/query-options';
+import { STALE_TIME_MS } from '@/client/data/query-options';
 import {
   mergeProjectSnapshotIntoWorkspaceDetail,
   projectSnapshotToWorkspace,
   type WorkspaceDetail,
   type ProjectWorkspace,
-} from '@/client/lib/snapshot-to-workspace';
-import { trpc } from '@/client/lib/trpc';
+} from '@/client/data/snapshot-to-workspace';
+import { trpc } from '@/client/data/trpc';
+import { runInBackground } from '@/client/lib/background-task';
 import type { SnapshotServerMessage, WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
 
 export interface ProjectWorkspaceCache {

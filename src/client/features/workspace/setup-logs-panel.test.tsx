@@ -11,7 +11,7 @@ const initStatus = vi.hoisted(() => ({
     | { status: string; initOutput: string | null; initQueuePosition?: number | null },
 }));
 
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {
       getInitStatus: { useQuery: () => ({ data: initStatus.current }) },

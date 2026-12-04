@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   onSuccess: null as null | ((result: unknown, input: { id: string }) => Promise<unknown>),
 }));
 vi.mock('sonner', () => ({ toast: { error: mocks.error } }));
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { get: { invalidate: mocks.get }, listForProject: { invalidate: mocks.list } },

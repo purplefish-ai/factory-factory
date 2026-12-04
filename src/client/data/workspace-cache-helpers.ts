@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { inferRouterOutputs } from '@trpc/server';
-import type { AppRouter } from '@/client/lib/trpc';
-import { seedWorkspaceDetail } from '@/client/lib/workspace-queries';
+import type { AppRouter } from '@/client/data/trpc';
+import { seedWorkspaceDetail } from '@/client/data/workspace-queries';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { readWorkspaceInitialPrompt } from '@/shared/workspace-initial-prompt';
 

@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import { useRetryWorkspaceInit } from './use-retry-workspace-init';
 const mutate = vi.hoisted(() => vi.fn());
-vi.mock('@/client/lib/trpc', () => ({
+vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({
       workspace: { getInitStatus: { invalidate: vi.fn(async () => undefined) } },

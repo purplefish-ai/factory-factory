@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { POLL_INTERVAL_MS } from '@/client/lib/query-options';
-import { trpc } from '@/client/lib/trpc';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
+import { trpc } from '@/client/data/trpc';
 import type { AgentsSummary } from './navigation-context';
 
 /**
