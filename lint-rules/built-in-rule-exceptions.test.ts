@@ -132,10 +132,15 @@ describe('built-in rule exceptions', () => {
       })
     );
     const files = [...new Set(cases.map(([, file]) => file))];
+    // spawnSync blocks Vitest's timers, so the child needs its own limit.
     const result = spawnSync(oxlintBinary, ['--config', config, '--format', 'json', ...files], {
       cwd: repositoryRoot,
       encoding: 'utf8',
+      timeout: 100_000,
     });
+    if (result.error) {
+      throw new Error(`Oxlint did not finish: ${result.error.message}`);
+    }
     reported = oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
   }, 120_000);
 
