@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { brotliCompressSync } from 'node:zlib';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { sendTestRequest } from './http-test-utils';
 
@@ -82,6 +82,28 @@ describe('sendTestRequest', () => {
     expect(response.body).toBeUndefined();
   });
 
+  it('undoes several content codings, last applied first, whatever their case', async () => {
+    const app = createServer((_request, response) => {
+      response.setHeader('content-type', 'application/json');
+      response.setHeader('content-encoding', 'GZIP, br');
+      response.end(brotliCompressSync(gzipSync('{"layers":2}')));
+    });
+
+    expect((await sendTestRequest(app, { path: '/' })).body).toEqual({ layers: 2 });
+  });
+
+  it('omits a header given as undefined, even one a body would set', async () => {
+    const response = await sendTestRequest(echo, {
+      method: 'POST',
+      path: '/',
+      json: { json: null },
+      headers: { 'Content-Type': undefined },
+    });
+
+    expect(response.body).toMatchObject({ body: '{"json":null}' });
+    expect(response.body).not.toHaveProperty('headers.content-type');
+  });
+
   it('closes a server it started, whether or not the request succeeds', async () => {
     const answering = createServer((_request, response) => response.end('ok'));
     await sendTestRequest(answering, { path: '/' });
@@ -98,6 +120,22 @@ describe('sendTestRequest', () => {
     try {
       expect((await sendTestRequest(running, { path: '/' })).text).toBe('ok');
       expect(running.listening).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => running.close(() => resolve()));
+    }
+  });
+
+  it('reaches an IPv6 listener as a server or through its bracketed URL', async () => {
+    const running = createServer((_request, response) => response.end('ok'));
+    await new Promise<void>((resolve) => running.listen(0, '::1', resolve));
+    try {
+      const address = running.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Missing IPv6 test address');
+      }
+      expect((await sendTestRequest(running, { path: '/' })).text).toBe('ok');
+      const url = `http://[::1]:${address.port}`;
+      expect((await sendTestRequest(url, { path: '/' })).text).toBe('ok');
     } finally {
       await new Promise<void>((resolve) => running.close(() => resolve()));
     }

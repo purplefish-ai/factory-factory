@@ -6,6 +6,7 @@ import {
   request,
   Server,
 } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { brotliDecompressSync, gunzipSync, inflateSync } from 'node:zlib';
 import { z } from 'zod';
 
@@ -25,7 +26,7 @@ export interface HttpTestRequest {
   query?: Record<string, string>;
   /**
    * Sent exactly as given, including Host, Origin and fetch metadata. A name
-   * whose value is undefined is not sent.
+   * whose value is undefined is not sent, even where a body would set it.
    */
   headers?: Readonly<Record<string, string | undefined>>;
   /** Sent as application/json. */
@@ -56,25 +57,48 @@ export async function sendTestRequest(
   target: HttpTestTarget,
   options: HttpTestRequest
 ): Promise<HttpTestResponse> {
-  const { baseUrl, close } = await reach(target);
+  const { endpoint, close } = await reach(target);
   try {
-    return await exchange(baseUrl, options);
+    return await exchange(endpoint, options);
   } finally {
     await close();
   }
 }
 
+interface Endpoint {
+  /** A hostname or an IP literal, without IPv6 brackets. */
+  hostname: string;
+  port: number;
+}
+
+/** Where a client reaches a listener: its own address, or loopback for a wildcard. */
+function connectableEndpoint(address: AddressInfo): Endpoint {
+  const wildcard = { '0.0.0.0': '127.0.0.1', '::': '::1' }[address.address];
+  return { hostname: wildcard ?? address.address, port: address.port };
+}
+
+function noop(): Promise<void> {
+  return Promise.resolve();
+}
+
 async function reach(target: HttpTestTarget): Promise<{
-  baseUrl: URL;
+  endpoint: Endpoint;
   close: () => Promise<void>;
 }> {
   if (typeof target === 'string') {
-    return { baseUrl: new URL(target), close: () => Promise.resolve() };
+    const url = new URL(target);
+    return {
+      endpoint: {
+        hostname: url.hostname.replace(/^\[(.*)\]$/, '$1'),
+        port: Number(url.port || 80),
+      },
+      close: noop,
+    };
   }
   const server = target instanceof Server ? target : createServer(target);
   const running = server.address();
   if (running && typeof running !== 'string') {
-    return { baseUrl: new URL(`http://127.0.0.1:${running.port}`), close: () => Promise.resolve() };
+    return { endpoint: connectableEndpoint(running), close: noop };
   }
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
@@ -93,7 +117,7 @@ async function reach(target: HttpTestTarget): Promise<{
     await close();
     throw new Error('Test server has no TCP address');
   }
-  return { baseUrl: new URL(`http://127.0.0.1:${address.port}`), close };
+  return { endpoint: connectableEndpoint(address), close };
 }
 
 async function encodeBody(
@@ -136,20 +160,30 @@ function withQuery(path: string, query: Record<string, string> | undefined): str
   return `${path}${path.includes('?') ? '&' : '?'}${encoded}`;
 }
 
-function decode(bytes: Buffer, encoding: string | undefined): Buffer {
-  if (bytes.length === 0) {
+const decoders: Record<string, (bytes: Buffer) => Buffer> = {
+  br: brotliDecompressSync,
+  gzip: gunzipSync,
+  'x-gzip': gunzipSync,
+  deflate: inflateSync,
+  identity: (bytes) => bytes,
+};
+
+/** Undoes each listed Content-Encoding, last applied first. */
+function decode(bytes: Buffer, contentEncoding: string | undefined): Buffer {
+  if (bytes.length === 0 || !contentEncoding) {
     return bytes;
   }
-  switch (encoding) {
-    case 'br':
-      return brotliDecompressSync(bytes);
-    case 'gzip':
-      return gunzipSync(bytes);
-    case 'deflate':
-      return inflateSync(bytes);
-    default:
-      return bytes;
-  }
+  const codings = contentEncoding
+    .split(',')
+    .map((coding) => coding.trim().toLowerCase())
+    .filter((coding) => coding !== '');
+  return codings.reduceRight((decoded, coding) => {
+    const decoder = decoders[coding];
+    if (!decoder) {
+      throw new Error(`Unsupported Content-Encoding: ${coding}`);
+    }
+    return decoder(decoded);
+  }, bytes);
 }
 
 function parseJsonBody(headers: IncomingHttpHeaders, text: string): unknown {
@@ -160,19 +194,20 @@ function parseJsonBody(headers: IncomingHttpHeaders, text: string): unknown {
   return z.json().parse(JSON.parse(text));
 }
 
-async function exchange(baseUrl: URL, options: HttpTestRequest): Promise<HttpTestResponse> {
+async function exchange(endpoint: Endpoint, options: HttpTestRequest): Promise<HttpTestResponse> {
   const body = await encodeBody(options);
   const headers: OutgoingHttpHeaders = {};
   if (body) {
     headers['content-type'] = body.contentType;
     headers['content-length'] = body.bytes.length;
   }
-  // A header the test sets replaces the default of the same name.
+  // A header the test sets replaces the default of the same name; undefined removes it.
   for (const [name, value] of Object.entries(options.headers ?? {})) {
     if (value === undefined) {
-      continue;
+      delete headers[name.toLowerCase()];
+    } else {
+      headers[name.toLowerCase()] = value;
     }
-    headers[name.toLowerCase()] = value;
   }
 
   const { status, responseHeaders, raw } = await new Promise<{
@@ -182,8 +217,8 @@ async function exchange(baseUrl: URL, options: HttpTestRequest): Promise<HttpTes
   }>((resolve, reject) => {
     const outgoing = request(
       {
-        host: baseUrl.hostname,
-        port: baseUrl.port,
+        hostname: endpoint.hostname,
+        port: endpoint.port,
         method: options.method ?? 'GET',
         path: withQuery(options.path, options.query),
         headers,
