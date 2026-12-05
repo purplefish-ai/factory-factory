@@ -181,6 +181,23 @@ treats a `typeof navigator !== 'undefined'` guard as a nullish check, but
 `navigator?.` throws where the global is undeclared, so the two hooks that guard
 browser globals are excepted.
 
+Oxlint has no cognitive complexity rule, so `complexity` (cyclomatic, at most 30
+per function) and `max-depth` (at most 5 nested blocks) stand in for Biome's
+`noExcessiveCognitiveComplexity` in `src/`, outside tests. Both limits are the
+highest values production code under `src/` reaches today, so they stop a
+function from growing past the current worst case rather than forcing refactors.
+Cyclomatic complexity counts every `case`, `?.` and `??`, so a lower limit would
+flag flat reducers that read easily.
+
+Three Biome rules have no replacement. `noImplicitAnyLet` is covered by the
+compiler: with `strict` and `noImplicitAny`, `tsc` rejects an unannotated `let`
+whose type it cannot infer from its assignments, and the rest are typed by
+control flow. `useSimplifiedLogicExpression` only rewrites boolean expressions
+into an equivalent form, so dropping it loses no correctness check.
+`useConsistentArrayType` only chooses between `T[]` and `Array<T>`; Oxlint's
+`typescript/array-type` would rewrite 330 existing types for a style choice, so
+it is not enabled.
+
 `typescript/no-dynamic-delete`, the counterpart of `noDelete`, stays off. Its
 findings delete computed keys from environment, header and state dictionaries,
 which Biome did not report; removing the key is the intended operation there,
