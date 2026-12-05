@@ -59,12 +59,18 @@ function repository() {
   return root;
 }
 
+const installer = resolve('scripts/install-git-hooks.mjs');
+
 function runPrepare(cwd: string) {
-  // pnpm and npm run lifecycle scripts with sh on the platforms the repository supports.
-  return spawnSync('sh', ['-c', prepare], { cwd, encoding: 'utf8', env: environment });
+  // The package root is the working directory of a lifecycle script.
+  return spawnSync(process.execPath, [installer], { cwd, encoding: 'utf8', env: environment });
 }
 
 describe('prepare', () => {
+  it('runs the Node installer, which works under any script shell', () => {
+    expect(prepare).toBe('node scripts/install-git-hooks.mjs');
+  });
+
   it('points the checkout at the committed hooks without a hook manager', () => {
     const root = repository();
     expect(runPrepare(root).status).toBe(0);
