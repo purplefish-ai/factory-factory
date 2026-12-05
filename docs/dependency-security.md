@@ -400,16 +400,19 @@ permit, while version 13 ships N-API prebuilds. Validate the real Prisma
 database tests and the packed-consumer checks together before changing this
 override.
 
-Undici security overrides follow each consumer's requested major: the Slack
-socket client uses 7 and jsdom uses 8. Keep these selectors separate when
-updating patched releases; a global override silently forces tools onto a
-different major than they support. Verify Slack connections and
-browser-environment tests after changes. The application does not import undici
-and has not listed it as a dependency since December 5, 2026 (it was added for
-Electron packaging). `@slack/socket-mode` declares it as a required peer
-(`^7.0.0 || ^8.0.0`), so the checkout keeps the locked 7 release and an npm
-install of the package resolves the newest release in that range; Slack's socket
-client supports both majors.
+Undici security overrides follow each consumer's resolved major: the checkout's
+lockfile resolves the Slack socket client to 7 and jsdom requests 8. Keep these
+selectors separate when updating patched releases; a global override silently
+forces tools onto a different major than they request. Verify Slack connections
+and browser-environment tests after changes.
+
+The application does not import undici. The direct dependency added for Electron
+packaging in #3331 was removed on December 5, 2026. `@slack/socket-mode`
+declares undici as a required peer (`^7.0.0 || ^8.0.0`) and supports both
+majors. The checkout keeps Slack on the 7 release it already locked, and the
+`undici@^7` selector keeps that release patched. Moving Slack to 8 in the
+checkout is a separate, tested change. An npm install of the package resolves
+the newest release in the peer range, currently 8.
 
 Some maintained parent packages still require older dependency APIs. Storybook's
 React doc generator uses Babel 7 and its companion packages. `tsc-alias` uses

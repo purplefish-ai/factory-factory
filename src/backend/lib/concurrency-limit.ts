@@ -6,9 +6,10 @@
  * - a task never starts synchronously inside the call, and runs in the async
  *   context (AsyncLocalStorage) of the code that submitted it;
  * - a task that throws synchronously rejects its promise like an async one;
- * - `activeCount` counts a task from submission until it settles, and is
- *   already released when the caller's continuation on the returned promise
- *   runs, so `await limit(task)` followed by a drained check sees zero;
+ * - `activeCount` counts a task from the moment it takes a slot (synchronously
+ *   inside the call when one is free) until it settles, and is already
+ *   released when the caller's continuation on the returned promise runs, so
+ *   `await limit(task)` followed by a drained check sees zero;
  * - `clearQueue()` drops tasks that have not started; running tasks continue.
  *   Dropped promises never settle unless `rejectOnClear` is set, in which case
  *   each rejects with the same `AbortError` DOMException.

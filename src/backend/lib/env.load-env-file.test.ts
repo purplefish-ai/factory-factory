@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,9 +88,22 @@ describe('loadEnvFile', () => {
     expect(process.env.FF_ENV_FILE_SOURCE).toBeUndefined();
   });
 
-  it('throws when the file exists but cannot be read', () => {
+  it('rethrows the error Node raises for a .env that is a directory', () => {
     mkdirSync(join(directory, '.env'));
 
-    expect(() => loadEnvFile()).toThrow();
+    // Node 24 and 26 reject a directory with ERR_INVALID_ARG_TYPE, not EISDIR.
+    expect(() => loadEnvFile()).toThrow(expect.objectContaining({ code: 'ERR_INVALID_ARG_TYPE' }));
   });
+
+  // Root can read a mode-000 file, and Windows has no POSIX modes.
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'ignores an unreadable file, which Node reports as ENOENT',
+    () => {
+      writeEnv(join(directory, '.env'), 'cwd');
+      chmodSync(join(directory, '.env'), 0o000);
+
+      expect(() => loadEnvFile()).not.toThrow();
+      expect(process.env.FF_ENV_FILE_SOURCE).toBeUndefined();
+    }
+  );
 });
