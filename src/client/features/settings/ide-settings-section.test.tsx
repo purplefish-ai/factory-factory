@@ -104,6 +104,33 @@ describe('IdeSettingsSection', () => {
     );
   });
 
+  it('keeps the command field, its focus and newer text across a save', async () => {
+    const container = await render({
+      settings: { preferredIde: 'custom', customIdeCommand: 'code {workspace}' },
+      hold: ['userSettings.update'],
+    });
+    const input = container.querySelector<HTMLInputElement>('#custom-command');
+    act(() => input?.focus());
+    typeInto(input, 'zed {workspace}');
+    await act(async () =>
+      container
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    );
+    await waitForCheck(() => expect(server.held).toHaveLength(1));
+    expect(button(container, 'Saving…')?.disabled).toBe(true);
+    expect(input?.disabled).toBe(false);
+    // Text typed while the save runs is a newer draft, not lost to the saved value.
+    typeInto(input, 'zed --new-window {workspace}');
+
+    await act(async () => server.held[0]?.respond());
+    await waitForCheck(() => expect(button(container, 'Save')?.disabled).toBe(false));
+    expect(server.settings.customIdeCommand).toBe('zed {workspace}');
+    expect(container.querySelector('#custom-command')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input?.value).toBe('zed --new-window {workspace}');
+  });
+
   it('tests the current custom command before it has been saved', async () => {
     const container = await render({ settings: { preferredIde: 'custom' } });
     const input = container.querySelector<HTMLInputElement>('#custom-command');

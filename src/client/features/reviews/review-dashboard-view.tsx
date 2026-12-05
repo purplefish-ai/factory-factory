@@ -165,7 +165,14 @@ export function ReviewDashboardView({
   );
 }
 
-export function ReviewsEmptyState({ onRefresh }: { onRefresh: () => void }) {
+export function ReviewsEmptyState({
+  onRefresh,
+  isRefreshing = false,
+}: {
+  onRefresh: () => void;
+  /** True while a refresh is in flight. */
+  isRefreshing?: boolean;
+}) {
   return (
     <ReviewsPageShell>
       <EmptyState
@@ -173,7 +180,13 @@ export function ReviewsEmptyState({ onRefresh }: { onRefresh: () => void }) {
         title="No review requests"
         description="PRs that request your review appear here."
         action={
-          <Button variant="outline" size="sm" onClick={onRefresh}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onRefresh}
+            pending={isRefreshing}
+            pendingLabel="Refreshing…"
+          >
             <ArrowClockwiseIcon aria-hidden="true" />
             Refresh
           </Button>

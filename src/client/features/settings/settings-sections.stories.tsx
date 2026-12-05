@@ -311,6 +311,32 @@ export const CustomIdeTesting: Story = {
   },
 };
 
+/** Saving with Enter keeps the caret in the command field while the write runs. */
+export const CustomIdeSaving: Story = {
+  render: () => (
+    <SettingsStoryProvider
+      settings={{ preferredIde: 'custom', customIdeCommand: 'code-insiders {workspace}' }}
+      pendingRequests={['userSettings.update']}
+    >
+      <IdeSettingsSection />
+    </SettingsStoryProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const command = await canvas.findByRole('textbox', { name: /^custom command$/i });
+    await userEvent.clear(command);
+    await userEvent.type(command, 'zed {{workspace}{Enter}');
+    await expect(await canvas.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect(onRequest).toHaveBeenCalledWith('userSettings.update', {
+      preferredIde: 'custom',
+      customIdeCommand: 'zed {workspace}',
+    });
+    await expect(canvas.getByRole('textbox', { name: /^custom command$/i })).toBe(command);
+    await expect(command).toHaveFocus();
+    await expect(command).toHaveValue('zed {workspace}');
+  },
+};
+
 export const ChatDefaults: Story = {
   render: () => (
     <SettingsStoryProvider>

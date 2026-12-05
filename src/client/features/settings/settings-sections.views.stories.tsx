@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import { AppInfoView } from './app-info-section';
 import { DataBackupView } from './data-backup-section';
+import { IdeSettingsView } from './ide-settings-section';
 import { ProjectFactoryConfigView } from './project-factory-config-card';
 import { RatchetSettingsView } from './ratchet-settings-section';
 import {
@@ -208,6 +209,136 @@ export const RefreshingFactoryWorkspaces: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('Configured')).toBeVisible();
     await expect(canvas.getByRole('button', { name: /refresh workspaces/i })).toBeDisabled();
+  },
+};
+
+const onIdeChange = fn();
+const onSaveIdeCommand = fn();
+const onTestIdeCommand = fn();
+
+const ideViewProps = {
+  configuringCustomIde: false,
+  commandDraft: null,
+  onCommandDraftChange: fn(),
+  onIdeChange,
+  onSaveCommand: onSaveIdeCommand,
+  onTestCommand: onTestIdeCommand,
+  isSaving: () => false,
+  isSubmitting: false,
+  isTesting: false,
+};
+
+const customIdeQuery = loadedStoryQuery({
+  preferredIde: 'custom',
+  customIdeCommand: 'code-insiders {workspace}',
+});
+
+export const IdeView: Story = {
+  beforeEach: () => {
+    onIdeChange.mockClear();
+  },
+  render: () => (
+    <IdeSettingsView
+      {...ideViewProps}
+      query={loadedStoryQuery({ preferredIde: 'cursor', customIdeCommand: null })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByLabelText(/^custom command$/i)).not.toBeInTheDocument();
+    await userEvent.click(await canvas.findByLabelText('Preferred IDE'));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'VS Code' }));
+    await expect(onIdeChange).toHaveBeenCalledWith('vscode');
+  },
+};
+
+/** A saved custom command, and an unsaved edit to it that Save and Test use. */
+export const IdeViewCustomCommand: Story = {
+  beforeEach: () => {
+    onSaveIdeCommand.mockClear();
+    onTestIdeCommand.mockClear();
+  },
+  render: () => (
+    <IdeSettingsView {...ideViewProps} query={customIdeQuery} commandDraft="  zed {workspace} " />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Preferred IDE')).toHaveTextContent('Custom');
+    await expect(canvas.getByRole('textbox', { name: /^custom command$/i })).toHaveValue(
+      '  zed {workspace} '
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(onSaveIdeCommand).toHaveBeenCalledWith('zed {workspace}');
+    await userEvent.click(canvas.getByRole('button', { name: 'Test' }));
+    await expect(onTestIdeCommand).toHaveBeenCalledWith('  zed {workspace} ');
+  },
+};
+
+/** Saving keeps the field editable, so it keeps focus; Save shows the write. */
+export const IdeViewSaving: Story = {
+  render: () => (
+    <IdeSettingsView
+      {...ideViewProps}
+      query={customIdeQuery}
+      isSaving={(field) => field === 'customIdeCommand'}
+      isSubmitting
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect(canvas.getByLabelText('Saving')).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: /^custom command$/i })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: 'Test' })).toBeEnabled();
+  },
+};
+
+export const IdeViewTesting: Story = {
+  render: () => <IdeSettingsView {...ideViewProps} query={customIdeQuery} isTesting />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Testing…' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeEnabled();
+  },
+};
+
+/** Custom chosen before any command is saved: the saved IDE stays in effect until Save. */
+export const IdeViewFirstCustomSetup: Story = {
+  render: () => (
+    <IdeSettingsView
+      {...ideViewProps}
+      query={loadedStoryQuery({ preferredIde: 'vscode', customIdeCommand: null })}
+      configuringCustomIde
+      commandDraft="   "
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Preferred IDE')).toHaveTextContent('Custom');
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Test' })).toBeDisabled();
+  },
+};
+
+export const LoadingIdeSettings: Story = {
+  render: () => <IdeSettingsView {...ideViewProps} query={loadingStoryQuery()} />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByLabelText('Preferred IDE')).not.toBeInTheDocument();
+  },
+};
+
+export const FailedIdeSettings: Story = {
+  render: () => (
+    <IdeSettingsView
+      {...ideViewProps}
+      query={failedStoryQuery('Request rejected: userSettings.get')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent("Couldn't load IDE settings");
+    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    await expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
   },
 };
 

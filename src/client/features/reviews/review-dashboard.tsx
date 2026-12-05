@@ -28,7 +28,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
   const itemRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
   const isMobile = useIsMobile();
 
-  const { prs, isLoading, error, data, refresh } = useProjectReviewRequests(project);
+  const { prs, isLoading, error, data, refresh, isRefreshing } = useProjectReviewRequests(project);
   const markUserSelection = useInitialReviewSelection({
     initialRepo,
     initialPR,
@@ -76,6 +76,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
         onRetry={() => {
           refresh();
         }}
+        isRetrying={isRefreshing}
       />
     );
   }
@@ -88,6 +89,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
         onRetry={() => {
           refresh();
         }}
+        isRetrying={isRefreshing}
       />
     );
   }
@@ -100,6 +102,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
         onRefresh={() => {
           refresh();
         }}
+        isRefreshing={isRefreshing}
       />
     );
   }
