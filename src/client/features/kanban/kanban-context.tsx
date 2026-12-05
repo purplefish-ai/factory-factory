@@ -13,7 +13,7 @@ import type { WorkspaceWithKanban } from './kanban-card';
 import { useBoardArchive } from './use-board-archive';
 
 /**
- * Board UI state: the project, selection mode, the inline form, Quick Chat and
+ * Board UI state: the project, selection mode, the inline form and
  * commands in flight. Server data has its own contexts, so a refetch of the
  * list or the issues does not re-render a consumer that reads only this.
  */
@@ -32,7 +32,6 @@ interface KanbanState {
   showInlineForm: boolean;
   /** Increments on every explicit "New Workspace" request, even if the form is already open. */
   inlineFormRequest: number;
-  quickChatWorkspaceId: string | null;
 }
 
 /** The board's workspace list, without workspaces that are archiving. */
@@ -74,8 +73,6 @@ interface KanbanActions {
   setShowInlineForm: (show: boolean) => void;
   /** Opens the new workspace form and asks the board to reveal it (e.g. switch the mobile tab). */
   requestInlineForm: () => void;
-  openQuickChat: (workspaceId: string) => void;
-  closeQuickChat: () => void;
 }
 
 const KanbanStateContext = createContext<KanbanState | null>(null);
@@ -162,7 +159,6 @@ export function KanbanProvider({
   });
   const [showInlineForm, setShowInlineForm] = useState(false);
   const [inlineFormRequest, setInlineFormRequest] = useState(0);
-  const [quickChatWorkspaceId, setQuickChatWorkspaceId] = useState<string | null>(null);
   const [isSelecting, setIsSelecting] = useState(false);
 
   // Commands read this render's values through useStableCallback, so each
@@ -213,8 +209,6 @@ export function KanbanProvider({
         setShowInlineForm(true);
         setInlineFormRequest((count) => count + 1);
       },
-      openQuickChat: setQuickChatWorkspaceId,
-      closeQuickChat: () => setQuickChatWorkspaceId(null),
     }),
     [
       archiveWorkspace,
@@ -250,7 +244,6 @@ export function KanbanProvider({
       isSelecting,
       showInlineForm,
       inlineFormRequest,
-      quickChatWorkspaceId,
     }),
     [
       projectId,
@@ -264,7 +257,6 @@ export function KanbanProvider({
       isSelecting,
       showInlineForm,
       inlineFormRequest,
-      quickChatWorkspaceId,
     ]
   );
 

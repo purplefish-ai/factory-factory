@@ -194,9 +194,9 @@ it.each(['hast-util-to-jsx-runtime', 'remarkable-icons', 'unified-config'])(
 
 it('allows markdown packages behind a dynamic import from the board route', () => {
   const result = check(
-    { 'list-board.js': 'import("./quick-chat.js");', 'quick-chat.js': '' },
+    { 'list-board.js': 'import("./lazy-markdown.js");', 'lazy-markdown.js': '' },
     undefined,
-    { 'quick-chat.js': ['streamdown', 'micromark'] }
+    { 'lazy-markdown.js': ['streamdown', 'micromark'] }
   );
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('board route static closure: 1 JS files beyond startup');

@@ -38,14 +38,6 @@ panels directly, as permitted by the feature boundary rules. Keep
 viewers out of the public barrel; re-exporting them creates an eager path that
 bypasses the existing route and viewer lazy imports.
 
-The board opens the Quick Chat sheet and its header at once and loads the body
-(`quick-chat-sheet.tsx` in the kanban feature) inside it on the first open.
-Quick Chat renders the chat transcript, and with it the Markdown renderer
-(`streamdown`) and the micromark/remark/rehype pipeline, about 1 MB raw and 265
-KB Brotli that the board itself never shows. A static import of the chat feature
-from any board module brings all of it back, whatever the chunk holding it is
-named after.
-
 `pnpm check:client-chunks` checks individual chunks, a 1,300,000-byte startup
 static closure and the board's static closure. It parses the emitted JavaScript
 imports and re-exports, counts each reachable file once, and reports raw bytes

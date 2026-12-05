@@ -50,7 +50,6 @@
   "src/client/features/chat/reducer/slices/settings.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/chat/usage-stats/provider-usage-control.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/chat/use-session-collection-commands.ts": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
-  "src/client/features/kanban/quick-chat-sheet.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/kanban/workspace-creation-options.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/project/setup-terminal-modal.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",
   "src/client/features/session-selection/new-session-account-action.tsx": "Compares a provider literal ('CLAUDE' or 'CODEX'); move the behaviour behind the provider module or pass a capability as data, then remove this entry.",

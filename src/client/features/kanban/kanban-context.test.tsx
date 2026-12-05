@@ -710,10 +710,8 @@ describe('KanbanProvider render stability', () => {
     );
     const first = renderProvider(children);
     flushSync(() => first.requestInlineForm());
-    flushSync(() => first.openQuickChat('workspace-1'));
     flushSync(() => root?.render(providerElement(children)));
     expect(context?.showInlineForm).toBe(true);
-    expect(context?.quickChatWorkspaceId).toBe('workspace-1');
     expect(commandRenders).toBe(1);
   });
 });

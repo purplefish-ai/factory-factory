@@ -17,7 +17,6 @@ for (const width of [375, 820]) {
       for (const name of [
         'Rename workspace',
         'Archive workspace',
-        'Quick Chat',
         'Delete screenshot Home',
         'Close File',
         'Sidebar action',
@@ -101,7 +100,7 @@ for (const width of [375, 820]) {
           return { x, right, width, height };
         })
       );
-      expect(bounds).toHaveLength(4);
+      expect(bounds).toHaveLength(3);
       for (const [index, box] of bounds.entries()) {
         expect(box.width).toBeGreaterThanOrEqual(36);
         expect(box.height).toBeGreaterThanOrEqual(36);

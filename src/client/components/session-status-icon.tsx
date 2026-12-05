@@ -9,7 +9,7 @@ interface SessionStatusIconProps {
   isAgent?: boolean;
 }
 
-/** A session tab's status glyph, shared by the workspace and quick-chat tab bars. */
+/** A workspace session tab's status glyph. */
 export function SessionStatusIcon({ status, isAgent = false }: SessionStatusIconProps) {
   const { icon: Icon, color, label, pulse, spin } = status;
   const motion = cn(

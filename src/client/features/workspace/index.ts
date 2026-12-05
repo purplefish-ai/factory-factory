@@ -8,7 +8,6 @@ export { RatchetToggleButton } from './ratchet-toggle-button';
 export { RatchetWrenchIcon } from './ratchet-wrench-icon';
 export { RunScriptButton } from './run-script-button';
 export { RunScriptPortBadge } from './run-script-port-badge';
-export { getNewChatUnavailableReason } from './session-limit';
 export { useChatTranscriptPersistence } from './use-chat-transcript-persistence';
 export { type ArchiveChildCount, useArchiveChildCount } from './use-child-workspaces';
 export { useRunScriptLaunch } from './use-run-script-launch';

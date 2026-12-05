@@ -275,18 +275,18 @@ cannot import the lifecycle gate.
 ## Task lists
 
 The current task list appears inline beneath the conversation in workspace chat
-and quick chat for both Claude and Codex. The UI uses the latest ACP plan
-snapshot, including empty snapshots that clear the checklist. Older Claude
-TodoWrite calls provide a fallback when no ACP plan has arrived. Completed tasks
-remain visible and muted. Task lists stay hidden during session history loading;
-session switches reset their ACP state. The former Tasks sidebar tab is removed,
-and saved selections of that tab migrate to Changes. The session store retains
-the latest validated ACP task snapshot for reconnect replay, including empty
-lists. Plan snapshots emitted during provider history attachment pass replay
-suppression so restored conversations can recover tasks. Authoritative session
-snapshots include the current task list, so hydration clears stale client state
-when no list exists; queue deltas leave the client's task list untouched.
-Replacing a provider's archived history also clears its task snapshot.
+for both Claude and Codex. The UI uses the latest ACP plan snapshot, including
+empty snapshots that clear the checklist. Older Claude TodoWrite calls provide a
+fallback when no ACP plan has arrived. Completed tasks remain visible and muted.
+Task lists stay hidden during session history loading; session switches reset
+their ACP state. The former Tasks sidebar tab is removed, and saved selections
+of that tab migrate to Changes. The session store retains the latest validated
+ACP task snapshot for reconnect replay, including empty lists. Plan snapshots
+emitted during provider history attachment pass replay suppression so restored
+conversations can recover tasks. Authoritative session snapshots include the
+current task list, so hydration clears stale client state when no list exists;
+queue deltas leave the client's task list untouched. Replacing a provider's
+archived history also clears its task snapshot.
 
 ## Provider sub-agents
 
@@ -329,17 +329,17 @@ The chat timeline projects provider creation and completion timestamps into
 separate, muted sub-agent start and finish rows. Failure, cancellation, and
 interruption retain their own labels. In workspace-detail chat, start and finish
 rows open the corresponding sub-agent transcript tab, including stopped agents.
-Both workspace-detail and Quick Chat reconstruct the rows from provider metadata
-when history reloads; unknown timestamps are not invented. Native ACP replay
-without provider timestamps retains sub-agent summaries and transcripts for
-browsing but leaves lifecycle times unknown, so reopening a workspace does not
-append historical starts and finishes as new activity. Live native events still
-use their observation time. If a request fails or the provider repeats a
-pagination cursor, chat keeps known rows visible and offers Retry. Adjacent tool
-activity stays collapsed by default as muted summary rows; expanding a summary
-shows chronological calls with input and output available on demand. Failure
-counts and warning icons appear only while the group is expanded; collapsed
-summaries retain their activity icon (or running indicator).
+Workspace chat reconstructs the rows from provider metadata when history
+reloads; unknown timestamps are not invented. Native ACP replay without provider
+timestamps retains sub-agent summaries and transcripts for browsing but leaves
+lifecycle times unknown, so reopening a workspace does not append historical
+starts and finishes as new activity. Live native events still use their
+observation time. If a request fails or the provider repeats a pagination
+cursor, chat keeps known rows visible and offers Retry. Adjacent tool activity
+stays collapsed by default as muted summary rows; expanding a summary shows
+chronological calls with input and output available on demand. Failure counts
+and warning icons appear only while the group is expanded; collapsed summaries
+retain their activity icon (or running indicator).
 
 Sub-agent transcript projection applies the same refinements without duplicating
 tool cards and joins consecutive assistant text chunks before rendering
