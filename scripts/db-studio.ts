@@ -26,11 +26,15 @@ const result = spawnSync(
   [
     createRequire(import.meta.url).resolve('prisma/build/index.js'),
     'studio',
-    // Studio accepts only file:// SQLite URLs and reads the rest as a raw path.
+    // Studio accepts only file:// SQLite URLs. It drops `file:` and resolves the
+    // rest as a path, so `//C:/data.db` stays on drive C.
     '--url',
     `file://${studioPath}`,
     ...process.argv.slice(2),
   ],
   { stdio: 'inherit' }
 );
+if (result.error) {
+  process.stderr.write(`Prisma Studio failed to start: ${result.error.message}\n`);
+}
 process.exitCode = result.status ?? 1;

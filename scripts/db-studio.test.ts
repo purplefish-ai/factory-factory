@@ -54,6 +54,7 @@ async function freePort(): Promise<number> {
 
 function launchStudio(args: string[], env: NodeJS.ProcessEnv) {
   // Never inherit the caller's database selection, which may be the live database.
+  // An empty DATABASE_PATH counts as unset and stops dotenv filling it from `.env`.
   const {
     DATABASE_PATH: _databasePath,
     DATABASE_URL: _databaseUrl,
@@ -62,7 +63,7 @@ function launchStudio(args: string[], env: NodeJS.ProcessEnv) {
   } = process.env;
   const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/db-studio.ts', ...args], {
     cwd: projectRoot,
-    env: { ...inherited, BROWSER: 'none', CHECKPOINT_DISABLE: '1', ...env },
+    env: { ...inherited, BROWSER: 'none', CHECKPOINT_DISABLE: '1', DATABASE_PATH: '', ...env },
     stdio: 'pipe',
   });
   children.push(child);

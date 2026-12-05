@@ -6,11 +6,9 @@ import { z } from 'zod';
 
 const manifestPath = resolve(process.argv[2] ?? 'package.json');
 const versionsByName = z.record(z.string(), z.string());
+const sections = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 const manifest = z
-  .object({
-    dependencies: versionsByName.optional(),
-    devDependencies: versionsByName.optional(),
-  })
+  .object(Object.fromEntries(sections.map((section) => [section, versionsByName.optional()])))
   .parse(JSON.parse(readFileSync(manifestPath, 'utf8')));
 // Only the client is a runtime dependency. The build bundles the adapter, and the
 // CLI (generation, development migrations, `pnpm db:studio`) stays out of npm installs.
@@ -22,10 +20,13 @@ const sectionByName = {
 const dependencyNames = Object.keys(sectionByName);
 const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
+// Optional and peer dependencies also reach npm installs, so each package may
+// appear only in its own section.
 for (const [name, section] of Object.entries(sectionByName)) {
-  const other = section === 'dependencies' ? 'devDependencies' : 'dependencies';
-  if (manifest[other]?.[name] !== undefined) {
-    throw new Error(`${name} belongs in ${section}, not ${other}`);
+  for (const other of sections) {
+    if (other !== section && manifest[other]?.[name] !== undefined) {
+      throw new Error(`${name} belongs in ${section}, not ${other}`);
+    }
   }
 }
 

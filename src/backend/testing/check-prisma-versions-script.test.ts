@@ -19,12 +19,16 @@ describe('check-prisma-versions script', () => {
     }
   });
 
-  function run(dependencies: Record<string, string>, devDependencies: Record<string, string>) {
+  function run(
+    dependencies: Record<string, string>,
+    devDependencies: Record<string, string>,
+    otherSections: Record<string, Record<string, string>> = {}
+  ) {
     tempRoot = mkdtempSync(join(tmpdir(), 'ff-prisma-versions-'));
     const manifestPath = join(tempRoot, 'package.json');
     writeFileSync(
       manifestPath,
-      `${JSON.stringify({ dependencies, devDependencies }, null, 2)}\n`,
+      `${JSON.stringify({ dependencies, devDependencies, ...otherSections }, null, 2)}\n`,
       'utf8'
     );
 
@@ -52,11 +56,40 @@ describe('check-prisma-versions script', () => {
     expect(result.stderr).toContain('prisma belongs in devDependencies, not dependencies');
   });
 
+  it.each(['optionalDependencies', 'peerDependencies'])(
+    'rejects the Prisma CLI in %s, which npm installs also reach',
+    (section) => {
+      const result = run(runtime, development, { [section]: { prisma: '7.9.0' } });
+
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain(`prisma belongs in devDependencies, not ${section}`);
+    }
+  );
+
+  it('rejects the bundled adapter as a runtime dependency', () => {
+    const { '@prisma/adapter-better-sqlite3': adapter, ...cliOnly } = development;
+    const result = run({ ...runtime, '@prisma/adapter-better-sqlite3': adapter }, cliOnly);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      '@prisma/adapter-better-sqlite3 belongs in devDependencies, not dependencies'
+    );
+  });
+
   it('rejects the client outside runtime dependencies', () => {
     const result = run({}, { ...development, ...runtime });
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('@prisma/client belongs in dependencies, not devDependencies');
+  });
+
+  it('rejects a missing client', () => {
+    const result = run({}, development);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      '@prisma/client must be pinned exactly in dependencies, got undefined'
+    );
   });
 
   it('rejects a missing Prisma CLI', () => {
