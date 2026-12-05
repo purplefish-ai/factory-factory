@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { Loading } from '@/client/components/loading';
 import { ErrorBoundary } from '@/client/error-boundary';
-import { SubagentTranscriptView } from '@/client/features/subagents';
+import { type SubagentSelection, SubagentTranscriptView } from '@/client/features/subagents';
 import { cn } from '@/lib/utils';
 import { ClosedSessionTranscriptView } from './closed-session-transcript-view';
+import { useLiveSubagentTab } from './live-subagent-tabs';
 import { ScreenshotViewerTab } from './screenshot-viewer-tab';
 import { useTranscriptPositionPersistence } from './use-chat-transcript-persistence';
 import { useWorkspacePanelState } from './workspace-panel-context';
@@ -14,6 +15,17 @@ const DiffViewer = lazy(() =>
 const FileViewer = lazy(() =>
   import('./file-viewer').then((module) => ({ default: module.FileViewer }))
 );
+
+/** The transcript's identity is the stored selection; its summary is live. */
+function LiveSubagentTranscript({
+  selection,
+  ...props
+}: { selection: SubagentSelection } & Omit<
+  React.ComponentProps<typeof SubagentTranscriptView>,
+  'selection'
+>) {
+  return <SubagentTranscriptView {...props} selection={useLiveSubagentTab(selection).selection} />;
+}
 
 // =============================================================================
 // Main Component
@@ -83,7 +95,7 @@ export function MainViewContent({ workspaceId, children, className }: MainViewCo
       )}
       {closedSessionId && <ClosedSessionTranscriptView sessionId={closedSessionId} />}
       {subagentSelection && activeTabKey && (
-        <SubagentTranscriptView
+        <LiveSubagentTranscript
           key={activeTabKey}
           workspaceId={workspaceId}
           selection={subagentSelection}

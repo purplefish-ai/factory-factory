@@ -6,11 +6,16 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
+import type { SubagentListItem, SubagentSelection } from '@/client/features/subagents';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
 import { settle } from '@/test-utils/react-act';
-import { createLiveSubagentStore, type LiveSubagentStore } from './live-subagent-store';
-import { LiveSubagentsProvider, useLiveSubagent } from './live-subagents-provider';
-import type { SubagentListItem, SubagentSelection } from './types';
+import {
+  createLiveSubagentTabStore,
+  type LiveSubagentTabStore,
+  LiveSubagentTabsContext,
+  useLiveSubagentTab,
+} from './live-subagent-tabs';
+import { LiveSubagentTrackers } from './live-subagent-trackers';
 
 const running: SubagentListItem = {
   id: 'child-1',
@@ -29,7 +34,7 @@ const stored: SubagentSelection = {
 };
 
 function Reader({ name, selection }: { name: string; selection: SubagentSelection }) {
-  const { selection: live, iconIndex } = useLiveSubagent(selection);
+  const { selection: live, iconIndex } = useLiveSubagentTab(selection);
   return (
     <output data-reader={name}>
       {live.subagent.name}:{live.subagent.status}:{iconIndex}
@@ -37,11 +42,11 @@ function Reader({ name, selection }: { name: string; selection: SubagentSelectio
   );
 }
 
-describe('LiveSubagentsProvider', () => {
+describe('LiveSubagentTrackers', () => {
   let container: HTMLDivElement;
   let root: Root;
   let queryClient: QueryClient;
-  let store: LiveSubagentStore;
+  let store: LiveSubagentTabStore;
   let serverSubagents: SubagentListItem[];
   let listRequests: number;
 
@@ -67,10 +72,11 @@ describe('LiveSubagentsProvider', () => {
       root.render(
         <trpc.Provider client={client} queryClient={queryClient}>
           <QueryClientProvider client={queryClient}>
-            <LiveSubagentsProvider store={store} selections={selections}>
+            <LiveSubagentTabsContext value={store}>
               <Reader name="tab" selection={stored} />
               <Reader name="view" selection={stored} />
-            </LiveSubagentsProvider>
+              <LiveSubagentTrackers store={store} selections={selections} />
+            </LiveSubagentTabsContext>
           </QueryClientProvider>
         </trpc.Provider>
       )
@@ -89,7 +95,7 @@ describe('LiveSubagentsProvider', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
     });
-    store = createLiveSubagentStore();
+    store = createLiveSubagentTabStore();
     serverSubagents = [
       { ...running, id: 'earlier-child', createdAt: '2026-08-10T09:00:00.000Z' },
       running,
@@ -136,7 +142,7 @@ describe('LiveSubagentsProvider', () => {
     expect(store.get(stored)?.selection.subagent.status).toBe('completed');
   });
 
-  it('drops a closed selection and leaves readers outside a provider on the stored summary', async () => {
+  it('drops a closed tab and leaves readers outside a panel on the stored summary', async () => {
     await render([stored]);
     await settle();
     expect(store.get(stored)).toBeDefined();

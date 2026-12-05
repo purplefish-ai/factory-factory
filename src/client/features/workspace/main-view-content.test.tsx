@@ -106,6 +106,43 @@ describe('MainViewContent sub-agent tabs', () => {
     await act(() => root.unmount());
   });
 
+  it('shows the live summary of the open sub-agent, read by its stored identity', async () => {
+    seedSubagentTab(WORKSPACE_ID, runningSelection);
+    const completed = {
+      ...runningSelection.subagent,
+      status: 'completed' as const,
+      updatedAt: '2026-08-10T10:05:00.000Z',
+      completedAt: '2026-08-10T10:05:00.000Z',
+      resultPreview: 'No privilege boundary issues found.',
+    };
+    mocks.listSubagents.mockReturnValue({
+      ...createPendingSubagentListQuery(),
+      data: {
+        pages: [{ supported: true, subagents: [completed], nextCursor: null }],
+        pageParams: [null],
+      },
+      dataUpdatedAt: 1,
+      isFetching: false,
+      isSuccess: true,
+    });
+    mocks.readSubagentTranscript.mockReturnValue({
+      ...createLoadingSubagentTranscriptQuery(),
+      isLoading: false,
+      error: { message: 'Sub-agent transcript not found for this session.' },
+    });
+    const { container, root } = await renderContent();
+
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('No privilege boundary issues found.')
+    );
+    expect(mocks.readSubagentTranscript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessionId: 'session-1', subagentId: 'child-1' }),
+      expect.any(Object)
+    );
+
+    await act(() => root.unmount());
+  });
+
   it('restores separate sub-agent reading positions after chat switches, A/B switches, and remounts', async () => {
     mocks.readSubagentTranscript.mockReturnValue({
       ...createLoadingSubagentTranscriptQuery(),

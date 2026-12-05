@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLiveSubagentStore, getSubagentSelectionKey } from './live-subagent-store';
-import type { SubagentSelection } from './types';
+import type { SubagentSelection } from '@/client/features/subagents';
+import { createLiveSubagentTabStore } from './live-subagent-tabs';
+import { getSubagentTabId } from './panel-tabs';
 
 function selection(
   parentSessionId = 'session-1',
@@ -23,9 +24,9 @@ function selection(
   };
 }
 
-describe('createLiveSubagentStore', () => {
+describe('createLiveSubagentTabStore', () => {
   it('keeps equal child IDs under different parent sessions apart', () => {
-    const store = createLiveSubagentStore();
+    const store = createLiveSubagentTabStore();
     const first = { selection: selection('session-1'), iconIndex: 0 };
     const second = { selection: selection('session-2'), iconIndex: 3 };
     store.set(first);
@@ -37,7 +38,7 @@ describe('createLiveSubagentStore', () => {
   });
 
   it('notifies only when an entry changes and keeps the published entry otherwise', () => {
-    const store = createLiveSubagentStore();
+    const store = createLiveSubagentTabStore();
     const listener = vi.fn();
     store.subscribe(listener);
     const stored = selection();
@@ -55,22 +56,23 @@ describe('createLiveSubagentStore', () => {
       selection: { ...stored, subagent: { ...stored.subagent, status: 'completed' } },
       iconIndex: 2,
     });
-    store.set({ selection: { ...stored, parentSessionName: 'Renamed chat' }, iconIndex: 2 });
+    const current = store.get(stored)?.selection ?? stored;
+    store.set({ selection: { ...current, parentSessionName: 'Renamed chat' }, iconIndex: 2 });
     expect(listener).toHaveBeenCalledTimes(4);
     expect(store.get(stored)?.selection.parentSessionName).toBe('Renamed chat');
   });
 
-  it('deletes an entry by key and ignores unknown keys', () => {
-    const store = createLiveSubagentStore();
+  it('deletes an entry by tab ID and ignores unknown tabs', () => {
+    const store = createLiveSubagentTabStore();
     const listener = vi.fn();
     const stored = selection();
     store.set({ selection: stored, iconIndex: 0 });
     store.subscribe(listener);
 
-    store.delete(getSubagentSelectionKey(selection('session-2')));
+    store.delete(getSubagentTabId(selection('session-2')));
     expect(listener).not.toHaveBeenCalled();
 
-    store.delete(getSubagentSelectionKey(stored));
+    store.delete(getSubagentTabId(stored));
     expect(listener).toHaveBeenCalledOnce();
     expect(store.get(stored)).toBeUndefined();
   });

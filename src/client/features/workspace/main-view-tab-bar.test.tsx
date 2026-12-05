@@ -18,6 +18,7 @@ import type { SubagentSelection } from '@/client/features/subagents';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { settle } from '@/test-utils/react-act';
 import {
   cleanupSubagentTabTestEnvironment,
   seedSubagentTab,
@@ -106,6 +107,9 @@ async function renderTabBar(workspaceId: string) {
       </WorkspacePanelProvider>
     );
   });
+  // The panel loads its sub-agent trackers lazily.
+  await act(() => vi.dynamicImportSettled());
+  await settle();
   return { container, root };
 }
 

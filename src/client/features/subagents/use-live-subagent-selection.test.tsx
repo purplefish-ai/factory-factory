@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
 import type { getNextSubagentPageParam } from './subagent-pagination';
 import type { SubagentListResult, SubagentSelection } from './types';
-import { useRefreshedSubagent } from './use-refreshed-subagent';
+import { useLiveSubagent, useLiveSubagentSelection } from './use-live-subagent-selection';
 
 const mocks = vi.hoisted(() => ({
   fetchNextPage: vi.fn(() => Promise.resolve()),
@@ -76,12 +76,12 @@ function selection(overrides: Partial<SubagentSelection['subagent']> = {}): Suba
 }
 
 function LiveSelectionProbe({ selected }: { selected: SubagentSelection }) {
-  const current = useRefreshedSubagent(selected).selection;
+  const current = useLiveSubagentSelection(selected);
   return createElement('output', null, JSON.stringify(current));
 }
 
 function LiveIconProbe({ selected }: { selected: SubagentSelection }) {
-  return createElement('output', null, useRefreshedSubagent(selected).iconIndex);
+  return createElement('output', null, useLiveSubagent(selected).iconIndex);
 }
 
 function LiveResultCapture({
@@ -89,13 +89,13 @@ function LiveResultCapture({
   results,
 }: {
   selected: SubagentSelection;
-  results: ReturnType<typeof useRefreshedSubagent>[];
+  results: ReturnType<typeof useLiveSubagent>[];
 }) {
-  results.push(useRefreshedSubagent(selected));
+  results.push(useLiveSubagent(selected));
   return null;
 }
 
-describe('useRefreshedSubagent', () => {
+describe('useLiveSubagentSelection', () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -413,7 +413,7 @@ describe('useRefreshedSubagent', () => {
   });
 
   it('keeps the same result while the list and selection are unchanged', () => {
-    const results: ReturnType<typeof useRefreshedSubagent>[] = [];
+    const results: ReturnType<typeof useLiveSubagent>[] = [];
     const stored = selection({ updatedAt: '2026-08-10T10:00:00.000Z' });
     setPages([
       {

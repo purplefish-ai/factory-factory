@@ -116,16 +116,18 @@ inside `memo`. Keep the value stable and let consumers subscribe narrowly:
   set. Keep the set in a small store behind a stable context value and read each
   item's answer with `useSyncExternalStore`, as the Kanban family highlight and
   the file tree's expanded folders do; only the items whose answer changes
-  re-render.
+  re-render. The workspace panel keeps the live summary of each open sub-agent
+  tab this way (`live-subagent-tabs.ts`): it renders one tracker per tab, which
+  follows the session's subagent list and publishes to the store from a layout
+  effect, and the tab bar and transcript view read it with `useLiveSubagentTab`.
+  The panel subscribes and stores what it learns, because the stored summary is
+  the freshness baseline after a reload. It loads the trackers lazily, since the
+  subagents feature reaches the chat transcript and the panel is in the startup
+  bundle.
 - **Lift state to its owner** instead of pushing it up from a child in an
   effect. The right panel's model hook (`useRightPanelModel`) calls
   `useTerminalTabs`, and `RightPanelView` renders both the tab bar and a
-  controlled `TerminalPanel` from it, so they change in the same commit. Open
-  sub-agent tabs read their live summary from a store the workspace panel owns:
-  `LiveSubagentsProvider` (subagents feature) runs one tracker per open tab, the
-  tab bar and transcript view read it with `useLiveSubagent`, and the panel
-  stores what it learns, because the stored summary is the freshness baseline
-  after a reload.
+  controlled `TerminalPanel` from it, so they change in the same commit.
 
 `factory/stable-context-value` rejects a context `value` built in the JSX: an
 object, array or JSX literal, a function, `new`, or a call other than a hook

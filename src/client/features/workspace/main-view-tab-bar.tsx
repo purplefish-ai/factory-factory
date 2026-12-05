@@ -10,7 +10,7 @@ import { SubagentIcon } from '@/client/components/subagent-icon';
 import { TabButton, TabList } from '@/client/components/tab-button';
 import { NewSessionAccountAction } from '@/client/features/session-selection';
 import { useShortcut } from '@/client/features/shortcuts';
-import { type SubagentSelection, useLiveSubagent } from '@/client/features/subagents';
+import type { SubagentSelection } from '@/client/features/subagents';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
 import { stepIndex } from '@/client/lib/list-navigation';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import { ChatActionsMenu } from './chat-actions-menu';
 import { ClosedSessionsDropdown } from './closed-sessions-dropdown';
+import { useLiveSubagentTab } from './live-subagent-tabs';
 import { getSubagentTabLabel, type MainViewTab } from './panel-tabs';
 import { RatchetWrenchIcon } from './ratchet-wrench-icon';
 import {
@@ -180,7 +181,7 @@ function SubagentTabItem({
   onSelect,
   onClose,
 }: SubagentTabItemProps) {
-  const { selection: current, iconIndex } = useLiveSubagent(selection);
+  const { selection: current, iconIndex } = useLiveSubagentTab(selection);
   const { subagent } = current;
   // The panel stores a live summary and its label in an effect; until then, name the tab from it.
   const liveLabel = subagent === selection.subagent ? label : getSubagentTabLabel(current);

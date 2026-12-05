@@ -4,18 +4,23 @@ import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { getSubagentIconIndices } from '@/client/lib/subagent-icon-indices';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
 import { getSubagentThreadId } from '@/shared/acp-protocol/subagents';
-import type { LiveSubagent } from './live-subagent-store';
 import { isProvenAtLeastAsFresh } from './subagent-freshness';
 import type { SubagentSelection } from './types';
 import { useSubagentList } from './use-subagent-list';
 
+export function useLiveSubagentSelection(selection: SubagentSelection): SubagentSelection {
+  return useLiveSubagent(selection).selection;
+}
+
 /**
  * A stored selection refreshed from its session's subagent list once the list
  * proves at least as fresh, and the child's icon index. The result keeps its
- * identity while neither changes. `LiveSubagentsProvider` runs it once per open
- * selection; readers use `useLiveSubagent`.
+ * identity while neither changes.
  */
-export function useRefreshedSubagent(selection: SubagentSelection): LiveSubagent {
+export function useLiveSubagent(selection: SubagentSelection): {
+  selection: SubagentSelection;
+  iconIndex: number;
+} {
   const query = useSubagentList(selection.parentSessionId, true);
   const mountDataUpdatedAt = useRef(query.dataUpdatedAt);
   const [successfulRefetchDataUpdatedAt, setSuccessfulRefetchDataUpdatedAt] = useState(0);

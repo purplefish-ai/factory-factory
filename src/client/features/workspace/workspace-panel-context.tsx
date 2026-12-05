@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -9,16 +11,13 @@ import {
   useState,
 } from 'react';
 import { z } from 'zod';
-import {
-  createLiveSubagentStore,
-  LiveSubagentsProvider,
-  type SubagentSelection,
-} from '@/client/features/subagents';
+import type { SubagentSelection } from '@/client/features/subagents';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
 import { localStore, readStorageItem } from '@/client/lib/browser-storage';
 import { subagentSummarySchema } from '@/shared/acp-protocol';
+import { createLiveSubagentTabStore, LiveSubagentTabsContext } from './live-subagent-tabs';
 import {
   activeTabAfterClose,
   CHAT_TAB,
@@ -138,6 +137,10 @@ const MainViewTabSchema = z
   });
 
 const MainViewTabsSchema = z.array(MainViewTabSchema);
+// The subagents feature reaches the chat transcript; keep it out of the startup bundle.
+const LiveSubagentTrackers = lazy(() =>
+  import('./live-subagent-trackers').then((module) => ({ default: module.LiveSubagentTrackers }))
+);
 const SCROLL_STATE_PERSIST_DEBOUNCE_MS = 120;
 
 // =============================================================================
@@ -382,7 +385,7 @@ function WorkspacePanelState({
 
   // Sub-agent tabs read their live summary from this store. The stored
   // selection is the freshness baseline after a reload, so it follows the store.
-  const [liveSubagents] = useState(createLiveSubagentStore);
+  const [liveSubagents] = useState(createLiveSubagentTabStore);
   const subagentSelections = useMemo(
     () =>
       tabs.flatMap((tab) =>
@@ -446,9 +449,14 @@ function WorkspacePanelState({
     <WorkspacePanelActionsContext value={actions}>
       <WorkspacePanelScrollContext value={scroll}>
         <WorkspacePanelStateContext value={state}>
-          <LiveSubagentsProvider store={liveSubagents} selections={subagentSelections}>
+          <LiveSubagentTabsContext value={liveSubagents}>
             {children}
-          </LiveSubagentsProvider>
+            {subagentSelections.length > 0 && (
+              <Suspense fallback={null}>
+                <LiveSubagentTrackers store={liveSubagents} selections={subagentSelections} />
+              </Suspense>
+            )}
+          </LiveSubagentTabsContext>
         </WorkspacePanelStateContext>
       </WorkspacePanelScrollContext>
     </WorkspacePanelActionsContext>
