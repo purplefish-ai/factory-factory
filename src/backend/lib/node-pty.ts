@@ -8,7 +8,7 @@
  * fix the mode. The first load repairs it instead.
  */
 
-import { accessSync, chmodSync, constants, lstatSync, realpathSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync, lstatSync, realpathSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { toError } from '@/backend/lib/error-utils';
@@ -28,8 +28,7 @@ export function loadNodePty(): NodePty {
     nodePty = require('node-pty') as NodePty;
   } catch (error) {
     throw new Error(
-      `node-pty could not load its native module, so terminals cannot start: ${toError(error).message}. ` +
-        'Platforms without a node-pty prebuild, such as Linux, compile it in node-pty\'s install script, which npm 12 skips unless allowed: reinstall with "--allow-scripts=node-pty".',
+      `node-pty could not load its native module, so terminals cannot start: ${toError(error).message}. ${loadFailureHint()}`,
       { cause: error }
     );
   }
@@ -40,6 +39,21 @@ export function loadNodePty(): NodePty {
   );
   loaded = nodePty;
   return nodePty;
+}
+
+/** Linux has no node-pty 1.1.0 prebuild: node-pty's install script compiles one. */
+function loadFailureHint(): string {
+  const reinstall = 'Reinstall Factory Factory to restore node-pty.';
+  const platform = `${process.platform}-${process.arch}`;
+  let packageRoot: string;
+  try {
+    packageRoot = dirname(require.resolve('node-pty/package.json'));
+  } catch {
+    return reinstall;
+  }
+  return existsSync(join(packageRoot, 'prebuilds', platform))
+    ? reinstall
+    : `node-pty has no ${platform} prebuild, so its install script compiles the module, and npm 12 skips that script unless allowed: reinstall with "--allow-scripts=node-pty".`;
 }
 
 /**
@@ -84,7 +98,7 @@ export function ensureSpawnHelperExecutable(
     const reason = errorCode(error) ?? toError(error).message;
     throw new Error(
       `node-pty's spawn-helper is not executable and could not be made executable (${reason}), so terminals cannot start. ` +
-        `Run "chmod 755 '${helper}'" as a user who can modify it, or reinstall Factory Factory in a location you can write to.`,
+        `Run "chmod 755 '${helper.replaceAll("'", "'\\''")}'" as a user who can modify it, or reinstall Factory Factory in a location you can write to.`,
       { cause: error }
     );
   }

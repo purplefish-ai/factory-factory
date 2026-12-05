@@ -54,13 +54,14 @@ writeFileSync('installed-package.txt', packageRoot);
 
 // node-pty's registry archive ships its prebuilt spawn-helper without execute
 // permission. Without install scripts, only the first terminal spawn repairs it.
-const ptyHelper = join(
-  dirname(requireInstalled.resolve('node-pty/package.json')),
-  'prebuilds',
-  `${process.platform}-${process.arch}`,
-  'spawn-helper'
-);
-if (installMode === 'ignore-scripts' && phase === 'cold' && existsSync(ptyHelper)) {
+// Only macOS has that prebuild; a missing helper there fails the check.
+if (installMode === 'ignore-scripts' && phase === 'cold' && process.platform === 'darwin') {
+  const ptyHelper = join(
+    dirname(requireInstalled.resolve('node-pty/package.json')),
+    'prebuilds',
+    `${process.platform}-${process.arch}`,
+    'spawn-helper'
+  );
   const mode = statSync(ptyHelper).mode & 0o777;
   console.log(`node-pty spawn-helper mode before the first terminal: ${mode.toString(8)}`);
   if ((mode & 0o111) !== 0) {

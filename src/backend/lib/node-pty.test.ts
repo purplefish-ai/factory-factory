@@ -77,6 +77,20 @@ describe.skipIf(process.platform === 'win32')('ensureSpawnHelperExecutable', () 
     expect(mode(helper)).toBe(0o644);
   });
 
+  it('quotes a helper path containing a single quote in the repair command', () => {
+    const directory = mkdtempSync(join(tmpdir(), "node-pty-o'quote-"));
+    temporaryDirectories.push(directory);
+    const packageRoot = realpathSync(directory);
+    const helper = join(packageRoot, 'prebuilds', 'darwin-arm64', 'spawn-helper');
+    mkdirSync(join(helper, '..'), { recursive: true });
+    writeFileSync(helper, 'fixture helper');
+    chmodSync(helper, 0o644);
+    chmodFailure.error = Object.assign(new Error('not permitted'), { code: 'EPERM' });
+    expect(() => ensureSpawnHelperExecutable(packageRoot, 'darwin', 'arm64')).toThrow(
+      `Run "chmod 755 '${helper.replace("'", "'\\''")}'"`
+    );
+  });
+
   it('only repairs the current platform helper', () => {
     const { packageRoot, helper } = createPackage();
     ensureSpawnHelperExecutable(packageRoot, 'darwin', 'x64');
