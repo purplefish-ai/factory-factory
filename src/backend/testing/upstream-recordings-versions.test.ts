@@ -114,13 +114,11 @@ describe.each(providers.map((provider) => [provider.tool, provider] as const))(
       expect(pin).toBe(provider.runtimeVersion);
     });
 
-    it('keeps a runtime the application depends on at the adapter version, so an install holds one copy', () => {
+    it('keeps the runtime the application depends on at the adapter version, so an install holds one copy', () => {
       // Each copy of the Claude Agent SDK brings its own native CLI of over 300 MB, and a
       // direct query() would run a different CLI from ACP sessions and the published version.
       const appPin = app.dependencies?.[provider.runtime];
-      if (appPin === undefined) {
-        return;
-      }
+      expect(appPin, `${provider.runtime} must be declared in package.json`).toBeDefined();
       const adapterPin = provider.adapterManifest.dependencies?.[provider.runtime];
       expect(
         appPin,
