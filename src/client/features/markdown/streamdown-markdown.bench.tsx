@@ -4,12 +4,11 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, type TestContext, test, vi } from 'vitest';
 import { BaseMarkdownRenderer } from './base-markdown';
-import { renderStreamdownContent } from './streamdown-markdown';
 import { STREAMING_CODE, STREAMING_PROSE } from './streamdown-markdown.fixture';
 
 const variants = [
-  { name: 'React Markdown blocks', renderContent: undefined, streaming: true },
-  { name: 'Streamdown word fades', renderContent: renderStreamdownContent, streaming: true },
+  { name: 'Streamdown settled (history)', streaming: false },
+  { name: 'Streamdown streaming with word fades', streaming: true },
 ];
 
 beforeEach(() => {
@@ -38,11 +37,7 @@ function compare(base: string, chunk = ' growing') {
             const content = base + chunk.repeat(++step % 32);
             flushSync(() =>
               roots[index]?.render(
-                <BaseMarkdownRenderer
-                  content={content}
-                  streaming={variant.streaming}
-                  renderContent={variant.renderContent}
-                />
+                <BaseMarkdownRenderer content={content} streaming={variant.streaming} />
               )
             );
           });

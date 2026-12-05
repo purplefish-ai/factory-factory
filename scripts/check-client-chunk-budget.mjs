@@ -19,11 +19,11 @@ const startupLimit = 1_300_000;
 const boardRoute = 'src/client/routes/projects/workspaces/list.tsx';
 // Files the board loads beyond the startup closure: 167,089 bytes when set.
 const boardLimit = 185_000;
-// The Markdown renderers (streamdown and the marked/remend pair it uses, react-markdown)
-// and the unified pipeline load where Markdown is shown (transcripts, Quick Chat, PR
-// panels), never at startup or with the board.
+// The Markdown renderer (streamdown and the marked/remend pair it uses) and the unified
+// pipeline load where Markdown is shown (transcripts, Quick Chat, PR panels), never at
+// startup or with the board.
 const markdownPackage =
-  /^(?:streamdown|marked|remend|react-markdown|unified|micromark(?:-.+)?|remark-.+|rehype-.+|mdast-util-.+)$/;
+  /^(?:streamdown|marked|remend|unified|micromark(?:-.+)?|remark-.+|rehype-.+|mdast-util-.+)$/;
 
 export function checkClientChunkBudget(directory, log = console.log) {
   const files = readdirSync(directory);

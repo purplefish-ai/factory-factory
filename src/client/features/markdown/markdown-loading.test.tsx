@@ -6,7 +6,7 @@ import { expect, it, vi } from 'vitest';
 import { waitForReact } from '@/test-utils/react-act';
 import { BaseMarkdownRenderer } from './base-markdown';
 
-const engine = vi.hoisted(() => ({ loaded: false }));
+const engine = vi.hoisted(() => ({ loaded: false, initialize: vi.fn() }));
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   configurable: true,
@@ -17,7 +17,7 @@ vi.mock('mermaid', () => {
   engine.loaded = true;
   return {
     default: {
-      initialize: vi.fn(),
+      initialize: engine.initialize,
       mermaidAPI: { defaultConfig: { secure: ['securityLevel'] } },
       render: vi.fn(() => Promise.resolve({ svg: '<svg aria-label="Flow diagram"></svg>' })),
     },
@@ -50,6 +50,11 @@ it('loads the diagram engine only when markdown contains a Mermaid diagram', asy
       expect(container.querySelector('svg')?.getAttribute('aria-label')).toBe('Flow diagram');
     });
     expect(engine.loaded).toBe(true);
+    // The fence goes to the application's renderer, not Streamdown's own
+    // Mermaid plugin, so the strict security level applies.
+    expect(engine.initialize).toHaveBeenCalledWith(
+      expect.objectContaining({ securityLevel: 'strict' })
+    );
   } finally {
     await act(() => root.unmount());
     container.remove();

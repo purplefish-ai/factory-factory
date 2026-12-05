@@ -63,7 +63,7 @@ function StreamingMarkdownDemo() {
   );
 }
 
-/** Streaming renders the same output as a finished message, one block at a time. */
+/** Streaming repairs incomplete Markdown and fades in new words; the finished text renders exactly. */
 export const Streaming: Story = {
   args: { content: STREAMING_REPLY },
   render: () => <StreamingMarkdownDemo />,

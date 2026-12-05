@@ -3,7 +3,6 @@ import { expect, within } from 'storybook/test';
 import { SectionLabel } from '@/client/components/section-label';
 import { StatusChip } from '@/client/components/status-indicators';
 import { MarkdownRenderer } from '@/client/features/markdown';
-import { BaseMarkdownRenderer } from '@/client/features/markdown/base-markdown';
 import { contrastRatio, parseThemeColor } from '@/client/lib/color-contrast';
 import { COLOR_SCHEME_IDS } from '@/shared/appearance';
 
@@ -76,9 +75,6 @@ function Typography() {
             <figcaption>A descriptive caption.</figcaption>
           </figure>
         </div>
-      </section>
-      <section data-typography aria-label="Base Markdown">
-        <BaseMarkdownRenderer content={CONTENT} />
       </section>
       <section data-typography aria-label="Application Markdown">
         <MarkdownRenderer content={CONTENT} />

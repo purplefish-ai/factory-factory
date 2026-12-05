@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
 import { Button } from '@/components/ui/button';
 import { MarkdownRenderer } from './markdown';
-import { renderStreamdownContent } from './streamdown-markdown';
 import {
   STREAMING_CODE,
   STREAMING_LINKS,
@@ -21,13 +20,13 @@ function resolveFile(href: string) {
     : resolveWorkspaceFileLink(href, '/demo/repo');
 }
 
-interface ComparisonProps {
+interface StreamingReplayProps {
   content: string;
   chunks: number[];
   snapshotMs: number;
 }
 
-function Comparison({ content, chunks, snapshotMs }: ComparisonProps) {
+function StreamingReplay({ content, chunks, snapshotMs }: StreamingReplayProps) {
   const cursor = useRef(0);
   const tick = useRef(0);
   const [received, setReceived] = useState(0);
@@ -100,25 +99,19 @@ function Comparison({ content, chunks, snapshotMs }: ComparisonProps) {
         </span>
       </div>
       <p className="text-sm text-muted-foreground">
-        Identical snapshots every {snapshotMs} ms. Streamdown uses 120 ms word fades with no
-        stagger. This compares text rendering; transcript scroll behavior is unchanged.
+        Snapshots every {snapshotMs} ms. Streamdown uses 120 ms word fades with no stagger. This
+        shows text rendering; transcript scroll behavior is not part of the story.
       </p>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {['React Markdown baseline', 'Streamdown'].map((label, index) => (
-          <section key={`${label}:${playback.revision}`} className="min-w-0 rounded-md border p-4">
-            <h2 className="mb-4 border-b pb-2 text-sm font-medium">{label}</h2>
-            <div className="max-h-[32rem] overflow-auto">
-              <MarkdownRenderer
-                content={text}
-                streaming={streaming}
-                resolveWorkspaceFileLink={resolveFile}
-                onWorkspaceFileLink={setOpened}
-                renderContent={index === 1 ? renderStreamdownContent : undefined}
-              />
-            </div>
-          </section>
-        ))}
-      </div>
+      <section key={playback.revision} className="min-w-0 rounded-md border p-4">
+        <div className="max-h-[32rem] overflow-auto">
+          <MarkdownRenderer
+            content={text}
+            streaming={streaming}
+            resolveWorkspaceFileLink={resolveFile}
+            onWorkspaceFileLink={setOpened}
+          />
+        </div>
+      </section>
       {opened && (
         <p className="text-sm" role="status">
           Opened workspace file: {opened}
@@ -130,7 +123,7 @@ function Comparison({ content, chunks, snapshotMs }: ComparisonProps) {
 
 const meta = {
   title: 'Chat/Transcript/StreamdownMarkdown',
-  component: Comparison,
+  component: StreamingReplay,
   parameters: { layout: 'padded' },
   args: { content: STREAMING_PROSE, chunks: STEADY_CHUNKS, snapshotMs: 100 },
   argTypes: {
@@ -138,8 +131,8 @@ const meta = {
     content: { table: { disable: true } },
     chunks: { table: { disable: true } },
   },
-  render: (args) => <Comparison key={`${args.content}:${args.snapshotMs}`} {...args} />,
-} satisfies Meta<typeof Comparison>;
+  render: (args) => <StreamingReplay key={`${args.content}:${args.snapshotMs}`} {...args} />,
+} satisfies Meta<typeof StreamingReplay>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

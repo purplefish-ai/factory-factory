@@ -4,16 +4,12 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatImageWorkspaceContext } from './chat-image-context';
 import { MarkdownRenderer } from './markdown';
-import { renderStreamdownContent } from './streamdown-markdown';
 
 const query = vi.hoisted(() => vi.fn());
 vi.mock('@/client/data/trpc', () => ({
   trpc: { workspace: { readChatImage: { useQuery: query } } },
 }));
-describe.each([
-  { name: 'React Markdown baseline', renderContent: undefined },
-  { name: 'Streamdown', renderContent: renderStreamdownContent },
-])('$name images', ({ renderContent }) => {
+describe('Markdown images', () => {
   let root: Root;
   const png =
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
@@ -40,7 +36,7 @@ describe.each([
     await act(() =>
       root.render(
         <ChatImageWorkspaceContext value={workspaceId}>
-          <MarkdownRenderer content={content} renderContent={renderContent} />
+          <MarkdownRenderer content={content} />
         </ChatImageWorkspaceContext>
       )
     );

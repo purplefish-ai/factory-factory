@@ -3,9 +3,9 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import comparison from './streamdown-markdown.stories';
+import replay from './streamdown-markdown.stories';
 
-const Comparison = comparison.component;
+const StreamingReplay = replay.component;
 let root: Root;
 let container: HTMLDivElement;
 
@@ -33,7 +33,7 @@ const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 const render = () =>
   act(() =>
     root.render(
-      <Comparison content={'0123456789'.repeat(10)} chunks={[1, 2, 3, 4]} snapshotMs={100} />
+      <StreamingReplay content={'0123456789'.repeat(10)} chunks={[1, 2, 3, 4]} snapshotMs={100} />
     )
   );
 const status = () => container.querySelector('[aria-live="off"]')?.textContent;
@@ -71,15 +71,12 @@ it('resumes from the same burst position after a pause', async () => {
   expect(status()).toContain('6 received');
 });
 
-it('finishes both panes immediately and can restart a completed replay', async () => {
+it('finishes immediately and can restart a completed replay', async () => {
   await render();
   await click('Finish now');
   expect(status()).toContain('100 received · 100 rendered · Complete');
   const panes = [...container.querySelectorAll('section > div')];
-  expect(panes.map((pane) => pane.textContent)).toEqual([
-    '0123456789'.repeat(10),
-    '0123456789'.repeat(10),
-  ]);
+  expect(panes.map((pane) => pane.textContent)).toEqual(['0123456789'.repeat(10)]);
   await click('Restart');
   expect(status()).toContain('0 received · 0 rendered · Streaming');
 });
