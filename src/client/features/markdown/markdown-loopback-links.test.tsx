@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MarkdownRenderer } from './markdown';
 
 const portSharing = vi.hoisted(() => vi.fn<() => boolean | undefined>(() => true));
-vi.mock('@/client/hooks/use-port-sharing', () => ({ usePortSharing: portSharing }));
+vi.mock('@/client/data/use-port-sharing', () => ({ usePortSharing: portSharing }));
 vi.mock('@/client/data/trpc', () => ({ trpc: {} }));
 vi.mock('./github-pr-link', () => ({
   GitHubPRLink: ({ link }: { link: React.ReactElement }) => link,

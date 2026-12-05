@@ -33,7 +33,7 @@ vi.mock('@phosphor-icons/react/dist/csr/WarningCircle', () => ({
 }));
 vi.mock('@/components/ui/spinner', () => ({ Spinner: () => null }));
 
-vi.mock('@/components/ui/confirm-dialog', () => ({
+vi.mock('@/client/components/confirm-dialog', () => ({
   ConfirmDialog: ({
     open,
     title,

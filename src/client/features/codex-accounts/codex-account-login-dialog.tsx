@@ -20,7 +20,8 @@ export interface CodexAccountLoginDialogProps {
   login?: CodexLoginState;
   onSubmit: (label: string) => void;
   onCancel: () => void;
-  onClose: () => void;
+  /** Called with `false` to close; a pending login is cancelled through `onCancel` instead. */
+  onOpenChange: (open: boolean) => void;
 }
 const LOGIN_STATUS_LABELS = {
   pending: 'Waiting for browser login…',
@@ -53,7 +54,7 @@ export function CodexAccountLoginDialog({
   login,
   onSubmit,
   onCancel,
-  onClose,
+  onOpenChange,
 }: CodexAccountLoginDialogProps) {
   const [label, setLabel] = useState('');
   const pending = login?.status === 'pending';
@@ -65,7 +66,7 @@ export function CodexAccountLoginDialog({
           if (pending) {
             onCancel();
           } else {
-            onClose();
+            onOpenChange(false);
           }
         }
       }}
@@ -109,7 +110,7 @@ export function CodexAccountLoginDialog({
               Cancel login
             </Button>
           ) : (
-            <Button variant="outline" disabled={busy} onClick={onClose}>
+            <Button variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               {login ? 'Done' : 'Cancel'}
             </Button>
           )}

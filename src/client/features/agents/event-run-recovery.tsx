@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
@@ -12,7 +13,6 @@ import { runInBackground } from '@/client/lib/background-task';
 import { formatDateTime } from '@/client/lib/date-time';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,

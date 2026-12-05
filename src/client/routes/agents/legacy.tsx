@@ -3,6 +3,7 @@ import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
 import { isNotFoundError } from '@/client/components/query-state';
+import { StatusCallout } from '@/client/components/status-callout';
 import { trpc } from '@/client/data/trpc';
 import { useNavigationActions, useNavigationProjects } from '@/client/features/navigation';
 import {
@@ -92,9 +93,11 @@ export default function LegacyAgentsRoute() {
   const kind = getAgentRouteKind(location.search);
   if (!kind || kind === 'event') {
     return (
-      <p role="alert" className="p-6">
-        Event-triggered automation links require an explicit project owner and a valid kind.
-      </p>
+      <div className="p-6">
+        <StatusCallout role="alert" tone="danger">
+          Event-triggered automation links require an explicit project owner and a valid kind.
+        </StatusCallout>
+      </div>
     );
   }
   return id ? <LegacyAgentDetail key={id} id={id} /> : <LegacyAgentsIndex />;

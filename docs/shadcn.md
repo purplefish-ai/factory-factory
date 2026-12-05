@@ -38,9 +38,7 @@ current toast styling.
   Its CSS variable utilities now use Tailwind 4 syntax.
 - Resizable retains layout persistence, direction compatibility, and handle hit
   targets. InputGroup retains native fieldset semantics and the compact focus
-  treatment; Spinner retains its brand color. App-specific markdown, Mermaid,
-  confirmation dialogs, prompt cards and tab buttons are not registry
-  components.
+  treatment; Spinner retains its brand color.
 - Calendar uses `@daypicker/react` v10, retaining the package migration from
   main.
 - Slider thumb keys follow positions rather than changing values, preserving
@@ -51,6 +49,20 @@ current toast styling.
 - `PopoverContent`, `DropdownMenuContent` and `DropdownMenuSubContent` cap their
   width at the viewport less 2rem (`max-w-[calc(100vw-2rem)]`), so a fixed `w-*`
   from the caller still fits a phone; callers do not repeat the cap.
+
+## Design-system boundary
+
+`src/components/ui/` holds only registry components, adapted as listed above.
+App components built from them live in `src/client/components/`, even widely
+used ones: `ConfirmDialog`, `TabButton` and `TabList`, `StatusCallout` with its
+layout, and the status dot, icon and chip. A primitive may import any module in
+`src/client/lib/`, which holds no data, app or design-system code, but no
+feature, app component, hook, layout, data or testing module
+(`design-system-imports-no-app-ui` in `.dependency-cruiser.cjs`). Three
+primitives import from it: `badge.tsx` imports `status-tones.ts` for its
+semantic tints, `resizable.tsx` and `sidebar.tsx` import `browser-storage.ts` to
+persist sizes and open state, and `sidebar.tsx` imports `shortcut-registry.ts`
+for its toggle shortcut. Pass app-specific UI into a primitive through props.
 
 ## Buttons, icon buttons and tooltips
 

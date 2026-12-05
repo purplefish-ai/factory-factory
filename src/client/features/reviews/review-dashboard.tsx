@@ -83,6 +83,7 @@ export function ReviewDashboard({ project }: { project: ReviewProject }) {
     return (
       <ReviewRouteState
         hideTitle
+        title="GitHub CLI unavailable"
         error="GitHub CLI must be installed and authenticated to load reviews"
         onRetry={() => {
           refresh();

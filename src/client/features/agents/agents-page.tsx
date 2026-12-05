@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { z } from 'zod';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { Loading } from '@/client/components/loading';
 import { PageSectionTitle } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
 import { getAgentRouteKind, type AgentKind } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { AgentDetail } from './agent-detail';
 import { AgentForm } from './agent-form';
 import { AgentRunHistoryQuery } from './agent-run-history';

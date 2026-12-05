@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
+import { StatusCallout } from '@/client/components/status-callout';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { trpc } from '@/client/data/trpc';
 import { MessageItem } from '@/client/features/chat/agent-activity/agent-activity';
 import { QueuedMessages } from '@/client/features/chat/queued-messages';
@@ -12,7 +14,6 @@ import { TerminalTabBar } from '@/client/features/workspace/terminal-tab-bar';
 import { WorkspacePanelProvider } from '@/client/features/workspace/workspace-panel-context';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SidebarMenuAction } from '@/components/ui/sidebar';
-import { TabButton, TabList } from '@/components/ui/tab-button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 /** Frontend-only regression surface for actions that used to require hover. */
@@ -70,7 +71,11 @@ export function HoverActionsFixture() {
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
           <div className="mx-auto max-w-lg space-y-6 p-4">
-            {fixtureError && <div role="alert">{fixtureError}</div>}
+            {fixtureError && (
+              <StatusCallout role="alert" tone="danger">
+                {fixtureError}
+              </StatusCallout>
+            )}
             <KanbanCard
               workspace={baseWorkspace}
               projectSlug="demo"

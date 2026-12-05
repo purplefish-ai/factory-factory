@@ -8,6 +8,7 @@ import iconButtonTooltip from './rules/icon-button-tooltip.mjs';
 import namedQueryOptions from './rules/named-query-options.mjs';
 import noArbitraryFontSize from './rules/no-arbitrary-font-size.mjs';
 import noAwaitImport from './rules/no-await-import.mjs';
+import noBarrelExportStar from './rules/no-barrel-export-star.mjs';
 import noDirectWebStorage from './rules/no-direct-web-storage.mjs';
 import noForwardRef from './rules/no-forward-ref.mjs';
 import noInternalModuleMock from './rules/no-internal-module-mock.mjs';
@@ -15,6 +16,7 @@ import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
 import noNextDirectives from './rules/no-next-directives.mjs';
 import noProviderLiteralBranch from './rules/no-provider-literal-branch.mjs';
+import noRawAlertRole from './rules/no-raw-alert-role.mjs';
 import noRawDateFormat from './rules/no-raw-date-format.mjs';
 import noRawDetails from './rules/no-raw-details.mjs';
 import noRawH1 from './rules/no-raw-h1.mjs';
@@ -51,6 +53,7 @@ export default {
     'named-query-options': namedQueryOptions,
     'no-arbitrary-font-size': noArbitraryFontSize,
     'no-await-import': noAwaitImport,
+    'no-barrel-export-star': noBarrelExportStar,
     'no-direct-web-storage': noDirectWebStorage,
     'no-forward-ref': noForwardRef,
     'no-internal-module-mock': noInternalModuleMock,
@@ -58,6 +61,7 @@ export default {
     'no-native-dialogs': noNativeDialogs,
     'no-next-directives': noNextDirectives,
     'no-provider-literal-branch': noProviderLiteralBranch,
+    'no-raw-alert-role': noRawAlertRole,
     'no-raw-date-format': noRawDateFormat,
     'no-raw-details': noRawDetails,
     'no-raw-h1': noRawH1,

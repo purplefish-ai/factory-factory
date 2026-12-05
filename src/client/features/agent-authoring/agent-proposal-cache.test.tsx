@@ -236,7 +236,9 @@ it('replaces a mounted card with a plain notice once its automation is deleted',
     await afterDelete?.();
   });
   await waitForReact(() =>
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(
+      container.querySelector('[data-slot="status-callout"][role="status"]')?.textContent
+    ).toBe(
       'This automation proposal is no longer available. Deleting a saved automation also deletes the proposal that created it.'
     )
   );
@@ -256,9 +258,9 @@ it('restarts a card whose first read was in flight when its automation was delet
   });
   await act(() => release());
   await waitForReact(() =>
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'This automation proposal is no longer available.'
-    )
+    expect(
+      container.querySelector('[data-slot="status-callout"][role="status"]')?.textContent
+    ).toContain('This automation proposal is no longer available.')
   );
   expect(container.textContent).not.toContain('Automation created');
 });

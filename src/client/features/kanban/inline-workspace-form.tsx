@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
 import { StatusCallout } from '@/client/components/status-callout';
 import { invalidateAgentProjectQueries } from '@/client/data/agent-query-cache';
-import { STALE_TIME_MS } from '@/client/data/query-options';
+import { useProjectSlashCommands } from '@/client/data/slash-command-queries';
 import { trpc } from '@/client/data/trpc';
 import { useUserSettings } from '@/client/data/user-settings-queries';
 import {
@@ -237,12 +237,7 @@ export function InlineWorkspaceForm({
   });
 
   const { data: slashCommandsData, isFetched: slashCommandsFetched } =
-    trpc.project.listSlashCommands.useQuery(
-      { projectId },
-      {
-        staleTime: STALE_TIME_MS.external,
-      }
-    );
+    useProjectSlashCommands(projectId);
   const projectCommands = slashCommandsData?.commands ?? [];
 
   const slashCommands = useSlashCommands({

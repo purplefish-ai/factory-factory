@@ -1,12 +1,12 @@
 import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
-import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { STALE_TIME_MS } from '@/client/data/query-options';
-import { trpc } from '@/client/data/trpc';
+import { StatusCallout } from '@/client/components/status-callout';
+import { StatusIcon } from '@/client/components/status-indicators';
+import { useCLIHealth } from '@/client/data/cli-health-queries';
+import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { ErrorBoundary } from '@/client/error-boundary';
-import { useCLIHealthRefresh } from '@/client/features/project/use-cli-health-refresh';
 import { runInBackground } from '@/client/lib/background-task';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,9 @@ const SetupTerminalModal = lazy(() =>
 );
 
 const CLI_HEALTH_WARNING_DISMISSED_KEY = 'ff_cli_health_warning_dismissed';
+
+// Ghost buttons on the warning strip keep its tone, as ProviderCliWarning's recheck does.
+const WARNING_BUTTON_CLASSES = 'text-warning hover:bg-warning/10 hover:text-warning';
 
 export interface HealthIssue {
   title: string;
@@ -123,73 +126,74 @@ export function CLIHealthBannerContent({
     return null;
   }
 
-  const warnings = issues;
-  const isBusy = isRefetching;
-
   return (
-    <div className="shrink-0 border-b border-border bg-muted/30 px-3 py-2 sm:px-4">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {warnings.length > 0 && (
-          <ul className="min-w-0 flex-1 basis-full space-y-2 sm:basis-0">
-            {warnings.map((issue) => (
-              <li key={issue.title} className="flex items-start gap-2 text-xs">
-                <WarningIcon className="size-4 shrink-0 text-warning" />
-                <div role="alert" className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-warning">{issue.title}</p>
-                  <p className="text-muted-foreground [overflow-wrap:anywhere]">
-                    {issue.description}
-                    {issue.signInProvider && onSignIn && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="ml-2"
-                        onClick={() => onSignIn('CLAUDE')}
-                      >
-                        Sign in to Claude
-                      </Button>
-                    )}
-                    {issue.link && (
-                      <a
-                        href={issue.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-2 inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-2 hover:text-foreground/80"
-                      >
-                        {issue.linkLabel ?? 'Install'}
-                        <ArrowSquareOutIcon className="size-3" />
-                      </a>
-                    )}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5">
-          {warnings.length > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onRecheck}
-              pending={isBusy}
-              className="text-muted-foreground"
-            >
-              <ArrowsClockwiseIcon className="size-3.5" />
-              Recheck
-            </Button>
-          )}
+    <StatusCallout
+      role="alert"
+      tone="warning"
+      variant="strip"
+      size="sm"
+      icon={false}
+      align="start"
+      className="shrink-0 py-2 sm:px-4"
+      action={
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onRecheck}
+            pending={isRefetching}
+            className={WARNING_BUTTON_CLASSES}
+          >
+            <ArrowsClockwiseIcon className="size-3.5" />
+            Recheck
+          </Button>
           <Button
             variant="ghost"
             size="icon-sm"
             onClick={onDismiss}
-            className="text-muted-foreground"
+            className={WARNING_BUTTON_CLASSES}
           >
             <XIcon className="size-4" />
             <span className="sr-only">Dismiss</span>
           </Button>
-        </div>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <ul className="space-y-2">
+        {issues.map((issue) => (
+          <li key={issue.title} className="flex items-start gap-2">
+            <StatusIcon tone="warning" className="size-4" />
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-medium">{issue.title}</p>
+              <p className="[overflow-wrap:anywhere]">
+                {issue.description}
+                {issue.signInProvider && onSignIn && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ml-2"
+                    onClick={() => onSignIn('CLAUDE')}
+                  >
+                    Sign in to Claude
+                  </Button>
+                )}
+                {issue.link && (
+                  <a
+                    href={issue.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-2 inline-flex items-center gap-1 font-medium underline underline-offset-2 hover:no-underline"
+                  >
+                    {issue.linkLabel ?? 'Install'}
+                    <ArrowSquareOutIcon className="size-3" />
+                  </a>
+                )}
+              </p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </StatusCallout>
   );
 }
 
@@ -204,18 +208,7 @@ export function CLIHealthBanner() {
     readDismissedCLIHealthWarningFingerprint()
   );
   // A passive warning: with no health result (loading or failed) there is nothing to warn about.
-  const {
-    data: health,
-    refetch,
-    isRefetching,
-  } = trpc.admin.checkCLIHealth.useQuery(
-    { forceRefresh: false },
-    {
-      // Check on mount, but don't poll - user can manually refresh
-      refetchOnReconnect: false,
-      staleTime: STALE_TIME_MS.external,
-    }
-  );
+  const { data: health, refetch, isRefetching } = useCLIHealth();
 
   const issues = health ? collectIssues(health) : [];
   const warningFingerprint = issues.length > 0 ? getCLIHealthWarningFingerprint(issues) : null;

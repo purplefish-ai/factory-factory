@@ -1,3 +1,3 @@
 {
-  "src/components/ui/tab-button.tsx": "Primitive below src/client, so it cannot use IconButton: its raw close button is pointer-only (tabIndex -1, Delete closes the focused tab) and named after its tab."
+  "src/client/components/tab-button.tsx": "Its raw close button is pointer-only (tabIndex -1, Delete closes the focused tab), named after its tab and revealed on hover beside it; it predates IconButton, and adding a tooltip to every tab's close button is a visible change of its own."
 }

@@ -1,0 +1,5 @@
+{
+  "src/client/components/field-error.tsx": "FieldError is the inline field and form error itself; it writes the role its callers never pass.",
+  "src/client/error-boundary.tsx": "The boundary fallbacks replace a crashed pane or the whole app with a centered recovery page (title, message, Reload and Copy details) rather than a message box within content.",
+  "src/client/features/chat/agent-error-strip.tsx": "The strip is a danger StatusCallout; a nested alert announces only its title and message, not its Retry, Restart and Dismiss controls."
+}

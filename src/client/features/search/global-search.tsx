@@ -1,6 +1,7 @@
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { lazy, Suspense, useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { StatusCallout } from '@/client/components/status-callout';
 import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { ErrorBoundary } from '@/client/error-boundary';
@@ -169,11 +170,15 @@ export function GlobalSearch() {
           key={selectedIssue.id}
           fallback={
             <Dialog open onOpenChange={() => setSelectedIssue(null)}>
-              <DialogContent>
+              <DialogContent aria-describedby={undefined}>
                 <DialogTitle>Start issue</DialogTitle>
-                <DialogDescription role="alert">
-                  Couldn't load issue launch options. Reload the app to try again.
-                </DialogDescription>
+                <StatusCallout
+                  role="alert"
+                  tone="danger"
+                  title="Couldn't load issue launch options"
+                >
+                  Reload the app to try again.
+                </StatusCallout>
                 <Button onClick={() => window.location.reload()}>Reload</Button>
                 <Button variant="outline" onClick={() => setSelectedIssue(null)}>
                   Close

@@ -2,8 +2,8 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import type { ReactNode } from 'react';
 import { IconButton } from '@/client/components/icon-button';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
-import { TabButton, TabList } from '@/components/ui/tab-button';
 import { cn } from '@/lib/utils';
 
 // =============================================================================

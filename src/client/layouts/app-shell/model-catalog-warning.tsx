@@ -1,5 +1,5 @@
-import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { Link } from 'react-router';
+import { StatusCallout } from '@/client/components/status-callout';
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { useProviderOptions, useUserSettings } from '@/client/data/user-settings-queries';
 import { resolveClaudeModelAlias } from '@/shared/acp-protocol/model-selection';
@@ -50,26 +50,29 @@ export function ModelCatalogWarningContent({ models }: { models: MissingModel[] 
     return null;
   }
   return (
-    <div
+    <StatusCallout
       role="alert"
-      className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/30 px-3 py-2 text-xs sm:px-4"
+      tone="warning"
+      variant="strip"
+      size="sm"
+      align="start"
+      className="shrink-0 py-2 sm:px-4"
     >
-      <WarningIcon aria-hidden="true" className="size-4 shrink-0 text-warning" />
-      <div className="min-w-0 space-y-1">
+      <div className="space-y-1">
         {models.map(({ provider, model }) => (
-          <p key={provider} className="text-warning [overflow-wrap:anywhere]">
+          <p key={provider} className="[overflow-wrap:anywhere]">
             Your default {provider === 'CLAUDE' ? 'Claude' : 'Codex'} model{' '}
             <span className="font-medium">{model}</span> is not in the current model catalog.
           </p>
         ))}
-        <p className="text-muted-foreground">
+        <p>
           New conversations may fail to start.{' '}
-          <Link to="/admin" className="font-medium text-foreground underline underline-offset-2">
+          <Link to="/admin" className="font-medium underline underline-offset-2 hover:no-underline">
             Review chat defaults
           </Link>
         </p>
       </div>
-    </div>
+    </StatusCallout>
   );
 }
 

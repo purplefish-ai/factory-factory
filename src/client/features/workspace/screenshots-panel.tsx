@@ -3,13 +3,13 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import { XIcon } from '@phosphor-icons/react/dist/csr/X';
 import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { QueryState } from '@/client/components/query-state';
 import { POLL_INTERVAL_MS, STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';

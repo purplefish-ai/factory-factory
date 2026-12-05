@@ -25,9 +25,9 @@ projection of a snapshot entry into a list row or a detail. They do not own:
 - The archive command and its route and board callers:
   `src/client/features/workspace/use-workspace-archive-command.ts`.
 
-Other owners: `user-settings-queries.ts`, `project-queries.ts`,
-`project-cache.ts`, `agent-query-cache.ts`, `cli-health-cache.ts`,
-`optimistic-patch.ts`, `pending-workspace.ts`.
+Other owners: the other `*-queries.ts`, `project-cache.ts`,
+`agent-query-cache.ts`, `cli-health-cache.ts`, `use-cli-health-refresh.ts`,
+`use-port-sharing.ts`, `optimistic-patch.ts`, `pending-workspace.ts`.
 
 ## Public surface
 

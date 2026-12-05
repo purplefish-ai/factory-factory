@@ -32,8 +32,10 @@ type Story = StoryObj<typeof meta>;
 export const ClaudeSignInRequired: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const message = canvas.getByRole('alert').querySelector('p')!;
-    const icon = canvas.getByRole('alert').previousElementSibling!;
+    // Each warning's icon sits on its title's line.
+    const item = within(canvas.getByRole('alert')).getAllByRole('listitem')[0]!;
+    const message = item.querySelector('p')!;
+    const icon = item.querySelector('svg')!;
     await expect(icon.getBoundingClientRect().top).toBe(message.getBoundingClientRect().top);
     await expect(canvas.getByRole('alert')).toHaveTextContent('open the setup terminal');
     await expect(canvas.getByRole('alert')).toHaveTextContent('If ff is installed');

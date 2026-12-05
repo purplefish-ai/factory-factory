@@ -50,3 +50,28 @@ export function unwrapExpression(node) {
   }
   return current;
 }
+
+/** The string values an attribute or expression can take, through conditionals. */
+export function staticStrings(node) {
+  switch (node?.type) {
+    case 'Literal':
+      return typeof node.value === 'string' ? [node.value] : [];
+    case 'TemplateLiteral':
+      return node.expressions.length === 0
+        ? [node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw).join('')]
+        : [];
+    case 'JSXExpressionContainer':
+    case 'ParenthesizedExpression':
+    case 'TSAsExpression':
+    case 'TSSatisfiesExpression':
+    case 'TSNonNullExpression':
+    case 'TSTypeAssertion':
+      return staticStrings(node.expression);
+    case 'ConditionalExpression':
+      return [...staticStrings(node.consequent), ...staticStrings(node.alternate)];
+    case 'LogicalExpression':
+      return [...staticStrings(node.left), ...staticStrings(node.right)];
+    default:
+      return [];
+  }
+}

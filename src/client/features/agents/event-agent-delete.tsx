@@ -1,6 +1,6 @@
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { EventAgent } from './types';
 import { useEventAgentDelete } from './use-event-agent-delete';
 

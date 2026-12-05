@@ -1,6 +1,6 @@
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { StatusCallout } from '@/client/components/status-callout';
 import { isWorkspaceArchiveIncomplete } from '@/client/lib/workspace-archive';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { WorkspaceWithKanban } from './kanban-card';
 
 type ArchiveRiskWorkspace = Pick<

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SectionLabel } from '@/client/components/section-label';
 import { StatusDot } from '@/client/components/status-indicators';
-import { TabButton, TabList } from '@/components/ui/tab-button';
+import { TabButton, TabList } from '@/client/components/tab-button';
 import { cn } from '@/lib/utils';
 import { FollowLog } from './follow-log';
 import { RightPanelLayout } from './right-panel-layout';

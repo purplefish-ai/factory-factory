@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 import { CLIHealthBanner } from './cli-health-banner';
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
-vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
+vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh }),
 }));
 vi.mock('@/client/data/trpc', () => ({

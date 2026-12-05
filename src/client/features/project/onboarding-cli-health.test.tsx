@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { OnboardingCliHealth } from './onboarding-cli-health';
 
-vi.mock('@/client/features/project/use-cli-health-refresh', () => ({
+vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn(), isRefreshing: false }),
 }));
 const query = vi.hoisted(() => ({ failed: false, refreshFailed: false }));

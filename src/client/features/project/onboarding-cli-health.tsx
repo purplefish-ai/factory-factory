@@ -4,11 +4,10 @@ import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
-import { STALE_TIME_MS } from '@/client/data/query-options';
-import { trpc } from '@/client/data/trpc';
+import { useCLIHealth } from '@/client/data/cli-health-queries';
+import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { useCLIHealthRefresh } from './use-cli-health-refresh';
 
 interface OnboardingCliHealthProps {
   onOpenTerminal: () => void;
@@ -91,16 +90,7 @@ function buildItems(health: {
 
 export function OnboardingCliHealth({ onOpenTerminal }: OnboardingCliHealthProps) {
   const { refresh, isRefreshing } = useCLIHealthRefresh();
-  const {
-    data: health,
-    error,
-    isRefetching,
-  } = trpc.admin.checkCLIHealth.useQuery(
-    { forceRefresh: false },
-    {
-      staleTime: STALE_TIME_MS.external,
-    }
-  );
+  const { data: health, error, isRefetching } = useCLIHealth({ recheckOnReconnect: true });
 
   if (!health) {
     return error ? (

@@ -2,11 +2,11 @@ import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { type ReactElement, useState } from 'react';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { FieldError } from '@/client/components/field-error';
 import { runInBackground } from '@/client/lib/background-task';
 import { isWebUrl } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Dialog,
   DialogContent,

@@ -3,13 +3,13 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import type { inferRouterOutputs } from '@trpc/server';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { QueryState } from '@/client/components/query-state';
 import { type AppRouter, trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
 import { formatDate } from '@/client/lib/date-time';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 

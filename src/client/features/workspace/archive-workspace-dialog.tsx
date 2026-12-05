@@ -1,6 +1,6 @@
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { ArchiveChildCount } from './use-child-workspaces';
 

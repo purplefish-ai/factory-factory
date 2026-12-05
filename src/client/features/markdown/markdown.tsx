@@ -1,5 +1,5 @@
 import { cloneElement, memo, type ComponentPropsWithoutRef, type ReactElement } from 'react';
-import { usePortSharing } from '@/client/hooks/use-port-sharing';
+import { usePortSharing } from '@/client/data/use-port-sharing';
 import { toPortShareLink } from '@/client/lib/loopback-links';
 import { parseGitHubIssueLink } from '@/shared/github-issue-preview';
 import { BaseMarkdownRenderer, type BaseMarkdownRendererProps } from './base-markdown';

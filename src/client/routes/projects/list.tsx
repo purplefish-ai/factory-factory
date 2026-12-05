@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
 import { useAppHeader } from '@/client/components/app-header-context';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
 import { Loading } from '@/client/components/loading';
@@ -17,7 +18,6 @@ import { ProjectSettingsDialog } from '@/client/features/project/project-setting
 import { runInBackground } from '@/client/lib/background-task';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   Table,
   TableBody,

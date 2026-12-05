@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { StatusDot } from '@/client/components/status-indicators';
-import { TabButton } from '@/components/ui/tab-button';
+import { TabButton } from '@/client/components/tab-button';
 import { TerminalControls } from './right-panel-view';
 import { TerminalDisconnectBanner } from './terminal-disconnect-banner';
 import { TerminalTabBar } from './terminal-tab-bar';

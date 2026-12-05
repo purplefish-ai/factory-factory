@@ -170,6 +170,37 @@
                 "owners": ["src/client/features/subagents/use-subagent-list.ts"],
                 "helpers": "cache",
                 "reason": "every reader must refetch on mount and load every page, or icon indices and restored selections go stale"
+              },
+              {
+                "procedures": ["admin.checkCLIHealth"],
+                "use": "src/client/data/cli-health-queries.ts",
+                "owners": [
+                  "src/client/data/cli-health-queries.ts",
+                  "src/client/data/use-cli-health-refresh.ts"
+                ],
+                "helpers": "cache",
+                "reason": "a check starts the CLIs, so the banner, provider warnings and onboarding share one cached check and Recheck publishes to it"
+              },
+              {
+                "procedures": ["session.listQuickActions"],
+                "use": "src/client/data/quick-action-queries.ts",
+                "owners": ["src/client/data/quick-action-queries.ts"],
+                "helpers": "cache",
+                "reason": "the composer menu and the header's Create PR action share one catalog read that stays fresh until invalidated"
+              },
+              {
+                "procedures": ["project.listSlashCommands"],
+                "use": "src/client/data/slash-command-queries.ts",
+                "owners": ["src/client/data/slash-command-queries.ts"],
+                "helpers": "cache",
+                "reason": "the server reads the commands from disk, so every reader reuses one read for the external stale time"
+              },
+              {
+                "procedures": ["portShare.getStatus"],
+                "use": "src/client/data/use-port-sharing.ts",
+                "owners": ["src/client/data/use-port-sharing.ts"],
+                "helpers": "cache",
+                "reason": "Run and Markdown links share one answer that withholds remote links while it is unknown and is skipped on a loopback page"
               }
             ]
           }
@@ -228,9 +259,16 @@
     {
       "files": ["src/client/**/*.{ts,tsx}"],
       "rules": {
+        "factory/no-raw-alert-role": "error",
         "factory/no-raw-date-format": "error",
         "factory/no-raw-details": "error",
         "factory/no-raw-h1": "error"
+      }
+    },
+    {
+      "files": ["src/client/features/*/index.ts", "src/client/features/*/index.tsx"],
+      "rules": {
+        "factory/no-barrel-export-star": "error"
       }
     },
     {
@@ -274,6 +312,7 @@
         "factory/tooltip-provider-root": "off",
         "factory/no-raw-tab-role": "off",
         "factory/stable-context-value": "off",
+        "factory/no-raw-alert-role": "off",
         "factory/no-raw-details": "off",
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
@@ -329,6 +368,7 @@
       "files": ["**/*.stories.tsx"],
       "rules": {
         "factory/no-state-sync-effect": "off",
+        "factory/no-raw-alert-role": "off",
         "factory/no-raw-details": "off",
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",

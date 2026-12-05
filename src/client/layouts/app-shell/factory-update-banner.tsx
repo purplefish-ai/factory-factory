@@ -7,6 +7,7 @@ import {
   DisclosureRoot,
   DisclosureTrigger,
 } from '@/client/components/disclosure';
+import { StatusCallout } from '@/client/components/status-callout';
 import { StatusChip } from '@/client/components/status-indicators';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
@@ -198,16 +199,16 @@ export function FactoryUpdateBannerContent({
         {(progress || active || automaticUpdate) && (
           <div className="ml-6.5 mt-1 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
             <div className="min-w-0 flex-1 basis-full space-y-1 sm:basis-0">
-              {progress && (
-                <p
-                  role={status.phase === 'failed' ? 'alert' : 'status'}
-                  className={
-                    status.phase === 'failed' ? 'text-destructive' : 'text-muted-foreground'
-                  }
-                >
-                  {progress}
-                </p>
-              )}
+              {progress &&
+                (status.phase === 'failed' ? (
+                  <StatusCallout role="alert" tone="danger" size="sm">
+                    {progress}
+                  </StatusCallout>
+                ) : (
+                  <p role="status" className="text-muted-foreground">
+                    {progress}
+                  </p>
+                ))}
               {!active && automaticUpdate && (
                 <p className="text-muted-foreground">
                   Waits for active agent work to finish. Restart stops terminals and run scripts.

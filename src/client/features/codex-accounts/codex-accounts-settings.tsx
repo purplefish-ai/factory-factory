@@ -253,7 +253,7 @@ export function CodexAccountsSettings() {
         login={login}
         busy={busy}
         error={error ?? (login?.status === 'pending' ? status.error?.message : undefined)}
-        onClose={() => setOpen(false)}
+        onOpenChange={setOpen}
         onSubmit={(label) => {
           void (async () => {
             setError(undefined);

@@ -1,7 +1,7 @@
 import { useState } from 'react';
+import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { SettingsSection } from '@/client/components/settings-section';
 import { Button } from '@/components/ui/button';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatCard } from './stat-card';
 
 export interface ApiUsageData {

@@ -2,8 +2,8 @@
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TabButton } from '@/client/components/tab-button';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
-import { TabButton } from '@/components/ui/tab-button';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { TerminalTabBar } from './terminal-tab-bar';
 

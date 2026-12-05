@@ -68,8 +68,10 @@ export const AutomationDeleted: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('alert')).toHaveTextContent(
-      'This automation proposal is no longer available.'
+    // A deleted proposal is a polite notice, not an error.
+    const notice = await within(canvasElement).findByText(
+      /This automation proposal is no longer available\./
     );
+    await expect(notice.closest('[role="status"]')).not.toBeNull();
   },
 };

@@ -1,11 +1,8 @@
 import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { useState } from 'react';
 import { SettingsSection } from '@/client/components/settings-section';
-import {
-  OnboardingCliHealth,
-  SetupTerminalModal,
-  useCLIHealthRefresh,
-} from '@/client/features/project';
+import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
+import { OnboardingCliHealth, SetupTerminalModal } from '@/client/features/project';
 
 export function CliAuthSection() {
   const [terminalOpen, setTerminalOpen] = useState(false);

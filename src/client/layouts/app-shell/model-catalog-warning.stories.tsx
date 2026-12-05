@@ -14,9 +14,12 @@ type Story = StoryObj<typeof meta>;
 export const MissingClaudeModel: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const icon = canvas.getByRole('alert').querySelector('svg')!;
+    // The callout centers its icon on the message's first line.
+    const icon = canvas.getByRole('alert').querySelector('svg')!.getBoundingClientRect();
     const message = canvas.getByRole('alert').querySelector('p')!;
-    await expect(icon.getBoundingClientRect().top).toBe(message.getBoundingClientRect().top);
+    const lineHeight = Number.parseFloat(getComputedStyle(message).lineHeight);
+    const firstLine = message.getBoundingClientRect().top + lineHeight / 2;
+    await expect(Math.abs(icon.top + icon.height / 2 - firstLine)).toBeLessThanOrEqual(1);
     await expect(canvas.getByRole('alert')).toHaveTextContent('claude-fable-5[1m]');
     await expect(canvas.getByRole('link', { name: 'Review chat defaults' })).toHaveAttribute(
       'href',
