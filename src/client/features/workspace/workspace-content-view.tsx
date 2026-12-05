@@ -69,7 +69,7 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
   maxSessions,
   hasWorktreePath,
 }: WorkspaceContentViewProps) {
-  const hasNoSessions = sessions && sessions.length === 0;
+  const hasNoSessions = sessions?.length === 0;
   const { openTab } = useWorkspacePanelActions();
 
   // Always show tab bar (with "+" button), but render empty state content when no sessions exist

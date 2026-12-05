@@ -73,8 +73,7 @@ function sameAttachments(
 /** True when a user transcript entry already renders exactly as `next`. */
 function isSameUserMessage(existing: ChatMessage | undefined, next: ChatMessage): boolean {
   return (
-    existing !== undefined &&
-    existing.source === 'user' &&
+    existing?.source === 'user' &&
     next.source === 'user' &&
     existing.message === undefined &&
     next.message === undefined &&

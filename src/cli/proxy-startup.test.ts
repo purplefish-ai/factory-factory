@@ -46,7 +46,7 @@ server.listen(0, '127.0.0.1', () => console.log('BACKEND_PORT:' + server.address
     const response = await fetch(`http://127.0.0.1:${backend.port}`);
     expect(await response.json()).toEqual({ trust: 'false', disableChecks: 'false' });
   } finally {
-    if (backend && backend.process.exitCode === null && backend.process.signalCode === null) {
+    if (backend?.process.exitCode === null && backend.process.signalCode === null) {
       const exited = once(backend.process, 'exit');
       backend.process.kill();
       await exited;
@@ -98,7 +98,7 @@ it('waits for the complete BACKEND_PORT line when stdout splits it across chunks
     const response = await fetch(`http://127.0.0.1:${backend.port}`);
     expect(await response.text()).toBe('backend');
   } finally {
-    if (backend && backend.process.exitCode === null && backend.process.signalCode === null) {
+    if (backend?.process.exitCode === null && backend.process.signalCode === null) {
       const exited = once(backend.process, 'exit');
       backend.process.kill();
       await exited;
@@ -154,7 +154,7 @@ server.listen(0, process.env.BACKEND_HOST, () => console.log('BACKEND_PORT:' + s
       emitPort: '1',
     });
   } finally {
-    if (backend && backend.process.exitCode === null && backend.process.signalCode === null) {
+    if (backend?.process.exitCode === null && backend.process.signalCode === null) {
       const exited = once(backend.process, 'exit');
       backend.process.kill();
       await exited;

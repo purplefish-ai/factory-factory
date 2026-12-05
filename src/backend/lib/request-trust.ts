@@ -247,11 +247,7 @@ function isOwnLoopbackOrigin(origin: string, localPort: number | undefined): boo
     return false;
   }
   const parsedOrigin = parseLoopbackOrigin(origin);
-  return (
-    parsedOrigin !== undefined &&
-    parsedOrigin.protocol === 'http:' &&
-    getEffectivePort(parsedOrigin) === String(localPort)
-  );
+  return parsedOrigin?.protocol === 'http:' && getEffectivePort(parsedOrigin) === String(localPort);
 }
 
 /**

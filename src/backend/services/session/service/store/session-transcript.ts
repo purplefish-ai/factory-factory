@@ -387,7 +387,7 @@ export function appendClaudeEvent(
   // instead of creating a second tool call.
   if (claudeMessage.type === 'stream_event') {
     const event = claudeMessage.event;
-    if (event && event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+    if (event?.type === 'content_block_start' && event.content_block.type === 'tool_use') {
       const existing = findPersistedToolUseStart(store, event.content_block.id);
       if (existing) {
         replaceTranscriptEntryMessage(store, existing, claudeMessage);

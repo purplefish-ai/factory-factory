@@ -42,7 +42,7 @@ beforeAll(async () => {
               ? 'proposal'
               : null;
         const result = await query(args);
-        if (active && write === active.winner && !active.locked) {
+        if (write === active?.winner && !active.locked) {
           active.locked = true;
           active.acquired.resolve();
           await active.release.promise;

@@ -62,7 +62,7 @@ export async function observeChildRest(parentWorkspaceId: string): Promise<Event
   for (const workspaceId of ids) {
     const workspace = live.get(workspaceId) ?? null;
     const sessions =
-      workspace && workspace.status === 'READY'
+      workspace?.status === 'READY'
         ? (await sessionDataService.findAgentSessionsByWorkspaceId(workspaceId)).map((session) => ({
             working: turnRunning(sessionLifecycleService.getRuntimeSnapshot(session.id)),
             queued: sessionDomainService.getQueueLength(session.id) > 0,

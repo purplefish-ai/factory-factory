@@ -288,7 +288,7 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
     },
     isBackendStopped: () => !!backend && (backend.exitCode !== null || backend.signalCode !== null),
     stopBackend: async () => {
-      if (!backend || backend.exitCode !== null || backend.signalCode !== null) {
+      if (backend?.exitCode !== null || backend.signalCode !== null) {
         throw new Error('The backend exited before it could prepare the update.');
       }
       expectedExit = true;

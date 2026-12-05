@@ -77,7 +77,7 @@ function owned<T>(
 }
 export const workspaceEventInitAccessor = {
   read: (claim: EventWorkspaceClaim, assertCurrent?: () => void) =>
-    owned(claim, async (_tx, row) => row, assertCurrent),
+    owned(claim, (_tx, row) => Promise.resolve(row), assertCurrent),
   start(claim: EventWorkspaceClaim, assertCurrent?: () => void) {
     return owned(
       claim,
