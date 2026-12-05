@@ -615,6 +615,8 @@ export function useMicCapture({
     onSpeechEnded,
     utteranceEndMs,
     bargeInSustainedMs,
+    reportError,
+    runningRef,
   ]);
 
   const stop = useCallback(() => {

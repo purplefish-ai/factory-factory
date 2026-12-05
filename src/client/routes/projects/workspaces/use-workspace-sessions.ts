@@ -80,7 +80,7 @@ export function useWorkspaceSessions(workspaceId: string) {
     if (changed) {
       runInBackground(refetch());
     }
-  }, [streamed, settled, refetch]);
+  }, [streamed, settled, refetch, queriedRef]);
 
   return query;
 }

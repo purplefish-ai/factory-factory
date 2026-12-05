@@ -131,7 +131,7 @@ export function MobileBoardSections({
 
   useEffect(() => {
     updateActiveSection(sections);
-  }, [sections]);
+  }, [sections, updateActiveSection]);
 
   useEffect(() => {
     if (!showInlineForm) {
@@ -140,14 +140,14 @@ export function MobileBoardSections({
       lastRevealedFormRequest.current = inlineFormRequest;
       revealSection('ISSUES');
     }
-  }, [showInlineForm, inlineFormRequest]);
+  }, [showInlineForm, inlineFormRequest, revealSection]);
 
   useEffect(() => {
     if (workspaceCreationRequest > lastCreationRequest.current) {
       revealSection('WORKING');
     }
     lastCreationRequest.current = workspaceCreationRequest;
-  }, [workspaceCreationRequest]);
+  }, [workspaceCreationRequest, revealSection]);
 
   return (
     <div

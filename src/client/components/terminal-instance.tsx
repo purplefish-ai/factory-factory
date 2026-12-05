@@ -152,7 +152,7 @@ export function TerminalInstance({
       fitAddonRef.current = null;
       attachedOutputRef.current = null;
     };
-  }, []);
+  }, [onDataRef, onResizeRef]);
 
   // Re-measure when the appearance font settings change after mount.
   useEffect(() => {
@@ -167,7 +167,7 @@ export function TerminalInstance({
     terminal.options.fontFamily = fontFamily;
     fitAddonRef.current?.fit();
     onResizeRef.current(terminal.cols, terminal.rows);
-  }, [fontSize, fontFamily]);
+  }, [fontSize, fontFamily, onResizeRef]);
 
   // Replay the stream's rolling window, then write each new chunk directly.
   // xterm keeps its own scrollback, so appends never clear or rewrite it.

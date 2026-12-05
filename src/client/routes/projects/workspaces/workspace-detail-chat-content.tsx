@@ -181,7 +181,7 @@ function useDraftFollowup(
       draftRef.current = next;
       setDraft(next);
     },
-    [draftTarget, setDraft]
+    [draftTarget, setDraft, draftRef]
   );
   return draftTarget ? onDraftFollowup : undefined;
 }

@@ -216,7 +216,17 @@ export function KanbanProvider({
       openQuickChat: setQuickChatWorkspaceId,
       closeQuickChat: () => setQuickChatWorkspaceId(null),
     }),
-    [archiveWorkspace, archiveWorkspaces, dismissArchiveGitLock, retryGitLockedArchives]
+    [
+      archiveWorkspace,
+      archiveWorkspaces,
+      dismissArchiveGitLock,
+      retryGitLockedArchives,
+      refetch,
+      refetchIssues,
+      renameWorkspace,
+      syncAndRefetch,
+      toggleWorkspaceRatcheting,
+    ]
   );
 
   // Keyed on the IDs, so the state holds while the same toggles are in flight

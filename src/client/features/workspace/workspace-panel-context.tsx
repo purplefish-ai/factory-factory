@@ -438,7 +438,16 @@ function WorkspacePanelState({
       setActiveBottomTab,
       setActiveTopTab,
     }),
-    [openSubagentTab, setActiveTabId, setActiveBottomTab, setActiveTopTab]
+    [
+      openSubagentTab,
+      setActiveTabId,
+      setActiveBottomTab,
+      setActiveTopTab,
+      closeTab,
+      openTab,
+      setRightPanelVisible,
+      toggleRightPanel,
+    ]
   );
   const scroll = useMemo<WorkspacePanelScroll>(
     () => ({ createScrollStateWriter, getScrollState, setScrollState, clearScrollState }),

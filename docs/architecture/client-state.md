@@ -47,8 +47,8 @@ external, so it does not catch every case.
 updated in an insertion effect, before any layout effect, so effects,
 subscriptions and handlers read the latest committed value without re-running.
 `useStableCallback(callback)` builds on it to give a handler a permanent
-identity. Biome treats both results as stable, so they stay out of dependency
-arrays.
+identity. Both identities never change, so listing them in a dependency array,
+as `react/exhaustive-deps` requires, never re-runs an effect.
 
 Do not write `ref.current` while rendering: a render can be discarded or
 repeated. `factory/no-render-ref-write` reports such writes in a component or

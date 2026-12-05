@@ -92,7 +92,7 @@
     "typescript/no-misused-promises": "error",
     "jsx-a11y/prefer-tag-over-role": "off",
     "typescript/no-meaningless-void-operator": "off",
-    "react/exhaustive-deps": "off",
+    "react/exhaustive-deps": "error",
     "react/error-boundaries": "off",
     "react/globals": "off",
     "react/immutability": "off",
@@ -169,6 +169,24 @@
       ],
       "rules": {
         "jsx-a11y/no-noninteractive-element-interactions": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/features/chat/use-chat-state.ts",
+        "src/client/features/chat/use-chat-websocket.ts",
+        "src/client/features/chat/use-transcript-scroll.ts",
+        "src/client/features/codex-accounts/codex-accounts-settings.tsx",
+        "src/client/features/session-selection/use-session-launch-selection.ts",
+        "src/client/features/subagents/subagent-transcript-view.tsx",
+        "src/client/features/subagents/use-live-subagent-selection.ts",
+        "src/client/features/voice/use-voice-playback.ts",
+        "src/client/features/workspace/use-diff-scroll.ts",
+        "src/client/features/workspace/use-persistent-scroll.ts",
+        "src/client/routes/projects/workspaces/workspace-detail-view.tsx"
+      ],
+      "rules": {
+        "react/exhaustive-deps": "off"
       }
     },
     {

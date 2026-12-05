@@ -49,6 +49,30 @@ const reasons: Record<string, Record<string, string>> = {
     'src/backend/services/workspace/resources/workspace.accessor.ts':
       'unit tests stub Prisma rows without the prs relation, so the accessor keeps its empty default',
   },
+  'react/exhaustive-deps': {
+    'src/client/features/chat/use-chat-state.ts':
+      'handleDisconnected reads and rewrites stateRef.current, and the rule asks for stateRef.current.chatSettings as a dependency',
+    'src/client/features/chat/use-chat-websocket.ts':
+      'callbacks list the chat.dispatch and chat.handleDisconnected members they call; the rule asks for the chat object, which is new every render',
+    'src/client/features/chat/use-transcript-scroll.ts':
+      'layout effects read latest.current.initialIntent when the controller is created and initialPosition when it activates; listing them would redo both',
+    'src/client/features/codex-accounts/codex-accounts-settings.tsx':
+      'the unmount cleanup lists cancel.mutateAsync; the rule asks for the mutation result, which is new every render',
+    'src/client/features/session-selection/use-session-launch-selection.ts':
+      'reset reads latestState, a ref declared after the callback; listing it would read the binding before its declaration',
+    'src/client/features/subagents/subagent-transcript-view.tsx':
+      'the change subscription and load-older callback list query.refetch and query.fetchNextPage; the rule asks for the query result',
+    'src/client/features/subagents/use-live-subagent-selection.ts':
+      'refetch lists query.refetch; the rule asks for the list query result, which is new every render',
+    'src/client/features/voice/use-voice-playback.ts':
+      'the cleanup stops the audio sources and context that are live at unmount, so it must read the refs then',
+    'src/client/features/workspace/use-diff-scroll.ts':
+      'the controller restores latest.current.scrollState once when it attaches; listing it would re-attach on every scroll',
+    'src/client/features/workspace/use-persistent-scroll.ts':
+      'callers pass restoreDeps, which the restore effect spreads into its dependency array',
+    'src/client/routes/projects/workspaces/workspace-detail-view.tsx':
+      'callbacks list the header and session tab handlers they call; the rule asks for the prop objects, which are new every render',
+  },
   'react/no-children-prop': {
     'src/test-utils/agent-management-ui.integration.test.ts':
       'a .ts module without JSX passes children to a provider whose props type requires them',

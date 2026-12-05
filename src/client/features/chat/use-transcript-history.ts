@@ -109,7 +109,7 @@ export function useTranscriptHistory(options: Options): TranscriptHistoryControl
           inFlight.current = null;
         }
       });
-  }, []);
+  }, [latest]);
 
   const canLoad =
     options.enabled &&
