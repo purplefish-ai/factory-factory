@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   oxlintBinary,
   oxlintReportSchema,
@@ -116,36 +116,33 @@ describe('built-in rule exceptions', () => {
   const cases = Object.entries(reasons).flatMap(([rule, files]) =>
     Object.keys(files).map((file) => [rule, file] as const)
   );
-  let reported: { filename: string; code: string }[] | undefined;
-  // One Oxlint run lints every excepted file with every excepted rule on.
-  function reportedDiagnostics() {
-    if (!reported) {
-      const config = join(directory, 'excepted-rules.json');
-      writeFileSync(
-        config,
-        JSON.stringify({
-          plugins: ['typescript', 'react', 'jsx-a11y'],
-          categories: { correctness: 'off' },
-          rules: Object.fromEntries(Object.keys(reasons).map((rule) => [rule, 'error'])),
-          options: { typeAware: true },
-        })
-      );
-      const files = [...new Set(cases.map(([, file]) => file))];
-      const result = spawnSync(oxlintBinary, ['--config', config, '--format', 'json', ...files], {
-        cwd: repositoryRoot,
-        encoding: 'utf8',
-      });
-      reported = oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
-    }
-    return reported;
-  }
+  let reported: { filename: string; code: string }[] = [];
+  // One type-aware Oxlint run lints every excepted file with every excepted rule
+  // on. It can take longer than a test's default timeout on a loaded runner, so
+  // it runs once here with its own limit.
+  beforeAll(() => {
+    const config = join(directory, 'excepted-rules.json');
+    writeFileSync(
+      config,
+      JSON.stringify({
+        plugins: ['typescript', 'react', 'jsx-a11y'],
+        categories: { correctness: 'off' },
+        rules: Object.fromEntries(Object.keys(reasons).map((rule) => [rule, 'error'])),
+        options: { typeAware: true },
+      })
+    );
+    const files = [...new Set(cases.map(([, file]) => file))];
+    const result = spawnSync(oxlintBinary, ['--config', config, '--format', 'json', ...files], {
+      cwd: repositoryRoot,
+      encoding: 'utf8',
+    });
+    reported = oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
+  }, 120_000);
 
   it.each(cases)('%s: %s still reports', (rule, file) => {
     const ruleName = rule.slice(rule.indexOf('/') + 1);
     expect(
-      reportedDiagnostics().some(
-        ({ filename, code }) => filename === file && code.endsWith(`(${ruleName})`)
-      )
+      reported.some(({ filename, code }) => filename === file && code.endsWith(`(${ruleName})`))
     ).toBe(true);
   });
 });

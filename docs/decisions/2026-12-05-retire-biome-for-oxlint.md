@@ -22,10 +22,11 @@ suppression checker. Oxlint covers what the repository relied on:
 - The `correctness` category is on, with a recorded reason for each rule left
   off, such as the React Compiler rules.
 - Each explicit Biome rule has an Oxlint counterpart or a recorded reason to
-  drop it. `noImplicitAnyLet` is left to `tsc`. `useSimplifiedLogicExpression`
-  is an equivalence rewrite, and `noDelete` would flag deliberate dictionary
-  deletes. Cognitive complexity becomes cyclomatic `complexity` and `max-depth`
-  at today's maximum in `src/`.
+  drop it. `noImplicitAnyLet` is dropped on purpose: `tsc` permits the evolving
+  declarations it rejected. `useSimplifiedLogicExpression` is an equivalence
+  rewrite, and `noDelete` would flag deliberate dictionary deletes. Cognitive
+  complexity becomes cyclomatic `complexity` and `max-depth` at today's maximum
+  in `src/`.
 - Rules from Biome's recommended preset that Oxlint also has are enabled under
   their Oxlint names.
 - `react/exhaustive-deps` replaces `useExhaustiveDependencies`. It cannot be
