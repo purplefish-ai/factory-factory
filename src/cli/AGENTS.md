@@ -34,10 +34,10 @@ recovering an interrupted update, and restarting the backend. It does not own:
   the backend receives manual guidance and no update journal is written.
   `application-update-installer.test.ts`, `supervised-serve-session.test.ts`.
 - Preparation installs the requested version into a stage beside the package and
-  checks its version, entrypoints and PTY module; on Linux it approves the
-  release's pinned node-pty script for npm 12. `sqlite-runtime.mjs` queries an
-  in-memory database from each distinct driver the app and its Prisma adapter
-  use. The running package stays active throughout preparation. A second update
+  checks its version, entrypoints and PTY module; on Linux it approves
+  node-pty's script for npm 12 (the exact pin, or any version for a range).
+  `sqlite-runtime.mjs` queries an in-memory database per distinct driver of the
+  app and its Prisma adapter. The running package stays active; a second update
   fails while the lock is held. `application-update-installer.test.ts`.
 - The supervisor installs once per request and only after the backend sent
   `update-ready`; it stops the backend only after preparation succeeds, and

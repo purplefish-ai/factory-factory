@@ -93,10 +93,11 @@ script is neither approved nor denied, so a reviewed script that is not needed
 is listed as `false`, and a new version of either kind needs a fresh review.
 Review the script and its downloads whenever updating a listed package, then
 update that version's entry in the same PR. Only node-pty is approved. Its
-`package.json` dependency is pinned to the same exact version, so npm users and
-the in-app updater, which approves only that version's script on Linux, get the
-reviewed script; move the pin with the `allowBuilds` entry. Scripts reviewed and
-denied on 2026-12-05:
+`package.json` dependency is pinned to the same exact version, so npm users
+install the reviewed script; move the pin with the `allowBuilds` entry. The pin
+does not approve the script: npm 12 users on Linux still pass
+`--allow-scripts=node-pty` themselves, and the in-app updater passes
+`--allow-scripts=node-pty@<pin>`. Scripts reviewed and denied on 2026-12-05:
 
 - `esbuild`: `install.js` checks that the platform package (an optional
   dependency pnpm installs) is present, hard-links its binary over the

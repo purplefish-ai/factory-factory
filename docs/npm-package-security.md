@@ -119,8 +119,9 @@ npm 12 treats like any global install. On Linux it reads the release's
 `dependencies` with `npm view` first and adds `--allow-scripts=node-pty@<pin>`.
 npm matches that entry against the registry tarball URL node-pty resolved to,
 not the package's own manifest. It rejects ranges with a warning, so a release
-that declares a range gets the bare name `node-pty`. A release without node-pty
-gets no flag. macOS updates add none: the prebuild and the runtime helper repair
+that declares a range gets the bare name `node-pty`, which approves the script
+of whichever version the range resolves to. A release without node-pty gets no
+flag. macOS updates add none: the prebuild and the runtime helper repair
 suffice. The CLI flag replaces any `allow-scripts` from `.npmrc` for that
 install, with a warning; no other dependency has an install script.
 
