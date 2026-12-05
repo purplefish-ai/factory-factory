@@ -11,6 +11,7 @@ behavior.
 | [Child workspace adversarial review](child-workspace-adversarial-review.md)    | Proposed; step 1 (checkout context) implemented                              |
 | [Clipboard screenshot paste](clipboard-screenshot-paste-unsupported-format.md) | Option A implemented; alternatives remain design context                     |
 | [GitHub webhook intake](github-webhook-intake.md)                              | Proposed; polling remains the shipped GitHub intake                          |
+| [Tool-call audit log](tool-call-audit-log.md)                                  | Proposed; nothing implemented                                                |
 | [Workspace rename display](workspace-rename-display.md)                        | Header fix implemented; the Kanban report is not reproduced and remains open |
 | [Workspace initialization queue](workspace-initialization-queue.md)            | Implemented; see its As built section                                        |
 
