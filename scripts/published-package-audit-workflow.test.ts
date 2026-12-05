@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 
 const source = readFileSync('.github/workflows/published-package-audit.yml', 'utf8');
+const raw = z.object({ on: z.record(z.string(), z.unknown()) }).parse(parse(source));
 const stepSchema = z.object({
   id: z.string().optional(),
   name: z.string().optional(),
@@ -52,7 +53,8 @@ const step = (job: string, name: string) => {
 
 describe('published package audit workflow', () => {
   it('runs weekly and on demand, with an issue opened by default only on schedule', () => {
-    expect(Object.keys(workflow.on).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
+    // The raw YAML: the schema below drops triggers it does not declare.
+    expect(Object.keys(raw.on).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
     expect(workflow.on.schedule).toEqual([{ cron: '29 7 * * 1' }]);
     expect(workflow.on.workflow_dispatch.inputs).toEqual({
       version: expect.objectContaining({ default: 'latest', required: false, type: 'string' }),

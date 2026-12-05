@@ -511,6 +511,13 @@ describe('audit command', () => {
     expect(runAudit(CLEAN_AUDIT, [exception], ['--unused-exceptions', 'report']).status).toBe(0);
   });
 
+  it('reports the advisory of an expired exception in the issue body', () => {
+    const result = runAudit(AUDIT_0_5_16, [{ ...EXCEPTION, expires: daysFrom(today, -1) }]);
+    expect(result.status).toBe(1);
+    expect(result.summary).toContain('### Exception file problems');
+    expect(result.issueBody).toContain('GHSA-7589-6fvf-x4pw');
+  });
+
   it('fails without an issue body when npm audit does not produce a report', () => {
     const result = runAudit({ error: { code: 'EAI_AGAIN', summary: 'request failed' } }, []);
     expect(result.status).toBe(2);

@@ -129,3 +129,6 @@ top-level artifact, not future transitive resolution. The `consumer-audit` job
 blocks staging when npm's fresh resolution of the tested tarball has an
 advisory, and a weekly workflow audits the published version; see
 [published dependency graph](npm-package-security.md#published-dependency-graph).
+The limitation stays open: a graph-preserving packaging change needs
+cross-platform native-module and agent-runtime verification before it can be
+considered resolved.

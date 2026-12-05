@@ -26,10 +26,10 @@ afterEach(() => {
 const linux: Platform = { os: 'linux', cpu: 'x64', libc: 'glibc' };
 const mac: Platform = { os: 'darwin', cpu: 'arm64' };
 
-// `app` needs `a` (with a peer suffix), the aliased platform binaries of `cli`,
-// and `peered`, whose required peer `react` comes from the snapshot and whose
-// optional peer `types` only a development dependency provides. `musl-only`
-// installs on no platform tested here.
+// The root importer needs `a` (with a peer suffix), the aliased platform
+// binaries of `cli`, and `peered`, whose required peer `react` comes from the
+// snapshot and whose optional peer `types` only a development dependency
+// provides. `musl-only` installs only on linux-musl.
 const LOCKFILE = `lockfileVersion: '9.0'
 
 settings:

@@ -75,8 +75,9 @@ checkout's `pnpm-lock.yaml`, the overrides and patches in `pnpm-workspace.yaml`,
 every transitive range in the published manifests afresh at install time. That
 is how 0.5.16 shipped `effect@3.20.0` with
 [GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) through
-the Prisma CLI, although the checkout overrode it to 3.22.1. Direct version pins
-alone would not prevent it.
+the Prisma CLI, although the checkout overrode it to 3.22.1; making the Prisma
+CLI a development dependency, after 0.5.16, removed it from the next release's
+graph. Direct version pins alone would not prevent such a gap.
 
 Two checks now watch what npm users actually install. Both run
 `scripts/consumer-audit.ts`, which installs the package with npm into a new
@@ -99,8 +100,9 @@ The report lists each advisory with its shortest dependency path from
   run, or a manual one with `open_issue`, also opens or updates the one open
   issue labelled `published-package-advisory` with the advisories, their paths
   and what to do. It does not close the issue when a later run passes. An
-  install or audit error, or an invalid or expired exception, fails the run
-  without touching the issue.
+  install or audit error fails the run without touching the issue. An invalid or
+  expired exception covers nothing, so the advisory it named is reported in the
+  issue like any other.
 
 The fix for an advisory npm users get is in `package.json`: raise the direct
 dependency that brings the package in to a release whose ranges exclude the
