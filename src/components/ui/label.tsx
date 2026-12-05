@@ -1,7 +1,12 @@
 import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
-function Label({ className, onMouseDown, ...props }: React.ComponentProps<'label'>) {
+/**
+ * A native `<label>`. `select-none` keeps a click or double-click on it from
+ * selecting its text; Radix's extra `mousedown` guard against selecting the
+ * text around it is not kept, as jsx-a11y rejects handlers on a label.
+ */
+function Label({ className, ...props }: React.ComponentProps<'label'>) {
   return (
     <label
       data-slot="label"
@@ -9,20 +14,6 @@ function Label({ className, onMouseDown, ...props }: React.ComponentProps<'label
         'flex items-center gap-2 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50',
         className
       )}
-      onMouseDown={(event) => {
-        // A double-click on the label selects no text around it, unless it
-        // lands in a control the label wraps.
-        if (
-          event.target instanceof Element &&
-          event.target.closest('button, input, select, textarea')
-        ) {
-          return;
-        }
-        onMouseDown?.(event);
-        if (!event.defaultPrevented && event.detail > 1) {
-          event.preventDefault();
-        }
-      }}
       {...props}
     />
   );

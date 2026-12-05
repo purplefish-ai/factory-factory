@@ -261,7 +261,7 @@ describe('Separator', () => {
 });
 
 describe('Label', () => {
-  it('labels its control and keeps a double-click from selecting text', async () => {
+  it('labels its control and keeps its own text unselectable', async () => {
     await render(
       <>
         <Label htmlFor="name">Name</Label>
@@ -270,22 +270,7 @@ describe('Label', () => {
     );
     const label = container.querySelector('label');
     expect(container.querySelector('input')?.labels?.[0]).toBe(label);
-    const single = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 1 });
-    const double = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
-    label?.dispatchEvent(single);
-    label?.dispatchEvent(double);
-    expect(single.defaultPrevented).toBe(false);
-    expect(double.defaultPrevented).toBe(true);
-  });
-
-  it('leaves a double-click in a wrapped control alone', async () => {
-    await render(
-      <Label>
-        Name <input />
-      </Label>
-    );
-    const double = new MouseEvent('mousedown', { bubbles: true, cancelable: true, detail: 2 });
-    container.querySelector('input')?.dispatchEvent(double);
-    expect(double.defaultPrevented).toBe(false);
+    expect(label?.dataset.slot).toBe('label');
+    expect(label?.className).toContain('select-none');
   });
 });
