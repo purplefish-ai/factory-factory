@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { ThemeProvider } from 'next-themes';
 import { expect, within } from 'storybook/test';
+import { ThemeProvider } from '@/client/components/theme-provider';
 import { DiffViewer } from './diff-viewer';
 import { WorkspacePanelProvider } from './workspace-panel-context';
 
@@ -61,13 +61,13 @@ export const SourceDiff: Story = {
   },
 };
 
-// DiffViewer picks its syntax theme from next-themes, so force it as well as the CSS theme.
+// DiffViewer picks its syntax theme from the ThemeProvider, so force it as well as the CSS theme.
 export const SourceDiffDark: Story = {
   ...SourceDiff,
   globals: { theme: 'dark' },
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" forcedTheme="dark">
+      <ThemeProvider forcedTheme="dark">
         <Story />
       </ThemeProvider>
     ),

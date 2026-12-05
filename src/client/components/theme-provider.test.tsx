@@ -13,8 +13,8 @@ beforeEach(async () => {
     'matchMedia',
     vi.fn(() => ({
       matches: false,
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     }))
   );
   document.body.style.backgroundColor = 'rgb(240, 240, 240)';

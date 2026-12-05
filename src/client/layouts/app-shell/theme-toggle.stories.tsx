@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider } from '@/client/components/theme-provider';
 import { ThemeToggle } from './theme-toggle';
 
 const meta = {
@@ -11,7 +11,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider defaultTheme="system">
         <div className="p-4">
           <Story />
         </div>
@@ -28,7 +28,7 @@ export const Default: Story = {};
 export const WithLabel: Story = {
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider defaultTheme="system">
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Theme:</span>
           <Story />

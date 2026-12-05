@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { TRPCError } from '@trpc/server';
-import { ThemeProvider } from 'next-themes';
 import type { CSSProperties } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ThemeProvider } from '@/client/components/theme-provider';
 import { STORY_TRPC_PENDING } from '@/client/testing/storybook-trpc';
 import { FileCode } from './file-code';
 import { FileViewer } from './file-viewer';
@@ -63,7 +63,7 @@ export const AccessibleMonospaceFont: Story = {
 export const DarkMonospaceFont: Story = {
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" forcedTheme="dark">
+      <ThemeProvider forcedTheme="dark">
         <Story />
       </ThemeProvider>
     ),

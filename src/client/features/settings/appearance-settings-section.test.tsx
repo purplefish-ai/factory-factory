@@ -18,7 +18,7 @@ import { AppearanceSettingsSection } from './appearance-settings-section';
 const mocks = vi.hoisted(() => ({ setTheme: vi.fn() }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() }, Toaster: () => null }));
-vi.mock('next-themes', () => ({
+vi.mock('@/client/components/theme-provider', () => ({
   useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: mocks.setTheme }),
 }));
 
@@ -105,7 +105,7 @@ describe('AppearanceSettingsSection', () => {
     await waitForCheck(() => expect(updates()).toEqual([{ appearanceColorScheme: 'github' }]));
   });
 
-  it('switches light and dark mode through next-themes', async () => {
+  it('switches light and dark mode through the ThemeProvider', async () => {
     const container = await render();
     await chooseOption(container, 'appearance-mode', 'Light');
     expect(mocks.setTheme).toHaveBeenCalledWith('light');
