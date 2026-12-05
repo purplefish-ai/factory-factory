@@ -183,17 +183,19 @@ browser globals are excepted.
 
 Oxlint has no cognitive complexity rule, so `complexity` (cyclomatic, at most 30
 per function) and `max-depth` (at most 5 nested blocks) stand in for Biome's
-`noExcessiveCognitiveComplexity` in `src/`, outside tests. Both limits are the
-highest values production code under `src/` reaches today, so they stop a
-function from growing past the current worst case rather than forcing refactors.
-Cyclomatic complexity counts every `case`, `?.` and `??`, so a lower limit would
-flag flat reducers that read easily.
+`noExcessiveCognitiveComplexity` in `src/`, except tests, stories, fixtures and
+test-support paths. Both limits are the highest values production code under
+`src/` reaches today, so they stop a function from growing past the current
+worst case rather than forcing refactors. Cyclomatic complexity counts every
+`case`, `?.` and `??`, so a lower limit would flag flat reducers that read
+easily.
 
-Three Biome rules have no replacement. `noImplicitAnyLet` is covered by the
-compiler: with `strict` and `noImplicitAny`, `tsc` rejects an unannotated `let`
-whose type it cannot infer from its assignments, and the rest are typed by
-control flow. `useSimplifiedLogicExpression` only rewrites boolean expressions
-into an equivalent form, so dropping it loses no correctness check.
+Three Biome rules have no replacement. `noImplicitAnyLet` is stricter than the
+compiler: `noImplicitAny` permits evolving declarations such as
+`let value; value = 1`, which Biome flags even though control flow types them,
+so this drops a lint check rather than one `tsc` repeats.
+`useSimplifiedLogicExpression` only rewrites boolean expressions into an
+equivalent form, so dropping it loses no correctness check.
 `useConsistentArrayType` only chooses between `T[]` and `Array<T>`; Oxlint's
 `typescript/array-type` would rewrite 330 existing types for a style choice, so
 it is not enabled.

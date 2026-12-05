@@ -462,6 +462,7 @@
         "e2e/**",
         "src/**/{testing,test-utils}/**",
         "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}",
+        "src/**/*.{story-fixtures,fixture}.{ts,tsx}",
         "src/client/routes/*-fixture.tsx",
         "src/client/**/*-story.tsx"
       ],
