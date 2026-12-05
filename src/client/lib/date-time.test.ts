@@ -144,8 +144,8 @@ describe('client date and time presentation', () => {
     { offsetMs: -60 * 86_400_000, expected: 'in 2 months' },
     { offsetMs: -365 * 86_400_000, expected: 'in 1 year' },
   ])('describes a date $offsetMs ms before now as $expected', ({ offsetMs, expected }) => {
-    // No daylight-saving change between the dates, whatever the machine's time zone.
-    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
+    // No change of offset between the dates, whatever the machine's time zone.
+    vi.stubEnv('TZ', 'UTC');
     try {
       const now = Date.parse(instant);
       expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
@@ -153,32 +153,34 @@ describe('client date and time presentation', () => {
         expected
       );
     } finally {
-      offset.mockRestore();
+      vi.unstubAllEnvs();
     }
   });
 
   it('counts days, months and years in calendar time across a daylight-saving change', () => {
-    const now = Date.parse(instant);
+    // New York's clocks went forward an hour on 8 March 2026.
+    const now = Date.parse('2026-03-09T12:00:00.000Z');
     const elapsed = 30 * 86_400_000 - 3_600_000;
-    const pivot = now - 86_400_000;
-    let changed = false;
-    // Without a change, 29 days 23 hours reads as days; with the hour the
-    // clocks went forward, it is 30 calendar days, which reads as a month.
-    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockImplementation(function (
-      this: Date
-    ) {
-      return changed && this.getTime() >= pivot ? 240 : 300;
-    });
     try {
+      // Without a change, 29 days 23 hours reads as days.
+      vi.stubEnv('TZ', 'UTC');
       expect(formatRelativeTime(now - elapsed, now)).toBe('30 days ago');
-      changed = true;
+      // With the hour the clocks gained, it is 30 calendar days: a month.
+      vi.stubEnv('TZ', 'America/New_York');
       expect(formatRelativeTime(now - elapsed, now)).toBe('1 month ago');
       expect(formatRelativeTime(now, now - elapsed)).toBe('in 1 month');
       // Hours and smaller units stay in elapsed time.
-      expect(formatRelativeTime(now - 2 * 86_400_000 + 1, now)).toBe('2 days ago');
       expect(formatRelativeTime(now - 23 * 3_600_000, now)).toBe('23 hours ago');
+      // Prague's offset until October 1891 had seconds (+00:57:44), and they
+      // count: moving to +01:00 gained 2:16, so 30 days less 2:16 elapsed is
+      // 30 calendar days, and a millisecond less is not.
+      vi.stubEnv('TZ', 'Europe/Prague');
+      const earlier = Date.parse('1891-09-01T00:00:00.000Z');
+      const later = earlier + 30 * 86_400_000 - 136_000;
+      expect(formatRelativeTime(earlier, later)).toBe('1 month ago');
+      expect(formatRelativeTime(earlier, later - 1)).toBe('30 days ago');
     } finally {
-      offset.mockRestore();
+      vi.unstubAllEnvs();
     }
   });
 

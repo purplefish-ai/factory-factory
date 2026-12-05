@@ -344,6 +344,25 @@ it('filters a custom range by whole local days from the date inputs, up to today
   expect(to.getAttribute('aria-invalid')).toBe('false');
   expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
 
+  // An unfinished entry (a segment blanked while editing) reports an empty
+  // value with badInput, and keeps the applied day without marking it invalid.
+  Object.defineProperty(from, 'validity', { configurable: true, value: { badInput: true } });
+  type(from, '');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+  expect(from.getAttribute('aria-invalid')).toBe('false');
+  // Leaving it unfinished shows the applied day again.
+  void act(() => from.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  expect(from.value).toBe('2026-10-01');
+  Reflect.deleteProperty(from, 'validity');
+
+  // Blanking the last segments fires no input event; leaving the empty input
+  // clears its bound.
+  from.value = '';
+  void act(() => from.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  expect(mocks.query.mock.lastCall?.[0]).toMatchObject({ since: undefined, until: applied.until });
+  type(from, '2026-10-01');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+
   // Clearing an input removes that bound alone.
   type(from, '');
   expect(mocks.query.mock.lastCall?.[0]).toMatchObject({ since: undefined, until: applied.until });

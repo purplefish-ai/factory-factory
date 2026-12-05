@@ -38,9 +38,18 @@ import { useServerLogFilters } from './use-server-log-filters';
 
 /**
  * One end of the custom range: a native date input, which brings the
- * platform's picker and keyboard entry. The picker offers 1970 to today. A day
- * typed outside that range, including each year on the way to a four-digit one
- * (0002, 0020, 0202), stays in the input, marked invalid, and is not applied.
+ * platform's picker and keyboard entry. The picker offers 1970 to today. Only
+ * a complete day in that range, or clearing the input, changes the filter:
+ * - A day outside the range, including each year on the way to a four-digit
+ *   one (0002, 0020, 0202), stays in the input, marked invalid.
+ * - An unfinished entry (a segment still blank, which the input reports as an
+ *   empty value with `badInput`) keeps the day already applied, and goes back
+ *   to showing it when focus leaves.
+ *
+ * The input is uncontrolled: it starts at the applied day and nothing else
+ * sets the filter while it is mounted (Clear unmounts it). It listens to
+ * `input` rather than React's `onChange`, which skips an event whose value is
+ * unchanged, such as the last segment of an unfinished entry being cleared.
  */
 function DateField({
   date,
@@ -52,7 +61,7 @@ function DateField({
   label: string;
 }) {
   const id = useId();
-  const [outOfRange, setOutOfRange] = useState<string>();
+  const [outOfRange, setOutOfRange] = useState(false);
   return (
     <div className="flex flex-col gap-1">
       <SectionLabel asChild>
@@ -63,16 +72,28 @@ function DateField({
         type="date"
         min={toDateInputValue(EARLIEST_LOG_DAY)}
         max={toDateInputValue(new Date())}
-        value={outOfRange ?? (date ? toDateInputValue(date) : '')}
-        aria-invalid={outOfRange !== undefined}
-        onChange={(event) => {
-          const next = parseDateInputValue(event.target.value);
-          if (next && !isLogDayInRange(next, new Date())) {
-            setOutOfRange(event.target.value);
-            return;
+        defaultValue={date ? toDateInputValue(date) : ''}
+        aria-invalid={outOfRange}
+        onInput={(event) => {
+          const { value, validity } = event.currentTarget;
+          const next = parseDateInputValue(value);
+          const unfinished = value === '' && validity.badInput;
+          const outside = next !== undefined && !isLogDayInRange(next, new Date());
+          setOutOfRange(outside);
+          if (!(unfinished || outside) && next?.getTime() !== date?.getTime()) {
+            onSelect(next);
           }
-          setOutOfRange(undefined);
-          onSelect(next);
+        }}
+        onBlur={(event) => {
+          const input = event.currentTarget;
+          if (input.validity.badInput) {
+            // An entry left unfinished goes back to the day still applied.
+            input.value = date ? toDateInputValue(date) : '';
+          } else if (input.value === '' && date) {
+            // Blanking the last segments of an unfinished entry fires no
+            // `input` event, so an input left empty clears its bound here.
+            onSelect(undefined);
+          }
         }}
         className={cn('w-full sm:w-[160px]', !date && 'text-muted-foreground')}
       />

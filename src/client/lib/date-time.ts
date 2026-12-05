@@ -126,7 +126,7 @@ const MINUTES_IN_YEAR = 525_600;
  * replaced: seconds under a minute, minutes under an hour, hours under a day,
  * then days, 30-day months and 365-day years, each rounded to the nearest
  * whole unit (12 months reads as 1 year). Days, months and years discount a
- * daylight-saving change between the two dates.
+ * change of UTC offset (daylight saving) between the two dates.
  */
 function relativeDistance(
   date: Date,
@@ -135,7 +135,7 @@ function relativeDistance(
   const [earlier, later] = date < reference ? [date, reference] : [reference, date];
   const milliseconds = later.getTime() - earlier.getTime();
   const minutes = milliseconds / 60_000;
-  const offsetChangeMinutes = later.getTimezoneOffset() - earlier.getTimezoneOffset();
+  const offsetChangeMinutes = (offsetMilliseconds(later) - offsetMilliseconds(earlier)) / 60_000;
   const calendarMinutes = minutes - offsetChangeMinutes;
   if (minutes < 1) {
     return { count: Math.round(milliseconds / 1000), unit: 'second' };
@@ -154,6 +154,29 @@ function relativeDistance(
     return months === 12 ? { count: 1, unit: 'year' } : { count: months, unit: 'month' };
   }
   return { count: Math.round(calendarMinutes / MINUTES_IN_YEAR), unit: 'year' };
+}
+
+/**
+ * The local time zone's offset from UTC at `date`, in milliseconds, positive
+ * west of Greenwich as `getTimezoneOffset` is. Unlike that, it keeps the
+ * seconds of historical offsets such as Prague's +00:57:44 before 1891, as
+ * date-fns did.
+ */
+function offsetMilliseconds(date: Date): number {
+  const asUtc = new Date(
+    Date.UTC(
+      date.getFullYear(),
+      date.getMonth(),
+      date.getDate(),
+      date.getHours(),
+      date.getMinutes(),
+      date.getSeconds(),
+      date.getMilliseconds()
+    )
+  );
+  // Date.UTC reads years 0-99 as 1900-1999.
+  asUtc.setUTCFullYear(date.getFullYear());
+  return date.getTime() - asUtc.getTime();
 }
 
 /** Valid machine-readable time, including milliseconds; invalid dates omit the attribute. */

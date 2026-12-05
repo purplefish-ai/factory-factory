@@ -200,7 +200,7 @@ arguments are not caught. Its exceptions are the tone map and status-carrying
 board cards and sidebar rows, which tint a whole item rather than show a
 message. `factory/no-arbitrary-font-size` rejects `text-[10px]`, `text-[0.8rem]`
 and other arbitrary font sizes in favor of the type scale; it has no exceptions.
-Both rules take the same `exceptions` map, skip tests, and have the same
+Both rules take an `exceptions` option, skip tests, and have the same
 stale-exception check.
 
 ## Content surfaces
