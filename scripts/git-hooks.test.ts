@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,16 +43,18 @@ function git(cwd: string, ...args: string[]) {
   return result.stdout.trim();
 }
 
-// The repository's own value: this worktree's setting, else the shared one. Global
-// configuration is ignored.
 function hooksPath(cwd: string) {
-  const read = (scope: string) =>
-    spawnSync('git', ['config', scope, '--get', 'core.hooksPath'], {
-      cwd,
-      encoding: 'utf8',
-      env: environment,
-    }).stdout.trim();
-  return read('--worktree') || read('--local');
+  return spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
+    cwd,
+    encoding: 'utf8',
+    env: environment,
+  }).stdout.trim();
+}
+
+function expectShim(worktree: string) {
+  const shim = join(worktree, '.husky', '_', 'pre-commit');
+  expect(statSync(shim).mode & 0o111).not.toBe(0);
+  expect(readFileSync(join(worktree, '.husky', '_', '.gitignore'), 'utf8')).toBe('*\n');
 }
 
 function repository() {
@@ -78,7 +81,8 @@ describe('prepare', () => {
   it('points the checkout at the committed hooks without a hook manager', () => {
     const root = repository();
     expect(runPrepare(root).status).toBe(0);
-    expect(hooksPath(root)).toBe('.husky');
+    expect(hooksPath(root)).toBe('.husky/_');
+    expectShim(root);
   });
 
   it('configures a linked worktree, whose .git is a file', () => {
@@ -87,20 +91,11 @@ describe('prepare', () => {
     const worktree = join(temporaryDirectory(), 'linked');
     git(root, 'worktree', 'add', '-q', worktree);
     expect(runPrepare(worktree).status).toBe(0);
-    expect(hooksPath(worktree)).toBe('.husky');
-    expect(hooksPath(root)).toBe('');
-  });
-
-  it('leaves other worktrees on the shared setting that older branches rely on', () => {
-    const root = repository();
-    git(root, 'commit', '-q', '--allow-empty', '-m', 'initial');
-    // husky stored this in the shared configuration, and older checkouts still use it.
-    git(root, 'config', 'core.hooksPath', '.husky/_');
-    const worktree = join(temporaryDirectory(), 'linked');
-    git(root, 'worktree', 'add', '-q', worktree);
-    expect(runPrepare(worktree).status).toBe(0);
-    expect(hooksPath(worktree)).toBe('.husky');
+    // Worktrees share the setting husky used, which older branches still rely on; each
+    // worktree's ignored shim runs its own checked-out hook.
     expect(hooksPath(root)).toBe('.husky/_');
+    expect(hooksPath(worktree)).toBe('.husky/_');
+    expectShim(worktree);
   });
 
   it.each([
@@ -126,11 +121,15 @@ describe('pre-commit hook', () => {
     expect(readFileSync(hook, 'utf8').split('\n')[0]).toBe('#!/bin/sh');
   });
 
-  it('runs on commit and stops at the first failing check', () => {
+  // Older branches commit the hook without the executable bit.
+  it.each([
+    ['an executable', 0o755],
+    ['a non-executable', 0o644],
+  ])('runs %s hook on commit and stops at the first failing check', (_, mode) => {
     const root = repository();
     mkdirSync(join(root, '.husky'));
     copyFileSync(hook, join(root, '.husky', 'pre-commit'));
-    chmodSync(join(root, '.husky', 'pre-commit'), 0o755);
+    chmodSync(join(root, '.husky', 'pre-commit'), mode);
     expect(runPrepare(root).status).toBe(0);
     // Stand-in pnpm and node log each command; `pnpm run typecheck` fails.
     const bin = temporaryDirectory();

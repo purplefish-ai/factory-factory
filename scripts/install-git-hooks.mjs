@@ -3,7 +3,7 @@
 // directory, with no hook manager. pnpm runs it on every install in a checkout, never for
 // registry installs. Node keeps it working where pnpm runs scripts with cmd.exe.
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { chmodSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 
 // Configure only a checkout whose top level is this package. A source archive has no
 // repository of its own, and Git would otherwise find one that merely encloses it.
@@ -17,17 +17,14 @@ if (topLevel.error) {
   topLevel.status === 0 &&
   realpathSync(topLevel.stdout.trim()) === realpathSync(process.cwd())
 ) {
-  // Set the path for this worktree only. Worktrees share the repository configuration,
-  // and checkouts of older branches rely on husky's shared `.husky/_` value: a shared
-  // `.husky` would make Git skip their hook, which is not executable.
-  for (const args of [
-    ['config', 'extensions.worktreeConfig', 'true'],
-    ['config', '--worktree', 'core.hooksPath', '.husky'],
-  ]) {
-    const result = spawnSync('git', args, { stdio: 'inherit' });
-    if (result.status !== 0) {
-      process.exitCode = result.status ?? 1;
-      break;
-    }
-  }
+  // Git runs hooks from `.husky/_`, as it did under husky, so every worktree shares one
+  // setting whichever branch it has checked out. This worktree's own ignored `.husky/_`
+  // runs its checked-out hook through sh, which needs no executable bit.
+  mkdirSync('.husky/_', { recursive: true });
+  writeFileSync('.husky/_/.gitignore', '*\n');
+  writeFileSync('.husky/_/pre-commit', '#!/bin/sh\nexec sh "$(dirname "$0")/../pre-commit" "$@"\n');
+  // Also covers a shim husky left behind, whose mode writeFileSync would keep.
+  chmodSync('.husky/_/pre-commit', 0o755);
+  const result = spawnSync('git', ['config', 'core.hooksPath', '.husky/_'], { stdio: 'inherit' });
+  process.exitCode = result.status ?? 1;
 }
