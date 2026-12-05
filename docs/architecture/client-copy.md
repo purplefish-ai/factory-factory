@@ -74,10 +74,12 @@ implements these helpers and migrates agents, inbox and logs; this guide and
 that change share the same contract.
 
 Relative times read “now” within five seconds, then “5 seconds ago”, “3 days
-ago” or “in 2 hours” (date-fns strict distance), with the absolute value on
-hover. A relative `Timestamp` stays current from one shared clock (`useNow` in
-`src/client/hooks/use-now.ts`): every second for its first minute, every 30
-seconds for its first hour, then every 5 minutes and, after a day, hourly.
+ago” or “in 2 hours” (`Intl.RelativeTimeFormat` in English, with the units and
+rounding of date-fns' strict distance, which it replaced), with the absolute
+value on hover. A relative `Timestamp` stays current from one shared clock
+(`useNow` in `src/client/hooks/use-now.ts`): every second for its first minute,
+every 30 seconds for its first hour, then every 5 minutes and, after a day,
+hourly.
 
 Keep ISO `dateTime` attributes and raw log timestamps for diagnostic precision.
 An invalid value displays “Unknown date” and omits an invalid ISO attribute.

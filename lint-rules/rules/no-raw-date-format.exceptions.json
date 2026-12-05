@@ -1,3 +1,3 @@
 {
-  "src/client/lib/date-time.ts": "The client's date formatters themselves wrap Intl.DateTimeFormat and date-fns formatDistanceStrict."
+  "src/client/lib/date-time.ts": "The client's date formatters themselves wrap Intl.DateTimeFormat and Intl.RelativeTimeFormat."
 }

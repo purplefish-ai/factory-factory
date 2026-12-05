@@ -120,14 +120,68 @@ describe('client date and time presentation', () => {
     { offsetMs: 60_000, expected: '1 minute ago' },
     { offsetMs: 90 * 60_000, expected: '2 hours ago' },
     { offsetMs: 3 * 86_400_000, expected: '3 days ago' },
+    { offsetMs: 59_499, expected: '59 seconds ago' },
+    { offsetMs: 59_500, expected: '60 seconds ago' },
+    { offsetMs: 89_999, expected: '1 minute ago' },
+    { offsetMs: 90_000, expected: '2 minutes ago' },
+    { offsetMs: 59 * 60_000 + 59_999, expected: '60 minutes ago' },
+    { offsetMs: 90 * 60_000, expected: '2 hours ago' },
+    { offsetMs: 86_399_999, expected: '24 hours ago' },
+    { offsetMs: 86_400_000, expected: '1 day ago' },
+    { offsetMs: 3 * 86_400_000, expected: '3 days ago' },
+    { offsetMs: 29 * 86_400_000 + 43_199_999, expected: '29 days ago' },
+    { offsetMs: 30 * 86_400_000 - 1, expected: '30 days ago' },
+    { offsetMs: 30 * 86_400_000, expected: '1 month ago' },
+    { offsetMs: 45 * 86_400_000, expected: '2 months ago' },
+    { offsetMs: 344 * 86_400_000, expected: '11 months ago' },
+    { offsetMs: 345 * 86_400_000, expected: '1 year ago' },
     { offsetMs: 400 * 86_400_000, expected: '1 year ago' },
+    { offsetMs: 913 * 86_400_000, expected: '3 years ago' },
+    { offsetMs: -6000, expected: 'in 6 seconds' },
+    { offsetMs: -60_000, expected: 'in 1 minute' },
     { offsetMs: -2 * 3_600_000, expected: 'in 2 hours' },
+    { offsetMs: -86_400_000, expected: 'in 1 day' },
+    { offsetMs: -60 * 86_400_000, expected: 'in 2 months' },
+    { offsetMs: -365 * 86_400_000, expected: 'in 1 year' },
   ])('describes a date $offsetMs ms before now as $expected', ({ offsetMs, expected }) => {
-    const now = Date.parse(instant);
-    expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
-    expect(formatRelativeTime(new Date(now - offsetMs).toISOString(), new Date(now))).toBe(
-      expected
-    );
+    // No change of offset between the dates, whatever the machine's time zone.
+    vi.stubEnv('TZ', 'UTC');
+    try {
+      const now = Date.parse(instant);
+      expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
+      expect(formatRelativeTime(new Date(now - offsetMs).toISOString(), new Date(now))).toBe(
+        expected
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('counts days, months and years in calendar time across a daylight-saving change', () => {
+    // New York's clocks went forward an hour on 8 March 2026.
+    const now = Date.parse('2026-03-09T12:00:00.000Z');
+    const elapsed = 30 * 86_400_000 - 3_600_000;
+    try {
+      // Without a change, 29 days 23 hours reads as days.
+      vi.stubEnv('TZ', 'UTC');
+      expect(formatRelativeTime(now - elapsed, now)).toBe('30 days ago');
+      // With the hour the clocks gained, it is 30 calendar days: a month.
+      vi.stubEnv('TZ', 'America/New_York');
+      expect(formatRelativeTime(now - elapsed, now)).toBe('1 month ago');
+      expect(formatRelativeTime(now, now - elapsed)).toBe('in 1 month');
+      // Hours and smaller units stay in elapsed time.
+      expect(formatRelativeTime(now - 23 * 3_600_000, now)).toBe('23 hours ago');
+      // Prague's offset until October 1891 had seconds (+00:57:44), and they
+      // count: moving to +01:00 gained 2:16, so 30 days less 2:16 elapsed is
+      // 30 calendar days, and a millisecond less is not.
+      vi.stubEnv('TZ', 'Europe/Prague');
+      const earlier = Date.parse('1891-09-01T00:00:00.000Z');
+      const later = earlier + 30 * 86_400_000 - 136_000;
+      expect(formatRelativeTime(earlier, later)).toBe('1 month ago');
+      expect(formatRelativeTime(earlier, later - 1)).toBe('30 days ago');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each([new Date(Number.NaN), Number.NaN, Infinity])(

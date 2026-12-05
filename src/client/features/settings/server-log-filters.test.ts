@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   computeTimeRange,
   initialLogFilters,
+  isLogDayInRange,
   isRelativeTimeRange,
   type LogFilters,
   LogLevelFilterSchema,
@@ -9,6 +10,8 @@ import {
   LogTimeRangeSchema,
   logFiltersReducer,
   logsQueryInput,
+  parseDateInputValue,
+  toDateInputValue,
   toMinute,
 } from './server-log-filters';
 
@@ -117,6 +120,49 @@ describe('computeTimeRange', () => {
       until: undefined,
     });
   });
+});
+
+describe('date input values', () => {
+  it('names the local calendar day, whatever the time of day', () => {
+    expect(toDateInputValue(new Date(2026, 9, 1))).toBe('2026-10-01');
+    expect(toDateInputValue(new Date(2026, 9, 1, 23, 59, 59, 999))).toBe('2026-10-01');
+    expect(toDateInputValue(new Date(2026, 11, 31, 0, 0, 0, 1))).toBe('2026-12-31');
+  });
+
+  it('reads a value as local midnight on that day', () => {
+    expect(parseDateInputValue('2026-10-01')).toEqual(new Date(2026, 9, 1));
+    expect(parseDateInputValue('2024-02-29')).toEqual(new Date(2024, 1, 29));
+    const early = parseDateInputValue('0050-03-04');
+    expect(early && toDateInputValue(early)).toBe('0050-03-04');
+  });
+
+  it('round-trips through the custom range as that whole local day', () => {
+    const day = parseDateInputValue('2026-10-01');
+    expect(computeTimeRange('custom', day, day, MINUTE)).toEqual({
+      since: new Date(2026, 9, 1).toISOString(),
+      until: new Date(2026, 9, 1, 23, 59, 59, 999).toISOString(),
+    });
+  });
+
+  it('applies days from 1970 to today', () => {
+    const now = new Date(2026, 9, 27, 8, 30);
+    expect(isLogDayInRange(new Date(2026, 9, 27), now)).toBe(true);
+    expect(isLogDayInRange(new Date(1970, 0, 1), now)).toBe(true);
+    expect(isLogDayInRange(new Date(2026, 9, 28), now)).toBe(false);
+    expect(isLogDayInRange(new Date(1969, 11, 31), now)).toBe(false);
+    // A year typed one digit at a time passes through 0002, 0020 and 0202.
+    for (const typing of ['0002-10-01', '0020-10-01', '0202-10-01']) {
+      const day = parseDateInputValue(typing);
+      expect(day && isLogDayInRange(day, now)).toBe(false);
+    }
+  });
+
+  it.each(['', '2026-13-01', '2026-02-30', '2026-1-1', '20261001', 'not a date'])(
+    'reads %j as no date',
+    (value) => {
+      expect(parseDateInputValue(value)).toBeUndefined();
+    }
+  );
 });
 
 describe('isRelativeTimeRange', () => {
