@@ -29,7 +29,6 @@ import { checkServePrerequisites } from './serve-prerequisites';
 import { registerServeShutdownHandlers, removeServePortFile } from './serve-shutdown';
 import { ensureServeTools } from './setup-prerequisites.mjs';
 import { NativeBindingError, probeSqliteDrivers, resolveSqliteDrivers } from './sqlite-runtime.mjs';
-import { registerStudioCommand } from './studio';
 import { runSupervisedServeSession } from './supervised-serve-session';
 import { registerTailscaleCommand } from './tailscale';
 
@@ -358,12 +357,6 @@ program
       process.exit(1);
     }
   });
-
-// ============================================================================
-// db:studio command
-// ============================================================================
-
-registerStudioCommand(program, PROJECT_ROOT);
 
 // ============================================================================
 // backup command

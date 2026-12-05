@@ -54,8 +54,9 @@ pnpm start
 
 The app stores its database at `~/factory-factory/data.db` by default;
 `DATABASE_PATH` and `BASE_DIR` override that location. Use `pnpm db:studio` to
-inspect it. Follow the Prisma schema row below for migrations and generated
-client changes.
+inspect that database in Prisma Studio; it is a checkout-only command, because
+the Prisma CLI is a development dependency. Follow the Prisma schema row below
+for migrations and generated client changes.
 
 Worktrees on different branches often share that database, so one branch can
 apply migrations another branch does not have. Production launches refuse such a
@@ -272,7 +273,7 @@ seconds in the same conditions, of which Oxlint took about 33.
 | `scripts/check-critical-coverage.mjs`                                                                                                                                                                | Coverage below per-file and per-group floors                                                            | 152 / 0 / 0     | Not measured    | CI test job, `pnpm test:coverage`                  | None: `vitest.coverage.ts` sets global thresholds only                                                                                                                |
 | `scripts/check-client-chunk-budget.mjs`                                                                                                                                                              | Client chunks over their byte budgets                                                                   | 175 / 257 / 0   | 1.0             | `pnpm build`                                       | None                                                                                                                                                                  |
 | `scripts/check-production-artifact.mjs`                                                                                                                                                              | Test, fixture and script files in the build output or tarball                                           | 33 / 87 / 0     | 0.2             | `pnpm build`, `prepack`, npm publish               | None: production code importing a testing module passes every static check                                                                                            |
-| `scripts/check-prisma-versions.mjs`                                                                                                                                                                  | Unpinned or mismatched Prisma packages                                                                  | 35 / 80 / 0     | 0.2             | npm publish                                        | None                                                                                                                                                                  |
+| `scripts/check-prisma-versions.mjs`                                                                                                                                                                  | Unpinned, mismatched or misplaced Prisma packages                                                       | 50 / 129 / 0    | 0.2             | npm publish                                        | None                                                                                                                                                                  |
 | `scripts/check-packed-consumer.sh`, `scripts/check-packed-serve.mjs`, `scripts/check-installed-native-runtime.mjs`, `scripts/check-packed-recovery.mjs`, `scripts/check-packed-windows-recovery.mjs` | A packed CLI that fails to install, start, run a workspace turn or recover                              | 631 / 0 / 0     | Not run locally | CI minimum Node, npm publish                       | None                                                                                                                                                                  |
 
 `scripts/check-child-notification-duplicates.sh` is a manual database

@@ -9,11 +9,10 @@ the repository root.
 ## Owns, and does not own
 
 This directory owns the commands registered in `index.ts` (`serve`,
-`db:migrate`, `db:studio`, `backup`, `build`, `proxy`, `tailscale`, and the
-bundled `claude` and `codex` CLIs). For a production `ff serve` it also owns
-installing an application update, the update status while the backend is stopped
-or replaced, recovering an interrupted update, and restarting the backend. It
-does not own:
+`db:migrate`, `backup`, `build`, `proxy`, `tailscale`, and the bundled `claude`
+and `codex` CLIs). For a production `ff serve` it also owns installing an
+application update, the update status while the backend is stopped or replaced,
+recovering an interrupted update, and restarting the backend. It does not own:
 
 - When an update may start, and the admission gate that drains agent work first:
   the backend, described in the
@@ -115,5 +114,5 @@ does not own:
   which `DATABASE_PATH` and `BASE_DIR` choose separately), by default in
   `db-backups/` beside the database and never pruned. A restore reads one only
   through `readBackup`. `backup.test.ts`.
-- `proxy-mode.ts`, `tailscale.ts`, `studio.ts`, `build-command.ts`, `claude.ts`
-  and `codex.ts` register the other commands.
+- `proxy-mode.ts`, `tailscale.ts`, `build-command.ts`, `claude.ts` and
+  `codex.ts` register the other commands.
