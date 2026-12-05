@@ -4,10 +4,10 @@
 TypeScript checks in `.oxlintrc.json`, including native type-aware floating and
 misused promise checks through the pinned `oxlint-tsgolint` engine. The root
 `options.typeAware` setting applies to the CLI and the Oxc editor extension.
-Biome preserves the existing hook order, exhaustive dependencies and remaining
-checks, including its promise coverage while equivalence is still evaluated. The
-repository already uses the TypeScript 7 compiler via `@typescript/native` while
-keeping the TypeScript 6 JavaScript API for tooling.
+Oxlint alone owns those promise checks. Biome preserves the existing hook order,
+exhaustive dependencies and remaining checks. The repository already uses the
+TypeScript 7 compiler via `@typescript/native` while keeping the TypeScript 6
+JavaScript API for tooling.
 
 [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) owns formatting and
 import sorting. `.oxfmtrc.json` keeps two-space indentation, single quotes,
@@ -139,14 +139,14 @@ of dependency arrays. Explicit rules that remain are `noImplicitAnyLet`,
 `noAssignInExpressions`, `noBannedTypes`, `noExcessiveCognitiveComplexity`,
 `useSimplifiedLogicExpression`, `noDelete`, `useExhaustiveDependencies`,
 `useHookAtTopLevel`, `useConsistentArrayType`, `noConfusingVoidType`,
-`useAwait`, `noFloatingPromises`, `noMisusedPromises`, `useOptionalChain`,
-`noAccumulatingSpread`, `noUnusedImports`, `noEmptyBlockStatements` and
-`noDangerouslySetInnerHtml`. The existing recommended preset remains for other
-checks until their coverage has been compared. Rules explicitly migrated to
-Oxlint are disabled in Biome. The existing cognitive-complexity exceptions
-remain file-specific. `noTemplateCurlyInString` is off for tests under
-`lint-rules/` and `scripts/`, whose fixtures quote source code and GitHub
-Actions expressions containing `${...}`.
+`useAwait`, `useOptionalChain`, `noAccumulatingSpread`, `noUnusedImports`,
+`noEmptyBlockStatements` and `noDangerouslySetInnerHtml`. The existing
+recommended preset remains for other checks until their coverage has been
+compared. Rules explicitly migrated to Oxlint are disabled in Biome. The
+existing cognitive-complexity exceptions remain file-specific.
+`noTemplateCurlyInString` is off for tests under `lint-rules/` and `scripts/`,
+whose fixtures quote source code and GitHub Actions expressions containing
+`${...}`.
 
 `pnpm lint` runs Biome with `--error-on-warnings`, as it runs Oxlint with
 `--deny-warnings`, so a warning from the recommended preset fails CI instead of
@@ -158,8 +158,9 @@ different coverage. For example, native hook naming checks flag Storybook render
 callbacks, and native array syntax differs for complex generic types. The
 migration preserves existing behavior through Biome rather than introducing
 application refactors or suppressions. The type-aware promise checks are enabled
-after reviewing their newly detected findings. Other differences remain covered
-by Biome.
+after reviewing their newly detected findings, and Biome's duplicate
+`noFloatingPromises` and `noMisusedPromises` are off. Other differences remain
+covered by Biome.
 
 Biome also preserves underscore-prefixed unused import detection, empty function
 body detection and dangerous HTML checks for `React.createElement` in `.ts` and

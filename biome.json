@@ -81,10 +81,6 @@
         "noArrayIndexKey": "off",
         "noUnsafeDeclarationMerging": "off"
       },
-      "nursery": {
-        "noFloatingPromises": "error",
-        "noMisusedPromises": "error"
-      },
       "complexity": {
         "noBannedTypes": "error",
         "noExcessiveCognitiveComplexity": "error",
