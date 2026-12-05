@@ -854,6 +854,7 @@ describe('configureDomainBridges', () => {
       configureDomainBridges(createBridgeServices({ widgetSpike }));
       const bridge = getBridge(sessionLifecycleService.configure);
 
+      expect(bridge.archiveTranscript).toBeDefined();
       await bridge.archiveTranscript?.hydrate('s1');
       expect(widgetSpike.hydrate).toHaveBeenCalledExactlyOnceWith('s1');
     });
@@ -862,6 +863,7 @@ describe('configureDomainBridges', () => {
       configureDomainBridges(createBridgeServices());
       const bridge = getBridge(sessionLifecycleService.configure);
 
+      expect(bridge.archiveTranscript).toBeDefined();
       await expect(bridge.archiveTranscript?.hydrate('s1')).resolves.toBeUndefined();
     });
 

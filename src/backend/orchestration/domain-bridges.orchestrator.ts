@@ -141,6 +141,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     workspaceRunScriptService,
     workspaceSnapshotStore,
     workspaceStateMachine,
+    widgetSpike,
   } = services;
   const logger = createLogger('domain-bridges');
   workspaceDataService.configureDeletionCapture(captureWorkspaceRunResults);
@@ -242,7 +243,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     // removes, so a closing chat copies them into its archive first.
     archiveTranscript: {
       hydrate: async (sessionId) => {
-        await services.widgetSpike?.hydrate(sessionId);
+        await widgetSpike?.hydrate(sessionId);
       },
     },
   });

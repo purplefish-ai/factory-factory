@@ -3,7 +3,8 @@
 Archives a closed session: a transcript file under the worktree's
 `.context/closed-sessions/` and a `ClosedSession` row, and reads both back. The
 [capsule guide](../../AGENTS.md) covers the capsule. Bare file names below are
-in this directory; paths that start with `src/` are from the repository root.
+in this directory; paths that start with `src/` or `e2e/` are from the
+repository root.
 
 ## Owns, and does not own
 
