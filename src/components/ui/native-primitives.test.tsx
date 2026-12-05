@@ -215,6 +215,13 @@ describe('Progress', () => {
     expect(bar?.firstElementChild?.getAttribute('style')).toContain('translateX(-100%)');
   });
 
+  it('draws an empty indeterminate bar for a maximum of zero', async () => {
+    await render(<Progress value={5} max={0} />);
+    const bar = container.querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('data-state')).toBe('indeterminate');
+    expect(bar?.firstElementChild?.getAttribute('style')).toContain('translateX(-100%)');
+  });
+
   it('announces a value outside the range at the nearer end', async () => {
     await render(<Progress value={140} />);
     const bar = container.querySelector('[role="progressbar"]');

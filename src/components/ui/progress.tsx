@@ -16,7 +16,7 @@ function Progress({ className, value, max = 100, ...props }: ProgressProps) {
   const known = typeof value === 'number' && Number.isFinite(value) && max > 0;
   // A value outside 0..max is shown and announced at the nearer end.
   const shown = known ? Math.min(max, Math.max(0, value)) : 0;
-  const percent = (shown / max) * 100;
+  const percent = known ? (shown / max) * 100 : 0;
   const state = known ? (shown >= max ? 'complete' : 'loading') : 'indeterminate';
   return (
     <div
