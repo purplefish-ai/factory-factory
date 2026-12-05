@@ -3,7 +3,8 @@
 Archives a closed session: a transcript file under the worktree's
 `.context/closed-sessions/` and a `ClosedSession` row, and reads both back. The
 [capsule guide](../../AGENTS.md) covers the capsule. Bare file names below are
-in this directory; paths that start with `src/` are from the repository root.
+in this directory; paths that start with `src/` or `e2e/` are from the
+repository root.
 
 ## Owns, and does not own
 
@@ -52,6 +53,12 @@ The capsule barrel exports the types `ClosedSessionTranscript` and
   `closed-session-reader.test.ts`.
 - A malformed body fails the full read with an application error even when the
   header still yields an identity. `closed-session-reader.test.ts`.
+- A closing chat's archive includes the rows the lifecycle's `archiveTranscript`
+  bridge restores (the sandbox widget prototype's sidecar, which permanent
+  deletion removes), in transcript order.
+  `../lifecycle/session-workflow-finalizer.test.ts`,
+  `src/backend/orchestration/domain-bridges.orchestrator.test.ts`,
+  `e2e/sandbox/a2ui-closed-chat-widget.spec.ts` (with `FF_A2UI_SPIKE=1`).
 - An archived identity only selects which provider history to search: delivery
   is proven by a user message carrying the marker, and a known live Codex
   account must equal the archived one. `../delivery/session-pr-receipt.test.ts`.

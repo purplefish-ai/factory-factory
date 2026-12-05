@@ -70,6 +70,8 @@ export type BridgeServices = PRMonitoringServices & {
     start(): void;
     stop(): Promise<void>;
   };
+  /** The sandbox widget prototype, present only with `FF_A2UI_SPIKE=1`. */
+  widgetSpike?: { hydrate(sessionId: string): Promise<void> };
   chatEventForwarderService: typeof chatEventForwarderService;
   sessionDispatchService: Pick<
     typeof sessionDispatchService,
@@ -139,6 +141,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     workspaceRunScriptService,
     workspaceSnapshotStore,
     workspaceStateMachine,
+    widgetSpike,
   } = services;
   const logger = createLogger('domain-bridges');
   workspaceDataService.configureDeletionCapture(captureWorkspaceRunResults);
@@ -235,6 +238,13 @@ export function configureDomainBridges(services: BridgeServices): void {
     messageQueue: {
       tryDispatchNextMessage: (sessionId, options) =>
         sessionDispatchService.tryDispatchNextMessage(sessionId, ...(options ? [options] : [])),
+    },
+    // Widget rows live in the prototype's sidecar, which permanent deletion
+    // removes, so a closing chat copies them into its archive first.
+    archiveTranscript: {
+      hydrate: async (sessionId) => {
+        await widgetSpike?.hydrate(sessionId);
+      },
     },
   });
 

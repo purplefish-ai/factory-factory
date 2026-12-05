@@ -2,7 +2,10 @@ import { createLogger } from '@/backend/services/logger.service';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import type { PersistClosedSessionInput } from '@/backend/services/session/service/archive/closed-session-persistence.service';
-import type { SessionLifecycleWorkspaceBridge } from '@/backend/services/session/service/bridges';
+import type {
+  SessionArchiveTranscriptBridge,
+  SessionLifecycleWorkspaceBridge,
+} from '@/backend/services/session/service/bridges';
 import { getProviderHistorySessionId } from '@/backend/services/session/service/data/session-provider-history-hydrator';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
 import { schedulePRDiscovery } from '@/backend/services/session/service/delivery/session-pr-discovery.service';
@@ -40,13 +43,18 @@ type WorkflowFinalizerDependencies = {
 
 export class SessionWorkflowFinalizer {
   private workspaceBridge: SessionLifecycleWorkspaceBridge | null = null;
+  private archiveTranscriptBridge: SessionArchiveTranscriptBridge | null = null;
   private readonly persistedTransientSessionIds = new Set<string>();
   private readonly transientSessionPersistenceOperations = new Map<string, Promise<void>>();
 
   constructor(private readonly dependencies: WorkflowFinalizerDependencies) {}
 
-  configure(bridges: { workspace: SessionLifecycleWorkspaceBridge }): void {
+  configure(bridges: {
+    workspace: SessionLifecycleWorkspaceBridge;
+    archiveTranscript?: SessionArchiveTranscriptBridge;
+  }): void {
     this.workspaceBridge = bridges.workspace;
+    this.archiveTranscriptBridge = bridges.archiveTranscript ?? null;
   }
 
   /** A session deleted by another path no longer needs its transient archive marker. */
@@ -106,6 +114,9 @@ export class SessionWorkflowFinalizer {
       workspace: { worktreePath: workspace.worktreePath },
     });
     await this.dependencies.lifecycleEventService.hydrate(sessionId);
+    // A closed chat may no longer have its store: rows kept outside the capsule
+    // would otherwise be missing from the archive.
+    await this.archiveTranscriptBridge?.hydrate(sessionId);
     const messages = this.dependencies.sessionDomainService.getTranscriptSnapshot(sessionId);
     const providerSessionId = getProviderHistorySessionId({ ...session, workspace });
     if (
