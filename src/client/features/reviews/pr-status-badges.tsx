@@ -128,7 +128,7 @@ interface CICheckItemProps {
 function CICheckItem({ check }: CICheckItemProps) {
   const { tone, label } = getCheckPresentation(check);
   const content = (
-    <div className="flex items-center gap-2 py-1 px-2 rounded hover:bg-muted/50 transition-colors group">
+    <div className="flex items-center gap-2 py-1 px-2 rounded-sm hover:bg-muted/50 transition-colors group">
       <span className="w-4 flex-shrink-0 flex justify-center">
         <StatusIcon tone={tone} />
       </span>

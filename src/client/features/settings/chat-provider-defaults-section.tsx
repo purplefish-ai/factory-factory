@@ -73,8 +73,8 @@ export function ChatProviderDefaultsSection() {
               label="Default Claude model"
               description={
                 <>
-                  Claude aliases like <code className="rounded bg-muted px-1">sonnet</code> and{' '}
-                  <code className="rounded bg-muted px-1">opus</code> are supported.
+                  Claude aliases like <code className="rounded-md bg-muted px-1">sonnet</code> and{' '}
+                  <code className="rounded-md bg-muted px-1">opus</code> are supported.
                 </>
               }
               saving={updateSettings.isSaving('defaultClaudeModel')}

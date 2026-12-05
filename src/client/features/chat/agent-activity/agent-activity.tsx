@@ -214,7 +214,7 @@ export const MessageItem = memo(function MessageItem({
             {/* Text */}
             {message.text && (
               <div className="relative w-full max-w-full">
-                <div className="w-full rounded border border-border/70 bg-muted/35 px-3 py-2 break-words text-sm text-left whitespace-pre-wrap">
+                <div className="w-full rounded-md border border-border/70 bg-muted/35 px-3 py-2 break-words text-sm text-left whitespace-pre-wrap">
                   {userText}
                 </div>
               </div>

@@ -40,7 +40,7 @@ function searchTrigger() {
     >
       <MagnifyingGlassIcon />
       <span className="hidden @[72rem]/header:inline">Search</span>
-      <kbd className="hidden rounded border px-1 text-2xs font-normal @[72rem]/header:inline">
+      <kbd className="hidden rounded-sm border px-1 text-2xs font-normal @[72rem]/header:inline">
         {formatShortcut('app.search')}
       </kbd>
     </Button>

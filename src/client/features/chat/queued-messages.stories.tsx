@@ -12,7 +12,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <div className="w-full max-w-xl border rounded">
+      <div className="w-full max-w-xl border rounded-md">
         <Story />
       </div>
     ),

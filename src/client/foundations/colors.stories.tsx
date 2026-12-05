@@ -178,7 +178,7 @@ function ColorTokens({ dark = false }: { dark?: boolean }) {
             return (
               <div
                 key={surface}
-                className="rounded border p-3"
+                className="rounded-md border p-3"
                 style={{ background: `var(--${surface})` }}
               >
                 <p className="text-sm text-muted-foreground/80">Log source / {surface}</p>

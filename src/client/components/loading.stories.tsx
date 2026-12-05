@@ -40,7 +40,7 @@ export const LongMessage: Story = {
 export const InSmallContainer: Story = {
   decorators: [
     (Story) => (
-      <div className="size-[200px] border rounded">
+      <div className="size-[200px] border rounded-md">
         <Story />
       </div>
     ),
@@ -54,7 +54,7 @@ export const InSmallContainer: Story = {
 export const Compact: Story = {
   decorators: [
     (Story) => (
-      <div className="w-[280px] h-[160px] border rounded">
+      <div className="w-[280px] h-[160px] border rounded-md">
         <Story />
       </div>
     ),

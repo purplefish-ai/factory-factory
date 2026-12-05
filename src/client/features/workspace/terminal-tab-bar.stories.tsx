@@ -21,7 +21,7 @@ const meta: Meta<typeof TerminalTabBar> = {
     onNewTab: () => undefined,
   },
   render: (args) => (
-    <div className="w-[600px] rounded border bg-background text-foreground">
+    <div className="w-[600px] rounded-md border bg-background text-foreground">
       <div className="border-b px-2 py-1">
         <TerminalTabBar {...args} />
       </div>

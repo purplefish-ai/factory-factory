@@ -276,6 +276,7 @@
       "rules": {
         "factory/focus-ring": "error",
         "factory/no-raw-prose": "error",
+        "factory/radius-scale": "error",
         "factory/size-utility": "error"
       }
     },
@@ -317,6 +318,7 @@
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
         "factory/no-raw-prose": "off",
+        "factory/radius-scale": "off",
         "factory/size-utility": "off",
         "factory/typed-browser-events": "off"
       }

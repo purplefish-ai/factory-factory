@@ -162,7 +162,7 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
         }
         // Inline code
         return (
-          <code className="bg-muted px-1.5 py-0.5 rounded text-xs" {...props}>
+          <code className="bg-muted px-1.5 py-0.5 rounded-md text-xs" {...props}>
             {children}
           </code>
         );

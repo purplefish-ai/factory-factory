@@ -67,7 +67,7 @@ export const Surfaces: Story = {
       <OutputBlock tone="subtle" maxHeight="lg" wrap>
         {JSON.stringify({ tool: 'AskUserQuestion', result: 'Group by workspace' }, null, 2)}
       </OutputBlock>
-      <div className="rounded bg-success/10 px-1.5 py-1">
+      <div className="rounded-md bg-success/10 px-1.5 py-1">
         <div className="mb-0.5 text-2xs font-medium text-success">Add</div>
         <OutputBlock tone="none" maxHeight="xs">
           {LONG_OUTPUT}

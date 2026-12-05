@@ -2,7 +2,7 @@ import { describeRuleFixtures } from '../testing/rule-fixtures';
 
 describeRuleFixtures('focus-ring', {
   rejected: [
-    'const c = "rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";',
+    'const c = "rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";',
     'const x = <a className="hover:underline focus-visible:outline-ring" />;',
     // A stacked variant still hand-rolls the ring.
     'const c = "after:absolute after:inset-0 outline-none focus-visible:after:ring-2";',

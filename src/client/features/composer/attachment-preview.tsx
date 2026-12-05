@@ -101,7 +101,7 @@ export function AttachmentPreview({
               aria-label={clickable ? `View ${attachment.name}` : undefined}
             >
               {/* Thumbnail for images, icon for text */}
-              <div className="relative size-12 flex-shrink-0 overflow-hidden rounded flex items-center justify-center">
+              <div className="relative size-12 flex-shrink-0 overflow-hidden rounded-md flex items-center justify-center">
                 {isText ? (
                   <div className="h-full w-full bg-muted flex items-center justify-center">
                     <FileTextIcon className="size-6 text-muted-foreground" />

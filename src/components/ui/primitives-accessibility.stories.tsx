@@ -83,7 +83,7 @@ export const DropdownInsets: Story = {
 export const ContextInsets: Story = {
   render: () => (
     <ContextMenu>
-      <ContextMenuTrigger className="block w-64 rounded border p-4">
+      <ContextMenuTrigger className="block w-64 rounded-md border p-4">
         Right-click for menu padding
       </ContextMenuTrigger>
       <ContextMenuContent>

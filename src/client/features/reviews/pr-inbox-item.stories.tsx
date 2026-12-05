@@ -12,7 +12,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <div className="w-[400px] border rounded p-2">
+      <div className="w-[400px] border rounded-md p-2">
         <Story />
       </div>
     ),
@@ -148,7 +148,7 @@ export const Interactive: Story = {
     const prs = [mockPR, mockApprovedPR, mockDraftPR, mockFailingPR];
 
     return (
-      <div className="w-[400px] border rounded p-2 space-y-1">
+      <div className="w-[400px] border rounded-md p-2 space-y-1">
         {prs.map((pr, index) => (
           <PRInboxItem
             key={pr.number}

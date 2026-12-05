@@ -40,7 +40,7 @@ function ReplayPreview({ truncated = false }: { truncated?: boolean }) {
         {replayed ? 'Reconnected: server output restored.' : 'Disconnected while tests finish.'}
       </p>
       <Button onClick={toggle}>{replayed ? 'Reset preview' : 'Replay reconnect buffer'}</Button>
-      <div className="h-[280px] overflow-hidden rounded border bg-background">
+      <div className="h-[280px] overflow-hidden rounded-md border bg-background">
         <TerminalInstance
           output={output}
           onData={() => undefined}
@@ -92,7 +92,7 @@ function StreamingPreview() {
         Chunks past the 128K-character replay window are appended to xterm, not repainted.
       </p>
       <Button onClick={stream}>Stream past the replay window</Button>
-      <div className="h-[280px] overflow-hidden rounded border bg-background">
+      <div className="h-[280px] overflow-hidden rounded-md border bg-background">
         <TerminalInstance
           output={output}
           onData={() => undefined}

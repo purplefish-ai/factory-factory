@@ -15,7 +15,7 @@ it('renders extra-small muted output that scrolls sideways and does not cap its 
   expect(html.startsWith('<pre')).toBe(true);
   expect(html).toContain('{&quot;a&quot;: 1}');
   const classes = classesOf(<OutputBlock>x</OutputBlock>);
-  for (const name of ['text-xs', 'overflow-x-auto', 'rounded', 'bg-muted', 'px-1.5', 'py-1']) {
+  for (const name of ['text-xs', 'overflow-x-auto', 'rounded-md', 'bg-muted', 'px-1.5', 'py-1']) {
     expect(classes).toContain(name);
   }
   expect([...classes].some((name) => name.startsWith('max-h-'))).toBe(false);
@@ -45,6 +45,6 @@ it('tints errors and drops the surface for a caller-drawn box', () => {
   expect(danger).toContain('text-destructive');
   expect(danger).not.toContain('bg-muted');
   const none = classesOf(<OutputBlock tone="none">x</OutputBlock>);
-  expect(none).not.toContain('rounded');
+  expect([...none].some((name) => name.startsWith('rounded'))).toBe(false);
   expect([...none].some((name) => name.startsWith('bg-') || name.startsWith('p'))).toBe(false);
 });

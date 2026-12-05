@@ -22,7 +22,7 @@ function DiffStoryContent({
   return (
     <div
       ref={viewport}
-      className="h-[480px] w-full max-w-4xl overflow-auto border rounded bg-background text-foreground"
+      className="h-[480px] w-full max-w-4xl overflow-auto border rounded-md bg-background text-foreground"
     >
       <DiffLines
         lines={lines}

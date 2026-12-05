@@ -2,13 +2,13 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useMemo } from 'react';
 import { ProjectIssuesState } from '@/client/features/project-issues';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { KANBAN_COLUMN_CLASS_NAME } from './board-view';
 import { InlineWorkspaceForm } from './inline-workspace-form';
 import { IssueCard } from './issue-card';
 import type { ColumnConfig } from './kanban-column';
+import { KanbanColumnHeader } from './kanban-column-header';
 import {
   useKanbanActions,
   useKanbanIssues,
@@ -42,15 +42,7 @@ export function IssuesColumn({
 
   return (
     <div data-todo-column className={KANBAN_COLUMN_CLASS_NAME}>
-      {/* Column header and mobile section heading */}
-      <div className="flex h-13 shrink-0 items-center justify-between px-3 py-3 bg-muted/50 rounded-t-lg">
-        <div className="flex items-center gap-2">
-          <h3 className="font-semibold text-sm">{column.label}</h3>
-          <Badge variant="secondary" size="count">
-            {issues.length}
-          </Badge>
-        </div>
-      </div>
+      <KanbanColumnHeader label={column.label} count={issues.length} />
 
       {/* Column Content */}
       <div className="flex flex-col gap-3 flex-1 md:overflow-y-auto p-3 min-h-0 rounded-b-lg bg-muted/50">

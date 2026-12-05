@@ -1,5 +1,4 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -7,6 +6,7 @@ import type { KanbanColumn as KanbanColumnType } from '@/shared/core';
 import type { ColumnSelectionState } from './board-selection';
 import { KANBAN_COLUMN_CLASS_NAME, type WaitingSortOrder } from './board-view';
 import { KanbanCard, type WorkspaceWithKanban } from './kanban-card';
+import { KanbanColumnHeader } from './kanban-column-header';
 import { WaitingSortMenu } from './waiting-sort-menu';
 
 // UI column IDs include ISSUES (UI-only) plus the database enum values
@@ -81,10 +81,12 @@ export function KanbanColumn({
 
   return (
     <div className={KANBAN_COLUMN_CLASS_NAME}>
-      {/* Section headings remain visible in the stacked mobile list. */}
-      <div className="flex h-13 shrink-0 items-center justify-between px-3 py-3 bg-muted/50 rounded-t-lg">
-        <div className="flex items-center gap-2">
-          {selection && !isEmpty && (
+      <KanbanColumnHeader
+        label={column.label}
+        count={workspaces.length}
+        leading={
+          selection &&
+          !isEmpty && (
             <Checkbox
               aria-label={`Select all in ${column.label}`}
               checked={
@@ -95,32 +97,32 @@ export function KanbanColumn({
                 selection.onToggleAll();
               }}
             />
-          )}
-          <h3 className="font-semibold text-sm">{column.label}</h3>
-          <Badge variant="secondary" size="count">
-            {workspaces.length}
-          </Badge>
-        </div>
-        {showSortMenu && (
-          <WaitingSortMenu value={waitingSortOrder} onChange={onWaitingSortOrderChange} />
-        )}
-        {showBulkArchiveButton && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={onBulkArchive}
-                pending={isBulkArchiving}
-              >
-                <ArchiveIcon />
-                <span className="ml-1 text-xs">Archive All</span>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Archive all workspaces in this column</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
+          )
+        }
+        actions={
+          <>
+            {showSortMenu && (
+              <WaitingSortMenu value={waitingSortOrder} onChange={onWaitingSortOrderChange} />
+            )}
+            {showBulkArchiveButton && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    onClick={onBulkArchive}
+                    pending={isBulkArchiving}
+                  >
+                    <ArchiveIcon />
+                    <span className="ml-1 text-xs">Archive All</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Archive all workspaces in this column</TooltipContent>
+              </Tooltip>
+            )}
+          </>
+        }
+      />
 
       {/* Column Content */}
       <div className="flex flex-col gap-3 flex-1 md:overflow-y-auto p-3 min-h-0 rounded-b-lg bg-muted/50">

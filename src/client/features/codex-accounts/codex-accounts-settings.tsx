@@ -114,7 +114,7 @@ export function CodexAccountsView({
           {account.kind === 'NATIVE_DEFAULT' && (
             <p className="text-xs text-muted-foreground">
               To reconnect this native account, run{' '}
-              <code className="rounded bg-muted px-1">ff codex login</code> in your terminal.
+              <code className="rounded-md bg-muted px-1">ff codex login</code> in your terminal.
             </p>
           )}
           <AccountUsage usage={account.usage} />

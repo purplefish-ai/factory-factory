@@ -21,7 +21,7 @@ function ShellContent() {
             className="w-48 shrink-0 border-r bg-sidebar p-4 text-sidebar-foreground"
           >
             <p className="font-semibold">Factory Factory</p>
-            <p className="mt-4 rounded bg-sidebar-accent p-2 text-sm text-sidebar-accent-foreground">
+            <p className="mt-4 rounded-md bg-sidebar-accent p-2 text-sm text-sidebar-accent-foreground">
               Workspaces
             </p>
             <p className="mt-2 text-sm">Reviews</p>

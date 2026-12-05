@@ -119,7 +119,7 @@ const TaskToolRenderer = memo(function TaskToolRenderer({
       </div>
       {description && <div className="text-xs text-muted-foreground italic">{description}</div>}
       {prompt && (
-        <div className="rounded bg-muted/50 px-2 py-1.5">
+        <div className="rounded-md bg-muted/50 px-2 py-1.5">
           <div className="text-2xs font-medium text-muted-foreground mb-0.5">Task</div>
           <OutputBlock tone="none" maxHeight="sm" wrap>
             {prompt}
@@ -295,13 +295,13 @@ function EditToolRenderer({ input }: { input: Record<string, unknown> }) {
     <div className="space-y-1 w-0 min-w-full">
       <FilePathDisplay path={parsed.file_path ?? ''} />
       <div className="grid grid-cols-2 gap-1.5">
-        <div className="rounded bg-destructive/10 px-1.5 py-1 min-w-0">
+        <div className="rounded-md bg-destructive/10 px-1.5 py-1 min-w-0">
           <div className="text-2xs font-medium text-destructive mb-0.5">Remove</div>
           <OutputBlock tone="none" maxHeight="xs">
             {truncateContent(parsed.old_string ?? '', TOOL_INPUT_DIFF_TRUNCATE)}
           </OutputBlock>
         </div>
-        <div className="rounded bg-success/10 px-1.5 py-1 min-w-0">
+        <div className="rounded-md bg-success/10 px-1.5 py-1 min-w-0">
           <div className="text-2xs font-medium text-success mb-0.5">Add</div>
           <OutputBlock tone="none" maxHeight="xs">
             {truncateContent(parsed.new_string ?? '', TOOL_INPUT_DIFF_TRUNCATE)}
