@@ -3,10 +3,10 @@ import { metadataSearchAccessor } from '@/backend/services/search/resources/meta
 import { SearchInputSchema, SearchResultSchema } from '@/shared/search';
 
 export const metadataSearchService = {
-  async search(input: z.input<typeof SearchInputSchema>) {
+  search(input: z.input<typeof SearchInputSchema>) {
     const parsed = SearchInputSchema.parse(input);
     const query = parsed.query.replace(/\s+/g, ' ').normalize('NFC').toLowerCase();
-    const candidates = await metadataSearchAccessor.search({
+    const candidates = metadataSearchAccessor.search({
       ...parsed,
       query,
     });

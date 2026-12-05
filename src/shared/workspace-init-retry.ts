@@ -32,10 +32,10 @@ export const workspaceRetryContextSchema = z.object({
 export type WorkspaceRetryContext = z.infer<typeof workspaceRetryContextSchema>;
 export interface WorkspaceInitGuard {
   readonly context: WorkspaceRetryContext;
-  check(): Promise<void>;
-  revoke(): void;
+  check: () => Promise<void>;
+  revoke: () => void;
   /** Synchronous local admission/revocation check at the actual effect or commit boundary. */
-  assertCurrent(): void;
+  assertCurrent: () => void;
 }
 
 const rowSchema = z.object({

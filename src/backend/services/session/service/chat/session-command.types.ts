@@ -10,7 +10,7 @@ export interface SessionCommandContext {
   sessionId: string;
   workingDir: string;
   /** Later requester-only replies remain bound to the connection that submitted this command. */
-  onAsyncOutcome?(outcome: SessionCommandOutcome): void | Promise<void>;
+  onAsyncOutcome?: (outcome: SessionCommandOutcome) => void | Promise<void>;
 }
 
 export type SessionCommandError =
@@ -86,7 +86,7 @@ export interface SessionCommandConfigService extends SessionModelCommandService 
 
 /** Execution capabilities; leaf commands neither own the runtime graph nor its transports. */
 export interface SessionExecutionCommandServices {
-  humanMessageAccepted?(sessionId: string, acceptedAt: Date): Promise<void>;
+  humanMessageAccepted?: (sessionId: string, acceptedAt: Date) => Promise<void>;
   domain: Pick<
     SessionDomainService,
     | 'markError'

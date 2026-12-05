@@ -68,7 +68,7 @@ function isIcon(node) {
     return false;
   }
   const name = jsxTagName(node.openingElement.name);
-  if (/Icon$/.test(name) || /(?:^|\.)Icons?\./.test(name)) {
+  if (name.endsWith('Icon') || /(?:^|\.)Icons?\./.test(name)) {
     return true;
   }
   const children = meaningfulChildren(node);
@@ -123,7 +123,7 @@ export default {
         let child = onlyElementChild(node);
         while (
           child &&
-          /Trigger$/.test(jsxTagName(child.openingElement.name)) &&
+          jsxTagName(child.openingElement.name).endsWith('Trigger') &&
           jsxAttribute(child.openingElement, 'asChild')
         ) {
           child = onlyElementChild(child);

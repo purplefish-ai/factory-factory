@@ -134,7 +134,7 @@ function groupLifecycleMessages(
 ): Map<number, IndexedMessage[]> {
   // suffixMinTimestamp[i] is non-decreasing, and the last index whose suffix minimum is <= t is
   // exactly the last provider message whose own timestamp is <= t.
-  const suffixMinTimestamp = new Array<number>(providerMessages.length);
+  const suffixMinTimestamp = Array.from({ length: providerMessages.length }, () => 0);
   let minTimestamp = Number.POSITIVE_INFINITY;
   for (let index = providerMessages.length - 1; index >= 0; index -= 1) {
     minTimestamp = Math.min(minTimestamp, providerMessages[index]?.timestampMs ?? minTimestamp);

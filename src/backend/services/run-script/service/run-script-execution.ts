@@ -24,10 +24,10 @@ type ProcessObservation =
   | { kind: 'ended'; child: ChildProcess; code: number | null; signal: string | null };
 
 type ExecutionHooks = {
-  isCurrent(): boolean;
-  release(): void;
-  appendOutput(output: string): void;
-  appendPostRunOutput(output: string): void;
+  isCurrent: () => boolean;
+  release: () => void;
+  appendOutput: (output: string) => void;
+  appendPostRunOutput: (output: string) => void;
 };
 
 /** One attempt, including resources and callbacks that can outlive its main process. */

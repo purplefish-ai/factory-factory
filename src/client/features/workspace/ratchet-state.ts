@@ -1,7 +1,8 @@
 import type { RatchetState } from '@/shared/core';
 
 export type RatchetVisualState = 'off' | 'idle' | 'processing';
-export type RatchetStateLike = RatchetState | string | null | undefined;
+// A RatchetState gets its label; any other string is shown as is.
+export type RatchetStateLike = string | null | undefined;
 
 const STATE_LABELS: Record<RatchetState, string> = {
   IDLE: 'Watching',

@@ -51,10 +51,10 @@ class PRObservationService {
     const number = Number(match[3]);
     const [details, reviewFacts] =
       options?.includeReviews === false
-        ? await Promise.all([
-            githubCLIService.getPRStatusDetails(repository, number, signal),
+        ? ([
+            await githubCLIService.getPRStatusDetails(repository, number, signal),
             SKIPPED_REVIEW_FACTS,
-          ])
+          ] as const)
         : await this.readWithReviews(ports, repository, number, association.url, signal);
     signal?.throwIfAborted();
     if (!details.headRefOid) {

@@ -8,7 +8,7 @@
     }
   ],
   "categories": {
-    "correctness": "off"
+    "correctness": "error"
   },
   "ignorePatterns": ["prisma/generated/**"],
   "rules": {
@@ -89,9 +89,79 @@
     "factory/no-unsafe-resolver-cast": "error",
     "factory/no-forward-ref": "error",
     "typescript/no-floating-promises": "error",
-    "typescript/no-misused-promises": "error"
+    "typescript/no-misused-promises": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "react/exhaustive-deps": "off",
+    "react/error-boundaries": "off",
+    "react/globals": "off",
+    "react/immutability": "off",
+    "react/incompatible-library": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/set-state-in-render": "off",
+    "react/static-components": "off",
+    "react/use-memo": "off",
+    "react/void-use-memo": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-misused-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "typescript/require-array-sort-compare": ["error", { "ignoreStringArrays": true }],
+    "typescript/restrict-template-expressions": ["error", { "allowNever": true }]
   },
   "overrides": [
+    {
+      "files": ["**/*.{js,mjs,cjs}"],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unsafe-unary-minus": "off",
+        "typescript/require-array-sort-compare": "off"
+      }
+    },
+    {
+      "files": ["src/backend/services/workspace/resources/workspace.accessor.ts"],
+      "rules": {
+        "typescript/no-useless-default-assignment": "off"
+      }
+    },
+    {
+      "files": ["src/test-utils/agent-management-ui.integration.test.ts"],
+      "rules": {
+        "react/no-children-prop": "off"
+      }
+    },
+    {
+      "files": ["src/client/components/page-shell.tsx", "src/components/ui/popover.tsx"],
+      "rules": {
+        "jsx-a11y/heading-has-content": "off"
+      }
+    },
+    {
+      "files": ["src/client/components/tab-button.tsx"],
+      "rules": {
+        "jsx-a11y/interactive-supports-focus": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/components/terminal-instance.tsx",
+        "src/client/features/workspace/workspace-pr-menu.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/no-noninteractive-element-interactions": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/features/agent-authoring/slack-reaction-fields.tsx",
+        "**/*.stories.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/control-has-associated-label": "off"
+      }
+    },
     {
       "files": [
         "src/backend/services/logger.service.ts",
@@ -357,6 +427,21 @@
       ],
       "rules": {
         "factory/typed-browser-events": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.stories.tsx",
+        "e2e/**",
+        "src/**/{testing,test-utils}/**",
+        "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}"
+      ],
+      "rules": {
+        "typescript/unbound-method": "off",
+        "typescript/await-thenable": "off",
+        "typescript/require-array-sort-compare": "off"
       }
     },
     {

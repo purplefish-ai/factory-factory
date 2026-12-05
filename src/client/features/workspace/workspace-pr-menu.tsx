@@ -220,9 +220,9 @@ function ConnectedPRMonitoringMenu({
   actions: Omit<ReturnType<typeof useWorkspacePrActions>, 'review'> & {
     review?: (id: string) => void;
   };
-  onAdd(): void;
-  onRemove(id: string): void;
-  onDiscardBlocked(): void;
+  onAdd: () => void;
+  onRemove: (id: string) => void;
+  onDiscardBlocked: () => void;
   trigger?: ReactElement;
 }) {
   const toggle = useToggleRatcheting(projectId);

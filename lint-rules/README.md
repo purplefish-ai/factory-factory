@@ -107,6 +107,50 @@ allowed.
 `unicorn/filename-case` keeps every linted file name kebab-case (a component
 `FooBar` lives in `foo-bar.tsx`), so a directory never mixes conventions.
 
+### Correctness category
+
+Oxlint's `correctness` category is on as errors, including its type-aware rules.
+These rules in it are off:
+
+- `jsx-a11y/prefer-tag-over-role`: it asks for `<output>` in place of
+  `role="status"`, but `<output>` is for form results and `StatusCallout` sets
+  the role.
+- `typescript/no-meaningless-void-operator`: it flags `void` before calls typed
+  `void`, such as synchronous `act` and `refetch`, which the repository writes
+  to mark a result as deliberately ignored.
+- The React Compiler rules (`react/refs`, `globals`, `immutability`, `purity`,
+  `set-state-in-effect`, `set-state-in-render`, `static-components`, `use-memo`,
+  `void-use-memo`, `incompatible-library`, `preserve-manual-memoization`,
+  `error-boundaries`): the application does not use the React Compiler, and
+  `factory/no-render-ref-write` and `factory/no-state-sync-effect` cover the
+  render rules it relies on.
+- `typescript/no-base-to-string`: its findings stringify untyped provider
+  payloads on purpose, as the last resort after `JSON.stringify` fails, and
+  fetch inputs in tests. `restrict-template-expressions` still checks template
+  literals.
+- `typescript/no-misused-spread`: spreading a string counts code points, as JSON
+  Schema lengths do, and tests spread service objects into partial doubles.
+- `unicorn/no-useless-spread`: copies such as
+  `for (const key of [...map.keys()])` snapshot collections that the loop
+  changes.
+
+`typescript/unbound-method`, `typescript/await-thenable` and
+`typescript/require-array-sort-compare` are off in tests, stories, e2e specs and
+test support. Tests pass `vi.fn` members to `expect`, await synchronous `act`
+calls, which React types as returning `void` but which return a thenable, and
+sort ids only to compare them as sets. Production interfaces whose members are
+passed around as callbacks declare them as function properties
+(`check: () => Promise<void>`), not methods, so `unbound-method` can tell a
+detached callback from a method that needs `this`.
+`restrict-template-expressions` allows `never` for exhaustive `switch` defaults.
+JavaScript files skip `restrict-template-expressions`, `no-unsafe-unary-minus`
+and `require-array-sort-compare`, whose findings there come from inferred
+literal types such as a field initialised to `null`.
+
+Files excepted from a built-in rule are listed with their reasons in
+`built-in-rule-exceptions.test.ts`, which fails when an override names a file
+without a reason or a listed file no longer reports the rule.
+
 ## Module mocks
 
 Keep the implementation named by a co-located test real. The subject rule

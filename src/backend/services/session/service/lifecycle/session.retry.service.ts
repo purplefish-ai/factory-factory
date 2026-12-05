@@ -27,7 +27,7 @@ export class SessionRetryService {
           attempt,
           maxAttempts,
           error: error instanceof Error ? error.message : String(error),
-          ...(options.context ?? {}),
+          ...options.context,
         });
       }
     }

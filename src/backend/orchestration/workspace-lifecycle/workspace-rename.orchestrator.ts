@@ -13,7 +13,7 @@ export function createWorkspaceRename(ports: WorkspaceRenamePorts) {
     get pendingWorkspaceCount() {
       return pending.size;
     },
-    rename(id: string, name: string): Promise<RenamedWorkspace> {
+    rename: (id: string, name: string): Promise<RenamedWorkspace> => {
       const previous = pending.get(id) ?? Promise.resolve();
       const operation = previous.then(async () => {
         const workspace = await ports.rename(id, name);

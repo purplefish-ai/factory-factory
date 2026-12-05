@@ -32,7 +32,7 @@ export class EventInitialDispatcher {
     attempt: InitialAttempt;
     text: string;
     /** Owner lifetime only: abort cleanup still needs authority after signal abortion. */
-    assertCurrent(): void;
+    assertCurrent: () => void;
     signal?: AbortSignal;
   }): Promise<void> {
     if (!input.text.trim()) {

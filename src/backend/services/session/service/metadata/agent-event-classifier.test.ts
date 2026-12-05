@@ -204,7 +204,8 @@ describe('classifyAgentEvent', () => {
     mocks.query.mockImplementation(
       ({ options }: { options: { abortController: AbortController } }) => ({
         async *[Symbol.asyncIterator]() {
-          await new Promise((_resolve, reject) => {
+          // The promise only rejects, so the stream ends with the abort before yielding.
+          yield await new Promise<never>((_resolve, reject) => {
             options.abortController.signal.addEventListener('abort', () =>
               reject(new Error('aborted'))
             );

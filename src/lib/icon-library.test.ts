@@ -223,7 +223,7 @@ describe('icon library', () => {
     // Add the icon to phosphorWeightAllowlist in src/lib/phosphor-icon-weights.ts.
     expect(disallowed).toEqual([]);
 
-    const unused = Object.entries(phosphorWeightAllowlist).flatMap(([weight, icons = []]) =>
+    const unused = Object.entries(phosphorWeightAllowlist).flatMap(([weight, icons]) =>
       icons.filter((icon) => !uses.has(`${icon}:${weight}`)).map((icon) => `${icon}:${weight}`)
     );
     expect(unused).toEqual([]);
