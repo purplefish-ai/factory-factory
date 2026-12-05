@@ -12,7 +12,8 @@ export function registerApplicationServerMarker(path: string): () => void {
   };
   const interrupt = () => signal('SIGINT');
   const terminate = () => signal('SIGTERM');
-  const signal = (name: 'SIGINT' | 'SIGTERM') => {
+  const hangup = () => signal('SIGHUP');
+  const signal = (name: 'SIGINT' | 'SIGTERM' | 'SIGHUP') => {
     cleanup();
     // once() removed our handler before invoking it. Preserve default signal
     // termination during migrations, or let the installed graceful handler run.
@@ -23,10 +24,12 @@ export function registerApplicationServerMarker(path: string): () => void {
   process.once('exit', cleanup);
   process.once('SIGINT', interrupt);
   process.once('SIGTERM', terminate);
+  process.once('SIGHUP', hangup);
   return () => {
     cleanup();
     process.off('exit', cleanup);
     process.off('SIGINT', interrupt);
     process.off('SIGTERM', terminate);
+    process.off('SIGHUP', hangup);
   };
 }

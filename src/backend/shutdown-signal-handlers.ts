@@ -1,8 +1,10 @@
 import { toError } from './lib/error-utils';
 
+type ShutdownSignal = 'SIGTERM' | 'SIGINT' | 'SIGHUP';
+
 interface ShutdownDependencies {
   process: {
-    on(event: 'SIGTERM' | 'SIGINT', listener: () => void): unknown;
+    on(event: ShutdownSignal, listener: () => void): unknown;
     exit(code: number): void;
   };
   logger: {
@@ -18,7 +20,7 @@ export function registerShutdownSignalHandlers({
   server,
 }: ShutdownDependencies): void {
   let shuttingDown = false;
-  const shutdown = (signal: 'SIGTERM' | 'SIGINT'): void => {
+  const shutdown = (signal: ShutdownSignal): void => {
     if (shuttingDown) {
       return;
     }
@@ -34,4 +36,7 @@ export function registerShutdownSignalHandlers({
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));
+  // A closed terminal: agent adapters lead their own process groups and do not get its hangup,
+  // so the server must stop them rather than die by the default action.
+  process.on('SIGHUP', () => shutdown('SIGHUP'));
 }

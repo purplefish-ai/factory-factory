@@ -55,6 +55,13 @@ describe('backend shutdown signal handlers', () => {
     expect(harness.errors).toEqual([error]);
   });
 
+  it('shuts down gracefully when the terminal hangs up', async () => {
+    const harness = createHarness(() => Promise.resolve());
+    harness.process.emit('SIGHUP');
+    expect(harness.stopCount()).toBe(1);
+    await vi.waitFor(() => expect(harness.exits).toEqual([0]));
+  });
+
   it('starts cleanup only once when both termination signals arrive', async () => {
     const harness = createHarness(() => Promise.resolve());
     harness.process.emit('SIGINT');

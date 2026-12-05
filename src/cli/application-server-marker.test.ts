@@ -32,39 +32,42 @@ it('removes a running marker even when migration code exits immediately with fai
   expect(result.status).toBe(1);
   expect(existsSync(path)).toBe(false);
 });
-it('removes a running marker when startup receives SIGINT', async () => {
-  const { path, setup } = fixture();
-  const child = spawn(
-    process.execPath,
-    [
-      '--import',
-      'tsx',
-      '--input-type=module',
-      '-e',
-      `${setup}console.log('ready');setTimeout(()=>{},10000);`,
-    ],
-    { stdio: ['ignore', 'pipe', 'pipe'] }
-  );
-  try {
-    const ended = new Promise<NodeJS.Signals | null>((resolve, reject) => {
-      child.once('exit', (_code, signal) => resolve(signal));
-      child.once('error', reject);
-    });
-    await new Promise<void>((resolve, reject) => {
-      child.stdout.once('data', () => resolve());
-      child.once('error', reject);
-      child.once('exit', () => reject(new Error('Child exited before startup marker was ready')));
-    });
-    expect(existsSync(path)).toBe(true);
-    child.kill('SIGINT');
-    expect(await ended).toBe('SIGINT');
-    expect(existsSync(path)).toBe(false);
-  } finally {
-    if (child.exitCode === null && child.signalCode === null) {
-      child.kill('SIGKILL');
+it.each(['SIGINT', 'SIGHUP'] as const)(
+  'removes a running marker when startup receives %s',
+  async (signal) => {
+    const { path, setup } = fixture();
+    const child = spawn(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '-e',
+        `${setup}console.log('ready');setTimeout(()=>{},10000);`,
+      ],
+      { stdio: ['ignore', 'pipe', 'pipe'] }
+    );
+    try {
+      const ended = new Promise<NodeJS.Signals | null>((resolve, reject) => {
+        child.once('exit', (_code, signal) => resolve(signal));
+        child.once('error', reject);
+      });
+      await new Promise<void>((resolve, reject) => {
+        child.stdout.once('data', () => resolve());
+        child.once('error', reject);
+        child.once('exit', () => reject(new Error('Child exited before startup marker was ready')));
+      });
+      expect(existsSync(path)).toBe(true);
+      child.kill(signal);
+      expect(await ended).toBe(signal);
+      expect(existsSync(path)).toBe(false);
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill('SIGKILL');
+      }
     }
   }
-});
+);
 it('releases cleanup listeners without interfering with existing graceful shutdown handlers', () => {
   const { path, setup } = fixture();
   const result = spawnSync(

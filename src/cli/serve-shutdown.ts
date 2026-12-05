@@ -20,10 +20,14 @@ export function registerServeShutdownHandlers(controller: AbortController, portF
   };
   const onInterrupt = () => shutdown('SIGINT');
   const onTerminate = () => shutdown('SIGTERM');
+  // A closed terminal hangs up: stop the server so it stops the agents it started.
+  const onHangup = () => shutdown('SIGHUP');
   process.on('SIGINT', onInterrupt);
   process.on('SIGTERM', onTerminate);
+  process.on('SIGHUP', onHangup);
   return () => {
     process.off('SIGINT', onInterrupt);
     process.off('SIGTERM', onTerminate);
+    process.off('SIGHUP', onHangup);
   };
 }

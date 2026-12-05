@@ -19,7 +19,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it.each(['SIGINT', 'SIGTERM'] as const)(
+it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
   'removes the discovery marker synchronously before %s starts asynchronous cleanup',
   (signal) => {
     const portFilePath = join(directory, '.factory-factory-port');
@@ -50,6 +50,7 @@ it.each(['SIGINT', 'SIGTERM'] as const)(
 it('handles interruption before a port marker has been written and removes signal listeners', () => {
   const interruptListeners = process.listenerCount('SIGINT');
   const terminateListeners = process.listenerCount('SIGTERM');
+  const hangupListeners = process.listenerCount('SIGHUP');
   const controller = new AbortController();
   dispose = registerServeShutdownHandlers(controller, join(directory, '.factory-factory-port'));
   expect(() => process.emit('SIGINT')).not.toThrow();
@@ -57,4 +58,5 @@ it('handles interruption before a port marker has been written and removes signa
   dispose();
   expect(process.listenerCount('SIGINT')).toBe(interruptListeners);
   expect(process.listenerCount('SIGTERM')).toBe(terminateListeners);
+  expect(process.listenerCount('SIGHUP')).toBe(hangupListeners);
 });
