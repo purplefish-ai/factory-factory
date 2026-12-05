@@ -55,8 +55,13 @@ it('counts the session slots the limit counts, with or without a process', async
   await createSession('busy', { status: 'RUNNING', providerProcessPid: 101 });
   await createSession('busy', { status: 'IDLE' });
   await createSession('busy', { status: 'IDLE', providerSessionId: 'stopped' });
-  // A review created but not started still holds its slot; a finished one does not.
+  // A review not yet started (no or empty provider ID) holds its slot; a finished one does not.
   await createSession('busy', { status: 'IDLE', workflow: ADVERSARIAL_REVIEW_WORKFLOW });
+  await createSession('busy', {
+    status: 'IDLE',
+    workflow: ADVERSARIAL_REVIEW_WORKFLOW,
+    providerSessionId: '',
+  });
   await createSession('busy', {
     status: 'IDLE',
     workflow: ADVERSARIAL_REVIEW_WORKFLOW,
@@ -74,9 +79,9 @@ it('counts the session slots the limit counts, with or without a process', async
     await createSession('archived', { status: 'IDLE' });
   }
 
-  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(4);
+  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(5);
 
-  // The limit check agrees: four slots are taken, so a limit of four is full.
+  // The limit check agrees: five slots are taken, so a limit of five is full.
   const newSession = {
     workspaceId: 'busy',
     workflow: 'user',
@@ -84,10 +89,10 @@ it('counts the session slots the limit counts, with or without a process', async
     model: 'opus',
   } as const;
   await expect(
-    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 4 })
+    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 5 })
   ).resolves.toEqual({ outcome: 'limit_reached' });
   await expect(
-    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 5 })
+    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 6 })
   ).resolves.toMatchObject({ outcome: 'created' });
-  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(5);
+  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(6);
 });
