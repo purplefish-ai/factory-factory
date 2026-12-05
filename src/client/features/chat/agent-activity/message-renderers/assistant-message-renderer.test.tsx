@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { A2uiSurface } from '@a2ui/react';
 import { act, createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -8,8 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
+import { resolveWidgetSurface } from './widget-surface-tree';
 
-vi.mock('@a2ui/react', { spy: true });
+vi.mock('./widget-surface-tree', { spy: true });
 
 afterEach(() => {
   document.body.innerHTML = '';
@@ -192,11 +192,11 @@ describe('assistant widget rendering', () => {
     }
   });
 
-  it('catches an SDK rendering error and shows the literal widget fallback', async () => {
+  it('catches a widget rendering error and shows the literal widget fallback', async () => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
     vi.stubGlobal('reportError', vi.fn());
     const error = new Error('Widget renderer failed');
-    const renderer = vi.mocked(A2uiSurface);
+    const renderer = vi.mocked(resolveWidgetSurface);
     renderer.mockImplementation(() => {
       throw error;
     });

@@ -1,5 +1,10 @@
 # Inline Agent Widgets Implementation Plan
 
+> **Superseded in part (2026-12-05):** the client no longer uses the A2UI SDKs.
+> A local renderer draws the same A2UI v1.0 surfaces; see
+> [Agent widgets use a local renderer](../../decisions/2026-12-05-agent-widgets-use-a-local-renderer.md).
+> The steps below that install or configure the SDKs and Zod 3 are historical.
+
 > **For agentic workers:** Use superpowers:subagent-driven-development or
 > superpowers:executing-plans to implement this plan task by task. Steps use
 > checkboxes for tracking.

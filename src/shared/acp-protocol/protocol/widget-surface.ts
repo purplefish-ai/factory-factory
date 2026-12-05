@@ -4,8 +4,8 @@ export const A2UI_BASIC_CATALOG_ID =
   'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 export const A2UI_TEST_RUN_CATALOG_ID = 'urn:factory-factory:widgets:test-run-review:v1';
 
-const MaxComponents = 64;
-const MaxDepth = 12;
+export const WIDGET_MAX_COMPONENTS = 64;
+export const WIDGET_MAX_DEPTH = 12;
 const MaxPublicationBytes = 24 * 1024;
 const MaxTestRunSuites = 12;
 const MaxSuiteTestCount = 100_000;
@@ -17,7 +17,7 @@ const IdentifierSchema = z
   .refine((value) => !Object.hasOwn(Object.prototype, value), 'Reserved identifier');
 const ComponentTextSchema = z.string().max(1024);
 const TextBindingSchema = z.strictObject({ '@path': z.string().regex(/^\/[a-zA-Z0-9_-]{1,64}$/) });
-const ChildListSchema = z.array(IdentifierSchema).min(1).max(MaxComponents);
+const ChildListSchema = z.array(IdentifierSchema).min(1).max(WIDGET_MAX_COMPONENTS);
 
 const WidgetComponentSchema = z.discriminatedUnion('component', [
   z.strictObject({
@@ -73,8 +73,8 @@ function validateTree(components: WidgetComponent[]): string | undefined {
     if (visited.has(id)) {
       return `Component "${id}" has a cycle or multiple parents`;
     }
-    if (depth > MaxDepth) {
-      return `Component tree exceeds depth ${MaxDepth}`;
+    if (depth > WIDGET_MAX_DEPTH) {
+      return `Component tree exceeds depth ${WIDGET_MAX_DEPTH}`;
     }
     visited.add(id);
     pending.push(...childrenOf(component).map((child) => ({ id: child, depth: depth + 1 })));
@@ -86,7 +86,7 @@ const BasicSurfaceSchema = z
   .strictObject({
     surfaceId: IdentifierSchema,
     catalogId: z.literal(A2UI_BASIC_CATALOG_ID),
-    components: z.array(WidgetComponentSchema).min(1).max(MaxComponents),
+    components: z.array(WidgetComponentSchema).min(1).max(WIDGET_MAX_COMPONENTS),
     dataModel: z.record(IdentifierSchema, ComponentTextSchema).optional(),
   })
   .superRefine(({ components, dataModel }, context) => {

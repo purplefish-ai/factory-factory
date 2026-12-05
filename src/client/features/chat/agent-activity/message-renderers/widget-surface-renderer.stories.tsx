@@ -42,6 +42,79 @@ export const TestSummary: Story = {
   },
 };
 
+// Every basic component and Text variant, nested, with bound and HTML-looking text.
+export const BasicCatalog: Story = {
+  args: {
+    widget: {
+      publicationId: 'basic-catalog',
+      fallback: 'Chat test run. 42 passed, 2 failed in 18 seconds.',
+      surface: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'basic-catalog',
+          catalogId: A2UI_BASIC_CATALOG_ID,
+          components: [
+            { id: 'root', component: 'Card', child: 'content' },
+            { id: 'content', component: 'Column', children: ['title', 'summary', 'suites'] },
+            { id: 'title', component: 'Text', variant: 'body', text: 'Chat test run' },
+            { id: 'summary', component: 'Text', text: { '@path': '/summary' } },
+            { id: 'suites', component: 'Row', children: ['replay', 'queue', 'catalog'] },
+            {
+              id: 'replay',
+              component: 'Text',
+              variant: 'caption',
+              text: 'Transcript replay: 1 failed',
+            },
+            {
+              id: 'queue',
+              component: 'Text',
+              variant: 'caption',
+              text: 'Queue recovery: 1 failed',
+            },
+            { id: 'catalog', component: 'Text', variant: 'caption', text: { '@path': '/catalog' } },
+          ],
+          dataModel: {
+            summary: '42 passed · 2 failed · 18 seconds',
+            catalog: 'Widget catalog: <b>16 passed</b>',
+          },
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(await within(canvasElement).findByRole('region', { name: 'Agent widget' }));
+    await expect(card.getByText('Chat test run')).toBeVisible();
+    await expect(card.getByText('42 passed · 2 failed · 18 seconds')).toBeVisible();
+    await expect(card.getByText('Queue recovery: 1 failed')).toBeVisible();
+    await expect(card.getByText('Widget catalog: <b>16 passed</b>')).toBeVisible();
+    await expect(canvasElement.querySelector('b')).toBeNull();
+  },
+};
+
+export const InvalidSurfaceFallback: Story = {
+  args: {
+    widget: {
+      publicationId: 'invalid-surface',
+      fallback: 'Chat test run. 42 passed, 2 failed in 18 seconds.',
+      surface: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'invalid-surface',
+          catalogId: A2UI_BASIC_CATALOG_ID,
+          components: [{ id: 'root', component: 'Card', child: 'missing' }],
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(
+      await canvas.findByText('Chat test run. 42 passed, 2 failed in 18 seconds.')
+    ).toBeVisible();
+    await expect(canvas.queryByRole('region', { name: 'Agent widget' })).toBeNull();
+  },
+};
+
 export const InteractiveTestRun: Story = {
   args: { widget: testRunReviewWidget },
   render: function InteractiveTestRunStory(args) {
