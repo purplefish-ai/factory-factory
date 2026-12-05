@@ -174,6 +174,14 @@ function renderPanel(probe: React.ReactNode) {
   return { container, root };
 }
 
+/**
+ * The panel loads its sub-agent trackers lazily. React renders them once the
+ * import settles inside act, which a `waitFor` outside act does not ensure.
+ */
+async function loadSubagentTrackers() {
+  await act(() => vi.dynamicImportSettled());
+}
+
 async function clickButton(container: HTMLElement, label: string) {
   const button = [...container.querySelectorAll('button')].find(
     (candidate) => candidate.textContent === label
@@ -184,6 +192,7 @@ async function clickButton(container: HTMLElement, label: string) {
   await act(() => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
+  await loadSubagentTrackers();
 }
 
 function readProbe(container: HTMLElement): { activeTabId: string; tabs: MainViewTab[] } {
@@ -482,6 +491,7 @@ describe('WorkspacePanelProvider persistence', () => {
     };
     await listSubagents([refreshed]);
     const reloaded = renderPanel(<IdentityProbe live={refreshed} />);
+    await loadSubagentTrackers();
     await vi.waitFor(() =>
       expect(reloaded.container.querySelector('output')?.textContent).toBe('same live object')
     );
@@ -513,6 +523,7 @@ describe('WorkspacePanelProvider persistence', () => {
       },
     ]);
     const live = renderPanel(<WorkspacePanelProbe />);
+    await loadSubagentTrackers();
     await vi.waitFor(() =>
       expect(readProbe(live.container).tabs[1]?.label).toBe('Completed security review')
     );

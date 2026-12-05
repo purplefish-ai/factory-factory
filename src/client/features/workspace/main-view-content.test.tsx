@@ -79,6 +79,8 @@ async function renderContent() {
       </WorkspacePanelProvider>
     );
   });
+  // The panel loads its sub-agent trackers lazily.
+  await act(() => vi.dynamicImportSettled());
   return { container, root };
 }
 

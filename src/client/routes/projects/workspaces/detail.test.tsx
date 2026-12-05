@@ -104,11 +104,10 @@ describe('WorkspaceDetailPage', () => {
     );
     expect(container.textContent).toContain('Loading transcript…');
     // The panel loads its sub-agent trackers lazily.
-    await vi.waitFor(() =>
-      expect(mocks.listSubagents).toHaveBeenCalledWith(
-        { sessionId: 'session-first', cursor: null, limit: 100 },
-        expect.any(Object)
-      )
+    await act(() => vi.dynamicImportSettled());
+    expect(mocks.listSubagents).toHaveBeenCalledWith(
+      { sessionId: 'session-first', cursor: null, limit: 100 },
+      expect.any(Object)
     );
 
     mocks.readSubagentTranscript.mockClear();
