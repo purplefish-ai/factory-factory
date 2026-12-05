@@ -45,7 +45,7 @@ export function SlackVerification({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <code className="min-w-0 break-all rounded border bg-background px-2 py-1 font-mono text-sm">
+        <code className="min-w-0 break-all rounded-md border bg-background px-2 py-1 font-mono text-sm">
           {pending.message}
         </code>
         <CopyButton

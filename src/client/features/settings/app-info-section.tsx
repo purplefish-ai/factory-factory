@@ -42,11 +42,11 @@ export function AppInfoView({
             <div className="space-y-1 text-sm text-muted-foreground">
               <div className="flex items-center justify-between">
                 <span>Frontend</span>
-                <code className="rounded bg-muted px-1.5 py-0.5">{frontendPort}</code>
+                <code className="rounded-md bg-muted px-1.5 py-0.5">{frontendPort}</code>
               </div>
               <div className="flex items-center justify-between">
                 <span>Backend</span>
-                <code className="rounded bg-muted px-1.5 py-0.5">
+                <code className="rounded-md bg-muted px-1.5 py-0.5">
                   {formatPortLabel(serverInfo.backendPort)}
                 </code>
               </div>

@@ -126,8 +126,8 @@ export function ProjectFactoryConfigView({
         <div className="space-y-1 border-t pt-4 text-xs text-muted-foreground">
           <p>
             <strong>Port allocation:</strong> Use{' '}
-            <code className="rounded bg-muted px-1">{'{port}'}</code> in run scripts for automatic
-            port allocation.
+            <code className="rounded-md bg-muted px-1">{'{port}'}</code> in run scripts for
+            automatic port allocation.
           </p>
           <p>
             <strong>Location:</strong> factory-factory.json in repository root

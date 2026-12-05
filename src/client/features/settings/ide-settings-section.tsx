@@ -93,9 +93,9 @@ export function IdeSettingsSection() {
                 saving={updateSettings.isSaving('customIdeCommand')}
                 description={
                   <>
-                    Use <code className="bg-muted px-1 py-0.5 rounded">{'{workspace}'}</code> as a
-                    placeholder for the workspace path. Example:{' '}
-                    <code className="bg-muted px-1 py-0.5 rounded">
+                    Use <code className="bg-muted px-1 py-0.5 rounded-md">{'{workspace}'}</code> as
+                    a placeholder for the workspace path. Example:{' '}
+                    <code className="bg-muted px-1 py-0.5 rounded-md">
                       code-insiders {'{workspace}'}
                     </code>
                   </>

@@ -191,7 +191,7 @@ function InContext() {
         {SIDEBAR_ROWS.map((row) => (
           <div
             key={row.name}
-            className="flex items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
+            className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
           >
             {row.icon ? (
               <StatusIcon tone={row.tone} icon={row.icon} />

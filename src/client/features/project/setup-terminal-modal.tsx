@@ -52,13 +52,13 @@ export function SetupTerminalModal({ open, onClose, initialProvider }: SetupTerm
             Use the sign-in buttons for Claude and Codex. The ff commands below require the ff CLI
             to be installed.
             <span className="mt-1.5 flex flex-col gap-0.5">
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm w-fit">
+              <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-sm w-fit">
                 ff claude auth login
               </code>
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm w-fit">
+              <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-sm w-fit">
                 ff codex login
               </code>
-              <code className="rounded bg-muted px-1 py-0.5 font-mono text-sm w-fit">
+              <code className="rounded-md bg-muted px-1 py-0.5 font-mono text-sm w-fit">
                 gh auth login
               </code>
             </span>
@@ -98,7 +98,7 @@ export function SetupTerminalModal({ open, onClose, initialProvider }: SetupTerm
             </ErrorBoundary>
           )}
           {!connected && (
-            <output className="absolute top-2 right-2 flex items-center gap-2 rounded bg-warning px-2 py-0.5 text-xs text-warning-foreground">
+            <output className="absolute top-2 right-2 flex items-center gap-2 rounded-md bg-warning px-2 py-0.5 text-xs text-warning-foreground">
               {showTerminal ? 'Reconnecting… input is paused' : 'Connecting…'}
             </output>
           )}

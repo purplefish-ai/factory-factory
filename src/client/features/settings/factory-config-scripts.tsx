@@ -33,7 +33,7 @@ export function FactoryConfigScripts({
             {factoryConfig.scripts.setup && (
               <li className="list-disc">
                 Run setup script:{' '}
-                <code className="bg-background px-1 rounded text-xs">
+                <code className="bg-background px-1 rounded-md text-xs">
                   {factoryConfig.scripts.setup}
                 </code>
               </li>
@@ -41,7 +41,7 @@ export function FactoryConfigScripts({
             {factoryConfig.scripts.run && (
               <li className="list-disc">
                 Have a dev server available via the play button:{' '}
-                <code className="bg-background px-1 rounded text-xs">
+                <code className="bg-background px-1 rounded-md text-xs">
                   {factoryConfig.scripts.run}
                 </code>
               </li>
@@ -49,7 +49,7 @@ export function FactoryConfigScripts({
             {factoryConfig.scripts.postRun && (
               <li className="list-disc">
                 Run after dev server starts:{' '}
-                <code className="bg-background px-1 rounded text-xs">
+                <code className="bg-background px-1 rounded-md text-xs">
                   {factoryConfig.scripts.postRun}
                 </code>
               </li>
@@ -57,7 +57,7 @@ export function FactoryConfigScripts({
             {factoryConfig.scripts.cleanup && (
               <li className="list-disc">
                 Run cleanup on stop:{' '}
-                <code className="bg-background px-1 rounded text-xs">
+                <code className="bg-background px-1 rounded-md text-xs">
                   {factoryConfig.scripts.cleanup}
                 </code>
               </li>
@@ -82,7 +82,7 @@ export function FactoryConfigScripts({
               tabIndex: 0,
               className: 'whitespace-nowrap',
             }}
-            className="max-w-full rounded bg-muted"
+            className="max-w-full rounded-md bg-muted"
           >
             <code className="block px-3 py-2 font-mono text-xs">{factoryConfig.scripts.setup}</code>
           </ScrollArea>
@@ -103,7 +103,7 @@ export function FactoryConfigScripts({
               tabIndex: 0,
               className: 'whitespace-nowrap',
             }}
-            className="max-w-full rounded bg-muted"
+            className="max-w-full rounded-md bg-muted"
           >
             <code className="block px-3 py-2 font-mono text-xs">{factoryConfig.scripts.run}</code>
           </ScrollArea>
@@ -124,7 +124,7 @@ export function FactoryConfigScripts({
               tabIndex: 0,
               className: 'whitespace-nowrap',
             }}
-            className="max-w-full rounded bg-muted"
+            className="max-w-full rounded-md bg-muted"
           >
             <code className="block px-3 py-2 font-mono text-xs">
               {factoryConfig.scripts.postRun}
@@ -147,7 +147,7 @@ export function FactoryConfigScripts({
               tabIndex: 0,
               className: 'whitespace-nowrap',
             }}
-            className="max-w-full rounded bg-muted"
+            className="max-w-full rounded-md bg-muted"
           >
             <code className="block px-3 py-2 font-mono text-xs">
               {factoryConfig.scripts.cleanup}

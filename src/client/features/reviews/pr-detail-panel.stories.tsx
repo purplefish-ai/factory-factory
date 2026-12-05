@@ -35,7 +35,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <div className="h-[600px] border rounded overflow-hidden">
+      <div className="h-[600px] border rounded-md overflow-hidden">
         <Story />
       </div>
     ),
@@ -461,6 +461,26 @@ export const DiffRefreshError: Story = {
 export const DiffErrorPhone: Story = {
   ...DiffError,
   globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
+/** In a 320px panel the status chips drop under the counts and wrap instead of being clipped. */
+export const NarrowPanel: Story = {
+  args: Default.args,
+  decorators: [
+    (Story) => (
+      <div className="w-[320px]">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const chip = await canvas.findByText('Ready to merge');
+    const bar = chip.closest('[data-slot="panel-header"]');
+    await expect(bar).not.toBeNull();
+    const barRight = bar?.getBoundingClientRect().right ?? 0;
+    await expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(barRight);
+  },
 };
 
 const labelledPR = (colors: string[]): PRWithFullDetails => ({

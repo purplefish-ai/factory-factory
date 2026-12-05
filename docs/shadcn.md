@@ -125,8 +125,9 @@ tokens. Pick the token by what the element is:
 | `rounded-full` |        | Dots, avatars, pills and switches                                                                          |
 
 Bare `rounded` is Tailwind's fixed 0.25rem: it matches `rounded-md` today but
-does not follow `--radius`, so new code uses `rounded-md`. Avoid arbitrary radii
-such as `rounded-[4px]`.
+does not follow `--radius`, so code uses a token instead. The
+`factory/radius-scale` lint rule rejects it and its bare side forms such as
+`rounded-t`. Avoid arbitrary radii such as `rounded-[4px]`.
 
 A square element, an icon above all, takes one `size-*` class rather than an
 equal `h-*`/`w-*` pair. Like `Button`, the menu, select, command and tab items,

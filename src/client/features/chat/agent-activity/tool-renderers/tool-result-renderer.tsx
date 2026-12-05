@@ -139,7 +139,7 @@ export const ToolResultContentRenderer = memo(function ToolResultContentRenderer
     const raw = truncateContent(planResult.rawText, TOOL_RESULT_CONTENT_TRUNCATE);
     return (
       <div className="space-y-1 w-0 min-w-full">
-        <div className="rounded border bg-muted/20">
+        <div className="rounded-md border bg-muted/20">
           <SectionLabel asChild>
             <div className="px-2 py-1">Plan</div>
           </SectionLabel>

@@ -25,7 +25,7 @@ describeRuleFixtures('no-raw-pre', {
   rejected: [
     at(
       'src/client/features/chat/agent-activity/tool-renderers/raw.tsx',
-      'const x = <pre className="max-h-40 overflow-y-auto rounded bg-muted">{raw}</pre>;'
+      'const x = <pre className="max-h-40 overflow-y-auto rounded-md bg-muted">{raw}</pre>;'
     ),
     at(
       'src/client/features/chat/agent-activity/message-renderers/json.tsx',

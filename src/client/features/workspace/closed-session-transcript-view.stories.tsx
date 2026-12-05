@@ -89,7 +89,7 @@ function ArchiveFixture({ wire, failRefetch = false }: { wire: string; failRefet
             Refetch fixture
           </button>
         )}
-        <div className="h-[560px] w-[760px] max-w-full rounded border bg-background text-foreground">
+        <div className="h-[560px] w-[760px] max-w-full rounded-md border bg-background text-foreground">
           <ClosedSessionTranscriptView sessionId="closed-story" />
         </div>
       </QueryClientProvider>

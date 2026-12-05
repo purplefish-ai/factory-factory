@@ -12,7 +12,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <div className="w-[400px] p-4 border rounded">
+      <div className="w-[400px] p-4 border rounded-md">
         <Story />
       </div>
     ),

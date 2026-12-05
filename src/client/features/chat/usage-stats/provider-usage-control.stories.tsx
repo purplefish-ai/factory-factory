@@ -85,7 +85,7 @@ export const NarrowComposer: Story = {
           <UsageControl {...args} />
           <button
             type="button"
-            className="h-7 rounded bg-primary px-2 text-xs text-primary-foreground"
+            className="h-7 rounded-md bg-primary px-2 text-xs text-primary-foreground"
           >
             Send
           </button>

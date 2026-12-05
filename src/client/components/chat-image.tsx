@@ -51,7 +51,7 @@ function ChatImageFallback({
   return (
     <span
       className={cn(
-        'inline-flex max-w-full min-w-0 flex-col rounded border p-2 text-xs text-muted-foreground',
+        'inline-flex max-w-full min-w-0 flex-col rounded-md border p-2 text-xs text-muted-foreground',
         embedded && 'w-80'
       )}
     >
@@ -88,7 +88,7 @@ function ChatImageFallback({
             rows={2}
             wrap="off"
             value={source}
-            className="w-full min-w-0 max-w-full resize-none rounded border bg-muted p-1 font-mono text-xs"
+            className="w-full min-w-0 max-w-full resize-none rounded-md border bg-muted p-1 font-mono text-xs"
           />
         ) : (
           <code className="max-h-24 overflow-auto select-text whitespace-pre-wrap break-all">
@@ -134,7 +134,7 @@ export function ChatImage({
       width={width}
       height={height}
       style={width && height ? { aspectRatio: `${width} / ${height}` } : undefined}
-      className="my-0 h-auto max-h-80 max-w-full rounded object-contain"
+      className="my-0 h-auto max-h-80 max-w-full rounded-md object-contain"
       onError={() => setFailed(true)}
     />
   );
@@ -146,7 +146,7 @@ export function ChatImage({
       <button
         type="button"
         aria-label={`Open ${alt} at full size`}
-        className="max-w-full cursor-zoom-in rounded focus-ring"
+        className="max-w-full cursor-zoom-in rounded-md focus-ring"
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

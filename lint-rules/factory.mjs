@@ -35,6 +35,7 @@ import noUnsafeResolverCast from './rules/no-unsafe-resolver-cast.mjs';
 import noZodAny from './rules/no-zod-any.mjs';
 import queryErrorHandled from './rules/query-error-handled.mjs';
 import queryOwner from './rules/query-owner.mjs';
+import radiusScale from './rules/radius-scale.mjs';
 import sizeUtility from './rules/size-utility.mjs';
 import stableContextValue from './rules/stable-context-value.mjs';
 import tooltipProviderRoot from './rules/tooltip-provider-root.mjs';
@@ -80,6 +81,7 @@ export default {
     'no-zod-any': noZodAny,
     'query-error-handled': queryErrorHandled,
     'query-owner': queryOwner,
+    'radius-scale': radiusScale,
     'size-utility': sizeUtility,
     'stable-context-value': stableContextValue,
     'tooltip-provider-root': tooltipProviderRoot,

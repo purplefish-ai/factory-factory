@@ -201,7 +201,7 @@ export const AllReviewStates: StoryObj<typeof ReviewDecisionBadge> = {
 // CIChecksSection Stories
 export const ChecksSectionPass: StoryObj<typeof CIChecksSection> = {
   render: () => (
-    <div className="w-[400px] border rounded">
+    <div className="w-[400px] border rounded-md">
       <CIChecksSection checks={mockChecks} defaultExpanded={true} />
     </div>
   ),
@@ -209,7 +209,7 @@ export const ChecksSectionPass: StoryObj<typeof CIChecksSection> = {
 
 export const ChecksSectionFail: StoryObj<typeof CIChecksSection> = {
   render: () => (
-    <div className="w-[400px] border rounded">
+    <div className="w-[400px] border rounded-md">
       <CIChecksSection checks={mockFailingChecks} defaultExpanded={true} />
     </div>
   ),
@@ -217,7 +217,7 @@ export const ChecksSectionFail: StoryObj<typeof CIChecksSection> = {
 
 export const ChecksSectionPending: StoryObj<typeof CIChecksSection> = {
   render: () => (
-    <div className="w-[400px] border rounded">
+    <div className="w-[400px] border rounded-md">
       <CIChecksSection checks={mockPendingChecks} defaultExpanded={true} />
     </div>
   ),
@@ -225,7 +225,7 @@ export const ChecksSectionPending: StoryObj<typeof CIChecksSection> = {
 
 export const ChecksSectionCollapsed: StoryObj<typeof CIChecksSection> = {
   render: () => (
-    <div className="w-[400px] border rounded">
+    <div className="w-[400px] border rounded-md">
       <CIChecksSection checks={mockChecks} defaultExpanded={false} />
     </div>
   ),
@@ -272,7 +272,7 @@ export const ChecksSectionMixed: StoryObj<typeof CIChecksSection> = {
       },
     ];
     return (
-      <div className="w-[400px] border rounded">
+      <div className="w-[400px] border rounded-md">
         <CIChecksSection checks={mixedChecks} defaultExpanded={true} />
       </div>
     );

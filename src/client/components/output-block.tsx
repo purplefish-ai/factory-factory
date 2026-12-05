@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils';
 const outputBlockVariants = cva('min-w-0 overflow-x-auto text-xs', {
   variants: {
     tone: {
-      muted: 'rounded bg-muted px-1.5 py-1',
-      subtle: 'rounded bg-muted/50 p-2',
-      danger: 'rounded bg-destructive/10 px-1.5 py-1 text-destructive',
+      muted: 'rounded-md bg-muted px-1.5 py-1',
+      subtle: 'rounded-md bg-muted/50 p-2',
+      danger: 'rounded-md bg-destructive/10 px-1.5 py-1 text-destructive',
       /** No surface: the block sits inside a box the caller draws, such as a labelled diff side. */
       none: '',
     },

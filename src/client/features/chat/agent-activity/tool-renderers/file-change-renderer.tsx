@@ -120,7 +120,7 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
       </div>
 
       {visibleChanges.length === 0 ? (
-        <div className="rounded border bg-muted/20 px-2 py-1.5 text-xs text-muted-foreground">
+        <div className="rounded-md border bg-muted/20 px-2 py-1.5 text-xs text-muted-foreground">
           No file paths were included in this payload.
         </div>
       ) : (
@@ -132,7 +132,7 @@ export const CodexFileChangeRenderer = memo(function CodexFileChangeRenderer({
             const { directory, filename } = splitPath(change.path);
 
             return (
-              <div key={key} className="rounded border bg-muted/20 px-2 py-1.5">
+              <div key={key} className="rounded-md border bg-muted/20 px-2 py-1.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <StatusIcon tone={meta.tone} icon={meta.icon} className="size-4" />
                   <div className="min-w-0 flex-1">
