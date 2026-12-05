@@ -22,7 +22,11 @@ if (topLevel.error) {
   // runs its checked-out hook through sh, which needs no executable bit.
   mkdirSync('.husky/_', { recursive: true });
   writeFileSync('.husky/_/.gitignore', '*\n');
-  writeFileSync('.husky/_/pre-commit', '#!/bin/sh\nexec sh "$(dirname "$0")/../pre-commit" "$@"\n');
+  // A branch without the hook commits freely, as Git does when a hook is absent.
+  writeFileSync(
+    '.husky/_/pre-commit',
+    '#!/bin/sh\nhook="$(dirname "$0")/../pre-commit"\n[ -f "$hook" ] || exit 0\nexec sh "$hook" "$@"\n'
+  );
   // Also covers a shim husky left behind, whose mode writeFileSync would keep.
   chmodSync('.husky/_/pre-commit', 0o755);
   const result = spawnSync('git', ['config', 'core.hooksPath', '.husky/_'], { stdio: 'inherit' });

@@ -202,14 +202,15 @@ by dropping blank lines or comments.
 The [pre-commit hook](.husky/pre-commit) formats staged files and checks types,
 migration drift, single-writer ownership, relative imports, dependencies, unused
 files and dependencies (Knip), and unused code. It is a plain shell script with
-no hook manager: `pnpm install` runs the `prepare` script, which sets the shared
-`core.hooksPath` to `.husky/_`, the value husky used, and writes an ignored shim
-there that runs the worktree's own `.husky/pre-commit` with `sh`. Worktrees on
-older branches therefore keep working. Git runs the hook with the `PATH` it was
-started with, so `pnpm` and `node` must be on it outside an interactive shell
-too. CI also runs coverage, production and Storybook builds, story tests, and
-generated Prisma drift checks. Hooks and CI supplement the verification above;
-report any local skips rather than assuming CI ran.
+no hook manager: in each worktree, `pnpm install` runs the `prepare` script. It
+keeps the shared `core.hooksPath` husky used, the `_` directory inside
+`.husky/`, and writes an ignored shim there that runs that worktree's own
+`.husky/pre-commit` with `sh`. Worktrees on older branches keep working, and a
+new worktree runs no hook until `pnpm install` has run in it. Git runs the hook
+with the `PATH` it was started with, so `pnpm` and `node` must be on it outside
+an interactive shell too. CI also runs coverage, production and Storybook
+builds, story tests, and generated Prisma drift checks. Hooks and CI supplement
+the verification above; report any local skips rather than assuming CI ran.
 
 CI runs the full Vitest suite across exactly two parallel shards. The sequencer
 balances files using measured test, import, setup and environment durations from
