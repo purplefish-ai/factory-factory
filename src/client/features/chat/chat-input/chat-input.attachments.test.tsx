@@ -7,11 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { MessageAttachment } from '@/lib/chat-protocol';
+import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { ChatInput } from './chat-input';
 
 const clipboard = vi.hoisted(() => ({
   hasImage: false,
   text: null as string | null,
+  readImage: vi.fn(),
   pendingImages: [] as Array<(attachments: MessageAttachment[]) => void>,
 }));
 
@@ -28,6 +30,7 @@ vi.mock('@/client/lib/paste-utils', () => ({
     data: text,
     contentType: 'text',
   }),
+  readClipboardImageAttachment: clipboard.readImage,
   getClipboardImages: () =>
     new Promise<{ attachments: MessageAttachment[]; errors: string[] }>((resolve) => {
       clipboard.pendingImages.push((attachments) => resolve({ attachments, errors: [] }));
@@ -44,12 +47,21 @@ let setHostAttachments: React.Dispatch<React.SetStateAction<MessageAttachment[]>
 };
 
 // Mirrors the workspace composer: attachments live in the parent's state.
-function Host() {
+function Host({ withClipboard }: { withClipboard: boolean }) {
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   latestAttachments = attachments;
   setHostAttachments = setAttachments;
   return (
-    <ChatInput onSend={vi.fn()} attachments={attachments} onAttachmentsChange={setAttachments} />
+    <ChatInput
+      onSend={vi.fn()}
+      value={withClipboard ? 'Send this draft' : undefined}
+      capabilities={{
+        ...EMPTY_CHAT_BAR_CAPABILITIES,
+        attachments: { enabled: withClipboard, kinds: ['image'] },
+      }}
+      attachments={attachments}
+      onAttachmentsChange={setAttachments}
+    />
   );
 }
 
@@ -63,11 +75,12 @@ beforeEach(() => {
   clipboard.hasImage = false;
   clipboard.text = null;
   clipboard.pendingImages.length = 0;
+  clipboard.readImage.mockReset();
 });
 
 afterEach(() => vi.unstubAllGlobals());
 
-async function renderHost() {
+async function renderHost(withClipboard = false) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
@@ -80,7 +93,7 @@ async function renderHost() {
       <QueryClientProvider client={queryClient}>
         <trpc.Provider client={client} queryClient={queryClient}>
           <TooltipProvider>
-            <Host />
+            <Host withClipboard={withClipboard} />
           </TooltipProvider>
         </trpc.Provider>
       </QueryClientProvider>
@@ -88,6 +101,7 @@ async function renderHost() {
   );
 
   return {
+    container,
     paste: async () => {
       const textarea = container.querySelector('textarea');
       if (!textarea) {
@@ -106,6 +120,40 @@ async function renderHost() {
 }
 
 describe('ChatInput controlled attachments', () => {
+  it('does not add a pending clipboard image to the next draft after send', async () => {
+    const pending = Promise.withResolvers<{ attachments: MessageAttachment[]; errors: string[] }>();
+    clipboard.readImage.mockReturnValue(pending.promise);
+    const browserClipboard = Object.assign(new EventTarget(), { read: vi.fn() });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: browserClipboard });
+    const host = await renderHost(true);
+    try {
+      await act(() => {
+        browserClipboard.dispatchEvent(
+          Object.assign(new Event('clipboardchange'), {
+            types: ['image/png'],
+            changeId: 1n,
+          })
+        );
+      });
+      const paste = host.container.querySelector<HTMLButtonElement>(
+        '[aria-label="Paste image as attachment"]'
+      );
+      const send = host.container.querySelector<HTMLButtonElement>('[aria-label="Send message"]');
+      expect(paste).not.toBeNull();
+      expect(send).not.toBeNull();
+      await act(() => paste?.click());
+      expect(clipboard.readImage).toHaveBeenCalledTimes(1);
+
+      await act(() => send?.click());
+      expect(host.container.querySelector('textarea')?.value).toBe('');
+      await act(() => pending.resolve({ attachments: [image('screenshot')], errors: [] }));
+      expect(latestAttachments).toEqual([]);
+    } finally {
+      await host.cleanup();
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('keeps every pasted attachment when an image finishes converting after a later paste', async () => {
     const host = await renderHost();
     try {

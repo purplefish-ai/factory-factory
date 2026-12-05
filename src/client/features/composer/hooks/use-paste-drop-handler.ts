@@ -133,9 +133,8 @@ export function usePasteDropHandler({
       if (clipboardEventHasImageItem(event.nativeEvent)) {
         event.preventDefault();
         const hasConfirmedImageType = clipboardEventHasConfirmedImageType(event.nativeEvent);
-        if (hasConfirmedImageType) {
-          onNativeImagePaste();
-        }
+        // An untyped native item can still resolve to the system clipboard PNG.
+        onNativeImagePaste();
         void handleClipboardImagePaste(event, setAttachments, hasConfirmedImageType);
         return;
       }

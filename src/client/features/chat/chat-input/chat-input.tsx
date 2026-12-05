@@ -175,9 +175,26 @@ export const ChatInput = memo(function ChatInput({
 
   const openQuickActions = useCallback(() => setQuickActionsOpen(true), []);
 
+  // Paste and drag-drop handler hook
+  const pasteDropHandler = usePasteDropHandler({
+    setAttachments,
+    disabled,
+    clipboardImageEnabled: supportsImageAttachments(capabilities),
+  });
+  const { clipboardImage } = pasteDropHandler;
+
+  const { cancelPendingPaste } = clipboardImage;
+  const sendDraft = useCallback(
+    (text: string) => {
+      cancelPendingPaste();
+      onSend(text);
+    },
+    [cancelPendingPaste, onSend]
+  );
+
   // Actions hook
   const actions = useChatInputActions({
-    onSend,
+    onSend: sendDraft,
     onStop,
     onOpenQuickActions: openQuickActions,
     onCloseSlashMenu: slash.handleSlashMenuClose,
@@ -210,14 +227,6 @@ export const ChatInput = memo(function ChatInput({
     textareaRef: resolvedInputRef,
     onHeightChange,
   });
-
-  // Paste and drag-drop handler hook
-  const pasteDropHandler = usePasteDropHandler({
-    setAttachments,
-    disabled,
-    clipboardImageEnabled: supportsImageAttachments(capabilities),
-  });
-  const { clipboardImage } = pasteDropHandler;
 
   // "/" focuses the composer from elsewhere on the page; a hidden composer
   // (another tab is showing) lets the key through.

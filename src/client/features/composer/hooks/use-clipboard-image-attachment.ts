@@ -16,15 +16,15 @@ export function useClipboardImageAttachment(
   disabled: boolean,
   setAttachments: React.Dispatch<React.SetStateAction<MessageAttachment[]>>
 ) {
-  const clipboard = enabled && typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-  const available = typeof clipboard?.read === 'function';
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+  const available = enabled && typeof clipboard?.read === 'function';
   const [offer, setOffer] = useState<number | null>(null);
   const nextOffer = useRef(0);
   const lastChangeId = useRef<bigint | undefined>(undefined);
   const activeRead = useRef<symbol | null>(null);
 
   useEffect(() => {
-    if (!(clipboard && available)) {
+    if (typeof clipboard?.read !== 'function') {
       return;
     }
 
@@ -41,7 +41,7 @@ export function useClipboardImageAttachment(
 
     clipboard.addEventListener('clipboardchange', onClipboardChange);
     return () => clipboard.removeEventListener('clipboardchange', onClipboardChange);
-  }, [available, clipboard]);
+  }, [clipboard]);
 
   // A read may still be waiting for the browser's prompt when the draft closes.
   useLayoutEffect(() => {
@@ -55,10 +55,14 @@ export function useClipboardImageAttachment(
   }, [available, disabled]);
 
   const dismiss = useCallback(() => setOffer(null), []);
-  const onNativeImagePaste = useCallback(() => {
+  const cancelPendingPaste = useCallback(() => {
     activeRead.current = null;
+  }, []);
+
+  const onNativeImagePaste = useCallback(() => {
+    cancelPendingPaste();
     dismiss();
-  }, [dismiss]);
+  }, [cancelPendingPaste, dismiss]);
 
   const paste = useCallback(
     async (preview?: Blob) => {
@@ -89,5 +93,6 @@ export function useClipboardImageAttachment(
     paste: available ? paste : undefined,
     dismiss,
     onNativeImagePaste,
+    cancelPendingPaste,
   };
 }

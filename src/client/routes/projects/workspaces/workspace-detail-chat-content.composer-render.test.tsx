@@ -19,6 +19,7 @@ import {
 // Render probes for the real composer and its memoized children. Each probe is
 // rendered (or called) exactly once per render of the component that owns it.
 const probes = vi.hoisted(() => ({
+  cancelPendingPaste: vi.fn(),
   chatInput: vi.fn(),
   leftControls: vi.fn(),
   runtimeOptions: vi.fn(),
@@ -79,7 +80,9 @@ vi.mock('@/client/features/composer', () => ({
   FileMentionPalette: () => null,
   SlashCommandPalette: () => null,
   useFileMentions: () => ({}),
-  usePasteDropHandler: () => ({ clipboardImage: {} }),
+  usePasteDropHandler: () => ({
+    clipboardImage: { cancelPendingPaste: probes.cancelPendingPaste },
+  }),
   useSlashCommands: () => ({}),
 }));
 vi.mock('@/client/features/voice', () => ({ VoiceModeToggle: probes.voiceToggle }));

@@ -22,12 +22,12 @@ let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 let clipboard: EventTarget & { read: ReturnType<typeof vi.fn> };
 
-function Composer({ disabled = false }: { disabled?: boolean }) {
+function Composer({ disabled = false, enabled = true }: { disabled?: boolean; enabled?: boolean }) {
   const [attachments, setAttachments] = useState([existing]);
   const { clipboardImage, handlePaste } = usePasteDropHandler({
     setAttachments,
     disabled,
-    clipboardImageEnabled: true,
+    clipboardImageEnabled: enabled,
   });
   return (
     <>
@@ -150,6 +150,38 @@ describe('composer clipboard image action', () => {
       expect(host.querySelector('output')?.textContent).toBe('text, image');
     });
     expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('consumes the suggestion when an untyped native paste recovers a clipboard image', async () => {
+    clipboard.read.mockResolvedValue(clipboardItems());
+    await act(() => root.render(<Composer />));
+    await clipboardChanged(['image/png'], 1n);
+    expect(host.textContent).toContain('Dismiss');
+
+    const event = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { items: [{ kind: 'file', type: '', getAsFile: () => null }] },
+    });
+    await act(() => {
+      host.querySelector('textarea')?.dispatchEvent(event);
+    });
+
+    await vi.waitFor(async () => {
+      await act(async () => undefined);
+      expect(host.querySelector('output')?.textContent).toBe('text, image');
+    });
+    expect(host.textContent).not.toContain('Dismiss');
+    expect(showError).not.toHaveBeenCalled();
+  });
+
+  it('does not restore a stale image offer after attachment support returns', async () => {
+    await act(() => root.render(<Composer />));
+    await clipboardChanged(['image/png'], 1n);
+    expect(host.textContent).toContain('Dismiss');
+
+    await act(() => root.render(<Composer enabled={false} />));
+    await clipboardChanged(['text/plain'], 2n);
+    await act(() => root.render(<Composer />));
+    expect(host.textContent).not.toContain('Dismiss');
   });
 
   it('ignores a clipboard read that finishes after the composer is disabled', async () => {
