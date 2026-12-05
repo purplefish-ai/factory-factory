@@ -66,7 +66,6 @@ overrides:
   find-my-way: 9.10.0
   qs: 6.17.1
   sharp: 0.35.5
-  form-data: 4.0.6
   # Keep each consumer on its supported, patched major: Slack 7 and jsdom 8.
   # A global pin would force incompatible APIs across those tools.
   'undici@^7': 7.30.1

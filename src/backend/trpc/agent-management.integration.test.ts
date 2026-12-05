@@ -1,7 +1,7 @@
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -474,10 +474,11 @@ it.each([{ origin: 'https://evil.invalid' }, { 'x-forwarded-for': '203.0.113.1' 
         } as never),
       })
     );
-    const response = await request(app)
-      .get('/api/trpc/projectSources')
-      .query({ input: JSON.stringify({ json: { projectId } }) })
-      .set(headers);
+    const response = await sendTestRequest(app, {
+      path: '/api/trpc/projectSources',
+      query: { input: JSON.stringify({ json: { projectId } }) },
+      headers,
+    });
     expect(response.status).toBe(403);
     expect(repository).not.toHaveBeenCalled();
     expect(native).not.toHaveBeenCalled();
@@ -500,10 +501,11 @@ it.each(['list', 'get', 'runs', 'evaluations', 'navigationSummary'] as const)(
     );
     const input = procedure === 'list' || procedure === 'navigationSummary' ? { projectId } : owner;
     const read = (headers: Record<string, string>) =>
-      request(app)
-        .get(`/api/trpc/${procedure}`)
-        .query({ input: JSON.stringify({ json: input }) })
-        .set(headers);
+      sendTestRequest(app, {
+        path: `/api/trpc/${procedure}`,
+        query: { input: JSON.stringify({ json: input }) },
+        headers,
+      });
     expect((await read({})).status).toBe(200);
     expect((await read({ 'x-forwarded-for': '203.0.113.1' })).status).toBe(403);
   }
@@ -633,22 +635,23 @@ it.each(['remote', 'origin', 'forwarded'] as const)(
         } as never),
       })
     );
-    const response = await request(app)
-      .post('/api/trpc/updateSaved')
-      .send({
+    const response = await sendTestRequest(app, {
+      method: 'POST',
+      path: '/api/trpc/updateSaved',
+      json: {
         json: {
           ...owner,
           expectedManagementRevision: 1,
           specification: { ...before.specification, name: 'Forbidden mutation' },
         },
-      })
-      .set(
+      },
+      headers:
         mode === 'origin'
           ? { Origin: 'https://evil.invalid' }
           : mode === 'forwarded'
             ? { 'x-forwarded-for': '203.0.113.1' }
-            : {}
-      );
+            : {},
+    });
     expect(response.status).toBe(403);
     expect(repository).not.toHaveBeenCalled();
     expect((await caller.get(owner)).managementRevision).toBe(1);
@@ -908,29 +911,38 @@ it.each(['local', 'remote', 'origin', 'forwarded'] as const)(
         reasoningEffort: 'low',
       },
     };
-    const response = await request(app)
-      .post('/api/trpc/validateDraft')
-      .send({ json: { projectId, specification: draft } })
-      .set(
+    const response = await sendTestRequest(app, {
+      method: 'POST',
+      path: '/api/trpc/validateDraft',
+      json: { json: { projectId, specification: draft } },
+      headers:
         mode === 'origin'
           ? { Origin: 'https://evil.invalid' }
           : mode === 'forwarded'
             ? { 'x-forwarded-for': '203.0.113.1' }
-            : {}
-      );
+            : {},
+    });
     expect(response.status).toBe(mode === 'local' ? 200 : 403);
     expect((await caller.get(owner)).managementRevision).toBe(1);
     if (mode === 'local') {
-      expect(response.body.result.data.json.execution).toMatchObject({
-        status: 'VALIDATED',
-        intent: {
-          provider: 'CODEX',
-          requestedModel: 'gpt-6-sol',
-          model: 'gpt-6-sol',
-          reasoningEffort: 'low',
-          providerIntent: 'EXPLICIT',
-          modelIntent: 'EXPLICIT',
-          effortIntent: 'EXPLICIT',
+      expect(response.body).toMatchObject({
+        result: {
+          data: {
+            json: {
+              execution: {
+                status: 'VALIDATED',
+                intent: {
+                  provider: 'CODEX',
+                  requestedModel: 'gpt-6-sol',
+                  model: 'gpt-6-sol',
+                  reasoningEffort: 'low',
+                  providerIntent: 'EXPLICIT',
+                  modelIntent: 'EXPLICIT',
+                  effortIntent: 'EXPLICIT',
+                },
+              },
+            },
+          },
         },
       });
       expect(native).toHaveBeenCalledTimes(1);

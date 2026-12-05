@@ -1,8 +1,8 @@
 import express from 'express';
-import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '@/backend/app-context';
 import { PortShareError } from '@/backend/services/port-share';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { buildShareLocation, createPortShareRouter } from './port-share.router';
 
@@ -47,9 +47,10 @@ describe('port share router', () => {
   });
 
   it('shares on navigations from Factory Factory and keeps the path and query', async () => {
-    const response = await request(createApp())
-      .get('/proxy/6173/?path=/story/chat-transcript-streamdownmarkdown--prose')
-      .set(sameOriginNavigation);
+    const response = await sendTestRequest(createApp(), {
+      path: '/proxy/6173/?path=/story/chat-transcript-streamdownmarkdown--prose',
+      headers: sameOriginNavigation,
+    });
     expect(response.status).toBe(302);
     expect(response.headers.location).toBe(
       'https://mac.tail123.ts.net:6173/?path=/story/chat-transcript-streamdownmarkdown--prose'
@@ -58,9 +59,10 @@ describe('port share router', () => {
   });
 
   it('defaults to the root path and accepts typed or bookmarked visits', async () => {
-    const response = await request(createApp())
-      .get('/proxy/5173')
-      .set({ ...sameOriginNavigation, 'Sec-Fetch-Site': 'none' });
+    const response = await sendTestRequest(createApp(), {
+      path: '/proxy/5173',
+      headers: { ...sameOriginNavigation, 'Sec-Fetch-Site': 'none' },
+    });
     expect(response.headers.location).toBe('https://mac.tail123.ts.net:5173/');
   });
 
@@ -77,7 +79,7 @@ describe('port share router', () => {
     { name: 'prefetch', headers: { ...sameOriginNavigation, 'Sec-Purpose': 'prefetch' } },
     { name: 'request without fetch metadata', headers: {} },
   ])('asks for confirmation instead of sharing on a $name', async ({ headers }) => {
-    const response = await request(createApp()).get('/proxy/6173/a').set(headers);
+    const response = await sendTestRequest(createApp(), { path: '/proxy/6173/a', headers });
     expect(response.status).toBe(200);
     expect(response.text).toContain('Share port 6173?');
     expect(response.text).toContain('<form method="post">');
@@ -88,15 +90,19 @@ describe('port share router', () => {
   });
 
   it('shares on a confirmation POST from the Factory Factory origin only', async () => {
-    const rejected = await request(createApp())
-      .post('/proxy/6173/a?b=1')
-      .set('Origin', 'https://evil.example');
+    const rejected = await sendTestRequest(createApp(), {
+      method: 'POST',
+      path: '/proxy/6173/a?b=1',
+      headers: { Origin: 'https://evil.example' },
+    });
     expect(rejected.status).toBe(403);
     expect(ensure).not.toHaveBeenCalled();
 
-    const accepted = await request(createApp())
-      .post('/proxy/6173/a?b=1')
-      .set('Origin', tailscale.origin);
+    const accepted = await sendTestRequest(createApp(), {
+      method: 'POST',
+      path: '/proxy/6173/a?b=1',
+      headers: { Origin: tailscale.origin },
+    });
     expect(accepted.status).toBe(303);
     expect(accepted.headers.location).toBe('https://mac.tail123.ts.net:6173/a?b=1');
   });
@@ -104,22 +110,26 @@ describe('port share router', () => {
   it.each(['/proxy/0/', '/proxy/065/', '/proxy/70000/', '/proxy/abc/', '/proxy/'])(
     'rejects the invalid link %s',
     async (path) => {
-      const response = await request(createApp()).get(path).set(sameOriginNavigation);
+      const response = await sendTestRequest(createApp(), { path, headers: sameOriginNavigation });
       expect(response.status).toBe(400);
       expect(ensure).not.toHaveBeenCalled();
     }
   );
 
   it('keeps path tricks on the share origin', async () => {
-    const response = await request(createApp())
-      .get('/proxy/6173//evil.example/x')
-      .set(sameOriginNavigation);
+    const response = await sendTestRequest(createApp(), {
+      path: '/proxy/6173//evil.example/x',
+      headers: sameOriginNavigation,
+    });
     expect(response.headers.location).toBe('https://mac.tail123.ts.net:6173//evil.example/x');
   });
 
   it('is off outside ff tailscale', async () => {
     available = false;
-    const response = await request(createApp()).get('/proxy/6173/').set(sameOriginNavigation);
+    const response = await sendTestRequest(createApp(), {
+      path: '/proxy/6173/',
+      headers: sameOriginNavigation,
+    });
     expect(response.status).toBe(404);
     expect(response.text).toContain('ff tailscale');
   });
@@ -128,13 +138,16 @@ describe('port share router', () => {
     ensure.mockRejectedValue(
       new PortShareError('NOT_LISTENING', 'Nothing is listening on port 6173 on the host.')
     );
-    const response = await request(createApp()).get('/proxy/6173/').set(sameOriginNavigation);
+    const response = await sendTestRequest(createApp(), {
+      path: '/proxy/6173/',
+      headers: sameOriginNavigation,
+    });
     expect(response.status).toBe(502);
     expect(response.text).toContain('Nothing is listening on port 6173 on the host.');
   });
 
   it('escapes the target shown on the confirmation page', async () => {
-    const response = await request(createApp()).get('/proxy/6173/a?x=1&y=2');
+    const response = await sendTestRequest(createApp(), { path: '/proxy/6173/a?x=1&y=2' });
     expect(response.status).toBe(200);
     expect(response.text).toContain('6173/a?x=1&#38;y=2</code>');
     expect(response.text).not.toContain('x=1&y=2');

@@ -3,9 +3,9 @@ import { createServer as createNetServer, type Server as NetServer } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { brotliCompressSync } from 'node:zlib';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, type WebSocketServer } from 'ws';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import { deferred } from '@/test-utils/deferred';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 
@@ -501,7 +501,7 @@ describe('server websocket upgrade routing', () => {
       await server.start();
       expect(harness.lifecycle.archiveRecovery.start).toHaveBeenCalledOnce();
       expect(writeSpy).toHaveBeenCalledWith('BACKEND_PORT:0\n');
-      expect((await request(server.getHttpServer()).get('/health')).status).toBe(200);
+      expect((await sendTestRequest(server.getHttpServer(), { path: '/health' })).status).toBe(200);
 
       const socket = { destroy: vi.fn(), write: vi.fn() };
       server
@@ -567,7 +567,7 @@ describe('server websocket upgrade routing', () => {
     await reconciliationStarted.promise;
     expect(server.getHttpServer().listening).toBe(true);
 
-    const response = await request(server.getHttpServer()).get('/health');
+    const response = await sendTestRequest(server.getHttpServer(), { path: '/health' });
     const socket = {
       destroy: vi.fn(),
       write: vi.fn(),
@@ -587,7 +587,7 @@ describe('server websocket upgrade routing', () => {
     continueReconciliation.resolve();
     await expect(startPromise).resolves.toBe('http://localhost:0');
 
-    const readyResponse = await request(server.getHttpServer()).get('/health');
+    const readyResponse = await sendTestRequest(server.getHttpServer(), { path: '/health' });
     expect(readyResponse.status).toBe(200);
   });
 
@@ -874,11 +874,10 @@ describe('server websocket upgrade routing', () => {
     const harness = createTestHarness({ frontendStaticPath });
     const server = createTestServer(harness.application);
 
-    const fallbackResponse = await request(server.getHttpServer()).get('/workspace/abc');
-    const deepFallbackResponse = await request(server.getHttpServer()).get(
-      '/workspace/abc/session/def'
-    );
-    const apiResponse = await request(server.getHttpServer()).get('/api/unknown');
+    const get = (path: string) => sendTestRequest(server.getHttpServer(), { path });
+    const fallbackResponse = await get('/workspace/abc');
+    const deepFallbackResponse = await get('/workspace/abc/session/def');
+    const apiResponse = await get('/api/unknown');
 
     expect(fallbackResponse.status).toBe(200);
     expect(fallbackResponse.text).toContain('factory-factory');
@@ -897,10 +896,13 @@ describe('server websocket upgrade routing', () => {
     const frontendStaticPath = createStaticFrontendDir({ withIndex: true });
     const server = createTestServer(createTestApplication({ frontendStaticPath }));
 
-    const response = await request(server.getHttpServer()).get('/proxy/6173/?path=/story/x').set({
-      'Sec-Fetch-Site': 'same-origin',
-      'Sec-Fetch-Mode': 'navigate',
-      'Sec-Fetch-Dest': 'document',
+    const response = await sendTestRequest(server.getHttpServer(), {
+      path: '/proxy/6173/?path=/story/x',
+      headers: {
+        'Sec-Fetch-Site': 'same-origin',
+        'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Dest': 'document',
+      },
     });
 
     expect(response.status).toBe(404);
@@ -912,7 +914,7 @@ describe('server websocket upgrade routing', () => {
     const frontendStaticPath = createStaticFrontendDir({ withIndex: true });
     const server = createTestServer(createTestApplication({ frontendStaticPath }));
 
-    const response = await request(server.getHttpServer()).get('/index.html');
+    const response = await sendTestRequest(server.getHttpServer(), { path: '/index.html' });
 
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toBe('no-cache, no-store, must-revalidate');
@@ -930,7 +932,10 @@ describe('server websocket upgrade routing', () => {
     }
     const server = createTestServer(createTestApplication({ frontendStaticPath }));
     const get = (path: string) =>
-      request(server.getHttpServer()).get(path).set('Accept-Encoding', 'gzip, deflate, br');
+      sendTestRequest(server.getHttpServer(), {
+        path,
+        headers: { 'Accept-Encoding': 'gzip, deflate, br' },
+      });
 
     const asset = await get('/assets/app.js');
     const fallback = await get('/workspace/abc');
@@ -951,7 +956,7 @@ describe('server websocket upgrade routing', () => {
     const harness = createTestHarness({ frontendStaticPath });
     const server = createTestServer(harness.application);
 
-    const response = await request(server.getHttpServer()).get('/workspace/xyz');
+    const response = await sendTestRequest(server.getHttpServer(), { path: '/workspace/xyz' });
 
     expect(response.status).toBe(503);
     expect(response.text).toContain('Service temporarily unavailable');

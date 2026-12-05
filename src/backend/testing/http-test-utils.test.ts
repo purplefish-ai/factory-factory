@@ -1,0 +1,105 @@
+import { createServer } from 'node:http';
+import { brotliCompressSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+import { sendTestRequest } from './http-test-utils';
+
+/** Answers with what it received, so tests see the request on the wire. */
+const echo = createServer((request, response) => {
+  const chunks: Buffer[] = [];
+  request.on('data', (chunk: Buffer) => chunks.push(chunk));
+  request.on('end', () => {
+    response.setHeader('content-type', 'application/json');
+    response.end(
+      JSON.stringify({
+        method: request.method,
+        url: request.url,
+        headers: request.headers,
+        body: Buffer.concat(chunks).toString('utf8'),
+      })
+    );
+  });
+});
+
+describe('sendTestRequest', () => {
+  it('sends the method, path, query and headers exactly as given, Host included', async () => {
+    const response = await sendTestRequest(echo, {
+      method: 'DELETE',
+      path: '/a//b?x=1',
+      query: { input: '{"json":"a b"}' },
+      headers: { Host: 'evil.example:3000', Origin: '', 'X-Skipped': undefined },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      method: 'DELETE',
+      url: '/a//b?x=1&input=%7B%22json%22%3A%22a%20b%22%7D',
+      headers: { host: 'evil.example:3000', origin: '' },
+    });
+    expect(response.body).not.toHaveProperty('headers.x-skipped');
+    // fetch adds fetch metadata that the request-trust gates read; this must not.
+    expect(response.body).not.toHaveProperty('headers.sec-fetch-mode');
+  });
+
+  it('encodes JSON, form and multipart bodies with their content types', async () => {
+    const json = await sendTestRequest(echo, { method: 'POST', path: '/', json: { json: null } });
+    expect(json.body).toMatchObject({
+      headers: { 'content-type': 'application/json' },
+      body: '{"json":null}',
+    });
+
+    const form = await sendTestRequest(echo, {
+      method: 'POST',
+      path: '/',
+      form: { password: 'a&b' },
+    });
+    expect(form.body).toMatchObject({
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'password=a%26b',
+    });
+
+    const multipart = await sendTestRequest(echo, {
+      method: 'POST',
+      path: '/',
+      multipart: { x: '1' },
+    });
+    expect(multipart.body).toMatchObject({
+      headers: { 'content-type': expect.stringMatching(/^multipart\/form-data; boundary=/) },
+      body: expect.stringContaining('name="x"\r\n\r\n1\r\n'),
+    });
+  });
+
+  it('decodes a compressed body and leaves non-JSON bodies unparsed', async () => {
+    const app = createServer((_request, response) => {
+      response.setHeader('content-type', 'text/plain');
+      response.setHeader('content-encoding', 'br');
+      response.end(brotliCompressSync('compressed text'));
+    });
+
+    const response = await sendTestRequest(app, { path: '/' });
+
+    expect(response.headers['content-encoding']).toBe('br');
+    expect(response.text).toBe('compressed text');
+    expect(response.body).toBeUndefined();
+  });
+
+  it('closes a server it started, whether or not the request succeeds', async () => {
+    const answering = createServer((_request, response) => response.end('ok'));
+    await sendTestRequest(answering, { path: '/' });
+    expect(answering.listening).toBe(false);
+
+    const failing = createServer((request) => request.socket.destroy());
+    await expect(sendTestRequest(failing, { path: '/' })).rejects.toThrow();
+    expect(failing.listening).toBe(false);
+  });
+
+  it('leaves a server the test is already running open', async () => {
+    const running = createServer((_request, response) => response.end('ok'));
+    await new Promise<void>((resolve) => running.listen(0, '127.0.0.1', resolve));
+    try {
+      expect((await sendTestRequest(running, { path: '/' })).text).toBe('ok');
+      expect(running.listening).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => running.close(() => resolve()));
+    }
+  });
+});
