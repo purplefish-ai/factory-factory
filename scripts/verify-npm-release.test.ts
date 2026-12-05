@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { verifyDownloadedPackage } from './tag-npm-releases';
+import { verifyDownloadedPackage } from '../.github/release-tags/tag-npm-releases';
 
 const roots: string[] = [];
 afterEach(() => {

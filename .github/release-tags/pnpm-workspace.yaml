@@ -1,0 +1,10 @@
+# A separate, minimal installation for the release tagging job, which can write
+# to the repository. Zod is the script's only dependency.
+pmOnFail: ignore
+# Keep this independent install under the root dependency intake policy.
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+# Nothing in this install may run a lifecycle script.
+allowBuilds: {}

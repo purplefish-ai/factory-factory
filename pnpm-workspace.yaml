@@ -18,11 +18,15 @@ trustPolicy: no-downgrade
 trustPolicyExclude:
   - prisma@7.10.1
 
+# Install scripts reviewed per exact version (see docs/dependency-security.md).
+# The denied ones are unneeded: the Prisma CLI downloads its schema engine on
+# first use, esbuild's JavaScript launcher finds its platform package, and
+# Prisma's preinstall only checks the Node version.
 allowBuilds:
-  '@prisma/engines@7.10.1': true
-  esbuild@0.28.2: true
+  '@prisma/engines@7.10.1': false
+  esbuild@0.28.2: false
   node-pty@1.1.0: true
-  prisma@7.10.1: true
+  prisma@7.10.1: false
 
 overrides:
   # Prisma 7 still pins versions affected by GHSA-ggr8-5vv4-36mx and MySQL2 advisories.

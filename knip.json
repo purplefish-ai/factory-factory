@@ -20,6 +20,9 @@
     "@prisma-gen/*": ["prisma/generated/*"]
   },
   "ignoreDependencies": ["@prisma/client", "@openai/codex"],
+  "husky": {
+    "config": [".husky/pre-commit"]
+  },
   "vitest": {
     "entry": [
       "src/**/*.test.{ts,tsx}",

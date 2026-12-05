@@ -6,7 +6,7 @@ name: Tag npm releases
 # npm provenance, commit and tarball check out, creates the tag and the GitHub
 # Release. Versions up to the cutoff are the backlog: a scheduled run only
 # lists them, and a maintainer decides by running this with `backlog` set. See
-# scripts/tag-npm-releases.ts.
+# .github/release-tags/tag-npm-releases.ts.
 on:
   schedule:
     - cron: '41 */6 * * *'
@@ -58,13 +58,14 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: '.node-version'
-          cache: 'pnpm'
+          # Restore no cache that another run wrote into a job that can write.
+          package-manager-cache: false
 
-      # The script needs only tsx and zod. Skipping install scripts runs no
-      # dependency code in a job that can write to the repository, and skips
-      # Prisma generation and native builds it does not use.
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Node runs the TypeScript script by stripping its types, so this job
+      # installs only Zod from its own manifest and lockfile, with no install
+      # scripts, rather than the application's dependency tree.
+      - name: Install the tagging script's dependency
+        run: pnpm --dir .github/release-tags install --frozen-lockfile --ignore-scripts
 
       - name: Tag and release untagged npm versions
         env:
@@ -76,4 +77,4 @@ jobs:
           # A scheduled run has no inputs, so it leaves the backlog alone.
           set -- --backlog "${BACKLOG:-none}"
           if [ "$DRY_RUN" = 'true' ]; then set -- "$@" --dry-run; fi
-          pnpm exec tsx scripts/tag-npm-releases.ts --repository "$GITHUB_REPOSITORY" "$@" | tee -a "$GITHUB_STEP_SUMMARY"
+          node .github/release-tags/tag-npm-releases.ts --repository "$GITHUB_REPOSITORY" "$@" | tee -a "$GITHUB_STEP_SUMMARY"

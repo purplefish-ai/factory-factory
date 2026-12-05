@@ -1,0 +1,24 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+pnpmfileChecksum: sha256-tk+03P89TkReTgemAG7x3npPxuUuOzzrMTxXlGvlmOA=
+
+importers:
+
+  .:
+    dependencies:
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+packages:
+
+  zod@4.6.7:
+    resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
+
+snapshots:
+
+  zod@4.6.7: {}

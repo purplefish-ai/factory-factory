@@ -101,16 +101,20 @@ describe('pinned package-manager guard', () => {
   });
 });
 
-it.each([30, 80])('enforces the standalone coverage pnpm guard at CLI width %s', (width) => {
+it.each([
+  ['coverage-merge', 30],
+  ['coverage-merge', 80],
+  ['release-tags', 80],
+])('enforces the standalone %s pnpm guard at CLI width %s', (toolchain, width) => {
   const directory = fixture('pnpm@0.0.0');
-  const nested = join(directory, '.github/coverage-merge');
+  const nested = join(directory, '.github', toolchain);
   mkdirSync(nested, { recursive: true });
   writeFileSync(
     join(nested, 'package.json'),
     JSON.stringify({ name: 'merge-fixture', packageManager })
   );
-  copyFileSync('.github/coverage-merge/pnpm-workspace.yaml', join(nested, 'pnpm-workspace.yaml'));
-  copyFileSync('.github/coverage-merge/.pnpmfile.mjs', join(nested, '.pnpmfile.mjs'));
+  copyFileSync(`.github/${toolchain}/pnpm-workspace.yaml`, join(nested, 'pnpm-workspace.yaml'));
+  copyFileSync(`.github/${toolchain}/.pnpmfile.mjs`, join(nested, '.pnpmfile.mjs'));
   const result = run(nested, ['install', '--lockfile-only', '--offline', '--ignore-scripts'], {
     ...process.env,
     COLUMNS: String(width),

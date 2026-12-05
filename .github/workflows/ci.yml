@@ -123,8 +123,6 @@ jobs:
 
       - name: Pack consumer artifact
         run: npm pack --silent
-        env:
-          HUSKY: '0'
 
       - name: Upload consumer artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -242,11 +240,10 @@ jobs:
           key: ff-storybook-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: Install browser-test dependencies
-        # Browser stories do not use node-pty or SQLite. The official
-        # browser image has no native compiler; rebuild only browser prerequisites.
-        run: |
-          pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store
-          pnpm rebuild @prisma/engines esbuild
+        # Browser stories do not use node-pty or SQLite, and the official browser
+        # image has no native compiler, so no install script runs. Prisma
+        # generation below downloads the schema engine it needs.
+        run: pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store
 
       - name: Generate Prisma client
         run: pnpm db:generate

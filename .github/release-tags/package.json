@@ -1,0 +1,9 @@
+{
+  "name": "ff-release-tags",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.24.0",
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

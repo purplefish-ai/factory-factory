@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -467,10 +468,7 @@ it('installs only browser prerequisites in the compiler-free Storybook image', (
   const steps = ci.jobs['storybook-tests']?.steps ?? [];
   const install = steps.find((step) => step.name === 'Install browser-test dependencies');
   expect(install?.run?.trim()).toBe(
-    [
-      'pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store',
-      'pnpm rebuild @prisma/engines esbuild',
-    ].join('\n')
+    'pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store'
   );
   expect(steps.find((step) => step.name === 'Generate Prisma client')?.run).toBe(
     'pnpm db:generate'
@@ -656,7 +654,10 @@ describe('npm release tagging workflow', () => {
     .parse(parse(source));
   const steps = Object.values(workflow.jobs).flatMap((job) => job.steps);
   const actionName = (uses: string | undefined) => uses?.split('@')[0];
-  const tagStep = steps.find((step) => step.run?.includes('scripts/tag-npm-releases.ts'));
+  const findAction = (name: string) => steps.find((step) => actionName(step.uses) === name);
+  const tagStep = steps.find((step) =>
+    step.run?.includes('.github/release-tags/tag-npm-releases.ts')
+  );
 
   it('runs every six hours and on demand, one run at a time, only from main of this repository', () => {
     expect(Object.keys(workflow.on).toSorted()).toEqual(['schedule', 'workflow_dispatch']);
@@ -683,8 +684,67 @@ describe('npm release tagging workflow', () => {
     expect(tagStep?.env?.GH_TOKEN).toBe('${{ github.token }}');
     const checkout = steps.find((step) => actionName(step.uses) === 'actions/checkout');
     expect(checkout?.with).toEqual({ 'fetch-depth': 0, 'persist-credentials': false });
-    expect(steps.map((step) => step.run).filter(Boolean)).toContain(
-      'pnpm install --frozen-lockfile --ignore-scripts'
+  });
+
+  it('installs only the script dependency, restores no cache and runs the script with Node', () => {
+    // The job can write to the repository, so it installs the release-tags manifest
+    // alone, without install scripts, instead of the application's dependency tree.
+    const runs = steps.flatMap((step) => (step.run ? [step.run.trim()] : []));
+    expect(runs.filter((run) => run.includes('install'))).toEqual([
+      'pnpm --dir .github/release-tags install --frozen-lockfile --ignore-scripts',
+    ]);
+    expect(runs.some((run) => /\b(?:tsx|pnpm exec|pnpm run)\b/.test(run))).toBe(false);
+    expect(tagStep?.run).toContain('node .github/release-tags/tag-npm-releases.ts ');
+    expect(findAction('actions/cache')).toBeUndefined();
+    expect(findAction('actions/setup-node')?.with).toEqual({
+      'node-version-file': '.node-version',
+      'package-manager-cache': false,
+    });
+  });
+
+  it('keeps the release-tags toolchain to the application Zod under the intake policy', () => {
+    const manifest = z
+      .object({
+        name: z.string(),
+        private: z.literal(true),
+        type: z.literal('module'),
+        packageManager: z.string(),
+        dependencies: z.object({ zod: z.string() }).strict(),
+      })
+      .strict()
+      .parse(JSON.parse(readFileSync('.github/release-tags/package.json', 'utf8')));
+    const root = z
+      .object({ packageManager: z.string() })
+      .parse(JSON.parse(readFileSync('package.json', 'utf8')));
+    expect(manifest.packageManager).toBe(root.packageManager);
+    // The script's tests run with the application's Zod, so the job runs that version.
+    const appZod = z
+      .object({ version: z.string() })
+      .parse(
+        JSON.parse(
+          readFileSync(createRequire(resolve('package.json')).resolve('zod/package.json'), 'utf8')
+        )
+      );
+    expect(manifest.dependencies.zod).toBe(appZod.version);
+    const policy = z.object({
+      minimumReleaseAge: z.literal(4320),
+      minimumReleaseAgeStrict: z.literal(true),
+      minimumReleaseAgeIgnoreMissingTime: z.literal(false),
+      trustPolicy: z.literal('no-downgrade'),
+    });
+    const local = z
+      .object({
+        allowBuilds: z.object({}).strict(),
+        minimumReleaseAgeExclude: z.never().optional(),
+        trustPolicyExclude: z.never().optional(),
+      })
+      .passthrough()
+      .parse(parse(readFileSync('.github/release-tags/pnpm-workspace.yaml', 'utf8')));
+    expect(policy.parse(local)).toEqual(
+      policy.parse(parse(readFileSync('pnpm-workspace.yaml', 'utf8')))
+    );
+    expect(readFileSync('.github/release-tags/.pnpmfile.mjs', 'utf8')).toContain(
+      "export { hooks } from '../../.pnpmfile.mjs';"
     );
   });
 
@@ -726,8 +786,8 @@ describe('npm release tagging workflow', () => {
   ])('passes backlog %j and dry_run %j to the script', (backlog, dryRun, expected) => {
     const directory = mkdtempSync(join(tmpdir(), 'ff-release-tags-'));
     try {
-      // A stand-in pnpm prints the script arguments, one per line.
-      writeFileSync(join(directory, 'pnpm'), '#!/bin/sh\nshift 3\nprintf "%s\\n" "$@"\n', {
+      // A stand-in node prints the script arguments, one per line.
+      writeFileSync(join(directory, 'node'), '#!/bin/sh\nshift\nprintf "%s\\n" "$@"\n', {
         mode: 0o755,
       });
       const summary = join(directory, 'summary.md');

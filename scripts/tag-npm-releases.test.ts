@@ -15,7 +15,7 @@ import {
   releaseBody,
   releaseRequestBody,
   tagPublishedVersions,
-} from './tag-npm-releases';
+} from '../.github/release-tags/tag-npm-releases';
 
 const repository = 'purplefish-ai/factory-factory';
 // A distinct, valid 40-character commit for each test version.
@@ -617,11 +617,12 @@ describe('creating on GitHub', () => {
   });
 
   it('refuses to create anything outside GitHub Actions without the named override', () => {
-    const script = resolve('scripts/tag-npm-releases.ts');
+    const script = resolve('.github/release-tags/tag-npm-releases.ts');
     const environment = { ...process.env, GITHUB_ACTIONS: '' };
+    // Plain Node, as the workflow runs it: type stripping only, no tsx.
     const result = spawnSync(
       process.execPath,
-      ['--import', 'tsx', script, '--repository', 'owner/name', '--backlog', 'releases'],
+      [script, '--repository', 'owner/name', '--backlog', 'releases'],
       { encoding: 'utf8', env: environment }
     );
     expect(result.status).toBe(1);
