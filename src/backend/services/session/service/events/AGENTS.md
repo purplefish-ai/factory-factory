@@ -92,6 +92,9 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   matches the session. Equivalent URLs, including detached associations,
   suppress insertion and the attachment event.
   `src/backend/orchestration/pull-requests/pr-attachment.integration.test.ts`.
+- Audit observers see every live tool call, cost nothing while none is
+  registered, and get error text only on failure, never output.
+  `acp-event-processor.audit.test.ts`.
 
 ## Map
 
@@ -99,6 +102,7 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   session; `acp-replay-policy.ts` decides which events replay suppression drops,
   and `acp-thought-buffer.ts` buffers thought chunks.
 - `acp-message-stream.ts`: assistant text delivery and replayed user chunks.
+- `acp-tool-audit.ts`: feeds `src/backend/interceptors/tool-audit-observers.ts`.
 - `acp-hook-activity.ts`: tracks active hooks and records unsuccessful outcomes.
   `../acp/codex-hook-relay.mjs` ships with the app and forwards live hook events
   the pinned adapter otherwise drops.
