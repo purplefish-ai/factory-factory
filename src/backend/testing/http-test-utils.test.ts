@@ -3,6 +3,25 @@ import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { sendTestRequest } from './http-test-utils';
 
+async function isIpv6LoopbackAvailable(): Promise<boolean> {
+  const probe = createServer();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      probe.once('error', reject);
+      probe.listen(0, '::1', resolve);
+    });
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (probe.listening) {
+      await new Promise<void>((resolve) => probe.close(() => resolve()));
+    }
+  }
+}
+
+const ipv6Available = await isIpv6LoopbackAvailable();
+
 /** Answers with what it received, so tests see the request on the wire. */
 const echo = createServer((request, response) => {
   const chunks: Buffer[] = [];
@@ -92,6 +111,17 @@ describe('sendTestRequest', () => {
     expect((await sendTestRequest(app, { path: '/' })).body).toEqual({ layers: 2 });
   });
 
+  it.each(['compress', 'constructor'])('refuses the unsupported coding %s', async (coding) => {
+    const app = createServer((_request, response) => {
+      response.setHeader('content-encoding', coding);
+      response.end('opaque');
+    });
+
+    await expect(sendTestRequest(app, { path: '/' })).rejects.toThrow(
+      `Unsupported Content-Encoding: ${coding}`
+    );
+  });
+
   it('omits a header given as undefined, even one a body would set', async () => {
     const response = await sendTestRequest(echo, {
       method: 'POST',
@@ -125,19 +155,22 @@ describe('sendTestRequest', () => {
     }
   });
 
-  it('reaches an IPv6 listener as a server or through its bracketed URL', async () => {
-    const running = createServer((_request, response) => response.end('ok'));
-    await new Promise<void>((resolve) => running.listen(0, '::1', resolve));
-    try {
-      const address = running.address();
-      if (!address || typeof address === 'string') {
-        throw new Error('Missing IPv6 test address');
+  it.runIf(ipv6Available)(
+    'reaches an IPv6 listener as a server or through its bracketed URL',
+    async () => {
+      const running = createServer((_request, response) => response.end('ok'));
+      await new Promise<void>((resolve) => running.listen(0, '::1', resolve));
+      try {
+        const address = running.address();
+        if (!address || typeof address === 'string') {
+          throw new Error('Missing IPv6 test address');
+        }
+        expect((await sendTestRequest(running, { path: '/' })).text).toBe('ok');
+        const url = `http://[::1]:${address.port}`;
+        expect((await sendTestRequest(url, { path: '/' })).text).toBe('ok');
+      } finally {
+        await new Promise<void>((resolve) => running.close(() => resolve()));
       }
-      expect((await sendTestRequest(running, { path: '/' })).text).toBe('ok');
-      const url = `http://[::1]:${address.port}`;
-      expect((await sendTestRequest(url, { path: '/' })).text).toBe('ok');
-    } finally {
-      await new Promise<void>((resolve) => running.close(() => resolve()));
     }
-  });
+  );
 });

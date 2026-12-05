@@ -160,13 +160,13 @@ function withQuery(path: string, query: Record<string, string> | undefined): str
   return `${path}${path.includes('?') ? '&' : '?'}${encoded}`;
 }
 
-const decoders: Record<string, (bytes: Buffer) => Buffer> = {
-  br: brotliDecompressSync,
-  gzip: gunzipSync,
-  'x-gzip': gunzipSync,
-  deflate: inflateSync,
-  identity: (bytes) => bytes,
-};
+const decoders = new Map<string, (bytes: Buffer) => Buffer>([
+  ['br', brotliDecompressSync],
+  ['gzip', gunzipSync],
+  ['x-gzip', gunzipSync],
+  ['deflate', inflateSync],
+  ['identity', (bytes) => bytes],
+]);
 
 /** Undoes each listed Content-Encoding, last applied first. */
 function decode(bytes: Buffer, contentEncoding: string | undefined): Buffer {
@@ -178,7 +178,7 @@ function decode(bytes: Buffer, contentEncoding: string | undefined): Buffer {
     .map((coding) => coding.trim().toLowerCase())
     .filter((coding) => coding !== '');
   return codings.reduceRight((decoded, coding) => {
-    const decoder = decoders[coding];
+    const decoder = decoders.get(coding);
     if (!decoder) {
       throw new Error(`Unsupported Content-Encoding: ${coding}`);
     }
