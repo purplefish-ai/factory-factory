@@ -138,6 +138,11 @@ export function scanClaudeWorkspaceCommandsFromDisk(
 
 type PathStamp = { path: string; stamp: string | null; changedNs: bigint };
 
+/** The later of two nanosecond times; `Math.max` throws on bigints. */
+function laterNs(a: bigint, b: bigint): bigint {
+  return a > b ? a : b;
+}
+
 /** A path's state as `stat` sees it through links; a null stamp when it cannot be read. */
 function stampPath(path: string): PathStamp {
   try {
@@ -146,7 +151,7 @@ function stampPath(path: string): PathStamp {
       ? {
           path,
           stamp: `${stats.ino}:${stats.size}:${stats.mtimeNs}:${stats.ctimeNs}`,
-          changedNs: stats.mtimeNs > stats.ctimeNs ? stats.mtimeNs : stats.ctimeNs,
+          changedNs: laterNs(stats.mtimeNs, stats.ctimeNs),
         }
       : { path, stamp: null, changedNs: 0n };
   } catch {
