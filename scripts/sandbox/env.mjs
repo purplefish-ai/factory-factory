@@ -104,9 +104,8 @@ export function buildServerEnv({
     GIT_ALLOW_PROTOCOL: 'file',
     GIT_TERMINAL_PROMPT: '0',
     GIT_SSH_COMMAND: shellQuote(paths.ssh),
-    // The backend loads dotenv from the checkout; read an empty file instead.
+    // The CLI and backend load `.env` from the checkout; read an empty file instead.
     DOTENV_PATH: paths.dotenv,
-    DOTENV_QUIET: 'true',
     FF_EMIT_BACKEND_PORT: '1',
     FF_UPDATE_CHECKS_ENABLED: 'false',
     AGENT_SLACK_INTAKE_ENABLED: 'false',

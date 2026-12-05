@@ -2,7 +2,7 @@ import { watch } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { platform } from 'node:os';
 import path from 'node:path';
-import pLimit from 'p-limit';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
   type GitStatusFile,
   parseGitStatusOutput,
@@ -248,7 +248,7 @@ export class WorkspaceGitStateService {
 
   constructor(options: WorkspaceGitStateServiceOptions = {}) {
     const executeGit = options.runGit ?? gitCommand;
-    const limitGit = pLimit(SERVICE_GIT_CONCURRENCY);
+    const limitGit = createConcurrencyLimit(SERVICE_GIT_CONCURRENCY);
     this.runGit = (args, cwd) => limitGit(() => executeGit(args, cwd));
     this.now = options.now ?? Date.now;
     this.readFile = options.readFile ?? ((filePath) => readFile(filePath, 'utf8'));
@@ -708,7 +708,7 @@ export class WorkspaceGitStateService {
     promise: Promise<CalculatedSnapshot>;
     drained: Promise<void>;
   } {
-    const limitGit = pLimit(SNAPSHOT_GIT_CONCURRENCY);
+    const limitGit = createConcurrencyLimit(SNAPSHOT_GIT_CONCURRENCY);
     const commands: Promise<ExecResult>[] = [];
     const runGit: RunGit = (args, cwd) => {
       const command = limitGit(() => this.runGit(args, cwd));

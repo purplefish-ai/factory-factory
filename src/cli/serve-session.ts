@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import chalk from 'chalk';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild, watchChild } from './child-lifecycle';
 import { waitForPort } from './runtime-utils';
 import { buildHttpOrigin } from './serve-env';
+import { styleErr, styleOut } from './terminal-style';
 
 interface ServeSessionOptions {
   projectRoot: string;
@@ -29,16 +29,16 @@ function setupProcessOutput(proc: ChildProcess, name: string): void {
     });
     proc.stdout.on('error', (error) => {
       // Log but don't crash - this is non-critical output
-      console.error(chalk.yellow(`  [${name}] stdout stream error: ${error.message}`));
+      console.error(styleErr('yellow', `  [${name}] stdout stream error: ${error.message}`));
     });
   }
   if (proc.stderr) {
     proc.stderr.on('data', (data: Buffer) => {
-      console.error(chalk.red(`  [${name}] ${data.toString().trim()}`));
+      console.error(styleErr('red', `  [${name}] ${data.toString().trim()}`));
     });
     proc.stderr.on('error', (error) => {
       // Log but don't crash - this is non-critical output
-      console.error(chalk.yellow(`  [${name}] stderr stream error: ${error.message}`));
+      console.error(styleErr('yellow', `  [${name}] stderr stream error: ${error.message}`));
     });
   }
 }
@@ -83,7 +83,7 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
   const ready = async (port: number, name: string) => {
     await waitForPort(port, options.host, undefined, undefined, startup.signal);
     startup.signal.throwIfAborted();
-    console.log(chalk.green(`  ✓ ${name} ready on port ${port}`));
+    console.log(styleOut('green', `  ✓ ${name} ready on port ${port}`));
   };
   const startProduction = async (stdio: 'inherit' | 'pipe') => {
     const { projectRoot, env, backendPort } = options;
@@ -99,7 +99,7 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
         `Backend not built. ${getBuildRecoveryGuidance(projectRoot, { supportsDevMode: true })}`
       );
     }
-    console.log(chalk.blue('  🔧 Starting server (production mode)...'));
+    console.log(styleOut('blue', '  🔧 Starting server (production mode)...'));
     const backend = spawn('node', [backendDist], {
       cwd: projectRoot,
       env: { ...env, FRONTEND_STATIC_PATH: frontendDist },
@@ -115,7 +115,7 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
     const stdio = options.verbose ? 'inherit' : 'pipe';
     if (options.dev) {
       const suffix = process.platform === 'win32' ? '.cmd' : '';
-      console.log(chalk.blue('  🔧 Starting backend (development mode)...'));
+      console.log(styleOut('blue', '  🔧 Starting backend (development mode)...'));
       track(
         spawn(
           join(projectRoot, 'node_modules', '.bin', `tsx${suffix}`),
@@ -126,7 +126,7 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
       );
       await ready(backendPort, 'Backend');
       startup.signal.throwIfAborted();
-      console.log(chalk.blue('  🎨 Starting frontend (development mode)...'));
+      console.log(styleOut('blue', '  🎨 Starting frontend (development mode)...'));
       const frontendArgs = ['--port', frontendPort.toString(), '--strictPort'];
       // Sandboxes share this checkout and intentionally run on separate ports.
       if (env.FF_SANDBOX_SCENARIO) {

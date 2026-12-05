@@ -1,6 +1,7 @@
-import 'dotenv/config';
 import { defineConfig } from 'prisma/config';
-import { getDatabaseUrl } from './src/backend/lib/env';
+import { getDatabaseUrl, loadEnvFile } from './src/backend/lib/env';
+
+loadEnvFile();
 
 export default defineConfig({
   schema: 'prisma/schema.prisma',

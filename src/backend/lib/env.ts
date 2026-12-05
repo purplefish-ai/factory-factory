@@ -6,7 +6,30 @@
  */
 
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
+
+/**
+ * Load `.env` from the working directory into `process.env`, as `dotenv` did
+ * before Node's `process.loadEnvFile` replaced it. `DOTENV_PATH` (or the older
+ * `DOTENV_CONFIG_PATH`) names another file; a leading `~` is the home
+ * directory. A variable that is already set, even to an empty string, keeps its
+ * value: there is no override switch, so the launchers' explicit settings
+ * always win. A missing file is not an error; any other read failure throws.
+ */
+export function loadEnvFile(): void {
+  const configured = process.env.DOTENV_PATH ?? process.env.DOTENV_CONFIG_PATH;
+  let path = resolve(process.cwd(), '.env');
+  if (configured) {
+    path = configured.startsWith('~') ? join(homedir(), configured.slice(1)) : configured;
+  }
+  try {
+    process.loadEnvFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw error;
+    }
+  }
+}
 
 /**
  * Get default base directory

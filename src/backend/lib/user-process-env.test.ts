@@ -17,8 +17,6 @@ describe('buildUserProcessEnv', () => {
       CORS_ALLOWED_ORIGINS: 'http://localhost:3000',
       DISABLE_CORS_CHECKS: 'true',
       TRUST_PROXY_HEADERS: 'true',
-      DOTENV_CONFIG_OVERRIDE: 'true',
-      DOTENV_OVERRIDE: 'true',
       FF_RUN_SCRIPT_PROXY_ENABLED: 'true',
       FF_EMIT_BACKEND_PORT: '1',
       FF_A2UI_SPIKE: '1',
@@ -27,6 +25,12 @@ describe('buildUserProcessEnv', () => {
     });
 
     expect(env).toEqual({ PATH: '/usr/bin', HOME: '/Users/me' });
+  });
+
+  it("keeps the user's own dotenv settings, which no launcher sets", () => {
+    const env = buildUserProcessEnv({ DOTENV_OVERRIDE: 'true', DOTENV_CONFIG_OVERRIDE: 'true' });
+
+    expect(env).toEqual({ DOTENV_OVERRIDE: 'true', DOTENV_CONFIG_OVERRIDE: 'true' });
   });
 
   it('does not mutate the base environment', () => {

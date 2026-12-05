@@ -3,7 +3,6 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { chmod, copyFile, link, mkdir, readFile, rm } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import chalk from 'chalk';
 import { z } from 'zod';
 import { snapshotSqliteDatabase } from '@/backend/lib/sqlite-snapshot';
 import { inspectMigrations } from '@/backend/migrate';
@@ -26,6 +25,7 @@ import { getUpdateStatePath, persistApplicationUpdateState } from './application
 import { stopBackendForUpdate } from './application-update-shutdown';
 import { ApplicationUpdateSupervisor } from './application-update-supervisor';
 import { runServeSession } from './serve-session';
+import { styleErr } from './terminal-style';
 
 const savedStateSchema = z.object({ status: applicationUpdateStatusSchema });
 type ServeOptions = Parameters<typeof runServeSession>[0];
@@ -100,7 +100,7 @@ function runMigrationChild(args: string[], env: NodeJS.ProcessEnv): Promise<stri
           return;
         }
         const reason = describeChildFailure(output, error.message);
-        console.error(chalk.red(`  [update] db:migrate failed: ${reason}`));
+        console.error(styleErr('red', `  [update] db:migrate failed: ${reason}`));
         reject(new Error(`The database migration failed: ${reason}`, { cause: error }));
       }
     );
@@ -121,7 +121,8 @@ function migrationsPending(projectRoot: string, databasePath: string): boolean {
     return inspection.hasAppliedMigrations && inspection.pendingMigrations.length > 0;
   } catch (error) {
     console.warn(
-      chalk.yellow(
+      styleErr(
+        'yellow',
         `  [update] Could not tell whether migrations are pending (${String(error)}); ` +
           'the database snapshot will be kept unless the migration makes its own backup.'
       )
@@ -187,7 +188,7 @@ async function keepPreUpdateSnapshot(
     await prunePreMigrationBackupsKeeping(databasePath, backupDirectory, basename(kept)).catch(
       (error: unknown) => {
         console.warn(
-          chalk.yellow(`  [update] Could not prune old database backups: ${String(error)}`)
+          styleErr('yellow', `  [update] Could not prune old database backups: ${String(error)}`)
         );
       }
     );
@@ -207,7 +208,8 @@ async function keepPreUpdateSnapshot(
   const linkFailures =
     failures.length > 0 ? ` Could not link it into ${failures.join(' or ')}.` : '';
   console.error(
-    chalk.red(
+    styleErr(
+      'red',
       `  [update] The database migration made no lasting backup: no new pre-migration ` +
         `backup appeared in ${backupDirectory}. The database as it was before the update ` +
         `is kept at ${kept ?? snapshot}.${linkFailures}`
@@ -327,7 +329,7 @@ export async function runSupervisedServeSession(options: ServeOptions & { databa
         { ...options.env, [ALLOW_MIGRATION_WITHOUT_BACKUP_ENV]: '1' }
       );
       if (output) {
-        console.warn(chalk.yellow(`  [update] db:migrate: ${output}`));
+        console.warn(styleErr('yellow', `  [update] db:migrate: ${output}`));
       }
       const after = await listPreMigrationBackups(options.databasePath).catch(() => []);
       const childMadeBackup = !!before && after.some((name) => !before.includes(name));

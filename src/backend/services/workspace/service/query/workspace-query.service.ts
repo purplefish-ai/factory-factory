@@ -1,4 +1,4 @@
-import pLimit from 'p-limit';
+import { type ConcurrencyLimit, createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { toError } from '@/backend/lib/error-utils';
 import { buildWorkspaceSessionSummaries } from '@/backend/lib/session-summaries';
 import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-state';
@@ -26,7 +26,7 @@ const logger = createLogger('workspace-query');
 
 // Limit concurrent git operations to prevent resource exhaustion.
 const DEFAULT_GIT_CONCURRENCY = 3;
-const gitConcurrencyLimit = pLimit(DEFAULT_GIT_CONCURRENCY);
+const gitConcurrencyLimit = createConcurrencyLimit(DEFAULT_GIT_CONCURRENCY);
 
 // Cache TTL for GitHub review requests (expensive API call)
 const REVIEW_CACHE_TTL_MS = 60_000; // 1 minute cache
@@ -43,7 +43,7 @@ class WorkspaceQueryService {
   private cachedReviewCount: { count: number; fetchedAt: number } | null = null;
   private reviewCountRefreshPromise: Promise<number> | null = null;
   private readonly prStatusSyncProjectsInFlight = new Set<string>();
-  private readonly manualPRSyncLimits = new Map<string, ReturnType<typeof pLimit>>();
+  private readonly manualPRSyncLimits = new Map<string, ConcurrencyLimit>();
   private readonly gitStatsWarmsInFlight = new Set<string>();
 
   private sessionBridge: WorkspaceQuerySessionBridge | null = null;
@@ -332,7 +332,7 @@ class WorkspaceQueryService {
   async syncPRStatus(workspaceId: string, options: { force?: boolean } = {}) {
     let limit = this.manualPRSyncLimits.get(workspaceId);
     if (!limit) {
-      limit = pLimit(1);
+      limit = createConcurrencyLimit(1);
       this.manualPRSyncLimits.set(workspaceId, limit);
     }
     try {

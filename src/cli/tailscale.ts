@@ -1,6 +1,5 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { join } from 'node:path';
-import chalk from 'chalk';
 import type { Command } from 'commander';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv } from '@/backend/services/logger.service';
@@ -12,6 +11,7 @@ import { ensureDataDir, findAvailablePort } from './runtime-utils';
 import { startFactoryFactoryServer } from './server-startup';
 import { discoverTailscale, parsePort } from './tailscale-client';
 import { supportsTerminalQrRendering, tryRenderTerminalQrCode } from './terminal-qr';
+import { styleErr, styleOut } from './terminal-style';
 
 interface TailscaleOptions {
   backendPort: number;
@@ -61,7 +61,7 @@ export async function runTailscaleSession(params: {
     signal.throwIfAborted();
     watchers.push(watchChild(backend.process, 'Factory Factory'));
 
-    console.log(chalk.cyan(`\nFactory Factory URL: ${origin}`));
+    console.log(styleOut('cyan', `\nFactory Factory URL: ${origin}`));
     console.log('Access follows your tailnet access rules. Press Ctrl+C to stop.');
     console.log('If Tailscale prints a setup link, open it to enable HTTPS/Serve.\n');
     const serve = spawn(
@@ -126,7 +126,7 @@ export function registerTailscaleCommand(program: Command, projectRoot: string):
         await runTailscaleSession({ projectRoot, options, signal: controller.signal });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        console.error(chalk.red(`Tailscale session failed: ${message}`));
+        console.error(styleErr('red', `Tailscale session failed: ${message}`));
         process.exitCode = 1;
       } finally {
         process.off('SIGINT', onSignal);

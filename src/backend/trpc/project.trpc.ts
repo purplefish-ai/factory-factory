@@ -1,9 +1,9 @@
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join, relative } from 'node:path';
-import pLimit from 'p-limit';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { searchFilesRecursive } from '@/backend/lib/file-helpers';
 import { gitCommandC } from '@/backend/lib/shell';
 import { toPublicProject } from '@/backend/orchestration/project-query-projection';
@@ -142,7 +142,7 @@ export const projectRouter = router({
     .query(async ({ ctx, input }) => {
       const { projectManagementService } = ctx.appContext.services;
       const projects = await projectManagementService.list(input);
-      const limit = pLimit(4);
+      const limit = createConcurrencyLimit(4);
       return Promise.all(
         projects.map((project) =>
           limit(async () => {

@@ -404,7 +404,12 @@ Undici security overrides follow each consumer's requested major: the Slack
 socket client uses 7 and jsdom uses 8. Keep these selectors separate when
 updating patched releases; a global override silently forces tools onto a
 different major than they support. Verify Slack connections and
-browser-environment tests after changes.
+browser-environment tests after changes. The application does not import undici
+and has not listed it as a dependency since December 5, 2026 (it was added for
+Electron packaging). `@slack/socket-mode` declares it as a required peer
+(`^7.0.0 || ^8.0.0`), so the checkout keeps the locked 7 release and an npm
+install of the package resolves the newest release in that range; Slack's socket
+client supports both majors.
 
 Some maintained parent packages still require older dependency APIs. Storybook's
 React doc generator uses Babel 7 and its companion packages. `tsc-alias` uses

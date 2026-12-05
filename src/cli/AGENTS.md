@@ -116,3 +116,5 @@ recovering an interrupted update, and restarting the backend. It does not own:
   through `readBackup`. `backup.test.ts`.
 - `proxy-mode.ts`, `tailscale.ts`, `build-command.ts`, `claude.ts` and
   `codex.ts` register the other commands.
+- `terminal-style.ts`: colour; `styleOut` for `console.log`, `styleErr` for
+  stderr writes, so colour is judged on the stream the text goes to.

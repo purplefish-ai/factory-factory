@@ -196,13 +196,14 @@ started by the command:
   through your `gh` login, path probes, server logs, data export). `--public`
   cannot be combined with `--private`.
 
-Both tunnel modes disable inherited `TRUST_PROXY_HEADERS` and dotenv override
-settings before launching the backend. A public tunnel keeps (or adds)
-forwarded-address headers, so the backend also refuses its trusted-local
-operations. A password-protected tunnel relies on the backend accepting its own
-loopback origin, which it does only while every `CORS_ALLOWED_ORIGINS` entry in
-your environment is a valid loopback origin (the default). Otherwise, including
-for a malformed or empty entry, its mutations and WebSockets are refused.
+Both tunnel modes disable inherited `TRUST_PROXY_HEADERS` before launching the
+backend, and a `.env` file never overrides what they set. A public tunnel keeps
+(or adds) forwarded-address headers, so the backend also refuses its
+trusted-local operations. A password-protected tunnel relies on the backend
+accepting its own loopback origin, which it does only while every
+`CORS_ALLOWED_ORIGINS` entry in your environment is a valid loopback origin (the
+default). Otherwise, including for a malformed or empty entry, its mutations and
+WebSockets are refused.
 
 The server listens on loopback only unless you pass another address with
 `ff serve --host` (for example `--host 0.0.0.0` on a remote machine you reach

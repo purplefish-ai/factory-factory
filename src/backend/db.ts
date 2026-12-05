@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './load-env';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { PrismaClient } from '@prisma-gen/client';

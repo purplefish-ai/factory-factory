@@ -54,7 +54,7 @@ async function freePort(): Promise<number> {
 
 function launchStudio(args: string[], env: NodeJS.ProcessEnv) {
   // Never inherit the caller's database selection, which may be the live database.
-  // An empty DATABASE_PATH counts as unset and stops dotenv filling it from `.env`.
+  // An empty DATABASE_PATH counts as unset and stops the `.env` file filling it.
   const {
     DATABASE_PATH: _databasePath,
     DATABASE_URL: _databaseUrl,

@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import pLimit, { type LimitFunction } from 'p-limit';
 import { writeFileAtomic } from '@/backend/lib/atomic-file';
+import { type ConcurrencyLimit, createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   projectManagementService,
@@ -60,12 +60,12 @@ function writeFactoryConfig(directory: string, content: string): Promise<void> {
 }
 
 class RunScriptConfigPersistenceService {
-  private readonly configWrites = new Map<string, LimitFunction>();
+  private readonly configWrites = new Map<string, ConcurrencyLimit>();
 
   private async serializeConfigWrite<T>(repoPath: string, write: () => Promise<T>): Promise<T> {
     let limit = this.configWrites.get(repoPath);
     if (!limit) {
-      limit = pLimit(1);
+      limit = createConcurrencyLimit(1);
       this.configWrites.set(repoPath, limit);
     }
     try {
