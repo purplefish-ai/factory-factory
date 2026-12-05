@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { type RefObject, useRef, useState } from 'react';
-import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { expect, waitFor } from 'storybook/test';
 import { Button } from '@/components/ui/button';
 import { calculateLineNumberWidth, parseDetailedDiff } from '@/lib/diff/parse';
 import type { DiffLine } from '@/lib/diff/types';
@@ -14,11 +14,11 @@ function DiffStoryContent({
   saved,
 }: {
   lines: DiffLine[];
-  theme: string;
+  theme: 'dark' | 'light';
   saved: RefObject<ScrollState | null>;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
-  const tokens = useDiffHighlighting(lines, 'typescript', theme === 'dark' ? oneDark : oneLight);
+  const tokens = useDiffHighlighting(lines, 'typescript');
   return (
     <div
       ref={viewport}
@@ -28,6 +28,8 @@ function DiffStoryContent({
         lines={lines}
         lineNumberWidth={calculateLineNumberWidth(lines)}
         tokenMap={tokens}
+        theme={theme}
+        language="typescript"
         scrollContainerRef={viewport}
         scrollState={saved.current}
         onScrollStateChange={(state) => {
@@ -44,7 +46,7 @@ function DiffStory({
   initialScrollState = null,
 }: {
   lines: DiffLine[];
-  theme?: string;
+  theme?: 'dark' | 'light';
   initialScrollState?: ScrollState | null;
 }) {
   const saved = useRef<ScrollState | null>(initialScrollState);
@@ -76,12 +78,34 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/** Token colors come from syntax-tokens.css classes, as in the file viewer. */
+async function expectTokenColors(canvasElement: HTMLElement, theme: 'dark' | 'light') {
+  await waitFor(() => expect(canvasElement.querySelector('.token.keyword')).not.toBeNull());
+  const keyword = canvasElement.querySelector('.token.keyword')!;
+  await expect(keyword.closest('pre')).toHaveAttribute('data-syntax-theme', theme);
+  await expect(getComputedStyle(keyword).color).toBe(
+    theme === 'dark' ? 'rgb(198, 120, 221)' : 'rgb(166, 38, 164)'
+  );
+  await expect(getComputedStyle(canvasElement.querySelector('.token.string')!).color).toBe(
+    theme === 'dark' ? 'rgb(152, 195, 121)' : 'rgb(80, 161, 79)'
+  );
+  await expect(canvasElement.querySelector('.token[style]')).toBeNull();
+}
+
 export const SmallDiff: Story = {
   args: {
     lines: parseDetailedDiff(
       '@@ -1,3 +1,3 @@\n export function greet() {\n-  return "Hello";\n+  return "Welcome";\n }'
     ),
   },
+  play: ({ canvasElement, globals }) =>
+    expectTokenColors(canvasElement, globals.theme === 'dark' ? 'dark' : 'light'),
+};
+
+export const SmallDiffDark: Story = {
+  ...SmallDiff,
+  globals: { theme: 'dark' },
+  play: ({ canvasElement }) => expectTokenColors(canvasElement, 'dark'),
 };
 
 export const LargeDiff: Story = {

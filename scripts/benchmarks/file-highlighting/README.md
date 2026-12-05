@@ -4,35 +4,32 @@ Run from the repository root with its pinned Node and pnpm versions:
 
 ```sh
 pnpm exec node scripts/benchmarks/file-highlighting/run.mjs \
-  --bundle --screenshots=/tmp/file-highlighting-preview \
+  --screenshots=/tmp/file-highlighting-preview \
   > /tmp/file-highlighting-results.json
 ```
 
-The runner builds a render-comparison fixture and a separate cold-loading
-fixture using the existing Playwright Chromium installation, Vite, and
-repository dependencies. Build outputs live in a temporary directory and are
-removed afterward. It does not start the backend or access a workspace database.
-Use `--verify-only` to run browser assertions and optional screenshots without
-timing samples. The screenshot flag is optional, as is `--bundle` (which adds
-two full frontend builds). Stop other builds and test workloads before comparing
-timings.
+The runner builds a render fixture and a separate cold-loading fixture using the
+existing Playwright Chromium installation, Vite, and repository dependencies.
+Build outputs live in a temporary directory and are removed afterward. It does
+not start the backend or access a workspace database. Use `--verify-only` to run
+browser assertions and optional screenshots without timing samples. The
+screenshot flag is optional. Stop other builds and test workloads before
+comparing timings.
 
 The production browser build renders the first 100 and 1,000 lines of the actual
-GitHub CLI service. It compares the previous inline-styled Prism configuration
-against the actual `FileCode` component. Both render line numbers; the worker
-renderer groups source into bounded blocks. After verifying the deferred worker,
-each case gets three warm-up renders and nine measured renders. JSON includes
-every sample and the median synchronous render time, render plus forced layout
-time, DOM node count, and inline-styled token count. These measure the
-synchronous initial usable-text render and layout. For the worker renderer,
-asynchronous coloring and worker completion are excluded from these timings; the
-baseline performs highlighting within its measured render.
+GitHub CLI service with the actual `FileCode` component, which renders line
+numbers and groups source into bounded blocks. After verifying the deferred
+worker, each case gets three warm-up renders and nine measured renders. JSON
+includes every sample and the median synchronous render time, render plus forced
+layout time, DOM node count, and inline-styled token count (always zero). These
+measure the synchronous initial usable-text render and layout; asynchronous
+coloring and worker completion are excluded.
 
 Before measuring, browser assertions verify light/dark keyword colors, italic
 comments, an all-token inline-style scan for every syntax fixture and measured
-optimized render, exact source text including whitespace and trailing newlines,
-line numbers, monospace font, long-line horizontal scrolling, JSX/TSX expression
-leaf colors, nested class-name punctuation, and unknown-language fallback. The
+render, exact source text including whitespace and trailing newlines, line
+numbers, monospace font, long-line horizontal scrolling, JSX/TSX expression leaf
+colors, nested class-name punctuation, and unknown-language fallback. The
 optional screenshot shows both themes for TypeScript, JavaScript, CSS, markup,
 JSX, TSX, JSON, and Markdown. Capture enlarges the viewport to fit the entire
 matrix, then waits for all 16 samples to finish their workers and display
@@ -56,16 +53,6 @@ requires warmup to reject with a clear timeout. Normal warmup has a 10-second
 deadline; the negative check uses a 100-millisecond deadline with a separate
 two-second hang guard.
 
-Bundle mode builds the current frontend twice. For the baseline only, a Vite
-loader substitutes `file-viewer.tsx` from commit
-`fc30bb563ef4d0dc66ca8e30a0ea4f87b640ecd6`; all other sources and dependencies
-stay current. Override that reference with `--baseline=<git-ref>` when
-necessary. The runner follows only static manifest imports from each entry and
-sums raw JavaScript bytes and each chunk's independently gzipped bytes. Deferred
-chunks are excluded from that startup closure; their bytes are downloaded when
-code is first opened. These sums describe code transfer, not network request
-latency or browser execution time.
-
 The controlled common-language registry explicitly includes JSX, TSX, and
 GraphQL; unsupported languages keep numbered plain text. Source remains visible
 while the worker loads or if it fails. Plain-text aliases skip the worker
@@ -76,11 +63,13 @@ text, and only nearby byte/token-eligible blocks expand into CSS token spans.
 Oversized or token-heavy blocks retain plain text; the byte/token limits bound
 transfer and DOM expansion.
 
-The following measurements record the earlier lazy main-thread Prism
-implementation. The current component retains its CSS themes but uses bounded
-worker tokens; rerun this harness for current timings. Worker CPU and temporary
-memory still grow with the full source to preserve multiline grammar context.
-Transfer and visible DOM expansion are bounded separately; see
+The following measurements compared the earlier lazy main-thread Prism
+implementation (`react-syntax-highlighter`, since removed along with the
+harness's `--bundle` and `--baseline` comparison modes) with the CSS renderer.
+The current component retains its CSS themes but uses bounded worker tokens;
+rerun this harness for current timings. Worker CPU and temporary memory still
+grow with the full source to preserve multiline grammar context. Transfer and
+visible DOM expansion are bounded separately; see
 [the viewer report](../../../docs/performance/file-viewer.md).
 
 ## Measured result
@@ -104,8 +93,3 @@ The same run's full frontend builds measured startup static JavaScript at
 715,012 → 499,912 gzip bytes (30.1% smaller). The workspace route's static
 closure measured 746,149 → 531,115 gzip bytes. This defers code transfer until a
 source file is opened; it does not remove the full grammar set from the app.
-
-The browser harness deliberately imports both implementations, so Vite may warn
-that its shared Prism module is imported both statically and dynamically. That
-artifact measures warm rendering. The separate application builds in bundle mode
-measure the actual deferred split.

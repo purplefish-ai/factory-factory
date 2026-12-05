@@ -17,7 +17,7 @@ const BOARD_ROUTE = 'src/client/routes/projects/workspaces/list.tsx';
 function check(
   chunks: Record<string, string>,
   sourceModules?: Record<string, string[]> | null,
-  packages: Record<string, string[]> = {}
+  packages: Record<string, string[] | null> = {}
 ) {
   const root = mkdtempSync(join(tmpdir(), 'ff-client-budget-'));
   directories.push(root);
@@ -44,8 +44,11 @@ function check(
       JSON.stringify({
         version: 2,
         modules,
+        // A null entry omits that chunk's package metadata.
         packages: Object.fromEntries(
-          Object.keys(modules).map((name) => [name, packages[name] ?? []])
+          Object.keys(modules)
+            .filter((name) => packages[name] !== null)
+            .map((name) => [name, packages[name] ?? []])
         ),
       })
     );
@@ -197,6 +200,73 @@ it('allows markdown packages behind a dynamic import from the board route', () =
   );
   expect(result.status).toBe(0);
   expect(result.stdout).toContain('board route static closure: 1 JS files beyond startup');
+});
+
+it.each(['refractor', 'prismjs'])(
+  'rejects the highlighter package %s in any main-thread chunk, even a lazy one',
+  (name) => {
+    const result = check(
+      { 'index-entry.js': 'import("./reviews-lazy.js");', 'reviews-lazy.js': '' },
+      undefined,
+      { 'reviews-lazy.js': ['parse-entities', name] }
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      `reviews-lazy.js: must not contain ${name}; syntax highlighting loads only in the diff-highlight worker`
+    );
+  }
+);
+
+it('rejects the tokenizer source module outside the highlight worker', () => {
+  const result = check(
+    { 'index-entry.js': 'import("./reviews-lazy.js");', 'reviews-lazy.js': '' },
+    {
+      'index-entry.js': [],
+      'reviews-lazy.js': ['src/lib/diff/index.ts', 'src/lib/diff/syntax-highlight.ts'],
+    }
+  );
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain(
+    'reviews-lazy.js: must not contain src/lib/diff/syntax-highlight.ts'
+  );
+});
+
+it('allows the tokenizer and refractor in the diff-highlight worker', () => {
+  const result = check(
+    {},
+    {
+      'index-entry.js': [],
+      'diff-highlight.worker-lazy.js': [
+        'src/client/features/workspace/diff-highlight.worker.ts',
+        'src/lib/diff/syntax-highlight.ts',
+      ],
+    },
+    { 'diff-highlight.worker-lazy.js': ['refractor'] }
+  );
+  expect(result.status).toBe(0);
+});
+
+it('rejects refractor in a chunk merely named like the highlight worker', () => {
+  const result = check(
+    {},
+    {
+      'index-entry.js': [],
+      'diff-highlight.worker-lazy.js': ['src/client/features/reviews/pr-detail-panel.tsx'],
+    },
+    { 'diff-highlight.worker-lazy.js': ['refractor'] }
+  );
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('diff-highlight.worker-lazy.js: must not contain refractor');
+});
+
+it('fails closed when a chunk has modules but no package metadata', () => {
+  const result = check(
+    {},
+    { 'index-entry.js': [], 'reviews-lazy.js': [] },
+    { 'reviews-lazy.js': null }
+  );
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('Missing source module metadata for reviews-lazy.js');
 });
 
 it('rejects a board route static closure over its budget', () => {

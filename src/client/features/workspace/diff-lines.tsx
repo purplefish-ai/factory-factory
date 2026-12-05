@@ -6,6 +6,7 @@ import type { DiffLine } from '@/lib/diff/types';
 import { cn } from '@/lib/utils';
 import type { ScrollState } from './scroll-state';
 import { useDiffScroll } from './use-diff-scroll';
+import './syntax-tokens.css';
 
 interface SyntaxHighlightedContentProps {
   tokens: SyntaxToken[];
@@ -17,7 +18,7 @@ function SyntaxHighlightedContent({ tokens }: SyntaxHighlightedContentProps) {
       {tokens.map((token, i) => {
         const key = `${i}-${token.content.length}`;
         return (
-          <span key={key} style={token.style}>
+          <span key={key} className={token.className}>
             {token.content}
           </span>
         );
@@ -30,9 +31,11 @@ interface DiffLineProps {
   line: DiffLine;
   lineNumberWidth: number;
   tokens?: SyntaxToken[] | null;
+  language: string;
+  theme: 'dark' | 'light';
 }
 
-function DiffLineComponent({ line, lineNumberWidth, tokens }: DiffLineProps) {
+function DiffLineComponent({ line, lineNumberWidth, tokens, language, theme }: DiffLineProps) {
   const bgColor = getDiffLineBackground(line.type);
   const prefix = getDiffLinePrefix(line.type);
   const hasTokens = tokens != null && tokens.length > 0;
@@ -66,8 +69,17 @@ function DiffLineComponent({ line, lineNumberWidth, tokens }: DiffLineProps) {
       </span>
 
       {/* Content */}
-      <pre className={cn('min-w-0 flex-1 whitespace-pre-wrap break-all px-2', textColor)}>
-        {hasTokens ? <SyntaxHighlightedContent tokens={tokens} /> : line.content}
+      <pre
+        className={cn('syntax-tokens min-w-0 flex-1 whitespace-pre-wrap break-all px-2', textColor)}
+        data-syntax-theme={theme}
+      >
+        {hasTokens ? (
+          <code className={`language-${language}`}>
+            <SyntaxHighlightedContent tokens={tokens} />
+          </code>
+        ) : (
+          line.content
+        )}
       </pre>
     </div>
   );
@@ -77,6 +89,9 @@ export interface DiffLinesProps {
   lines: DiffLine[];
   lineNumberWidth: number;
   tokenMap: LineTokenMap | null;
+  /** Selects the One Light/One Dark token colors; tokens carry only class names. */
+  theme: 'dark' | 'light';
+  language: string;
   scrollContainerRef: RefObject<HTMLDivElement | null>;
   scrollState?: ScrollState | null;
   onScrollStateChange?: (state: ScrollState) => void;
@@ -87,6 +102,8 @@ export function DiffLines({
   lines,
   lineNumberWidth,
   tokenMap,
+  theme,
+  language,
   scrollContainerRef,
   scrollState,
   onScrollStateChange,
@@ -115,6 +132,8 @@ export function DiffLines({
         line={line}
         lineNumberWidth={lineNumberWidth}
         tokens={tokenMap?.get(index)}
+        language={language}
+        theme={theme}
       />
     ));
   }
@@ -143,6 +162,8 @@ export function DiffLines({
               line={line}
               lineNumberWidth={lineNumberWidth}
               tokens={tokenMap?.get(row.index)}
+              language={language}
+              theme={theme}
             />
           </div>
         );

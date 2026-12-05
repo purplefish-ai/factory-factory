@@ -5,6 +5,7 @@ import {
 } from '@/lib/diff/file-highlight-limits';
 import type { LineTokenMap, SyntaxToken } from '@/lib/diff/syntax-highlight';
 import { useFileHighlighting } from './use-diff-highlighting';
+import './syntax-tokens.css';
 import './file-code.css';
 
 const plainLanguages = new Set(['text', 'plain', 'plaintext', 'txt']);
@@ -105,10 +106,7 @@ function SourceBlockView({
   };
   return (
     <div ref={ref} className="flex" style={{ minHeight: `${block.lines.length * 1.5}em` }}>
-      <span
-        aria-hidden="true"
-        className="react-syntax-highlighter-line-number select-none text-muted-foreground"
-      >
+      <span aria-hidden="true" className="file-code-line-number select-none text-muted-foreground">
         {block.lines.map((_, index) => block.firstLine + index).join('\n')}
       </span>
       <code className={`language-${language}`}>
@@ -162,7 +160,7 @@ export function FileCode({
     blocks.some((block) => block.withinByteBudget) && !plainLanguages.has(language.toLowerCase())
   );
   return (
-    <pre className="file-code" data-syntax-theme={theme} aria-busy={pending}>
+    <pre className="file-code syntax-tokens" data-syntax-theme={theme} aria-busy={pending}>
       {blocks.map((block) => (
         <SourceBlockView key={block.firstLine} block={block} tokens={tokens} language={language} />
       ))}

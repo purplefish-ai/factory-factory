@@ -153,41 +153,45 @@ describe('DiffViewer performance', () => {
     await render();
     expect(first?.terminated).toBe(true);
     await act(() =>
-      first?.reply(new Map([[1, [{ content: 'STALE CONTENT', style: { color: 'red' } }]]]))
+      first?.reply(new Map([[1, [{ content: 'STALE CONTENT', className: 'token keyword' }]]]))
     );
     expect(container.textContent).not.toContain('STALE CONTENT');
     const current = TestWorker.instances.at(-1);
     await act(() =>
       current?.reply(
-        new Map([
-          [
-            1,
-            [{ content: 'const changed = false;', style: { color: 'red', fontStyle: undefined } }],
-          ],
-        ])
+        new Map([[1, [{ content: 'const changed = false;', className: 'token keyword' }]]])
       )
     );
-    expect(container.querySelector('pre span')?.getAttribute('style')).toContain('color: red');
+    const token = container.querySelector('pre code span');
+    expect(token?.className).toBe('token keyword');
+    expect(token?.hasAttribute('style')).toBe(false);
+    expect(token?.closest('code')?.className).toBe('language-typescript');
   });
 
-  it('discards old-theme highlights and terminates workers on failure and unmount', async () => {
+  it('recolors on theme change without a new worker, and terminates workers on failure and unmount', async () => {
     query.diff = makeDiff(2);
     await render();
-    const darkWorker = TestWorker.instances.at(-1);
+    const worker = TestWorker.instances.at(-1);
+    expect(worker?.request).toEqual({ lines: expect.any(Array), language: 'typescript' });
     await act(() =>
-      darkWorker?.reply(
-        new Map([[1, [{ content: 'const value0 = true;', style: { color: 'red' } }]]])
+      worker?.reply(
+        new Map([[1, [{ content: 'const value0 = true;', className: 'token keyword' }]]])
       )
     );
-    expect(container.querySelector('pre span')?.getAttribute('style')).toContain('color: red');
+    const highlighted = () => container.querySelector('pre.syntax-tokens code span.token');
+    expect(highlighted()?.closest('pre')?.getAttribute('data-syntax-theme')).toBe('dark');
+    const workers = TestWorker.instances.length;
     query.theme = 'light';
     await render();
-    expect(container.querySelector('pre span')).toBeNull();
-    const lightWorker = TestWorker.instances.at(-1);
-    await act(() => lightWorker?.onerror?.());
-    expect(lightWorker?.terminated).toBe(true);
-    expect(container.textContent).toContain('const value0 = true;');
+    expect(TestWorker.instances).toHaveLength(workers);
+    expect(highlighted()?.closest('pre')?.getAttribute('data-syntax-theme')).toBe('light');
     query.diff = makeDiff(3);
+    await render();
+    const failedWorker = TestWorker.instances.at(-1);
+    await act(() => failedWorker?.onerror?.());
+    expect(failedWorker?.terminated).toBe(true);
+    expect(container.textContent).toContain('const value0 = true;');
+    query.diff = makeDiff(4);
     await render();
     const lastWorker = TestWorker.instances.at(-1);
     await act(() => root.render(null));

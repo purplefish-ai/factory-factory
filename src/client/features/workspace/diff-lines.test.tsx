@@ -34,6 +34,8 @@ function Harness({ initial, count = 1000 }: { initial?: ScrollState | null; coun
           lines={count === 1000 ? lines : lines.slice(0, count)}
           lineNumberWidth={3}
           tokenMap={null}
+          theme="light"
+          language="typescript"
           scrollContainerRef={viewport}
           scrollState={initial}
           onScrollStateChange={(state) => {

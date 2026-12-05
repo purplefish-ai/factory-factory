@@ -38,7 +38,7 @@ it('uses worker CSS tokens while preserving source and the mounted theme boundar
   try {
     await act(() => root.render(createElement(FileCode, props)));
     expect(posted).toHaveBeenCalledTimes(1);
-    expect(posted.mock.calls[0]?.[0]).toMatchObject({ content: props.content, cssClasses: true });
+    expect(posted.mock.calls[0]?.[0]).toEqual({ content: props.content, language: 'typescript' });
     expect(container.querySelector('pre')?.getAttribute('aria-busy')).toBe('true');
     await act(() =>
       workers[0]?.onmessage?.(

@@ -1,0 +1,209 @@
+/* One Light / One Dark token colors shared by the file and diff viewers. The
+   highlight worker returns flattened Prism class names; keep token styling in
+   CSS because resolving theme objects for every token dominates rendering, and
+   a theme change then recolors without re-tokenizing. Put `syntax-tokens` and
+   `data-syntax-theme` on an ancestor of a `code.language-<name>` element that
+   holds the token spans. */
+.syntax-tokens {
+  --syntax-text: hsl(230, 8%, 24%);
+  --syntax-comment: hsl(230, 4%, 64%);
+  --syntax-orange: hsl(35, 99%, 36%);
+  --syntax-purple: hsl(301, 63%, 40%);
+  --syntax-red: hsl(5, 74%, 59%);
+  --syntax-green: hsl(119, 34%, 47%);
+  --syntax-blue: hsl(221, 87%, 60%);
+  --syntax-cyan: hsl(198, 99%, 37%);
+  --syntax-interpolation: hsl(344, 84%, 43%);
+  --syntax-selection: hsl(230, 1%, 90%);
+}
+
+.syntax-tokens[data-syntax-theme='dark'] {
+  --syntax-text: hsl(220, 14%, 71%);
+  --syntax-comment: hsl(220, 10%, 40%);
+  --syntax-orange: hsl(29, 54%, 61%);
+  --syntax-purple: hsl(286, 60%, 67%);
+  --syntax-red: hsl(355, 65%, 65%);
+  --syntax-green: hsl(95, 38%, 62%);
+  --syntax-blue: hsl(207, 82%, 66%);
+  --syntax-cyan: hsl(187, 47%, 55%);
+  --syntax-interpolation: hsl(5, 48%, 51%);
+  --syntax-selection: hsl(220, 13%, 28%);
+}
+
+.syntax-tokens .token.comment {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.syntax-tokens .token.prolog,
+.syntax-tokens .token.cdata {
+  color: var(--syntax-comment);
+}
+
+.syntax-tokens .token.doctype,
+.syntax-tokens .token.punctuation,
+.syntax-tokens .token.entity {
+  color: var(--syntax-text);
+}
+
+.syntax-tokens .token.entity {
+  cursor: help;
+}
+
+.syntax-tokens .token.attr-name,
+.syntax-tokens .token.class-name,
+.syntax-tokens .token.boolean,
+.syntax-tokens .token.constant,
+.syntax-tokens .token.number,
+.syntax-tokens .token.atrule {
+  color: var(--syntax-orange);
+}
+
+.syntax-tokens .token.keyword {
+  color: var(--syntax-purple);
+}
+
+.syntax-tokens .token.property,
+.syntax-tokens .token.tag,
+.syntax-tokens .token.symbol,
+.syntax-tokens .token.deleted,
+.syntax-tokens .token.important {
+  color: var(--syntax-red);
+}
+
+.syntax-tokens .token.selector,
+.syntax-tokens .token.string,
+.syntax-tokens .token.char,
+.syntax-tokens .token.builtin,
+.syntax-tokens .token.inserted,
+.syntax-tokens .token.regex,
+.syntax-tokens .token.attr-value,
+.syntax-tokens .token.attr-value.punctuation {
+  color: var(--syntax-green);
+}
+
+.syntax-tokens .token.variable,
+.syntax-tokens .token.operator,
+.syntax-tokens .token.function {
+  color: var(--syntax-blue);
+}
+
+.syntax-tokens .language-javascript .token.operator {
+  color: var(--syntax-purple);
+}
+
+.syntax-tokens .token.url {
+  color: var(--syntax-cyan);
+}
+
+.syntax-tokens .token.attr-value.punctuation.attr-equals,
+.syntax-tokens .token.special-attr.attr-value.value.css {
+  color: var(--syntax-text);
+}
+
+.syntax-tokens .language-css .token.selector {
+  color: var(--syntax-red);
+}
+
+.syntax-tokens .language-css .token.property,
+.syntax-tokens .language-json .token.operator,
+.syntax-tokens .language-markdown .token.url,
+.syntax-tokens .language-markdown .token.url.operator,
+.syntax-tokens .language-markdown .token.url-reference.url.string {
+  color: var(--syntax-text);
+}
+
+.syntax-tokens .language-css .token.function,
+.syntax-tokens .language-css .token.url.function {
+  color: var(--syntax-cyan);
+}
+
+.syntax-tokens .language-css .token.url.string {
+  color: var(--syntax-green);
+}
+
+.syntax-tokens .language-css .token.important,
+.syntax-tokens .language-css .token.atrule.rule {
+  color: var(--syntax-purple);
+}
+
+.syntax-tokens
+  .language-javascript
+  .token.template-string.interpolation.interpolation-punctuation.punctuation {
+  color: var(--syntax-interpolation);
+}
+
+.syntax-tokens .language-json .token.null.keyword,
+.syntax-tokens .language-markdown .token.bold.content {
+  color: var(--syntax-orange);
+}
+
+.syntax-tokens .language-markdown .token.url.content {
+  color: var(--syntax-blue);
+}
+
+.syntax-tokens .language-markdown .token.url-reference.url {
+  color: var(--syntax-cyan);
+}
+
+.syntax-tokens .language-markdown .token.blockquote.punctuation,
+.syntax-tokens .language-markdown .token.hr.punctuation {
+  color: var(--syntax-comment);
+  font-style: italic;
+}
+
+.syntax-tokens .language-markdown .token.code-snippet {
+  color: var(--syntax-green);
+}
+
+.syntax-tokens .language-markdown .token.italic.content {
+  color: var(--syntax-purple);
+}
+
+.syntax-tokens .language-markdown .token.strike.content,
+.syntax-tokens .language-markdown .token.strike.punctuation,
+.syntax-tokens .language-markdown .token.list.punctuation,
+.syntax-tokens .language-markdown .token.title.important.punctuation {
+  color: var(--syntax-red);
+}
+
+.syntax-tokens .token.bold {
+  font-weight: bold;
+}
+
+.syntax-tokens .token.italic {
+  font-style: italic;
+}
+
+.syntax-tokens .token.namespace {
+  opacity: 0.8;
+}
+
+/* The worker flattens ancestors onto leaves, including JSX expression tokens.
+   Tag ancestry must not override earlier generic leaf colors. Alias classes
+   can follow the leaf type (e.g. keyword + null + nil), so use class membership.
+   Keep punctuation overrides last for nested class names and attributes. */
+.syntax-tokens .token.tag:is(.comment, .prolog, .cdata) {
+  color: var(--syntax-comment);
+}
+
+.syntax-tokens .token.tag:is(.attr-name, .class-name, .boolean, .constant, .number, .atrule) {
+  color: var(--syntax-orange);
+}
+
+.syntax-tokens .token.tag.keyword {
+  color: var(--syntax-purple);
+}
+
+.syntax-tokens .token.tag:is(.doctype, .punctuation, .entity),
+.syntax-tokens .token.class-name.punctuation {
+  color: var(--syntax-text);
+}
+
+.syntax-tokens .token.tag.attr-value.punctuation {
+  color: var(--syntax-green);
+}
+
+.syntax-tokens .token.tag.attr-value.punctuation.attr-equals {
+  color: var(--syntax-text);
+}

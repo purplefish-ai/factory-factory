@@ -1,35 +1,29 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { LineTokenMap, PrismStylesheet } from '@/lib/diff/syntax-highlight';
+import type { LineTokenMap } from '@/lib/diff/syntax-highlight';
 import type { DiffLine } from '@/lib/diff/types';
 import { diffHighlightResponseSchema } from './diff-highlight-protocol';
 
-type HighlightRequest = { language: string; theme: PrismStylesheet } & (
-  | { lines: DiffLine[] }
-  | { content: string; cssClasses: true }
-);
+type HighlightRequest = { language: string } & ({ lines: DiffLine[] } | { content: string });
 interface HighlightResult {
   request: HighlightRequest;
   tokens: LineTokenMap | null;
 }
 
-/** Plain text remains usable while highlighting runs, or if workers are unavailable. */
+/**
+ * Plain text remains usable while highlighting runs, or if workers are unavailable.
+ * Tokens carry Prism class names, so the theme is CSS and never restarts the worker.
+ */
 export function useDiffHighlighting(
   lines: DiffLine[],
   language: string,
-  theme: PrismStylesheet,
   enabled = true
 ): LineTokenMap | null {
-  const request = useMemo(() => ({ lines, language, theme }), [lines, language, theme]);
+  const request = useMemo(() => ({ lines, language }), [lines, language]);
   return useHighlighting(request, enabled && lines.length > 0).tokens;
 }
 
-const fileStylesheet: PrismStylesheet = {};
-
 export function useFileHighlighting(content: string, language: string, enabled = true) {
-  const request = useMemo(
-    () => ({ content, language, theme: fileStylesheet, cssClasses: true as const }),
-    [content, language]
-  );
+  const request = useMemo(() => ({ content, language }), [content, language]);
   return useHighlighting(request, enabled && content.length > 0);
 }
 

@@ -62,9 +62,7 @@ export const Light: Story = {
       '18px',
       '16px',
     ]);
-    const lineNumbers = getComputedStyle(
-      canvasElement.querySelector('.react-syntax-highlighter-line-number')!
-    );
+    const lineNumbers = getComputedStyle(canvasElement.querySelector('.file-code-line-number')!);
     await expect([lineNumbers.width, lineNumbers.textAlign]).toEqual(['48px', 'right']);
   },
 };

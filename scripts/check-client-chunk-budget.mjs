@@ -25,6 +25,15 @@ const boardLimit = 185_000;
 const markdownPackage =
   /^(?:streamdown|marked|remend|unified|micromark(?:-.+)?|remark-.+|rehype-.+|mdast-util-.+)$/;
 
+// The tokenizer registers Prism grammars when imported, so it and refractor belong to
+// the diff-highlight worker alone. Importing it on the main thread, even through the
+// `@/lib/diff` barrel, ships the grammars to views that never highlight (the reviews
+// chunk once carried 97 KB of them).
+const highlighterSource = 'src/lib/diff/syntax-highlight.ts';
+const highlighterPackage = /^(?:refractor|prismjs)$/;
+const highlightWorkerChunk = /^diff-highlight\.worker-.*\.js$/;
+const highlightWorkerSource = 'src/client/features/workspace/diff-highlight.worker.ts';
+
 export function checkClientChunkBudget(directory, log = console.log) {
   const files = readdirSync(directory);
   for (const [pattern, limit] of budgets) {
@@ -48,6 +57,23 @@ export function checkClientChunkBudget(directory, log = console.log) {
       packages: z.record(z.string(), z.array(z.string())),
     })
     .parse(JSON.parse(readFileSync(join(directory, 'client-modules.json'), 'utf8')));
+  for (const [chunk, modules] of Object.entries(manifest.modules)) {
+    if (highlightWorkerChunk.test(basename(chunk)) && modules.includes(highlightWorkerSource)) {
+      continue;
+    }
+    const packages = manifest.packages[chunk];
+    if (!packages) {
+      throw new Error(`Missing source module metadata for ${chunk}`);
+    }
+    const highlighter =
+      (modules.includes(highlighterSource) && highlighterSource) ||
+      packages.find((name) => highlighterPackage.test(name));
+    if (highlighter) {
+      throw new Error(
+        `${chunk}: must not contain ${highlighter}; syntax highlighting loads only in the diff-highlight worker`
+      );
+    }
+  }
   const viewerSources = new Set([
     'src/client/features/workspace/file-viewer.tsx',
     'src/client/features/workspace/diff-viewer.tsx',

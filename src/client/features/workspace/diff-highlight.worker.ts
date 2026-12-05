@@ -4,14 +4,7 @@ import { diffHighlightRequestSchema, fileHighlightRequestSchema } from './diff-h
 self.onmessage = (event: MessageEvent<unknown>) => {
   const file = fileHighlightRequestSchema.safeParse(event.data);
   if (file.success) {
-    self.postMessage(
-      tokenizeFileContent(
-        file.data.content,
-        file.data.language,
-        file.data.theme,
-        file.data.cssClasses
-      )
-    );
+    self.postMessage(tokenizeFileContent(file.data.content, file.data.language));
     return;
   }
   const request = diffHighlightRequestSchema.safeParse(event.data);
@@ -19,6 +12,6 @@ self.onmessage = (event: MessageEvent<unknown>) => {
     self.postMessage(null);
     return;
   }
-  const { lines, language, theme } = request.data;
-  self.postMessage(tokenizeDiffLines(lines, language, theme));
+  const { lines, language } = request.data;
+  self.postMessage(tokenizeDiffLines(lines, language));
 };

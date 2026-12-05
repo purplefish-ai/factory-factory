@@ -39,6 +39,18 @@ const config: StorybookConfig = {
       '@prisma-gen': path.resolve(__dirname, '../prisma/generated'),
     };
 
+    // The diff highlighter's grammars load only inside its Web Worker, which
+    // Vite's dependency scan does not follow. Prebundle them up front so the
+    // first story that starts the worker cannot trigger a mid-run reload.
+    config.optimizeDeps = config.optimizeDeps || {};
+    config.optimizeDeps.include = [
+      ...(config.optimizeDeps.include ?? []),
+      'refractor',
+      'refractor/graphql',
+      'refractor/jsx',
+      'refractor/tsx',
+    ];
+
     // Storybook's prebundled chunks (iframe, docs renderer) exceed Vite's
     // default 500 kB warning threshold. Raise the limit to keep the build
     // log clean — these are vendor bundles we don't control.
