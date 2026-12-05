@@ -157,8 +157,9 @@ Biome could, so their results are listed as dependencies; listing them changes
 nothing, because their identity never changes. Files whose hooks the rule cannot
 describe without a behaviour change are excepted. They call a stable member such
 as `query.refetch` while the rule asks for the whole object, read a
-`ref.current` path on purpose, or spread caller-provided dependencies. Hooks in
-other files, and new hooks, are checked.
+`ref.current` path on purpose, or spread caller-provided dependencies. The
+override covers the whole file, so a new hook added to an excepted file is not
+checked either; hooks in every other file, including new ones, are.
 
 ### Rules carried over from Biome
 
