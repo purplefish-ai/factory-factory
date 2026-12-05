@@ -3,14 +3,14 @@ import { CameraIcon } from '@phosphor-icons/react/dist/csr/Camera';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { GitDiffIcon } from '@phosphor-icons/react/dist/csr/GitDiff';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { SessionStatusIcon } from '@/client/components/session-status-icon';
 import { SubagentIcon } from '@/client/components/subagent-icon';
 import { TabButton, TabList } from '@/client/components/tab-button';
 import { NewSessionAccountAction } from '@/client/features/session-selection';
 import { useShortcut } from '@/client/features/shortcuts';
-import { type SubagentSelection, useLiveSubagent } from '@/client/features/subagents';
+import type { SubagentSelection } from '@/client/features/subagents';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
 import { stepIndex } from '@/client/lib/list-navigation';
 import { getSessionDisplayName } from '@/client/lib/session-display-name';
@@ -23,7 +23,8 @@ import { cn } from '@/lib/utils';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import { ChatActionsMenu } from './chat-actions-menu';
 import { ClosedSessionsDropdown } from './closed-sessions-dropdown';
-import type { MainViewTab } from './panel-tabs';
+import { useLiveSubagentTab } from './live-subagent-tabs';
+import { getSubagentTabLabel, type MainViewTab } from './panel-tabs';
 import { RatchetWrenchIcon } from './ratchet-wrench-icon';
 import {
   describeSessionCloseRisk,
@@ -170,7 +171,6 @@ interface SubagentTabItemProps {
   tabStop: boolean;
   onSelect: () => void;
   onClose: () => void;
-  onRefresh: (selection: SubagentSelection) => void;
 }
 
 function SubagentTabItem({
@@ -180,16 +180,11 @@ function SubagentTabItem({
   tabStop,
   onSelect,
   onClose,
-  onRefresh,
 }: SubagentTabItemProps) {
-  const { selection: current, iconIndex } = useLiveSubagent(selection);
-  const { parentSessionId, parentSessionName, subagent } = current;
-
-  useEffect(() => {
-    if (subagent !== selection.subagent) {
-      onRefresh({ parentSessionId, parentSessionName, subagent });
-    }
-  }, [parentSessionId, parentSessionName, subagent, onRefresh, selection.subagent]);
+  const { selection: current, iconIndex } = useLiveSubagentTab(selection);
+  const { subagent } = current;
+  // The panel stores a live summary and its label in an effect; until then, name the tab from it.
+  const liveLabel = subagent === selection.subagent ? label : getSubagentTabLabel(current);
 
   return (
     <TabButton
@@ -207,7 +202,7 @@ function SubagentTabItem({
           <SubagentIcon index={iconIndex} className="size-3.5" />
         </span>
       }
-      label={label}
+      label={liveLabel}
       isActive={isActive}
       tabStop={tabStop}
       onSelect={onSelect}
@@ -309,7 +304,7 @@ export function MainViewTabBar({
   maxSessions,
 }: MainViewTabBarProps) {
   const tabBarRef = useTablistFocus();
-  const { tabs, activeTabId, selectTab, closeTab, updateSubagentTab } = useWorkspacePanel();
+  const { tabs, activeTabId, selectTab, closeTab } = useWorkspacePanel();
   // The request outlives `closeConfirmOpen` so the dialog keeps its copy while
   // it animates closed.
   const [closeRequest, setCloseRequest] = useState<{
@@ -428,7 +423,6 @@ export function MainViewTabBar({
                   tabStop={tabStop}
                   onSelect={() => selectTab(tab.id)}
                   onClose={() => closeTab(tab.id)}
-                  onRefresh={updateSubagentTab}
                 />
               ) : (
                 <TabItem

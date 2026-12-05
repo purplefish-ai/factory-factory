@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createElement, memo } from 'react';
+import { act, createElement, memo, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubagentSelection } from '@/client/features/subagents';
@@ -14,6 +14,38 @@ import {
 } from './workspace-panel-context';
 
 const viewport = vi.hoisted(() => ({ mobile: false }));
+const listed = vi.hoisted(() => ({
+  useList: (): SubagentSelection['subagent'][] => [],
+}));
+
+// Sub-agent tabs follow `session.listSubagents`; it stays empty unless a test lists a child.
+vi.mock('@/client/data/trpc', () => ({
+  trpc: {
+    session: {
+      listSubagents: {
+        useInfiniteQuery: () => {
+          const subagents = listed.useList();
+          return {
+            data:
+              subagents.length > 0
+                ? { pages: [{ supported: true, subagents, nextCursor: null }], pageParams: [null] }
+                : undefined,
+            dataUpdatedAt: 0,
+            error: null,
+            hasNextPage: false,
+            isFetchedAfterMount: false,
+            isFetching: false,
+            isFetchingNextPage: false,
+            isRefetching: false,
+            isSuccess: subagents.length > 0,
+            fetchNextPage: vi.fn(() => Promise.resolve()),
+            refetch: vi.fn(() => Promise.resolve({ isSuccess: false, dataUpdatedAt: 0 })),
+          };
+        },
+      },
+    },
+  },
+}));
 
 vi.mock('@/hooks/use-mobile', () => ({
   MOBILE_BREAKPOINT: 768,
@@ -30,6 +62,27 @@ const WORKSPACE_ID = 'workspace-1';
 const TABS_STORAGE_KEY = `workspace-panel-tabs-${WORKSPACE_ID}`;
 const ACTIVE_TAB_STORAGE_KEY = `workspace-panel-active-tab-${WORKSPACE_ID}`;
 const CHAT_TAB_RECORD: MainViewTab = { id: 'chat', type: 'chat', label: 'Chat' };
+
+let listedSubagents: SubagentSelection['subagent'][] = [];
+const listedSubagentListeners = new Set<() => void>();
+listed.useList = () =>
+  useSyncExternalStore(
+    (listener) => {
+      listedSubagentListeners.add(listener);
+      return () => listedSubagentListeners.delete(listener);
+    },
+    () => listedSubagents
+  );
+
+/** What the parent session's subagent list returns from now on. */
+async function listSubagents(subagents: SubagentSelection['subagent'][]) {
+  await act(() => {
+    listedSubagents = subagents;
+    for (const listener of listedSubagentListeners) {
+      listener();
+    }
+  });
+}
 
 function PanelScrollProbe({
   onPanel,
@@ -61,27 +114,21 @@ const runningSelection: SubagentSelection = {
   },
 };
 
-function IdentityProbe() {
-  const { tabs, openSubagentTab, updateSubagentTab } = useWorkspacePanel();
+function IdentityProbe({ live }: { live: SubagentSelection['subagent'] }) {
+  const { tabs, openSubagentTab } = useWorkspacePanel();
   const current = tabs.find((tab) => tab.type === 'subagent')?.subagentSelection;
   return (
     <>
       <button type="button" onClick={() => openSubagentTab(runningSelection)}>
         Open live
       </button>
-      <button type="button" onClick={() => updateSubagentTab(runningSelection)}>
-        Refresh live
-      </button>
-      <output>
-        {current?.subagent === runningSelection.subagent ? 'same live object' : 'different object'}
-      </output>
+      <output>{current?.subagent === live ? 'same live object' : 'different object'}</output>
     </>
   );
 }
 
 function WorkspacePanelActionsProbe() {
-  const { activeTabId, tabs, openTab, openSubagentTab, updateSubagentTab, closeTab, selectTab } =
-    useWorkspacePanel();
+  const { activeTabId, tabs, openTab, openSubagentTab, closeTab, selectTab } = useWorkspacePanel();
   return (
     <>
       <button type="button" onClick={() => openTab('screenshot', '/tmp/capture.png', 'Capture')}>
@@ -101,22 +148,6 @@ function WorkspacePanelActionsProbe() {
         }
       >
         Open same child under another parent
-      </button>
-      <button
-        type="button"
-        onClick={() =>
-          updateSubagentTab({
-            ...runningSelection,
-            subagent: {
-              ...runningSelection.subagent,
-              name: 'Completed security review',
-              status: 'completed',
-              completedAt: '2026-08-10T10:05:00.000Z',
-            },
-          })
-        }
-      >
-        Complete
       </button>
       <button type="button" onClick={() => selectTab('chat')}>
         Select chat
@@ -143,6 +174,14 @@ function renderPanel(probe: React.ReactNode) {
   return { container, root };
 }
 
+/**
+ * The panel loads its sub-agent trackers lazily. React renders them once the
+ * import settles inside act, which a `waitFor` outside act does not ensure.
+ */
+async function loadSubagentTrackers() {
+  await act(() => vi.dynamicImportSettled());
+}
+
 async function clickButton(container: HTMLElement, label: string) {
   const button = [...container.querySelectorAll('button')].find(
     (candidate) => candidate.textContent === label
@@ -153,6 +192,7 @@ async function clickButton(container: HTMLElement, label: string) {
   await act(() => {
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
+  await loadSubagentTrackers();
 }
 
 function readProbe(container: HTMLElement): { activeTabId: string; tabs: MainViewTab[] } {
@@ -165,6 +205,7 @@ function readProbe(container: HTMLElement): { activeTabId: string; tabs: MainVie
 
 beforeEach(() => {
   localStorage.clear();
+  listedSubagents = [];
   viewport.mobile = false;
   vi.stubGlobal('matchMedia', () => ({ matches: false }));
 });
@@ -401,7 +442,15 @@ describe('WorkspacePanelProvider persistence', () => {
     });
 
     expect(localStorage.getItem(TABS_STORAGE_KEY)).not.toContain('live-control');
-    await clickButton(container, 'Complete');
+    await listSubagents([
+      {
+        ...runningSelection.subagent,
+        name: 'Completed security review',
+        status: 'completed',
+        updatedAt: '2026-08-10T10:05:00.000Z',
+        completedAt: '2026-08-10T10:05:00.000Z',
+      },
+    ]);
     await vi.waitFor(() => {
       const tab = readProbe(container).tabs.find((candidate) => candidate.type === 'subagent');
       expect(tab).toEqual(
@@ -430,13 +479,68 @@ describe('WorkspacePanelProvider persistence', () => {
   });
 
   it('preserves live summary identity while sanitizing the persisted snapshot', async () => {
-    const { container, root } = renderPanel(<IdentityProbe />);
-    await clickButton(container, 'Open live');
-    expect(container.querySelector('output')?.textContent).toBe('same live object');
-    await clickButton(container, 'Refresh live');
-    expect(container.querySelector('output')?.textContent).toBe('same live object');
-    expect(localStorage.getItem(TABS_STORAGE_KEY)).not.toContain('live-control');
-    actFlushSync(() => root.unmount());
+    const opened = renderPanel(<IdentityProbe live={runningSelection.subagent} />);
+    await clickButton(opened.container, 'Open live');
+    expect(opened.container.querySelector('output')?.textContent).toBe('same live object');
+    actFlushSync(() => opened.root.unmount());
+
+    const refreshed = {
+      ...runningSelection.subagent,
+      updatedAt: '2026-08-10T10:02:00.000Z',
+      stopControl: { controlId: 'refreshed-control', runtimeId: 'live-runtime' },
+    };
+    await listSubagents([refreshed]);
+    const reloaded = renderPanel(<IdentityProbe live={refreshed} />);
+    await loadSubagentTrackers();
+    await vi.waitFor(() =>
+      expect(reloaded.container.querySelector('output')?.textContent).toBe('same live object')
+    );
+    expect(localStorage.getItem(TABS_STORAGE_KEY)).toContain('2026-08-10T10:02:00.000Z');
+    expect(localStorage.getItem(TABS_STORAGE_KEY)).not.toContain('control');
+    actFlushSync(() => reloaded.root.unmount());
+  });
+
+  it('restores the last live summary of a sub-agent tab after a reload', async () => {
+    localStorage.setItem(
+      TABS_STORAGE_KEY,
+      JSON.stringify([
+        CHAT_TAB_RECORD,
+        {
+          id: 'subagent-session-1-child-1',
+          type: 'subagent',
+          label: 'Security review',
+          subagentSelection: runningSelection,
+        },
+      ])
+    );
+    await listSubagents([
+      {
+        ...runningSelection.subagent,
+        name: 'Completed security review',
+        status: 'completed',
+        updatedAt: '2026-08-10T10:05:00.000Z',
+        completedAt: '2026-08-10T10:05:00.000Z',
+      },
+    ]);
+    const live = renderPanel(<WorkspacePanelProbe />);
+    await loadSubagentTrackers();
+    await vi.waitFor(() =>
+      expect(readProbe(live.container).tabs[1]?.label).toBe('Completed security review')
+    );
+    actFlushSync(() => live.root.unmount());
+
+    // After a reload the list has not answered yet, so the tab shows what was stored.
+    await listSubagents([]);
+    const reloaded = renderPanel(<WorkspacePanelProbe />);
+    expect(readProbe(reloaded.container).tabs[1]).toEqual(
+      expect.objectContaining({
+        label: 'Completed security review',
+        subagentSelection: expect.objectContaining({
+          subagent: expect.objectContaining({ status: 'completed' }),
+        }),
+      })
+    );
+    actFlushSync(() => reloaded.root.unmount());
   });
 
   it('keeps equal child IDs under different parent sessions distinct', async () => {

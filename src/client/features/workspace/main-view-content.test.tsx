@@ -8,6 +8,7 @@ import type { SubagentSelection } from '@/client/features/subagents';
 import {
   cleanupSubagentTabTestEnvironment,
   createLoadingSubagentTranscriptQuery,
+  createPendingSubagentListQuery,
   seedSubagentTab,
   setupSubagentTabTestEnvironment,
   subagentTabId,
@@ -16,6 +17,7 @@ import { MainViewContent } from './main-view-content';
 import { useWorkspacePanel, WorkspacePanelProvider } from './workspace-panel-context';
 
 const mocks = vi.hoisted(() => ({
+  listSubagents: vi.fn(),
   readSubagentTranscript: vi.fn(),
   transcript: vi.fn(),
 }));
@@ -32,7 +34,7 @@ vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listSubagents: {
-        useQuery: () => ({ data: undefined, refetch: vi.fn(() => Promise.resolve()) }),
+        useInfiniteQuery: mocks.listSubagents,
       },
       readSubagentTranscript: {
         useInfiniteQuery: mocks.readSubagentTranscript,
@@ -77,11 +79,14 @@ async function renderContent() {
       </WorkspacePanelProvider>
     );
   });
+  // The panel loads its sub-agent trackers lazily.
+  await act(() => vi.dynamicImportSettled());
   return { container, root };
 }
 
 beforeEach(() => {
   setupSubagentTabTestEnvironment();
+  mocks.listSubagents.mockReturnValue(createPendingSubagentListQuery());
   mocks.readSubagentTranscript.mockReturnValue(createLoadingSubagentTranscriptQuery());
 });
 
@@ -99,6 +104,43 @@ describe('MainViewContent sub-agent tabs', () => {
     const chat = container.querySelector('[data-testid="chat-content"]');
     expect(chat).not.toBeNull();
     expect(chat?.parentElement?.classList.contains('hidden')).toBe(true);
+
+    await act(() => root.unmount());
+  });
+
+  it('shows the live summary of the open sub-agent, read by its stored identity', async () => {
+    seedSubagentTab(WORKSPACE_ID, runningSelection);
+    const completed = {
+      ...runningSelection.subagent,
+      status: 'completed' as const,
+      updatedAt: '2026-08-10T10:05:00.000Z',
+      completedAt: '2026-08-10T10:05:00.000Z',
+      resultPreview: 'No privilege boundary issues found.',
+    };
+    mocks.listSubagents.mockReturnValue({
+      ...createPendingSubagentListQuery(),
+      data: {
+        pages: [{ supported: true, subagents: [completed], nextCursor: null }],
+        pageParams: [null],
+      },
+      dataUpdatedAt: 1,
+      isFetching: false,
+      isSuccess: true,
+    });
+    mocks.readSubagentTranscript.mockReturnValue({
+      ...createLoadingSubagentTranscriptQuery(),
+      isLoading: false,
+      error: { message: 'Sub-agent transcript not found for this session.' },
+    });
+    const { container, root } = await renderContent();
+
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('No privilege boundary issues found.')
+    );
+    expect(mocks.readSubagentTranscript).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sessionId: 'session-1', subagentId: 'child-1' }),
+      expect.any(Object)
+    );
 
     await act(() => root.unmount());
   });

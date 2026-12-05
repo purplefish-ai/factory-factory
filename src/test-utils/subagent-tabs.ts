@@ -38,6 +38,23 @@ export function createLoadingSubagentTranscriptQuery() {
   };
 }
 
+/** `session.listSubagents` before its first page arrives; open sub-agent tabs keep their stored summary. */
+export function createPendingSubagentListQuery() {
+  return {
+    data: undefined,
+    dataUpdatedAt: 0,
+    error: null,
+    hasNextPage: false,
+    isFetchedAfterMount: false,
+    isFetching: true,
+    isFetchingNextPage: false,
+    isRefetching: false,
+    isSuccess: false,
+    fetchNextPage: vi.fn(() => Promise.resolve()),
+    refetch: vi.fn(() => Promise.resolve({ isSuccess: false, dataUpdatedAt: 0 })),
+  };
+}
+
 export function setupSubagentTabTestEnvironment() {
   localStorage.clear();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

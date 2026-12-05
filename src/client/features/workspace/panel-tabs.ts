@@ -112,6 +112,28 @@ export function refreshSubagentTab(
   );
 }
 
+/**
+ * Replaces each sub-agent tab's selection with its live one when the live
+ * summary differs, so a reload starts from the latest summary. Returns `tabs`
+ * itself when nothing changed.
+ */
+export function refreshSubagentTabs(
+  tabs: MainViewTab[],
+  getLive: (selection: SubagentSelection) => SubagentSelection | undefined
+): MainViewTab[] {
+  let changed = false;
+  const next = tabs.map((tab) => {
+    const stored = tab.type === 'subagent' ? tab.subagentSelection : undefined;
+    const live = stored ? getLive(stored) : undefined;
+    if (!(stored && live) || live.subagent === stored.subagent) {
+      return tab;
+    }
+    changed = true;
+    return { ...tab, label: getSubagentTabLabel(live), subagentSelection: live };
+  });
+  return changed ? next : tabs;
+}
+
 /** Refreshes the sub-agent's tab, or appends one when it is not open. */
 export function upsertSubagentTab(
   tabs: MainViewTab[],

@@ -1,5 +1,7 @@
 import {
   createContext,
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -15,6 +17,7 @@ import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
 import { localStore, readStorageItem } from '@/client/lib/browser-storage';
 import { subagentSummarySchema } from '@/shared/acp-protocol';
+import { createLiveSubagentTabStore, LiveSubagentTabsContext } from './live-subagent-tabs';
 import {
   activeTabAfterClose,
   CHAT_TAB,
@@ -24,7 +27,7 @@ import {
   type MainViewTab,
   normalizeStoredTabs,
   type OpenableTabType,
-  refreshSubagentTab,
+  refreshSubagentTabs,
   removeTab,
   upsertSubagentTab,
 } from './panel-tabs';
@@ -69,7 +72,6 @@ export interface WorkspacePanelState {
 export interface WorkspacePanelActions {
   openTab: (type: OpenableTabType, path?: string, label?: string) => void;
   openSubagentTab: (selection: SubagentSelection) => void;
-  updateSubagentTab: (selection: SubagentSelection) => void;
   closeTab: (id: string) => void;
   selectTab: (id: string) => void;
   toggleRightPanel: () => void;
@@ -135,6 +137,10 @@ const MainViewTabSchema = z
   });
 
 const MainViewTabsSchema = z.array(MainViewTabSchema);
+// The subagents feature reaches the chat transcript; keep it out of the startup bundle.
+const LiveSubagentTrackers = lazy(() =>
+  import('./live-subagent-trackers').then((module) => ({ default: module.LiveSubagentTrackers }))
+);
 const SCROLL_STATE_PERSIST_DEBOUNCE_MS = 120;
 
 // =============================================================================
@@ -377,12 +383,25 @@ function WorkspacePanelState({
     [setTabs, setActiveTabId]
   );
 
-  const updateSubagentTab = useCallback(
-    (selection: SubagentSelection) => {
-      setTabs((current) => refreshSubagentTab(current, selection));
-    },
-    [setTabs]
+  // Sub-agent tabs read their live summary from this store. The stored
+  // selection is the freshness baseline after a reload, so it follows the store.
+  const [liveSubagents] = useState(createLiveSubagentTabStore);
+  const subagentSelections = useMemo(
+    () =>
+      tabs.flatMap((tab) =>
+        tab.type === 'subagent' && tab.subagentSelection ? [tab.subagentSelection] : []
+      ),
+    [tabs]
   );
+  useEffect(() => {
+    const persistLiveSubagents = () =>
+      setTabs((current) =>
+        refreshSubagentTabs(current, (selection) => liveSubagents.get(selection)?.selection)
+      );
+    // Trackers publish in layout effects, before this subscription exists.
+    persistLiveSubagents();
+    return liveSubagents.subscribe(persistLiveSubagents);
+  }, [liveSubagents, setTabs]);
 
   const closeTab = useStableCallback((id: string) => {
     if (id === CHAT_TAB.id) {
@@ -412,7 +431,6 @@ function WorkspacePanelState({
     () => ({
       openTab,
       openSubagentTab,
-      updateSubagentTab,
       closeTab,
       selectTab: setActiveTabId,
       toggleRightPanel,
@@ -420,7 +438,7 @@ function WorkspacePanelState({
       setActiveBottomTab,
       setActiveTopTab,
     }),
-    [openSubagentTab, updateSubagentTab, setActiveTabId, setActiveBottomTab, setActiveTopTab]
+    [openSubagentTab, setActiveTabId, setActiveBottomTab, setActiveTopTab]
   );
   const scroll = useMemo<WorkspacePanelScroll>(
     () => ({ createScrollStateWriter, getScrollState, setScrollState, clearScrollState }),
@@ -430,7 +448,16 @@ function WorkspacePanelState({
   return (
     <WorkspacePanelActionsContext value={actions}>
       <WorkspacePanelScrollContext value={scroll}>
-        <WorkspacePanelStateContext value={state}>{children}</WorkspacePanelStateContext>
+        <WorkspacePanelStateContext value={state}>
+          <LiveSubagentTabsContext value={liveSubagents}>
+            {children}
+            {subagentSelections.length > 0 && (
+              <Suspense fallback={null}>
+                <LiveSubagentTrackers store={liveSubagents} selections={subagentSelections} />
+              </Suspense>
+            )}
+          </LiveSubagentTabsContext>
+        </WorkspacePanelStateContext>
       </WorkspacePanelScrollContext>
     </WorkspacePanelActionsContext>
   );

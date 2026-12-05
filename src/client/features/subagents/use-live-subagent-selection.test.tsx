@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
     dataUpdatedAt: 0,
     isFetchedAfterMount: false,
     isFetching: false,
+    isFetchingNextPage: false,
     isFetchNextPageError: false,
     isRefetching: false,
     isSuccess: true,
@@ -108,6 +109,7 @@ describe('useLiveSubagentSelection', () => {
     mocks.listInfiniteQueryResult.dataUpdatedAt = 0;
     mocks.listInfiniteQueryResult.isFetchedAfterMount = false;
     mocks.listInfiniteQueryResult.isFetching = false;
+    mocks.listInfiniteQueryResult.isFetchingNextPage = false;
     mocks.listInfiniteQueryResult.isFetchNextPageError = false;
     mocks.listInfiniteQueryResult.isRefetching = false;
     mocks.listInfiniteQueryResult.isSuccess = true;
@@ -494,6 +496,59 @@ describe('useLiveSubagentSelection', () => {
     renderHookProbe(stored);
 
     expect(JSON.parse(container.textContent ?? '')).toEqual(stored);
+  });
+
+  it('refetches once after a next-page fetch absorbs its mount refetch', async () => {
+    const stored = selection({
+      name: 'Restored security review',
+      status: 'running',
+      updatedAt: null,
+    });
+    const refreshed = selection({
+      name: 'Refetched completed security review',
+      status: 'completed',
+      updatedAt: null,
+      completedAt: '2026-08-10T10:05:00.000Z',
+    }).subagent;
+    setPages([
+      { supported: true, subagents: [refreshed], nextCursor: 'page-2' },
+      { supported: true, subagents: [], nextCursor: null },
+    ]);
+    mocks.listInfiniteQueryResult.dataUpdatedAt = Date.parse('2026-08-10T10:01:00.000Z');
+    // Another reader is loading page 2, so the mount refetch joins that fetch.
+    mocks.listInfiniteQueryResult.isFetching = true;
+    mocks.listInfiniteQueryResult.isFetchingNextPage = true;
+    renderHookProbe(stored);
+    expect(mocks.listRefetch).not.toHaveBeenCalled();
+
+    mocks.listInfiniteQueryResult.dataUpdatedAt = Date.parse('2026-08-10T10:02:00.000Z');
+    mocks.listInfiniteQueryResult.isFetchedAfterMount = true;
+    mocks.listInfiniteQueryResult.isFetching = false;
+    mocks.listInfiniteQueryResult.isFetchingNextPage = false;
+    mocks.listRefetch.mockResolvedValueOnce({
+      data: mocks.listInfiniteQueryResult.data,
+      dataUpdatedAt: Date.parse('2026-08-10T10:05:00.000Z'),
+      isSuccess: true,
+    });
+    // The next page alone proves nothing about the cached first page.
+    renderHookProbe(stored);
+    expect(mocks.listRefetch).toHaveBeenCalledOnce();
+    await act(() => Promise.resolve());
+
+    expect(JSON.parse(container.textContent ?? '')).toEqual({ ...stored, subagent: refreshed });
+    renderHookProbe(stored);
+    expect(mocks.listRefetch).toHaveBeenCalledOnce();
+  });
+
+  it('does not refetch again when its mount refetch ran', () => {
+    setPages([{ supported: true, subagents: [selection().subagent], nextCursor: null }]);
+    mocks.listInfiniteQueryResult.isFetching = true;
+    mocks.listInfiniteQueryResult.isRefetching = true;
+    renderHookProbe();
+    mocks.listInfiniteQueryResult.isFetching = false;
+    mocks.listInfiniteQueryResult.isRefetching = false;
+    renderHookProbe();
+    expect(mocks.listRefetch).not.toHaveBeenCalled();
   });
 
   it('accepts a cached null-timestamp selection after an automatic refetch recovers', () => {

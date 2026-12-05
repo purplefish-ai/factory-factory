@@ -95,6 +95,17 @@ export function useLiveSubagent(selection: SubagentSelection): {
     }
   }, [query.isRefetching, query.isSuccess]);
 
+  // A mount refetch joins a next-page fetch another reader already started, so
+  // the loaded pages stay as they were; refetch them once that fetch settles.
+  const pendingMountRefetch = useRef<boolean | null>(null);
+  pendingMountRefetch.current ??= query.isFetchingNextPage;
+  useEffect(() => {
+    if (pendingMountRefetch.current && !query.isFetching) {
+      pendingMountRefetch.current = false;
+      void refetch();
+    }
+  }, [query.isFetching, refetch]);
+
   useEffect(() => {
     // Change bursts run one refetch at a time plus one trailing refetch.
     const refreshOnChange = createTrailingRefresh(refetch);
