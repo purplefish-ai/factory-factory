@@ -119,8 +119,7 @@ export const FormControls: Story = {
             <Label htmlFor="refresh-remote">Remote</Label>
           </div>
         </RadioGroup>
-        <Slider defaultValue={[25, 75]} aria-label="Range" />
-        <Slider defaultValue={[50]} aria-label="Volume" />
+        <Slider defaultValue={50} aria-label="Volume" />
         <Toggle aria-label="Pin workspace">Pin</Toggle>
       </div>
     </div>

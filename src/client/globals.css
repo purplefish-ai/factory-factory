@@ -325,6 +325,104 @@
   }
 }
 
+/* `Slider` (src/components/ui/slider.tsx) is a native range input drawn as the
+ * Radix slider was: a 6px muted track filled with the primary color up to
+ * `--slider-fill`, and a 16px thumb on the page background with a primary
+ * border, a 4px ring on hover and the 2px focus ring on keyboard focus. The
+ * input is the track's height, as the Radix root was, so it takes the same
+ * room in a layout; the thumb overflows it and still takes the pointer.
+ */
+input[data-slot='slider'] {
+  appearance: none;
+  height: var(--slider-track);
+  overflow: visible;
+  background: transparent;
+  cursor: pointer;
+  --slider-track: 0.375rem;
+  --slider-thumb: 1rem;
+  --slider-thumb-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    /* Forced-colors mode paints this outline in place of the thumb's ring. */
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+  }
+
+  &::-webkit-slider-runnable-track {
+    height: var(--slider-track);
+    border-radius: 9999px;
+    background: linear-gradient(
+      to right,
+      var(--primary) var(--slider-fill, 0%),
+      var(--muted) var(--slider-fill, 0%)
+    );
+  }
+
+  &::-moz-range-track {
+    height: var(--slider-track);
+    border-radius: 9999px;
+    background: var(--muted);
+  }
+
+  &::-moz-range-progress {
+    height: var(--slider-track);
+    border-radius: 9999px;
+    background: var(--primary);
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--slider-thumb);
+    height: var(--slider-thumb);
+    margin-top: calc((var(--slider-track) - var(--slider-thumb)) / 2);
+    border: 1px solid var(--primary);
+    border-radius: 9999px;
+    background: var(--background);
+    box-shadow: var(--slider-thumb-shadow);
+    transition: box-shadow 150ms;
+  }
+
+  &::-moz-range-thumb {
+    box-sizing: border-box;
+    width: var(--slider-thumb);
+    height: var(--slider-thumb);
+    border: 1px solid var(--primary);
+    border-radius: 9999px;
+    background: var(--background);
+    box-shadow: var(--slider-thumb-shadow);
+    transition: box-shadow 150ms;
+  }
+
+  &:enabled:hover::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent),
+      var(--slider-thumb-shadow);
+  }
+
+  &:enabled:hover::-moz-range-thumb {
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--ring) 50%, transparent),
+      var(--slider-thumb-shadow);
+  }
+
+  &:focus-visible::-webkit-slider-thumb {
+    box-shadow:
+      0 0 0 2px var(--ring),
+      var(--slider-thumb-shadow);
+  }
+
+  &:focus-visible::-moz-range-thumb {
+    box-shadow:
+      0 0 0 2px var(--ring),
+      var(--slider-thumb-shadow);
+  }
+}
+
 /* Hide scrollbar while keeping scroll functionality */
 .scrollbar-hide {
   -ms-overflow-style: none; /* IE and Edge */

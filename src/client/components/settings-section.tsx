@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode, useRef, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { QueryState, type QueryStateQuery } from '@/client/components/query-state';
 import {
   Card,
@@ -246,25 +246,15 @@ export function SettingSelect<T extends string>({
 /**
  * Slider handlers that show the dragged value and save on release. The draft
  * clears at commit, so a saved, rolled-back or refetched value shows again.
- * Radix reports a keyboard step's commit before its change; a change that
- * repeats the value just committed is ignored so it can't revive the draft.
  */
 export function useSliderDraft(value: number, onCommit: (value: number) => void) {
   const [draft, setDraft] = useState<number | null>(null);
-  const committed = useRef<number | null>(null);
   return {
     shown: draft ?? value,
-    onValueChange: ([next]: number[]) => {
-      const repeatsCommit = committed.current !== null && committed.current === next;
-      committed.current = null;
-      if (!repeatsCommit) {
-        setDraft(next ?? null);
-      }
-    },
-    onValueCommit: ([next]: number[]) => {
-      committed.current = next ?? null;
+    onValueChange: (next: number) => setDraft(next),
+    onValueCommit: (next: number) => {
       setDraft(null);
-      if (next !== undefined && next !== value) {
+      if (next !== value) {
         onCommit(next);
       }
     },

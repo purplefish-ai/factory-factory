@@ -1,6 +1,5 @@
-import * as TogglePrimitive from '@radix-ui/react-toggle';
 import { cva, type VariantProps } from 'class-variance-authority';
-import type * as React from 'react';
+import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const toggleVariants = cva(
@@ -25,17 +24,48 @@ const toggleVariants = cva(
   }
 );
 
+interface ToggleProps
+  extends Omit<React.ComponentProps<'button'>, 'type'>, VariantProps<typeof toggleVariants> {
+  /** Controlled state; leave unset to let the toggle keep its own. */
+  pressed?: boolean;
+  defaultPressed?: boolean;
+  onPressedChange?: (pressed: boolean) => void;
+}
+
+/** A two-state button: `aria-pressed`, with `data-state="on"` or `"off"` for styling. */
 function Toggle({
   className,
   variant,
   size,
+  pressed,
+  defaultPressed = false,
+  onPressedChange,
+  onClick,
   ...props
-}: React.ComponentProps<typeof TogglePrimitive.Root> & VariantProps<typeof toggleVariants>) {
+}: ToggleProps) {
+  const [ownPressed, setOwnPressed] = React.useState(defaultPressed);
+  const isPressed = pressed ?? ownPressed;
   return (
-    <TogglePrimitive.Root
+    <button
+      type="button"
+      aria-pressed={isPressed}
+      data-state={isPressed ? 'on' : 'off'}
+      data-disabled={props.disabled ? '' : undefined}
       data-slot="toggle"
       className={cn(toggleVariants({ variant, size, className }))}
+      // A wrapping trigger (`TooltipTrigger asChild`) may set its own
+      // `data-state` here, as it did over the Radix toggle.
       {...props}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented || props.disabled) {
+          return;
+        }
+        if (pressed === undefined) {
+          setOwnPressed(!isPressed);
+        }
+        onPressedChange?.(!isPressed);
+      }}
     />
   );
 }

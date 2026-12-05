@@ -66,6 +66,20 @@ function pickColors(input: HTMLInputElement | null, values: string[]) {
   });
 }
 
+/** A keyboard step on the font size slider: the browser's `input`, then its `change`. */
+function stepFontScale(container: HTMLElement, value: number) {
+  const slider = container.querySelector<HTMLInputElement>('#appearance-font-scale');
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  flushSync(() => {
+    setValue?.call(slider, String(value));
+    slider?.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  flushSync(() => {
+    slider?.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  return slider;
+}
+
 function buttonNamed(scope: ParentNode, name: string): HTMLButtonElement | undefined {
   return Array.from(scope.querySelectorAll('button')).find((button) => button.textContent === name);
 }
@@ -85,9 +99,9 @@ afterEach(async () => {
 });
 
 describe('AppearanceSettingsSection', () => {
-  it('labels the font size slider thumb and announces its percentage', async () => {
+  it('labels the font size slider and announces its percentage', async () => {
     const container = await render();
-    const thumb = container.querySelector('[role="slider"]');
+    const thumb = container.querySelector('input[type="range"]');
     const label = document.getElementById(thumb?.getAttribute('aria-labelledby') ?? '');
 
     expect(thumb).not.toBeNull();
@@ -273,11 +287,9 @@ describe('AppearanceSettingsSection', () => {
 
   it('returns the font scale to the saved value when the save fails', async () => {
     const container = await render({ hold: ['userSettings.update'] });
-    const slider = container.querySelector<HTMLElement>('#appearance-font-scale [role="slider"]');
-    await act(() => {
-      slider?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    });
-    expect(container.textContent).toContain('105%');
+    stepFontScale(container, 105);
+    // The optimistic update shows the step while the save is held.
+    await waitForCheck(() => expect(container.textContent).toContain('105%'));
 
     await waitForCheck(() => expect(server.held).toHaveLength(1));
     await act(async () => server.held[0]?.reject('offline'));
@@ -318,14 +330,12 @@ describe('AppearanceSettingsSection', () => {
 
   it('keeps the font size thumb mounted while a keyboard step saves', async () => {
     const container = await render();
-    const slider = container.querySelector<HTMLElement>('#appearance-font-scale [role="slider"]');
-    await act(() => {
-      slider?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    });
+    const slider = stepFontScale(container, 105);
     await waitForCheck(() => expect(updates()).toEqual([{ appearanceFontScale: 105 }]));
     await waitForCheck(() => expect(container.querySelector('[aria-label="Saving"]')).toBeNull());
-    expect(container.querySelector('#appearance-font-scale [role="slider"]')).toBe(slider);
+    expect(container.querySelector('#appearance-font-scale')).toBe(slider);
     expect(slider?.getAttribute('aria-valuetext')).toBe('105%');
+    expect(slider?.value).toBe('105');
   });
 
   it('shows a saved custom font as Custom with its value', async () => {
