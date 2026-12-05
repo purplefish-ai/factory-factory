@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import pLimit from 'p-limit';
+import { type ConcurrencyLimit, createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { createLogger } from '@/backend/services/logger.service';
 import type {
   ProviderSource,
@@ -51,7 +51,7 @@ export class AcpRuntimeSupervisor {
   private readonly runtimeMetadata = new WeakMap<ChildProcess, AcpRuntimeMetadata>();
   private readonly currentRuntimeBySessionId = new Map<string, AcpRuntimeMetadata>();
   private readonly exitHandling = new Map<string, Promise<void>>();
-  private readonly creationLocks = new Map<string, ReturnType<typeof pLimit>>();
+  private readonly creationLocks = new Map<string, ConcurrencyLimit>();
   private readonly lockRefCounts = new Map<string, number>();
   private readonly stopGenerations = new Map<string, number>();
   private readonly shutdownWaiters = new Set<() => void>();
@@ -351,10 +351,10 @@ export class AcpRuntimeSupervisor {
     return activeProcessSnapshots(this.sessions);
   }
 
-  private acquireCreationLock(sessionId: string): ReturnType<typeof pLimit> {
+  private acquireCreationLock(sessionId: string): ConcurrencyLimit {
     let lock = this.creationLocks.get(sessionId);
     if (!lock) {
-      lock = pLimit(1);
+      lock = createConcurrencyLimit(1);
       this.creationLocks.set(sessionId, lock);
       this.lockRefCounts.set(sessionId, 0);
     }

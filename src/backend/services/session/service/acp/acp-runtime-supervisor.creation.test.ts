@@ -277,7 +277,7 @@ describe('AcpRuntimeSupervisor creation and exit ownership', () => {
   });
 
   it('lets a same-tick direct stop cancel creation admitted only to the session lock', async () => {
-    // Catches stop returning before a p-limit-queued creation becomes pending.
+    // Catches stop returning before a queued creation becomes pending.
     const handle = createTestProcessHandle();
     const { supervisor, createClient } = createHarness(() => Promise.resolve(handle));
 

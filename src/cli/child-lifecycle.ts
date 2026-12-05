@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process';
-import chalk from 'chalk';
 import { treeKillAsync } from './runtime-utils';
+import { styleErr } from './terminal-style';
 
 export function watchChild(child: ChildProcess, name: string) {
   let dispose = () => {
@@ -34,7 +34,7 @@ export async function stopChild(child: ChildProcess): Promise<void> {
   const terminated = new Promise<boolean>((resolve) => {
     const onExit = () => resolve(true);
     const onError = (error: Error) => {
-      console.error(chalk.yellow(`Child ${child.pid} shutdown error: ${error.message}`));
+      console.error(styleErr('yellow', `Child ${child.pid} shutdown error: ${error.message}`));
     };
     child.once('exit', onExit);
     child.once('close', onExit);
@@ -50,7 +50,9 @@ export async function stopChild(child: ChildProcess): Promise<void> {
     try {
       await treeKillAsync(child.pid, 'SIGTERM');
     } catch (error) {
-      console.error(chalk.yellow(`Could not send SIGTERM to child ${child.pid}: ${String(error)}`));
+      console.error(
+        styleErr('yellow', `Could not send SIGTERM to child ${child.pid}: ${String(error)}`)
+      );
     }
     const stopped = await Promise.race([
       terminated,
@@ -63,7 +65,7 @@ export async function stopChild(child: ChildProcess): Promise<void> {
       await treeKillAsync(child.pid, 'SIGKILL');
     }
   } catch (error) {
-    console.error(chalk.yellow(`Could not stop child ${child.pid}: ${String(error)}`));
+    console.error(styleErr('yellow', `Could not stop child ${child.pid}: ${String(error)}`));
   } finally {
     clearTimeout(timer);
     dispose();

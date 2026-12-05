@@ -63,5 +63,6 @@ moving one. Why:
   `performCleanup`, which adds transport and timer work to the plan through two
   hooks. `application-shutdown.ts`: the plan's jobs, steps and runner.
 - `index.ts`, `shutdown-signal-handlers.ts`, `fatal-error-handlers.ts`: the
-  standalone entry and its handlers.
+  standalone entry and its handlers. `load-env.ts` loads `.env` and stays the
+  first import of `index.ts` and `db.ts`, so configuration sees it.
 - `migrate.ts`, `migrate-with-backup.ts`, `db.ts`: migrations, Prisma client.

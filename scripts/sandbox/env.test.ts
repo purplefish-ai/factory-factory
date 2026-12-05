@@ -66,7 +66,6 @@ describe('server environment', () => {
       GIT_TERMINAL_PROMPT: '0',
       GIT_SSH_COMMAND: "'/tmp/ff-sandbox/sb-1/bin/ssh'",
       DOTENV_PATH: '/tmp/ff-sandbox/sb-1/sandbox.env',
-      DOTENV_QUIET: 'true',
       FF_EMIT_BACKEND_PORT: '1',
       FF_UPDATE_CHECKS_ENABLED: 'false',
       AGENT_SLACK_INTAKE_ENABLED: 'false',

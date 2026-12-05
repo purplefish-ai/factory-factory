@@ -1,12 +1,12 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Duplex } from 'node:stream';
-import chalk from 'chalk';
 import {
   FORWARDED_CLIENT_ADDRESS_HEADERS,
   forwardHttpRequest,
   removeHopByHopHeaders,
 } from '@/shared/proxy-utils';
 import { type ListeningLocalProxy, listenLocalProxy, PROXY_LOCAL_HOST } from './proxy-listen';
+import { styleErr } from './terminal-style';
 
 /**
  * Methods a public tunnel forwards. tRPC (v11) only runs queries for GET and
@@ -180,7 +180,7 @@ export function createReadOnlyProxy(params: {
         localHost: PROXY_LOCAL_HOST,
       });
     } catch (error) {
-      process.stderr.write(chalk.red(`  [proxy] ${(error as Error).message}\n`));
+      process.stderr.write(styleErr('red', `  [proxy] ${(error as Error).message}\n`));
       if (!res.headersSent) {
         res.statusCode = 500;
         res.end('Proxy error');

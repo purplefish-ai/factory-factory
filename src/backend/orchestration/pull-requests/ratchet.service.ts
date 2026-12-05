@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import pLimit from 'p-limit';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { SERVICE_INTERVAL_MS, SERVICE_TIMEOUT_MS } from '@/backend/services/constants';
 import { jobRunner } from '@/backend/services/job-runner.service';
 import { createLogger } from '@/backend/services/logger.service';
@@ -76,7 +76,7 @@ export interface PRMonitoringBridge {
 export class RatchetService extends EventEmitter {
   private stopped = false;
   private backoff = new RateLimitBackoff();
-  private limit = pLimit(3);
+  private limit = createConcurrencyLimit(3);
   private checking = new Map<string, Promise<WorkspaceRatchetResult>>();
   private controllers = new Set<AbortController>();
   private pendingWakes = new Set<Promise<void>>();

@@ -33,6 +33,17 @@ addition, the swap removed 28 lockfile entries from that install on macOS arm64.
 `src/cli/terminal-qr.ts` draws the module matrix itself, so the terminal output
 does not depend on a library renderer.
 
+Also on December 5, 2026, Node built-ins and local code replaced three runtime
+dependencies: `chalk` (`util.styleText` through `src/cli/terminal-style.ts`),
+`dotenv` (`process.loadEnvFile` through `loadEnvFile` in
+`src/backend/lib/env.ts`) and `p-limit`
+(`src/backend/lib/concurrency-limit.ts`). The unused direct `undici` dependency
+was removed, but undici is still installed as the Slack socket client's peer. A
+clean npm install of the tarball on macOS arm64 went from 208 to 204 lockfile
+entries and from 170 to 166 installed packages: `chalk`, `dotenv`, `p-limit` and
+`yocto-queue` are gone. npm resolved Slack's undici peer to 8.14.1, while the
+checkout's lockfile keeps 7.30.1.
+
 CI and the npm release workflow run the tarball through `npm exec` from a
 temporary directory with its own npm cache, then exercise CLI startup, database
 migration, SQLite queries, a real PTY spawn and one workspace: a project on a

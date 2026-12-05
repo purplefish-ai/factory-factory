@@ -1,4 +1,4 @@
-import pLimit from 'p-limit';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 
 /** Max concurrent gh CLI processes system-wide. */
 export const GH_CONCURRENCY = 5;
@@ -8,7 +8,7 @@ export const GH_CONCURRENCY = 5;
  * process cap in `GH_CONCURRENCY` is actually enforced rather than each
  * caller getting its own independent pool.
  */
-export const ghExecLimit = pLimit(GH_CONCURRENCY);
+export const ghExecLimit = createConcurrencyLimit(GH_CONCURRENCY);
 
 export const GH_TIMEOUT_MS = Object.freeze({
   healthVersion: 5000,

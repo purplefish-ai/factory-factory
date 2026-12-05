@@ -5,10 +5,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import chalk from 'chalk';
 import { Command } from 'commander';
-import { config } from 'dotenv';
 import open from 'open';
+import { loadEnvFile } from '@/backend/lib/env';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv, getLogFilePath } from '@/backend/services/logger.service';
 import { registerApplicationServerMarker } from './application-server-marker';
@@ -31,12 +30,13 @@ import { ensureServeTools } from './setup-prerequisites.mjs';
 import { NativeBindingError, probeSqliteDrivers, resolveSqliteDrivers } from './sqlite-runtime.mjs';
 import { runSupervisedServeSession } from './supervised-serve-session';
 import { registerTailscaleCommand } from './tailscale';
+import { styleErr, styleOut } from './terminal-style';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Load .env file before anything else
-config({ quiet: true });
+// Load .env before any command reads its configuration.
+loadEnvFile();
 
 // Find project root (where package.json is)
 function findProjectRoot(): string {
@@ -66,14 +66,14 @@ function getVersion(): string {
 }
 
 function warnMigration(msg: string): void {
-  console.warn(chalk.yellow(`  ⚠ ${msg}`));
+  console.warn(styleErr('yellow', `  ⚠ ${msg}`));
 }
 
 // Run database migrations using better-sqlite3 directly (no Prisma CLI needed)
 function runMigrations(databasePath: string, verbose: boolean, dev: boolean): Promise<void> {
   const migrationsPath = join(PROJECT_ROOT, 'prisma', 'migrations');
   const log = verbose
-    ? (msg: string) => console.log(chalk.gray(`  ${msg}`))
+    ? (msg: string) => console.log(styleOut('gray', `  ${msg}`))
     : () => {
         /* no-op for non-verbose mode */
       };
@@ -112,7 +112,7 @@ async function resolvePortsOrExit(
 
   try {
     if (verbose) {
-      console.log(chalk.gray('  Checking port availability...'));
+      console.log(styleOut('gray', '  Checking port availability...'));
     }
 
     if (options.dev) {
@@ -124,7 +124,8 @@ async function resolvePortsOrExit(
 
       if (frontendPort !== requestedFrontendPort || backendPort !== requestedBackendPort) {
         console.log(
-          chalk.yellow(
+          styleOut(
+            'yellow',
             `  ⚠ Requested ports in use, using Frontend: ${frontendPort}, Backend: ${backendPort}`
           )
         );
@@ -137,12 +138,14 @@ async function resolvePortsOrExit(
     const backendPort = frontendPort;
 
     if (frontendPort !== requestedFrontendPort) {
-      console.log(chalk.yellow(`  ⚠ Port ${requestedFrontendPort} in use, using ${frontendPort}`));
+      console.log(
+        styleOut('yellow', `  ⚠ Port ${requestedFrontendPort} in use, using ${frontendPort}`)
+      );
     }
 
     return { frontendPort, backendPort };
   } catch (error) {
-    console.error(chalk.red(`\n  ✗ ${(error as Error).message}`));
+    console.error(styleErr('red', `\n  ✗ ${(error as Error).message}`));
     process.exit(1);
   }
 }
@@ -152,12 +155,14 @@ async function runMigrationsOrExit(
   verbose: boolean,
   dev: boolean
 ): Promise<void> {
-  console.log(chalk.blue('  📦 Running database migrations...'));
+  console.log(styleOut('blue', '  📦 Running database migrations...'));
   try {
     await runMigrations(databasePath, verbose, dev);
-    console.log(chalk.green('  ✓ Migrations completed'));
+    console.log(styleOut('green', '  ✓ Migrations completed'));
   } catch (error) {
-    console.error(chalk.red(`\n  ✗ ${describeMigrationFailure(error, { suggestDevMode: true })}`));
+    console.error(
+      styleErr('red', `\n  ✗ ${describeMigrationFailure(error, { suggestDevMode: true })}`)
+    );
     process.exit(1);
   }
 }
@@ -169,17 +174,17 @@ function printReadyBanner(opts: {
   backendPort: number;
   databasePath: string;
 }): void {
-  console.log(chalk.gray('\n  ─────────────────────────────────────'));
+  console.log(styleOut('gray', '\n  ─────────────────────────────────────'));
   if (opts.isDev) {
-    console.log(chalk.gray(`  Frontend:  ${buildHttpOrigin(opts.host, opts.frontendPort)}`));
-    console.log(chalk.gray(`  Backend:   ${buildHttpOrigin(opts.host, opts.backendPort)}`));
+    console.log(styleOut('gray', `  Frontend:  ${buildHttpOrigin(opts.host, opts.frontendPort)}`));
+    console.log(styleOut('gray', `  Backend:   ${buildHttpOrigin(opts.host, opts.backendPort)}`));
   } else {
-    console.log(chalk.gray(`  Server:    ${buildHttpOrigin(opts.host, opts.backendPort)}`));
+    console.log(styleOut('gray', `  Server:    ${buildHttpOrigin(opts.host, opts.backendPort)}`));
   }
-  console.log(chalk.gray(`  Database:  ${opts.databasePath}`));
-  console.log(chalk.gray(`  Mode:      ${opts.isDev ? 'development' : 'production'}`));
-  console.log(chalk.gray(`  Logs:      ${getLogFilePath()}`));
-  console.log(chalk.gray('  ─────────────────────────────────────'));
+  console.log(styleOut('gray', `  Database:  ${opts.databasePath}`));
+  console.log(styleOut('gray', `  Mode:      ${opts.isDev ? 'development' : 'production'}`));
+  console.log(styleOut('gray', `  Logs:      ${getLogFilePath()}`));
+  console.log(styleOut('gray', '  ─────────────────────────────────────'));
 }
 
 function requireServePrerequisites(dev: boolean): boolean {
@@ -187,7 +192,9 @@ function requireServePrerequisites(dev: boolean): boolean {
   if (issues.length === 0) {
     return true;
   }
-  console.error(chalk.red('  Cannot start Factory Factory. Fix the following prerequisites:\n'));
+  console.error(
+    styleErr('red', '  Cannot start Factory Factory. Fix the following prerequisites:\n')
+  );
   for (const issue of issues) {
     console.error(`  • ${issue}\n`);
   }
@@ -196,7 +203,7 @@ function requireServePrerequisites(dev: boolean): boolean {
 }
 
 function reportServeStartupError(error: unknown): void {
-  console.error(chalk.red(`\n  ✗ ${error instanceof Error ? error.message : String(error)}`));
+  console.error(styleErr('red', `\n  ✗ ${error instanceof Error ? error.message : String(error)}`));
   if (error instanceof NativeBindingError) {
     console.error(bindingRecovery(PROJECT_ROOT, process.argv.slice(2)));
   }
@@ -228,7 +235,7 @@ program
     const databasePath = resolveDatabasePath({ databasePath: options.databasePath });
 
     // Show startup banner
-    console.log(chalk.cyan(`\n  🏭🏭 FACTORY ${chalk.bold('FACTORY')}\n`));
+    console.log(styleOut('cyan', `\n  🏭🏭 FACTORY ${styleOut('bold', 'FACTORY')}\n`));
 
     if (!(await ensureServeTools())) {
       process.exitCode = 1;
@@ -261,7 +268,7 @@ program
         probeSqliteDrivers(resolveSqliteDrivers(PROJECT_ROOT));
       }
       if (verbose) {
-        console.log(chalk.gray('  Ensuring data directory exists...'));
+        console.log(styleOut('gray', '  Ensuring data directory exists...'));
       }
       ensureDataDir(databasePath);
       ports = await resolvePortsOrExit(options, verbose);
@@ -291,8 +298,8 @@ program
         backendPort: actualBackendPort,
         databasePath,
       });
-      console.log(chalk.bold.green(`\n  ✅ Ready at ${chalk.cyan(url)}\n`));
-      console.log(chalk.dim('  Press Ctrl+C to stop\n'));
+      console.log(styleOut(['bold', 'green'], `\n  ✅ Ready at ${styleOut('cyan', url)}\n`));
+      console.log(styleOut('dim', '  Press Ctrl+C to stop\n'));
 
       // Write port file so postRun scripts can discover the frontend port
       writeFileSync(portFilePath, frontendPort.toString(), 'utf-8');
@@ -301,7 +308,9 @@ program
         try {
           await open(url);
         } catch (error) {
-          console.log(chalk.yellow(`  ⚠ Could not open browser: ${(error as Error).message}`));
+          console.log(
+            styleOut('yellow', `  ⚠ Could not open browser: ${(error as Error).message}`)
+          );
         }
       }
     };
@@ -320,7 +329,7 @@ program
         onReady: createOnReady(backendPort),
       });
     } catch (error) {
-      console.error(chalk.red(`\n  ✗ ${(error as Error).message}`));
+      console.error(styleErr('red', `\n  ✗ ${(error as Error).message}`));
       process.exitCode = 1;
     } finally {
       unregisterShutdownHandlers();
@@ -340,20 +349,20 @@ program
   .action(async (options: MigrateOptions) => {
     const effectivePath = resolveDatabasePath({ databasePath: options.databasePath });
 
-    console.log(chalk.blue(`Running database migrations on ${effectivePath}...`));
+    console.log(styleOut('blue', `Running database migrations on ${effectivePath}...`));
 
     try {
       const migrationsPath = join(PROJECT_ROOT, 'prisma', 'migrations');
       await runMigrationsWithBackup({
         databasePath: effectivePath,
         migrationsPath,
-        log: (msg) => console.log(chalk.gray(msg)),
-        warn: (msg) => console.warn(chalk.yellow(msg)),
+        log: (msg) => console.log(styleOut('gray', msg)),
+        warn: (msg) => console.warn(styleErr('yellow', msg)),
         unknownMigrations: resolveUnknownMigrationPolicy({ env: getCurrentProcessEnv() }),
       });
-      console.log(chalk.green('Migrations completed successfully'));
+      console.log(styleOut('green', 'Migrations completed successfully'));
     } catch (error) {
-      console.error(chalk.red(describeMigrationFailure(error)));
+      console.error(styleErr('red', describeMigrationFailure(error)));
       process.exit(1);
     }
   });

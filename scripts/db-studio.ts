@@ -6,10 +6,10 @@
  */
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { config } from 'dotenv';
+import { loadEnvFile } from '../src/backend/lib/env';
 import { resolveDatabasePath } from '../src/cli/database-path';
 
-config({ quiet: true });
+loadEnvFile();
 
 const databasePath = resolveDatabasePath();
 const studioPath = process.platform === 'win32' ? databasePath.replaceAll('\\', '/') : databasePath;
