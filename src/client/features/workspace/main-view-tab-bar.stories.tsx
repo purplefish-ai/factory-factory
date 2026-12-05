@@ -458,8 +458,10 @@ export const RenameChatSaveError: Story = {
     const input = await canvas.findByRole('textbox', { name: 'Chat name' });
     await userEvent.clear(input);
     await userEvent.type(input, 'Review API{Enter}');
-    const alert = await body.findByRole('alert', { name: 'Chat rename error' });
+    const popover = await body.findByRole('dialog', { name: 'Chat rename error' });
+    const alert = within(popover).getByRole('alert');
     await expect(alert).toBeVisible();
+    await expect(input).toHaveAccessibleDescription(/Couldn't rename chat/);
     await waitFor(async () => {
       const bounds = alert.getBoundingClientRect();
       const point = alert.ownerDocument.elementFromPoint(
