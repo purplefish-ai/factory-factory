@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -5,6 +6,7 @@ import { useConnectionHealth } from '@/hooks/websocket-connection-health';
 
 /** The package version this bundle was built from (`vite.config.ts`); unset in tests and Storybook. */
 const BUNDLE_VERSION = import.meta.env.FF_APP_VERSION;
+const FOREGROUND_GRACE_MS = 2000;
 
 export type ConnectionBannerState = 'unresponsive' | 'reconnecting' | 'outdated' | null;
 
@@ -78,6 +80,31 @@ export function ConnectionBanner({
   onReload = reloadPage,
 }: ConnectionBannerProps) {
   const { connection, serverVersion } = useConnectionHealth();
+  const [inForegroundGrace, setInForegroundGrace] = useState(false);
+
+  useLayoutEffect(() => {
+    let graceTimer: ReturnType<typeof setTimeout> | undefined;
+    const onVisibilityChange = () => {
+      clearTimeout(graceTimer);
+      // Suppress before suspension so a queued socket close cannot flash the banner on return.
+      setInForegroundGrace(true);
+      if (document.visibilityState === 'visible') {
+        graceTimer = setTimeout(() => setInForegroundGrace(false), FOREGROUND_GRACE_MS);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    if (document.visibilityState === 'hidden') {
+      onVisibilityChange();
+    }
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      clearTimeout(graceTimer);
+    };
+  }, []);
+
+  if (connection === 'reconnecting' && inForegroundGrace) {
+    return null;
+  }
   // An older server sends no version, and a test or Storybook bundle has none.
   const outdated = Boolean(clientVersion && serverVersion && serverVersion !== clientVersion);
   let state: ConnectionBannerState = null;
