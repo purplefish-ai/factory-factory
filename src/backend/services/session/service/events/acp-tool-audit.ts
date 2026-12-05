@@ -182,7 +182,9 @@ export class AcpToolAudit {
    * that arrives later is still reported with its name and input.
    */
   retain(sessionId: string, call: AuditedToolCall): void {
-    if (!toolAuditObservers.has()) {
+    // A call whose intent was never reported is not kept: if its input arrives
+    // later, that input produces the intent, and the result then pairs with it.
+    if (!(toolAuditObservers.has() && call.auditIntentSent)) {
       return;
     }
     const key = this.exitKey(sessionId, call.toolUseId);

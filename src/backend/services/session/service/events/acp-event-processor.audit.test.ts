@@ -562,4 +562,32 @@ describe('AcpEventProcessor tool audit', () => {
 
     expect(events.map((event) => event.phase)).toEqual(['intent']);
   });
+
+  it('pairs a late result with the intent its late input produces for a call dropped before its input was known', () => {
+    const { processor, onAcpEvent } = makeProcessor();
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'toolu_1',
+      title: 'Terminal',
+      kind: 'execute',
+      status: 'pending',
+      _meta: { claudeCode: { toolName: 'Bash' } },
+    });
+    processor.beginPromptTurn('db-session-1');
+    processor.finishPromptTurn('db-session-1', 'end_turn');
+
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'toolu_1',
+      rawInput: { command: 'aws s3 rm s3://prod/key' },
+    });
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'toolu_1',
+      status: 'completed',
+    });
+
+    expect(events.map((event) => event.phase)).toEqual(['intent', 'completed']);
+    expect(events[0]?.input).toEqual({ command: 'aws s3 rm s3://prod/key' });
+  });
 });
