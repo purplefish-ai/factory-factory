@@ -18,6 +18,7 @@ export default function LegacyReviewsRoute() {
   if (projectsError) {
     return (
       <ReviewRouteState
+        title="Couldn't load projects"
         error={projectsError.message}
         onRetry={() => {
           void refetchProjects();
@@ -60,10 +61,12 @@ function LegacyRepositoryReviews({ repo }: { repo: string }) {
   if (needsArchived && archived.error) {
     return (
       <ReviewRouteState
+        title="Couldn't load archived projects"
         error={archived.error.message}
         onRetry={() => {
           void archived.refetch();
         }}
+        isRetrying={archived.isRefetching}
       />
     );
   }

@@ -133,6 +133,7 @@ export function CLIHealthBannerContent({
       variant="strip"
       size="sm"
       icon={false}
+      align="start"
       className="shrink-0 py-2 sm:px-4"
       action={
         <>

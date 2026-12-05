@@ -15,10 +15,12 @@ export default function ReviewsPage() {
   if (!project.data) {
     return (
       <ReviewRouteState
+        title="Couldn't load project"
         error={project.error?.message}
         onRetry={() => {
           void project.refetch();
         }}
+        isRetrying={project.isRefetching}
         message="Project not found"
       />
     );

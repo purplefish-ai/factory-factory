@@ -361,7 +361,11 @@ export function AgentProposalCard({ reference }: { reference: AgentProposalRefer
     const missing = error?.data?.code === 'NOT_FOUND';
     return error ? (
       // A deleted proposal is a plain notice; any other failure is an error.
-      <StatusCallout role="alert" tone={missing ? 'info' : 'danger'} className="my-3">
+      <StatusCallout
+        role={missing ? 'status' : 'alert'}
+        tone={missing ? 'info' : 'danger'}
+        className="my-3"
+      >
         {missing
           ? 'This automation proposal is no longer available. Deleting a saved automation also deletes the proposal that created it.'
           : error.message}

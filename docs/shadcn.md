@@ -55,13 +55,14 @@ current toast styling.
 `src/components/ui/` holds only registry components, adapted as listed above.
 App components built from them live in `src/client/components/`, even widely
 used ones: `ConfirmDialog`, `TabButton` and `TabList`, `StatusCallout` with its
-layout, and the status dot, icon and chip. A primitive may import pure helpers
-from `src/client/lib/` and nothing else from the app
+layout, and the status dot, icon and chip. A primitive may import any module in
+`src/client/lib/`, which holds no data, app or design-system code, but no
+feature, app component, hook, layout, data or testing module
 (`design-system-imports-no-app-ui` in `.dependency-cruiser.cjs`). Three
-adaptations do: `Badge` takes its semantic tints from `status-tones.ts`,
-`Resizable` and `Sidebar` persist through `browser-storage.ts`, and `Sidebar`
-registers its toggle shortcut in `shortcut-registry.ts`. Pass app-specific UI
-into a primitive through props.
+primitives import from it: `badge.tsx` imports `status-tones.ts` for its
+semantic tints, `resizable.tsx` and `sidebar.tsx` import `browser-storage.ts` to
+persist sizes and open state, and `sidebar.tsx` imports `shortcut-registry.ts`
+for its toggle shortcut. Pass app-specific UI into a primitive through props.
 
 ## Buttons, icon buttons and tooltips
 

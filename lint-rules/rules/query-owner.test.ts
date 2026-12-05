@@ -13,6 +13,8 @@ const childWorkspacesOwner = 'owned/use-child-workspaces.ts';
 const cliHealthOwner = 'owned/cli-health-queries.ts';
 const cliHealthRefresh = 'owned/use-cli-health-refresh.ts';
 const quickActionsOwner = 'owned/quick-action-queries.ts';
+const slashCommandsOwner = 'owned/slash-command-queries.ts';
+const portSharingOwner = 'owned/use-port-sharing.ts';
 
 describeRuleFixtures('query-owner', {
   options: {
@@ -80,6 +82,20 @@ describeRuleFixtures('query-owner', {
         helpers: 'cache',
         reason: 'its readers share one catalog read',
       },
+      {
+        procedures: ['project.listSlashCommands'],
+        use: slashCommandsOwner,
+        owners: [slashCommandsOwner],
+        helpers: 'cache',
+        reason: 'its readers reuse one disk read',
+      },
+      {
+        procedures: ['portShare.getStatus'],
+        use: portSharingOwner,
+        owners: [portSharingOwner],
+        helpers: 'cache',
+        reason: 'its readers share one answer',
+      },
     ],
   },
   rejected: [
@@ -114,6 +130,10 @@ describeRuleFixtures('query-owner', {
     'await utils.admin.checkCLIHealth.fetch({ forceRefresh: true });',
     'utils.admin.checkCLIHealth.setData({ forceRefresh: false }, health);',
     'const actions = trpc.session.listQuickActions.useQuery(undefined, { staleTime });',
+    'const commands = trpc.project.listSlashCommands.useQuery({ projectId }, { staleTime });',
+    'void utils.project.listSlashCommands.prefetch({ projectId });',
+    'const status = trpc.portShare.getStatus.useQuery(undefined, { enabled });',
+    'utils.portShare.getStatus.setData(undefined, { available: true });',
   ],
   accepted: [
     'await utils.workspace.get.invalidate({ id });',
@@ -141,6 +161,10 @@ describeRuleFixtures('query-owner', {
     'syncGitHubCLIHealth(utils.admin.checkCLIHealth, github);',
     'const health = useCLIHealth();',
     'const actions = useQuickActions();',
+    'await utils.project.listSlashCommands.invalidate({ projectId });',
+    'const commands = useProjectSlashCommands(projectId);',
+    'await utils.portShare.getStatus.invalidate();',
+    'const sharing = usePortSharing();',
     {
       // The configured owner is the one file allowed to build these options.
       source: 'utils.workspace.get.setData({ id }, detail); getQueryKey(trpc.workspace.get);',
@@ -181,6 +205,14 @@ describeRuleFixtures('query-owner', {
     {
       source: 'trpc.session.listQuickActions.useQuery(undefined, options);',
       file: quickActionsOwner,
+    },
+    {
+      source: 'trpc.project.listSlashCommands.useQuery({ projectId }, options);',
+      file: slashCommandsOwner,
+    },
+    {
+      source: 'trpc.portShare.getStatus.useQuery(undefined, { enabled, staleTime });',
+      file: portSharingOwner,
     },
   ],
 });
