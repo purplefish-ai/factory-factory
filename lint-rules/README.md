@@ -144,7 +144,14 @@ of dependency arrays. Explicit rules that remain are `noImplicitAnyLet`,
 `noDangerouslySetInnerHtml`. The existing recommended preset remains for other
 checks until their coverage has been compared. Rules explicitly migrated to
 Oxlint are disabled in Biome. The existing cognitive-complexity exceptions
-remain file-specific.
+remain file-specific. `noTemplateCurlyInString` is off for tests under
+`lint-rules/` and `scripts/`, whose fixtures quote source code and GitHub
+Actions expressions containing `${...}`.
+
+`pnpm lint` runs Biome with `--error-on-warnings`, as it runs Oxlint with
+`--deny-warnings`, so a warning from the recommended preset fails CI instead of
+accumulating. Informational diagnostics still pass. `biome.json` takes its
+`$schema` from the installed package, so it cannot fall behind a Biome upgrade.
 
 Native Oxlint equivalents for hooks, promises and some style rules have
 different coverage. For example, native hook naming checks flag Storybook render

@@ -92,7 +92,7 @@
     "knip": "knip --include files,dependencies,unlisted",
     "check:markdown": "oxfmt --check \"**/*.md\"",
     "format:markdown": "oxfmt --write \"**/*.md\"",
-    "lint": "oxlint --deny-warnings . && biome lint . && pnpm check:lint-suppressions",
+    "lint": "oxlint --deny-warnings . && biome lint --error-on-warnings . && pnpm check:lint-suppressions",
     "lint:fix": "oxlint --fix . && biome lint --write .",
     "format": "oxfmt --write .",
     "check:format": "oxfmt --check .",
