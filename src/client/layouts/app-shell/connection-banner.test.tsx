@@ -108,7 +108,7 @@ describe('ConnectionBanner', () => {
     await app.unmount();
   });
 
-  it('skips the banner when a socket closed on return reconnects within two seconds', async () => {
+  it('skips the banner when a close reported after return recovers within two seconds', async () => {
     const app = await renderApp('1.0.0', vi.fn());
     const socket = lastSocket();
     await act(() => socket.open());
@@ -131,9 +131,13 @@ describe('ConnectionBanner', () => {
     const socket = lastSocket();
     await act(() => socket.open());
     await act(() => setDocumentVisibility('hidden'));
-    await act(() => socket.drop());
     await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    await act(() => socket.drop());
+    expect(app.container.textContent).toBe('');
+    expect(lastSocket()).toBe(socket);
+
     await act(() => setDocumentVisibility('visible'));
+    expect(lastSocket()).not.toBe(socket);
 
     await act(async () => vi.advanceTimersByTimeAsync(1999));
     expect(app.container.textContent).toBe('');
