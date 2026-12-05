@@ -39,6 +39,12 @@ const reasons: Record<string, Record<string, string>> = {
       'the backend logger is the one module that writes log lines to the console',
     'src/lib/debug.ts': 'the debug helper is the shared console writer for client debugging',
   },
+  'typescript/prefer-optional-chain': {
+    'src/hooks/use-websocket-transport.ts':
+      'typeof navigator guards a global that is undeclared outside the browser; navigator?. would throw',
+    'src/hooks/websocket-liveness.ts':
+      'typeof document guards a global that is undeclared outside the browser; document?. would throw',
+  },
   'typescript/no-useless-default-assignment': {
     'src/backend/services/workspace/resources/workspace.accessor.ts':
       'unit tests stub Prisma rows without the prs relation, so the accessor keeps its empty default',

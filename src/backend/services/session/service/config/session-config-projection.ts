@@ -109,7 +109,7 @@ export class SessionConfigReader {
 
   async getChatBarCapabilities(sessionId: string): Promise<ChatBarCapabilities> {
     const handle = this.runtimeManager.getClient(sessionId);
-    if (handle && handle.configOptions.length === 0) {
+    if (handle?.configOptions.length === 0) {
       return this.buildAcpChatBarCapabilities(handle);
     }
     let resolved = await this.getSessionConfigProjection(sessionId);

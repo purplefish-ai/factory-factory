@@ -128,13 +128,11 @@ export class SessionQueuedSettings {
   }
 
   resolve(sessionId: string, message: Pick<QueuedMessage, 'timestamp' | 'settings'>): Settings {
-    let settings = message.settings;
-    for (const edit of this.edits.get(sessionId)?.values.values() ?? []) {
-      if (edit.requestedAt >= Date.parse(message.timestamp)) {
-        settings = { ...settings, ...edit.settings };
-      }
-    }
-    return settings;
+    const requestedAfter = Date.parse(message.timestamp);
+    const later = [...(this.edits.get(sessionId)?.values.values() ?? [])]
+      .filter((edit) => edit.requestedAt >= requestedAfter)
+      .map((edit) => edit.settings);
+    return later.length === 0 ? message.settings : Object.assign({}, message.settings, ...later);
   }
 }
 

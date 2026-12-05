@@ -138,21 +138,54 @@ These rules in it are off:
   changes.
 
 `typescript/unbound-method`, `typescript/await-thenable` and
-`typescript/require-array-sort-compare` are off in tests, stories, e2e specs and
-test support. Tests pass `vi.fn` members to `expect`, await synchronous `act`
-calls, which React types as returning `void` but which return a thenable, and
-sort ids only to compare them as sets. Production interfaces whose members are
-passed around as callbacks declare them as function properties
-(`check: () => Promise<void>`), not methods, so `unbound-method` can tell a
-detached callback from a method that needs `this`.
-`restrict-template-expressions` allows `never` for exhaustive `switch` defaults.
-JavaScript files skip `restrict-template-expressions`, `no-unsafe-unary-minus`
-and `require-array-sort-compare`, whose findings there come from inferred
-literal types such as a field initialised to `null`.
+`typescript/require-array-sort-compare` are off in tests, stories, e2e specs,
+test support and the fixture and story modules under `src/client/`. Tests pass
+`vi.fn` members to `expect`, await synchronous `act` calls, which React types as
+returning `void` but which return a thenable, and sort ids only to compare them
+as sets. Production interfaces whose members are passed around as callbacks
+declare them as function properties (`check: () => Promise<void>`), not methods,
+so `unbound-method` can tell a detached callback from a method that needs
+`this`. `restrict-template-expressions` allows `never` for exhaustive `switch`
+defaults. JavaScript files skip `restrict-template-expressions`,
+`no-unsafe-unary-minus` and `require-array-sort-compare`, whose findings there
+come from inferred literal types such as a field initialised to `null`.
 
 Files excepted from a built-in rule are listed with their reasons in
 `built-in-rule-exceptions.test.ts`, which fails when an override names a file
 without a reason or a listed file no longer reports the rule.
+
+### Rules carried over from Biome
+
+These Oxlint rules replace Biome rules the repository relied on. Biome keeps its
+own copies of the rules still in `biome.json` until it is removed:
+
+| Biome                                                                  | Oxlint                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `useAwait`                                                             | `typescript/require-await`                                                   |
+| `noEmptyBlockStatements`                                               | `no-empty`, `no-empty-function`, `no-empty-static-block`                     |
+| `noConfusingVoidType`                                                  | `typescript/no-invalid-void-type`                                            |
+| `noBannedTypes`                                                        | `no-wrapper-object-types`, `no-unsafe-function-type`, `no-empty-object-type` |
+| `noAccumulatingSpread`                                                 | `oxc/no-accumulating-spread`                                                 |
+| `useOptionalChain`                                                     | `typescript/prefer-optional-chain`                                           |
+| `useHookAtTopLevel`                                                    | `react/rules-of-hooks`                                                       |
+| `noAssignInExpressions`                                                | `no-cond-assign` (`always`), `no-return-assign` (`except-parens`)            |
+| `noFloatingPromises`, `noMisusedPromises` (already removed from Biome) | `typescript/no-floating-promises`, `typescript/no-misused-promises`          |
+
+`require-await`, `no-invalid-void-type` and `rules-of-hooks` are off where
+`unbound-method` is. Async `vi.fn` mocks keep the asynchronous contract of what
+they replace (see [promise ownership](#promise-ownership)), deferred test
+helpers take `void` as a call type argument, and test render callbacks call
+hooks. `no-empty-object-type` allows an interface that only extends another, a
+named handle type such as `SlashCommandPaletteHandle`. `prefer-optional-chain`
+treats a `typeof navigator !== 'undefined'` guard as a nullish check, but
+`navigator?.` throws where the global is undeclared, so the two hooks that guard
+browser globals are excepted.
+
+`typescript/no-dynamic-delete`, the counterpart of `noDelete`, stays off. Its
+findings delete computed keys from environment, header and state dictionaries,
+which Biome did not report; removing the key is the intended operation there,
+and `delete` on a dictionary is not the slow property-shape change `noDelete`
+was meant to catch.
 
 ## Module mocks
 

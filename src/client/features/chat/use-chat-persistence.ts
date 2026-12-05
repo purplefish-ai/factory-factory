@@ -159,7 +159,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
         persistDraftDebounced.current = undefined;
       }
       const pending = pendingDraftRef.current;
-      if (pending && pending.sessionId === dbSessionId) {
+      if (pending?.sessionId === dbSessionId) {
         persistDraft(dbSessionId, pending.draft);
         pendingDraftRef.current = undefined;
       }

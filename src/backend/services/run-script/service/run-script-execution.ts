@@ -306,7 +306,7 @@ export class RunScriptExecution {
     const mainProcess = this.state.kind === 'live' ? this.state.child : undefined;
     for (const child of [mainProcess, this.postRunProcess]) {
       try {
-        if (child && child.exitCode === null && child.signalCode === null) {
+        if (child?.exitCode === null && child.signalCode === null) {
           child.kill('SIGKILL');
         }
       } catch {

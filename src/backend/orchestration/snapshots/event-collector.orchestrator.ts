@@ -442,7 +442,7 @@ async function refreshWorkspaceSessionSummariesForSession(
     return;
   }
   const existing = state.sessionWorkspaceLookups.get(sessionId);
-  if (existing && existing.removedWorkspaceIds.size === 0) {
+  if (existing?.removedWorkspaceIds.size === 0) {
     existing.sources.add(source);
     return;
   }

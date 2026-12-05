@@ -109,7 +109,19 @@
     "typescript/no-misused-spread": "off",
     "unicorn/no-useless-spread": "off",
     "typescript/require-array-sort-compare": ["error", { "ignoreStringArrays": true }],
-    "typescript/restrict-template-expressions": ["error", { "allowNever": true }]
+    "typescript/restrict-template-expressions": ["error", { "allowNever": true }],
+    "typescript/require-await": "error",
+    "no-empty-function": "error",
+    "no-empty-static-block": "error",
+    "typescript/no-invalid-void-type": ["error", { "allowInGenericTypeArguments": true }],
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-empty-object-type": ["error", { "allowInterfaces": "with-single-extends" }],
+    "oxc/no-accumulating-spread": "error",
+    "typescript/prefer-optional-chain": "error",
+    "react/rules-of-hooks": "error",
+    "no-cond-assign": ["error", "always"],
+    "no-return-assign": ["error", "except-parens"]
   },
   "overrides": [
     {
@@ -142,6 +154,12 @@
       "files": ["src/client/components/tab-button.tsx"],
       "rules": {
         "jsx-a11y/interactive-supports-focus": "off"
+      }
+    },
+    {
+      "files": ["src/hooks/use-websocket-transport.ts", "src/hooks/websocket-liveness.ts"],
+      "rules": {
+        "typescript/prefer-optional-chain": "off"
       }
     },
     {
@@ -436,12 +454,17 @@
         "**/*.stories.tsx",
         "e2e/**",
         "src/**/{testing,test-utils}/**",
-        "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}"
+        "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}",
+        "src/client/routes/*-fixture.tsx",
+        "src/client/**/*-story.tsx"
       ],
       "rules": {
         "typescript/unbound-method": "off",
         "typescript/await-thenable": "off",
-        "typescript/require-array-sort-compare": "off"
+        "typescript/require-array-sort-compare": "off",
+        "typescript/require-await": "off",
+        "typescript/no-invalid-void-type": "off",
+        "react/rules-of-hooks": "off"
       }
     },
     {

@@ -248,7 +248,7 @@ export class RunScriptProxyService {
     }
 
     const existing = this.tunnels.get(workspaceId);
-    if (existing && existing.upstreamPort === upstreamPort) {
+    if (existing?.upstreamPort === upstreamPort) {
       return this.createLease(workspaceId, existing);
     }
 

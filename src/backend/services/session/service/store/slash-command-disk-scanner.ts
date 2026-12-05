@@ -213,8 +213,7 @@ export class WorkspaceCommandScanCache {
     let commands = cached?.commands;
     if (
       !(
-        cached &&
-        cached.root === root &&
+        cached?.root === root &&
         cached.stamps.every(({ path, stamp }) => stampPath(path).stamp === stamp)
       )
     ) {
