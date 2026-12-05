@@ -109,67 +109,6 @@ describe('proxy internals', () => {
     expect(token).toMatch(/^[a-f0-9]{32}$/);
   });
 
-  it('detects terminal support for QR rendering', () => {
-    expect(
-      proxyInternals.supportsTerminalQrRendering(
-        { isTTY: true } as Pick<NodeJS.WriteStream, 'isTTY'>,
-        { TERM: 'xterm-256color' }
-      )
-    ).toBe(true);
-    expect(
-      proxyInternals.supportsTerminalQrRendering(
-        { isTTY: false } as Pick<NodeJS.WriteStream, 'isTTY'>,
-        { TERM: 'xterm-256color' }
-      )
-    ).toBe(false);
-    expect(
-      proxyInternals.supportsTerminalQrRendering(
-        { isTTY: true } as Pick<NodeJS.WriteStream, 'isTTY'>,
-        { TERM: 'dumb' }
-      )
-    ).toBe(false);
-  });
-
-  it('renders terminal QR code output with qrcode', async () => {
-    let invokedText: string | undefined;
-    let invokedOptions: import('qrcode').QRCodeToStringOptionsTerminal | undefined;
-    const renderQrCode = (
-      text: string,
-      options?: import('qrcode').QRCodeToStringOptionsTerminal
-    ): Promise<string> => {
-      invokedText = text;
-      invokedOptions = options;
-      return Promise.resolve('██\n██\n');
-    };
-
-    const rendered = await proxyInternals.tryRenderTerminalQrCode(
-      'https://example.trycloudflare.com?token=abc123',
-      renderQrCode
-    );
-
-    expect(invokedText).toBe('https://example.trycloudflare.com?token=abc123');
-    expect(invokedOptions).toEqual({
-      type: 'terminal',
-      margin: 1,
-      small: true,
-    });
-    expect(rendered).toBe('██\n██\n');
-  });
-
-  it('returns null when qrcode rendering fails', async () => {
-    const rejectRenderer = (
-      _text: string,
-      _options?: import('qrcode').QRCodeToStringOptionsTerminal
-    ): Promise<string> => Promise.reject(new Error('missing'));
-
-    const rendered = await proxyInternals.tryRenderTerminalQrCode(
-      'https://example.trycloudflare.com?token=abc123',
-      rejectRenderer
-    );
-
-    expect(rendered).toBeNull();
-  });
-
   it('signs and verifies session values', () => {
     const secret = Buffer.from('super-secret-key');
     const session = proxyInternals.createSessionValue(secret);

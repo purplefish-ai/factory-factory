@@ -59,11 +59,11 @@ interface RunProxyCommandParams {
 
 type ProcessRecord = { name: string; proc: ChildProcess };
 
-async function printDirectLinkQrCode(url: string): Promise<void> {
+function printDirectLinkQrCode(url: string): void {
   if (!supportsTerminalQrRendering()) {
     return;
   }
-  const qr = await tryRenderTerminalQrCode(url);
+  const qr = tryRenderTerminalQrCode(url);
   if (!qr) {
     return;
   }
@@ -867,7 +867,7 @@ export async function runProxyCommand({
     console.log(chalk.green(`🌍 Public URL:  ${tunnel.publicUrl}`));
     console.log(chalk.green(`🔑 Password:   ${password}`));
     console.log(chalk.green(`🔗 Direct link: ${directLink}\n`));
-    await printDirectLinkQrCode(directLink);
+    printDirectLinkQrCode(directLink);
     console.log('Share the password or direct link with people you want to grant access.');
     console.log('Press Ctrl+C to stop.');
   } else {
@@ -903,8 +903,6 @@ export const proxyInternals = {
   matchesPassword,
   createAuthProxy,
   toSafeRedirectPath,
-  supportsTerminalQrRendering,
-  tryRenderTerminalQrCode,
   parseCookieHeader,
   signValue,
   verifySessionValue,

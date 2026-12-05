@@ -25,7 +25,6 @@ vi.mock('./runtime-utils', () => ({
   findAvailablePort: vi.fn().mockResolvedValue(3002),
   treeKillAsync: vi.fn(),
 }));
-vi.mock('qrcode', () => ({ toString: vi.fn().mockResolvedValue('QR') }));
 
 const options = { backendPort: 3001, httpsPort: 443 };
 let backend: ChildProcess;
