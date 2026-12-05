@@ -1,7 +1,7 @@
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -342,10 +342,12 @@ it('reaches the real HTTP guard before deleting', async () => {
       createContext: createContext({ services: appServices() } as never),
     })
   );
-  const response = await request(app)
-    .post('/api/trpc/delete')
-    .set({ origin: 'https://evil.invalid' })
-    .send({ json: { ...owner, expectedManagementRevision: 1 } });
+  const response = await sendTestRequest(app, {
+    method: 'POST',
+    path: '/api/trpc/delete',
+    headers: { origin: 'https://evil.invalid' },
+    json: { json: { ...owner, expectedManagementRevision: 1 } },
+  });
   expect(response.status).toBe(403);
   expect(await db.prisma.agentDefinition.count()).toBe(1);
 });
@@ -366,10 +368,12 @@ it.each(['delete', 'enable', 'pause', 'resetSource'] as const)(
       procedure === 'resetSource'
         ? { projectId, connectionId }
         : { ...owner, expectedManagementRevision: 1 };
-    const response = await request(app)
-      .post(`/api/trpc/${procedure}`)
-      .set({ 'x-forwarded-for': '203.0.113.1' })
-      .send({ json: input });
+    const response = await sendTestRequest(app, {
+      method: 'POST',
+      path: `/api/trpc/${procedure}`,
+      headers: { 'x-forwarded-for': '203.0.113.1' },
+      json: { json: input },
+    });
     expect(response.status).toBe(403);
     expect(await db.prisma.agentDefinition.findFirstOrThrow()).toMatchObject({
       isEnabled: false,

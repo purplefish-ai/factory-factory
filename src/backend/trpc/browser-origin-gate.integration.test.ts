@@ -1,11 +1,11 @@
 import { createServer } from 'node:http';
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import type { AppContext } from '@/backend/app-context';
 import { shouldAllowOwnLoopbackOrigin } from '@/backend/lib/request-trust';
 import type { CorsConfig } from '@/backend/services/config.service';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import { proxyInternals } from '@/cli/proxy';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { createContext, publicProcedure, router, trustedLocalProcedure } from './trpc';
@@ -55,12 +55,17 @@ function createApp({ backendHost, cors }: GateOptions = {}) {
 
 type Headers = Record<string, string>;
 
-function read(app: express.Express, headers: Headers = {}) {
-  return request(app).get('/api/trpc/read').set(headers);
+function read(app: express.Express | string, headers: Headers = {}, path = 'read') {
+  return sendTestRequest(app, { path: `/api/trpc/${path}`, headers });
 }
 
-function write(app: express.Express, headers: Headers = {}, path = 'write') {
-  return request(app).post(`/api/trpc/${path}`).send({ json: null }).set(headers);
+function write(app: express.Express | string, headers: Headers = {}, path = 'write') {
+  return sendTestRequest(app, {
+    method: 'POST',
+    path: `/api/trpc/${path}`,
+    json: { json: null },
+    headers,
+  });
 }
 
 /** Listens on an ephemeral loopback port, standing in for a fallback port. */
@@ -73,7 +78,7 @@ async function listen(app: express.Express) {
   }
   return {
     port: address.port,
-    client: request(`http://127.0.0.1:${address.port}`),
+    url: `http://127.0.0.1:${address.port}`,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
@@ -92,9 +97,15 @@ describe('browser origin gate on public procedures', () => {
     const { app, state } = createApp();
     // multipart/form-data is a CORS-safelisted type, so browsers send it
     // without a preflight and tRPC routes it to the mutation.
-    const formPost = () => request(app).post('/api/trpc/write').field('x', '1');
+    const formPost = (headers: Headers = {}) =>
+      sendTestRequest(app, {
+        method: 'POST',
+        path: '/api/trpc/write',
+        multipart: { x: '1' },
+        headers,
+      });
 
-    expect((await formPost().set('origin', 'https://attacker.example')).status).toBe(403);
+    expect((await formPost({ origin: 'https://attacker.example' })).status).toBe(403);
     expect(state.writes).toBe(0);
     expect((await formPost()).status).toBe(200);
     expect(state.writes).toBe(1);
@@ -143,7 +154,9 @@ describe('browser origin gate on public procedures', () => {
     const response = await write(app, { 'x-forwarded-for': '203.0.113.10' }, 'privileged');
 
     expect(response.status).toBe(403);
-    expect(response.body.error.json.message).toContain('trusted local Factory Factory client');
+    expect(response.body).toMatchObject({
+      error: { json: { message: expect.stringContaining('trusted local Factory Factory client') } },
+    });
     expect(state.privileged).toBe(0);
   });
 
@@ -178,8 +191,7 @@ describe('browser origin gate per launch mode', () => {
     const server = await listen(app);
     try {
       const own = { origin: `http://localhost:${server.port}`, host: `localhost:${server.port}` };
-      const send = (headers: Headers, path = 'write') =>
-        server.client.post(`/api/trpc/${path}`).send({ json: null }).set(headers);
+      const send = (headers: Headers, path = 'write') => write(server.url, headers, path);
 
       expect((await send(own)).status).toBe(200);
       expect((await send(own, 'privileged')).status).toBe(200);
@@ -200,10 +212,10 @@ describe('browser origin gate per launch mode', () => {
     });
     const server = await listen(app);
     try {
-      const response = await server.client
-        .post('/api/trpc/write')
-        .send({ json: null })
-        .set({ origin: `http://localhost:${server.port}`, host: `localhost:${server.port}` });
+      const response = await write(server.url, {
+        origin: `http://localhost:${server.port}`,
+        host: `localhost:${server.port}`,
+      });
 
       expect(response.status).toBe(403);
       expect(state.writes).toBe(0);
@@ -220,14 +232,11 @@ describe('browser origin gate per launch mode', () => {
     const server = await listen(app);
     try {
       // Serve forwards the remote browser's Origin to the backend's own port.
-      const response = await server.client
-        .post('/api/trpc/write')
-        .send({ json: null })
-        .set({
-          origin: `http://localhost:${server.port}`,
-          host: 'mac.tail123.ts.net',
-          'x-forwarded-for': '100.100.100.100',
-        });
+      const response = await write(server.url, {
+        origin: `http://localhost:${server.port}`,
+        host: 'mac.tail123.ts.net',
+        'x-forwarded-for': '100.100.100.100',
+      });
 
       expect(response.status).toBe(403);
       expect(state.writes).toBe(0);
@@ -307,19 +316,20 @@ describe('browser origin gate per launch mode', () => {
     });
     authProxy.setTunnelUrl('https://quiet-river.trycloudflare.com');
     try {
-      const proxy = request(`http://127.0.0.1:${authProxy.port}`);
+      const proxy = `http://127.0.0.1:${authProxy.port}`;
       const tunnelHeaders = { host: 'quiet-river.trycloudflare.com' };
 
-      const query = await proxy.get('/api/trpc/read?token=test-auth-token').set(tunnelHeaders);
+      const query = await read(proxy, tunnelHeaders, 'read?token=test-auth-token');
       expect(query.status).toBe(200);
 
       // The backend never allows the tunnel origin; the proxy checks it and
       // forwards the request with the backend's own loopback origin.
       for (const path of ['write', 'privileged']) {
-        const browserMutation = await proxy
-          .post(`/api/trpc/${path}?token=test-auth-token`)
-          .send({ json: null })
-          .set({ ...tunnelHeaders, origin: 'https://quiet-river.trycloudflare.com' });
+        const browserMutation = await write(
+          proxy,
+          { ...tunnelHeaders, origin: 'https://quiet-river.trycloudflare.com' },
+          `${path}?token=test-auth-token`
+        );
         expect(browserMutation.status).toBe(200);
       }
 
@@ -328,10 +338,11 @@ describe('browser origin gate per launch mode', () => {
         `http://localhost:${address.port}`,
         'null',
       ]) {
-        const rejected = await proxy
-          .post('/api/trpc/write?token=test-auth-token')
-          .send({ json: null })
-          .set({ ...tunnelHeaders, origin });
+        const rejected = await write(
+          proxy,
+          { ...tunnelHeaders, origin },
+          'write?token=test-auth-token'
+        );
         expect(rejected.status).toBe(403);
       }
       expect(state).toMatchObject({ reads: 1, writes: 1, privileged: 1 });

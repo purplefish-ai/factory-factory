@@ -3,10 +3,10 @@ import { createServer, request as httpRequest, type Server } from 'node:http';
 import { connect } from 'node:net';
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { AppContext } from '@/backend/app-context';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import { createContext, publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import type { ListeningLocalProxy } from './proxy-listen';
@@ -110,12 +110,16 @@ function rawExchange(port: number, payload: string): Promise<string> {
 describe('public read-only tunnel proxy', () => {
   let upstream: Upstream;
   let proxy: ListeningLocalProxy;
-  let client: ReturnType<typeof request>;
+  let client: string;
+
+  function get(path: string, headers: Record<string, string> = TUNNEL_HEADERS) {
+    return sendTestRequest(client, { path, headers });
+  }
 
   beforeEach(async () => {
     upstream = await startUpstream();
     proxy = await createReadOnlyProxy({ upstreamPort: upstream.port });
-    client = request(`http://127.0.0.1:${proxy.port}`);
+    client = `http://127.0.0.1:${proxy.port}`;
   });
 
   afterEach(async () => {
@@ -125,30 +129,28 @@ describe('public read-only tunnel proxy', () => {
   });
 
   it('forwards queries and other GETs, including from the tunnel hostname', async () => {
-    const read = await client
-      .get(`/api/trpc/readFile?input=${trpcInput({ path: 'README.md' })}`)
-      .set(TUNNEL_HEADERS);
+    const read = await get(`/api/trpc/readFile?input=${trpcInput({ path: 'README.md' })}`);
     expect(read.status).toBe(200);
     expect(read.body).toEqual({ result: { data: { json: 'contents of README.md' } } });
 
-    const batch = await client
-      .get(
-        `/api/trpc/readFile,readFile?batch=1&input=${encodeURIComponent(
-          JSON.stringify({ 0: { json: { path: 'a' } }, 1: { json: { path: 'b' } } })
-        )}`
-      )
-      .set(TUNNEL_HEADERS);
+    const batch = await get(
+      `/api/trpc/readFile,readFile?batch=1&input=${encodeURIComponent(
+        JSON.stringify({ 0: { json: { path: 'a' } }, 1: { json: { path: 'b' } } })
+      )}`
+    );
     expect(batch.status).toBe(200);
 
-    const health = await client.get('/health').set(TUNNEL_HEADERS);
+    const health = await get('/health');
     expect(health.status).toBe(200);
     expect(upstream.calls).toEqual(['readFile', 'readFile', 'readFile']);
   });
 
   it('answers HEAD without running a procedure', async () => {
-    const head = await client
-      .head(`/api/trpc/startSession?input=${trpcInput({ workspaceId: 'w1' })}`)
-      .set(TUNNEL_HEADERS);
+    const head = await sendTestRequest(client, {
+      method: 'HEAD',
+      path: `/api/trpc/startSession?input=${trpcInput({ workspaceId: 'w1' })}`,
+      headers: TUNNEL_HEADERS,
+    });
     expect(head.status).toBeLessThan(300);
     expect(upstream.calls).toEqual([]);
   });
@@ -156,14 +158,17 @@ describe('public read-only tunnel proxy', () => {
   it.each(['POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const)(
     'refuses %s without forwarding, whatever the headers',
     async (method) => {
-      const response = await client[method.toLowerCase() as 'post']('/api/trpc/startSession')
-        .set({
+      const response = await sendTestRequest(client, {
+        method,
+        path: '/api/trpc/startSession',
+        headers: {
           // Neither an allowed Origin nor a missing one gets a mutation through.
           origin: 'http://localhost:3001',
           'x-http-method-override': 'GET',
           'content-type': 'application/json',
-        })
-        .send({ json: { workspaceId: 'w1' } });
+        },
+        json: { json: { workspaceId: 'w1' } },
+      });
       expect(response.status).toBe(405);
       expect(response.headers.allow).toBe('GET, HEAD');
       expect(upstream.calls).toEqual([]);
@@ -173,17 +178,21 @@ describe('public read-only tunnel proxy', () => {
   it('refuses a tunnelled mutation and upgrade carrying the backend loopback Origin', async () => {
     const loopbackOrigin = `http://localhost:${upstream.port}`;
     // The backend alone accepts its own loopback origin, so only the proxy stops it.
-    const direct = await request(`http://127.0.0.1:${upstream.port}`)
-      .post('/api/trpc/startSession')
-      .set('origin', loopbackOrigin)
-      .send({ json: { workspaceId: 'direct' } });
+    const direct = await sendTestRequest(`http://127.0.0.1:${upstream.port}`, {
+      method: 'POST',
+      path: '/api/trpc/startSession',
+      headers: { origin: loopbackOrigin },
+      json: { json: { workspaceId: 'direct' } },
+    });
     expect(direct.status).toBe(200);
     upstream.calls.length = 0;
 
-    const response = await client
-      .post('/api/trpc/startSession')
-      .set({ ...TUNNEL_HEADERS, origin: loopbackOrigin })
-      .send({ json: { workspaceId: 'w1' } });
+    const response = await sendTestRequest(client, {
+      method: 'POST',
+      path: '/api/trpc/startSession',
+      headers: { ...TUNNEL_HEADERS, origin: loopbackOrigin },
+      json: { json: { workspaceId: 'w1' } },
+    });
     expect(response.status).toBe(405);
 
     const upgrade = await rawExchange(
@@ -226,54 +235,50 @@ describe('public read-only tunnel proxy', () => {
     '/api/trpc/admin.listArchivedBranchCandidates',
     '/api/trpc/admin.listArchivedRefCandidates',
   ])('refuses blocked queries however the path is spelled: %s', async (path) => {
-    const response = await client.get(path).set(TUNNEL_HEADERS);
+    const response = await get(path);
     expect(response.status).toBe(403);
     expect(upstream.calls).toEqual([]);
   });
 
   it('refuses paths whose procedure segment cannot be decoded', async () => {
-    const response = await client.get('/api/trpc/readFile%E0%A4%A').set(TUNNEL_HEADERS);
+    const response = await get('/api/trpc/readFile%E0%A4%A');
     expect(response.status).toBe(400);
   });
 
   it('refuses an Origin-less POST mutation from the tunnel', async () => {
-    const response = await client
-      .post('/api/trpc/startSession')
-      .set(TUNNEL_HEADERS)
-      .send({ json: { workspaceId: 'w1' } });
+    const response = await sendTestRequest(client, {
+      method: 'POST',
+      path: '/api/trpc/startSession',
+      headers: TUNNEL_HEADERS,
+      json: { json: { workspaceId: 'w1' } },
+    });
     expect(response.status).toBe(405);
     expect(upstream.calls).toEqual([]);
   });
 
   it('does not run mutations requested over GET, alone or batched', async () => {
-    const single = await client
-      .get(`/api/trpc/startSession?input=${trpcInput({ workspaceId: 'w1' })}`)
-      .set(TUNNEL_HEADERS);
+    const single = await get(`/api/trpc/startSession?input=${trpcInput({ workspaceId: 'w1' })}`);
     expect(single.status).toBe(405);
 
-    const batched = await client
-      .get(
-        `/api/trpc/startSession,execute?batch=1&input=${encodeURIComponent(
-          JSON.stringify({ 0: { json: { workspaceId: 'w1' } }, 1: { json: null } })
-        )}`
-      )
-      .set(TUNNEL_HEADERS);
+    const batched = await get(
+      `/api/trpc/startSession,execute?batch=1&input=${encodeURIComponent(
+        JSON.stringify({ 0: { json: { workspaceId: 'w1' } }, 1: { json: null } })
+      )}`
+    );
     expect(batched.status).toBeGreaterThanOrEqual(400);
 
-    const mixed = await client
-      .get(
-        `/api/trpc/readFile,startSession?batch=1&input=${encodeURIComponent(
-          JSON.stringify({ 0: { json: { path: 'a' } }, 1: { json: { workspaceId: 'w1' } } })
-        )}`
-      )
-      .set(TUNNEL_HEADERS);
+    const mixed = await get(
+      `/api/trpc/readFile,startSession?batch=1&input=${encodeURIComponent(
+        JSON.stringify({ 0: { json: { path: 'a' } }, 1: { json: { workspaceId: 'w1' } } })
+      )}`
+    );
     expect(mixed.status).toBeGreaterThanOrEqual(400);
     expect(upstream.calls).not.toContain('startSession');
     expect(upstream.calls).not.toContain('execute');
   });
 
   it('marks every request as remote so trusted-local procedures refuse it', async () => {
-    const response = await client.get('/api/trpc/trustedRead');
+    const response = await get('/api/trpc/trustedRead', {});
     expect(response.status).toBe(403);
     expect(upstream.calls).toEqual([]);
   });

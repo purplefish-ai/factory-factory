@@ -1,8 +1,9 @@
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import type { AppContext, AppServices } from '@/backend/app-context';
+import { type HttpTestResponse, sendTestRequest } from '@/backend/testing/http-test-utils';
 import { FORWARDED_CLIENT_ADDRESS_HEADERS } from '@/shared/proxy-utils';
 import {
   db,
@@ -81,22 +82,32 @@ function app(remote = false) {
   );
   return server;
 }
-const target = () =>
-  request(app())
-    .get('/api/trpc/recoveryTarget')
-    .query({ input: JSON.stringify({ json: scope }) });
-const inspect = (input: unknown) =>
-  request(app())
-    .get('/api/trpc/inspectRun')
-    .query({ input: JSON.stringify({ json: input }) });
-const action = (input: unknown) =>
-  request(app()).post('/api/trpc/resolveAmbiguousRun').send({ json: input });
+const query = (name: string, input: unknown, headers: Record<string, string> = {}) =>
+  sendTestRequest(app(), {
+    path: `/api/trpc/${name}`,
+    query: { input: JSON.stringify({ json: input }) },
+    headers,
+  });
+const target = () => query('recoveryTarget', scope);
+const inspect = (input: unknown, headers?: Record<string, string>) =>
+  query('inspectRun', input, headers);
+const action = (input: unknown, headers: Record<string, string> = {}) =>
+  sendTestRequest(app(), {
+    method: 'POST',
+    path: '/api/trpc/resolveAmbiguousRun',
+    json: { json: input },
+    headers,
+  });
+/** The `json` payload of a successful tRPC response. */
+const trpcData = (response: HttpTestResponse): unknown =>
+  z.object({ result: z.object({ data: z.object({ json: z.unknown() }) }) }).parse(response.body)
+    .result.data.json;
 
 it('reads an exact scoped target without effects and keeps history insufficient for recovery', async () => {
   const before = await db.prisma.agentRun.findUniqueOrThrow({ where: { id: scope.runId } });
   const response = await target();
   expect(response.status).toBe(200);
-  expect(response.body.result.data.json).toMatchObject({
+  expect(trpcData(response)).toMatchObject({
     status: 'AVAILABLE',
     ...scope,
     context: { projectId: scope.projectId, claim: h.claim, attempt: h.attempt },
@@ -119,13 +130,13 @@ it('reads an exact scoped target without effects and keeps history insufficient 
     attempt: h.attempt,
   });
   expect(result.status).toBe(200);
-  expect(result.body.result.data.json).toMatchObject({
+  expect(trpcData(result)).toMatchObject({
     delivery: 'UNSENT',
     blocked: 'SOURCE_UNAVAILABLE',
     proofAvailable: false,
   });
-  expect(JSON.stringify(result.body)).not.toContain('Frozen task');
-  expect(JSON.stringify(result.body)).not.toContain('Frozen issue');
+  expect(result.text).not.toContain('Frozen task');
+  expect(result.text).not.toContain('Frozen issue');
 });
 
 it('fails closed for foreign, missing, terminal and inconsistent targets without effects', async () => {
@@ -138,22 +149,20 @@ it('fails closed for foreign, missing, terminal and inconsistent targets without
     { agentId: foreign.id },
     { runId: 'missing-retained-run' },
   ]) {
-    const response = await request(app())
-      .get('/api/trpc/recoveryTarget')
-      .query({ input: JSON.stringify({ json: { ...scope, ...replacement } }) });
+    const response = await query('recoveryTarget', { ...scope, ...replacement });
     expect(response.status).toBe(200);
-    expect(response.body.result.data.json).toMatchObject({
+    expect(trpcData(response)).toMatchObject({
       status: 'UNAVAILABLE',
       reason: 'NOT_FOUND',
     });
-    expect(response.body.result.data.json).not.toHaveProperty('context');
+    expect(trpcData(response)).not.toHaveProperty('context');
   }
   expect(await db.prisma.agentRun.findMany()).toEqual(snapshots);
   await db.prisma.agentInitialDelivery.update({
     where: { runId: scope.runId },
     data: { attemptGeneration: 2 },
   });
-  expect((await target()).body.result.data.json).toMatchObject({
+  expect(trpcData(await target())).toMatchObject({
     status: 'UNAVAILABLE',
     reason: 'INVALID_STORED_DATA',
   });
@@ -161,7 +170,7 @@ it('fails closed for foreign, missing, terminal and inconsistent targets without
     where: { id: scope.runId },
     data: { status: 'CANCELLED', launchPhase: 'FINISHED' },
   });
-  expect((await target()).body.result.data.json).toMatchObject({
+  expect(trpcData(await target())).toMatchObject({
     status: 'UNAVAILABLE',
     reason: 'NOT_RECOVERABLE',
   });
@@ -222,7 +231,9 @@ it('retries the same run through HTTP and rejects the unchanged earlier target w
   providers[0]?.response.resolve({ stopReason: 'end_turn' });
   await consumer.drain();
   await strictStop();
-  const captured = (await target()).body.result.data.json;
+  const captured = z
+    .object({ context: z.record(z.string(), z.unknown()) })
+    .parse(trpcData(await target()));
   const initialOutcome = (await h.read()).evidence?.outcome;
   const before = await db.prisma.agentRun.update({
     where: { id: scope.runId },
@@ -231,7 +242,13 @@ it('retries the same run through HTTP and rejects the unchanged earlier target w
   const submitted = { agentId: scope.agentId, ...captured.context };
   const response = await action({ ...submitted, action: 'RETRY' });
   expect(response.status).toBe(200);
-  const result = response.body.result.data.json;
+  const result = z
+    .object({
+      status: z.unknown(),
+      claim: z.unknown(),
+      attempt: z.object({ messageId: z.unknown(), sendAttemptId: z.unknown() }),
+    })
+    .parse(trpcData(response));
   expect(result.status).toBe('RETRIED');
   expect(result.claim).toEqual({ ...h.claim, attemptGeneration: 2 });
   expect((await h.read()).evidence?.resolution?.outcome).toEqual(initialOutcome);
@@ -257,7 +274,14 @@ it('retries the same run through HTTP and rejects the unchanged earlier target w
   expect((await inspect(submitted)).status).toBe(409);
   expect((await action({ ...submitted, action: 'ABANDON' })).status).toBe(409);
   expect(providers[1]?.child.kill).not.toHaveBeenCalled();
-  const current = (await target()).body.result.data.json;
+  const current = z
+    .object({
+      context: z.object({
+        claim: z.object({ initialMessageId: z.unknown() }),
+        attempt: z.object({ messageId: z.unknown() }),
+      }),
+    })
+    .parse(trpcData(await target()));
   expect(current.context.claim.initialMessageId).toBe(h.claim.initialMessageId);
   expect(current.context.attempt.messageId).toBe(result.attempt.messageId);
   expect(current.context.attempt.messageId).not.toBe(current.context.claim.initialMessageId);
@@ -277,17 +301,18 @@ it.each(['RESOLVE', 'ABANDON'] as const)(
     const input = fullInput();
     const inspection = await inspect(input);
     expect(inspection.status).toBe(200);
-    expect(inspection.body.result.data.json).toMatchObject({
+    expect(trpcData(inspection)).toMatchObject({
       blocked: null,
       retryBlocked: 'RESOURCES_UNAVAILABLE',
       retryResourcesAvailable: false,
       delivery: 'REACHED_OR_UNCERTAIN',
     });
-    expect((await action({ ...input, action: 'RETRY' })).body.result.data.json).toEqual({
+    expect(trpcData(await action({ ...input, action: 'RETRY' }))).toEqual({
       status: 'BLOCKED',
       reason: 'RESOURCES_UNAVAILABLE',
     });
-    expect((await action({ ...input, action: recoveryAction })).body.result.data.json.status).toBe(
+    expect(trpcData(await action({ ...input, action: recoveryAction }))).toHaveProperty(
+      'status',
       recoveryAction === 'RESOLVE' ? 'RESOLVED' : 'ABANDONED'
     );
     expect(providers).toHaveLength(1);
@@ -298,7 +323,7 @@ it('fails closed when the application runtime has no recovery consumer', async (
   services.agentRuntime.recovery = undefined;
   const response = await action({ ...fullInput(), action: 'ABANDON' });
   expect(response.status).toBe(412);
-  expect(response.body.error.json.message).toBe('Event recovery is unavailable.');
+  expect(response.body).toHaveProperty('error.json.message', 'Event recovery is unavailable.');
   expect(providers).toHaveLength(0);
 });
 
@@ -320,22 +345,30 @@ it.each([
         name === 'recoveryTarget'
           ? scope
           : { ...fullInput(), ...(name === 'resolveAmbiguousRun' ? { action: 'ABANDON' } : {}) };
-      const server = app(untrusted === 'remote');
-      const sending =
-        name === 'resolveAmbiguousRun'
-          ? request(server).post(`/api/trpc/${name}`).send({ json: input })
-          : request(server)
-              .get(`/api/trpc/${name}`)
-              .query({ input: JSON.stringify({ json: input }) });
+      const headers: Record<string, string> = {};
       if (untrusted === 'origin') {
-        sending.set('origin', 'https://evil.example');
+        headers.origin = 'https://evil.example';
       } else if (untrusted !== 'remote') {
-        sending.set(untrusted, '203.0.113.10');
+        headers[untrusted] = '203.0.113.10';
         if (withOrigin) {
-          sending.set('origin', 'http://localhost:3000');
+          headers.origin = 'http://localhost:3000';
         }
       }
-      expect((await sending).status).toBe(403);
+      const server = app(untrusted === 'remote');
+      const response =
+        name === 'resolveAmbiguousRun'
+          ? await sendTestRequest(server, {
+              method: 'POST',
+              path: `/api/trpc/${name}`,
+              json: { json: input },
+              headers,
+            })
+          : await sendTestRequest(server, {
+              path: `/api/trpc/${name}`,
+              query: { input: JSON.stringify({ json: input }) },
+              headers,
+            });
+      expect(response.status).toBe(403);
     }
     expect(await db.prisma.agentRun.findMany()).toEqual(before);
     expect(await h.read()).toEqual(delivery);
@@ -350,13 +383,11 @@ it('allows the configured browser Origin to inspect and abandon the actual local
   await consumer.drain();
   await strictStop();
   const input = fullInput();
-  expect((await inspect(input).set('origin', 'http://localhost:3000')).status).toBe(200);
-  const response = await action({ ...input, action: 'ABANDON' }).set(
-    'origin',
-    'http://localhost:3000'
-  );
+  const origin = { origin: 'http://localhost:3000' };
+  expect((await inspect(input, origin)).status).toBe(200);
+  const response = await action({ ...input, action: 'ABANDON' }, origin);
   expect(response.status).toBe(200);
-  expect(response.body.result.data.json).toEqual({ status: 'ABANDONED' });
+  expect(trpcData(response)).toEqual({ status: 'ABANDONED' });
   expect((await db.prisma.agentRun.findUniqueOrThrow({ where: { id: scope.runId } })).status).toBe(
     'CANCELLED'
   );
@@ -379,16 +410,16 @@ it.each(['account', 'session'] as const)(
     }
     const inspected = await inspect(fullInput());
     expect(inspected.status).toBe(200);
-    expect(inspected.body.result.data.json).toMatchObject({
+    expect(trpcData(inspected)).toMatchObject({
       retryResourcesAvailable: false,
       retryBlocked: 'RESOURCES_UNAVAILABLE',
     });
-    expect((await action({ ...fullInput(), action: 'RETRY' })).body.result.data.json).toEqual({
+    expect(trpcData(await action({ ...fullInput(), action: 'RETRY' }))).toEqual({
       status: 'BLOCKED',
       reason: 'RESOURCES_UNAVAILABLE',
     });
     if (resource === 'account') {
-      expect((await action({ ...fullInput(), action: 'ABANDON' })).body.result.data.json).toEqual({
+      expect(trpcData(await action({ ...fullInput(), action: 'ABANDON' }))).toEqual({
         status: 'ABANDONED',
       });
     }
@@ -418,7 +449,7 @@ it.each(['preparation', 'source', 'work'] as const)(
     const before = await db.prisma.agentRun.findUniqueOrThrow({ where: { id: scope.runId } });
     const response = await action({ ...fullInput(), action: 'ABANDON' });
     expect(response.status).toBe(200);
-    expect(response.body.result.data.json).toEqual({
+    expect(trpcData(response)).toEqual({
       status: 'BLOCKED',
       reason: {
         preparation: 'PREPARATION_CLEANUP_UNCERTAIN',
@@ -446,17 +477,17 @@ it('offers only Abandon for a child-held run and keeps its outcome through the p
   const input = fullInput();
   const inspection = await inspect(input);
   expect(inspection.status).toBe(200);
-  expect(inspection.body.result.data.json).toMatchObject({
+  expect(trpcData(inspection)).toMatchObject({
     blocked: null,
     childHold: {
       children: [{ workspaceId: child.id, state: 'NOT_STARTED' }],
       keepsOutcome: true,
     },
   });
-  expect(inspection.body.result.data.json.childHold.deadlineAt).toEqual(expect.any(String));
+  expect(trpcData(inspection)).toHaveProperty('childHold.deadlineAt', expect.any(String));
   const before = await db.prisma.agentRun.findUniqueOrThrow({ where: { id: scope.runId } });
   for (const blockedAction of ['RESOLVE', 'RETRY'] as const) {
-    expect((await action({ ...input, action: blockedAction })).body.result.data.json).toEqual({
+    expect(trpcData(await action({ ...input, action: blockedAction }))).toEqual({
       status: 'BLOCKED',
       reason: 'CHILD_WORK_UNPROVEN',
     });
@@ -464,7 +495,7 @@ it('offers only Abandon for a child-held run and keeps its outcome through the p
       before
     );
   }
-  expect((await action({ ...input, action: 'ABANDON' })).body.result.data.json).toEqual({
+  expect(trpcData(await action({ ...input, action: 'ABANDON' }))).toEqual({
     status: 'ABANDONED',
   });
   expect(await db.prisma.agentRun.findUniqueOrThrow({ where: { id: scope.runId } })).toMatchObject({
@@ -486,7 +517,7 @@ it('does not turn retained provenance for a removed run into a target', async ()
   expect(
     await db.prisma.workspaceLaunchOrigin.findUnique({ where: { runId: scope.runId } })
   ).not.toBeNull();
-  expect((await target()).body.result.data.json).toEqual({
+  expect(trpcData(await target())).toEqual({
     ...scope,
     status: 'UNAVAILABLE',
     reason: 'NOT_FOUND',
@@ -507,8 +538,11 @@ it('never exposes internal owner failures through target, inspection or action',
     await action({ ...fullInput(), action: 'ABANDON' }),
   ]) {
     expect(response.status).toBe(412);
-    expect(response.body.error.json.message).toBe('Event recovery target is unavailable.');
-    expect(JSON.stringify(response.body)).not.toContain('secret provider blob');
+    expect(response.body).toHaveProperty(
+      'error.json.message',
+      'Event recovery target is unavailable.'
+    );
+    expect(response.text).not.toContain('secret provider blob');
   }
 });
 
@@ -522,10 +556,11 @@ it('bounds internal consumer errors without exposing owner evidence or changing 
     await action({ ...fullInput(), action: 'ABANDON' }),
   ]) {
     expect(response.status).toBe(409);
-    expect(response.body.error.json.message).toBe(
+    expect(response.body).toHaveProperty(
+      'error.json.message',
       'Event recovery context is unavailable or changed.'
     );
-    expect(JSON.stringify(response.body)).not.toContain('private native source blob');
+    expect(response.text).not.toContain('private native source blob');
   }
   expect(await h.read()).toEqual(before);
   expect(providers).toHaveLength(0);
