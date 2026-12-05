@@ -327,6 +327,13 @@
       }
     },
     {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "complexity": ["error", 30],
+        "max-depth": ["error", 5]
+      }
+    },
+    {
       "files": ["src/backend/**/*.ts"],
       "rules": {
         "factory/no-service-singleton": "error"
@@ -464,7 +471,9 @@
         "typescript/require-array-sort-compare": "off",
         "typescript/require-await": "off",
         "typescript/no-invalid-void-type": "off",
-        "react/rules-of-hooks": "off"
+        "react/rules-of-hooks": "off",
+        "complexity": "off",
+        "max-depth": "off"
       }
     },
     {
