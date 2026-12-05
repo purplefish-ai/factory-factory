@@ -35,5 +35,7 @@ describeRuleFixtures('radius-scale', {
     // `rounded` inside a longer token is not a bare radius class.
     'const c = "roundedness";',
     'const c = "data-rounded";',
+    // Quoted text inside an arbitrary value is not a class.
+    'const c = "before:content-[\'rounded\']";',
   ],
 });
