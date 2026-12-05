@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 
 /**
- * Postinstall script for factory-factory
+ * Source checkout postinstall: generates the Prisma client.
  *
- * Handles:
- * 1. Prisma client generation in source checkouts only
- * 2. node-pty spawn-helper permissions
+ * The published package runs no install scripts (prepare-runtime-metadata.mjs
+ * removes them from the packed manifest), and terminals repair node-pty's
+ * spawn-helper mode at runtime (src/backend/lib/node-pty.ts).
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, chmodSync, lstatSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join, dirname, relative, isAbsolute, sep } from 'node:path';
+import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -35,27 +35,5 @@ if (isSourceCheckout && existsSync(schemaPath)) {
     console.error('Failed to generate Prisma client:', error.message);
     console.error('Run "pnpm db:generate" in the source checkout before developing or building.');
     // Keep dependency installation usable; development and builds require generation.
-  }
-}
-
-// node-pty 1.1.0 publishes Darwin helpers without executable permission.
-// Resolve the actual dependency rather than searching unrelated ancestor trees.
-if (process.platform !== 'win32') {
-  try {
-    const nativeRoot = realpathSync(dirname(require.resolve('node-pty/package.json')));
-    const helper = join(
-      nativeRoot,
-      'prebuilds',
-      `${process.platform}-${process.arch}`,
-      'spawn-helper'
-    );
-    if (lstatSync(helper).isFile()) {
-      const location = relative(nativeRoot, realpathSync(helper));
-      if (location !== '..' && !location.startsWith(`..${sep}`) && !isAbsolute(location)) {
-        chmodSync(helper, 0o755);
-      }
-    }
-  } catch {
-    // No prebuilt helper on this platform, or the installation is read-only.
   }
 }

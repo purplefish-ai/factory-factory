@@ -130,10 +130,10 @@ describe('conservative CI selection', () => {
     expect(downloaded?.with?.name).toBe(uploaded?.with?.name);
     const smoke = job?.steps?.find((step) => step.name === 'Launch the packed CLI')?.run;
     expect(downloaded?.with?.path).toBe('npm-package');
-    expect(smoke).toBe('bash scripts/check-packed-consumer.sh cold');
+    expect(smoke).toBe('bash scripts/check-packed-consumer.sh cold ${{ matrix.install }}');
   });
 
-  it('runs the packed checks on macOS beside Ubuntu, on the oldest floor only', () => {
+  it('runs the packed checks on macOS beside Ubuntu, on the oldest floor only, without install scripts', () => {
     const job = ci.jobs['minimum-node'];
     expect(job?.['runs-on']).toBe('${{ matrix.os }}');
     expect(job?.strategy?.['fail-fast']).toBe(false);
@@ -141,14 +141,15 @@ describe('conservative CI selection', () => {
     const floors = job?.strategy?.matrix?.['node-version'] ?? [];
     // One macOS leg rather than one per floor: macOS runners are slower and scarcer.
     expect(job?.strategy?.matrix?.include).toEqual([
-      { os: 'macos-latest', 'node-version': floors[0] },
+      // npm 12 skips dependency install scripts; macOS terminals must not need them.
+      { os: 'macos-latest', 'node-version': floors[0], install: 'ignore-scripts' },
     ]);
     // The leg needs nothing but the packed artifact, so it stays off the browser and test work.
     expect(job?.steps?.map((step) => step.uses?.split('@')[0] ?? step.run)).toEqual([
       'actions/checkout',
       'actions/download-artifact',
       'actions/setup-node',
-      'bash scripts/check-packed-consumer.sh cold',
+      'bash scripts/check-packed-consumer.sh cold ${{ matrix.install }}',
     ]);
     // Other jobs stay on Ubuntu, the browser smoke test included.
     for (const [name, other] of Object.entries(ci.jobs)) {

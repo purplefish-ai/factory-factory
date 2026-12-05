@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 # Both phases use the same package spec and consumer directory after setup-node switches PATH.
+# Usage: check-packed-consumer.sh <cold|upgrade> [ignore-scripts]
+# `ignore-scripts` installs without lifecycle scripts, as npm 12 does by default
+# for dependencies; terminals must still start where node-pty ships a prebuild.
 set -euo pipefail
+install_options=()
+case "${2:-}" in
+  '') ;;
+  ignore-scripts) install_options=(--ignore-scripts) ;;
+  *) echo "Unknown install mode: $2" >&2; exit 2 ;;
+esac
 root="$PWD"
 archive=("$root"/npm-package/factory-factory-*.tgz)
 [[ ${#archive[@]} == 1 && -f "${archive[0]}" ]]
@@ -15,7 +24,8 @@ if [[ ${RUNNER_OS:-} == Windows ]]; then
 fi
 node --version
 npm --version
-npm exec --yes --cache "$consumer/npm-cache" --package "${archive[0]}" -- \
-  node "$root/scripts/check-packed-serve.mjs" "$consumer/npm-cache" "$1"
+npm exec --yes ${install_options[@]+"${install_options[@]}"} --cache "$consumer/npm-cache" \
+  --package "${archive[0]}" -- \
+  node "$root/scripts/check-packed-serve.mjs" "$consumer/npm-cache" "$1" "${2:-}"
 node "$root/scripts/check-installed-native-runtime.mjs" "$(cat installed-package.txt)"
 node "$root/scripts/check-installed-runtime-versions.mjs" "$(cat installed-package.txt)"

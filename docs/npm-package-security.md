@@ -68,15 +68,54 @@ of the build directory.
 
 ## Installation hook
 
-Published installs use the compiled Prisma client and never execute Prisma
-client generation. Source checkouts still generate it locally.
+The published package has no install scripts.
+`scripts/prepare-runtime-metadata.mjs` removes `preinstall`, `install`,
+`postinstall` and `prepare` from the packed manifest, and
+`scripts/postinstall.mjs` is not shipped. Source checkouts keep the repository
+manifest: pnpm runs its root `postinstall`, which generates the Prisma client,
+and `prepare`, which configures the Git hooks. Published installs use the compiled Prisma
+client.
 
-The remaining native-helper repair is necessary: node-pty 1.1.0's registry
-archive ships Darwin `spawn-helper` files with mode 0644, and its lifecycle
-scripts do not repair that permission. Removing the hook breaks macOS terminal
-creation. The hook resolves the actual dependency and only repairs the current
-platform's helper. It skips symlinks and paths outside that dependency instead
-of scanning ancestor directories or modifying helpers for other platforms.
+npm 12 blocks dependency install scripts unless `allowScripts` (in a project's
+`package.json`) or the `allow-scripts` config approves them; its default is
+empty. This also applies to `npm install -g` and `npx`, where nothing in the
+package can approve itself. npm 11 runs unapproved scripts with a notice;
+`--ignore-scripts` skips them in both. See npm's
+[`allow-scripts` configuration](https://docs.npmjs.com/cli/v12/using-npm/config#allow-scripts)
+and
+[`npm install-scripts`](https://docs.npmjs.com/cli/v12/commands/npm-install-scripts).
+Measured on December 5, 2026 with npm 12.2.3 and 11.21.3 on macOS arm64:
+
+| Install of the 0.5.16 tarball          | Scripts run              | `spawn-helper` | PTY spawn              |
+| -------------------------------------- | ------------------------ | -------------- | ---------------------- |
+| npm 12 `install -g`                    | none, warning lists both | 0644           | `posix_spawnp failed.` |
+| npm 12 `npm exec`/`npx`                | none, no warning         | 0644           | `posix_spawnp failed.` |
+| npm 11 `install -g`                    | both, notice lists both  | 0755           | works                  |
+| npm 11 `npm exec`/`npx`                | both, no notice          | 0755           | works                  |
+| npm 11 `--ignore-scripts` (both forms) | none                     | 0644           | `posix_spawnp failed.` |
+
+node-pty 1.1.0's registry archive ships the Darwin `spawn-helper` with mode
+0644, and node-pty's own scripts do not repair it. Its macOS prebuilds are
+otherwise enough: `chmod 755` alone made the spawn succeed. Terminals now repair
+the mode at runtime: `src/backend/lib/node-pty.ts` loads node-pty for every PTY
+spawn and, once per process, makes the current platform's
+`prebuilds/<platform>-<arch>/spawn-helper` executable. It resolves the real
+node-pty package directory, skips symlinks and paths outside it, and leaves an
+already executable helper alone, so read-only installs work once the helper is
+executable. If the helper is not executable and cannot be changed, for example
+in a root-owned global install, terminal creation fails with the `chmod` command
+to run.
+
+node-pty 1.1.0 has no Linux prebuild. Linux installs compile it in node-pty's
+`install` script, so terminals need `--allow-scripts=node-pty` under npm 12
+(verified in a `node:24` container: without it node-pty cannot load `pty.node`;
+with it a PTY spawns). The loader's error says so. Windows prebuilds exist but
+have not been tried without install scripts.
+
+The PR macOS leg of the packed-consumer smoke installs with `--ignore-scripts`,
+checks that `spawn-helper` is still 0644, then starts a terminal through the
+server and through `scripts/check-installed-native-runtime.mjs`. The release
+workflow does the same on macOS with Node 26.14.0.
 
 ## Published dependency graph
 

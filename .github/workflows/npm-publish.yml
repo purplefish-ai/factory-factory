@@ -118,8 +118,9 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
           package-manager-cache: false
+      # One macOS leg installs without lifecycle scripts, as npm 12 does for dependencies.
       - name: Launch with bundled npm
-        run: bash scripts/check-packed-consumer.sh cold
+        run: bash scripts/check-packed-consumer.sh cold ${{ matrix.os == 'macos-latest' && matrix.node-version == '26.14.0' && 'ignore-scripts' || '' }}
       - name: Switch the existing installation to the development runtime
         if: matrix.node-version == '24.0.0'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
