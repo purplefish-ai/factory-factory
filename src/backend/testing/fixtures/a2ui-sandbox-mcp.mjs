@@ -95,7 +95,7 @@ const configSchema = z.object({
   args: z.array(z.string()),
   env: z.record(z.string(), z.string()),
 });
-const claudeConfigSchema = z.object({ mcpServers: z.record(z.string(), z.unknown()) });
+const claudeServersSchema = z.record(z.string(), z.unknown());
 const responseSchema = z.object({
   id: z.number(),
   result: z.unknown().optional(),
@@ -107,9 +107,9 @@ const resultSchema = z.object({
   content: z.array(z.object({ type: z.literal('text'), text: z.string() })),
 });
 
-export function publishClaudeSandboxWidget(inlineConfig, kind) {
-  const { mcpServers } = claudeConfigSchema.parse(JSON.parse(inlineConfig ?? '{}'));
-  return publishSandboxWidget(mcpServers[serverName], kind);
+/** `mcpServers` is the server map the fake Claude CLI was given, keyed by server name. */
+export function publishClaudeSandboxWidget(mcpServers, kind) {
+  return publishSandboxWidget(claudeServersSchema.parse(mcpServers ?? {})[serverName], kind);
 }
 
 export async function publishSandboxWidget(rawConfig, kind) {

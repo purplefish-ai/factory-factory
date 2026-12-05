@@ -255,6 +255,25 @@ describe('a stream-json session', () => {
     expect(await session.control('no_such_request')).toMatchObject({ subtype: 'error' });
   });
 
+  it('confirms the MCP servers and settings the SDK sends in initialize, and only those', async () => {
+    // The SDK ends a session whose CLI leaves a field it sent unconfirmed.
+    const bare = await startSession(sandboxEnv().env).control('initialize', { hooks });
+    expect(bare.response).not.toHaveProperty('mcp_servers_applied');
+    expect(bare.response).not.toHaveProperty('settings_applied');
+    const sent = await startSession(sandboxEnv().env).control('initialize', {
+      hooks,
+      mcpServers: { workspace: { command: 'node', args: [], env: {} } },
+      settings: { permissions: { ask: [] } },
+      disallowedTools: ['WebFetch'],
+    });
+    expect(sent.response).toMatchObject({
+      mcp_servers_applied: true,
+      settings_applied: true,
+      disallowed_tools_applied: true,
+    });
+    expect(sent.response).not.toHaveProperty('managed_settings_applied');
+  });
+
   it('echoes a prompt with the recorded message sequence', async () => {
     const session = startSession(sandboxEnv({ FF_SANDBOX_SCENARIO: 'echo' }).env);
     await session.control('initialize', { hooks });
@@ -389,7 +408,7 @@ describe('a stream-json session', () => {
   it('fails a turn that names an unknown scenario, in its prompt or the sandbox', async () => {
     const failure = (name: string) => ({
       is_error: true,
-      result: `Unknown scenario "${name}". Valid scenarios: echo, permission-request`,
+      result: `Unknown scenario "${name}". Valid scenarios: echo, permission-request, native-subagent`,
     });
     const session = startSession(sandboxEnv().env);
     await session.control('initialize', { hooks: {} });

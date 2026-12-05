@@ -14,6 +14,15 @@ const FAKE_CODEX = join(
   'fake-codex-app-server.mjs'
 );
 const FAKE_CLAUDE = join(REPO_ROOT, 'src', 'backend', 'testing', 'fixtures', 'fake-claude-cli.mjs');
+// The fake Claude CLI imports this sibling.
+const FAKE_CLAUDE_ANSWERS = join(
+  REPO_ROOT,
+  'src',
+  'backend',
+  'testing',
+  'fixtures',
+  'fake-claude-answers.mjs'
+);
 const A2UI_DRIVER = join(
   REPO_ROOT,
   'src',
@@ -55,6 +64,7 @@ export function prepareSandbox(baseDir) {
   installExecutable(SSH_SHIM, paths.ssh);
   installExecutable(FAKE_CODEX, paths.codex);
   installExecutable(FAKE_CLAUDE, paths.claude);
+  copyFileSync(FAKE_CLAUDE_ANSWERS, join(paths.binDir, 'fake-claude-answers.mjs'));
   copyFileSync(A2UI_DRIVER, join(paths.binDir, 'a2ui-sandbox-mcp.mjs'));
   writeFileSync(paths.ghLog, '');
   writeFileSync(paths.sshLog, '');

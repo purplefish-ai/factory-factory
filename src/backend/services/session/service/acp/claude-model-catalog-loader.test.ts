@@ -7,10 +7,7 @@ import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { fetchClaudeModelCatalogFromAcp } from './claude-model-catalog-loader';
 
 const mocks = vi.hoisted(() => ({
-  closeSession: vi.fn(),
   connectionConstructor: vi.fn(),
-  directAgentConstructor: vi.fn(),
-  dispose: vi.fn(),
   extMethod: vi.fn(),
   getCurrentProcessEnv: vi.fn(),
   initialize: vi.fn(),
@@ -19,19 +16,6 @@ const mocks = vi.hoisted(() => ({
   prompt: vi.fn(),
   resolveProviderAcpSpawnCommand: vi.fn(),
   spawn: vi.fn(),
-}));
-
-vi.mock('@agentclientprotocol/claude-agent-acp', () => ({
-  ClaudeAcpAgent: class {
-    constructor() {
-      mocks.directAgentConstructor();
-    }
-
-    initialize = mocks.initialize;
-    newSession = mocks.newSession;
-    closeSession = mocks.closeSession;
-    dispose = mocks.dispose;
-  },
 }));
 
 vi.mock('node:child_process', async (importOriginal) => ({
@@ -102,8 +86,6 @@ describe('fetchClaudeModelCatalogFromAcp', () => {
     vi.resetAllMocks();
     mocks.initialize.mockResolvedValue({});
     mocks.newSession.mockResolvedValue(catalogSession);
-    mocks.closeSession.mockResolvedValue({});
-    mocks.dispose.mockResolvedValue(undefined);
     mocks.extMethod.mockResolvedValue({});
     mocks.getCurrentProcessEnv.mockReturnValue({ FACTORY_SESSION_ENV: 'preserved' });
     mocks.ndJsonStream.mockReturnValue({ readable: {}, writable: {} });
@@ -226,7 +208,6 @@ describe('fetchClaudeModelCatalogFromAcp', () => {
         description: 'Sonnet 5 · Efficient for routine tasks',
       },
     ]);
-    expect(mocks.directAgentConstructor).not.toHaveBeenCalled();
     expect(mocks.resolveProviderAcpSpawnCommand).toHaveBeenCalledWith('CLAUDE');
     expect(mocks.spawn).toHaveBeenCalledWith(
       process.execPath,
