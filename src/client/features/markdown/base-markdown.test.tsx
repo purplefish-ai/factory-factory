@@ -287,3 +287,38 @@ describe('BaseMarkdownRenderer security controls', () => {
     root.unmount();
   });
 });
+
+describe('BaseMarkdownRenderer component overrides', () => {
+  it('keeps Streamdown-only props such as node off the rendered DOM', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    flushSync(() =>
+      root.render(
+        createElement(BaseMarkdownRenderer, {
+          content: [
+            'Paragraph with `inline code` and a [link](https://example.com).',
+            '```ts\nconst answer = 42;\n```',
+            '```\nplain block\n```',
+            '![diagram](https://example.com/diagram.png)',
+          ].join('\n\n'),
+          renderImage: ({ src, alt }) => createElement('img', { src, alt }),
+        })
+      )
+    );
+
+    // Every overridden element is present: inline code, two blocks, links, paragraphs and the image.
+    expect(container.querySelector('p code:not(pre code)')?.textContent).toBe('inline code');
+    expect(container.querySelector('pre > code.language-ts')?.textContent).toContain(
+      'const answer = 42;'
+    );
+    expect(container.querySelectorAll('pre')).toHaveLength(2);
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(
+      'https://example.com/diagram.png'
+    );
+    expect(container.querySelector('[node]')).toBeNull();
+    expect(container.innerHTML).not.toContain('[object Object]');
+    root.unmount();
+  });
+});
