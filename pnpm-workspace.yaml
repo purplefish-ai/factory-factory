@@ -79,7 +79,7 @@ overrides:
 
   # Security fixes pending upstream dependency range updates.
   cross-spawn: 7.1.2
-  minimatch: 11.0.8
+  minimatch: 11.0.10
   glob: 14.0.6
   # Mermaid 12 still requests the older vulnerable KaTeX line.
   katex: 0.19.1
