@@ -190,15 +190,22 @@ The November 6, 2026 source review established these bounded dispositions:
   the CLI also removes `@prisma/dev`, `@prisma/studio-core` and the MySQL and
   PostgreSQL clients from the consumer graph. This does not clear the remaining
   packages' behavior or license alerts.
-- **Reviewed Markdown paths already have controls.** Chat uses ReactMarkdown's
-  URL policy and literal HTML handling; its Streamdown adapter disables the
+- **Reviewed Markdown paths already have controls.** Chat used ReactMarkdown's
+  URL policy and literal HTML handling; its Streamdown adapter disabled the
   default raw-HTML plugins. PR comments run `rehypeRaw` followed by
   `rehypeSanitize`. Mermaid initializes with `securityLevel: strict`, and an
   existing integration test with the real engine verifies that diagram
-  frontmatter cannot relax that setting. These checks do not establish that
-  every dependency-level eval or DOM alert is unreachable. Browser CSP coverage
-  and remaining dynamic-code paths need separate review before claiming defense
-  in depth against script injection.
+  frontmatter cannot relax that setting. On December 5, 2026, after that review,
+  react-markdown was removed and all application Markdown now renders through
+  Streamdown. Streamdown's exported `defaultUrlTransform` passes every URL
+  through, so the renderer keeps the same safe-protocol rule in
+  `src/client/features/markdown/markdown-url-policy.ts`, which blanks
+  `javascript:`, `vbscript:` and `data:` links. The Markdown feature's tests
+  check the URL policy, literal and sanitized HTML, and Mermaid's strict level
+  through the Streamdown path. These checks do not establish that every
+  dependency-level eval or DOM alert is unreachable. Browser CSP coverage and
+  remaining dynamic-code paths need separate review before claiming defense in
+  depth against script injection.
 - **Capability and metadata alerts remain contextual.** Network, filesystem and
   process access are necessary for provider runtimes, Git operations and local
   terminals. Minified browser assets are expected build output. New publisher,

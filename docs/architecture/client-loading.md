@@ -55,12 +55,12 @@ repository-relative source modules and the names of the packages bundled into
 it. The gate validates that manifest and rejects file/diff viewer sources
 anywhere in the startup static graph, including when folded into the entry or a
 shared chunk. It rejects the Markdown packages it lists (`streamdown`, `marked`,
-`remend`, `react-markdown`, `unified`, `micromark*`, `remark-*`, `rehype-*` and
-`mdast-util-*`) in the startup static graph and in the board route's, which it
-finds by source module (`src/client/routes/projects/workspaces/list.tsx`), and
-budgets the files the board adds to startup. Missing metadata fails closed.
-Dynamic imports are excluded. To measure another production build, pass its
-assets directory: `pnpm check:client-chunks /tmp/client-build/assets`.
+`remend`, `unified`, `micromark*`, `remark-*`, `rehype-*` and `mdast-util-*`) in
+the startup static graph and in the board route's, which it finds by source
+module (`src/client/routes/projects/workspaces/list.tsx`), and budgets the files
+the board adds to startup. Missing metadata fails closed. Dynamic imports are
+excluded. To measure another production build, pass its assets directory:
+`pnpm check:client-chunks /tmp/client-build/assets`.
 
 ## Compression
 

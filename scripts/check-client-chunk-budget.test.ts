@@ -154,11 +154,11 @@ it.each([
   'streamdown',
   'marked',
   'remend',
-  'react-markdown',
   'micromark',
   'micromark-util-symbol',
   'remark-gfm',
   'rehype-raw',
+  'rehype-harden',
   'unified',
   'mdast-util-to-hast',
 ])('rejects the markdown package %s in the board route static closure', (markdownPackage) => {

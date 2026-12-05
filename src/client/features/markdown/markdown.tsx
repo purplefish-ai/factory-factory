@@ -6,7 +6,6 @@ import { BaseMarkdownRenderer, type BaseMarkdownRendererProps } from './base-mar
 import { GitHubIssueLink } from './github-issue-link';
 import { GitHubPRLink } from './github-pr-link';
 import { MarkdownImage } from './markdown-image';
-import { renderStreamdownContent } from './streamdown-markdown';
 
 type MarkdownLink = ReactElement<ComponentPropsWithoutRef<'a'>>;
 
@@ -53,7 +52,6 @@ type MarkdownRendererProps = Omit<BaseMarkdownRendererProps, 'renderExternalLink
 export const MarkdownRenderer = memo(function MarkdownRenderer(props: MarkdownRendererProps) {
   return (
     <BaseMarkdownRenderer
-      renderContent={renderStreamdownContent}
       {...props}
       renderExternalLink={renderExternalLink}
       renderImage={renderImage}

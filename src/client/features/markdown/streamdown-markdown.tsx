@@ -1,6 +1,21 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
-import { type AnimateOptions, type Components, Streamdown } from 'streamdown';
-import type { MarkdownContentProps } from './base-markdown';
+import {
+  type AnimateOptions,
+  type Components,
+  Streamdown,
+  type StreamdownProps,
+  type UrlTransform,
+} from 'streamdown';
+
+export type RehypePlugins = NonNullable<StreamdownProps['rehypePlugins']>;
+
+interface MarkdownContentProps {
+  content: string;
+  streaming: boolean;
+  components: Components;
+  urlTransform: UrlTransform;
+  rehypePlugins: RehypePlugins;
+}
 
 const ANIMATION: AnimateOptions = { animation: 'fadeIn', duration: 120, sep: 'word', stagger: 0 };
 const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
@@ -45,7 +60,8 @@ function getReducedMotion() {
   return window.matchMedia?.(MOTION_QUERY).matches ?? true;
 }
 
-function StreamdownContent({
+/** Streamdown parser sharing the application's Markdown rendering policy. */
+export function StreamdownContent({
   content,
   streaming,
   components,
@@ -91,9 +107,4 @@ function StreamdownContent({
       {content}
     </Streamdown>
   );
-}
-
-/** Streamdown parser sharing the application's Markdown rendering policy. */
-export function renderStreamdownContent(props: MarkdownContentProps) {
-  return <StreamdownContent {...props} />;
 }

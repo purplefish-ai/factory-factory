@@ -5,7 +5,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
 import { BaseMarkdownRenderer } from './base-markdown';
-import { renderStreamdownContent } from './streamdown-markdown';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -39,9 +38,7 @@ afterEach(async () => {
 });
 
 const render = (props: ComponentProps<typeof BaseMarkdownRenderer>) =>
-  act(() =>
-    root.render(<BaseMarkdownRenderer {...props} renderContent={renderStreamdownContent} />)
-  );
+  act(() => root.render(<BaseMarkdownRenderer {...props} />));
 
 describe('Streamdown Markdown adapter', () => {
   it('retains semantic strong text instead of replacing it with a styled span', async () => {
@@ -166,5 +163,27 @@ describe('Streamdown Markdown adapter', () => {
     expect(container.querySelector('a')?.getAttribute('href')).toBe('https://example.com');
     expect(container.querySelector('pre code')?.textContent).toBe('const x = 1;\n');
     expect(container.querySelector('pre [data-sd-animate]')).toBeNull();
+  });
+
+  it('re-renders only the growing tail block while streaming', async () => {
+    const resolveWorkspaceFileLink = vi.fn(() => null);
+    await render({
+      content: '[stable](https://example.com)\n\nGrowing',
+      streaming: true,
+      resolveWorkspaceFileLink,
+    });
+    expect(resolveWorkspaceFileLink).toHaveBeenCalledTimes(1);
+    await render({
+      content: '[stable](https://example.com)\n\nGrowing tail',
+      streaming: true,
+      resolveWorkspaceFileLink,
+    });
+    await render({
+      content: '[stable](https://example.com)\n\nGrowing tail text',
+      streaming: true,
+      resolveWorkspaceFileLink,
+    });
+    expect(resolveWorkspaceFileLink).toHaveBeenCalledTimes(1);
+    expect(container.textContent).toContain('Growing tail text');
   });
 });
