@@ -330,24 +330,16 @@ Inspect each finding and its dependency path. Do not treat an arbitrary nonzero
 exit as expected or suppress an advisory solely to obtain a passing audit.
 
 The complete registry audit on October 30, 2026 reported no known advisories.
-The repository still carries a local development-tooling mitigation for
-[GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm).
-`tsc-alias` reaches `braces@3.0.3` through both Chokidar and Micromatch. No
-upstream fixed release is available at the time of this check.
+Re-run the full audit before removing a mitigation.
 
-The repository's existing `patches/braces@3.0.3.patch` limits parsing and
-recursive AST traversal to a bounded depth.
-`src/backend/testing/dependency-security-patches.test.ts` verifies both
-installed dependency paths: normal glob behavior still works, deeply nested
-braces and parentheses fail with a controlled `SyntaxError`, and pre-parsed ASTs
-cannot bypass the compile, expand or stringify guards. Registry scanners
-identify the upstream version, not the local patch, so this advisory may be
-reported even when the mitigation is installed. No audit ignore rule is
-configured.
-
-Keep the patch and regressions until an upstream release or dependency change
-removes the vulnerable code. Re-run the full audit before removing a mitigation;
-check new findings independently of this known, locally patched advisory.
+The repository used to patch Braces locally for
+[GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm). Its
+only consumer was `tsc-alias`, through Chokidar 3 and Micromatch, which the
+backend build no longer uses: `scripts/rewrite-dist-imports.mjs` rewrites path
+aliases and adds `.js` extensions after `tsc`. The patch and the Braces,
+Micromatch and Picomatch 2 overrides were removed with it. Do not add a glob or
+watch library back for a build step that `node:fs` and the TypeScript parser
+already cover.
 
 ### Consumer audit exceptions
 
@@ -403,7 +395,7 @@ latest stable registry tags, including Linear SDK 100, ACP SDK 2.1, Claude ACP
 0.99.1, Codex ACP 2.5, and Electron 45.1. The Linear major removes Salesforce
 settings fields that this application's team and issue integration does not use.
 The refresh also updates the pinned `qs` override to 6.17.1. Existing
-compatibility pins and the Braces mitigation remain in place.
+compatibility pins remain in place.
 
 Keep Prisma, its client, and the SQLite adapter aligned on the latest stable
 Prisma 7 release. The Prisma CLI's `latest` registry tag currently points to an
@@ -434,13 +426,11 @@ checkout is a separate, tested change. An npm install of the package resolves
 the newest release in the peer range, currently 8.
 
 Some maintained parent packages still require older dependency APIs. Storybook's
-React doc generator uses Babel 7 and its companion packages. `tsc-alias` uses
-Picomatch 2 through its glob/watch dependencies, including the locally patched
-Braces paths above. Keep their latest supported releases rather than forcing
-unrelated majors. Revisit the parent dependency or a replacement when its
-maintenance or security posture warrants the migration; a newer transitive major
-alone does not establish that replacing Storybook or the build tool is worth the
-compatibility cost.
+React doc generator uses Babel 7 and its companion packages. Keep their latest
+supported releases rather than forcing unrelated majors. Revisit the parent
+dependency or a replacement when its maintenance or security posture warrants
+the migration; a newer transitive major alone does not establish that replacing
+Storybook is worth the compatibility cost.
 
 For transitive major overrides, verify the actual consumer: Ajv's relative
 schema references for fast-uri, application and MCP routes for path-to-regexp,
