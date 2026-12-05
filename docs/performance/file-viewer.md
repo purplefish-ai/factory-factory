@@ -9,12 +9,13 @@ are assigned to source lines.
 
 The file viewer (`FileCode`) and the diff viewer (`DiffLines`) share the CSS One
 Light/One Dark token colors in `syntax-tokens.css` and a string theme API. The
-worker returns only flattened Prism class names, never inline styles. Grammar
-loading and tokenization occur in the worker; no Prism renderer runs on the UI
-thread. Theme changes update CSS without replacing source nodes or restarting
-the worker. Only the worker imports `@/lib/diff/syntax-highlight`, which
-registers grammars on import; `pnpm check:client-chunks` fails if that module or
-`refractor` reaches any main-thread chunk.
+worker returns each token's text with its flattened Prism class names, never
+inline styles. Grammar loading and tokenization occur in the worker; no Prism
+renderer runs on the UI thread. Theme changes update CSS without replacing
+source nodes or restarting the worker. Only the worker imports
+`@/lib/diff/syntax-highlight`, which registers grammars on import;
+`pnpm check:client-chunks` fails if that module or `refractor` reaches any
+main-thread chunk.
 
 Source is grouped into 128-line blocks. A block expands into syntax spans only
 when its source is at most 32 KiB of UTF-8 and its highlighted output contains

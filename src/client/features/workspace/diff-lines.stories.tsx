@@ -98,7 +98,8 @@ export const SmallDiff: Story = {
       '@@ -1,3 +1,3 @@\n export function greet() {\n-  return "Hello";\n+  return "Welcome";\n }'
     ),
   },
-  play: ({ canvasElement }) => expectTokenColors(canvasElement, 'light'),
+  play: ({ canvasElement, globals }) =>
+    expectTokenColors(canvasElement, globals.theme === 'dark' ? 'dark' : 'light'),
 };
 
 export const SmallDiffDark: Story = {

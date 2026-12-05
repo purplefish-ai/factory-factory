@@ -32,6 +32,7 @@ const markdownPackage =
 const highlighterSource = 'src/lib/diff/syntax-highlight.ts';
 const highlighterPackage = /^(?:refractor|prismjs)$/;
 const highlightWorkerChunk = /^diff-highlight\.worker-.*\.js$/;
+const highlightWorkerSource = 'src/client/features/workspace/diff-highlight.worker.ts';
 
 export function checkClientChunkBudget(directory, log = console.log) {
   const files = readdirSync(directory);
@@ -57,12 +58,16 @@ export function checkClientChunkBudget(directory, log = console.log) {
     })
     .parse(JSON.parse(readFileSync(join(directory, 'client-modules.json'), 'utf8')));
   for (const [chunk, modules] of Object.entries(manifest.modules)) {
-    if (highlightWorkerChunk.test(basename(chunk))) {
+    if (highlightWorkerChunk.test(basename(chunk)) && modules.includes(highlightWorkerSource)) {
       continue;
+    }
+    const packages = manifest.packages[chunk];
+    if (!packages) {
+      throw new Error(`Missing source module metadata for ${chunk}`);
     }
     const highlighter =
       (modules.includes(highlighterSource) && highlighterSource) ||
-      (manifest.packages[chunk] ?? []).find((name) => highlighterPackage.test(name));
+      packages.find((name) => highlighterPackage.test(name));
     if (highlighter) {
       throw new Error(
         `${chunk}: must not contain ${highlighter}; syntax highlighting loads only in the diff-highlight worker`
