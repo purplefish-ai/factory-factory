@@ -22,9 +22,11 @@ export interface ConcurrencyLimit {
   clearQueue(): void;
 }
 
+/** A singly linked FIFO, so a started task is released at once, however long the backlog. */
 interface QueuedTask {
   start: () => void;
   reject: (reason: unknown) => void;
+  next?: QueuedTask;
 }
 
 export function createConcurrencyLimit(
@@ -39,18 +41,31 @@ export function createConcurrencyLimit(
   ) {
     throw new TypeError('Expected `concurrency` to be a number from 1 and up');
   }
-  let queue: QueuedTask[] = [];
-  let head = 0;
+  let first: QueuedTask | undefined;
+  let last: QueuedTask | undefined;
+  let pendingCount = 0;
   let activeCount = 0;
 
+  const enqueue = (queued: QueuedTask) => {
+    if (last) {
+      last.next = queued;
+    } else {
+      first = queued;
+    }
+    last = queued;
+    pendingCount++;
+  };
+
   const startNext = () => {
-    if (activeCount < concurrency && head < queue.length) {
+    if (activeCount < concurrency && first) {
       activeCount++;
-      const next = queue[head++] as QueuedTask;
-      if (head === queue.length) {
-        queue = [];
-        head = 0;
+      const next = first;
+      first = next.next;
+      if (!first) {
+        last = undefined;
       }
+      next.next = undefined;
+      pendingCount--;
       next.start();
     }
   };
@@ -61,7 +76,7 @@ export function createConcurrencyLimit(
       // Chain the run now, not when a slot frees, so it keeps the caller's async context.
       void new Promise<void>((start) => {
         queued.start = start;
-        queue.push(queued);
+        enqueue(queued);
       }).then(async () => {
         const result = (async () => task())();
         resolve(result);
@@ -78,17 +93,20 @@ export function createConcurrencyLimit(
 
   return Object.defineProperties(limit, {
     activeCount: { get: () => activeCount },
-    pendingCount: { get: () => queue.length - head },
+    pendingCount: { get: () => pendingCount },
     clearQueue: {
       value: () => {
-        const cleared = queue.slice(head);
-        queue = [];
-        head = 0;
-        if (options.rejectOnClear) {
-          const abortError: unknown = AbortSignal.abort().reason;
-          for (const queued of cleared) {
-            queued.reject(abortError);
-          }
+        let cleared = first;
+        first = undefined;
+        last = undefined;
+        pendingCount = 0;
+        if (!options.rejectOnClear) {
+          return;
+        }
+        const abortError: unknown = AbortSignal.abort().reason;
+        while (cleared) {
+          cleared.reject(abortError);
+          cleared = cleared.next;
         }
       },
     },

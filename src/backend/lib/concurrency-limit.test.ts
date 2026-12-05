@@ -53,6 +53,39 @@ describe('createConcurrencyLimit', () => {
     expect(maxRunning).toBe(2);
   });
 
+  it('keeps order and counts through a backlog that never drains', async () => {
+    const limit = createConcurrencyLimit(2);
+    const order: number[] = [];
+    const results: Promise<number>[] = [];
+    let submitted = 0;
+    const submit = () => {
+      const id = submitted++;
+      results.push(
+        limit(async () => {
+          order.push(id);
+          // Each task queues two more until 500 are submitted, so tasks keep waiting.
+          if (submitted < 500) {
+            submit();
+          }
+          if (submitted < 500) {
+            submit();
+          }
+          await Promise.resolve();
+          return id;
+        })
+      );
+    };
+    submit();
+    submit();
+    while (results.length < 500 || limit.activeCount + limit.pendingCount > 0) {
+      await flush();
+    }
+    await Promise.all(results);
+
+    expect(order).toEqual(Array.from({ length: 500 }, (_, id) => id));
+    expect([limit.activeCount, limit.pendingCount]).toEqual([0, 0]);
+  });
+
   it('accepts an infinite limit', async () => {
     const limit = createConcurrencyLimit(Number.POSITIVE_INFINITY);
     const gate = deferred();
