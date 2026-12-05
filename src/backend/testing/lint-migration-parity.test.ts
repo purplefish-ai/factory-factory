@@ -5,7 +5,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 const directory = mkdtempSync(join(process.cwd(), '.lint-parity-'));
-const binary = resolve('node_modules/.bin/biome');
 
 // Linter processes still running if the hook times out; stop them with the suite.
 const running = new Set<ReturnType<typeof spawn>>();
@@ -15,38 +14,6 @@ afterAll(() => {
     child.kill('SIGKILL');
   }
   rmSync(directory, { recursive: true, force: true });
-});
-
-const biomeFixtures = [
-  {
-    rule: 'noUnusedImports',
-    extension: 'ts',
-    source: "import { value as _unused } from './other'; export const kept = 1;",
-  },
-  { rule: 'noEmptyBlockStatements', extension: 'ts', source: 'export function empty() {}' },
-  {
-    rule: 'noDangerouslySetInnerHtml',
-    extension: 'ts',
-    source: "React.createElement('div', { dangerouslySetInnerHTML: { __html: 'child' } });",
-  },
-  {
-    rule: 'noDangerouslySetInnerHtml',
-    extension: 'js',
-    source: "React.createElement('div', { dangerouslySetInnerHTML: { __html: 'child' } });",
-  },
-].map((fixture, index) => ({
-  ...fixture,
-  file: join(directory, `fixture-${index}.${fixture.extension}`),
-}));
-
-const biomeReportSchema = z.object({
-  diagnostics: z.array(
-    z.object({
-      category: z.string(),
-      severity: z.string(),
-      location: z.object({ path: z.string() }),
-    })
-  ),
 });
 
 const oxlintReportSchema = z.object({
@@ -92,13 +59,6 @@ function run(command: string, args: string[]) {
   });
 }
 
-function lint() {
-  for (const fixture of biomeFixtures) {
-    writeFileSync(fixture.file, fixture.source);
-  }
-  return run(binary, ['lint', '--reporter=json', ...biomeFixtures.map(({ file }) => file)]);
-}
-
 function oxlint(fixtures: { file: string; source: string }[]) {
   const files = fixtures.map(({ file, source }) => {
     writeFileSync(file, source);
@@ -107,7 +67,7 @@ function oxlint(fixtures: { file: string; source: string }[]) {
   return run(resolve('node_modules/.bin/oxlint'), ['--deny-warnings', '--format=json', ...files]);
 }
 
-describe('lint coverage retained during Oxc migration', () => {
+describe('lint coverage retained after the move from Biome to Oxlint', () => {
   const acceptedSources: [string, string][] = [
     [
       'initialized constants captured by asynchronous callbacks',
@@ -134,20 +94,38 @@ describe('lint coverage retained during Oxc migration', () => {
   const rejectedFixtures = [
     {
       name: 'unused destructuring parameters',
+      extension: 'ts',
+      code: 'eslint(no-unused-vars)',
       source: 'export function f({ unused }: { unused: string }) { /* Intentionally empty. */ }',
     },
     {
       name: 'unused catch bindings',
+      extension: 'ts',
+      code: 'eslint(no-unused-vars)',
       source: 'export function f() { try { throw new Error(); } catch (error) { return; } }',
     },
-  ].map((fixture, index) => ({ ...fixture, file: join(directory, `rejected-${index}.ts`) }));
+    {
+      name: 'empty function bodies',
+      extension: 'ts',
+      code: 'eslint(no-empty-function)',
+      source: 'export function empty() {}',
+    },
+    {
+      name: 'dangerous HTML through createElement in JavaScript',
+      extension: 'js',
+      code: 'react(no-danger)',
+      source: "React.createElement('div', { dangerouslySetInnerHTML: { __html: 'child' } });",
+    },
+  ].map((fixture, index) => ({
+    ...fixture,
+    file: join(directory, `rejected-${index}.${fixture.extension}`),
+  }));
   let oxlintReport: z.infer<typeof oxlintReportSchema>;
-  let biomeResult: ProcessResult;
-  // Both real linters start in parallel; each can take seconds under suite load.
+  // The real CLI can take seconds under suite load.
   beforeAll(async () => {
     // A single real type-aware CLI run checks separate modules for both outcomes.
     const fixtures = [...acceptedFixtures, ...rejectedFixtures];
-    const [result, biome] = await Promise.all([oxlint(fixtures), lint()]);
+    const result = await oxlint(fixtures);
     expect(result.error).toBeUndefined();
     expect(result.signal).toBeNull();
     expect(result.stderr).toBe('');
@@ -158,7 +136,6 @@ describe('lint coverage retained during Oxc migration', () => {
       expect(filenames).toContain(diagnostic.filename);
     }
     expect(result.status).toBe(1);
-    biomeResult = biome;
   }, 30_000);
   it.each(acceptedFixtures)('permits $name', ({ file }) => {
     expect(
@@ -166,28 +143,13 @@ describe('lint coverage retained during Oxc migration', () => {
     ).toEqual([]);
   });
 
-  it.each(biomeFixtures)('continues enforcing $rule in $extension', ({ rule, file }) => {
-    expect(biomeResult.error).toBeUndefined();
-    expect(biomeResult.status).toBe(1);
-    const report = biomeReportSchema.parse(JSON.parse(biomeResult.stdout));
-    expect(report.diagnostics).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          category: expect.stringMatching(new RegExp(`/${rule}$`)),
-          severity: 'error',
-          location: { path: relative(process.cwd(), file) },
-        }),
-      ])
-    );
-  });
-
-  it.each(rejectedFixtures)('rejects $name without an underscore prefix', ({ file }) => {
+  it.each(rejectedFixtures)('rejects $name', ({ file, code }) => {
     expect(
       oxlintReport.diagnostics.filter(({ filename }) => filename === relative(process.cwd(), file))
     ).toEqual([
       expect.objectContaining({
         filename: relative(process.cwd(), file),
-        code: 'eslint(no-unused-vars)',
+        code,
         severity: 'error',
       }),
     ]);

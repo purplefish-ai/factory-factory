@@ -3,11 +3,9 @@
 [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) runs the JavaScript and
 TypeScript checks in `.oxlintrc.json`, including native type-aware floating and
 misused promise checks through the pinned `oxlint-tsgolint` engine. The root
-`options.typeAware` setting applies to the CLI and the Oxc editor extension.
-Oxlint alone owns those promise checks and hook dependency checks. Biome
-preserves the remaining checks. The repository already uses the TypeScript 7
-compiler via `@typescript/native` while keeping the TypeScript 6 JavaScript API
-for tooling.
+`options.typeAware` setting applies to the CLI and the Oxc editor extension. The
+repository already uses the TypeScript 7 compiler via `@typescript/native` while
+keeping the TypeScript 6 JavaScript API for tooling.
 
 [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) owns formatting and
 import sorting. `.oxfmtrc.json` keeps two-space indentation, single quotes,
@@ -163,20 +161,22 @@ checked either; hooks in every other file, including new ones, are.
 
 ### Rules carried over from Biome
 
-These Oxlint rules replace Biome rules the repository relied on. Biome keeps its
-own copies of the rules still in `biome.json` until it is removed:
+These Oxlint rules replace Biome rules the repository relied on. Rules from
+Biome's recommended preset that Oxlint also has are enabled under their Oxlint
+names, such as `no-fallthrough`, `radix`, `jsx-a11y/anchor-ambiguous-text` and
+`typescript/ban-ts-comment`.
 
-| Biome                                                                  | Oxlint                                                                       |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `useAwait`                                                             | `typescript/require-await`                                                   |
-| `noEmptyBlockStatements`                                               | `no-empty`, `no-empty-function`, `no-empty-static-block`                     |
-| `noConfusingVoidType`                                                  | `typescript/no-invalid-void-type`                                            |
-| `noBannedTypes`                                                        | `no-wrapper-object-types`, `no-unsafe-function-type`, `no-empty-object-type` |
-| `noAccumulatingSpread`                                                 | `oxc/no-accumulating-spread`                                                 |
-| `useOptionalChain`                                                     | `typescript/prefer-optional-chain`                                           |
-| `useHookAtTopLevel`                                                    | `react/rules-of-hooks`                                                       |
-| `noAssignInExpressions`                                                | `no-cond-assign` (`always`), `no-return-assign` (`except-parens`)            |
-| `noFloatingPromises`, `noMisusedPromises` (already removed from Biome) | `typescript/no-floating-promises`, `typescript/no-misused-promises`          |
+| Biome                                     | Oxlint                                                                       |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| `useAwait`                                | `typescript/require-await`                                                   |
+| `noEmptyBlockStatements`                  | `no-empty`, `no-empty-function`, `no-empty-static-block`                     |
+| `noConfusingVoidType`                     | `typescript/no-invalid-void-type`                                            |
+| `noBannedTypes`                           | `no-wrapper-object-types`, `no-unsafe-function-type`, `no-empty-object-type` |
+| `noAccumulatingSpread`                    | `oxc/no-accumulating-spread`                                                 |
+| `useOptionalChain`                        | `typescript/prefer-optional-chain`                                           |
+| `useHookAtTopLevel`                       | `react/rules-of-hooks`                                                       |
+| `noAssignInExpressions`                   | `no-cond-assign` (`always`), `no-return-assign` (`except-parens`)            |
+| `noFloatingPromises`, `noMisusedPromises` | `typescript/no-floating-promises`, `typescript/no-misused-promises`          |
 
 `require-await`, `no-invalid-void-type` and `rules-of-hooks` are off where
 `unbound-method` is. Async `vi.fn` mocks keep the asynchronous contract of what
@@ -186,7 +186,19 @@ hooks. `no-empty-object-type` allows an interface that only extends another, a
 named handle type such as `SlashCommandPaletteHandle`. `prefer-optional-chain`
 treats a `typeof navigator !== 'undefined'` guard as a nullish check, but
 `navigator?.` throws where the global is undeclared, so the two hooks that guard
-browser globals are excepted.
+browser globals are excepted. `prefer-arrow-callback` allows named function
+expressions, which name `memo` components, `no-labels` allows loop labels and
+`react/jsx-no-useless-fragment` allows a fragment around one expression.
+`no-template-curly-in-string` is off for tests under `lint-rules/` and
+`scripts/`, whose fixtures quote source code and GitHub Actions expressions
+containing `${...}`, and `no-script-url` is off in tests, which check that
+`javascript:` links are refused.
+
+Some recommended Biome rules are not carried over. `no-redeclare` and
+`no-inner-declarations` flag a constant and type that share a name and functions
+declared in blocks, which TypeScript and ES modules allow; `tsc` rejects real
+redeclarations. `typescript/consistent-type-exports` and
+`unicorn/new-for-builtins` are style rules for patterns Biome did not report.
 
 Oxlint has no cognitive complexity rule, so `complexity` (cyclomatic, at most 30
 per function) and `max-depth` (at most 5 nested blocks) stand in for Biome's
@@ -235,43 +247,32 @@ TypeScript configuration for explicit TypeScript file extensions. Vite-only
 `/src/` paths need a TypeScript-resolvable alias or relative path before
 conversion.
 
-## Remaining Biome checks
+## Linting without Biome
 
-Biome remains a linter for CSS and checks without equivalent Oxlint coverage. It
-no longer formats files, sorts imports or runs Grit plugins. Oxlint's
-`react/exhaustive-deps` replaces `useExhaustiveDependencies`, which is off.
-Explicit rules that remain are `noImplicitAnyLet`, `noAssignInExpressions`,
-`noBannedTypes`, `noExcessiveCognitiveComplexity`,
-`useSimplifiedLogicExpression`, `noDelete`, `useHookAtTopLevel`,
-`useConsistentArrayType`, `noConfusingVoidType`, `useAwait`, `useOptionalChain`,
-`noAccumulatingSpread`, `noUnusedImports`, `noEmptyBlockStatements` and
-`noDangerouslySetInnerHtml`. The existing recommended preset remains for other
-checks until their coverage has been compared. Rules explicitly migrated to
-Oxlint are disabled in Biome. The existing cognitive-complexity exceptions
-remain file-specific. `noTemplateCurlyInString` is off for tests under
-`lint-rules/` and `scripts/`, whose fixtures quote source code and GitHub
-Actions expressions containing `${...}`.
+Oxlint is the only JavaScript and TypeScript linter
+([decision](../docs/decisions/2026-12-05-retire-biome-for-oxlint.md)).
+`pnpm lint` runs it with `--deny-warnings`, so a warning fails CI instead of
+accumulating. The pre-commit hook runs `oxlint --fix` and Oxfmt on staged
+sources and only Oxfmt on JSON, CSS, Markdown, YAML and HTML.
 
-`pnpm lint` runs Biome with `--error-on-warnings`, as it runs Oxlint with
-`--deny-warnings`, so a warning from the recommended preset fails CI instead of
-accumulating. Informational diagnostics still pass. `biome.json` takes its
-`$schema` from the installed package, so it cannot fall behind a Biome upgrade.
+Three checks were lost with Biome:
 
-Native Oxlint equivalents for hooks, promises and some style rules have
-different coverage. For example, native hook naming checks flag Storybook render
-callbacks, and native array syntax differs for complex generic types. The
-migration preserves existing behavior through Biome rather than introducing
-application refactors or suppressions. The type-aware promise checks are enabled
-after reviewing their newly detected findings, and Biome's duplicate
-`noFloatingPromises` and `noMisusedPromises` are off. Other differences remain
-covered by Biome.
+- CSS lint. No file under `src/` is linted for unknown or duplicate properties,
+  units or selectors; Oxfmt still fails on CSS it cannot parse, and Tailwind
+  generates most styles.
+- JSON lint, such as duplicate object keys. Oxfmt still rejects invalid JSON,
+  and Zod schemas validate the JSON the application reads.
+- Unused imports named with a leading underscore, and `dangerouslySetInnerHTML`
+  passed to `React.createElement` in `.ts` files. `no-unused-vars` ignores
+  underscore names, as it does for variables, and `react/no-danger` checks JSX
+  and `.js` files.
 
-Biome also preserves underscore-prefixed unused import detection, empty function
-body detection and dangerous HTML checks for `React.createElement` in `.ts` and
-`.js` files. Oxlint's corresponding rules do not cover all of those cases.
+`src/backend/testing/lint-migration-parity.test.ts` keeps the checks that Biome
+used to own, such as empty function bodies and `createElement` in JavaScript,
+enforced by Oxlint.
 
-`scripts/check-lint-suppressions.mjs` prohibits inline Biome, Oxlint, ESLint,
-Oxfmt and Prettier suppressions outside generated Prisma code. It reads actual
+`scripts/check-lint-suppressions.mjs` prohibits inline Oxlint, ESLint, Oxfmt and
+Prettier suppressions outside generated Prisma code. It reads actual
 JavaScript/TypeScript comments so strings containing example directives remain
 valid. CSS escapes and quoted strings, HTML attributes, YAML quoted and block
 scalars, and Markdown code examples are handled separately. The policy also

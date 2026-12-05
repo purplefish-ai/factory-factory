@@ -1,5 +1,8 @@
 # Oxc migration evaluation
 
+This records the first migration step. Biome was later removed; see
+[the decision](../docs/decisions/2026-12-05-retire-biome-for-oxlint.md).
+
 The migration keeps existing checks where the native Oxlint equivalent has
 different semantics. Biome remains for those rules and its recommended checks;
 there are no new inline suppressions or application behavior changes.

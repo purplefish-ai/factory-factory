@@ -67,8 +67,6 @@ describe('inline lint suppression policy', () => {
     }
   );
   it.each([
-    '// biome-ignore lint/style/noNonNullAssertion: temporary',
-    '/* biome-ignore-all lint: temporary */',
     '// oxlint-disable-next-line no-console',
     '/* oxlint-disable */',
     '// eslint-disable-next-line no-console',
@@ -85,6 +83,12 @@ describe('inline lint suppression policy', () => {
     expect(runCheck('// Keep the console output for the CLI.').status).toBe(0);
   });
 
+  it('treats retired Biome directives as ordinary comments', () => {
+    expect(
+      runCheck('// biome-ignore lint/style/noNonNullAssertion: no linter reads it').status
+    ).toBe(0);
+  });
+
   it('does not treat string fixtures as suppression comments', () => {
     expect(runCheck('export const fixture = "// oxlint-disable";').status).toBe(0);
   });
@@ -93,7 +97,7 @@ describe('inline lint suppression policy', () => {
     expect(runCheck('// oxlint-disable', 'prisma/generated/client.ts').status).toBe(0);
   });
 
-  it.each(['biome-ignore lint/suspicious/noDuplicateProperties: needed', 'oxfmt-ignore'])(
+  it.each(['prettier-ignore', 'oxfmt-ignore'])(
     'rejects CSS directives after a string comment opener: %s',
     (directive) => {
       const source = `.example::before { content: "/*"; }\n/* ${directive} */\n.example { color: red; color: blue; }`;
@@ -122,19 +126,12 @@ describe('inline lint suppression policy', () => {
     ).toBe(1);
   });
 
-  it('rejects JSON lint suppression comments', () => {
-    expect(
-      runCheck(
-        '/* biome-ignore lint/correctness/noDuplicateObjectKeys: needed */\n{ "key": 1, "key": 2 }',
-        'src/example.json'
-      ).status
-    ).toBe(1);
+  it('rejects JSON format suppression comments', () => {
+    expect(runCheck('/* oxfmt-ignore */\n{ "key": 1 }', 'src/example.json').status).toBe(1);
   });
 
   it('permits directive text inside JSON strings', () => {
-    expect(runCheck('{ "example": "// biome-ignore lint: text" }', 'src/example.json').status).toBe(
-      0
-    );
+    expect(runCheck('{ "example": "// oxfmt-ignore" }', 'src/example.json').status).toBe(0);
   });
 
   it('checks configuration files at the root', () => {
