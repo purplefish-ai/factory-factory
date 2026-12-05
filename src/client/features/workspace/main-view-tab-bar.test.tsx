@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubagentIcon } from '@/client/components/subagent-icon';
 import type { SubagentSelection } from '@/client/features/subagents';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
+import { dispatchSubagentChange } from '@/client/lib/subagent-events';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import {
   cleanupSubagentTabTestEnvironment,
@@ -29,10 +30,12 @@ import { WorkspacePanelProvider } from './workspace-panel-context';
 const { RunningSubagent } = composeStories(tabBarStories);
 
 const mocks = vi.hoisted<{
+  dataUpdatedAt: number;
   listRefetch: ReturnType<typeof vi.fn>;
   summary: SubagentSelection['subagent'];
   siblings: SubagentSelection['subagent'][];
 }>(() => ({
+  dataUpdatedAt: 1,
   listRefetch: vi.fn(() =>
     Promise.resolve({ data: undefined, dataUpdatedAt: 0, isSuccess: false })
   ),
@@ -64,6 +67,8 @@ vi.mock('@/client/data/trpc', () => ({
             ],
             pageParams: [null],
           },
+          dataUpdatedAt: mocks.dataUpdatedAt,
+          isSuccess: true,
           fetchNextPage: vi.fn(() => Promise.resolve()),
           hasNextPage: false,
           isFetchingNextPage: false,
@@ -108,6 +113,7 @@ beforeEach(() => {
   setupSubagentTabTestEnvironment();
   mocks.summary = { ...runningSelection.subagent };
   mocks.siblings = [];
+  mocks.dataUpdatedAt = 1;
   mocks.listRefetch.mockClear();
 });
 
@@ -192,6 +198,56 @@ describe('MainViewTabBar subagent tabs', () => {
         localStorage.getItem(`workspace-panel-tabs-${workspaceId}`) ?? '[]'
       );
       expect(stored[1].subagentSelection.subagent.status).toBe('completed');
+    });
+
+    await act(() => root.unmount());
+  });
+
+  it('updates an open tab live when its subagent changes, then stores the change', async () => {
+    const workspaceId = 'workspace-live-update';
+    seedSubagentTab(workspaceId, runningSelection);
+    const { container, root } = await renderTabBar(workspaceId);
+    const tab = () => container.querySelector<HTMLElement>('[role="tab"]');
+    expect(tab()?.textContent).toContain('Security review');
+    expect(tab()?.querySelector('[aria-label="running subagent"]')).not.toBeNull();
+
+    mocks.summary = {
+      ...runningSelection.subagent,
+      name: 'Security review (done)',
+      status: 'completed',
+      updatedAt: '2026-08-10T10:05:00.000Z',
+      completedAt: '2026-08-10T10:05:00.000Z',
+    };
+    // The change event's refetch returns the new summary.
+    mocks.dataUpdatedAt = 2;
+    mocks.listRefetch.mockResolvedValueOnce({
+      data: { pages: [{ supported: true, subagents: [mocks.summary], nextCursor: null }] },
+      dataUpdatedAt: 2,
+      isSuccess: true,
+    });
+    await act(async () => {
+      dispatchSubagentChange({
+        sessionId: 'session-1',
+        subagentId: 'child-1',
+        change: 'completed',
+      });
+      await Promise.resolve();
+    });
+
+    await vi.waitFor(() => {
+      expect(tab()?.textContent).toContain('Security review (done)');
+      expect(tab()?.querySelector('[aria-label="completed subagent"]')).not.toBeNull();
+      const stored = JSON.parse(
+        localStorage.getItem(`workspace-panel-tabs-${workspaceId}`) ?? '[]'
+      );
+      expect(stored[1]).toEqual(
+        expect.objectContaining({
+          label: 'Security review (done)',
+          subagentSelection: expect.objectContaining({
+            subagent: expect.objectContaining({ status: 'completed' }),
+          }),
+        })
+      );
     });
 
     await act(() => root.unmount());

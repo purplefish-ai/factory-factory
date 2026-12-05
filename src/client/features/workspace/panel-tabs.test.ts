@@ -9,6 +9,7 @@ import {
   type MainViewTab,
   normalizeStoredTabs,
   refreshSubagentTab,
+  refreshSubagentTabs,
   removeTab,
   upsertSubagentTab,
 } from './panel-tabs';
@@ -158,6 +159,23 @@ describe('sub-agent tabs', () => {
     const refreshed = refreshSubagentTab(opened, selection('New name'));
     expect(ids(refreshed)).toEqual(ids(opened));
     expect(refreshed.at(-1)?.label).toBe('New name');
+  });
+
+  it('stores each live summary that differs and returns the same tabs otherwise', () => {
+    const stored = selection('Old name');
+    const opened = upsertSubagentTab(tabs, stored);
+    expect(refreshSubagentTabs(opened, () => undefined)).toBe(opened);
+    expect(refreshSubagentTabs(opened, () => ({ ...stored }))).toBe(opened);
+
+    const live = selection('New name', { status: 'completed' });
+    const refreshed = refreshSubagentTabs(opened, (current) =>
+      current.subagent === stored.subagent ? live : undefined
+    );
+    expect(ids(refreshed)).toEqual(ids(opened));
+    expect(refreshed.slice(0, -1)).toEqual(tabs);
+    expect(refreshed.at(-1)).toEqual(
+      expect.objectContaining({ label: 'New name', subagentSelection: live })
+    );
   });
 });
 

@@ -4,23 +4,18 @@ import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { getSubagentIconIndices } from '@/client/lib/subagent-icon-indices';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
 import { getSubagentThreadId } from '@/shared/acp-protocol/subagents';
+import type { LiveSubagent } from './live-subagent-store';
 import { isProvenAtLeastAsFresh } from './subagent-freshness';
 import type { SubagentSelection } from './types';
 import { useSubagentList } from './use-subagent-list';
 
-export function useLiveSubagentSelection(selection: SubagentSelection): SubagentSelection {
-  return useLiveSubagent(selection).selection;
-}
-
 /**
  * A stored selection refreshed from its session's subagent list once the list
  * proves at least as fresh, and the child's icon index. The result keeps its
- * identity while neither changes.
+ * identity while neither changes. `LiveSubagentsProvider` runs it once per open
+ * selection; readers use `useLiveSubagent`.
  */
-export function useLiveSubagent(selection: SubagentSelection): {
-  selection: SubagentSelection;
-  iconIndex: number;
-} {
+export function useRefreshedSubagent(selection: SubagentSelection): LiveSubagent {
   const query = useSubagentList(selection.parentSessionId, true);
   const mountDataUpdatedAt = useRef(query.dataUpdatedAt);
   const [successfulRefetchDataUpdatedAt, setSuccessfulRefetchDataUpdatedAt] = useState(0);
@@ -94,6 +89,17 @@ export function useLiveSubagent(selection: SubagentSelection): {
       setSuccessfulRefetchDataUpdatedAt((timestamp) => Math.max(timestamp, current.dataUpdatedAt));
     }
   }, [query.isRefetching, query.isSuccess]);
+
+  // A mount refetch joins a next-page fetch another reader already started, so
+  // the loaded pages stay as they were; refetch them once that fetch settles.
+  const pendingMountRefetch = useRef<boolean | null>(null);
+  pendingMountRefetch.current ??= query.isFetchingNextPage;
+  useEffect(() => {
+    if (pendingMountRefetch.current && !query.isFetching) {
+      pendingMountRefetch.current = false;
+      void refetch();
+    }
+  }, [query.isFetching, refetch]);
 
   useEffect(() => {
     // Change bursts run one refetch at a time plus one trailing refetch.

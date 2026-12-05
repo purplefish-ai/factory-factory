@@ -27,6 +27,8 @@ const runningSelection: SubagentSelection = {
 
 interface SubagentTabBarStoryProps {
   selection: SubagentSelection;
+  /** Defaults to one workspace per status. */
+  workspaceId?: string;
 }
 
 function SubagentTabBarStory({
@@ -42,9 +44,11 @@ function SubagentTabBarStory({
   return <MainViewTabBar workspaceId={workspaceId} sessions={[]} />;
 }
 
-function SubagentTabBarStoryFrame({ selection }: SubagentTabBarStoryProps) {
+function SubagentTabBarStoryFrame({
+  selection,
+  workspaceId = `subagent-tab-story-${selection.subagent.status}`,
+}: SubagentTabBarStoryProps) {
   const [panelHydrated, setPanelHydrated] = useState(false);
-  const workspaceId = `subagent-tab-story-${selection.subagent.status}`;
 
   useEffect(() => {
     setPanelHydrated(true);
@@ -90,6 +94,42 @@ export const CompletedSubagent: Story = {
         resultPreview: 'No privilege boundary issues found.',
       },
     },
+  },
+};
+
+export const RefreshedFromSubagentList: Story = {
+  args: { workspaceId: 'subagent-tab-story-refreshed' },
+  parameters: {
+    trpc: {
+      handlers: {
+        'session.listSubagents': () => ({
+          supported: true,
+          subagents: [
+            {
+              ...runningSelection.subagent,
+              name: 'Security review: no issues',
+              status: 'completed',
+              updatedAt: '2026-08-10T10:05:00.000Z',
+              completedAt: '2026-08-10T10:05:00.000Z',
+              latestActivity: null,
+              resultPreview: 'No privilege boundary issues found.',
+            },
+          ],
+          nextCursor: null,
+        }),
+      },
+    },
+    docs: {
+      description: {
+        story:
+          "An open tab follows its session's subagent list: a newer summary renames the tab and updates its status.",
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const tab = await canvas.findByRole('tab', { name: /Security review: no issues/ });
+    await expect(within(tab).getByRole('img', { name: 'completed subagent' })).toBeVisible();
   },
 };
 

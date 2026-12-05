@@ -10,17 +10,22 @@ import { MainViewContent } from '@/client/features/workspace/main-view-content';
 import {
   cleanupSubagentTabTestEnvironment,
   createLoadingSubagentTranscriptQuery,
+  createPendingSubagentListQuery,
   seedSubagentTab,
   setupSubagentTabTestEnvironment,
 } from '@/test-utils/subagent-tabs';
 
 const mocks = vi.hoisted(() => ({
+  listSubagents: vi.fn(),
   readSubagentTranscript: vi.fn(),
 }));
 
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
+      listSubagents: {
+        useInfiniteQuery: mocks.listSubagents,
+      },
       readSubagentTranscript: {
         useInfiniteQuery: mocks.readSubagentTranscript,
       },
@@ -60,6 +65,7 @@ const firstWorkspaceSelection: SubagentSelection = {
 
 beforeEach(() => {
   setupSubagentTabTestEnvironment();
+  mocks.listSubagents.mockReturnValue(createPendingSubagentListQuery());
   mocks.readSubagentTranscript.mockReturnValue(createLoadingSubagentTranscriptQuery());
 });
 
@@ -96,8 +102,14 @@ describe('WorkspaceDetailPage', () => {
       },
       expect.any(Object)
     );
+    expect(container.textContent).toContain('Loading transcript…');
+    expect(mocks.listSubagents).toHaveBeenCalledWith(
+      { sessionId: 'session-first', cursor: null, limit: 100 },
+      expect.any(Object)
+    );
 
     mocks.readSubagentTranscript.mockClear();
+    mocks.listSubagents.mockClear();
     await act(async () => {
       flushSync(() => {
         void router.navigate(`/projects/project/workspaces/${SECOND_WORKSPACE_ID}`);
@@ -106,6 +118,7 @@ describe('WorkspaceDetailPage', () => {
     });
 
     expect(mocks.readSubagentTranscript).not.toHaveBeenCalled();
+    expect(mocks.listSubagents).not.toHaveBeenCalled();
     expect(container.textContent).not.toContain('Loading transcript…');
 
     await act(() => root.unmount());

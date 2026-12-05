@@ -9,7 +9,11 @@ import {
   useState,
 } from 'react';
 import { z } from 'zod';
-import type { SubagentSelection } from '@/client/features/subagents';
+import {
+  createLiveSubagentStore,
+  LiveSubagentsProvider,
+  type SubagentSelection,
+} from '@/client/features/subagents';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { useWorkspaceDrawer } from '@/client/hooks/use-workspace-drawer';
@@ -24,7 +28,7 @@ import {
   type MainViewTab,
   normalizeStoredTabs,
   type OpenableTabType,
-  refreshSubagentTab,
+  refreshSubagentTabs,
   removeTab,
   upsertSubagentTab,
 } from './panel-tabs';
@@ -69,7 +73,6 @@ export interface WorkspacePanelState {
 export interface WorkspacePanelActions {
   openTab: (type: OpenableTabType, path?: string, label?: string) => void;
   openSubagentTab: (selection: SubagentSelection) => void;
-  updateSubagentTab: (selection: SubagentSelection) => void;
   closeTab: (id: string) => void;
   selectTab: (id: string) => void;
   toggleRightPanel: () => void;
@@ -377,12 +380,25 @@ function WorkspacePanelState({
     [setTabs, setActiveTabId]
   );
 
-  const updateSubagentTab = useCallback(
-    (selection: SubagentSelection) => {
-      setTabs((current) => refreshSubagentTab(current, selection));
-    },
-    [setTabs]
+  // Sub-agent tabs read their live summary from this store. The stored
+  // selection is the freshness baseline after a reload, so it follows the store.
+  const [liveSubagents] = useState(createLiveSubagentStore);
+  const subagentSelections = useMemo(
+    () =>
+      tabs.flatMap((tab) =>
+        tab.type === 'subagent' && tab.subagentSelection ? [tab.subagentSelection] : []
+      ),
+    [tabs]
   );
+  useEffect(() => {
+    const persistLiveSubagents = () =>
+      setTabs((current) =>
+        refreshSubagentTabs(current, (selection) => liveSubagents.get(selection)?.selection)
+      );
+    // Trackers publish in layout effects, before this subscription exists.
+    persistLiveSubagents();
+    return liveSubagents.subscribe(persistLiveSubagents);
+  }, [liveSubagents, setTabs]);
 
   const closeTab = useStableCallback((id: string) => {
     if (id === CHAT_TAB.id) {
@@ -412,7 +428,6 @@ function WorkspacePanelState({
     () => ({
       openTab,
       openSubagentTab,
-      updateSubagentTab,
       closeTab,
       selectTab: setActiveTabId,
       toggleRightPanel,
@@ -420,7 +435,7 @@ function WorkspacePanelState({
       setActiveBottomTab,
       setActiveTopTab,
     }),
-    [openSubagentTab, updateSubagentTab, setActiveTabId, setActiveBottomTab, setActiveTopTab]
+    [openSubagentTab, setActiveTabId, setActiveBottomTab, setActiveTopTab]
   );
   const scroll = useMemo<WorkspacePanelScroll>(
     () => ({ createScrollStateWriter, getScrollState, setScrollState, clearScrollState }),
@@ -430,7 +445,11 @@ function WorkspacePanelState({
   return (
     <WorkspacePanelActionsContext value={actions}>
       <WorkspacePanelScrollContext value={scroll}>
-        <WorkspacePanelStateContext value={state}>{children}</WorkspacePanelStateContext>
+        <WorkspacePanelStateContext value={state}>
+          <LiveSubagentsProvider store={liveSubagents} selections={subagentSelections}>
+            {children}
+          </LiveSubagentsProvider>
+        </WorkspacePanelStateContext>
       </WorkspacePanelScrollContext>
     </WorkspacePanelActionsContext>
   );

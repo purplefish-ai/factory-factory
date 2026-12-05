@@ -4,6 +4,7 @@ import { projectAcpTranscriptUpdates } from '@/client/features/chat';
 import { subscribeToSubagentChanges } from '@/client/lib/subagent-events';
 import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
 import { getSubagentThreadId } from '@/shared/acp-protocol/subagents';
+import { useLiveSubagent } from './live-subagents-provider';
 import {
   SubagentTranscriptContent,
   type SubagentTranscriptContentProps,
@@ -22,6 +23,8 @@ export function SubagentTranscriptView({
   workspaceId,
   scroll,
 }: SubagentTranscriptViewProps) {
+  // The transcript's identity is the stored selection; its summary is live.
+  const live = useLiveSubagent(selection).selection;
   const query = trpc.session.readSubagentTranscript.useInfiniteQuery(
     {
       sessionId: selection.parentSessionId,
@@ -120,7 +123,7 @@ export function SubagentTranscriptView({
   return (
     <SubagentTranscriptContent
       workspaceId={workspaceId}
-      selection={selection}
+      selection={live}
       state={state}
       scroll={scroll}
     />

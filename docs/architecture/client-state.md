@@ -120,7 +120,12 @@ inside `memo`. Keep the value stable and let consumers subscribe narrowly:
 - **Lift state to its owner** instead of pushing it up from a child in an
   effect. The right panel's model hook (`useRightPanelModel`) calls
   `useTerminalTabs`, and `RightPanelView` renders both the tab bar and a
-  controlled `TerminalPanel` from it, so they change in the same commit.
+  controlled `TerminalPanel` from it, so they change in the same commit. Open
+  sub-agent tabs read their live summary from a store the workspace panel owns:
+  `LiveSubagentsProvider` (subagents feature) runs one tracker per open tab, the
+  tab bar and transcript view read it with `useLiveSubagent`, and the panel
+  stores what it learns, because the stored summary is the freshness baseline
+  after a reload.
 
 `factory/stable-context-value` rejects a context `value` built in the JSX: an
 object, array or JSX literal, a function, `new`, or a call other than a hook

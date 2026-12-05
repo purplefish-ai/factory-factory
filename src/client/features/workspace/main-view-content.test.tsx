@@ -8,6 +8,7 @@ import type { SubagentSelection } from '@/client/features/subagents';
 import {
   cleanupSubagentTabTestEnvironment,
   createLoadingSubagentTranscriptQuery,
+  createPendingSubagentListQuery,
   seedSubagentTab,
   setupSubagentTabTestEnvironment,
   subagentTabId,
@@ -16,6 +17,7 @@ import { MainViewContent } from './main-view-content';
 import { useWorkspacePanel, WorkspacePanelProvider } from './workspace-panel-context';
 
 const mocks = vi.hoisted(() => ({
+  listSubagents: vi.fn(),
   readSubagentTranscript: vi.fn(),
   transcript: vi.fn(),
 }));
@@ -32,7 +34,7 @@ vi.mock('@/client/data/trpc', () => ({
   trpc: {
     session: {
       listSubagents: {
-        useQuery: () => ({ data: undefined, refetch: vi.fn(() => Promise.resolve()) }),
+        useInfiniteQuery: mocks.listSubagents,
       },
       readSubagentTranscript: {
         useInfiniteQuery: mocks.readSubagentTranscript,
@@ -82,6 +84,7 @@ async function renderContent() {
 
 beforeEach(() => {
   setupSubagentTabTestEnvironment();
+  mocks.listSubagents.mockReturnValue(createPendingSubagentListQuery());
   mocks.readSubagentTranscript.mockReturnValue(createLoadingSubagentTranscriptQuery());
 });
 
