@@ -63,7 +63,7 @@ export function useRunScriptStatus(workspaceId: string) {
       // The button, badge and open-app action share this query; one request serves all.
       runInBackground(refetch({ cancelRefetch: false }));
     }
-  }, [streamed, settled, refetch]);
+  }, [streamed, settled, refetch, queriedRef]);
 
   return query;
 }

@@ -230,7 +230,7 @@ export function useTerminalTabs({
     ) {
       newTab();
     }
-  }, [autoCreate, connected, hasReceivedTerminalList, tabs.length, store]);
+  }, [autoCreate, connected, hasReceivedTerminalList, tabs.length, store, newTab]);
 
   const closeTab = useStableCallback((tabId: string) => {
     const { tabs: current, activeTabId: active } = store.get();

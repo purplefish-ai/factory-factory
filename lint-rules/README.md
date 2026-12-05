@@ -4,10 +4,10 @@
 TypeScript checks in `.oxlintrc.json`, including native type-aware floating and
 misused promise checks through the pinned `oxlint-tsgolint` engine. The root
 `options.typeAware` setting applies to the CLI and the Oxc editor extension.
-Oxlint alone owns those promise checks. Biome preserves the existing hook order,
-exhaustive dependencies and remaining checks. The repository already uses the
-TypeScript 7 compiler via `@typescript/native` while keeping the TypeScript 6
-JavaScript API for tooling.
+Oxlint alone owns those promise checks and hook dependency checks. Biome
+preserves the remaining checks. The repository already uses the TypeScript 7
+compiler via `@typescript/native` while keeping the TypeScript 6 JavaScript API
+for tooling.
 
 [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) owns formatting and
 import sorting. `.oxfmtrc.json` keeps two-space indentation, single quotes,
@@ -124,9 +124,6 @@ These rules in it are off:
   `error-boundaries`): the application does not use the React Compiler, and
   `factory/no-render-ref-write` and `factory/no-state-sync-effect` cover the
   render rules it relies on.
-- `react/exhaustive-deps`, for now: Biome's `useExhaustiveDependencies` still
-  checks hook dependencies, because it treats the results of `useLatestRef`,
-  `useStableCallback` and `useMounted` as stable.
 - `typescript/no-base-to-string`: its findings stringify untyped provider
   payloads on purpose, as the last resort after `JSON.stringify` fails, and
   fetch inputs in tests. `restrict-template-expressions` still checks template
@@ -153,6 +150,16 @@ come from inferred literal types such as a field initialised to `null`.
 Files excepted from a built-in rule are listed with their reasons in
 `built-in-rule-exceptions.test.ts`, which fails when an override names a file
 without a reason or a listed file no longer reports the rule.
+
+`react/exhaustive-deps` checks hook dependency arrays. It cannot be told that
+`useLatestRef`, `useStableCallback` and `useMounted` return stable values, as
+Biome could, so their results are listed as dependencies; listing them changes
+nothing, because their identity never changes. Files whose hooks the rule cannot
+describe without a behaviour change are excepted. They call a stable member such
+as `query.refetch` while the rule asks for the whole object, read a
+`ref.current` path on purpose, or spread caller-provided dependencies. The
+override covers the whole file, so a new hook added to an excepted file is not
+checked either; hooks in every other file, including new ones, are.
 
 ### Rules carried over from Biome
 
@@ -231,21 +238,19 @@ conversion.
 ## Remaining Biome checks
 
 Biome remains a linter for CSS and checks without equivalent Oxlint coverage. It
-no longer formats files, sorts imports or runs Grit plugins.
-`useExhaustiveDependencies` treats the results of `useLatestRef`,
-`useStableCallback` and `useMounted` as stable, like `useRef`, so they stay out
-of dependency arrays. Explicit rules that remain are `noImplicitAnyLet`,
-`noAssignInExpressions`, `noBannedTypes`, `noExcessiveCognitiveComplexity`,
-`useSimplifiedLogicExpression`, `noDelete`, `useExhaustiveDependencies`,
-`useHookAtTopLevel`, `useConsistentArrayType`, `noConfusingVoidType`,
-`useAwait`, `useOptionalChain`, `noAccumulatingSpread`, `noUnusedImports`,
-`noEmptyBlockStatements` and `noDangerouslySetInnerHtml`. The existing
-recommended preset remains for other checks until their coverage has been
-compared. Rules explicitly migrated to Oxlint are disabled in Biome. The
-existing cognitive-complexity exceptions remain file-specific.
-`noTemplateCurlyInString` is off for tests under `lint-rules/` and `scripts/`,
-whose fixtures quote source code and GitHub Actions expressions containing
-`${...}`.
+no longer formats files, sorts imports or runs Grit plugins. Oxlint's
+`react/exhaustive-deps` replaces `useExhaustiveDependencies`, which is off.
+Explicit rules that remain are `noImplicitAnyLet`, `noAssignInExpressions`,
+`noBannedTypes`, `noExcessiveCognitiveComplexity`,
+`useSimplifiedLogicExpression`, `noDelete`, `useHookAtTopLevel`,
+`useConsistentArrayType`, `noConfusingVoidType`, `useAwait`, `useOptionalChain`,
+`noAccumulatingSpread`, `noUnusedImports`, `noEmptyBlockStatements` and
+`noDangerouslySetInnerHtml`. The existing recommended preset remains for other
+checks until their coverage has been compared. Rules explicitly migrated to
+Oxlint are disabled in Biome. The existing cognitive-complexity exceptions
+remain file-specific. `noTemplateCurlyInString` is off for tests under
+`lint-rules/` and `scripts/`, whose fixtures quote source code and GitHub
+Actions expressions containing `${...}`.
 
 `pnpm lint` runs Biome with `--error-on-warnings`, as it runs Oxlint with
 `--deny-warnings`, so a warning from the recommended preset fails CI instead of

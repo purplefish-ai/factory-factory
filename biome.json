@@ -35,16 +35,7 @@
         "noUnusedImports": "error",
         "noUnusedPrivateClassMembers": "off",
         "noUnusedFunctionParameters": "off",
-        "useExhaustiveDependencies": {
-          "level": "error",
-          "options": {
-            "hooks": [
-              { "name": "useLatestRef", "stableResult": true },
-              { "name": "useStableCallback", "stableResult": true },
-              { "name": "useMounted", "stableResult": true }
-            ]
-          }
-        },
+        "useExhaustiveDependencies": "off",
         "useHookAtTopLevel": "error"
       },
       "style": {

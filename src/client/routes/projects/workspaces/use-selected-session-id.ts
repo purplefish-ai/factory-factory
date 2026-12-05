@@ -51,7 +51,7 @@ export function useSelectedSessionId(
     announcedLink.current = appliedLink;
     writeStorageItem(storageKey, appliedLink.sessionId);
     onLinkedSessionRef.current?.();
-  }, [appliedLink, storageKey]);
+  }, [appliedLink, storageKey, onLinkedSessionRef]);
 
   const setSelectedDbSessionId = useCallback(
     (id: string | null) => {

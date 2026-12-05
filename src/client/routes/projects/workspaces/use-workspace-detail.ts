@@ -240,7 +240,7 @@ export function useSessionManagement({
   });
   const archiveWorkspace = useMemo<UseSessionManagementReturn['archiveWorkspace']>(
     () => ({ isPending: archiveCommand.isArchiving, mutate: archiveMutate }),
-    [archiveCommand.isArchiving]
+    [archiveCommand.isArchiving, archiveMutate]
   );
   const { openInIde, availableIdes, preferredIde } = useWorkspaceIdeActions();
 
