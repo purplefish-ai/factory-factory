@@ -251,6 +251,10 @@ export const adminRouter = router({
     // Get terminal sessions with PIDs from database
     const terminalSessionsWithPid = await terminalSessionService.listPidBackedSessions();
 
+    // The session limit counts sessions with or without a process, so read it from the database.
+    const highestWorkspaceSessionCount =
+      await sessionDataService.findHighestWorkspaceSessionSlotCount();
+
     // Get workspace info for all related workspaces (with project for URL generation)
     const workspaceIds = new Set([
       ...mergedAgentSessions.map((s) => s.workspaceId),
@@ -304,6 +308,7 @@ export const adminRouter = router({
         totalAgent: agentProcesses.length,
         totalTerminal: terminalProcesses.length,
         total: agentProcesses.length + terminalProcesses.length,
+        highestWorkspaceSessionCount,
       },
     };
   }),

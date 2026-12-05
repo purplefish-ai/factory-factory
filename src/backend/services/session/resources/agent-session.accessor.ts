@@ -1,6 +1,6 @@
 import { prisma } from '@/backend/db';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
-import { SessionStatus } from '@/shared/core';
+import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
@@ -35,8 +35,11 @@ const ACTIVE_AGENT_SESSION_STATUSES: SessionStatus[] = [SessionStatus.RUNNING, S
  * checked only at creation, so resuming a finished review can briefly exceed it.
  */
 export function workspaceSessionSlotWhere(workspaceId: string): Prisma.AgentSessionWhereInput {
+  return { workspaceId, ...sessionSlotWhere() };
+}
+
+function sessionSlotWhere(): Prisma.AgentSessionWhereInput {
   return {
-    workspaceId,
     status: { in: ACTIVE_AGENT_SESSION_STATUSES },
     NOT: {
       AND: [
@@ -166,6 +169,7 @@ export interface AgentSessionAccessor {
   ): Promise<number>;
   delete(id: string): Promise<AgentSessionRecord>;
   findWithPid(): Promise<AgentSessionRecord[]>;
+  findHighestWorkspaceSlotCount(): Promise<number>;
   recoverStaleRunning(): Promise<number>;
 }
 
@@ -385,6 +389,24 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       },
       orderBy: { updatedAt: 'desc' },
     });
+  }
+
+  /**
+   * The most session slots any one unarchived workspace holds, as the limit
+   * counts them: with or without a process. 0 with none.
+   */
+  async findHighestWorkspaceSlotCount(): Promise<number> {
+    const [busiest] = await prisma.agentSession.groupBy({
+      by: ['workspaceId'],
+      where: {
+        ...sessionSlotWhere(),
+        workspace: { status: { not: WorkspaceStatus.ARCHIVED } },
+      },
+      _count: { _all: true },
+      orderBy: { _count: { workspaceId: 'desc' } },
+      take: 1,
+    });
+    return busiest?._count._all ?? 0;
   }
 
   async recoverStaleRunning(): Promise<number> {
