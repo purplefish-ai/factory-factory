@@ -1,4 +1,6 @@
 // Called after a healthy Linux/macOS packed launch, before repeating the same smoke test.
+// Run it under packed-registry.mjs with the registry spec check-packed-consumer.sh
+// installed, so the printed relaunch reinstalls the packed tarball, not a published release.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,11 +17,11 @@ import { basename, dirname, join, sep } from 'node:path';
 import { waitForPackedDatabase, withPackedServer } from './packed-server-process.mjs';
 import { stopProcessGroup } from './sandbox/process-group.mjs';
 
-const [cacheArg, packageArg, tarball, cwd, databaseArg] = process.argv.slice(2);
+const [cacheArg, packageArg, spec, cwd, databaseArg] = process.argv.slice(2);
 const cache = realpathSync(cacheArg);
 const packageRoot = realpathSync(packageArg);
 const databasePath = realpathSync(databaseArg);
-const key = createHash('sha512').update(tarball).digest('hex').slice(0, 16);
+const key = createHash('sha512').update(spec).digest('hex').slice(0, 16);
 const npxRoot = join(cache, '_npx');
 const entry = join(npxRoot, key);
 assert.equal(packageRoot, join(entry, 'node_modules', 'factory-factory'));
@@ -101,7 +103,7 @@ const relaunch = [
   '--cache',
   cache,
   '--package',
-  tarball,
+  spec,
   '--',
   'factory-factory',
   ...launchArgs,

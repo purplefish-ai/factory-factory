@@ -3,6 +3,8 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { stringify } from 'yaml';
+import { manifest, matchingShrinkwrap, pnpmLock } from './npm-shrinkwrap.test-fixtures';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -60,20 +62,50 @@ it.each([
   expect(result.stderr).toContain(path);
 });
 
-it('checks the packed archive so stale files cannot bypass the build guard', () => {
+/** A packed package with `shrinkwrap` (none for null); `checkPacked` verifies it against the fixture lockfile. */
+function packedFixture(shrinkwrap: unknown = matchingShrinkwrap()) {
   const root = fixture(['package/dist/src/cli/bootstrap.mjs']);
+  writeFileSync(join(root, 'package/package.json'), JSON.stringify(manifest));
+  if (shrinkwrap !== null) {
+    writeFileSync(join(root, 'package/npm-shrinkwrap.json'), JSON.stringify(shrinkwrap));
+  }
+  writeFileSync(join(root, 'pnpm-lock.yaml'), stringify(pnpmLock()));
   const archive = join(root, 'package.tgz');
-  let packed = spawnSync('tar', ['-czf', archive, '-C', root, 'package'], { encoding: 'utf8' });
-  expect(packed.status, packed.stderr).toBe(0);
-  const accepted = check('--tarball', archive);
+  const checkPacked = () => {
+    const packed = spawnSync('tar', ['-czf', archive, '-C', root, 'package'], { encoding: 'utf8' });
+    expect(packed.status, packed.stderr).toBe(0);
+    return check('--tarball', archive, join(root, 'pnpm-lock.yaml'));
+  };
+  return { root, checkPacked };
+}
+
+it('checks the packed archive so stale files cannot bypass the build guard', () => {
+  const { root, checkPacked } = packedFixture();
+  const accepted = checkPacked();
   expect(accepted.status, accepted.stderr).toBe(0);
+  expect(accepted.stdout).toContain('npm-shrinkwrap.json matches');
   mkdirSync(join(root, 'package/dist/src/backend/testing'), { recursive: true });
   writeFileSync(join(root, 'package/dist/src/backend/testing/fake-server.js'), 'export {};');
-  packed = spawnSync('tar', ['-czf', archive, '-C', root, 'package'], { encoding: 'utf8' });
-  expect(packed.status, packed.stderr).toBe(0);
-  const rejected = check('--tarball', archive);
+  const rejected = checkPacked();
   expect(rejected.status).not.toBe(0);
   expect(rejected.stderr).toContain('src/backend/testing/fake-server.js');
+});
+
+it('rejects a packed archive without npm-shrinkwrap.json', () => {
+  const result = packedFixture(null).checkPacked();
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('has no npm-shrinkwrap.json');
+});
+
+it('rejects a packed shrinkwrap that diverges from the pnpm lockfile', () => {
+  const shrinkwrap = matchingShrinkwrap();
+  shrinkwrap.packages['node_modules/fixed'] = {
+    ...shrinkwrap.packages['node_modules/fixed'],
+    version: '1.0.0',
+  };
+  const result = packedFixture(shrinkwrap).checkPacked();
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('fixed@1.0.0 is not in the pnpm production graph');
 });
 
 it('rejects archives with no production output', () => {

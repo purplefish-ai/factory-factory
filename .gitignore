@@ -64,5 +64,8 @@ storybook-static/
 release/
 .native-cache/
 
+# Written by prepack and removed by postpack; only the npm tarball ships it
+/npm-shrinkwrap.json
+
 # Port file for postRun script discovery
 .factory-factory-port

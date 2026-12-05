@@ -75,7 +75,7 @@ jobs:
       - name: Pack npm tarball
         run: npm pack --silent
 
-      - name: Verify packed artifact contains no development files
+      - name: Verify packed artifact and its npm-shrinkwrap.json
         run: node scripts/check-production-artifact.mjs --tarball factory-factory-*.tgz
 
       - name: Publish to npm (dry run)
@@ -136,8 +136,10 @@ jobs:
           set -euo pipefail
           consumer="$RUNNER_TEMP/factory-factory-consumer"
           archive=("$PWD"/npm-package/factory-factory-*.tgz)
-          node scripts/check-packed-recovery.mjs "$consumer/npm-cache" \
-            "$(cat "$consumer/installed-package.txt")" "${archive[0]}" "$consumer" "$consumer/data/test.db"
+          node scripts/packed-registry.mjs "${archive[0]}" \
+            node scripts/check-packed-recovery.mjs "$consumer/npm-cache" \
+            "$(cat "$consumer/installed-package.txt")" "$(cat "$consumer/package-spec.txt")" \
+            "$consumer" "$consumer/data/test.db"
           bash scripts/check-packed-consumer.sh cold
 
       - name: Verify scoped Windows recovery

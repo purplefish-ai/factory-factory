@@ -37,6 +37,7 @@
   "files": [
     ".node-minimum",
     "dist",
+    "npm-shrinkwrap.json",
     "prisma/migrations",
     "prisma/schema.prisma",
     "prompts",
@@ -85,8 +86,8 @@
     "dev:backend": "BACKEND_PORT=3001 tsx watch src/backend/index.ts",
     "dev:frontend": "BACKEND_URL=http://localhost:3001 vite",
     "postinstall": "node scripts/postinstall.mjs",
-    "prepack": "node scripts/check-production-artifact.mjs && node scripts/prepare-runtime-metadata.mjs",
-    "postpack": "node scripts/restore-runtime-metadata.mjs",
+    "prepack": "node scripts/check-production-artifact.mjs && node scripts/prepare-runtime-metadata.mjs && node scripts/pack-npm-shrinkwrap.mjs",
+    "postpack": "node scripts/restore-runtime-metadata.mjs && node scripts/pack-npm-shrinkwrap.mjs --remove",
     "prepare": "husky",
     "deps:check": "depcruise src .storybook --config .dependency-cruiser.cjs",
     "knip": "knip --include files,dependencies,unlisted",
