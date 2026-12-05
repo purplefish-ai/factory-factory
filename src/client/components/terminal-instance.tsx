@@ -108,7 +108,7 @@ export function TerminalInstance({
 
     // Store refs
     terminalRef.current = terminal;
-    // Appearance preferences and next-themes update these root attributes.
+    // Appearance preferences and the theme class update these root attributes.
     // Updating xterm options preserves the buffer, selection and PTY session.
     const updateTheme = () => {
       terminal.options.theme = readTerminalTheme();

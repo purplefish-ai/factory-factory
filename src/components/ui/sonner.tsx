@@ -2,7 +2,6 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
-import { useTheme } from 'next-themes';
 import { type ExternalToast, Toaster as Sonner, type ToasterProps, toast } from 'sonner';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -40,12 +39,11 @@ export function installErrorToastDefaults(api: ErrorToastApi = toast): void {
 
 installErrorToastDefaults();
 
-const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = 'system' } = useTheme();
-
+/** Pass the app's light/dark mode as `theme`; the design system does not read app state. */
+const Toaster = ({ theme = 'system', ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme={theme as ToasterProps['theme']}
+      theme={theme}
       className="toaster group"
       icons={{
         success: <CheckCircleIcon className="size-4" />,

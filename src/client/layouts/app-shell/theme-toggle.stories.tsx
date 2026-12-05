@@ -1,6 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { ThemeProvider } from 'next-themes';
+import { ThemeProvider } from '@/client/components/theme-provider';
 import { ThemeToggle } from './theme-toggle';
+
+// Toggling here must not change the theme other stories start from.
+const STORY_THEME_KEY = 'storybook-theme-toggle';
 
 const meta = {
   title: 'Shared/ThemeToggle',
@@ -11,7 +14,7 @@ const meta = {
   tags: ['autodocs'],
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider defaultTheme="system" storageKey={STORY_THEME_KEY}>
         <div className="p-4">
           <Story />
         </div>
@@ -28,7 +31,7 @@ export const Default: Story = {};
 export const WithLabel: Story = {
   decorators: [
     (Story) => (
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      <ThemeProvider defaultTheme="system" storageKey={STORY_THEME_KEY}>
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Theme:</span>
           <Story />

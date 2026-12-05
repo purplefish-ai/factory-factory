@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { ThemeProvider } from '@/client/components/theme-provider';
@@ -108,16 +107,14 @@ function BrowserChromeSearch({ theme, ...props }: SearchDialogProps & { theme: '
     return () => meta.remove();
   }, []);
   return (
-    <NextThemesProvider attribute="class" forcedTheme={theme} enableSystem={false}>
-      <ThemeProvider>
-        <InteractiveSearch
-          {...props}
-          open={open}
-          onOpenChange={setOpen}
-          trigger={<Button>Search</Button>}
-        />
-      </ThemeProvider>
-    </NextThemesProvider>
+    <ThemeProvider forcedTheme={theme}>
+      <InteractiveSearch
+        {...props}
+        open={open}
+        onOpenChange={setOpen}
+        trigger={<Button>Search</Button>}
+      />
+    </ThemeProvider>
   );
 }
 

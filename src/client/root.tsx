@@ -2,7 +2,7 @@ import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { AppearanceProvider } from '@/client/components/appearance-provider';
 import { Loading } from '@/client/components/loading';
-import { ThemeProvider } from '@/client/components/theme-provider';
+import { ThemeProvider, useTheme } from '@/client/components/theme-provider';
 import { useProjects } from '@/client/data/project-queries';
 import { TRPCProvider } from '@/client/data/providers';
 import { ErrorBoundary } from '@/client/error-boundary';
@@ -95,6 +95,12 @@ function RootLayout() {
   );
 }
 
+/** Toasts follow the saved light/dark mode, including `system`. */
+function ThemedToaster() {
+  const { theme } = useTheme();
+  return <Toaster theme={theme} />;
+}
+
 export function Root() {
   // Every WebSocket below reports here, for the connection banner.
   const [connectionHealth] = useState(() => new ConnectionHealthStore());
@@ -108,7 +114,7 @@ export function Root() {
             >
               <WorkspaceNotificationManager />
               <RootLayout />
-              <Toaster />
+              <ThemedToaster />
             </DataImportResultsProvider>
           </AppearanceProvider>
         </ConnectionHealthContext.Provider>

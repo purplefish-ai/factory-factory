@@ -1,9 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { AppearanceProvider } from '@/client/components/appearance-provider';
 import { ProviderCliWarning } from '@/client/components/provider-cli-warning';
+import { ThemeProvider } from '@/client/components/theme-provider';
 import { DataImportResultsProvider } from '@/client/features/data-import';
 import {
   APPEARANCE_STORAGE_KEY,
@@ -157,10 +157,10 @@ export const NotificationsPermissionError: Story = {
   },
 };
 
-// The Mode selector talks to next-themes, which the app provides in RootLayout.
+// The Mode selector talks to the ThemeProvider, which the app provides in Root.
 function AppearanceStoryProvider({ children }: { children: ReactNode }) {
   return (
-    <ThemeProvider attribute="class" storageKey="storybook-appearance-theme" enableSystem={false}>
+    <ThemeProvider storageKey="storybook-appearance-theme" defaultTheme="light">
       {children}
     </ThemeProvider>
   );

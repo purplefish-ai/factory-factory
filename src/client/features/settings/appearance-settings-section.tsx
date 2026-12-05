@@ -1,15 +1,16 @@
 import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
-import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import { FieldError } from '@/client/components/field-error';
 import {
   SETTING_FIELD_WIDTH,
   SettingField,
   SettingHelp,
+  type SettingOption,
   SettingSelect,
   SettingsSection,
   useSliderDraft,
 } from '@/client/components/settings-section';
+import { useTheme } from '@/client/components/theme-provider';
 import {
   type UserSettingsPatch,
   useUpdateUserSettings,
@@ -20,6 +21,7 @@ import {
   readRenderedThemeColors,
   type RenderedThemeColors,
 } from '@/client/lib/appearance';
+import type { ThemePreference } from '@/client/lib/theme';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
@@ -64,7 +66,7 @@ function useRenderedSchemeColors(isDark: boolean): RenderedThemeColors {
           : next
       );
     };
-    // The AppearanceProvider and next-themes write to <html>; re-read once
+    // The AppearanceProvider and ThemeProvider write to <html>; re-read once
     // their changes have been painted rather than guessing at the timing.
     const schedule = () => {
       clearTimeout(timer);
@@ -85,7 +87,7 @@ function useRenderedSchemeColors(isDark: boolean): RenderedThemeColors {
   return colors;
 }
 
-const THEME_MODES = [
+const THEME_MODES: readonly SettingOption<ThemePreference>[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },

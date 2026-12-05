@@ -22,9 +22,12 @@
       }
     </style>
     <script>
-      // Match next-themes' saved mode and default before the browser paints its
-      // native PWA corners. React later replaces this fallback with the rendered
-      // appearance color, including custom palettes and dialog dimming.
+      // Apply the saved light/dark mode before the first paint, so a reload does
+      // not flash the other mode, and color the native PWA corners to match.
+      // React's ThemeProvider takes over from here and later replaces this
+      // fallback with the rendered appearance color, including custom palettes
+      // and dialog dimming. Mirrors src/client/lib/theme.ts; keep the key and
+      // default in sync.
       (function () {
         var dark = true;
         try {

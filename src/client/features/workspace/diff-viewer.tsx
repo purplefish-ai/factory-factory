@@ -1,11 +1,11 @@
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
-import { useTheme } from 'next-themes';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { EmptyState } from '@/client/components/empty-state';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
+import { useTheme } from '@/client/components/theme-provider';
 import { trpc } from '@/client/data/trpc';
 import { MarkdownRenderer } from '@/client/features/markdown';
 import { Button } from '@/components/ui/button';

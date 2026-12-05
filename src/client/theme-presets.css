@@ -3,7 +3,7 @@
  *
  * The default "factory" scheme is the base palette in globals.css. Each preset
  * below redefines the same custom properties for light mode and, under the
- * next-themes `.dark` class, for dark mode. Charts are inherited from the base
+ * `.dark` class (src/client/lib/theme.ts), for dark mode. Charts are inherited from the base
  * palette unless a preset needs a different accent.
  *
  * Each dark block also matches `.dark` descendants, so an always-dark surface

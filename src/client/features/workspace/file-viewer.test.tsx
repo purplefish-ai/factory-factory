@@ -19,7 +19,9 @@ const mocks = vi.hoisted(() => ({
   image: undefined as { mimeType: string; data: string } | undefined,
 }));
 
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: mocks.theme }) }));
+vi.mock('@/client/components/theme-provider', () => ({
+  useTheme: () => ({ resolvedTheme: mocks.theme }),
+}));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     workspace: {

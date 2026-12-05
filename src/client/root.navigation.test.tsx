@@ -13,6 +13,7 @@ vi.mock('@/client/data/project-queries', () => ({
 }));
 vi.mock('@/client/components/theme-provider', () => ({
   ThemeProvider: ({ children }: { children: ReactNode }) => children,
+  useTheme: () => ({ theme: 'dark', resolvedTheme: 'dark', setTheme: () => undefined }),
 }));
 vi.mock('@/client/components/appearance-provider', () => ({
   AppearanceProvider: ({ children }: { children: ReactNode }) => children,

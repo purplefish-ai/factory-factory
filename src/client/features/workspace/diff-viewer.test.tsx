@@ -32,7 +32,9 @@ vi.mock('@/client/data/trpc', () => ({
     },
   },
 }));
-vi.mock('next-themes', () => ({ useTheme: () => ({ resolvedTheme: query.theme }) }));
+vi.mock('@/client/components/theme-provider', () => ({
+  useTheme: () => ({ resolvedTheme: query.theme }),
+}));
 vi.mock('./use-persistent-scroll', () => ({
   usePersistentScroll: () => ({ handleScroll: () => undefined }),
 }));
