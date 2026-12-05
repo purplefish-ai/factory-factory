@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
 import { githubPRPreviewInputSchema } from '@/shared/github-pr-preview';
@@ -36,12 +36,15 @@ export function useProjectReviewRequests(project: ReviewProject | undefined) {
   );
   const utils = trpc.useUtils();
   const refreshing = useRef<Promise<void> | null>(null);
+  // Shown on the Retry and Refresh buttons while an explicit refresh runs.
+  const [isRefreshing, setIsRefreshing] = useState(false);
   // Explicit refreshes bypass the server cache and gh health cache, then fill the shared key.
   // Clicks while one is running join it rather than queueing another gh search.
   const refresh = useCallback(() => {
     if (refreshing.current !== null) {
       return;
     }
+    setIsRefreshing(true);
     const task = utils.client.prReview.listReviewRequests
       .query({ projectId, forceRefresh: true })
       .then((result) => {
@@ -49,6 +52,7 @@ export function useProjectReviewRequests(project: ReviewProject | undefined) {
       })
       .finally(() => {
         refreshing.current = null;
+        setIsRefreshing(false);
       });
     refreshing.current = task;
     runInBackground(task, "Couldn't refresh reviews.");
@@ -62,5 +66,5 @@ export function useProjectReviewRequests(project: ReviewProject | undefined) {
       ? (query.data?.prs.filter((pr) => pr.repository.nameWithOwner.toLowerCase() === repository) ??
         [])
       : [];
-  return { ...query, prs, repository, refresh };
+  return { ...query, prs, repository, refresh, isRefreshing };
 }

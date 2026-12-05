@@ -166,6 +166,31 @@ export const LoadError: Story = {
   },
 };
 
+/** Retry stays disabled with a spinner until the forced refresh settles. */
+export const LoadErrorRetrying: Story = {
+  render: () => (
+    <ReviewRouteState
+      error="GitHub CLI must be installed and authenticated to load reviews"
+      onRetry={fn()}
+      isRetrying
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole('alert');
+    const retrying = within(alert).getByRole('button', { name: 'Retrying…' });
+    await expect(retrying).toBeDisabled();
+    await expect(retrying).toHaveAttribute('aria-busy', 'true');
+  },
+};
+
+export const EmptyRefreshing: Story = {
+  render: () => <ReviewsEmptyState onRefresh={fn()} isRefreshing />,
+  play: async ({ canvasElement }) => {
+    const refreshing = await within(canvasElement).findByRole('button', { name: 'Refreshing…' });
+    await expect(refreshing).toBeDisabled();
+  },
+};
+
 const project = { id: 'acme-id', githubOwner: 'acme', githubRepo: 'app' };
 const reviewHandlers = {
   'prReview.listReviewRequests': () => ({
@@ -216,5 +241,31 @@ export const ConnectedDetailsError: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('alert')).toHaveTextContent('gh: HTTP 502');
     await expect(canvas.getByRole('button', { name: 'Retry' })).toBeVisible();
+  },
+};
+
+/** The list failed; Retry forces a fresh search and shows it running until it answers. */
+export const ConnectedLoadErrorRetrying: Story = {
+  render: () => <ReviewDashboard project={project} />,
+  parameters: {
+    trpc: {
+      handlers: {
+        ...reviewHandlers,
+        'prReview.listReviewRequests': (input: unknown) => {
+          if (typeof input === 'object' && input !== null && 'forceRefresh' in input) {
+            return STORY_TRPC_PENDING;
+          }
+          throw new Error('gh: HTTP 502');
+        },
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('gh: HTTP 502');
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    const retrying = await canvas.findByRole('button', { name: 'Retrying…' });
+    await expect(retrying).toBeDisabled();
+    await expect(retrying).toHaveAttribute('aria-busy', 'true');
   },
 };

@@ -482,3 +482,56 @@ describe('ReviewDashboard selection', () => {
     await waitForCheck(() => expect(document.body.textContent).toContain('PR 2 details'));
   });
 });
+
+describe('ReviewDashboard load error', () => {
+  const isForced = (input: unknown) =>
+    z.object({ forceRefresh: z.boolean().optional() }).parse(input).forceRefresh === true;
+  const retryButton = () =>
+    container.querySelector<HTMLButtonElement>('[role="alert"] button') ?? undefined;
+
+  it('shows Retry as pending until the forced refresh settles', async () => {
+    const forced = deferred();
+    respond['prReview.listReviewRequests'] = async (input) => {
+      if (!isForced(input)) {
+        throw new Error('gh: HTTP 502');
+      }
+      await forced.promise;
+      return { prs, health: { isInstalled: true, isAuthenticated: true }, error: null };
+    };
+    render();
+    await waitForCheck(() => expect(retryButton()?.textContent).toBe('Retry'));
+    expect(retryButton()?.disabled).toBe(false);
+
+    act(() => retryButton()?.click());
+    await waitForCheck(() => expect(retryButton()?.textContent).toBe('Retrying…'));
+    expect(retryButton()?.disabled).toBe(true);
+    expect(retryButton()?.getAttribute('aria-busy')).toBe('true');
+    act(() => retryButton()?.click());
+    expect(requestsFor('prReview.listReviewRequests')).toEqual([
+      { projectId: PROJECT.id },
+      { projectId: PROJECT.id, forceRefresh: true },
+    ]);
+
+    await act(async () => forced.resolve());
+    await waitForCheck(() => expect(rows()).toHaveLength(2));
+  });
+
+  it('enables Retry again when GitHub still reports an error', async () => {
+    const forced = deferred();
+    respond['prReview.listReviewRequests'] = async (input) => {
+      if (isForced(input)) {
+        await forced.promise;
+      }
+      return { prs: [], health: null, error: 'gh: HTTP 502' };
+    };
+    render();
+    await waitForCheck(() => expect(retryButton()?.textContent).toBe('Retry'));
+    act(() => retryButton()?.click());
+    await waitForCheck(() => expect(retryButton()?.disabled).toBe(true));
+
+    await act(async () => forced.resolve());
+    await waitForCheck(() => expect(retryButton()?.textContent).toBe('Retry'));
+    expect(retryButton()?.disabled).toBe(false);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('gh: HTTP 502');
+  });
+});
