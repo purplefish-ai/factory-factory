@@ -67,17 +67,95 @@ creation. The hook resolves the actual dependency and only repairs the current
 platform's helper. It skips symlinks and paths outside that dependency instead
 of scanning ancestor directories or modifying helpers for other platforms.
 
-## Remaining graph portability limitation
+## Published dependency graph
 
-A pnpm lockfile, overrides, build-script policy and local patches apply to the
-checkout; npm does not inherit them when this package is installed as a
-dependency. Removing client-only packages reduces the exposed graph but does not
-freeze the remaining transitives. Direct version pins alone would not solve it.
+npm users (`npx factory-factory`, `npm i -g factory-factory`) do not get the
+checkout's `pnpm-lock.yaml`, the overrides and patches in `pnpm-workspace.yaml`,
+`allowBuilds`, the three-day release-age wait or the trust policy. npm resolves
+every transitive range in the published manifests afresh at install time. That
+is how 0.5.16 shipped `effect@3.20.0` with
+[GHSA-7589-6fvf-x4pw](https://github.com/advisories/GHSA-7589-6fvf-x4pw) through
+the Prisma CLI, although the checkout overrode it to 3.22.1; making the Prisma
+CLI a development dependency, after 0.5.16, removed it from the next release's
+graph. Direct version pins alone would not prevent such a gap.
 
-Portable graph preservation still needs a packaging design validated against
-native binaries, platform-optional agent runtimes and peer dependencies.
-Bundling only the Linux CI installation would omit other platforms. A custom
-conversion of pnpm snapshots to npm shrinkwrap must not be adopted without clean
-npm installation tests covering overrides, aliases, peers, optional dependencies
-and local patches. Prefer supported tooling or upstream fixes that remove
-overrides before introducing a new lockfile translator.
+Two checks now watch what npm users actually install. Both run
+`scripts/consumer-audit.ts`, which installs the package with npm into a new
+directory with its own npm cache, the default registry and an empty user
+configuration, skipping install scripts (they do not change what npm resolves),
+then runs `npm audit --omit=dev` there. An advisory fails the check unless a
+reviewed entry in `scripts/consumer-audit-exceptions.json` covers it (see
+[consumer audit exceptions](dependency-security.md#consumer-audit-exceptions)).
+The report lists each advisory with its shortest dependency path from
+`factory-factory`.
+
+- **Release gate.** The `consumer-audit` job in `npm-publish.yml` installs the
+  exact packed tarball on Ubuntu after the build, and `stage` needs it. An
+  invalid, expired or unused exception also fails it. Dry runs
+  (`workflow_dispatch` with `dry_run`) run it too, without credentials.
+- **Weekly check.** `published-package-audit.yml` runs on Mondays at 07:29 UTC
+  and on demand, installing `factory-factory@latest` or the `version` input from
+  the registry. Unused exceptions are reported, not failed: a later release may
+  have removed the package. When it finds advisories the run fails; a scheduled
+  run, or a manual one with `open_issue`, also opens or updates the one open
+  issue labelled `published-package-advisory` with the advisories, their paths
+  and what to do. It does not close the issue when a later run passes. An
+  install or audit error fails the run without touching the issue. An invalid or
+  expired exception covers nothing, so the advisory it named is reported in the
+  issue like any other.
+
+The fix for an advisory npm users get is in `package.json`: raise the direct
+dependency that brings the package in to a release whose ranges exclude the
+vulnerable version, or replace or remove it, then cut a patch release. A pnpm
+override fixes only the checkout.
+
+Each check also writes a drift report to its job summary: the installed
+`name@version` set against the production closure of the lockfile at the same
+commit (the release gate) or at the version's `v<version>` tag (the weekly
+check), for the runner's platform. It lists version differences, packages only
+one side has, and which of them the checkout overrides or patches. Drift is
+expected and never fails a run. For 0.5.16 on macOS arm64, 263 package names
+matched and 35 differed, 11 of them overridden or patched in the checkout; for
+the December 5, 2026 `main`, 135 matched and 23 differed, 6 of them overridden.
+
+Fresh resolution also delivers upstream fixes without a release: once a fixed
+transitive release satisfies the published ranges, new installs get it. The same
+0.5.16 install resolved `cross-spawn@7.1.2`, the fix for GHSA-w3gc-668g-rf8f,
+while its own lockfile still held 7.1.0. Existing installations and cached `npx`
+copies keep what they resolved until they reinstall.
+
+To run the checks locally, from a checkout with dependencies installed, give
+each run a new directory outside the repository:
+
+```sh
+pnpm exec tsx scripts/consumer-audit.ts install --directory /tmp/ff-consumer --tarball factory-factory-<version>.tgz
+pnpm exec tsx scripts/consumer-audit.ts audit --directory /tmp/ff-consumer
+pnpm exec tsx scripts/consumer-audit.ts drift --directory /tmp/ff-consumer --lockfile pnpm-lock.yaml --lockfile-label pnpm-lock.yaml
+```
+
+`--package factory-factory@<version>` installs a published version instead.
+
+### Why not a shrinkwrap
+
+Publishing an `npm-shrinkwrap.json` that reproduces the pnpm production graph
+was built and rejected on December 5, 2026 (branch `sc-npm-shrinkwrap`, commit
+b766b4e5f, not merged). Do not retry it unless npm changes the behaviour below:
+
+- npm 12 no longer reads `npm-shrinkwrap.json` inside a dependency's tarball
+  ([npm v12.0.0 release notes](https://github.com/npm/cli/releases/tag/v12.0.0)),
+  which is how every `npx` and global install consumes this package.
+- npm 11 reads it but ignores `os` and `cpu` for its entries, so it installed
+  every platform's Claude and Codex binaries: about 8.5 GB instead of 1.5 GB.
+- npm reads a dependency's shrinkwrap only when installing from the registry, so
+  the packed-tarball checks before staging could never exercise it.
+
+### Residual risk and deferred options
+
+An advisory audit sees only published advisories. A malicious transitive release
+that npm users install within its first days, before anyone reports it, is not
+covered: the release-age wait and trust policy protect the checkout, not npm
+users, and Socket reviews the checkout's graph. The deferred option is
+`bundleDependencies`, which ships the reviewed `node_modules` inside the
+tarball. It needs a design for platform-specific native modules (`node-pty`,
+`better-sqlite3`) and agent runtime binaries, and clean installs on every
+supported platform, before it can be adopted.

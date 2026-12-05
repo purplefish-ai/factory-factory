@@ -122,9 +122,13 @@ does not claim those external settings have been changed.
 
 ## Dependency graph limitation
 
-The checkout lockfile, pnpm overrides, and local patches do not automatically
-constrain a customer's npm install. The published manifest still declares ranges
-and does not carry a portable consumer lockfile. The integrity and provenance
-checks above protect the top-level artifact, not future transitive resolution. A
-graph-preserving packaging change needs cross-platform native-module and
-agent-runtime verification before that limitation can be considered resolved.
+The checkout lockfile, pnpm overrides, and local patches do not constrain a
+customer's npm install. The published manifest declares ranges and carries no
+consumer lockfile. The integrity and provenance checks above protect the
+top-level artifact, not future transitive resolution. The `consumer-audit` job
+blocks staging when npm's fresh resolution of the tested tarball has an
+advisory, and a weekly workflow audits the published version; see
+[published dependency graph](npm-package-security.md#published-dependency-graph).
+The limitation stays open: a graph-preserving packaging change needs
+cross-platform native-module and agent-runtime verification before it can be
+considered resolved.

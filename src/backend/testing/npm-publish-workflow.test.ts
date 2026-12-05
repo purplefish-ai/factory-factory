@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 import { z } from 'zod';
 
 const workflowStepSchema = z.object({
+  'continue-on-error': z.boolean().optional(),
   env: z.record(z.string(), z.unknown()).optional(),
   id: z.string().optional(),
   if: z.string().optional(),
@@ -109,7 +110,12 @@ describe('npm publish workflow', () => {
 
   it('leaves tagging to the scheduled workflow, which runs after approval on npm', () => {
     expect(Object.keys(workflow.on.workflow_dispatch.inputs).toSorted()).toEqual(['dry_run']);
-    expect(Object.keys(workflow.jobs).toSorted()).toEqual(['consumer', 'stage', 'verify']);
+    expect(Object.keys(workflow.jobs).toSorted()).toEqual([
+      'consumer',
+      'consumer-audit',
+      'stage',
+      'verify',
+    ]);
     expect(getStep(getJob('stage'), 'Record what happens after approval').if).toBe(
       githubExpression("github.event_name == 'workflow_dispatch'")
     );
@@ -138,10 +144,45 @@ describe('npm publish workflow', () => {
     expect(dryRunStep.run).toBe('npm publish --dry-run ./factory-factory-*.tgz');
   });
 
+  it('audits the packed artifact as npm installs it for users before staging, dry runs included', () => {
+    const audit = getJob('consumer-audit');
+    expect(audit.needs).toBe('verify');
+    expect(audit.if).toBeUndefined();
+    expect(audit.environment).toBeUndefined();
+    expect(audit.permissions).toEqual({ contents: 'read' });
+    expectSecureNodeSetup(audit);
+    expect(getStep(audit, 'Install dependencies').run).toBe(
+      'pnpm install --frozen-lockfile --ignore-scripts'
+    );
+    // The same tarball the consumer matrix launches.
+    expect(getStep(audit, 'Download npm package').with).toEqual({
+      name: githubExpression(
+        "github.event.inputs.dry_run == 'true' && 'dry-run-package' || 'npm-package'"
+      ),
+      path: 'npm-package',
+    });
+    expect(getStep(audit, 'Install the packed tarball with npm').run).toBe(
+      'pnpm exec tsx scripts/consumer-audit.ts install --directory "$RUNNER_TEMP/consumer-audit" --tarball npm-package/factory-factory-*.tgz'
+    );
+    const gate = getStep(audit, 'Audit the installed package');
+    expect(gate.run).toBe(
+      'pnpm exec tsx scripts/consumer-audit.ts audit --directory "$RUNNER_TEMP/consumer-audit" --summary "$GITHUB_STEP_SUMMARY"'
+    );
+    // Unused exceptions fail here: the default, not `--unused-exceptions report`.
+    expect(gate.run).not.toContain('--unused-exceptions');
+    expect(gate['continue-on-error']).toBeUndefined();
+    expect(gate.if).toBeUndefined();
+    const drift = getStep(audit, 'Report drift from the lockfile');
+    expect(drift['continue-on-error']).toBe(true);
+    expect(drift.run).toContain(
+      'drift --directory "$RUNNER_TEMP/consumer-audit" --lockfile pnpm-lock.yaml'
+    );
+  });
+
   it('stages the packed artifact only in the protected OIDC job', () => {
     const stageJob = getJob('stage');
 
-    expect(stageJob.needs).toEqual(['verify', 'consumer']);
+    expect(stageJob.needs).toEqual(['verify', 'consumer', 'consumer-audit']);
     expect(stageJob.if).toBe(
       githubExpression(
         "github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.event.inputs.dry_run != 'true')"
