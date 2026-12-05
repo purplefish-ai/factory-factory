@@ -160,7 +160,6 @@ Useful commands:
 ff serve --help     # Ports, database path, host, and other options
 ff proxy            # Share the app through a password-protected Cloudflare tunnel
 ff tailscale        # Start with private HTTPS access through your Tailscale network
-ff db:studio        # Inspect the local database with Prisma Studio
 ff backup           # Back up the database, encryption key and Codex accounts
 ```
 
@@ -222,18 +221,6 @@ Port selection rejects values outside the integer range 1–65535 before startin
 a process or binding a socket, then checks listening processes with `lsof` on
 Unix. If that check fails, including when another user's listener is hidden, it
 verifies the port with a bind attempt before selecting it.
-
-### Inspect the database
-
-`ff db:studio` uses the bundled Prisma CLI in both installed packages and source
-checkouts (`pnpm db:studio`). It opens the database selected by
-`--database-path`, then `DATABASE_PATH`, then `BASE_DIR/data.db` (default
-`~/factory-factory/data.db`). Relative paths resolve from your current
-directory. Use `--port 5556` to request a specific Studio port; otherwise Prisma
-selects an available port. Set `BROWSER=none` to start Studio without opening a
-browser. Launch failures return a nonzero exit status. The command does not
-download Prisma or other packages. Windows UNC and device paths are rejected
-because Prisma Studio cannot preserve their location; use a local drive path.
 
 ### Database upgrades
 
@@ -466,8 +453,15 @@ Source checkout installation generates the Prisma TypeScript client.
 `pnpm build` regenerates it before compiling the runtime client into
 `dist/prisma/generated`. Published packages ship that compiled client; their
 postinstall only prepares native helper permissions and does not generate an
-unused source client. The Prisma CLI remains a runtime dependency for database
-Studio.
+unused source client. The Prisma CLI is a development dependency, so installed
+packages include neither it nor Prisma Studio.
+
+`pnpm db:studio` opens Prisma Studio on the database the app would use:
+`DATABASE_PATH`, then `BASE_DIR/data.db` (default `~/factory-factory/data.db`).
+Relative paths resolve from the checkout root. Pass `--port 5556` to request a
+specific port; otherwise Prisma selects an available one. Set `BROWSER=none` to
+start Studio without opening a browser. Windows UNC and device paths are
+rejected because Prisma Studio cannot preserve their location.
 
 Development requires Git 2.32 or newer for lint-staged. Builds and typechecks
 use TypeScript 7 through the `@typescript/native` package alias. The

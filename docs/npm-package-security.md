@@ -14,8 +14,15 @@ The November 5, 2026 cleanup moves 45 client-only direct dependencies out of the
 consumer runtime set. The installed macOS arm64 production graph drops from 70
 to 25 direct packages and from 634 to 328 distinct package/version pairs. These
 counts describe the locked checkout graph on that platform, not every possible
-npm consumer resolution. Prisma still brings some browser-related dependencies
-transitively through its CLI.
+npm consumer resolution.
+
+The Prisma CLI is a development dependency: the runtime uses the compiled client
+and its own migration runner, and Prisma Studio is the checkout-only
+`pnpm db:studio`. Keep `prisma` out of `dependencies`;
+`scripts/check-prisma-versions.mjs` rejects it there. That move removed its
+browser-related dependencies, the `prisma` and `@prisma/engines` install
+scripts, and the Effect advisory from npm installs; see the
+[dependency security review](dependency-security.md#targeted-review-of-the-055-export).
 
 CI and the npm release workflow run the tarball through `npm exec` from a
 temporary directory with its own npm cache, then exercise CLI startup, database

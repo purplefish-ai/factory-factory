@@ -12,11 +12,25 @@ const manifest = z
     devDependencies: versionsByName.optional(),
   })
   .parse(JSON.parse(readFileSync(manifestPath, 'utf8')));
-const dependencyNames = ['@prisma/adapter-better-sqlite3', '@prisma/client', 'prisma'];
+// Only the client is a runtime dependency. The build bundles the adapter, and the
+// CLI (generation, development migrations, `pnpm db:studio`) stays out of npm installs.
+const sectionByName = {
+  '@prisma/adapter-better-sqlite3': 'devDependencies',
+  '@prisma/client': 'dependencies',
+  prisma: 'devDependencies',
+};
+const dependencyNames = Object.keys(sectionByName);
 const exactVersion = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 
+for (const [name, section] of Object.entries(sectionByName)) {
+  const other = section === 'dependencies' ? 'devDependencies' : 'dependencies';
+  if (manifest[other]?.[name] !== undefined) {
+    throw new Error(`${name} belongs in ${section}, not ${other}`);
+  }
+}
+
 const versions = dependencyNames.map((name) => {
-  const section = name === '@prisma/adapter-better-sqlite3' ? 'devDependencies' : 'dependencies';
+  const section = sectionByName[name];
   const version = manifest[section]?.[name];
   if (typeof version !== 'string' || !exactVersion.test(version)) {
     throw new Error(`${name} must be pinned exactly in ${section}, got ${String(version)}`);

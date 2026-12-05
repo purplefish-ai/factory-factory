@@ -43,25 +43,42 @@ entry with the same evidence; an age exception does not waive the trust check.
 Do not use organization-wide patterns or turn off either policy to unblock an
 update. No release-age exceptions are currently configured.
 
-The initial trust-policy rollout retains two exact-version exceptions, owned by
-the dependency maintainers and due for re-review by December 5, 2026:
+One exact-version trust exception remains, owned by the dependency maintainers
+and due for re-review by January 5, 2027, or as soon as a stable Prisma 7
+release newer than 7.10.1 is three days old:
 
-- `semver@6.3.1` is a July 10, 2023 legacy-major backport published after Semver
-  7 gained provenance. The registry identifies `lukekarrys` as publisher, the
-  official `npm/node-semver` repository and corresponding git head; the upstream
-  `v6.3.1` tag exists. Babel requires version 6. Registry SHA-512 integrity
-  matches the existing lockfile entry. Remove the exception when its consumers
-  no longer require that major or migrate to a verified release with stronger
-  publishing evidence.
 - `prisma@7.10.1` was published October 15, 2026 by `prismabot`, without the
-  OIDC/provenance evidence present on 7.9.1. The registry identifies the
-  official `prisma/orm` CLI package, its SHA-512 integrity matches the existing
-  lockfile, and the upstream
+  OIDC/provenance evidence present on 7.9.1 (`GitHub Actions` publisher, SLSA
+  provenance from `prisma/prisma`'s `release.yml` on `7.9.x`). The registry
+  identifies the official `prisma/orm` CLI package (`prisma/prisma` redirects
+  there), its SHA-512 integrity matches the lockfile, and the upstream
   [7.10.1 release](https://github.com/prisma/orm/releases/tag/7.10.1) documents
   the transaction fix and security dependency updates. Retain the aligned Prisma
   7 runtime rather than downgrading to recover provenance. Remove the exception
   when a compatible Prisma release restores its publishing evidence, after
   database and packaging verification.
+
+  The December 5, 2026 re-review found no such release: 7.10.1 is still the
+  newest stable Prisma 7, 7.10.0 was also published by `prismabot` without
+  provenance, and the newest `7.11.0-dev` snapshot has none either. The
+  provenance of the `latest` 8.0 release candidate does not qualify; the Prisma
+  8 major is not a routine upgrade (see
+  [upgrade compatibility](#upgrade-compatibility)). The Prisma CLI became a
+  development dependency the same day, so the exception now covers repository
+  installs only: generation, development migrations, `pnpm check:migrations` and
+  `pnpm db:studio`. npm users install `@prisma/client`, whose optional `prisma`
+  peer npm does not install.
+
+The same re-review removed the `semver@6.3.1` exception. Babel 7's `@babel/core`
+and `@babel/helper-compilation-targets` (through Storybook's React doc
+generator) still request `^6.3.1`. The lockfile now resolves
+[`semver@6.3.2`](https://github.com/npm/node-semver/releases/tag/v6.3.2),
+published November 2, 2026 by `GitHub Actions` with SLSA provenance from
+`npm/node-semver`'s `release-integration.yml` on `release/v6`. Its git head
+matches the upstream `v6.3.2` tag; the provenance commit is the next commit on
+that branch, which changes only the publishing workflow. The release backports
+Semver 7's range-parsing performance fix, and its registry integrity matches the
+lockfile.
 
 These checks explain bounded compatibility decisions, not proof that missing
 provenance is harmless or that the packages are reproducible from source. No
@@ -156,14 +173,23 @@ The November 6, 2026 source review established these bounded dispositions:
   [npm package security](npm-package-security.md). Its remaining install-script,
   filesystem and process alerts describe capabilities still present; they have
   not been eliminated by this change.
-- **The Prisma CLI graph remains installed for a supported command.** Startup,
-  updates and `ff db:migrate` use the application's direct SQLite migration
-  runner in `src/backend/migrate.ts`. However, `ff db:studio` resolves and runs
-  `prisma/build/index.js`. The installed `prisma@7.10.1` manifest directly
-  includes `@prisma/dev`, `@prisma/studio-core`, MySQL and PostgreSQL clients;
-  moving Prisma to development dependencies would break Studio for consumers.
-  Optional-tool packaging is a follow-up design decision. This reachability
-  check does not clear every transitive package's behavior or license alerts.
+- **The Prisma CLI is no longer installed for npm users.** Startup, updates and
+  `ff db:migrate` use the application's direct SQLite migration runner in
+  `src/backend/migrate.ts`. Its only runtime use was `ff db:studio`, which was
+  removed on December 5, 2026; Prisma Studio remains a checkout-only
+  `pnpm db:studio` command and `prisma` is a development dependency. A clean
+  macOS arm64 `npm install` of the packed tarball, each in a fresh directory and
+  npm cache, went from 357 to 236 lockfile packages (319 to 198 installed, 318
+  to 197 reachable from `factory-factory`) and from four install scripts to two
+  (`factory-factory` and `node-pty`; `prisma` and `@prisma/engines` are gone).
+  `npm audit --omit=dev` went from four high entries (`effect`,
+  `@prisma/config`, `prisma` and `factory-factory`), all from
+  GHSA-7589-6fvf-x4pw in `effect@3.20.0` through `prisma` → `@prisma/config`, to
+  none: the repository's Effect override never applied to npm users. The
+  published 0.5.16 tarball measured the same as the "before" artifact. Removing
+  the CLI also removes `@prisma/dev`, `@prisma/studio-core` and the MySQL and
+  PostgreSQL clients from the consumer graph. This does not clear the remaining
+  packages' behavior or license alerts.
 - **Reviewed Markdown paths already have controls.** Chat uses ReactMarkdown's
   URL policy and literal HTML handling; its Streamdown adapter disables the
   default raw-HTML plugins. PR comments run `rehypeRaw` followed by

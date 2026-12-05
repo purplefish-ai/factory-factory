@@ -12,11 +12,11 @@ minimumReleaseAge: 4320
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
 trustPolicy: no-downgrade
-# Existing releases reviewed against registry metadata, lock integrity and upstream
-# releases; dependency maintainers re-review by 2026-12-05 (see security docs).
+# Reviewed against registry metadata, lock integrity and upstream releases (last on
+# 2026-12-05). The Prisma CLI is a development dependency, so this covers repository
+# installs only; dependency maintainers re-review by 2027-01-05 (see security docs).
 trustPolicyExclude:
   - prisma@7.10.1
-  - semver@6.3.1
 
 allowBuilds:
   '@prisma/engines@7.10.1': true
