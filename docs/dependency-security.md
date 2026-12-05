@@ -286,11 +286,13 @@ single-document lockfile generation.
 
 Dependabot checks npm dependencies and GitHub Actions weekly, with five npm and
 three Actions PRs allowed at a time. Prisma's three coordinated packages and the
-Storybook packages are grouped. CodeQL action steps are also grouped because
-`init` and `analyze` require matching versions. Security-update PRs must also be
-enabled in repository settings; the configuration file alone does not enable
-them. Dependency PRs require normal CI and review. There is no automatic merge
-rule.
+Storybook packages are grouped. The provider adapters and the runtimes the
+application also depends on are ignored, because a runtime change needs a new
+recorded session (see Upgrade compatibility). CodeQL action steps are also
+grouped because `init` and `analyze` require matching versions. Security-update
+PRs must also be enabled in repository settings; the configuration file alone
+does not enable them. Dependency PRs require normal CI and review. There is no
+automatic merge rule.
 
 ## Running the audit
 
@@ -427,3 +429,15 @@ schema references for fast-uri, application and MCP routes for path-to-regexp,
 and the released ACP adapter contracts for Anthropic's SDK. Package installation
 and peer dependency resolution are necessary checks but do not establish runtime
 compatibility.
+
+The application's `@anthropic-ai/claude-agent-sdk` stays at the exact version
+`@agentclientprotocol/claude-agent-acp` pins. A different version installs a
+second SDK and its native Claude CLI (over 300 MB on macOS arm64), and direct
+`query()` calls (plan usage, disposable inference) then run a different CLI from
+ACP sessions and from the published `factoryFactoryRuntimeVersions`.
+`src/backend/testing/upstream-recordings-versions.test.ts` fails on a mismatch,
+and Dependabot ignores both packages, so they change together in the pull
+request that records the new runtime. Claude ACP 0.103.0 and later reject the
+deep `dist/` imports that `src/backend/lib/claude-cli-command.ts` and the
+upstream controls integration test use, so moving the adapter past 0.102.0 needs
+those replaced as well as a new recording.

@@ -114,6 +114,21 @@ describe.each(providers.map((provider) => [provider.tool, provider] as const))(
       expect(pin).toBe(provider.runtimeVersion);
     });
 
+    it('keeps the runtime the application depends on at the adapter version, so an install holds one copy', () => {
+      // Each copy of the Claude Agent SDK brings its own native CLI of over 300 MB, and a
+      // direct query() would run a different CLI from ACP sessions and the published version.
+      const appPin = app.dependencies?.[provider.runtime];
+      expect(appPin, `${provider.runtime} must be declared in package.json`).toBeDefined();
+      const adapterPin = provider.adapterManifest.dependencies?.[provider.runtime];
+      expect(
+        appPin,
+        `package.json pins ${provider.runtime} ${appPin}, but ${provider.adapter} ${provider.adapterManifest.version} declares ${adapterPin} and resolves ${provider.runtimeVersion}. Change them together.`
+      ).toBe(provider.runtimeVersion);
+      if (adapterPin && EXACT.test(adapterPin)) {
+        expect(appPin).toBe(adapterPin);
+      }
+    });
+
     it('is not updated by Dependabot, which cannot record a session', () => {
       const npm = z
         .object({
@@ -127,11 +142,10 @@ describe.each(providers.map((provider) => [provider.tool, provider] as const))(
         .parse(parse(readFileSync(join(repository, '.github', 'dependabot.yml'), 'utf8')))
         .updates.find((update) => update['package-ecosystem'] === 'npm');
       const ignored = new Set(npm?.ignore?.map((rule) => rule['dependency-name']));
-      // A runtime the adapter pins itself is not one of the application's dependencies to update.
-      const adapterPin = provider.adapterManifest.dependencies?.[provider.runtime];
-      const pinnedHere = !(adapterPin && EXACT.test(adapterPin));
+      // The application's own copy of a runtime moves only with its adapter.
+      const dependedOnHere = app.dependencies?.[provider.runtime] !== undefined;
       expect(ignored.has(provider.adapter)).toBe(true);
-      expect(ignored.has(provider.runtime)).toBe(pinnedHere);
+      expect(ignored.has(provider.runtime)).toBe(dependedOnHere);
     });
   }
 );

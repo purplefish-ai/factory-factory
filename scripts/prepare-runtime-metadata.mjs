@@ -25,7 +25,8 @@ function resolvedRuntimeVersion(adapter, runtime) {
   ).version;
 }
 
-// A publish/pack lifecycle step only: never stamp ranges or the app's different direct SDK.
+// A publish/pack lifecycle step only. Stamp what the adapters resolve, never ranges or the
+// application's own runtime pins (upstream-recordings-versions.test.ts keeps those equal).
 manifest.factoryFactoryRuntimeVersions = {
   claude: resolvedRuntimeVersion(
     '@agentclientprotocol/claude-agent-acp',
