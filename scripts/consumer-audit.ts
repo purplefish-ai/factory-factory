@@ -152,16 +152,34 @@ export interface Finding {
   path: string[] | null;
 }
 
+/**
+ * Each installed copy an advisory affects. npm lists `nodes` per package, so
+ * with several copies installed, only those in the advisory's range count. A
+ * range this parser does not read, an unknown version, or a filter that would
+ * leave nothing keeps every copy, so the audit fails closed.
+ */
 export function findingsFor(report: AuditReport, graph: InstalledGraph): Finding[] {
-  return report.advisories.flatMap((advisory) =>
+  return report.advisories.flatMap((advisory) => {
     // An advisory npm locates nowhere still fails, with an unknown version.
-    (advisory.nodes.length > 0 ? advisory.nodes : ['(not reported)']).map((location) => ({
-      advisory,
-      version: installedVersionAt(graph, location) ?? 'unknown',
-      location,
-      path: dependencyPath(graph, location),
-    }))
-  );
+    const copies = (advisory.nodes.length > 0 ? advisory.nodes : ['(not reported)']).map(
+      (location) => ({
+        advisory,
+        version: installedVersionAt(graph, location) ?? 'unknown',
+        location,
+        path: dependencyPath(graph, location),
+      })
+    );
+    const range = parseRange(advisory.range);
+    if (range === null) {
+      return copies;
+    }
+    const affected = copies.filter(
+      ({ version }) =>
+        compareVersions(version, '0.0.0') === null ||
+        satisfies(version, range, { includePrerelease: true })
+    );
+    return affected.length > 0 ? affected : copies;
+  });
 }
 
 // Exception version ranges: comparators of exact versions, space-separated
@@ -191,6 +209,23 @@ export function parseRange(range: string): Comparator[][] | null {
   return parsed;
 }
 
+// SemVer: numeric identifiers sort numerically and before alphanumeric ones,
+// which sort by ASCII.
+function compareIdentifiers(x: string, y: string): number {
+  const xNumeric = /^\d+$/.test(x);
+  const yNumeric = /^\d+$/.test(y);
+  if (xNumeric && yNumeric) {
+    return Math.sign(Number(x) - Number(y));
+  }
+  if (xNumeric !== yNumeric) {
+    return xNumeric ? -1 : 1;
+  }
+  if (x === y) {
+    return 0;
+  }
+  return x < y ? -1 : 1;
+}
+
 function comparePrerelease(left: string | undefined, right: string | undefined): number {
   if (left === right) {
     return 0;
@@ -210,10 +245,9 @@ function comparePrerelease(left: string | undefined, right: string | undefined):
     if (x === undefined || y === undefined) {
       return x === undefined ? -1 : 1;
     }
-    const numeric = /^\d+$/.test(x) && /^\d+$/.test(y);
-    const order = numeric ? Number(x) - Number(y) : x.localeCompare(y);
+    const order = compareIdentifiers(x, y);
     if (order !== 0) {
-      return Math.sign(order);
+      return order;
     }
   }
   return 0;
@@ -235,21 +269,39 @@ export function compareVersions(left: string, right: string): number | null {
   return comparePrerelease(a[5], b[5]);
 }
 
-export function satisfies(version: string, range: Comparator[][]): boolean {
-  return range.some((set) =>
-    set.every(({ operator, version: bound }) => {
-      const order = compareVersions(version, bound);
-      if (order === null) {
-        return false;
-      }
-      return {
-        '<': order < 0,
-        '<=': order <= 0,
-        '>': order > 0,
-        '>=': order >= 0,
-        '=': order === 0,
-      }[operator];
-    })
+const release = (version: string) => version.split('-')[0];
+
+/**
+ * Whether a version is in a range. As in npm's semver, a prerelease matches
+ * only a set that names a prerelease of the same release, unless
+ * `includePrerelease` is set (used to keep copies an advisory may affect).
+ */
+export function satisfies(
+  version: string,
+  range: Comparator[][],
+  { includePrerelease = false } = {}
+): boolean {
+  const prerelease = version.includes('-');
+  return range.some(
+    (set) =>
+      (includePrerelease ||
+        !prerelease ||
+        set.some(
+          ({ version: bound }) => bound.includes('-') && release(bound) === release(version)
+        )) &&
+      set.every(({ operator, version: bound }) => {
+        const order = compareVersions(version, bound);
+        if (order === null) {
+          return false;
+        }
+        return {
+          '<': order < 0,
+          '<=': order <= 0,
+          '>': order > 0,
+          '>=': order >= 0,
+          '=': order === 0,
+        }[operator];
+      })
   );
 }
 

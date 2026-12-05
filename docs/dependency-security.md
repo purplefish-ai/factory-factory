@@ -329,7 +329,8 @@ fields:
 - `package`: the vulnerable package's name.
 - `versions`: the installed versions covered, as exact versions with `<`, `<=`,
   `>`, `>=` or `=`, joined by spaces (all must hold) or `||` (either set). No
-  `^`, `~` or `x` ranges.
+  `^`, `~` or `x` ranges. As in npm's semver, a prerelease version matches only
+  a set that names a prerelease of the same release.
 - `reason`: why users are not affected or why no fix can ship yet, in more than
   20 characters.
 - `expires`: a `YYYY-MM-DD` date (UTC) at most 90 days ahead. The entry covers

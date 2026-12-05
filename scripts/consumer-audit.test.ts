@@ -212,6 +212,49 @@ it('keeps an advisory npm reports at no location as a finding with an unknown ve
   expect(applyExceptions(findings, [EXCEPTION]).failing).toHaveLength(1);
 });
 
+it('applies an advisory only to the installed copies in its range', () => {
+  const project = consumer();
+  mkdirSync(join(project, 'node_modules/prisma/node_modules/effect'), { recursive: true });
+  writeFileSync(
+    join(project, 'node_modules/prisma/node_modules/effect/package.json'),
+    JSON.stringify({ name: 'effect', version: '3.23.0' })
+  );
+  const report = structuredClone(AUDIT_0_5_16);
+  report.vulnerabilities.effect.nodes = [
+    'node_modules/effect',
+    'node_modules/prisma/node_modules/effect',
+  ];
+  const graph = installedGraph(project, 'factory-factory');
+  const locations = (advisoryRange: string) => {
+    report.vulnerabilities.effect.via = [{ ...EFFECT_ADVISORY, range: advisoryRange }];
+    return findingsFor(parseAuditReport(report), graph).map(({ location }) => location);
+  };
+  expect(locations('<=3.22.0')).toEqual(['node_modules/effect']);
+  expect(locations('>=3.23.0 <3.24.0')).toEqual(['node_modules/prisma/node_modules/effect']);
+  // Ranges it cannot read, or that match no copy, keep every copy.
+  expect(locations('3.x')).toHaveLength(2);
+  expect(locations('<1.0.0')).toHaveLength(2);
+});
+
+it('reads the version of a copy npm records but did not install from its lockfile', () => {
+  const project = consumer();
+  writeFileSync(
+    join(project, 'package-lock.json'),
+    JSON.stringify({
+      lockfileVersion: 3,
+      packages: { 'node_modules/@scope/binary-darwin': { version: '1.2.3', optional: true } },
+    })
+  );
+  const report = structuredClone(AUDIT_0_5_16);
+  report.vulnerabilities.effect.nodes = ['node_modules/@scope/binary-darwin'];
+  const [finding] = findingsFor(
+    parseAuditReport(report),
+    installedGraph(project, 'factory-factory')
+  );
+  expect(finding?.version).toBe('1.2.3');
+  expect(finding?.path).toBeNull();
+});
+
 describe('exception version ranges', () => {
   it('accepts only exact comparator ranges', () => {
     expect(parseRange('3.20.0')).toEqual([[{ operator: '=', version: '3.20.0' }]]);
@@ -235,6 +278,17 @@ describe('exception version ranges', () => {
     expect(compareVersions('1.0.0-beta', '1.0.0')).toBe(-1);
     expect(compareVersions('1.0.0-alpha', '1.0.0-alpha.1')).toBe(-1);
     expect(compareVersions('not-a-version', '1.0.0')).toBeNull();
+  });
+
+  it('matches a prerelease only when the set names a prerelease of the same release', () => {
+    expect(satisfies('2.0.0-rc.1', parseRange('<2.0.0') ?? [])).toBe(false);
+    expect(satisfies('2.0.0-rc.1', parseRange('>=2.0.0-rc.0 <2.0.0') ?? [])).toBe(true);
+    expect(satisfies('2.0.0-rc.1', parseRange('<2.0.0') ?? [], { includePrerelease: true })).toBe(
+      true
+    );
+    // Numeric identifiers sort before alphanumeric ones.
+    expect(compareVersions('1.0.0-1', '1.0.0-alpha')).toBe(-1);
+    expect(compareVersions('1.0.0-Beta', '1.0.0-alpha')).toBe(-1);
   });
 
   it('matches a version against any comparator set', () => {

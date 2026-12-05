@@ -98,7 +98,9 @@ The report lists each advisory with its shortest dependency path from
   have removed the package. When it finds advisories the run fails; a scheduled
   run, or a manual one with `open_issue`, also opens or updates the one open
   issue labelled `published-package-advisory` with the advisories, their paths
-  and what to do. It does not close the issue when a later run passes.
+  and what to do. It does not close the issue when a later run passes. An
+  install or audit error, or an invalid or expired exception, fails the run
+  without touching the issue.
 
 The fix for an advisory npm users get is in `package.json`: raise the direct
 dependency that brings the package in to a release whose ranges exclude the

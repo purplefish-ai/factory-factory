@@ -76,7 +76,8 @@ jobs:
             exit 1
           fi
           pnpm exec tsx scripts/consumer-audit.ts install --directory "$RUNNER_TEMP/consumer-audit" --package "factory-factory@$REQUESTED"
-          echo "version=$(jq -er .version "$RUNNER_TEMP/consumer-audit/node_modules/factory-factory/package.json")" >> "$GITHUB_OUTPUT"
+          version=$(jq -er .version "$RUNNER_TEMP/consumer-audit/node_modules/factory-factory/package.json")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # Exceptions for advisories a later release fixed are reported, not failed.
       - name: Audit the installed package

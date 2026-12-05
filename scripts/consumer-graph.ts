@@ -370,10 +370,21 @@ export function dependencyPath(graph: InstalledGraph, location: string): string[
 /** The version installed at a location relative to the consumer project, if any. */
 export function installedVersionAt(graph: InstalledGraph, location: string): string | null {
   const absolute = join(graph.projectDirectory, location);
-  if (!existsSync(join(absolute, 'package.json'))) {
+  if (existsSync(join(absolute, 'package.json'))) {
+    return readManifest(absolute).version;
+  }
+  // npm audits its lockfile, which also records optional packages for other
+  // platforms that it never put on disk.
+  const lockfile = join(graph.projectDirectory, 'package-lock.json');
+  if (!existsSync(lockfile)) {
     return null;
   }
-  return readManifest(absolute).version;
+  const lock = z
+    .looseObject({
+      packages: z.record(z.string(), z.looseObject({ version: z.string().optional() })),
+    })
+    .parse(JSON.parse(readFileSync(lockfile, 'utf8')));
+  return lock.packages[location]?.version ?? null;
 }
 
 export interface DriftEntry {
