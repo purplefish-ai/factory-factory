@@ -30,11 +30,11 @@ export interface SessionLifecycleWorkspaceBridge {
 
 /** Captured caller currentness carried through session configuration and provider effects. */
 export interface SessionCallerGuard {
-  check(): Promise<void>;
+  check: () => Promise<void>;
   /** Present only when the caller also owns a synchronous local authority fence. */
-  assertCurrent?(): void;
+  assertCurrent?: () => void;
   /** Called synchronously at the ACP provider send boundary, after all checks. */
-  onBeforePromptSend?(): void;
+  onBeforePromptSend?: () => void;
 }
 
 /** Queued message dispatch callback needed by session lifecycle service */

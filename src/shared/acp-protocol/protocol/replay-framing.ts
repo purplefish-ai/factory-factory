@@ -70,7 +70,7 @@ export class SessionReplayAssembler {
     this.pending = null;
   }
 
-  accept(data: unknown, now = Date.now()): unknown | null {
+  accept(data: unknown, now = Date.now()): unknown {
     const type = typeof data === 'object' && data !== null && 'type' in data ? data.type : null;
     if (type !== 'session_replay_chunk') {
       if (type === 'session_replay_batch') {
@@ -177,7 +177,7 @@ export class SessionReplayAssembler {
     }
   }
 
-  private acceptChunk(data: unknown, now: number): unknown | null {
+  private acceptChunk(data: unknown, now: number): unknown {
     const frame = SessionReplayChunkSchema.parse(data);
     // Measure each event once, for both the frame bound and the replay total.
     const eventBytes = frame.encoding === 'events' ? frame.replayEvents.map(jsonBytes) : [];

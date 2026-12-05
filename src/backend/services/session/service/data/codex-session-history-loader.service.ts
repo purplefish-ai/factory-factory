@@ -568,7 +568,7 @@ function parseJsonLineWithLogging(params: {
   line: string;
   filePath: string;
   lineNumber: number;
-}): unknown | null {
+}): unknown {
   try {
     return JSON.parse(params.line);
   } catch (error) {

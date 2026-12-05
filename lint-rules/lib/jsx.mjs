@@ -1,8 +1,12 @@
 // JSX helpers shared by several rules.
 export function jsxTagName(node) {
-  return node.type === 'JSXMemberExpression'
-    ? `${jsxTagName(node.object)}.${node.property.name}`
-    : node.name;
+  if (node.type === 'JSXMemberExpression') {
+    return `${jsxTagName(node.object)}.${node.property.name}`;
+  }
+  if (node.type === 'JSXNamespacedName') {
+    return `${node.namespace.name}:${node.name.name}`;
+  }
+  return node.name;
 }
 
 export function jsxAttribute(opening, name) {

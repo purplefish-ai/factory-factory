@@ -69,7 +69,7 @@ function isButtonIcon(node) {
     return false;
   }
   const name = jsxTagName(node.openingElement.name);
-  if (name === 'svg' || /Icon$/.test(name) || /(?:^|\.)Icons?\./.test(name)) {
+  if (name === 'svg' || name.endsWith('Icon') || /(?:^|\.)Icons?\./.test(name)) {
     return true;
   }
   // Hidden text, such as an aria-hidden glyph or label, shows but names nothing.

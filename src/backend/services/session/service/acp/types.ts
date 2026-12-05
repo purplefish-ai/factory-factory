@@ -21,7 +21,7 @@ export interface AcpMcpServerConfig {
 export type WorkspaceMcpGrant = {
   token: string;
   environment: Record<string, string>;
-  revoke(): void;
+  revoke: () => void;
 };
 
 export interface AcpClientOptions {
@@ -53,7 +53,7 @@ export interface AcpClientOptions {
   /** MCP servers to register with the agent session */
   mcpServers?: AcpMcpServerConfig[];
   /** Trusted, incarnation-scoped factory for the workspace MCP process. */
-  prepareWorkspaceMcpGrant?(incarnationId: string): Promise<WorkspaceMcpGrant | null>;
+  prepareWorkspaceMcpGrant?: (incarnationId: string) => Promise<WorkspaceMcpGrant | null>;
 }
 
 export interface AcpSessionState {

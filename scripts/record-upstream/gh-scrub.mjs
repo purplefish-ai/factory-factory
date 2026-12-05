@@ -422,10 +422,10 @@ function authStatusLine(line, context) {
   ) {
     return line;
   }
-  if (/^- Token: /.test(rest)) {
+  if (rest.startsWith('- Token: ')) {
     return `${indent}- Token: gho_************************************`;
   }
-  if (/^- Token scopes: /.test(rest)) {
+  if (rest.startsWith('- Token scopes: ')) {
     return `${indent}- Token scopes: 'gist', 'read:org', 'repo', 'workflow'`;
   }
   return LINE;
@@ -459,7 +459,7 @@ function activeAccountOnly(lines) {
   const kept = [];
   for (const block of blocks) {
     const inactive =
-      ACCOUNT_LINE.test(block[0]) && !block.some((line) => /- Active account: true$/.test(line));
+      ACCOUNT_LINE.test(block[0]) && !block.some((line) => line.endsWith('- Active account: true'));
     if (!inactive) {
       kept.push(block);
     } else if (kept.at(-1)?.join('') === '') {

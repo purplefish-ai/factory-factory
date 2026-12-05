@@ -17,7 +17,7 @@ const ICON_HORIZONTAL_MARGIN_CLASS =
 
 function isIconElement(opening) {
   const name = jsxTagName(opening.name);
-  return name === 'svg' || /Icon$/.test(name) || /(?:^|\.)Icons?\./.test(name);
+  return name === 'svg' || name.endsWith('Icon') || /(?:^|\.)Icons?\./.test(name);
 }
 
 /** Icons rendered among a control's children, through conditionals, fragments and wrappers. */

@@ -44,7 +44,7 @@ const DECLARATION = /\.d\.([mc]?)ts(x?)$/;
  * Patterns are sorted longest prefix first, the order TypeScript matches them.
  */
 export function loadPathAliases(configPath) {
-  const { config, error } = ts.readConfigFile(configPath, ts.sys.readFile);
+  const { config, error } = ts.readConfigFile(configPath, (filePath) => ts.sys.readFile(filePath));
   if (error) {
     throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'));
   }

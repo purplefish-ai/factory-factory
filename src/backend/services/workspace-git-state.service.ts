@@ -812,11 +812,12 @@ export class WorkspaceGitStateService {
   ): Promise<WorkspaceGitStateSnapshot['base'] & { stats: WorkspaceGitStats }> {
     const mergeBase = await this.findMergeBase(input, runGit, revisions);
     const diffArgs = mergeBase ? ['diff', '--numstat', mergeBase] : ['diff', '--numstat'];
-    const diffs = [
+    const [numstatResult, nameStatusResult] = await Promise.all([
       runGit(diffArgs, input.worktreePath),
-      mergeBase ? runGit(['diff', '--name-status', mergeBase], input.worktreePath) : null,
-    ] as const;
-    const [numstatResult, nameStatusResult] = await Promise.all(diffs);
+      mergeBase
+        ? runGit(['diff', '--name-status', mergeBase], input.worktreePath)
+        : Promise.resolve(null),
+    ]);
     const base: WorkspaceGitStateSnapshot['base'] & { stats: WorkspaceGitStats } = {
       mergeBase,
       noMergeBase: mergeBase === null,

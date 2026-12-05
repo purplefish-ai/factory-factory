@@ -39,7 +39,7 @@ function assertSteerableMessage(message: QueuedMessage, allowMail: boolean): voi
 }
 
 type MailSteering = {
-  onInjected(): Promise<boolean>;
+  onInjected: () => Promise<boolean>;
   releaseForDispatch(): void;
   receipt: MailSignalReceipt;
 };

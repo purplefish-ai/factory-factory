@@ -21,7 +21,7 @@ export interface UpdateSupervisorPort {
 interface Dependencies {
   release: { check(): Promise<{ currentVersion: string; notices: UpdateNotice[] }> };
   admission: ApplicationUpdateAdmission;
-  hasWork(): boolean;
+  hasWork: () => boolean;
   jobs: Pick<JobRunner, 'register' | 'start' | 'stop'>;
   supervisor?: UpdateSupervisorPort;
   manualCommand?: string;

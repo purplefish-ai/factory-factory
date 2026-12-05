@@ -14,7 +14,7 @@ interface Props {
   queuedMessageIds?: ReadonlySet<string>;
   pendingMessageIds: ReadonlySet<string>;
   enabled: boolean;
-  onJump(key: string): void;
+  onJump: (key: string) => void;
 }
 
 // The preview is 36px tall with 4px top padding. Leave another 16px before pinning.

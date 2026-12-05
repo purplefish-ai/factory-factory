@@ -13,12 +13,12 @@ export interface PRMonitoringMenuProps {
   deliveryMode: PRDeliveryMode;
   pending: boolean;
   pauseReason?: string | null;
-  onResume?(): void;
+  onResume?: () => void;
   /** Opens a confirmation; discarding a blocked delivery never resends it. */
-  onDiscardBlocked?(): void;
-  onToggle(enabled: boolean): void;
-  onDeliveryMode(mode: PRDeliveryMode): void;
-  onChangeRecipient(): void;
+  onDiscardBlocked?: () => void;
+  onToggle: (enabled: boolean) => void;
+  onDeliveryMode: (mode: PRDeliveryMode) => void;
+  onChangeRecipient: () => void;
 }
 export function PRMonitoringMenuItems({
   enabled,
