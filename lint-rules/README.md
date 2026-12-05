@@ -156,19 +156,20 @@ without a reason or a listed file no longer reports the rule.
 
 ### Rules carried over from Biome
 
-These Oxlint rules replace Biome rules the repository relied on:
+These Oxlint rules replace Biome rules the repository relied on. Biome keeps its
+own copies of the rules still in `biome.json` until it is removed:
 
-| Biome                                     | Oxlint                                                                       |
-| ----------------------------------------- | ---------------------------------------------------------------------------- |
-| `useAwait`                                | `typescript/require-await`                                                   |
-| `noEmptyBlockStatements`                  | `no-empty`, `no-empty-function`, `no-empty-static-block`                     |
-| `noConfusingVoidType`                     | `typescript/no-invalid-void-type`                                            |
-| `noBannedTypes`                           | `no-wrapper-object-types`, `no-unsafe-function-type`, `no-empty-object-type` |
-| `noAccumulatingSpread`                    | `oxc/no-accumulating-spread`                                                 |
-| `useOptionalChain`                        | `typescript/prefer-optional-chain`                                           |
-| `useHookAtTopLevel`                       | `react/rules-of-hooks`                                                       |
-| `noAssignInExpressions`                   | `no-cond-assign` (`always`), `no-return-assign` (`except-parens`)            |
-| `noFloatingPromises`, `noMisusedPromises` | `typescript/no-floating-promises`, `typescript/no-misused-promises`          |
+| Biome                                                                  | Oxlint                                                                       |
+| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `useAwait`                                                             | `typescript/require-await`                                                   |
+| `noEmptyBlockStatements`                                               | `no-empty`, `no-empty-function`, `no-empty-static-block`                     |
+| `noConfusingVoidType`                                                  | `typescript/no-invalid-void-type`                                            |
+| `noBannedTypes`                                                        | `no-wrapper-object-types`, `no-unsafe-function-type`, `no-empty-object-type` |
+| `noAccumulatingSpread`                                                 | `oxc/no-accumulating-spread`                                                 |
+| `useOptionalChain`                                                     | `typescript/prefer-optional-chain`                                           |
+| `useHookAtTopLevel`                                                    | `react/rules-of-hooks`                                                       |
+| `noAssignInExpressions`                                                | `no-cond-assign` (`always`), `no-return-assign` (`except-parens`)            |
+| `noFloatingPromises`, `noMisusedPromises` (already removed from Biome) | `typescript/no-floating-promises`, `typescript/no-misused-promises`          |
 
 `require-await`, `no-invalid-void-type` and `rules-of-hooks` are off where
 `unbound-method` is. Async `vi.fn` mocks keep the asynchronous contract of what
