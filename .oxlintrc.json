@@ -121,9 +121,56 @@
     "typescript/prefer-optional-chain": "error",
     "react/rules-of-hooks": "error",
     "no-cond-assign": ["error", "always"],
-    "no-return-assign": ["error", "except-parens"]
+    "no-return-assign": ["error", "except-parens"],
+    "jsx-a11y/anchor-ambiguous-text": "error",
+    "no-regex-spaces": "error",
+    "prefer-rest-params": "error",
+    "no-sequences": "error",
+    "no-extra-label": "error",
+    "no-lone-blocks": "error",
+    "no-unneeded-ternary": "error",
+    "prefer-arrow-callback": ["error", { "allowNamedFunctions": true }],
+    "no-case-declarations": "error",
+    "radix": "error",
+    "no-array-constructor": "error",
+    "no-labels": ["error", { "allowLoop": true }],
+    "no-fallthrough": "error",
+    "default-case-last": "error",
+    "no-useless-constructor": "error",
+    "no-constructor-return": "error",
+    "no-script-url": "error",
+    "no-label-var": "error",
+    "no-proto": "error",
+    "no-prototype-builtins": "error",
+    "no-self-compare": "error",
+    "no-template-curly-in-string": "error",
+    "react/jsx-no-useless-fragment": ["error", { "allowExpressions": true }],
+    "react/jsx-no-target-blank": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "typescript/prefer-literal-enum-member": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/adjacent-overload-signatures": "error",
+    "unicorn/prefer-array-index-of": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/no-useless-switch-case": "error",
+    "unicorn/prefer-date-now": "error",
+    "unicorn/prefer-math-min-max": "error",
+    "unicorn/prefer-dom-node-text-content": "error",
+    "unicorn/prefer-modern-math-apis": "error",
+    "unicorn/no-document-cookie": "error",
+    "oxc/approx-constant": "error",
+    "oxc/misrefactored-assign-op": "error",
+    "oxc/no-const-enum": "error",
+    "prefer-numeric-literals": "error",
+    "prefer-regex-literals": "error"
   },
   "overrides": [
+    {
+      "files": ["lint-rules/**/*.test.ts", "scripts/**/*.test.ts"],
+      "rules": {
+        "no-template-curly-in-string": "off"
+      }
+    },
     {
       "files": ["**/*.{js,jsx,mjs,cjs}"],
       "rules": {
@@ -491,6 +538,7 @@
         "typescript/require-await": "off",
         "typescript/no-invalid-void-type": "off",
         "react/rules-of-hooks": "off",
+        "no-script-url": "off",
         "complexity": "off",
         "max-depth": "off"
       }

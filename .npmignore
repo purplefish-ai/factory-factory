@@ -10,7 +10,6 @@ scripts/
 *.config.cjs
 *.config.mjs
 tsconfig*.json
-biome.json
 .dependency-cruiser.cjs
 
 # Documentation and metadata
