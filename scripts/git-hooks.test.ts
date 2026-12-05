@@ -43,7 +43,7 @@ function git(cwd: string, ...args: string[]) {
 }
 
 function hooksPath(cwd: string) {
-  return spawnSync('git', ['config', '--get', 'core.hooksPath'], {
+  return spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
     cwd,
     encoding: 'utf8',
     env: environment,
@@ -87,10 +87,16 @@ describe('prepare', () => {
     expect(hooksPath(root)).toBe('.husky');
   });
 
-  it('succeeds without changing an enclosing repository when this is not a checkout', () => {
+  it.each([
+    ['has no .git', false],
+    ['has a .git that is not a repository', true],
+  ])('leaves an enclosing repository alone when the package %s', (_, invalidGit) => {
     const outer = repository();
     const archive = join(outer, 'source-archive');
     mkdirSync(archive);
+    if (invalidGit) {
+      mkdirSync(join(archive, '.git'));
+    }
     expect(runPrepare(archive).status).toBe(0);
     expect(hooksPath(outer)).toBe('');
   });
@@ -133,6 +139,10 @@ describe('pre-commit hook', () => {
       'pnpm exec lint-staged',
       'pnpm run typecheck',
     ]);
-    expect(spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root }).status).not.toBe(0);
+    const head = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], {
+      cwd: root,
+      env: environment,
+    });
+    expect(head.status).not.toBe(0);
   });
 });
