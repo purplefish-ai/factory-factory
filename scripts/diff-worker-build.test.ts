@@ -42,19 +42,18 @@ describe('diff worker production bundle', () => {
           data: {
             lines: [{ type: 'addition', content: 'const greeting = "hello";' }],
             language: 'typescript',
-            theme: { keyword: { color: 'purple' } },
           },
         });
         expect(reply).toBeDefined();
         expect(reply).not.toBeNull();
         // Maps come from another JS realm, so compare iterable entries.
         const entries = Array.from(
-          reply as Map<number, Array<{ content: string; style?: { color: string } }>>
+          reply as Map<number, Array<{ content: string; className?: string }>>
         );
         expect(entries[0]?.[1].map((token) => token.content).join('')).toBe(
           'const greeting = "hello";'
         );
-        expect(entries[0]?.[1]).toContainEqual({ content: 'const', style: { color: 'purple' } });
+        expect(entries[0]?.[1]).toContainEqual({ content: 'const', className: 'token keyword' });
       } else {
         throw new Error('Expected a single worker build');
       }
