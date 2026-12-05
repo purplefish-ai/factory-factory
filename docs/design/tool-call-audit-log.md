@@ -224,8 +224,12 @@ audit observers**, fed by the ACP event processor through `acp-tool-audit.ts`:
   audit capsule looks them up by `sessionId` in its drain, off the hot path.
 - The context exists for every session. A session with no registered workspace
   still produces records.
-- `intent` is reported the first time a call's input is non-empty, once per
-  call.
+- `intent` is reported once per call, the first time its input is known: when it
+  is non-empty, or when the provider reports an input at all (a `rawInput`, even
+  `{}`). The second case is how a call with no arguments, such as an MCP tool
+  named `deploy`, is recorded before it runs or is denied. A call whose provider
+  never reports an input has no `intent`; its `permission` and `completed`
+  records still carry it.
 - A result carries `isError`, the last ACP status, and `exitCode` and `signal`
   when the provider reported them. The shared translator drops the exit status,
   so the processor reads `_meta.terminal_exit` from the raw update, and only
@@ -263,7 +267,7 @@ analysts. Versioned with `schemaVersion`.
 ```jsonc
 {
   "schemaVersion": 1,
-  "eventId": "<sha256 of installationId|sessionId|toolUseId|phase, hex>",
+  "eventId": "<sha256 of installationId|bootId|seq, hex>",
   "phase": "intent",                 // intent | completed | orphaned | permission | config | heartbeat | gap
   "occurredAt": "2026-12-04T17:03:21.412Z",
   "installationId": "…",             // random UUID persisted once per install
@@ -307,11 +311,15 @@ analysts. Versioned with `schemaVersion`.
 }
 ```
 
-The `eventId` is deterministic, so a retried upload or a duplicate after a crash
-is removable downstream with a `DISTINCT eventId`. `bootId` plus `seq` let an
-analyzer notice missing records. A drop is never silent: the drain writes a
-`gap` record (`{ "phase": "gap", "dropped": 37, "reason": "queue_full" }`) at
-the position where records were lost.
+Every record gets a `bootId` and `seq` when it is captured, including `config`,
+`heartbeat` and `gap` records that belong to no session or tool call, so each
+`eventId` is unique to one record. A record keeps its `eventId` when its segment
+is uploaded again, so a retried upload is removable downstream with a
+`DISTINCT eventId` without collapsing different records. `bootId` plus `seq`
+also let an analyzer notice missing records. A drop is never silent: the drain
+writes a `gap` record
+(`{ "phase": "gap", "dropped": 37, "reason": "queue_full" }`) at the position
+where records were lost.
 
 `installationId` and `host` identify the machine. The `osUser` and the FF
 `userId` identify the person. The session and its origin identify "my agents" as
@@ -432,9 +440,13 @@ the install size before merge.
 - **Object key**, partitioned so Athena, Glue or any analyzer can prune by time
   without FF-specific code:
   `{prefix}/v1/account={accountId}/dt=YYYY-MM-DD/hr=HH/installation={installationId}/{firstSeq}-{bootId}-{uuid}.ndjson.gz`.
-  Keys are unique, so no overwrite and no read-modify-write. A retry that
-  succeeded server-side but timed out client-side produces a duplicate object
-  with the same `eventId`s, which is harmless.
+  A segment never spans an hour or an account: the drain seals it when the next
+  record's UTC hour, or its `awsIdentity.account`, differs, and the key's `dt`,
+  `hr` and `account` come from the records in it, so every row in an object
+  matches its partition. A record with no identity yet goes under
+  `account=unknown`. Keys are unique, so no overwrite and no read-modify-write.
+  A retry that succeeded server-side but timed out client-side produces a
+  duplicate object with the same `eventId`s, which is harmless.
 - **Spool first, upload second.** The drain only ever writes the spool; the
   uploader only ever reads sealed segments and deletes a segment after a
   successful `PutObject`. On startup the spool is scanned and leftover segments
@@ -569,12 +581,16 @@ The setting must not be changeable by an agent. Two things follow:
   2. **Browser-only mutations.** Audit mutations require a present, allowed
      `Origin`, so the plain `curl` that omits it is rejected. A header is
      forgeable, so this only raises the bar.
-  3. **Tamper is visible.** Every change is a `config` record uploaded before
-     the change takes effect (see [Lifecycle](#lifecycle-and-shutdown)), and the
-     worker uploads a `heartbeat` record every few minutes while the feature is
-     on. An analyzer treats a missing heartbeat, or a `config: disabled` record
-     the person did not expect, as a finding. Killing FF or deleting its files
-     stops the heartbeat, which is exactly what the analyzer should notice.
+  3. **Tamper is visible, not impossible.** Every change writes a `config`
+     record and attempts to upload it before the change takes effect (see
+     [Lifecycle](#lifecycle-and-shutdown)). The attempt is bounded: when it
+     fails, for example offline or with a stale AWS login, the change still
+     proceeds, so the `config` record is not guaranteed to arrive. The backstop
+     is the `heartbeat` record the worker uploads every few minutes while the
+     feature is on. An analyzer treats a missing heartbeat, or a
+     `config: disabled` record the person did not expect, as a finding. Killing
+     FF, deleting its files or disabling it while offline stops the heartbeat,
+     which is what the analyzer should notice.
 
 tRPC router `toolAudit` using `trustedLocalProcedure`, as `voice` does:
 `getConfig`, `updateConfig`, `testConnection`, `getStatus` (also used by the
@@ -615,8 +631,10 @@ is enabled, not by checking a flag inside it.
 | Client                       | The banner's status query is not issued. The Audit log section loads data only while open                                                                         |
 | Network                      | No calls to AWS                                                                                                                                                   |
 
-The two costs that remain for everyone are a few kilobytes of added code in the
-bundle and one extra table in the database. Both are inert.
+The costs that remain for everyone are a few kilobytes of added code in the
+bundle, one extra table in the database, one read of its config row at boot, and
+the AWS SDK files in the packaged install. The SDK costs disk, not runtime, and
+its size is not yet measured; measuring it is part of the capsule PR.
 
 Switching is live in both directions. Enabling needs no restart: it validates
 the configuration, registers the interceptor and starts the worker. Disabling
