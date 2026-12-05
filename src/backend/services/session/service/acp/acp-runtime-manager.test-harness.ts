@@ -48,6 +48,11 @@ vi.mock('@agentclientprotocol/sdk/unstable', () => ({
   PROTOCOL_VERSION: 1,
 }));
 
+// Mock children carry made-up PIDs: never signal a real process group for them.
+vi.mock('./acp-adapter-group', () => ({
+  stopAdapterProcessGroup: vi.fn(async () => undefined),
+}));
+
 vi.mock('./acp-connection', () => ({
   createAcpConnection: (handler: unknown) => {
     mocks.mockAcpClients.push(handler);

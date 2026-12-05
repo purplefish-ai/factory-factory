@@ -20,6 +20,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export class AcpProcessHandle {
   /** Live ownership only; never restored from persisted PID metadata. */
   ownedProcessGroup?: number;
+  /** The POSIX process group the adapter leads; stopping waits for all of it. */
+  processGroup?: number;
   eventLifecycleGeneration?: number;
   unsupportedProcessOverride?: boolean;
   readonly connection: AcpConnection;

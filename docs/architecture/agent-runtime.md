@@ -707,7 +707,10 @@ exit, a signal acknowledgment, cancellation acknowledgment, a missing handle or
 an IDLE snapshot is insufficient. Unsupported executable overrides, Windows
 without conclusive tree evidence, and uncertain cleanup report UNKNOWN. Live
 ownership is required; persisted PIDs are never used to signal a group after
-restart. Legacy runtime launch and stop behavior is unchanged.
+restart. On POSIX, every other ACP adapter also leads a process group, which
+holds the provider CLI it starts. Stopping it, cleaning up its failed start and
+handling its unexpected exit all wait for that group, but record no stop
+evidence.
 
 Group disappearance proves local runtime termination for the supported inherited
 provider launch chains. It does not prove that remote or detached owned work is

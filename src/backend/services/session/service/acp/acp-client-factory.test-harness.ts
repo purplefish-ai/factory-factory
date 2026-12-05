@@ -14,6 +14,7 @@ const hoistedMocks = vi.hoisted(() => ({
   newSession: vi.fn(),
   setSessionConfigOption: vi.fn(),
   ndJsonStream: vi.fn(),
+  stopAdapterProcessGroup: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
   connections: [] as Array<{
     toClient: (agent: unknown) => unknown;
     stream: unknown;
@@ -33,6 +34,7 @@ export const mocks: {
   newSession: Mock;
   setSessionConfigOption: Mock;
   ndJsonStream: Mock;
+  stopAdapterProcessGroup: Mock;
   connections: Array<{ toClient: (agent: unknown) => unknown; stream: unknown }>;
   logger: { info: Mock; debug: Mock; warn: Mock; error: Mock };
 } = hoistedMocks;
@@ -44,6 +46,11 @@ vi.mock('node:child_process', () => ({
 vi.mock('@agentclientprotocol/sdk/unstable', () => ({
   ndJsonStream: (...args: unknown[]) => hoistedMocks.ndJsonStream(...args),
   PROTOCOL_VERSION: 1,
+}));
+
+// Mock children carry made-up PIDs: never signal a real process group for them.
+vi.mock('./acp-adapter-group', () => ({
+  stopAdapterProcessGroup: (...args: unknown[]) => hoistedMocks.stopAdapterProcessGroup(...args),
 }));
 
 vi.mock('./acp-connection', () => ({

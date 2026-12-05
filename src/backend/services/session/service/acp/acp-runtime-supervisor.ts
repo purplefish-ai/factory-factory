@@ -6,6 +6,8 @@ import type {
   ProviderSource,
   RuntimeStopEvidence,
 } from '@/shared/acp-protocol/runtime-observation';
+import { stopAdapterProcessGroup } from './acp-adapter-group';
+import { terminateAdapterProcess } from './acp-adapter-stop';
 import { type AcpClientFactory, cleanupFailedAcpClientCreation } from './acp-client-factory';
 import { AcpObservedStop } from './acp-observed-stop';
 import type { AcpProcessHandle } from './acp-process-handle';
@@ -653,7 +655,7 @@ export class AcpRuntimeSupervisor {
     }
     this.managedStopChildren.add(handle.child);
     if (!(await this.observedStop.cleanupCandidate(sessionId, handle))) {
-      await cleanupFailedAcpClientCreation(handle.child, sessionId);
+      await cleanupFailedAcpClientCreation(handle.child, sessionId, handle.processGroup);
     }
   }
 
@@ -782,7 +784,13 @@ export class AcpRuntimeSupervisor {
           incarnationId: runtime.incarnationId,
           ...classification,
         },
-        () => this.observedStop.cleanupUnexpectedExit(sessionId, runtime.incarnationId)
+        async () => {
+          // An adapter that exited by itself can leave the CLI it started running.
+          if (handle.ownedProcessGroup === undefined) {
+            await stopAdapterProcessGroup(handle, sessionId);
+          }
+          await this.observedStop.cleanupUnexpectedExit(sessionId, runtime.incarnationId);
+        }
       ).finally(() => {
         if (this.exitHandling.get(sessionId) === exitHandling) {
           this.exitHandling.delete(sessionId);
@@ -876,65 +884,20 @@ export class AcpRuntimeSupervisor {
         }
       }
 
-      await this.terminateProcess(sessionId, handle);
+      try {
+        await terminateAdapterProcess(sessionId, handle.child);
+      } finally {
+        // Also when the adapter had exited first: the CLI it started may still be running.
+        if (handle.processGroup !== undefined) {
+          await stopAdapterProcessGroup(handle, sessionId);
+        }
+      }
       stopCompleted = true;
     } finally {
       this.stoppingInProgress.delete(sessionId);
       if (stopCompleted) {
         this.removeStoppedHandle(sessionId, stoppedHandle);
       }
-    }
-  }
-
-  private async terminateProcess(sessionId: string, handle: AcpProcessHandle): Promise<void> {
-    const hasExited = () => handle.child.exitCode !== null || handle.child.signalCode !== null;
-    let terminationObserved = hasExited();
-    let resolveOnTermination!: () => void;
-    const exitPromise = new Promise<void>((resolve) => {
-      resolveOnTermination = () => {
-        terminationObserved = true;
-        resolve();
-      };
-      handle.child.once('exit', resolveOnTermination);
-      handle.child.once('close', resolveOnTermination);
-      if (hasExited()) {
-        resolveOnTermination();
-      }
-    });
-
-    try {
-      this.sendProcessSignal(sessionId, handle, 'SIGTERM');
-      await raceWithSoftTimeout(exitPromise, STOP_TIMEOUT_MS);
-      if (terminationObserved || hasExited()) {
-        return;
-      }
-
-      logger.warn('ACP process did not exit after SIGTERM, escalating to SIGKILL', {
-        sessionId,
-        pid: handle.getPid(),
-      });
-      try {
-        this.sendProcessSignal(sessionId, handle, 'SIGKILL');
-        await raceWithSoftTimeout(exitPromise, STOP_TIMEOUT_MS);
-      } catch (error) {
-        await raceWithSoftTimeout(exitPromise, STOP_TIMEOUT_MS);
-        if (!(terminationObserved || hasExited())) {
-          throw error;
-        }
-      }
-    } finally {
-      handle.child.removeListener('exit', resolveOnTermination);
-      handle.child.removeListener('close', resolveOnTermination);
-    }
-  }
-
-  private sendProcessSignal(
-    sessionId: string,
-    handle: AcpProcessHandle,
-    signal: NodeJS.Signals
-  ): void {
-    if (!handle.child.kill(signal)) {
-      throw new Error(`Failed to send ${signal} to ACP process for session ${sessionId}`);
     }
   }
 

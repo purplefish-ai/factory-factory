@@ -11,7 +11,7 @@ const handles: AcpProcessHandle[] = [];
 afterEach(async () => {
   for (const handle of handles.splice(0)) {
     handle.child.stdin?.end();
-    await cleanupFailedAcpClientCreation(handle.child, 'contract-session');
+    await cleanupFailedAcpClientCreation(handle.child, 'contract-session', handle.processGroup);
   }
   for (const dir of dirs.splice(0)) {
     await rm(dir, { recursive: true, force: true });

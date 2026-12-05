@@ -28,7 +28,7 @@ afterEach(async () => {
 
 async function stopClient(handle: AcpProcessHandle) {
   handle.child.stdin?.end();
-  await cleanupFailedAcpClientCreation(handle.child, 'scenario-session');
+  await cleanupFailedAcpClientCreation(handle.child, 'scenario-session', handle.processGroup);
 }
 
 type ClientEvent =
