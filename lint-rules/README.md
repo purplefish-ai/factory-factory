@@ -124,6 +124,9 @@ These rules in it are off:
   `error-boundaries`): the application does not use the React Compiler, and
   `factory/no-render-ref-write` and `factory/no-state-sync-effect` cover the
   render rules it relies on.
+- `react/exhaustive-deps`, for now: Biome's `useExhaustiveDependencies` still
+  checks hook dependencies, because it treats the results of `useLatestRef`,
+  `useStableCallback` and `useMounted` as stable.
 - `typescript/no-base-to-string`: its findings stringify untyped provider
   payloads on purpose, as the last resort after `JSON.stringify` fails, and
   fetch inputs in tests. `restrict-template-expressions` still checks template

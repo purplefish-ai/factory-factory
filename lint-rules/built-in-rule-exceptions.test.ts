@@ -86,26 +86,36 @@ describe('built-in rule exceptions', () => {
   const cases = Object.entries(reasons).flatMap(([rule, files]) =>
     Object.keys(files).map((file) => [rule, file] as const)
   );
+  let reported: { filename: string; code: string }[] | undefined;
+  // One Oxlint run lints every excepted file with every excepted rule on.
+  function reportedDiagnostics() {
+    if (!reported) {
+      const config = join(directory, 'excepted-rules.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          plugins: ['typescript', 'react', 'jsx-a11y'],
+          categories: { correctness: 'off' },
+          rules: Object.fromEntries(Object.keys(reasons).map((rule) => [rule, 'error'])),
+          options: { typeAware: true },
+        })
+      );
+      const files = [...new Set(cases.map(([, file]) => file))];
+      const result = spawnSync(oxlintBinary, ['--config', config, '--format', 'json', ...files], {
+        cwd: repositoryRoot,
+        encoding: 'utf8',
+      });
+      reported = oxlintReportSchema.parse(JSON.parse(result.stdout)).diagnostics;
+    }
+    return reported;
+  }
 
   it.each(cases)('%s: %s still reports', (rule, file) => {
-    const config = join(directory, `${rule.replace('/', '-')}.json`);
-    writeFileSync(
-      config,
-      JSON.stringify({
-        plugins: ['typescript', 'react', 'jsx-a11y'],
-        categories: { correctness: 'off' },
-        rules: { [rule]: 'error' },
-        options: { typeAware: rule.startsWith('typescript/') },
-      })
-    );
-    const result = spawnSync(oxlintBinary, ['--config', config, '--format', 'json', file], {
-      cwd: repositoryRoot,
-      encoding: 'utf8',
-    });
     const ruleName = rule.slice(rule.indexOf('/') + 1);
-    const codes = oxlintReportSchema
-      .parse(JSON.parse(result.stdout))
-      .diagnostics.map(({ code }) => code);
-    expect(codes.some((code) => code.endsWith(`(${ruleName})`))).toBe(true);
+    expect(
+      reportedDiagnostics().some(
+        ({ filename, code }) => filename === file && code.endsWith(`(${ruleName})`)
+      )
+    ).toBe(true);
   });
 });

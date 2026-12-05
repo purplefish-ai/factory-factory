@@ -113,7 +113,7 @@
   },
   "overrides": [
     {
-      "files": ["**/*.{js,mjs,cjs}"],
+      "files": ["**/*.{js,jsx,mjs,cjs}"],
       "rules": {
         "typescript/restrict-template-expressions": "off",
         "typescript/no-unsafe-unary-minus": "off",
