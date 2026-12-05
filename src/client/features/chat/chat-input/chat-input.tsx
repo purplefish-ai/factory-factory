@@ -367,6 +367,7 @@ export const ChatInput = memo(function ChatInput({
             fileInputRef={actions.fileInputRef}
             onFileSelect={onFileSelect}
             onPasteImage={clipboardImage.paste}
+            pasteInputRef={resolvedInputRef}
             supportedImageTypes={actions.supportedImageTypes}
             disabled={isDisabled}
             onQuickAction={actions.handleQuickAction}

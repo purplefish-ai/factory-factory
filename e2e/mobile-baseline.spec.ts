@@ -387,6 +387,7 @@ test('clipboard image offer attaches a draft image on a phone viewport', async (
   await page.getByRole('menuitem', { name: 'Paste image' }).click();
   await expect(remove).toHaveCount(1);
   await expect(message).toHaveValue('Keep this draft');
+  await expect(message).toBeFocused();
 
   await attachments.click();
   const picker = page.waitForEvent('filechooser');

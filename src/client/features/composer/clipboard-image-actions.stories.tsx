@@ -41,11 +41,17 @@ type Story = StoryObj<typeof meta>;
 
 export const ImageSuggestion: Story = {
   args: { suggested: true },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ args, canvas, userEvent }) => {
     const input = canvas.getByRole('textbox', { name: 'Message' });
+    const paste = canvas.getByRole('button', { name: 'Paste image as attachment' });
     await userEvent.click(input);
-    await expect(canvas.getByRole('button', { name: 'Paste image as attachment' })).toBeVisible();
+    await userEvent.click(paste);
+    await expect(args.onPaste).toHaveBeenCalledOnce();
     await expect(input).toHaveValue('Here’s what I’m seeing.');
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss clipboard image' }));
+    await expect(paste).not.toBeInTheDocument();
+    await expect(input).toHaveFocus();
   },
 };
 
