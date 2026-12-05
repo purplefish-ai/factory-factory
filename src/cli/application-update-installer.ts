@@ -32,6 +32,26 @@ const packageSchema = z.object({
   name: z.literal('factory-factory'),
   version: releaseVersionSchema,
 });
+const dependencyMapSchema = z.record(z.string(), z.string());
+const dependenciesSchema = z.union([dependencyMapSchema, z.tuple([dependencyMapSchema])]);
+const registry = '--registry=https://registry.npmjs.org';
+const exactVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$/;
+
+/**
+ * npm 12 runs no dependency install script unless it is approved, and node-pty
+ * has no Linux prebuild: its `install` script compiles the module. Approve that
+ * script alone, pinned to the exact version the release depends on. npm matches
+ * the entry against the registry tarball the dependency resolved to, and drops
+ * ranges, so a range falls back to the bare name. npm 11 still runs every
+ * dependency script; before 11.16 it also warns that the flag is unknown.
+ */
+export function nodePtyScriptApproval(dependencies: Record<string, string>): string[] {
+  const spec = dependencies['node-pty'];
+  if (spec === undefined) {
+    return [];
+  }
+  return [`--allow-scripts=node-pty${exactVersion.test(spec) ? `@${spec}` : ''}`];
+}
 
 export async function hasOtherApplicationServers(
   packageRoot: string,
@@ -72,8 +92,12 @@ export class ApplicationUpdateInstaller {
       });
   }
 
+  private get platform(): NodeJS.Platform {
+    return this.options.platform ?? process.platform;
+  }
+
   async isSupported(): Promise<boolean> {
-    const platform = this.options.platform ?? process.platform;
+    const platform = this.platform;
     if (platform !== 'darwin' && platform !== 'linux') {
       return false;
     }
@@ -92,6 +116,18 @@ export class ApplicationUpdateInstaller {
     } catch {
       return false;
     }
+  }
+
+  /** The registry's `dependencies` for a release, read before installing it. */
+  private async releaseDependencies(version: string, signal: AbortSignal) {
+    const output = await this.run(
+      'npm',
+      ['view', `factory-factory@${version}`, 'dependencies', '--json', registry],
+      signal
+    );
+    // npm 12 wraps `view --json` output in an array; npm 11 prints the object.
+    const parsed = dependenciesSchema.parse(output === '' ? {} : JSON.parse(output));
+    return Array.isArray(parsed) ? parsed[0] : parsed;
   }
 
   async prepare(version: string, signal: AbortSignal) {
@@ -134,6 +170,11 @@ export class ApplicationUpdateInstaller {
       if (difference <= 0) {
         throw new Error('The requested release is no newer than the installed version.');
       }
+      // macOS uses node-pty's prebuilds; terminals repair their helper's mode at runtime.
+      const allowScripts =
+        this.platform === 'linux'
+          ? nodePtyScriptApproval(await this.releaseDependencies(version, signal))
+          : [];
       await this.run(
         'npm',
         [
@@ -142,9 +183,10 @@ export class ApplicationUpdateInstaller {
           '--prefix',
           stage,
           `factory-factory@${version}`,
-          '--registry=https://registry.npmjs.org',
+          registry,
           '--no-audit',
           '--no-fund',
+          ...allowScripts,
         ],
         signal
       );
