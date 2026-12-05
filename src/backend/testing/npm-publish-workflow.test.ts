@@ -93,7 +93,9 @@ describe('npm publish workflow', () => {
     ]);
     // npm 12 skips dependency install scripts; one macOS leg proves terminals do not need them.
     expect(getStep(consumer, 'Launch with bundled npm').run).toBe(
-      "bash scripts/check-packed-consumer.sh cold ${{ matrix.os == 'macos-latest' && matrix.node-version == '26.14.0' && 'ignore-scripts' || '' }}"
+      `bash scripts/check-packed-consumer.sh cold ${githubExpression(
+        "matrix.os == 'macos-latest' && matrix.node-version == '26.14.0' && 'ignore-scripts' || ''"
+      )}`
     );
     const minimum = readFileSync(new URL('../../../.node-minimum', import.meta.url), 'utf8').trim();
     const [ltsFloor, currentFloor] = minimum.match(/\d+\.\d+\.\d+/g) ?? [];
