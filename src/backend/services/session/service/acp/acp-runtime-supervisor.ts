@@ -784,7 +784,13 @@ export class AcpRuntimeSupervisor {
           incarnationId: runtime.incarnationId,
           ...classification,
         },
-        () => this.observedStop.cleanupUnexpectedExit(sessionId, runtime.incarnationId)
+        async () => {
+          // An adapter that exited by itself can leave the CLI it started running.
+          if (handle.ownedProcessGroup === undefined) {
+            await stopAdapterProcessGroup(handle, sessionId);
+          }
+          await this.observedStop.cleanupUnexpectedExit(sessionId, runtime.incarnationId);
+        }
       ).finally(() => {
         if (this.exitHandling.get(sessionId) === exitHandling) {
           this.exitHandling.delete(sessionId);
@@ -878,8 +884,14 @@ export class AcpRuntimeSupervisor {
         }
       }
 
-      await terminateAdapterProcess(sessionId, handle);
-      await stopAdapterProcessGroup(handle, sessionId);
+      try {
+        await terminateAdapterProcess(sessionId, handle.child);
+      } finally {
+        // Also when the adapter had exited first: the CLI it started may still be running.
+        if (handle.processGroup !== undefined) {
+          await stopAdapterProcessGroup(handle, sessionId);
+        }
+      }
       stopCompleted = true;
     } finally {
       this.stoppingInProgress.delete(sessionId);

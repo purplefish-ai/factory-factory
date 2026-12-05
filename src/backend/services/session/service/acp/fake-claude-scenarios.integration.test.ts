@@ -21,7 +21,12 @@ afterEach(async () => {
     await cleanupFailedAcpClientCreation(handle.child, 'claude-scenario', handle.processGroup);
   }
   for (const dir of dirs.splice(0)) {
-    await rm(dir, { recursive: true, force: true });
+    // Windows has no adapter process group to wait for, so a late fake write can still land.
+    await rm(dir, {
+      recursive: true,
+      force: true,
+      ...(process.platform === 'win32' ? { maxRetries: 5, retryDelay: 100 } : {}),
+    });
   }
 });
 

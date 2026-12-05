@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
-import { stopAdapterProcessGroup } from './acp-adapter-group';
+import { stopAdapter } from './acp-adapter-stop';
 import { AcpClientHandler } from './acp-client-handler';
 import { createAcpConnection, type AcpConnection } from './acp-connection';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
@@ -27,7 +27,6 @@ import type {
   AcpRuntimeEventHandlers,
   AcpSessionCreationOutcome,
 } from './acp-runtime-events';
-import { raceWithSoftTimeout } from './acp-runtime-quiescence';
 import {
   createAcpSpawnError,
   resolveProviderAcpSpawnCommand,
@@ -582,38 +581,8 @@ export async function cleanupFailedAcpClientCreation(
   sessionId: string,
   processGroup?: number
 ): Promise<void> {
-  await terminateAdapter(child, sessionId);
-  await stopAdapterProcessGroup({ child, processGroup }, sessionId);
-}
-
-async function terminateAdapter(child: ChildProcess, sessionId: string): Promise<void> {
-  const hasExited = () => child.exitCode !== null || child.signalCode !== null;
-  if (hasExited()) {
-    return;
-  }
-
   try {
-    let terminationObserved = false;
-    const exitPromise = new Promise<void>((resolve) => {
-      const resolveOnTermination = () => {
-        terminationObserved = true;
-        child.removeListener('exit', resolveOnTermination);
-        child.removeListener('close', resolveOnTermination);
-        resolve();
-      };
-      child.once('exit', resolveOnTermination);
-      child.once('close', resolveOnTermination);
-      if (hasExited()) {
-        resolveOnTermination();
-      }
-    });
-
-    child.kill('SIGTERM');
-    await raceWithSoftTimeout(exitPromise, 5000);
-    if (!(terminationObserved || hasExited())) {
-      child.kill('SIGKILL');
-      await raceWithSoftTimeout(exitPromise, 5000);
-    }
+    await stopAdapter(sessionId, { child, processGroup });
   } catch {
     // Ignore process-kill errors while cleaning up failed initialization.
   }
