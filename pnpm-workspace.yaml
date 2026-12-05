@@ -57,7 +57,7 @@ overrides:
   'picomatch@^4': 4.0.7
   serialize-javascript: 7.1.4
   smol-toml: 1.9.1
-  dompurify: 3.4.17
+  dompurify: 3.5.1
   esbuild: 0.28.2
   find-my-way: 9.10.0
   qs: 6.17.1
