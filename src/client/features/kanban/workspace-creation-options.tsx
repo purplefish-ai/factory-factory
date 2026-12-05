@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { getConfigPresentation } from '@/client/components/acp-config-presentation';
 import { IconButton } from '@/client/components/icon-button';
 import { CodexAccountPicker } from '@/client/features/codex-accounts';
+import { PasteImageButton } from '@/client/features/composer';
 import {
   AccessModeSelector,
   PlanningSelector,
@@ -24,6 +25,7 @@ export function WorkspaceCreationOptions({
   ratchetEnabled,
   onRatchetChange,
   onAttach,
+  onPasteImage,
   children,
 }: {
   selection: SessionLaunchControlsProps;
@@ -33,6 +35,7 @@ export function WorkspaceCreationOptions({
   ratchetEnabled: boolean;
   onRatchetChange: (value: boolean) => void;
   onAttach: () => void;
+  onPasteImage?: () => Promise<void>;
   children: ReactNode;
 }) {
   const disabledReason = disabled ? 'Creating workspace' : undefined;
@@ -62,6 +65,7 @@ export function WorkspaceCreationOptions({
             >
               <PaperclipIcon />
             </IconButton>
+            {onPasteImage && <PasteImageButton onPaste={onPasteImage} disabled={disabled} />}
             <WorkspaceSettings
               selection={selection}
               disabled={disabled}

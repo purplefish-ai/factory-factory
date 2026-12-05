@@ -10,6 +10,7 @@ import { EMPTY_CHAT_BAR_CAPABILITIES, type ChatBarCapabilities } from '@/shared/
 import { ChatInput } from './chat-input';
 
 const mocks = vi.hoisted(() => ({
+  cancelPendingPaste: vi.fn(),
   fileSelect: vi.fn(async () => undefined),
   callbacks: [] as unknown[],
   quickActionOpeners: [] as unknown[],
@@ -25,10 +26,11 @@ vi.mock('@/client/data/trpc', () => ({
 }));
 
 vi.mock('@/client/features/composer', () => ({
+  ClipboardImageSuggestion: () => null,
   FileMentionPalette: () => null,
   SlashCommandPalette: () => null,
   useFileMentions: () => ({}),
-  usePasteDropHandler: () => ({}),
+  usePasteDropHandler: () => ({ clipboardImage: { cancelPendingPaste: mocks.cancelPendingPaste } }),
   useSlashCommands: () => ({}),
 }));
 vi.mock('./hooks/use-textarea-resize', () => ({ useTextareaResize: () => undefined }));

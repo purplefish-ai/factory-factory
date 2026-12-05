@@ -182,11 +182,13 @@ vi.mock('./use-create-workspace', async (importOriginal) => ({
 // factory leaves the rest undefined rather than falling through to the real
 // module.
 vi.mock('@/client/features/composer', () => ({
+  ClipboardImageSuggestion: () => null,
   AttachmentPreview: () => null,
   FileMentionPalette: () => null,
   SlashCommandPalette: () => null,
   collectAttachments: vi.fn(),
   usePasteDropHandler: () => ({
+    clipboardImage: {},
     handlePaste: vi.fn(),
     handleDrop: vi.fn(),
     handleDragOver: vi.fn(),

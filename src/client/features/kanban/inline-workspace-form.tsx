@@ -13,6 +13,7 @@ import {
 } from '@/client/features/agents';
 import {
   AttachmentPreview,
+  ClipboardImageSuggestion,
   collectAttachments,
   FileMentionPalette,
   SlashCommandPalette,
@@ -281,8 +282,10 @@ export function InlineWorkspaceForm({
 
   const pasteDropHandler = usePasteDropHandler({
     setAttachments,
-    disabled: isCreating || !supportsWorkspaceOptions,
+    disabled: isBusy || !supportsWorkspaceOptions,
+    clipboardImageEnabled: supportsWorkspaceOptions,
   });
+  const { clipboardImage } = pasteDropHandler;
 
   const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
     if (!supportsWorkspaceOptions) {
@@ -401,7 +404,7 @@ export function InlineWorkspaceForm({
         />
         {submission.error && <FieldError size="sm">{submission.error}</FieldError>}
         {mode === 'PERIODIC_TASK' && <Label htmlFor={instructionsId}>Instructions</Label>}
-        <div className="relative">
+        <div className="group/clipboard relative">
           <SlashCommandPalette
             commands={projectCommands}
             open={slashCommands.slashMenuOpen}
@@ -442,6 +445,11 @@ export function InlineWorkspaceForm({
             autoFocus
             disabled={isBusy}
           />
+          <ClipboardImageSuggestion
+            inputRef={textareaRef}
+            clipboardImage={clipboardImage}
+            obscured={slashCommands.slashMenuOpen || fileMentions.fileMentionMenuOpen}
+          />
         </div>
         {supportsWorkspaceOptions && attachments.length > 0 ? (
           <AttachmentPreview
@@ -481,6 +489,7 @@ export function InlineWorkspaceForm({
           ratchetEnabled={ratchetEnabled}
           onRatchetChange={setRatchetEnabled}
           onAttach={() => fileInputRef.current?.click()}
+          onPasteImage={clipboardImage.paste}
         >
           <Button
             variant="ghost"

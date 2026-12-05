@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { initTRPC } from '@trpc/server';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 import superjson from 'superjson';
@@ -18,6 +18,22 @@ const usageRouter = fixture.router({
   }),
 });
 
+async function mockComposerQueries(page: Page) {
+  await page.route('**/api/trpc/**', async (route) => {
+    const response = await fetchRequestHandler({
+      endpoint: '/api/trpc',
+      req: new Request(route.request().url(), { headers: route.request().headers() }),
+      router: usageRouter,
+      createContext: () => ({}),
+    });
+    await route.fulfill({
+      status: response.status,
+      headers: Object.fromEntries(response.headers),
+      body: await response.text(),
+    });
+  });
+}
+
 const mobileViewports = [
   { name: 'iphone-se', width: 375, height: 667 },
   { name: 'iphone-14', width: 390, height: 844 },
@@ -28,19 +44,7 @@ for (const viewport of mobileViewports) {
   test(`mobile baseline layout - ${viewport.name}`, async ({ page }) => {
     // PR fixture timestamps are fixed; keep relative-age labels stable in screenshots.
     await page.clock.setFixedTime(new Date('2026-01-12T12:00:00.000Z'));
-    await page.route('**/api/trpc/**', async (route) => {
-      const response = await fetchRequestHandler({
-        endpoint: '/api/trpc',
-        req: new Request(route.request().url(), { headers: route.request().headers() }),
-        router: usageRouter,
-        createContext: () => ({}),
-      });
-      await route.fulfill({
-        status: response.status,
-        headers: Object.fromEntries(response.headers),
-        body: await response.text(),
-      });
-    });
+    await mockComposerQueries(page);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await page.goto('/__mobile-baseline');
     await page.waitForLoadState('networkidle');
@@ -326,3 +330,67 @@ for (const viewport of mobileViewports) {
     });
   });
 }
+
+test('clipboard image offer attaches a draft image on a phone viewport', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await mockComposerQueries(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/__mobile-baseline');
+
+  const composer = page.getByTestId('mobile-chat-composer');
+  const message = composer.getByRole('textbox', { name: 'Message' });
+  const suggestion = composer.getByRole('button', {
+    name: 'Paste image as attachment',
+    exact: true,
+  });
+  await message.fill('Keep this draft');
+  await message.click();
+  await expect(suggestion).toBeHidden();
+
+  await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 8;
+    canvas.height = 8;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas is unavailable');
+    }
+    ctx.fillStyle = '#0d9488';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const image = await new Promise<Blob>((resolve, reject) =>
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG encoding failed'))))
+    );
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': image })]);
+  });
+
+  await expect(suggestion).toBeVisible();
+  const pill = suggestion.locator('..');
+  expect((await pill.boundingBox())?.width).toBeLessThanOrEqual(125);
+  expect(await pill.evaluate((element) => getComputedStyle(element, '::before').height)).toBe(
+    '28px'
+  );
+  const thumbnail = suggestion.locator('img');
+  await expect(thumbnail).toBeVisible();
+  await expect.poll(() => thumbnail.evaluate((image) => image.naturalWidth)).toBe(8);
+  await suggestion.click();
+  await expect(composer.getByRole('button', { name: 'Remove attachment' })).toHaveCount(1);
+  await expect(message).toHaveValue('Keep this draft');
+  await expect(suggestion).toBeHidden();
+
+  const remove = composer.getByRole('button', { name: 'Remove attachment' });
+  await remove.click();
+  const attachments = composer.getByRole('button', { name: 'Image attachments' });
+  await attachments.click();
+  await page.getByRole('menuitem', { name: 'Paste image' }).click();
+  await expect(remove).toHaveCount(1);
+  await expect(message).toHaveValue('Keep this draft');
+  await expect(message).toBeFocused();
+
+  await attachments.click();
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('menuitem', { name: /Upload image/ }).click();
+  expect((await picker).isMultiple()).toBe(true);
+});

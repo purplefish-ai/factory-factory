@@ -12,12 +12,14 @@ import {
 } from '@/client/lib/paste-utils';
 import type { MessageAttachment } from '@/lib/chat-protocol';
 import { SUPPORTED_TEXT_EXTENSIONS } from '@/lib/image-utils';
+import { useClipboardImageAttachment } from './use-clipboard-image-attachment';
 
 interface UsePasteDropHandlerOptions {
   setAttachments: (
     updater: MessageAttachment[] | ((prev: MessageAttachment[]) => MessageAttachment[])
   ) => void;
   disabled?: boolean;
+  clipboardImageEnabled?: boolean;
 }
 
 interface UsePasteDropHandlerReturn {
@@ -26,6 +28,7 @@ interface UsePasteDropHandlerReturn {
   handleDragOver: (event: ReactDragEvent<HTMLTextAreaElement>) => void;
   handleDragLeave: (event: ReactDragEvent<HTMLTextAreaElement>) => void;
   isDragging: boolean;
+  clipboardImage: ReturnType<typeof useClipboardImageAttachment>;
 }
 
 function shouldConvertTextToAttachment(text: string | null): text is string {
@@ -104,8 +107,15 @@ async function handleFileDrop(
 export function usePasteDropHandler({
   setAttachments,
   disabled = false,
+  clipboardImageEnabled = false,
 }: UsePasteDropHandlerOptions): UsePasteDropHandlerReturn {
   const [isDragging, setIsDragging] = useState(false);
+  const clipboardImage = useClipboardImageAttachment(
+    clipboardImageEnabled,
+    disabled,
+    setAttachments
+  );
+  const { onNativeImagePaste } = clipboardImage;
 
   /**
    * Handle paste events.
@@ -123,6 +133,8 @@ export function usePasteDropHandler({
       if (clipboardEventHasImageItem(event.nativeEvent)) {
         event.preventDefault();
         const hasConfirmedImageType = clipboardEventHasConfirmedImageType(event.nativeEvent);
+        // An untyped native item can still resolve to the system clipboard PNG.
+        onNativeImagePaste();
         void handleClipboardImagePaste(event, setAttachments, hasConfirmedImageType);
         return;
       }
@@ -138,7 +150,7 @@ export function usePasteDropHandler({
 
       // Small text - let default behavior handle it (inserts inline)
     },
-    [disabled, setAttachments]
+    [disabled, onNativeImagePaste, setAttachments]
   );
 
   /**
@@ -193,5 +205,6 @@ export function usePasteDropHandler({
     handleDragOver,
     handleDragLeave,
     isDragging,
+    clipboardImage,
   };
 }

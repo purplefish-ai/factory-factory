@@ -125,26 +125,34 @@ export async function getClipboardImages(event: ClipboardEvent): Promise<Clipboa
   const errors = result.errors.map(({ message }) => message);
 
   if (attachments.length === 0) {
-    const blob = await getClipboardImageBlob();
-    if (blob) {
-      const type = blob.type || 'image/png';
-      const extension = type.split('/')[1] ?? 'png';
-      const file = new File([blob], `pasted-image-${Date.now()}.${extension}`, { type });
-      const fallback = await collectAttachments({
-        mode: 'clipboard-images',
-        images: [{ file, type }],
-      });
-      if (fallback.attachments.length > 0) {
-        // The fallback recovered the same image; suppress direct-extraction errors.
-        errors.length = 0;
-        attachments.push(...fallback.attachments);
-      } else {
-        errors.push(...fallback.errors.map(({ message }) => message));
-      }
+    const fallback = await readClipboardImageAttachment();
+    if (fallback.attachments.length > 0) {
+      // The fallback recovered the same image; suppress direct-extraction errors.
+      errors.length = 0;
+      attachments.push(...fallback.attachments);
+    } else {
+      errors.push(...fallback.errors);
     }
   }
 
   return { attachments, errors };
+}
+
+/** Read a system clipboard image using the same conversion as a native paste. */
+export async function readClipboardImageAttachment(preview?: Blob): Promise<ClipboardImagesResult> {
+  const blob = preview ?? (await getClipboardImageBlob());
+  if (!blob) {
+    return { attachments: [], errors: [] };
+  }
+
+  const type = blob.type || 'image/png';
+  const extension = type.split('/')[1] ?? 'png';
+  const file = new File([blob], `pasted-image-${Date.now()}.${extension}`, { type });
+  const { attachments, errors } = await collectAttachments({
+    mode: 'clipboard-images',
+    images: [{ file, type }],
+  });
+  return { attachments, errors: errors.map(({ message }) => message) };
 }
 
 /**
