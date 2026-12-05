@@ -41,6 +41,10 @@ describeRuleFixtures('no-raw-alert-role', {
       "const x = createElement('div', { role: 'alert' }, message);"
     ),
     at(
+      'src/client/features/agents/asserted.ts',
+      "const x = createElement('div', { role: <string>'alert' }, message);"
+    ),
+    at(
       'src/client/features/agents/spread.tsx',
       "const x = <div {...{ role: 'alert' }}>{message}</div>;"
     ),

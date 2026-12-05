@@ -65,6 +65,7 @@ export function staticStrings(node) {
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
     case 'TSNonNullExpression':
+    case 'TSTypeAssertion':
       return staticStrings(node.expression);
     case 'ConditionalExpression':
       return [...staticStrings(node.consequent), ...staticStrings(node.alternate)];

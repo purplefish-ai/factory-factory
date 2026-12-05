@@ -75,7 +75,7 @@ is no automatic recovery (e.g. converting the image to a supported format).
 
 ### Root Cause 1: The entire pipeline trusts a reported MIME string instead of sniffing bytes
 
-**Client paste path** — `src/client/lib/paste-utils.ts:36-48, 64-109`:
+**Client paste path** — `src/lib/paste-utils.ts:36-48, 64-109`:
 
 ```typescript
 export function hasClipboardImages(event: ClipboardEvent): boolean {
@@ -217,19 +217,19 @@ _where_ conversion happens rather than just detection.
 
 ## Affected Code Paths
 
-| File                                                           | Line(s) | Description                                                                                  |
-| -------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
-| `src/client/lib/paste-utils.ts`                                | 36-48   | `hasClipboardImages` — gates purely on `DataTransferItem.type` string                        |
-| `src/client/lib/paste-utils.ts`                                | 64-68   | `getClipboardImageItems` — same string-only filter                                           |
-| `src/client/lib/paste-utils.ts`                                | 79-109  | `processClipboardImageItem` — forwards `item.type` verbatim, no byte sniffing                |
-| `src/lib/image-utils.ts`                                       | 8-14    | `SUPPORTED_IMAGE_TYPES` — client allow-list (includes `image/jpg`)                           |
-| `src/lib/image-utils.ts`                                       | 58-60   | `isSupportedImageType`                                                                       |
-| `src/lib/image-utils.ts`                                       | 97-118  | `fileToAttachment` — file-picker path, same string-trust pattern                             |
-| `src/client/features/composer/hooks/use-paste-drop-handler.ts` | ~116    | `handlePaste` — wired to both create-task form and chat input                                |
-| `src/client/features/kanban/inline-workspace-form.tsx`         | ~433    | `onPaste={pasteDropHandler.handlePaste}` on the create-task textarea                         |
-| `src/backend/.../attachment-processing.ts`                     | 15      | `SUPPORTED_IMAGE_MEDIA_TYPES` — backend allow-list (missing `image/jpg`)                     |
-| `src/backend/.../attachment-processing.ts`                     | 37-44   | `UnsupportedImageTypeError` — source of the exact error text, including `(unknown)` fallback |
-| `src/backend/.../attachment-processing.ts`                     | 81-89   | `validateImageMediaType` — re-validates `attachment.type` string, no byte inspection         |
+| File                                                             | Line(s) | Description                                                                                  |
+| ---------------------------------------------------------------- | ------- | -------------------------------------------------------------------------------------------- |
+| `src/lib/paste-utils.ts`                                         | 36-48   | `hasClipboardImages` — gates purely on `DataTransferItem.type` string                        |
+| `src/lib/paste-utils.ts`                                         | 64-68   | `getClipboardImageItems` — same string-only filter                                           |
+| `src/lib/paste-utils.ts`                                         | 79-109  | `processClipboardImageItem` — forwards `item.type` verbatim, no byte sniffing                |
+| `src/lib/image-utils.ts`                                         | 8-14    | `SUPPORTED_IMAGE_TYPES` — client allow-list (includes `image/jpg`)                           |
+| `src/lib/image-utils.ts`                                         | 58-60   | `isSupportedImageType`                                                                       |
+| `src/lib/image-utils.ts`                                         | 97-118  | `fileToAttachment` — file-picker path, same string-trust pattern                             |
+| `src/components/chat/chat-input/hooks/use-paste-drop-handler.ts` | 107-132 | `handlePaste` — wired to both create-task form and chat input                                |
+| `src/client/components/kanban/inline-workspace-form.tsx`         | ~692    | `onPaste={pasteDropHandler.handlePaste}` on the create-task textarea                         |
+| `src/backend/.../attachment-processing.ts`                       | 15      | `SUPPORTED_IMAGE_MEDIA_TYPES` — backend allow-list (missing `image/jpg`)                     |
+| `src/backend/.../attachment-processing.ts`                       | 37-44   | `UnsupportedImageTypeError` — source of the exact error text, including `(unknown)` fallback |
+| `src/backend/.../attachment-processing.ts`                       | 81-89   | `validateImageMediaType` — re-validates `attachment.type` string, no byte inspection         |
 
 ---
 
@@ -417,7 +417,7 @@ input (`ChatInput`) at once.
   which Chromium normalizes from the pasteboard's TIFF). Returns `null` when
   unavailable/denied so callers degrade gracefully.
 
-**Paste pipeline — `src/client/lib/paste-utils.ts`**
+**Paste pipeline — `src/lib/paste-utils.ts`**
 
 - Replaced the narrow `hasClipboardImages` gate with
   `clipboardEventHasImageItem`, which also matches `image/tiff` and empty-typed
@@ -444,8 +444,8 @@ input (`ChatInput`) at once.
 
 **Tests**
 
-- `src/client/lib/paste-utils.test.ts`: TIFF-item → platform-PNG fallback
-  produces an `image/png` attachment; supported items skip the fallback;
+- `src/lib/paste-utils.test.ts`: TIFF-item → platform-PNG fallback produces an
+  `image/png` attachment; supported items skip the fallback;
   `clipboardEventHasImageItem` matches TIFF/empty file items and ignores text.
 - `electron/main/lifecycle.test.ts`: `clipboard:readImagePng` returns base64 for
   a non-empty image and `null` when empty.
