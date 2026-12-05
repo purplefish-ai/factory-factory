@@ -1,0 +1,153 @@
+name: Audit the published npm package
+
+# npm users resolve every transitive dependency when they install, so a version
+# that passed the release gate in npm-publish.yml can gain an advisory later, and
+# a fixed transitive release can clear one without a new version. Weekly, this
+# installs the published package with npm in a fresh directory, as a user would,
+# audits it the same way the release gate does, and compares it with the
+# lockfile at that version's release tag. A scheduled run that finds advisories
+# opens or updates one labelled issue; a manual run does so only when asked.
+# See docs/npm-package-security.md#published-dependency-graph.
+on:
+  schedule:
+    - cron: '29 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Published version or dist-tag to audit'
+        required: false
+        default: latest
+        type: string
+      open_issue:
+        description: 'Open or update the advisory issue when the audit finds advisories'
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+# A scheduled run and a manual run never edit the issue at the same time.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Audit the package from the registry
+    # Forks with schedules enabled skip this rather than fail every week.
+    if: ${{ github.repository == 'purplefish-ai/factory-factory' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.install.outputs.version }}
+      issue: ${{ steps.issue.outputs.due }}
+    steps:
+      # Full history brings the release tags the drift report reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+
+      # The audit script needs only tsx, zod and yaml; no dependency code runs.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # A fresh directory and npm cache, the default registry and no user config.
+      - name: Install the published package with npm
+        id: install
+        env:
+          # A scheduled run has no inputs.
+          REQUESTED: ${{ inputs.version || 'latest' }}
+        run: |
+          set -euo pipefail
+          if [[ ! $REQUESTED =~ ^[0-9A-Za-z][0-9A-Za-z.+-]*$ ]]; then
+            echo "Expected a version or dist-tag, got: $REQUESTED" >&2
+            exit 1
+          fi
+          pnpm exec tsx scripts/consumer-audit.ts install --directory "$RUNNER_TEMP/consumer-audit" --package "factory-factory@$REQUESTED"
+          echo "version=$(jq -er .version "$RUNNER_TEMP/consumer-audit/node_modules/factory-factory/package.json")" >> "$GITHUB_OUTPUT"
+
+      # Exceptions for advisories a later release fixed are reported, not failed.
+      - name: Audit the installed package
+        id: audit
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: pnpm exec tsx scripts/consumer-audit.ts audit --directory "$RUNNER_TEMP/consumer-audit" --unused-exceptions report --summary "$GITHUB_STEP_SUMMARY" --issue-body "$RUNNER_TEMP/advisory-issue.md" --run-url "$RUN_URL"
+
+      # The script writes the body only for advisories, never for a failed audit.
+      - name: Record whether the issue is due
+        id: issue
+        run: |
+          if [ -s "$RUNNER_TEMP/advisory-issue.md" ]; then echo due=true; else echo due=false; fi >> "$GITHUB_OUTPUT"
+
+      - name: Upload the issue body
+        if: ${{ steps.issue.outputs.due == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: advisory-issue
+          path: ${{ runner.temp }}/advisory-issue.md
+          if-no-files-found: error
+          retention-days: 7
+
+      # Informational: drift from the lockfile is expected and never fails the run.
+      - name: Report drift from the release lockfile
+        if: ${{ steps.install.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          VERSION: ${{ steps.install.outputs.version }}
+        run: |
+          set -euo pipefail
+          if ! git show "v$VERSION:pnpm-lock.yaml" > "$RUNNER_TEMP/release-pnpm-lock.yaml"; then
+            echo "No pnpm-lock.yaml at tag v$VERSION; the drift report is skipped." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          pnpm exec tsx scripts/consumer-audit.ts drift --directory "$RUNNER_TEMP/consumer-audit" --lockfile "$RUNNER_TEMP/release-pnpm-lock.yaml" --lockfile-label "pnpm-lock.yaml at v$VERSION" --summary "$GITHUB_STEP_SUMMARY"
+
+      - name: Fail when the audit failed
+        if: ${{ steps.audit.outcome == 'failure' }}
+        run: exit 1
+
+  issue:
+    name: Open or update the advisory issue
+    needs: audit
+    if: ${{ !cancelled() && needs.audit.outputs.issue == 'true' && (github.event_name == 'schedule' || inputs.open_issue) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Download the issue body
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: advisory-issue
+          path: advisory-issue
+
+      # One open issue at a time: later runs replace its title and body.
+      - name: Open or update the one labelled issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.audit.outputs.version }}
+        run: |
+          set -euo pipefail
+          label=published-package-advisory
+          title="npm audit: advisories in the published factory-factory@$VERSION"
+          gh label create "$label" --color B60205 --description 'The weekly npm audit of the published package found advisories' --force
+          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --title "$title" --body-file advisory-issue/advisory-issue.md
+          else
+            gh issue create --title "$title" --label "$label" --body-file advisory-issue/advisory-issue.md
+          fi

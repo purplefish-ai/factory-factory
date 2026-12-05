@@ -219,10 +219,11 @@ package instances. GitHub's dependency SBOM also included application packages
 such as React 19.3.1, Express 5.3.0 and Prisma 7.10.1, rather than only pnpm. An
 advisory audit answers a different question from Socket's behavior, maintenance
 and publishing alerts. It does not validate the published npm graph: consumer
-installs do not inherit this repository's pnpm overrides or patches. Keep the
-clean-install graph comparison in the delivery plan below open, and re-scan the
-next approved release; the historical 0.5.5 report will retain its original
-findings.
+installs do not inherit this repository's pnpm overrides or patches. The release
+gate and weekly check in
+[published dependency graph](npm-package-security.md#published-dependency-graph)
+audit that graph instead. Re-scan the next approved release; the historical
+0.5.5 report will retain its original findings.
 
 ## Approved supply-chain delivery plan
 
@@ -232,12 +233,20 @@ The November 5, 2026 hardening work is split into independently reviewed PRs:
    Acceptance requires reviewed dispositions for high-severity findings and
    demonstrated PR checks. The supplied report is available; dashboard blocking
    policy and the remaining finding dispositions are still unverified.
-2. Make the published npm graph match the reviewed runtime graph. Compare a
-   clean tarball install with the production lockfile, preserve applicable
-   mitigations outside the pnpm checkout, and verify native/provider runtimes.
-   Evaluate a publishable shrinkwrap or selective bundling; direct pins alone do
-   not lock transitive dependencies. Minimize the published postinstall hook
-   only when cross-platform installation still works.
+2. Make the published npm graph match the reviewed runtime graph. Status on
+   December 5, 2026: the graph is not locked, and npm users resolve it afresh. A
+   publishable shrinkwrap was built and rejected, and bundling is deferred (see
+   [published dependency graph](npm-package-security.md#published-dependency-graph)).
+   Problems are detected instead: the release workflow installs the packed
+   tarball with npm and blocks staging on any advisory, a weekly workflow audits
+   the published version and keeps one issue open while it has advisories, and
+   both report drift from the lockfile without failing. Making the Prisma CLI a
+   development dependency removed the Effect advisory from the consumer graph,
+   and replacing `qrcode` with `qr` removed 28 packages. Native and provider
+   runtimes are verified by the packed-consumer matrix. Still open: a malicious
+   transitive release within its first days, which no advisory audit catches.
+   Minimize the published postinstall hook only when cross-platform installation
+   still works.
 3. Verify npm artifact identity from tests through staging and publication.
    Compare registry integrity with the tested tarball and verify provenance's
    source/workflow. Verify trusted-publisher stage-only permissions, maintainer
@@ -306,6 +315,33 @@ configured.
 Keep the patch and regressions until an upstream release or dependency change
 removes the vulnerable code. Re-run the full audit before removing a mitigation;
 check new findings independently of this known, locally patched advisory.
+
+### Consumer audit exceptions
+
+The npm consumer audit (the release gate and weekly check in
+[published dependency graph](npm-package-security.md#published-dependency-graph))
+fails on every advisory in what npm installs for users, unless
+`scripts/consumer-audit-exceptions.json` lists it. The file is a JSON array,
+empty until an advisory needs a reviewed exception. Each entry has exactly these
+fields:
+
+- `advisory`: the GHSA identifier, such as `GHSA-7589-6fvf-x4pw`.
+- `package`: the vulnerable package's name.
+- `versions`: the installed versions covered, as exact versions with `<`, `<=`,
+  `>`, `>=` or `=`, joined by spaces (all must hold) or `||` (either set). No
+  `^`, `~` or `x` ranges.
+- `reason`: why users are not affected or why no fix can ship yet, in more than
+  20 characters.
+- `expires`: a `YYYY-MM-DD` date (UTC) at most 90 days ahead. The entry covers
+  advisories through that day.
+
+`scripts/consumer-audit.ts` rejects invalid, duplicate and expired entries, and
+the release gate also fails an entry that matched nothing, so a stale exception
+is removed rather than kept. The weekly check only reports unused entries,
+because a later release may have removed the package. Prefer a fix: an exception
+changes nothing for users. As for release-age exceptions, record the advisory,
+dependency path, reason, reviewer and removal condition in the PR, and renew an
+expiring entry only after the same review.
 
 A2UI 0.16.1 uses Zod 3 schema internals and requires `zod@3.25.76`. For
 [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5),
