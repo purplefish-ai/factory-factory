@@ -112,6 +112,45 @@ node-pty 1.1.0 has no Linux prebuild. Linux installs compile it in node-pty's
 with it a PTY spawns). The loader's error says so. Windows prebuilds exist but
 have not been tried without install scripts.
 
+`dependencies` pins node-pty to the exact version `allowBuilds` approves, so npm
+users install the reviewed script. The in-app updater
+(`src/cli/application-update-installer.ts`) runs `npm install --global`, which
+npm 12 treats like any global install. On Linux it reads the release's
+`dependencies` with `npm view` first and adds `--allow-scripts=node-pty@<pin>`.
+npm matches that entry against the registry tarball URL node-pty resolved to,
+not the package's own manifest. It rejects ranges with a warning, so a release
+that declares a range gets the bare name `node-pty`. A release without node-pty
+gets no flag. macOS updates add none: the prebuild and the runtime helper repair
+suffice. The CLI flag replaces any `allow-scripts` from `.npmrc` for that
+install, with a warning; no other dependency has an install script.
+
+Measured on December 5, 2026 in Debian arm64 containers (`node:24.0.0`,
+`node:26.14.0`) with the updater's exact command line, a fresh prefix and npm
+cache, and the packed tarball in place of `factory-factory@<version>`. Every
+`--allow-scripts=node-pty@1.1.0` leg exited 0, compiled `pty.node`, passed the
+updater's `--version` and `sqlite-runtime.mjs` checks, and spawned a PTY through
+`scripts/check-installed-native-runtime.mjs`:
+
+| npm                                                    | `--allow-scripts=node-pty@1.1.0`                       |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| 10.9.4                                                 | no warning; scripts run                                |
+| 11.3.0 (Node 24.0.0), 11.10.0, 11.15.0                 | `Unknown cli config "--allow-scripts"`; scripts run    |
+| 11.19.0 (Node 26.8.1), 11.20.0, 11.21.3 (Node 26.14.0) | no warning; scripts run                                |
+| 12.0.0, 12.2.3 (on Node 26.14.0 and 24.0.0)            | node-pty's scripts run; nothing blocked and no warning |
+| 12.2.3 on `linux/amd64` (emulated), Node 26.14.0       | node-pty's scripts run; nothing blocked and no warning |
+
+npm 11.16.0 is the first 11.x release that defines `allow-scripts`; npm 11 runs
+unlisted scripts either way. Without the flag, npm 11.3.0 still compiled
+node-pty, while npm 12.0.0 and 12.2.3 blocked its scripts with a warning, and
+the updater's probe failed to load `pty.node`, which refuses the update. Under
+12.2.3 the bare `node-pty` also worked; `node-pty@1.0.0` did not match 1.1.0 and
+`node-pty@^1.1.0` was dropped with a warning, both leaving the scripts blocked.
+npm 12.2.3 warns that it does not support Node 24.0.0 (it wants `^24.15.0`) but
+works. The installed updater, built from this checkout with its version
+rewritten to 0.5.15, also prepared the published 0.5.16 under npm 12.2.3 in
+`node:26.14.0`. It passed the bare `--allow-scripts=node-pty` that 0.5.16's
+`^1.1.0` produces, compiled node-pty and spawned a PTY from the staged release.
+
 The PR macOS leg of the packed-consumer smoke installs with `--ignore-scripts`,
 checks that `spawn-helper` is still 0644, then starts a terminal through the
 server and through `scripts/check-installed-native-runtime.mjs`. The release

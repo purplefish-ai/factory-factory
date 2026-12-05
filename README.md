@@ -103,7 +103,9 @@ was using the same installation when this server started, close the other
 servers and restart this `ff serve` server to enable automatic updates.
 Eligibility is checked at startup. The browser reconnects and reloads after the
 replacement is ready. Failed preparation keeps the current app running; failed
-migration or startup restores the previous package and database.
+migration or startup restores the previous package and database. On Linux the
+update allows node-pty's install script itself, so terminals keep working under
+npm 12.
 
 Claude and Codex are bundled with Factory Factory. When a release includes newer
 runtime packages, their notices appear together and share the application
