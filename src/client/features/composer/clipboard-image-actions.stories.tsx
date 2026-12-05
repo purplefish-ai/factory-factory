@@ -43,8 +43,8 @@ export const ImageSuggestion: Story = {
   args: { suggested: true },
   play: async ({ args, canvas, userEvent }) => {
     const input = canvas.getByRole('textbox', { name: 'Message' });
-    const paste = canvas.getByRole('button', { name: 'Paste image as attachment' });
     await userEvent.click(input);
+    const paste = canvas.getByRole('button', { name: 'Paste image as attachment' });
     await userEvent.click(paste);
     await expect(args.onPaste).toHaveBeenCalledOnce();
     await expect(input).toHaveValue('Here’s what I’m seeing.');
