@@ -8,6 +8,7 @@
 // Components
 export { AttachmentPreview } from './attachment-preview';
 export { AttachmentViewerDialog } from './attachment-viewer-dialog';
+export { ClipboardImageSuggestion, PasteImageButton } from './clipboard-image-actions';
 export type {
   FileMentionKeyResult,
   FileMentionPaletteHandle,

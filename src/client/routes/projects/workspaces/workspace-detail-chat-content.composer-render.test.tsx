@@ -75,10 +75,11 @@ vi.mock('@/client/features/chat/usage-stats/provider-usage-control', () => ({
   },
 }));
 vi.mock('@/client/features/composer', () => ({
+  ClipboardImageSuggestion: () => null,
   FileMentionPalette: () => null,
   SlashCommandPalette: () => null,
   useFileMentions: () => ({}),
-  usePasteDropHandler: () => ({}),
+  usePasteDropHandler: () => ({ clipboardImage: {} }),
   useSlashCommands: () => ({}),
 }));
 vi.mock('@/client/features/voice', () => ({ VoiceModeToggle: probes.voiceToggle }));

@@ -3,6 +3,7 @@ import { trpc } from '@/client/data/trpc';
 import type { AcpConfigOption } from '@/client/features/chat/reducer';
 import { ProviderUsageControl } from '@/client/features/chat/usage-stats/provider-usage-control';
 import {
+  ClipboardImageSuggestion,
   FileMentionPalette,
   SlashCommandPalette,
   useFileMentions,
@@ -18,6 +19,7 @@ import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import { AttachmentSection, LeftControls, RightControls } from './components/input-controls';
 import { useChatInputActions } from './hooks/use-chat-input-actions';
 import { useTextareaResize } from './hooks/use-textarea-resize';
+import { supportsImageAttachments } from './runtime-control-visibility';
 
 // =============================================================================
 // Types
@@ -213,7 +215,9 @@ export const ChatInput = memo(function ChatInput({
   const pasteDropHandler = usePasteDropHandler({
     setAttachments,
     disabled,
+    clipboardImageEnabled: supportsImageAttachments(capabilities),
   });
+  const { clipboardImage } = pasteDropHandler;
 
   // "/" focuses the composer from elsewhere on the page; a hidden composer
   // (another tab is showing) lets the key through.
@@ -298,7 +302,7 @@ export const ChatInput = memo(function ChatInput({
         paletteRef={fileMentions.paletteRef}
       />
 
-      <InputGroup className="@container/composer min-h-0 flex-1 flex-col">
+      <InputGroup className="@container/composer group/clipboard min-h-0 flex-1 flex-col">
         {/* Attachment preview (above text input) */}
         <AttachmentSection attachments={attachments} onRemove={actions.handleRemoveAttachment} />
 
@@ -327,6 +331,12 @@ export const ChatInput = memo(function ChatInput({
           rows={1}
         />
 
+        <ClipboardImageSuggestion
+          inputRef={resolvedInputRef}
+          clipboardImage={clipboardImage}
+          obscured={slash.slashMenuOpen || fileMentions.fileMentionMenuOpen}
+        />
+
         {/* Controls row */}
         <InputGroupAddon
           align="block-end"
@@ -347,6 +357,7 @@ export const ChatInput = memo(function ChatInput({
             stopping={stopping}
             fileInputRef={actions.fileInputRef}
             onFileSelect={onFileSelect}
+            onPasteImage={clipboardImage.paste}
             supportedImageTypes={actions.supportedImageTypes}
             disabled={isDisabled}
             onQuickAction={actions.handleQuickAction}

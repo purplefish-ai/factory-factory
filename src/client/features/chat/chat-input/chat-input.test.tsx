@@ -25,10 +25,11 @@ vi.mock('@/client/data/trpc', () => ({
 }));
 
 vi.mock('@/client/features/composer', () => ({
+  ClipboardImageSuggestion: () => null,
   FileMentionPalette: () => null,
   SlashCommandPalette: () => null,
   useFileMentions: () => ({}),
-  usePasteDropHandler: () => ({}),
+  usePasteDropHandler: () => ({ clipboardImage: {} }),
   useSlashCommands: () => ({}),
 }));
 vi.mock('./hooks/use-textarea-resize', () => ({ useTextareaResize: () => undefined }));

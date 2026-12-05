@@ -113,6 +113,17 @@ export const Default: Story = {
   play: checkCompactToolbar,
 };
 
+export const ImageAttachmentMenu: Story = {
+  args: { onSend: onSendAction },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Image attachments' }));
+    const menu = within(canvasElement.ownerDocument.body).getByRole('menu');
+    await expect(within(menu).getByRole('menuitem', { name: /Upload image/ })).toBeVisible();
+    await expect(within(menu).getByRole('menuitem', { name: 'Paste image' })).toBeVisible();
+  },
+};
+
 export const RestoredDraft: Story = {
   args: {
     onSend: onSendAction,
