@@ -28,6 +28,11 @@ export const Reconnecting: Story = {
 
 export const ReconnectingDark: Story = { ...Reconnecting, globals: { theme: 'dark' } };
 
+export const ReconnectingPhone: Story = {
+  ...Reconnecting,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
 export const NotResponding: Story = {
   args: { state: 'unresponsive' },
   play: async ({ canvasElement }) => {

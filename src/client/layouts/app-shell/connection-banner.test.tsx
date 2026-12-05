@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createElement, type ReactNode } from 'react';
+import { act, createElement, type ReactNode, useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,10 +26,15 @@ function Snapshots() {
   return null;
 }
 
+function RevealOnMount() {
+  useLayoutEffect(() => setDocumentVisibility('visible'), []);
+  return null;
+}
+
 // Roots still mounted, so a failed assertion cannot leak a live transport.
 const mounted = new Set<ReturnType<typeof createRoot>>();
 
-async function renderApp(clientVersion: string, onReload: () => void) {
+async function renderApp(clientVersion: string, onReload: () => void, afterBanner?: ReactNode) {
   const store = new ConnectionHealthStore();
   const container = document.createElement('div');
   document.body.appendChild(container);
@@ -39,6 +44,7 @@ async function renderApp(clientVersion: string, onReload: () => void) {
     ConnectionHealthContext.Provider,
     { value: store },
     createElement(ConnectionBanner, { clientVersion, onReload }),
+    afterBanner,
     createElement(Snapshots)
   );
   await act(async () => {
@@ -100,6 +106,54 @@ describe('ConnectionBanner', () => {
     });
     expect(app.container.textContent).toBe('');
     await app.unmount();
+  });
+
+  it('skips the banner when a socket closed on return reconnects within two seconds', async () => {
+    const app = await renderApp('1.0.0', vi.fn());
+    const socket = lastSocket();
+    await act(() => socket.open());
+    await act(() => setDocumentVisibility('hidden'));
+    await act(() => setDocumentVisibility('visible'));
+    await act(() => socket.drop());
+
+    expect(app.container.textContent).toBe('');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(lastSocket()).not.toBe(socket);
+      lastSocket().open();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(app.container.textContent).toBe('');
+  });
+
+  it('shows the banner two seconds after returning if a background disconnect persists', async () => {
+    const app = await renderApp('1.0.0', vi.fn());
+    const socket = lastSocket();
+    await act(() => socket.open());
+    await act(() => setDocumentVisibility('hidden'));
+    await act(() => socket.drop());
+    await act(async () => vi.advanceTimersByTimeAsync(20_000));
+    await act(() => setDocumentVisibility('visible'));
+
+    await act(async () => vi.advanceTimersByTimeAsync(1999));
+    expect(app.container.textContent).toBe('');
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(app.container.textContent).toBe('Connection lost. Reconnecting…');
+
+    await act(() => lastSocket().open());
+    expect(app.container.textContent).toBe('');
+  });
+
+  it('ends the grace period when the document becomes visible during mount', async () => {
+    setDocumentVisibility('hidden');
+    const app = await renderApp('1.0.0', vi.fn(), createElement(RevealOnMount));
+    const socket = lastSocket();
+    await act(() => socket.open());
+    await act(() => socket.drop());
+
+    expect(app.container.textContent).toBe('');
+    await act(async () => vi.advanceTimersByTimeAsync(2000));
+    expect(app.container.textContent).toBe('Connection lost. Reconnecting…');
   });
 
   it('says the server is not responding while its socket is open but silent', async () => {
