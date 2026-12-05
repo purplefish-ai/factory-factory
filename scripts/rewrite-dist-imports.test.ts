@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { loadPathAliases, rewriteDistImports } from './rewrite-dist-imports.mjs';
 
@@ -47,6 +48,7 @@ function project(files: Record<string, string>) {
     writeFileSync(join(root, file), text);
   }
   return {
+    root,
     rewrite: () => rewriteDistImports(loadPathAliases(join(root, 'tsconfig.json'))),
     read: (file: string) => readFileSync(join(root, file), 'utf8'),
   };
@@ -165,10 +167,47 @@ it('leaves bare packages, strings, comments and template literals alone', () => 
 
 it('fails when a specifier names no emitted file', () => {
   const { rewrite } = project({
-    'dist/src/cli/broken.js': "import '@/lib/missing';\nimport './gone';\n",
+    'dist/src/cli/broken.js': "import '@/lib/missing';\nimport './gone';\nimport './gone.js';\n",
   });
 
   expect(rewrite).toThrow(
-    /name no emitted file:\n.*broken\.js: @\/lib\/missing\n.*broken\.js: \.\/gone$/
+    /name no emitted file:\n.*broken\.js: @\/lib\/missing\n.*broken\.js: \.\/gone\n.*broken\.js: \.\/gone\.js$/
   );
+});
+
+it('leaves an unresolved require() alone, since its base may be another package', () => {
+  const text = [
+    "const require = createRequire(join(root, 'package.json'));",
+    "const { version } = require('./package.json');",
+    "const other = require('./elsewhere');",
+    '',
+  ].join('\n');
+  const { rewrite, read } = project({ 'dist/src/cli/recovery.mjs': text });
+
+  expect(rewrite().changedFiles).toBe(0);
+  expect(read('dist/src/cli/recovery.mjs')).toBe(text);
+});
+
+it('resolves escaped specifiers and keeps unchanged ones as written', () => {
+  const { rewrite, read } = project({
+    'dist/src/cli/escaped.js': "import '\\u0040/lib/util';\nimport '.\\x2frun.service.js';\n",
+  });
+
+  rewrite();
+
+  expect(read('dist/src/cli/escaped.js')).toBe(
+    "import '../lib/util.js';\nimport '.\\x2frun.service.js';\n"
+  );
+});
+
+it('rewrites when run as a script with a tsconfig path', () => {
+  const { root, read } = project({ 'dist/src/cli/main.js': "import '@/lib/util';\n" });
+  const script = resolve(import.meta.dirname, 'rewrite-dist-imports.mjs');
+
+  const output = execFileSync(process.execPath, [script, join(root, 'tsconfig.json')], {
+    encoding: 'utf8',
+  });
+
+  expect(output).toBe('rewrite-dist-imports: rewrote 1 specifiers in 1/11 files\n');
+  expect(read('dist/src/cli/main.js')).toBe("import '../lib/util.js';\n");
 });

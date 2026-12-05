@@ -17,11 +17,20 @@
  * `declare module "..."` names in declarations. Candidates are tried in the
  * order tsc-alias used (`.js`, `.json`, `.jsx`, `.cjs`, `.mjs`, then the same
  * as `index` files), so the output matches the tsc-alias build it replaced.
- * A specifier that names no emitted file fails the build.
+ * A relative or aliased specifier that names no emitted file fails the build,
+ * except in a `require()` call, which is left as written.
  */
 
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 
 const RUNTIME_EXTENSIONS = ['.js', '.json', '.jsx', '.cjs', '.mjs'];
@@ -54,7 +63,8 @@ export function loadPathAliases(configPath) {
     }
     const toOutDir = (star) =>
       targets.map((target) => {
-        const source = path.resolve(base, target.replace('*', star));
+        // TypeScript rejects a substitution with more than one `*`.
+        const source = path.resolve(base, target.replaceAll('*', star));
         const fromRoot = path.relative(rootDir, source);
         if (fromRoot.startsWith('..') || path.isAbsolute(fromRoot)) {
           throw new Error(`paths target "${target}" is outside rootDir ${rootDir}`);
@@ -134,10 +144,10 @@ function resolveAlias(specifier, fileDir, aliases) {
 }
 
 function completeRelative(specifier, fileDir) {
-  if (RUNTIME_EXTENSIONS.some((ext) => specifier.endsWith(ext))) {
-    return specifier;
-  }
   const absolute = path.resolve(fileDir, specifier);
+  if (RUNTIME_EXTENSIONS.some((ext) => specifier.endsWith(ext))) {
+    return existsSync(absolute) ? specifier : undefined;
+  }
   const ext = RUNTIME_EXTENSIONS.find((candidate) => existsSync(`${absolute}${candidate}`));
   if (ext) {
     return `${specifier}${ext}`;
@@ -176,11 +186,17 @@ function stringArgument(node) {
   return node && ts.isStringLiteral(node) ? node : undefined;
 }
 
-function isImportOrRequireCall(node) {
+function isImportCall(node) {
+  return ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword;
+}
+
+// In ESM output `require` is a createRequire() binding whose base may be another
+// package (see src/cli/native-binding-recovery.mjs), so an unresolved one stays as written.
+function isRequireCall(node) {
   return (
     ts.isCallExpression(node) &&
-    (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
-      (ts.isIdentifier(node.expression) && node.expression.text === 'require'))
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'require'
   );
 }
 
@@ -191,7 +207,7 @@ function specifierLiteral(node) {
   if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
     return stringArgument(node.moduleReference.expression);
   }
-  if (isImportOrRequireCall(node)) {
+  if (isImportCall(node) || isRequireCall(node)) {
     return stringArgument(node.arguments[0]);
   }
   if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
@@ -208,7 +224,7 @@ function moduleSpecifiers(sourceFile) {
   const visit = (node) => {
     const literal = specifierLiteral(node);
     if (literal) {
-      literals.push(literal);
+      literals.push({ literal, mayBeUnresolved: isRequireCall(node) });
     }
     ts.forEachChild(node, visit);
   };
@@ -228,18 +244,20 @@ function rewriteFile(file, aliases, unresolved) {
   );
   const fileDir = path.dirname(file);
   const edits = [];
-  for (const literal of moduleSpecifiers(sourceFile)) {
+  for (const { literal, mayBeUnresolved } of moduleSpecifiers(sourceFile)) {
     const start = literal.getStart(sourceFile) + 1;
     const end = literal.end - 1;
+    // Resolve the decoded value; an unchanged specifier keeps its source text, escapes included.
     const specifier = literal.text;
-    if (text.slice(start, end) !== specifier) {
-      throw new Error(`${file}: escaped module specifier ${text.slice(start - 1, end + 1)}`);
-    }
     const rewritten = rewriteSpecifier(specifier, fileDir, aliases);
     if (rewritten === undefined) {
-      unresolved.push(`${file}: ${specifier}`);
+      if (!mayBeUnresolved) {
+        unresolved.push(`${file}: ${specifier}`);
+      }
     } else if (rewritten !== specifier) {
-      edits.push({ start, end, rewritten });
+      const quote = text[start - 1];
+      const escaped = rewritten.replaceAll('\\', '\\\\').replaceAll(quote, `\\${quote}`);
+      edits.push({ start, end, rewritten: escaped });
     }
   }
   if (edits.length === 0) {
@@ -278,7 +296,8 @@ export function rewriteDistImports({ outDir, aliases }) {
   return { files: files.length, changedFiles, specifiers };
 }
 
-if (import.meta.main) {
+// import.meta.main is undefined before Node 24.2, which would skip the rewrite silently.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const configPath = process.argv[2] ?? 'tsconfig.backend.json';
   const { files, changedFiles, specifiers } = rewriteDistImports(loadPathAliases(configPath));
   console.log(
