@@ -1,0 +1,132 @@
+import { spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+const prepare = z
+  .object({ scripts: z.object({ prepare: z.string() }) })
+  .parse(JSON.parse(readFileSync('package.json', 'utf8'))).scripts.prepare;
+const hook = resolve('.husky/pre-commit');
+
+// Git variables from a surrounding hook or worktree would redirect these repositories.
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+);
+
+const directories: string[] = [];
+afterEach(() => {
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+function temporaryDirectory() {
+  const directory = mkdtempSync(join(tmpdir(), 'ff git hooks '));
+  directories.push(directory);
+  return directory;
+}
+
+function git(cwd: string, ...args: string[]) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: environment });
+  expect(result.status, result.stderr).toBe(0);
+  return result.stdout.trim();
+}
+
+function hooksPath(cwd: string) {
+  return spawnSync('git', ['config', '--get', 'core.hooksPath'], {
+    cwd,
+    encoding: 'utf8',
+    env: environment,
+  }).stdout.trim();
+}
+
+function repository() {
+  const root = temporaryDirectory();
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.email', 'test@example.com');
+  git(root, 'config', 'user.name', 'Test');
+  git(root, 'config', 'commit.gpgsign', 'false');
+  return root;
+}
+
+function runPrepare(cwd: string) {
+  // pnpm and npm run lifecycle scripts with sh on the platforms the repository supports.
+  return spawnSync('sh', ['-c', prepare], { cwd, encoding: 'utf8', env: environment });
+}
+
+describe('prepare', () => {
+  it('points the checkout at the committed hooks without a hook manager', () => {
+    const root = repository();
+    expect(runPrepare(root).status).toBe(0);
+    expect(hooksPath(root)).toBe('.husky');
+  });
+
+  it('configures a linked worktree, whose .git is a file', () => {
+    const root = repository();
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'initial');
+    const worktree = join(temporaryDirectory(), 'linked');
+    git(root, 'worktree', 'add', '-q', worktree);
+    expect(runPrepare(worktree).status).toBe(0);
+    // Worktrees share configuration; a relative hooksPath resolves in each worktree.
+    expect(hooksPath(root)).toBe('.husky');
+  });
+
+  it('succeeds without changing an enclosing repository when this is not a checkout', () => {
+    const outer = repository();
+    const archive = join(outer, 'source-archive');
+    mkdirSync(archive);
+    expect(runPrepare(archive).status).toBe(0);
+    expect(hooksPath(outer)).toBe('');
+  });
+});
+
+describe('pre-commit hook', () => {
+  it('is committed executable with a shell interpreter', () => {
+    expect(git(process.cwd(), 'ls-files', '--stage', '--', '.husky/pre-commit')).toMatch(
+      /^100755 /
+    );
+    expect(readFileSync(hook, 'utf8').split('\n')[0]).toBe('#!/bin/sh');
+  });
+
+  it('runs on commit and stops at the first failing check', () => {
+    const root = repository();
+    mkdirSync(join(root, '.husky'));
+    copyFileSync(hook, join(root, '.husky', 'pre-commit'));
+    chmodSync(join(root, '.husky', 'pre-commit'), 0o755);
+    expect(runPrepare(root).status).toBe(0);
+    // Stand-in pnpm and node log each command; `pnpm run typecheck` fails.
+    const bin = temporaryDirectory();
+    const log = join(bin, 'calls.log');
+    const standIn = (name: string, failure: string) =>
+      writeFileSync(
+        join(bin, name),
+        `#!/bin/sh\necho "${name} $*" >> '${log}'\n[ "$*" = '${failure}' ] && exit 3\nexit 0\n`,
+        { mode: 0o755 }
+      );
+    standIn('pnpm', 'run typecheck');
+    standIn('node', '');
+    writeFileSync(join(root, 'file.txt'), 'content\n');
+    git(root, 'add', 'file.txt');
+    const commit = spawnSync('git', ['commit', '-q', '-m', 'blocked'], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...environment, PATH: `${bin}:${environment.PATH}` },
+    });
+    expect(commit.status).not.toBe(0);
+    expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
+      'pnpm exec lint-staged',
+      'pnpm run typecheck',
+    ]);
+    expect(spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: root }).status).not.toBe(0);
+  });
+});

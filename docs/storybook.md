@@ -153,8 +153,8 @@ image version to match the locked Playwright packages. When upgrading
 Playwright, update the image tag, digest and `PLAYWRIGHT_IMAGE_VERSION` together
 in `.github/workflows/ci.yml`. The browser cache path stays `/ms-playwright`; CI
 never installs OS dependencies or silently downloads another browser at runtime.
-The browser worker installs dependencies without lifecycle scripts, explicitly
-rebuilds Prisma engines and esbuild, then generates the Prisma client. It avoids
+The browser worker installs dependencies without lifecycle scripts, then
+generates the Prisma client, which downloads the Prisma schema engine. It avoids
 compiling unused native modules in the browser image; application and native
 test jobs retain their normal installation and checks.
 

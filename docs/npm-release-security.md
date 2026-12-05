@@ -15,9 +15,9 @@ installing application code.
 Approval happens on npm, outside GitHub, so the publish workflow cannot tag. The
 scheduled Tag npm releases workflow (`.github/workflows/release-tags.yml`) finds
 every stable published version newer than `BACKLOG_CUTOFF` (0.5.14, in
-`scripts/tag-npm-releases.ts`) without a `v<version>` tag. Versions from 0.4.7
-on carry no `gitHead`, so the script reads the commit and staging run from the
-version's npm-hosted SLSA provenance and checks, against these sources:
+`.github/release-tags/tag-npm-releases.ts`) without a `v<version>` tag. Versions
+from 0.4.7 on carry no `gitHead`, so the script reads the commit and staging run
+from the version's npm-hosted SLSA provenance and checks, against these sources:
 
 - npm registry: exactly one provenance statement names the version, built by
   `npm-publish.yml` on `main` of this repository, with one source commit and a
@@ -49,11 +49,14 @@ that fails a check is reported in the job summary and skipped, and the run
 fails; resolve the reported reason and run the workflow again. A version tagged
 by hand is no longer a candidate, so whoever tags it must make the same checks
 and create its release too. The job writes with the workflow token, so the
-releases it creates start no other workflow. Outside GitHub Actions the script
-refuses to create anything unless given an explicitly named override, because a
-personal `gh` login would start `npm-publish.yml` for each Release. These checks
-do not establish that the source code is safe. Provenance complements code
-review, dependency review, and npm's staged approval.
+releases it creates start no other workflow. Because it can write, it installs
+only Zod, from the frozen manifest and lockfile in `.github/release-tags/`
+without install scripts, and Node runs the TypeScript script by stripping its
+types; a test keeps that Zod version equal to the application's. Outside GitHub
+Actions the script refuses to create anything unless given an explicitly named
+override, because a personal `gh` login would start `npm-publish.yml` for each
+Release. These checks do not establish that the source code is safe. Provenance
+complements code review, dependency review, and npm's staged approval.
 
 Versions up to and including 0.5.14 are the backlog: they were published before
 tagging was automatic. Every GitHub Release notifies everyone watching the

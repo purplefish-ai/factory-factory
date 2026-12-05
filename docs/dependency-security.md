@@ -88,13 +88,32 @@ integrity, dependency path and removal condition before the due date; do not
 extend them without review or add an age-based trust bypass.
 
 Dependency install scripts stay denied unless their exact package version is
-listed in `allowBuilds`. Review the script and its downloads whenever updating
-an allowed package, then update that version's approval in the same PR. Unused
-approvals for Protobuf.js and Sharp have been removed. The independent coverage
-toolchain uses the same intake policy and needs no build-script approvals. Avoid
-approving new build scripts solely because installation requests it. The
-allowlist is a repository installation control; it does not govern customers'
-npm installs.
+listed in `allowBuilds` as `true`. pnpm fails an install when a dependency's
+script is neither approved nor denied, so a reviewed script that is not needed
+is listed as `false`, and a new version of either kind needs a fresh review.
+Review the script and its downloads whenever updating a listed package, then
+update that version's entry in the same PR. Only node-pty is approved. Scripts
+reviewed and denied on 2026-12-05:
+
+- `esbuild`: `install.js` checks that the platform package (an optional
+  dependency pnpm installs) is present, hard-links its binary over the
+  JavaScript launcher in `bin/esbuild` and runs `--version`. It downloads only
+  when the platform package is missing. Without the script, the JavaScript API
+  resolves the platform binary itself and the `esbuild` command runs through the
+  launcher.
+- `prisma`: the preinstall only checks the Node version. It warns for a newer
+  unsupported version and fails for an older one.
+- `@prisma/engines`: the postinstall downloads the schema engine early. The
+  Prisma CLI downloads the same engine, with the same checks, before `generate`,
+  `migrate`, `db`, `validate`, `format` and `version`, so the source checkout's
+  own postinstall (or the first `pnpm db:generate` after an install without
+  scripts) fetches it. The application never runs the engine.
+
+Unused approvals for Protobuf.js and Sharp were removed earlier. The independent
+coverage and release-tags toolchains use the same intake policy and approve no
+build scripts. Avoid approving new build scripts solely because installation
+requests it. The allowlist is a repository installation control; it does not
+govern customers' npm installs.
 
 `scripts/dependency-intake.test.ts` uses the pinned pnpm CLI and a local fixture
 registry to exercise release-age rejection, exact-version exceptions, missing

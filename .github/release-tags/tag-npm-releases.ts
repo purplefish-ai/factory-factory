@@ -15,8 +15,12 @@
  * `scripts/verify-npm-release.sh` must accept the published tarball. Anything else is
  * reported and skipped, never guessed.
  *
- * Usage: tsx scripts/tag-npm-releases.ts --repository <owner/name>
+ * Usage: node .github/release-tags/tag-npm-releases.ts --repository <owner/name>
  *          [--backlog none|tags|releases] [--dry-run]
+ *
+ * Node runs this file by stripping its types, so it must stay erasable TypeScript, and it
+ * may import only Node built-ins and Zod: the job that can write to the repository
+ * installs nothing else (see package.json beside it).
  *
  * Without --dry-run it refuses to run outside GitHub Actions: only the workflow token
  * creates Releases that start no other workflow, and a personal `gh` login would start

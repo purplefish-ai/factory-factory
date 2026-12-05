@@ -1,3 +1,8 @@
+#!/bin/sh
+# Git runs this directly: `pnpm install` points core.hooksPath at .husky.
+# Stop at the first failing check.
+set -e
+
 pnpm exec lint-staged
 pnpm run typecheck
 pnpm run check:migrations
