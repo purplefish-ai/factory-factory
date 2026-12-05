@@ -28,10 +28,10 @@ The terminal QR code printed by `ff tailscale` and `ff proxy` uses `qr`, an
 exactly pinned encoder with no dependencies, published from its GitHub
 repository with npm provenance. It replaced `qrcode` on December 5, 2026, which
 alone added 29 packages to a clean npm install of the tarball, including
-`yargs@15.4.1`, `pngjs@5.0.0` and `dijkstrajs@1.0.3`; that install drops from
-357 to 329 lockfile entries on macOS arm64. `src/cli/terminal-qr.ts` draws the
-module matrix itself, so the terminal output does not depend on a library
-renderer.
+`yargs@15.4.1`, `pngjs@5.0.0` and `dijkstrajs@1.0.3`. With `qr` as the one
+addition, that install drops by 28, from 357 to 329 lockfile entries on macOS
+arm64. `src/cli/terminal-qr.ts` draws the module matrix itself, so the terminal
+output does not depend on a library renderer.
 
 CI and the npm release workflow run the tarball through `npm exec` from a
 temporary directory with its own npm cache, then exercise CLI startup, database
