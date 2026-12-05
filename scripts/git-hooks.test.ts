@@ -111,9 +111,11 @@ describe('prepare', () => {
     expect(runPrepare(archive).status).toBe(0);
     expect(hooksPath(outer)).toBe('');
   });
+
   it('lets a commit through when the checked-out branch has no hook', () => {
     const root = repository();
     expect(runPrepare(root).status).toBe(0);
+    expectShim(root);
     writeFileSync(join(root, 'file.txt'), 'content\n');
     git(root, 'add', 'file.txt');
     git(root, 'commit', '-q', '-m', 'no hook');
