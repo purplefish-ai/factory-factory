@@ -7,9 +7,14 @@
  * 3. Tokenize both using refractor
  * 4. Split HAST output by newlines into per-line token arrays
  * 5. Map tokens back to original diff line indices
+ *
+ * Tokens carry flattened Prism class names; the scoped One Light/One Dark CSS
+ * in src/client/features/workspace/syntax-tokens.css colors them, so a theme
+ * change never re-tokenizes. Import its values only from the highlight worker:
+ * registering grammars pulls refractor into whichever chunk imports it, which
+ * is why the diff barrel does not re-export it.
  */
 
-import type { CSSProperties } from 'react';
 import { refractor } from 'refractor';
 import graphql from 'refractor/graphql';
 import jsx from 'refractor/jsx';
@@ -66,17 +71,12 @@ function isHastRoot(value: unknown): value is HastRoot {
 /** A single syntax token for rendering */
 export interface SyntaxToken {
   content: string;
-  /** Flattened Prism ancestor and leaf classes for CSS file themes. */
+  /** Flattened Prism ancestor and leaf classes, colored by the syntax token CSS. */
   className?: string;
-  /** Inline style (e.g. { color: 'hsl(...)' }) from the Prism theme */
-  style?: CSSProperties;
 }
 
 /** Map from diff line index to its syntax tokens */
 export type LineTokenMap = Map<number, SyntaxToken[]>;
-
-/** Prism theme stylesheet — flat object mapping token names to CSS properties */
-export type PrismStylesheet = Record<string, CSSProperties>;
 
 // ---------------------------------------------------------------------------
 // Language fallback map for languages not in refractor's default bundle
@@ -109,36 +109,7 @@ function resolveLanguage(language: string): string | null {
 // HAST walking — split tokenized output by newlines into per-line tokens
 // ---------------------------------------------------------------------------
 
-function resolveStyle(
-  classNames: string[],
-  stylesheet: PrismStylesheet
-): CSSProperties | undefined {
-  const filtered = classNames.filter((c) => c !== 'token');
-  if (filtered.length === 0) {
-    return undefined;
-  }
-
-  let style: CSSProperties = {};
-  let hasProps = false;
-
-  for (const cls of filtered) {
-    const entry = stylesheet[cls];
-    if (entry) {
-      style = { ...style, ...entry };
-      hasProps = true;
-    }
-  }
-
-  return hasProps ? style : undefined;
-}
-
-function processTextNode(
-  node: HastText,
-  classNames: string[],
-  lines: SyntaxToken[][],
-  stylesheet: PrismStylesheet,
-  cssClasses: boolean
-) {
+function processTextNode(node: HastText, classNames: string[], lines: SyntaxToken[][]) {
   const parts = node.value.split('\n');
   for (let i = 0; i < parts.length; i++) {
     if (i > 0) {
@@ -148,44 +119,30 @@ function processTextNode(
     if (part && part.length > 0) {
       const currentLine = lines[lines.length - 1];
       if (currentLine) {
-        currentLine.push(
-          cssClasses
-            ? { content: part, className: classNames.join(' ') }
-            : { content: part, style: resolveStyle(classNames, stylesheet) }
-        );
+        currentLine.push({ content: part, className: classNames.join(' ') });
       }
     }
   }
 }
 
-function walkHastNode(
-  node: HastNode,
-  inheritedClassNames: string[],
-  lines: SyntaxToken[][],
-  stylesheet: PrismStylesheet,
-  cssClasses: boolean
-) {
+function walkHastNode(node: HastNode, inheritedClassNames: string[], lines: SyntaxToken[][]) {
   if (node.type === 'text') {
-    processTextNode(node, inheritedClassNames, lines, stylesheet, cssClasses);
+    processTextNode(node, inheritedClassNames, lines);
   } else if (node.type === 'element') {
     const classNames = [
       ...inheritedClassNames,
       ...((node.properties?.className as string[]) ?? []),
     ];
     for (const child of node.children) {
-      walkHastNode(child, classNames, lines, stylesheet, cssClasses);
+      walkHastNode(child, classNames, lines);
     }
   }
 }
 
-function splitHastByLine(
-  root: HastRoot,
-  stylesheet: PrismStylesheet,
-  cssClasses = false
-): SyntaxToken[][] {
+function splitHastByLine(root: HastRoot): SyntaxToken[][] {
   const lines: SyntaxToken[][] = [[]];
   for (const child of root.children) {
-    walkHastNode(child, [], lines, stylesheet, cssClasses);
+    walkHastNode(child, [], lines);
   }
   return lines;
 }
@@ -231,7 +188,6 @@ function collectFileLines(diffLines: DiffLine[]): {
 function tokenizeAndMapLines(
   fileLines: FileLineEntry[],
   language: string,
-  stylesheet: PrismStylesheet,
   tokenMap: LineTokenMap,
   lineTypeFilter?: string,
   diffLines?: DiffLine[]
@@ -246,7 +202,7 @@ function tokenizeAndMapLines(
     return;
   }
   const root = highlighted;
-  const tokenLines = splitHastByLine(root, stylesheet);
+  const tokenLines = splitHastByLine(root);
 
   for (let i = 0; i < fileLines.length; i++) {
     const entry = fileLines[i];
@@ -291,12 +247,7 @@ function boundedFileTokens(content: string, tokenLines: SyntaxToken[][]): LineTo
  * Tokenize and split the complete file to preserve multiline syntax. Budgets
  * bound the transferred result, not tokenizer CPU or temporary worker memory.
  */
-export function tokenizeFileContent(
-  content: string,
-  language: string,
-  stylesheet: PrismStylesheet,
-  cssClasses = false
-): LineTokenMap | null {
+export function tokenizeFileContent(content: string, language: string): LineTokenMap | null {
   const resolved = resolveLanguage(language);
   if (!resolved) {
     return null;
@@ -306,7 +257,7 @@ export function tokenizeFileContent(
     if (!isHastRoot(highlighted)) {
       return null;
     }
-    return boundedFileTokens(content, splitHastByLine(highlighted, stylesheet, cssClasses));
+    return boundedFileTokens(content, splitHastByLine(highlighted));
   } catch {
     return null;
   }
@@ -325,14 +276,9 @@ export function tokenizeFileContent(
  *
  * @param diffLines - Parsed diff lines
  * @param language - Language identifier (e.g. 'typescript', 'python')
- * @param stylesheet - Prism theme stylesheet (e.g. oneDark)
  * @returns Map from diff line index to syntax tokens, or null if highlighting is unavailable
  */
-export function tokenizeDiffLines(
-  diffLines: DiffLine[],
-  language: string,
-  stylesheet: PrismStylesheet
-): LineTokenMap | null {
+export function tokenizeDiffLines(diffLines: DiffLine[], language: string): LineTokenMap | null {
   const resolvedLanguage = resolveLanguage(language);
   if (!resolvedLanguage) {
     return null;
@@ -343,17 +289,10 @@ export function tokenizeDiffLines(
     const { newFileLines, oldFileLines } = collectFileLines(diffLines);
 
     // Tokenize "new file" content (context + additions)
-    tokenizeAndMapLines(newFileLines, resolvedLanguage, stylesheet, tokenMap);
+    tokenizeAndMapLines(newFileLines, resolvedLanguage, tokenMap);
 
     // Tokenize "old file" content, but only apply to deletion lines
-    tokenizeAndMapLines(
-      oldFileLines,
-      resolvedLanguage,
-      stylesheet,
-      tokenMap,
-      'deletion',
-      diffLines
-    );
+    tokenizeAndMapLines(oldFileLines, resolvedLanguage, tokenMap, 'deletion', diffLines);
 
     return tokenMap;
   } catch {

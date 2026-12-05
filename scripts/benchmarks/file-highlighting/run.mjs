@@ -1,14 +1,12 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
 import react from '@vitejs/plugin-react';
-import { build, loadConfigFromFile, mergeConfig } from 'vite';
+import { build } from 'vite';
 import { workerSafeAliases } from '../../vite-worker-aliases.ts';
 import { waitForHighlightingPreview } from './wait-for-highlighting.mjs';
 
@@ -17,79 +15,6 @@ const repository = resolve(here, '../../..');
 const output = await mkdtemp(join(tmpdir(), 'ff-file-highlighting-'));
 let browser;
 let server;
-
-async function measureBundles() {
-  const baselineRef =
-    process.argv.find((arg) => arg.startsWith('--baseline='))?.slice(11) ??
-    'fc30bb563ef4d0dc66ca8e30a0ea4f87b640ecd6';
-  const original = execFileSync(
-    'git',
-    ['show', `${baselineRef}:src/client/features/workspace/file-viewer.tsx`],
-    {
-      cwd: repository,
-      encoding: 'utf8',
-    }
-  );
-  const loaded = await loadConfigFromFile(
-    { command: 'build', mode: 'production' },
-    join(repository, 'vite.config.ts')
-  );
-  assert(loaded, 'Vite config must load');
-  const results = [];
-  for (const variant of ['baseline', 'optimized']) {
-    const outDir = join(output, variant);
-    await build(
-      mergeConfig(loaded.config, {
-        configFile: false,
-        root: repository,
-        logLevel: 'warn',
-        plugins:
-          variant === 'baseline'
-            ? [
-                {
-                  name: 'file-highlighting-baseline',
-                  enforce: 'pre',
-                  load(id) {
-                    if (id === join(repository, 'src/client/features/workspace/file-viewer.tsx')) {
-                      return original;
-                    }
-                  },
-                },
-              ]
-            : [],
-        build: { outDir, manifest: true, emptyOutDir: true },
-      })
-    );
-    const manifest = JSON.parse(await readFile(join(outDir, '.vite/manifest.json'), 'utf8'));
-    for (const entry of ['index.html', 'src/client/routes/projects/workspaces/detail.tsx']) {
-      const visited = new Set();
-      function visit(key) {
-        if (visited.has(key)) {
-          return;
-        }
-        assert(manifest[key], `Manifest entry ${key} must exist`);
-        visited.add(key);
-        for (const imported of manifest[key].imports ?? []) {
-          visit(imported);
-        }
-      }
-      visit(entry);
-      const files = await Promise.all(
-        [...visited].map(async (key) => {
-          const data = await readFile(join(outDir, manifest[key].file));
-          return { raw: data.length, gzip: gzipSync(data).length };
-        })
-      );
-      results.push({
-        variant,
-        entry,
-        raw: files.reduce((sum, file) => sum + file.raw, 0),
-        gzip: files.reduce((sum, file) => sum + file.gzip, 0),
-      });
-    }
-  }
-  return { baselineRef, results };
-}
 
 async function verifyColdLoading(browser, origin, workerFile) {
   const url = `${origin}/loading/loading.html`;
@@ -356,32 +281,22 @@ try {
   assert.equal(fallback.keywordColor, null);
   const results = [];
   for (const lines of process.argv.includes('--verify-only') ? [] : [100, 1000]) {
-    for (const optimized of [false, true]) {
-      for (let i = 0; i < 3; i++) {
-        await page.evaluate(
-          ([count, useCSS]) => window.runHighlightingBenchmark(count, useCSS),
-          [lines, optimized]
-        );
-      }
-      const samples = [];
-      for (let i = 0; i < 9; i++) {
-        const sample = await page.evaluate(
-          ([count, useCSS]) => window.runHighlightingBenchmark(count, useCSS),
-          [lines, optimized]
-        );
-        if (optimized) {
-          assert.equal(sample.styledTokens, 0, 'Every measured token must use CSS');
-        }
-        samples.push(sample);
-      }
-      const medians = Object.fromEntries(
-        Object.keys(samples[0]).map((key) => [
-          key,
-          samples.map((sample) => sample[key]).sort((a, b) => a - b)[4],
-        ])
-      );
-      results.push({ lines, optimized, medians, samples });
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate((count) => window.runHighlightingBenchmark(count), lines);
     }
+    const samples = [];
+    for (let i = 0; i < 9; i++) {
+      const sample = await page.evaluate((count) => window.runHighlightingBenchmark(count), lines);
+      assert.equal(sample.styledTokens, 0, 'Every measured token must use CSS');
+      samples.push(sample);
+    }
+    const medians = Object.fromEntries(
+      Object.keys(samples[0]).map((key) => [
+        key,
+        samples.map((sample) => sample[key]).sort((a, b) => a - b)[4],
+      ])
+    );
+    results.push({ lines, medians, samples });
   }
   const screenshots = process.argv.find((arg) => arg.startsWith('--screenshots='))?.slice(14);
   let screenshotChecks;
@@ -425,7 +340,6 @@ try {
     });
   }
   assert.deepEqual(errors, []);
-  const bundles = process.argv.includes('--bundle') ? await measureBundles() : undefined;
   console.log(
     JSON.stringify(
       {
@@ -438,7 +352,6 @@ try {
         screenshotChecks,
         stalledPreviewDiagnostic,
         results,
-        bundles,
       },
       null,
       2

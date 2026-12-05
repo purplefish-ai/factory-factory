@@ -1,7 +1,6 @@
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { EmptyState } from '@/client/components/empty-state';
 import { PanelHeader } from '@/client/components/panel-header';
 import { QueryState } from '@/client/components/query-state';
@@ -96,11 +95,11 @@ export function DiffViewer({ workspaceId, filePath, tabId }: DiffViewerProps) {
     return calculateLineNumberWidth(parsedDiff);
   }, [parsedDiff]);
 
-  // Syntax highlighting
-  const syntaxTheme = resolvedTheme === 'dark' ? oneDark : oneLight;
+  // Syntax highlighting: tokens carry class names, so the theme is CSS only.
+  const syntaxTheme = resolvedTheme === 'dark' ? 'dark' : 'light';
   const language = getLanguageFromPath(filePath);
 
-  const tokenMap = useDiffHighlighting(parsedDiff, language, syntaxTheme, !showPreview);
+  const tokenMap = useDiffHighlighting(parsedDiff, language, !showPreview);
 
   const { handleScroll: handleMarkdownScroll } = usePersistentScroll({
     tabId,
@@ -162,6 +161,8 @@ export function DiffViewer({ workspaceId, filePath, tabId }: DiffViewerProps) {
                   lines={parsedDiff}
                   lineNumberWidth={lineNumberWidth}
                   tokenMap={tokenMap}
+                  theme={syntaxTheme}
+                  language={language}
                   scrollContainerRef={diffViewportRef}
                   scrollState={getScrollState(tabId, 'code')}
                   onScrollStateChange={saveDiffScrollState}

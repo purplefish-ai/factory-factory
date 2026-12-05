@@ -71,9 +71,7 @@ it.each(['load', 'message', 'construct'])(
       expect(pre?.getAttribute('aria-busy')).toBe('false');
       expect(container.querySelector('code')?.textContent).toBe(props.content);
       expect(container.querySelector('.token')).toBeNull();
-      expect(container.querySelector('.react-syntax-highlighter-line-number')?.textContent).toBe(
-        '1\n2\n3'
-      );
+      expect(container.querySelector('.file-code-line-number')?.textContent).toBe('1\n2\n3');
       await act(() =>
         root.render(
           createElement(FileCode, {

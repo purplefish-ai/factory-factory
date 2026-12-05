@@ -72,7 +72,7 @@ describe('FileViewer appearance', () => {
 
     // file-code.css sets the font from --font-mono; the Workspace/FileCode
     // stories check the computed font in both themes.
-    expect(container.querySelector('pre')?.className).toBe('file-code');
+    expect(container.querySelector('pre')?.className).toBe('file-code syntax-tokens');
     expect(container.querySelector('pre')?.getAttribute('data-syntax-theme')).toBe(theme);
     expect(container.textContent).toContain('const x = 1;');
   });

@@ -7,10 +7,14 @@ into the application. Unsupported languages remain readable as plain text.
 Whole-file tokenization preserves multiline comments and strings before tokens
 are assigned to source lines.
 
-The public `FileCode` component retains CSS-based One Light/One Dark token
-colors and its string theme API. Grammar loading and tokenization occur in the
-worker; no full-Prism renderer runs on the UI thread. Theme changes update CSS
-without replacing source nodes or restarting the worker.
+The file viewer (`FileCode`) and the diff viewer (`DiffLines`) share the CSS One
+Light/One Dark token colors in `syntax-tokens.css` and a string theme API. The
+worker returns only flattened Prism class names, never inline styles. Grammar
+loading and tokenization occur in the worker; no Prism renderer runs on the UI
+thread. Theme changes update CSS without replacing source nodes or restarting
+the worker. Only the worker imports `@/lib/diff/syntax-highlight`, which
+registers grammars on import; `pnpm check:client-chunks` fails if that module or
+`refractor` reaches any main-thread chunk.
 
 Source is grouped into 128-line blocks. A block expands into syntax spans only
 when its source is at most 32 KiB of UTF-8 and its highlighted output contains
@@ -50,16 +54,17 @@ before Chrome launches. The fixture is served at
 `/scripts/benchmarks/file-viewer.html` from that origin; use the normal
 root-mounted Vite development server.
 
-The benchmark needs installed Google Chrome. It compares synchronous React
-commits with the old full-Prism renderer against the new file renderer using the
-same TypeScript source. It checks complete source equality after the worker
-response and checks that syntax spans appear. It records scroll extent, visible
-block numbers, and block count. Minified JSON cases also check bounded DOM size,
-worker completion or avoidance, exact native selection, browser find, and
-horizontal scrolling. This measures initial usable text, not completion of
-highlighting. The old renderer is imported only by the benchmark fixture,
-outside app sources.
+The benchmark needs installed Google Chrome. It measures the synchronous React
+commit of the block renderer for TypeScript source. It checks complete source
+equality after the worker response and checks that syntax spans appear. It
+records scroll extent, visible block numbers, and block count. Minified JSON
+cases also check bounded DOM size, worker completion or avoidance, exact native
+selection, browser find, and horizontal scrolling. This measures initial usable
+text, not completion of highlighting.
 
+The table below is the historical comparison with the full-Prism
+`react-syntax-highlighter` renderer the block renderer replaced. That package
+has since been removed, so the benchmark now measures only the block renderer.
 On macOS arm64, Node 26.12.0, headless Chrome, in development mode:
 
 | Source          | Full Prism commit | Block renderer commit |

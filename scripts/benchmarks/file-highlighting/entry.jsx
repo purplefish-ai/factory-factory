@@ -1,42 +1,11 @@
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { Prism } from 'react-syntax-highlighter';
-import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import source from '../../../src/backend/services/github/service/github-cli.service.ts?raw';
 import { FileCode } from '../../../src/client/features/workspace/file-code';
 import { waitForHighlighting } from './wait-for-highlighting.mjs';
 
 const node = document.getElementById('root');
-
-function baseline(content, language, theme) {
-  return createElement(
-    Prism,
-    {
-      language,
-      style: theme === 'dark' ? oneDark : oneLight,
-      showLineNumbers: true,
-      wrapLines: true,
-      customStyle: {
-        margin: 0,
-        padding: '1rem',
-        background: 'transparent',
-        fontSize: '0.75rem',
-        fontFamily: 'var(--font-mono)',
-        lineHeight: '1.5',
-      },
-      codeTagProps: { style: { background: 'transparent', fontFamily: 'var(--font-mono)' } },
-      lineNumberStyle: {
-        minWidth: '3em',
-        paddingRight: '1em',
-        color: 'var(--muted-foreground)',
-        background: 'transparent',
-      },
-      lineProps: { style: { background: 'transparent' } },
-    },
-    content
-  );
-}
 
 window.warmHighlighting = async () => {
   const root = createRoot(node);
@@ -56,17 +25,13 @@ window.warmHighlighting = async () => {
   }
 };
 
-window.runHighlightingBenchmark = (lines, optimized) => {
+window.runHighlightingBenchmark = (lines) => {
   const content = source.split('\n').slice(0, lines).join('\n');
   const root = createRoot(node);
   try {
     const start = performance.now();
     flushSync(() =>
-      root.render(
-        optimized
-          ? createElement(FileCode, { content, language: 'typescript', theme: 'dark' })
-          : baseline(content, 'typescript', 'dark')
-      )
+      root.render(createElement(FileCode, { content, language: 'typescript', theme: 'dark' }))
     );
     const renderMs = performance.now() - start;
     node.firstElementChild.getBoundingClientRect();
@@ -98,12 +63,10 @@ window.inspectHighlighting = async (content, language, theme, selector) => {
     const keyword = node.querySelector('.token.keyword');
     const comment = node.querySelector('.token.comment');
     const clone = pre.cloneNode(true);
-    clone
-      .querySelectorAll('.react-syntax-highlighter-line-number')
-      .forEach((item) => item.remove());
+    clone.querySelectorAll('.file-code-line-number').forEach((item) => item.remove());
     return {
       text: clone.textContent,
-      numbers: [...node.querySelectorAll('.react-syntax-highlighter-line-number')].flatMap((item) =>
+      numbers: [...node.querySelectorAll('.file-code-line-number')].flatMap((item) =>
         item.textContent.split('\n')
       ),
       keywordColor: keyword && getComputedStyle(keyword).color,

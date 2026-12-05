@@ -199,6 +199,47 @@ it('allows markdown packages behind a dynamic import from the board route', () =
   expect(result.stdout).toContain('board route static closure: 1 JS files beyond startup');
 });
 
+it.each(['refractor', 'prismjs'])(
+  'rejects the highlighter package %s in any main-thread chunk, even a lazy one',
+  (name) => {
+    const result = check(
+      { 'index-entry.js': 'import("./reviews-lazy.js");', 'reviews-lazy.js': '' },
+      undefined,
+      { 'reviews-lazy.js': ['parse-entities', name] }
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(
+      `reviews-lazy.js: must not contain ${name}; syntax highlighting loads only in the diff-highlight worker`
+    );
+  }
+);
+
+it('rejects the tokenizer source module outside the highlight worker', () => {
+  const result = check(
+    { 'index-entry.js': 'import("./reviews-lazy.js");', 'reviews-lazy.js': '' },
+    {
+      'index-entry.js': [],
+      'reviews-lazy.js': ['src/lib/diff/index.ts', 'src/lib/diff/syntax-highlight.ts'],
+    }
+  );
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain(
+    'reviews-lazy.js: must not contain src/lib/diff/syntax-highlight.ts'
+  );
+});
+
+it('allows the tokenizer and refractor in the diff-highlight worker', () => {
+  const result = check(
+    {},
+    {
+      'index-entry.js': [],
+      'diff-highlight.worker-lazy.js': ['src/lib/diff/syntax-highlight.ts'],
+    },
+    { 'diff-highlight.worker-lazy.js': ['refractor'] }
+  );
+  expect(result.status).toBe(0);
+});
+
 it('rejects a board route static closure over its budget', () => {
   const result = check({
     'list-board.js': 'import "./board-only.js";',

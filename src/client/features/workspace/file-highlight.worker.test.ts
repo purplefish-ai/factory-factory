@@ -10,15 +10,14 @@ describe('file highlighting worker', () => {
         data: {
           content: '/* begin\n\nend */\n',
           language: 'typescript',
-          theme: { comment: { color: 'gray' } },
         },
       })
     );
     expect(post.mock.calls[0]?.[0]).toEqual(
       new Map([
-        [0, [{ content: '/* begin', style: { color: 'gray' } }]],
+        [0, [{ content: '/* begin', className: 'token comment' }]],
         [1, []],
-        [2, [{ content: 'end */', style: { color: 'gray' } }]],
+        [2, [{ content: 'end */', className: 'token comment' }]],
         [3, []],
       ])
     );
@@ -34,16 +33,17 @@ it.each(['jsx', 'tsx'])(
         data: {
           content: 'const element = <Panel title="Hello" />;',
           language,
-          theme: { tag: { color: 'purple' } },
         },
       })
     );
     const tokens = post.mock.calls[0]?.[0] as Map<
       number,
-      Array<{ content: string; style?: { color?: string } }>
+      Array<{ content: string; className?: string }>
     >;
     expect(
-      tokens.get(0)?.some((token) => token.content === 'Panel' && token.style?.color === 'purple')
+      tokens
+        .get(0)
+        ?.some((token) => token.content === 'Panel' && token.className?.split(' ').includes('tag'))
     ).toBe(true);
   }
 );
@@ -55,25 +55,26 @@ it('colors GraphQL keywords', () => {
       data: {
         content: 'query Example { viewer { id } }',
         language: 'graphql',
-        theme: { keyword: { color: 'purple' } },
       },
     })
   );
   const tokens = post.mock.calls[0]?.[0] as Map<
     number,
-    Array<{ content: string; style?: { color?: string } }>
+    Array<{ content: string; className?: string }>
   >;
   expect(
-    tokens?.get(0)?.some((token) => token.content === 'query' && token.style?.color === 'purple')
+    tokens
+      ?.get(0)
+      ?.some(
+        (token) => token.content === 'query' && token.className?.split(' ').includes('keyword')
+      )
   ).toBe(true);
 });
 
 it('omits token-heavy minified blocks from the worker response', () => {
   const post = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
   const content = `[${'{"x":1},'.repeat(1000)}{"x":1}]`;
-  window.dispatchEvent(
-    new MessageEvent('message', { data: { content, language: 'json', theme: {} } })
-  );
+  window.dispatchEvent(new MessageEvent('message', { data: { content, language: 'json' } }));
   expect(post.mock.calls[0]?.[0]).toEqual(new Map());
 });
 
@@ -82,15 +83,15 @@ it('omits oversized blocks before transfer while preserving multiline syntax in 
   const content = `/*${'x'.repeat(40_000)}\n${'\n'.repeat(127)}still comment\n*/`;
   window.dispatchEvent(
     new MessageEvent('message', {
-      data: { content, language: 'typescript', theme: { comment: { color: 'gray' } } },
+      data: { content, language: 'typescript' },
     })
   );
   const tokens = post.mock.calls[0]?.[0] as Map<
     number,
-    Array<{ content: string; style?: { color?: string } }>
+    Array<{ content: string; className?: string }>
   >;
   expect(tokens.has(0)).toBe(false);
-  expect(tokens.get(128)).toEqual([{ content: 'still comment', style: { color: 'gray' } }]);
+  expect(tokens.get(128)).toEqual([{ content: 'still comment', className: 'token comment' }]);
 });
 
 it('returns flattened JSX ancestor/leaf classes without inline styles for CSS themes', () => {
@@ -100,8 +101,6 @@ it('returns flattened JSX ancestor/leaf classes without inline styles for CSS th
       data: {
         content: '<Button disabled={true} count={2} onClick={() => null} />',
         language: 'tsx',
-        theme: {},
-        cssClasses: true,
       },
     })
   );
