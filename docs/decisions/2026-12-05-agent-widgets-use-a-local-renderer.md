@@ -36,3 +36,6 @@ surface it cannot resolve in full shows the publication's plain-text fallback.
   together; nothing upstream adds components for us.
 - A2UI features beyond the catalog (updates, actions, remote catalogs, Markdown)
   were already rejected at publish and are not available to add by upgrading.
+- The schema now also rejects `prototype` as a data model key, as the renderer
+  does, so every accepted publication renders. Widgets have only shipped behind
+  the sandbox flag, so no stored transcript is expected to hold that key.

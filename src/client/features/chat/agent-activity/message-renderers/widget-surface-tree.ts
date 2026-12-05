@@ -5,6 +5,7 @@ import {
   TestRunReviewSchema,
   WIDGET_MAX_COMPONENTS,
   WIDGET_MAX_DEPTH,
+  WIDGET_RESERVED_DATA_KEYS,
   type WidgetSurface,
 } from '@/shared/acp-protocol/protocol/widget-surface';
 
@@ -25,7 +26,6 @@ export type ResolvedWidget =
   | { kind: 'basic'; root: WidgetNode }
   | { kind: 'test-run'; report: TestRunReview };
 
-const ReservedKeys = new Set(['__proto__', 'constructor', 'prototype']);
 const BindingPath = /^\/([a-zA-Z0-9_-]{1,64})$/;
 
 /**
@@ -35,7 +35,7 @@ const BindingPath = /^\/([a-zA-Z0-9_-]{1,64})$/;
  */
 export function readBinding(dataModel: DataModel | undefined, path: string): string | undefined {
   const key = BindingPath.exec(path)?.[1];
-  if (!(dataModel && key) || ReservedKeys.has(key)) {
+  if (!(dataModel && key) || WIDGET_RESERVED_DATA_KEYS.has(key)) {
     return undefined;
   }
   const value: unknown = Object.getOwnPropertyDescriptor(dataModel, key)?.value;

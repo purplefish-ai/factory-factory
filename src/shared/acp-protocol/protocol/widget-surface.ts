@@ -15,6 +15,16 @@ const IdentifierSchema = z
   .string()
   .regex(/^[a-zA-Z0-9_-]{1,64}$/)
   .refine((value) => !Object.hasOwn(Object.prototype, value), 'Reserved identifier');
+/** Data model keys no binding may name; the renderer refuses them too. */
+export const WIDGET_RESERVED_DATA_KEYS: ReadonlySet<string> = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+]);
+const DataKeySchema = IdentifierSchema.refine(
+  (value) => !WIDGET_RESERVED_DATA_KEYS.has(value),
+  'Reserved data model key'
+);
 const ComponentTextSchema = z.string().max(1024);
 const TextBindingSchema = z.strictObject({ '@path': z.string().regex(/^\/[a-zA-Z0-9_-]{1,64}$/) });
 const ChildListSchema = z.array(IdentifierSchema).min(1).max(WIDGET_MAX_COMPONENTS);
@@ -87,7 +97,7 @@ const BasicSurfaceSchema = z
     surfaceId: IdentifierSchema,
     catalogId: z.literal(A2UI_BASIC_CATALOG_ID),
     components: z.array(WidgetComponentSchema).min(1).max(WIDGET_MAX_COMPONENTS),
-    dataModel: z.record(IdentifierSchema, ComponentTextSchema).optional(),
+    dataModel: z.record(DataKeySchema, ComponentTextSchema).optional(),
   })
   .superRefine(({ components, dataModel }, context) => {
     const treeError = validateTree(components);

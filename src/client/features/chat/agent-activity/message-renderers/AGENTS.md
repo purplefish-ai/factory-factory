@@ -18,8 +18,8 @@ Invariants:
 - Every widget string reaches the DOM as a text node, never as HTML.
   `widget-surface-renderer.test.tsx`.
 - `@path` bindings read only the data model's own string values, never an
-  inherited, accessor or reserved key (`__proto__`, `constructor`, `prototype`).
-  `widget-surface-tree.test.ts`.
+  inherited, accessor or reserved key (`WIDGET_RESERVED_DATA_KEYS`, which the
+  schema also rejects in the data model). `widget-surface-tree.test.ts`.
 - A surface that does not resolve in full (unknown component, missing child or
   binding, cycle, more than the schema's component or depth limit) shows the
   publication's plain-text fallback and logs `a2ui-widget-processing-failed`.
