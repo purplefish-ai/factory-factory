@@ -17,6 +17,9 @@ const mockFindAgentSessionsByIds = vi.hoisted(() =>
 const mockFindAgentSessionsWithPid = vi.hoisted(() =>
   vi.fn<(...args: unknown[]) => Promise<Record<string, unknown>[]>>(async () => [])
 );
+const mockFindHighestWorkspaceSessionSlotCount = vi.hoisted(() =>
+  vi.fn<() => Promise<number>>(async () => 0)
+);
 const mockFindTerminalSessionsWithPid = vi.hoisted(() =>
   vi.fn<(...args: unknown[]) => Promise<Record<string, unknown>[]>>(async () => [])
 );
@@ -185,6 +188,7 @@ function createCaller(
         sessionDataService: {
           findAgentSessionsByIds: mockFindAgentSessionsByIds,
           findAgentSessionsWithPid: mockFindAgentSessionsWithPid,
+          findHighestWorkspaceSessionSlotCount: mockFindHighestWorkspaceSessionSlotCount,
         },
         terminalSessionService: {
           listPidBackedSessions: mockFindTerminalSessionsWithPid,
@@ -493,6 +497,8 @@ describe('adminRouter', () => {
 
     mockFindAgentSessionsByIds.mockResolvedValue([{ id: 'db-s-1', workspaceId: 'w-agent' }]);
     mockFindAgentSessionsWithPid.mockResolvedValue([{ id: 'db-s-stale', workspaceId: 'w-agent' }]);
+    // Idle sessions without a process still hold slots, so this exceeds the one listed process.
+    mockFindHighestWorkspaceSessionSlotCount.mockResolvedValue(3);
     mockFindTerminalSessionsWithPid.mockResolvedValue([
       { id: 'terminal-session-1', workspaceId: 'w-terminal', pid: 300 },
     ]);
@@ -538,6 +544,7 @@ describe('adminRouter', () => {
         totalAgent: 1,
         totalTerminal: 1,
         total: 2,
+        highestWorkspaceSessionCount: 3,
       },
     });
 

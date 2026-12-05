@@ -27,7 +27,7 @@ const agent: AgentProcess = {
 const processes = {
   agent: [agent],
   terminal: [],
-  summary: { totalAgent: 1, totalTerminal: 0, total: 1 },
+  summary: { totalAgent: 1, totalTerminal: 0, total: 1, highestWorkspaceSessionCount: 1 },
 } satisfies ProcessesData;
 
 const meta = {
@@ -41,10 +41,26 @@ type Story = StoryObj<typeof meta>;
 
 export const NoProcesses: Story = {
   args: {
-    processes: { agent: [], terminal: [], summary: { totalAgent: 0, totalTerminal: 0, total: 0 } },
+    processes: {
+      agent: [],
+      terminal: [],
+      summary: { totalAgent: 0, totalTerminal: 0, total: 0, highestWorkspaceSessionCount: 0 },
+    },
   },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText('No active processes')).toBeVisible();
+  },
+};
+
+/** Idle chats without a process still count against the limit, so the badge reads past the list. */
+export const IdleChatsCountTowardsLimit: Story = {
+  args: {
+    processes: { ...processes, summary: { ...processes.summary, highestWorkspaceSessionCount: 4 } },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Max per workspace: 4/5')).toBeVisible();
+    await expect(canvas.getByText('Agent Sessions (1)')).toBeVisible();
   },
 };
 

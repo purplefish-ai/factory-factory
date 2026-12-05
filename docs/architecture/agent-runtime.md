@@ -478,7 +478,10 @@ slot. A review created but not yet started still counts. Only a `RUNNING` review
 blocks another review of the same PR, so a finished review can be run again. The
 limit is checked when a session is created, not when it resumes, so continuing
 the conversation in a finished review can briefly put the workspace over the
-limit until that turn ends.
+limit until that turn ends. The System settings' "Max per workspace" badge shows
+the highest such count among unarchived workspaces, read from the database by
+`admin.getActiveProcesses` (`summary.highestWorkspaceSessionCount`): idle chats
+without a process count, so the process list alone can't give it.
 
 `prompts/` is copied into `dist/` on build, so a new prompt file ships without a
 code change.

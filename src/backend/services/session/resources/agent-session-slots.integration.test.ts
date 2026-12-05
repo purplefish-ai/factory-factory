@@ -1,0 +1,93 @@
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import {
+  createIntegrationDatabase,
+  destroyIntegrationDatabase,
+  type IntegrationDatabase,
+} from '@/backend/testing/integration-db';
+import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
+import type { PrismaClient, WorkspaceStatus } from '@prisma-gen/client';
+import { agentSessionAccessor } from './agent-session.accessor';
+
+const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+vi.mock('@/backend/db', () => ({
+  get prisma() {
+    return database.prisma;
+  },
+}));
+
+let db: IntegrationDatabase;
+beforeAll(async () => {
+  db = await createIntegrationDatabase();
+  database.prisma = db.prisma;
+  await db.prisma.project.create({
+    data: { id: 'p', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
+  });
+}, 30_000);
+afterAll(async () => {
+  await destroyIntegrationDatabase(db);
+});
+
+function createWorkspace(id: string, status: WorkspaceStatus) {
+  return db.prisma.workspace.create({
+    data: { id, projectId: 'p', name: id, status, worktreePath: `/tmp/w/${id}` },
+  });
+}
+
+function createSession(
+  workspaceId: string,
+  data: {
+    status: 'IDLE' | 'RUNNING' | 'COMPLETED' | 'FAILED';
+    workflow?: string;
+    providerSessionId?: string;
+    providerProcessPid?: number;
+  }
+) {
+  return db.prisma.agentSession.create({
+    data: { workspaceId, workflow: 'user', provider: 'CLAUDE', ...data },
+  });
+}
+
+it('counts the session slots the limit counts, with or without a process', async () => {
+  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(0);
+
+  await createWorkspace('busy', 'READY');
+  // One session has a process; the two idle ones are open chats without one.
+  await createSession('busy', { status: 'RUNNING', providerProcessPid: 101 });
+  await createSession('busy', { status: 'IDLE' });
+  await createSession('busy', { status: 'IDLE', providerSessionId: 'stopped' });
+  // A review created but not started still holds its slot; a finished one does not.
+  await createSession('busy', { status: 'IDLE', workflow: ADVERSARIAL_REVIEW_WORKFLOW });
+  await createSession('busy', {
+    status: 'IDLE',
+    workflow: ADVERSARIAL_REVIEW_WORKFLOW,
+    providerSessionId: 'finished-review',
+  });
+  await createSession('busy', { status: 'COMPLETED' });
+  await createSession('busy', { status: 'FAILED' });
+
+  await createWorkspace('quiet', 'READY');
+  await createSession('quiet', { status: 'IDLE' });
+
+  // Archived workspaces keep their stopped chats but take no new ones.
+  await createWorkspace('archived', 'ARCHIVED');
+  for (let i = 0; i < 6; i++) {
+    await createSession('archived', { status: 'IDLE' });
+  }
+
+  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(4);
+
+  // The limit check agrees: four slots are taken, so a limit of four is full.
+  const newSession = {
+    workspaceId: 'busy',
+    workflow: 'user',
+    provider: 'CLAUDE',
+    model: 'opus',
+  } as const;
+  await expect(
+    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 4 })
+  ).resolves.toEqual({ outcome: 'limit_reached' });
+  await expect(
+    agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 5 })
+  ).resolves.toMatchObject({ outcome: 'created' });
+  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(5);
+});

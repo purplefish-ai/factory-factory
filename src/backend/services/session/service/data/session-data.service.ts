@@ -313,6 +313,11 @@ class SessionDataImplementation {
       .then((sessions) => sessions.map(toAgentSessionRecord));
   }
 
+  /** The most sessions any one unarchived workspace has against its session limit. */
+  findHighestWorkspaceSessionSlotCount(): Promise<number> {
+    return agentSessionAccessor.findHighestWorkspaceSlotCount();
+  }
+
   // Closed sessions
 
   findClosedSessionsByWorkspaceId(

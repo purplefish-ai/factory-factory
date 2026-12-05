@@ -21,11 +21,7 @@ import {
 } from '@/components/ui/table';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatBytes, formatCpu, formatIdleTime } from '@/lib/formatters';
-import {
-  canStopSession,
-  getStatusBadgeVariant,
-  highestSessionsPerWorkspace,
-} from './processes-presentation';
+import { canStopSession, getStatusBadgeVariant } from './processes-presentation';
 
 const PROCESSES_DESCRIPTION = 'Agent and Terminal processes currently running';
 
@@ -195,7 +191,8 @@ export function ProcessesSection({
   const hasAgentProcesses = processes?.agent && processes.agent.length > 0;
   const hasTerminalProcesses = processes?.terminal && processes.terminal.length > 0;
   const hasNoProcesses = !(hasAgentProcesses || hasTerminalProcesses);
-  const maxSessionsPerWorkspace = highestSessionsPerWorkspace(processes?.agent ?? []);
+  // From the database: idle chats without a process hold slots too, so the list can't count them.
+  const maxSessionsPerWorkspace = processes?.summary.highestWorkspaceSessionCount ?? 0;
 
   return (
     <SettingsSection
@@ -208,7 +205,7 @@ export function ProcessesSection({
             {maxSessions !== undefined && maxSessionsPerWorkspace > 0 && (
               <Badge
                 variant={maxSessionsPerWorkspace >= maxSessions * 0.8 ? 'destructive' : 'outline'}
-                title={`Most sessions holding a slot in one workspace, among these processes. Limit is ${maxSessions} per workspace.`}
+                title={`Most active chats in one workspace, with or without a process. Limit is ${maxSessions} per workspace.`}
               >
                 Max per workspace: {maxSessionsPerWorkspace}/{maxSessions}
               </Badge>
