@@ -173,7 +173,10 @@ describe('Toggle', () => {
       </Toggle>
     );
     expect(toggle().dataset.disabled).toBe('');
+    expect(toggle().disabled).toBe(true);
     await act(() => toggle().click());
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(onPressedChange).not.toHaveBeenCalled();
     await render(
       <Toggle onClick={(event) => event.preventDefault()} onPressedChange={onPressedChange}>
         Pin
@@ -210,6 +213,18 @@ describe('Progress', () => {
     expect(bar?.getAttribute('data-state')).toBe('indeterminate');
     expect(bar?.hasAttribute('aria-valuenow')).toBe(false);
     expect(bar?.firstElementChild?.getAttribute('style')).toContain('translateX(-100%)');
+  });
+
+  it('announces a value outside the range at the nearer end', async () => {
+    await render(<Progress value={140} />);
+    const bar = container.querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('100');
+    expect(bar?.getAttribute('aria-valuetext')).toBe('100%');
+    expect(bar?.getAttribute('data-state')).toBe('complete');
+    await render(<Progress value={-5} />);
+    expect(container.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe(
+      '0'
+    );
   });
 });
 

@@ -40,11 +40,13 @@ removed: the server logs date filter uses a native date input.
   targets. InputGroup retains native fieldset semantics and the compact focus
   treatment; Spinner retains its brand color.
 - Label, Separator, Toggle, Progress and Slider wrap native elements instead of
-  Radix, keeping the registry classes and data attributes. Label is a `<label>`
-  that stops a double-click selecting text. Separator is an `<hr>`
-  (`role="none"` when decorative). Toggle is a `<button>` with `aria-pressed`
-  and `data-state="on|off"`; a wrapping trigger such as `TooltipTrigger asChild`
-  may still set its own `data-state`. Progress is a `role="progressbar"` `<div>`
+  Radix. Label, Separator, Toggle and Progress keep the registry classes and
+  data attributes; Slider keeps only `data-slot="slider"` on the input, with no
+  track, range or thumb elements or slots. Label is a `<label>` that stops a
+  double-click selecting text. Separator is an `<hr>` (`role="none"` when
+  decorative). Toggle is a `<button>` with `aria-pressed` and
+  `data-state="on|off"`; a wrapping trigger such as `TooltipTrigger asChild` may
+  still set its own `data-state`. Progress is a `role="progressbar"` `<div>`
   whose only child is the indicator. Slider is a single-thumb
   `<input type="range">` taking numbers rather than arrays: `onValueChange`
   follows the `input` event and `onValueCommit` the native `change` (release, or
