@@ -85,7 +85,7 @@ function VoiceSlider({
       <Slider
         id={id}
         className={SETTING_FIELD_WIDTH}
-        value={[shown]}
+        value={shown}
         onValueChange={onValueChange}
         onValueCommit={onValueCommit}
         min={min}

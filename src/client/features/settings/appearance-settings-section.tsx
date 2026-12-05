@@ -182,7 +182,7 @@ function FontScaleField({ value, saving, onCommit }: FontScaleFieldProps) {
           aria-labelledby="appearance-font-scale-label"
           aria-valuetext={`${shown}%`}
           className={SETTING_FIELD_WIDTH}
-          value={[shown]}
+          value={shown}
           onValueChange={onValueChange}
           onValueCommit={onValueCommit}
           min={FONT_SCALE_MIN}
