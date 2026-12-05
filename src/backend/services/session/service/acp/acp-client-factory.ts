@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
+import { stopAdapterProcessGroup } from './acp-adapter-group';
 import { AcpClientHandler } from './acp-client-handler';
 import { createAcpConnection, type AcpConnection } from './acp-connection';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
@@ -185,15 +186,18 @@ export class AcpClientFactory {
       isCodex && options.codexAccountContext
         ? options.codexAccountContext.env
         : this.childProcessEnvProvider();
-    const ownsGroup = options.ownedProcessGroup === true && process.platform !== 'win32';
+    const leadsGroup = process.platform !== 'win32';
+    const ownsGroup = options.ownedProcessGroup === true && leadsGroup;
     options.assertCurrentSync?.();
     const adapterEnv = createAdapterEnvironment(options, runtimeEnv);
+    // Its own group holds the provider CLI the adapter starts, so stop can wait for both.
     const child = spawn(spawnCommand.command, spawnCommand.args, {
       cwd: options.workingDir,
       stdio: ['pipe', 'pipe', 'pipe'],
       env: adapterEnv,
-      detached: ownsGroup,
+      detached: leadsGroup,
     });
+    const processGroup = leadsGroup ? child.pid : undefined;
 
     const cleanupOwned = registerOwnedSpawn(params, child, ownsGroup, runtimeEnv);
     const prCreateLaunchContext = isCodex ? undefined : getPrCreateLaunchContext(adapterEnv);
@@ -389,6 +393,7 @@ export class AcpClientFactory {
         agentCapabilities,
         supportsSteering: supportsAcpSteering(initResult._meta),
       });
+      handle.processGroup = processGroup;
       registerOwnedGroup(handle, ownsGroup, options, runtimeEnv);
       handle.configOptions =
         options.purpose === 'browse'
@@ -413,7 +418,7 @@ export class AcpClientFactory {
       return handle;
     } catch (error) {
       await cleanupEventRuntimeFailure(
-        child,
+        { child, processGroup },
         sessionId,
         options.ownedProcessGroup === true,
         error,
@@ -571,10 +576,17 @@ export class AcpClientFactory {
   }
 }
 
+/** Stops an adapter and, when given its process group, waits for what it started too. */
 export async function cleanupFailedAcpClientCreation(
   child: ChildProcess,
-  sessionId: string
+  sessionId: string,
+  processGroup?: number
 ): Promise<void> {
+  await terminateAdapter(child, sessionId);
+  await stopAdapterProcessGroup({ child, processGroup }, sessionId);
+}
+
+async function terminateAdapter(child: ChildProcess, sessionId: string): Promise<void> {
   const hasExited = () => child.exitCode !== null || child.signalCode !== null;
   if (hasExited()) {
     return;
@@ -600,6 +612,7 @@ export async function cleanupFailedAcpClientCreation(
     await raceWithSoftTimeout(exitPromise, 5000);
     if (!(terminationObserved || hasExited())) {
       child.kill('SIGKILL');
+      await raceWithSoftTimeout(exitPromise, 5000);
     }
   } catch {
     // Ignore process-kill errors while cleaning up failed initialization.
@@ -627,7 +640,7 @@ function registerOwnedGroup(
   );
 }
 async function cleanupEventRuntimeFailure(
-  child: ChildProcess,
+  { child, processGroup }: { child: ChildProcess; processGroup?: number },
   sessionId: string,
   owned: boolean,
   error: unknown,
@@ -635,7 +648,7 @@ async function cleanupEventRuntimeFailure(
   spawnFailed = false
 ): Promise<void> {
   if (!owned) {
-    return await cleanupFailedAcpClientCreation(child, sessionId);
+    return await cleanupFailedAcpClientCreation(child, sessionId, processGroup);
   }
   if (spawnFailed) {
     return;

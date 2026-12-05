@@ -704,7 +704,10 @@ exit, a signal acknowledgment, cancellation acknowledgment, a missing handle or
 an IDLE snapshot is insufficient. Unsupported executable overrides, Windows
 without conclusive tree evidence, and uncertain cleanup report UNKNOWN. Live
 ownership is required; persisted PIDs are never used to signal a group after
-restart. Legacy runtime launch and stop behavior is unchanged.
+restart. Every other adapter leads a process group too, holding the provider CLI
+it starts: its stop and failed-start cleanup wait for the adapter, then for the
+group (SIGTERM, SIGKILL halfway through a 5 s bound), and record no stop
+evidence. `acp-adapter-stop.test.ts`.
 
 Group disappearance proves local runtime termination for the supported inherited
 provider launch chains. It does not prove that remote or detached owned work is

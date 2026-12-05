@@ -451,7 +451,7 @@ describe('AcpClientFactory', () => {
         DOTENV_CONFIG_QUIET: 'true',
         DISABLE_MCP_CONFIG_FILTERING: 'true',
       },
-      detached: false,
+      detached: process.platform !== 'win32',
     });
   });
 
@@ -685,6 +685,24 @@ describe('AcpClientFactory', () => {
 
     await expect(new AcpClientFactory().createClient(createParams())).rejects.toThrow(
       'missing required config option categories: model, mode'
+    );
+  });
+
+  it("stops the adapter's process group after the adapter when startup fails", async () => {
+    const child = setupSuccessfulSpawn(createMockChildProcess({ exitAfterSigterm: true }));
+    mocks.initialize.mockRejectedValue(new Error('handshake failed'));
+
+    await expect(new AcpClientFactory().createClient(createParams())).rejects.toThrow(
+      'handshake failed'
+    );
+
+    const group = process.platform === 'win32' ? undefined : child.pid;
+    expect(mocks.stopAdapterProcessGroup).toHaveBeenCalledWith(
+      { child, processGroup: group },
+      'session-1'
+    );
+    expect(child.kill.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.stopAdapterProcessGroup.mock.invocationCallOrder[0] ?? 0
     );
   });
 

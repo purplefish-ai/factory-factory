@@ -104,7 +104,7 @@ files.
   and the startup model (`acp-model-selection.ts`).
 - `acp-runtime-manager.ts`, `acp-runtime-supervisor.ts`: the runtime per
   session, its creation, prompts and stops; `acp-prompt-readiness.ts`, its
-  configuration readiness.
+  configuration readiness; `acp-adapter-*.ts`, a stop and the adapter group.
 - `acp-workspace-mcp-grant.ts`: environment injection at the supervisor's
   process-creation boundary. `acp-mcp-output.ts`: credential redaction.
 - `acp-session-config-options.ts`: normalizes the provider's configuration

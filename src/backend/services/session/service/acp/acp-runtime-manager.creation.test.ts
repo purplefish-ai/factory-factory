@@ -53,7 +53,7 @@ describe('AcpRuntimeManager', () => {
       expect(mockSpawn).not.toHaveBeenCalled();
     });
 
-    it('spawns subprocess with detached:false, wires streams, initializes, creates session, returns handle', async () => {
+    it('spawns the adapter leading its own process group, wires streams, initializes, creates session, returns handle', async () => {
       setupSuccessfulSpawn();
 
       const handle = await createTestClient(manager);
@@ -68,7 +68,7 @@ describe('AcpRuntimeManager', () => {
       expect(spawnArgs[2]).toMatchObject({
         cwd: tmpdir(),
         stdio: ['pipe', 'pipe', 'pipe'],
-        detached: false,
+        detached: process.platform !== 'win32',
       });
 
       // Verify initialize was called
@@ -111,6 +111,7 @@ describe('AcpRuntimeManager', () => {
       expect(handle.isPromptInFlight).toBe(false);
       expect(handle.isRunning()).toBe(true);
       expect(handle.getPid()).toBe(12_345);
+      expect(handle.processGroup).toBe(process.platform === 'win32' ? undefined : 12_345);
     });
 
     it('spawns CODEX using the published upstream adapter and bundled runtime', async () => {
@@ -140,7 +141,7 @@ describe('AcpRuntimeManager', () => {
       expect(spawnArgs[2]).toMatchObject({
         cwd: tmpdir(),
         stdio: ['pipe', 'pipe', 'pipe'],
-        detached: false,
+        detached: process.platform !== 'win32',
       });
     });
 
