@@ -8,6 +8,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -19,7 +20,7 @@ import { verifySetupTerminal } from './packed-setup-terminal.mjs';
 import { driveWorkspace } from './packed-workspace.mjs';
 import { stopProcessGroup } from './sandbox/process-group.mjs';
 
-const [cachePath, phase = 'cold'] = process.argv.slice(2);
+const [cachePath, phase = 'cold', installMode = ''] = process.argv.slice(2);
 const windows = process.platform === 'win32';
 const executable = windows ? 'factory-factory.cmd' : 'factory-factory';
 const cache = realpathSync(cachePath);
@@ -50,6 +51,23 @@ if (phase === 'upgrade') {
   writeFileSync(marker, process.version);
 }
 writeFileSync('installed-package.txt', packageRoot);
+
+// node-pty's registry archive ships its prebuilt spawn-helper without execute
+// permission. Without install scripts, only the first terminal spawn repairs it.
+// Only macOS has that prebuild; a missing helper there fails the check.
+if (installMode === 'ignore-scripts' && phase === 'cold' && process.platform === 'darwin') {
+  const ptyHelper = join(
+    dirname(requireInstalled.resolve('node-pty/package.json')),
+    'prebuilds',
+    `${process.platform}-${process.arch}`,
+    'spawn-helper'
+  );
+  const mode = statSync(ptyHelper).mode & 0o777;
+  console.log(`node-pty spawn-helper mode before the first terminal: ${mode.toString(8)}`);
+  if ((mode & 0o111) !== 0) {
+    throw new Error('Expected skipped install scripts to leave spawn-helper non-executable');
+  }
+}
 
 async function verifyTerminal(origin, signal) {
   signal.throwIfAborted();

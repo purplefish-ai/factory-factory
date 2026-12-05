@@ -1,17 +1,5 @@
 const ptySpawn = vi.hoisted(() => vi.fn());
-vi.mock('node:module', async (importOriginal) => {
-  const original = await importOriginal<typeof import('node:module')>();
-  return {
-    ...original,
-    createRequire: (...args: Parameters<typeof original.createRequire>) => {
-      const actual = original.createRequire(...args);
-      return Object.assign(
-        (id: string) => (id === 'node-pty' ? { spawn: ptySpawn } : actual(id)),
-        actual
-      );
-    },
-  };
-});
+vi.mock('@/backend/lib/node-pty', () => ({ loadNodePty: () => ({ spawn: ptySpawn }) }));
 import { once } from 'node:events';
 import { mkdir, stat, access, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';

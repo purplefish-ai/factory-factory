@@ -113,7 +113,11 @@ Unused approvals for Protobuf.js and Sharp were removed earlier. The independent
 coverage and release-tags toolchains use the same intake policy and approve no
 build scripts. Avoid approving new build scripts solely because installation
 requests it. The allowlist is a repository installation control; it does not
-govern customers' npm installs.
+govern customers' npm installs. Those are governed by npm: npm 12 skips every
+unapproved dependency install script, including `factory-factory`'s own under
+`npx` and `npm install -g`. The published package therefore ships no install
+scripts, and macOS terminals work without node-pty's; see
+[installation hook](npm-package-security.md#installation-hook).
 
 `scripts/dependency-intake.test.ts` uses the pinned pnpm CLI and a local fixture
 registry to exercise release-age rejection, exact-version exceptions, missing
@@ -271,8 +275,9 @@ The November 5, 2026 hardening work is split into independently reviewed PRs:
    and replacing `qrcode` with `qr` removed 28 packages. Native and provider
    runtimes are verified by the packed-consumer matrix. Still open: a malicious
    transitive release within its first days, which no advisory audit catches.
-   Minimize the published postinstall hook only when cross-platform installation
-   still works.
+   The published postinstall hook was removed on December 5, 2026, after
+   terminals began repairing node-pty's macOS helper at runtime; Linux still
+   needs node-pty's install script.
 3. Verify npm artifact identity from tests through staging and publication.
    Compare registry integrity with the tested tarball and verify provenance's
    source/workflow. Verify trusted-publisher stage-only permissions, maintainer

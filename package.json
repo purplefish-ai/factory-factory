@@ -39,8 +39,7 @@
     "dist",
     "prisma/migrations",
     "prisma/schema.prisma",
-    "prompts",
-    "scripts/postinstall.mjs"
+    "prompts"
   ],
   "scripts": {
     "dev": "node src/cli/bootstrap.mjs serve --dev",

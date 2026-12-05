@@ -16,15 +16,8 @@ const allowedOrigin = 'http://localhost:3000';
 let onDataCallback: ((data: string) => void) | null = null;
 let onExitCallback: ((event: { exitCode: number }) => void) | null = null;
 
-vi.mock('node:module', () => ({
-  createRequire: () => (id: string) => {
-    if (id === 'node-pty') {
-      return {
-        spawn: mockPtySpawn,
-      };
-    }
-    throw new Error(`Unexpected require: ${id}`);
-  },
+vi.mock('@/backend/lib/node-pty', () => ({
+  loadNodePty: () => ({ spawn: mockPtySpawn }),
 }));
 
 import { createSetupTerminalUpgradeHandler } from './setup-terminal.handler';

@@ -6,7 +6,6 @@
  * are destroyed when the WebSocket connection closes.
  */
 
-import { createRequire } from 'node:module';
 import { homedir, tmpdir } from 'node:os';
 import type { IPty } from 'node-pty';
 import type { WebSocket } from 'ws';
@@ -15,6 +14,7 @@ import { WS_READY_STATE } from '@/backend/constants/websocket';
 import { getBundledClaudeCommand } from '@/backend/lib/claude-cli-command';
 import { getBundledCodexCommand } from '@/backend/lib/codex-cli-command';
 import { toError } from '@/backend/lib/error-utils';
+import { loadNodePty } from '@/backend/lib/node-pty';
 import { sendStreamOutput } from '@/backend/lib/websocket-send';
 import {
   type SetupTerminalMessageInput,
@@ -22,12 +22,6 @@ import {
 } from '@/backend/schemas/websocket';
 import { parseWebSocketMessage, sendJsonError } from './message-utils';
 import { createWebSocketUpgradeHandler } from './upgrade-utils';
-
-const require = createRequire(import.meta.url);
-
-function getNodePty(): typeof import('node-pty') {
-  return require('node-pty');
-}
 
 interface SetupTerminalState {
   pty: IPty | null;
@@ -60,7 +54,7 @@ function handleCreate(
 
   logger.info('Creating setup terminal', { cwd, command: command.command, cols, rows });
 
-  const nodePty = getNodePty();
+  const nodePty = loadNodePty();
   const previous = state.pty;
   const pty = nodePty.spawn(command.command, command.args, {
     name: 'xterm-256color',

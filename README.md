@@ -47,6 +47,13 @@ in your terminal.
 npx factory-factory@latest serve
 ```
 
+On Linux, terminals use a native module that node-pty compiles in its install
+script, and npm 12 skips dependency install scripts unless they are allowed. Add
+`--allow-scripts=node-pty`, as in
+`npx --allow-scripts=node-pty factory-factory@latest serve` or
+`npm install -g --allow-scripts=node-pty factory-factory`. macOS needs no
+install scripts.
+
 Factory Factory opens in your browser and stores its database in
 `~/factory-factory/` by default. The CLI checks Node.js, Git and the files
 needed for the selected mode before creating a database. Development mode
@@ -452,10 +459,9 @@ Use pnpm 12.24.0, pinned in `package.json`. Dependency build permissions live in
 
 Source checkout installation generates the Prisma TypeScript client.
 `pnpm build` regenerates it before compiling the runtime client into
-`dist/prisma/generated`. Published packages ship that compiled client; their
-postinstall only prepares native helper permissions and does not generate an
-unused source client. The Prisma CLI is a development dependency, so installed
-packages include neither it nor Prisma Studio.
+`dist/prisma/generated`. Published packages ship that compiled client and run no
+install scripts of their own. The Prisma CLI is a development dependency, so
+installed packages include neither it nor Prisma Studio.
 
 `pnpm db:studio` opens Prisma Studio on the database the app would use:
 `DATABASE_PATH`, then `BASE_DIR/data.db` (default `~/factory-factory/data.db`).
