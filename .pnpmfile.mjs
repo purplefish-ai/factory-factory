@@ -13,13 +13,6 @@ const expected = `pnpm/${version} npm/? node/? ${process.platform} ${process.arc
 // pmOnFail: ignore keeps GitHub's dependency graph on the project lockfile.
 // Preserve version enforcement for installs, lock-only updates, run and exec.
 export const hooks = {
-  readPackage(pkg) {
-    // Let this renderer use its own Zod 3 dependency alongside the app's Zod 4.
-    if (pkg.name === '@a2ui/react' && pkg.version === '0.16.1') {
-      delete pkg.peerDependencies.zod;
-    }
-    return pkg;
-  },
   updateConfig(config) {
     const actual = config.userAgent;
     if (actual !== expected) {

@@ -86,6 +86,7 @@ describe('widget publication', () => {
     ['wrong catalog', { catalogId: 'https://example.com/other' }],
     ['missing data binding', { dataModel: { unrelated: 'summary' } }],
     ['reserved model key', { dataModel: { summary: 'ok', constructor: 'no' } }],
+    ['prototype model key', { dataModel: { summary: 'ok', prototype: 'no' } }],
     ['unknown field', { sendDataModel: true }],
     [
       'an unsupported Image component',

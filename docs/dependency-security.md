@@ -372,20 +372,6 @@ changes nothing for users. As for release-age exceptions, record the advisory,
 dependency path, reason, reviewer and removal condition in the PR, and renew an
 expiring entry only after the same review.
 
-A2UI 0.16.1 uses Zod 3 schema internals and requires `zod@3.25.76`. For
-[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5),
-`patches/zod@3.25.76.patch` backports the Zod 4 behavior for constrained
-collections. Arrays above their maximum or exact length and sets above their
-maximum fail before parsing elements. Zod 3 has no map size constraint. The
-shared widget schema already limits component counts, tree depth, and
-publication size before the SDK receives a widget. The application uses patched
-upstream Zod 4 for that boundary.
-
-`scripts/a2ui-zod-security.test.ts` checks the installed Zod 3 package through
-A2UI for both module formats and both synchronous and asynchronous parsing.
-Dependabot can still report the upstream version. Remove the patch when A2UI
-supports a fixed upstream Zod release.
-
 ## Upgrade compatibility
 
 React Query 5.108.4 preserves the observer timestamp when a selector keeps

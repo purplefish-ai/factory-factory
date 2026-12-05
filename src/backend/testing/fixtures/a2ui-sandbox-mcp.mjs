@@ -14,13 +14,26 @@ const publication = {
     createSurface: {
       surfaceId: 'chat-test-run',
       catalogId,
+      // Uses every basic component and Text variant, so the sandbox shows the whole catalog.
       components: [
         { id: 'root', component: 'Card', child: 'content' },
-        { id: 'content', component: 'Column', children: ['title', 'summary'] },
+        { id: 'content', component: 'Column', children: ['title', 'summary', 'suites'] },
         { id: 'title', component: 'Text', text: 'Chat test run' },
         { id: 'summary', component: 'Text', text: { '@path': '/summary' } },
+        { id: 'suites', component: 'Row', children: ['replay', 'queue', 'catalog'] },
+        {
+          id: 'replay',
+          component: 'Text',
+          variant: 'caption',
+          text: 'Transcript replay: 1 failed',
+        },
+        { id: 'queue', component: 'Text', variant: 'caption', text: 'Queue recovery: 1 failed' },
+        { id: 'catalog', component: 'Text', variant: 'caption', text: { '@path': '/catalog' } },
       ],
-      dataModel: { summary: '42 passed · 2 failed · 18 seconds' },
+      dataModel: {
+        summary: '42 passed · 2 failed · 18 seconds',
+        catalog: 'Widget catalog: <b>16 passed</b>',
+      },
     },
   },
 };
