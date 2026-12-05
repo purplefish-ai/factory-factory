@@ -96,7 +96,9 @@ There is no separate activation or retention job.
 
 - `widget-spike.orchestrator.ts`: the inline widget prototype in the dev sandbox
   (`FF_A2UI_SPIKE=1` with `FF_SANDBOX_SCENARIO`). The app binds its MCP grant to
-  an ACP incarnation and restores its provider-scoped sidecar on chat load.
+  an ACP incarnation and restores its provider-scoped sidecar on chat load and
+  into a closing chat's archive (the `archiveTranscript` bridge in
+  `../domain-bridges.orchestrator.ts`).
 
 - `agent-runtime.orchestrator.ts`: the runtime and its jobs; admission-time
   execution settings (`resolveAgentExecutionConfig`).

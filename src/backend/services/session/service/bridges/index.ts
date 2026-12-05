@@ -28,6 +28,15 @@ export interface SessionLifecycleWorkspaceBridge {
   resetPRDiscoveryBackoff(workspaceId: string): Promise<boolean>;
 }
 
+/**
+ * Restores transcript rows stored outside the capsule (the sandbox widget
+ * prototype's sidecar) into the session store before a transcript is archived.
+ * Rows go through `upsertLifecycleMessage`, so they keep their transcript order.
+ */
+export interface SessionArchiveTranscriptBridge {
+  hydrate(sessionId: string): Promise<void>;
+}
+
 /** Captured caller currentness carried through session configuration and provider effects. */
 export interface SessionCallerGuard {
   check: () => Promise<void>;

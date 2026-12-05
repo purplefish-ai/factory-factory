@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type { PersistClosedSessionInput } from '@/backend/services/session/service/archive/closed-session-persistence.service';
+import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { ArchivedChatMessageSchema } from '@/shared/acp-protocol/protocol/archived-message-schema';
+import type { WidgetPublication } from '@/shared/acp-protocol/protocol/widget-surface';
 import {
   createLifecycleTestSession,
   createLifecycleTestWorkspace,
@@ -324,6 +327,113 @@ describe('SessionWorkflowFinalizer', () => {
       cleanupTransientRatchetSession: true,
     });
     expect(harness.repository.deleteSession).not.toHaveBeenCalled();
+  });
+
+  it('archives rows restored by the archive transcript bridge, in transcript order', async () => {
+    const domain = new SessionDomainService();
+    const persistence = {
+      persistClosedSession: vi.fn<(input: PersistClosedSessionInput) => Promise<void>>(
+        async () => undefined
+      ),
+    };
+    const assistant = (id: string, text: string, timestamp: string, order: number) => ({
+      id,
+      source: 'agent' as const,
+      timestamp,
+      order,
+      message: {
+        type: 'assistant' as const,
+        message: { role: 'assistant' as const, content: text },
+      },
+    });
+    const widget: WidgetPublication = {
+      publicationId: 'test-summary',
+      fallback: '42 passed, 2 failed',
+      surface: {
+        version: '1.0',
+        createSurface: {
+          surfaceId: 'chat-test-run',
+          catalogId: 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json',
+          components: [{ id: 'root', component: 'Text', text: '42 passed, 2 failed' }],
+        },
+      },
+    };
+    const widgetTimestamp = '2026-07-30T12:00:02.000Z';
+    const order: string[] = [];
+    const finalizer = new SessionWorkflowFinalizer({
+      repository: {
+        getSessionById: vi.fn(async () => createLifecycleTestSession()),
+        deleteSession: vi.fn(async () => createLifecycleTestSession()),
+        recoverStaleRunningSessions: vi.fn(async () => 0),
+      },
+      workspaceLookup: { findById: vi.fn(async () => createLifecycleTestWorkspace()) },
+      sessionDomainService: domain,
+      closedSessionPersistenceService: persistence,
+      lifecycleEventService: {
+        hydrate: vi.fn(async () => {
+          order.push('lifecycle');
+        }),
+      },
+      // A closed chat's store was cleared: only provider history comes back.
+      hydrateProviderHistory: vi.fn(async (sessionId: string) => {
+        order.push('provider');
+        domain.replaceTranscript(sessionId, [
+          {
+            id: 'user-1',
+            source: 'user' as const,
+            text: 'Show the latest chat test results.',
+            timestamp: '2026-07-30T12:00:00.000Z',
+            order: 0,
+          },
+          assistant('assistant-1', 'I ran the chat suite.', '2026-07-30T12:00:01.000Z', 1),
+          assistant('assistant-2', 'Two failures need attention.', '2026-07-30T12:00:03.000Z', 2),
+        ]);
+      }),
+      runtimeManager: {
+        isSessionRunning: vi.fn(() => false),
+        hasObservedEmptyProviderSession: vi.fn(() => false),
+      },
+      countViewers: vi.fn(() => 0),
+    });
+    const archiveTranscript = {
+      hydrate: vi.fn(async (sessionId: string) => {
+        order.push('archive-transcript');
+        domain.upsertLifecycleMessage(sessionId, {
+          id: 'widget:identity:test-summary',
+          source: 'agent',
+          order: 0,
+          timestamp: widgetTimestamp,
+          message: { type: 'widget_surface', widget, timestamp: widgetTimestamp },
+        });
+      }),
+    };
+    finalizer.configure({
+      workspace: {
+        markSessionRunning: vi.fn(() => 0),
+        markSessionIdle: vi.fn(),
+        resetPRDiscoveryBackoff: vi.fn(async () => true),
+      },
+      archiveTranscript,
+    });
+
+    await finalizer.persistClosedSession('session-1');
+
+    expect(archiveTranscript.hydrate).toHaveBeenCalledExactlyOnceWith('session-1');
+    expect(order).toEqual(['provider', 'lifecycle', 'archive-transcript']);
+    const [archived] = persistence.persistClosedSession.mock.calls[0] ?? [];
+    expect(archived?.messages.map((message) => message.id)).toEqual([
+      'user-1',
+      'assistant-1',
+      'widget:identity:test-summary',
+      'assistant-2',
+    ]);
+    expect(archived?.messages[2]?.message).toEqual({
+      type: 'widget_surface',
+      widget,
+      timestamp: widgetTimestamp,
+    });
+    // The archive view renders the row as a widget, not as raw JSON.
+    expect(ArchivedChatMessageSchema.safeParse(archived?.messages[2]).success).toBe(true);
   });
 
   it('delegates stale-running recovery to the session repository', async () => {

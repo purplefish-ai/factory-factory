@@ -849,6 +849,22 @@ describe('configureDomainBridges', () => {
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s1');
     });
 
+    it('session lifecycle archive bridge restores widget rows before a chat is archived', async () => {
+      const widgetSpike = { hydrate: vi.fn(async () => undefined) };
+      configureDomainBridges(createBridgeServices({ widgetSpike }));
+      const bridge = getBridge(sessionLifecycleService.configure);
+
+      await bridge.archiveTranscript?.hydrate('s1');
+      expect(widgetSpike.hydrate).toHaveBeenCalledExactlyOnceWith('s1');
+    });
+
+    it('session lifecycle archive bridge does nothing without the widget prototype', async () => {
+      configureDomainBridges(createBridgeServices());
+      const bridge = getBridge(sessionLifecycleService.configure);
+
+      await expect(bridge.archiveTranscript?.hydrate('s1')).resolves.toBeUndefined();
+    });
+
     it('prompt completion service delegates queue dispatch to the dispatcher', async () => {
       configureDomainBridges(createBridgeServices());
       const onPromptTurnComplete = vi.mocked(sessionPromptTurnCompletionService.setHandler).mock
