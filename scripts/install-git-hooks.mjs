@@ -6,8 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 
 // Configure only a checkout whose top level is this package. A source archive has no
-// repository of its own, and Git would otherwise find one that merely encloses it. In a
-// linked worktree the setting is shared by every worktree.
+// repository of its own, and Git would otherwise find one that merely encloses it.
 const topLevel = spawnSync('git', ['rev-parse', '--show-toplevel'], {
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'ignore'],
@@ -18,6 +17,17 @@ if (topLevel.error) {
   topLevel.status === 0 &&
   realpathSync(topLevel.stdout.trim()) === realpathSync(process.cwd())
 ) {
-  const result = spawnSync('git', ['config', 'core.hooksPath', '.husky'], { stdio: 'inherit' });
-  process.exitCode = result.status ?? 1;
+  // Set the path for this worktree only. Worktrees share the repository configuration,
+  // and checkouts of older branches rely on husky's shared `.husky/_` value: a shared
+  // `.husky` would make Git skip their hook, which is not executable.
+  for (const args of [
+    ['config', 'extensions.worktreeConfig', 'true'],
+    ['config', '--worktree', 'core.hooksPath', '.husky'],
+  ]) {
+    const result = spawnSync('git', args, { stdio: 'inherit' });
+    if (result.status !== 0) {
+      process.exitCode = result.status ?? 1;
+      break;
+    }
+  }
 }

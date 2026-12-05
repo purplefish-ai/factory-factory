@@ -42,12 +42,16 @@ function git(cwd: string, ...args: string[]) {
   return result.stdout.trim();
 }
 
+// The repository's own value: this worktree's setting, else the shared one. Global
+// configuration is ignored.
 function hooksPath(cwd: string) {
-  return spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
-    cwd,
-    encoding: 'utf8',
-    env: environment,
-  }).stdout.trim();
+  const read = (scope: string) =>
+    spawnSync('git', ['config', scope, '--get', 'core.hooksPath'], {
+      cwd,
+      encoding: 'utf8',
+      env: environment,
+    }).stdout.trim();
+  return read('--worktree') || read('--local');
 }
 
 function repository() {
@@ -83,8 +87,20 @@ describe('prepare', () => {
     const worktree = join(temporaryDirectory(), 'linked');
     git(root, 'worktree', 'add', '-q', worktree);
     expect(runPrepare(worktree).status).toBe(0);
-    // Worktrees share configuration; a relative hooksPath resolves in each worktree.
-    expect(hooksPath(root)).toBe('.husky');
+    expect(hooksPath(worktree)).toBe('.husky');
+    expect(hooksPath(root)).toBe('');
+  });
+
+  it('leaves other worktrees on the shared setting that older branches rely on', () => {
+    const root = repository();
+    git(root, 'commit', '-q', '--allow-empty', '-m', 'initial');
+    // husky stored this in the shared configuration, and older checkouts still use it.
+    git(root, 'config', 'core.hooksPath', '.husky/_');
+    const worktree = join(temporaryDirectory(), 'linked');
+    git(root, 'worktree', 'add', '-q', worktree);
+    expect(runPrepare(worktree).status).toBe(0);
+    expect(hooksPath(worktree)).toBe('.husky');
+    expect(hooksPath(root)).toBe('.husky/_');
   });
 
   it.each([
