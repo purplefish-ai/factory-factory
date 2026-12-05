@@ -14,7 +14,9 @@ import {
 
 const indexHtml = readFileSync(resolve(import.meta.dirname, '../../../index.html'), 'utf8');
 // The inline script in <head> that runs before the first paint.
-const bootstrapScript = indexHtml.match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? '';
+const bootstrapScript =
+  new DOMParser().parseFromString(indexHtml, 'text/html').querySelector('head script:not([src])')
+    ?.textContent ?? '';
 
 function resetRoot() {
   const root = document.documentElement;
@@ -113,7 +115,13 @@ describe('index.html bootstrap script', () => {
       if (stored !== null) {
         writeStorageItem(THEME_STORAGE_KEY, stored);
       }
+      const themeColor = document.createElement('meta');
+      themeColor.name = 'theme-color';
+      document.head.append(themeColor);
       runBootstrap();
+
+      // The native PWA corners match the mode until ThemeProvider takes over.
+      expect(themeColor.content).toBe(expected === 'dark' ? '#0a0a0a' : '#fafafa');
 
       // The class ThemeProvider would apply for the same preference.
       const reference = document.createElement('html');
