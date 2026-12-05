@@ -85,17 +85,10 @@ export async function runTailscaleSession(params: {
         onAbort();
       }
     });
-    // QR rendering is optional; it must not delay cleanup if a child exits.
-    if (supportsTerminalQrRendering()) {
-      void tryRenderTerminalQrCode(origin)
-        .then((qr) => {
-          if (qr && !signal.aborted && serve.exitCode === null && serve.signalCode === null) {
-            console.log(qr);
-          }
-        })
-        .catch(() => {
-          /* The printed URL remains available if QR rendering fails. */
-        });
+    // QR rendering is optional and synchronous; the printed URL remains if it fails.
+    const qr = supportsTerminalQrRendering() ? tryRenderTerminalQrCode(origin) : null;
+    if (qr) {
+      console.log(qr);
     }
     const failure = await Promise.race([aborted, ...watchers.map((watcher) => watcher.exited)]);
     if (failure) {

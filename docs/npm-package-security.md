@@ -24,6 +24,15 @@ browser-related dependencies, the `prisma` and `@prisma/engines` install
 scripts, and the Effect advisory from npm installs; see the
 [dependency security review](dependency-security.md#targeted-review-of-the-055-export).
 
+The terminal QR code printed by `ff tailscale` and `ff proxy` uses `qr`, an
+exactly pinned encoder with no dependencies, published from its GitHub
+repository with npm provenance. It replaced `qrcode` on December 5, 2026, which
+alone added 29 packages to a clean npm install of the tarball, including
+`yargs@15.4.1`, `pngjs@5.0.0` and `dijkstrajs@1.0.3`. With `qr` as the one
+addition, the swap removed 28 lockfile entries from that install on macOS arm64.
+`src/cli/terminal-qr.ts` draws the module matrix itself, so the terminal output
+does not depend on a library renderer.
+
 CI and the npm release workflow run the tarball through `npm exec` from a
 temporary directory with its own npm cache, then exercise CLI startup, database
 migration, SQLite queries, a real PTY spawn and one workspace: a project on a
