@@ -340,6 +340,10 @@ export class AcpEventProcessor {
     this.clearStreamingState(sessionId, stopReason === 'end_turn' ? 'recovered' : 'ended');
     this.activePromptAttemptKeys.delete(sessionId);
     for (const toolUseId of this.toolCallsBeforePromptTurn.get(sessionId) ?? []) {
+      const pending = this.getPendingToolCall(sessionId, toolUseId);
+      if (pending) {
+        this.toolAudit.retain(sessionId, pending);
+      }
       this.removePendingToolCall(sessionId, toolUseId);
     }
     this.toolCallsBeforePromptTurn.delete(sessionId);

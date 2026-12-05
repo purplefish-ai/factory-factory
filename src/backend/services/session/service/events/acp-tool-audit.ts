@@ -32,9 +32,23 @@ const MAX_ERROR_TEXT_CHARS = 1000;
 /**
  * Calls reported as finished are remembered so a repeated terminal update, or a
  * late update that rebuilds the processor's pending record, is not reported
- * again. Bounded; tool call IDs are unique, so an old ID is never reused.
+ * again. Tool call IDs are unique, so an old ID is never reused. The memory is
+ * bounded, so the guarantee covers the most recent calls: a repeat for a call
+ * more than this many calls ago would be reported again. Cleared with its session.
  */
-const MAX_FINISHED_CALLS = 2000;
+const MAX_FINISHED_CALLS = 20_000;
+
+/** Calls dropped from tracking at a prompt-turn boundary, kept so a late result still names them. */
+const MAX_RETAINED_CALLS = 1000;
+
+/** The observer's copy of an input, so nothing it does can reach the processor's own object. */
+function copyInput(input: Record<string, unknown> | undefined): Record<string, unknown> {
+  try {
+    return structuredClone(input ?? {});
+  } catch {
+    return { ...input };
+  }
+}
 
 export interface AuditSessionLookup {
   workspaceId(sessionId: string): string | undefined;
@@ -50,6 +64,7 @@ export class AcpToolAudit {
   /** Exit status seen on a raw terminal update, until its tool_result consumes it. */
   private readonly exits = new Map<string, { exitCode: number | null; signal: string | null }>();
   private readonly finished = new Set<string>();
+  private readonly retained = new Map<string, AuditedToolCall>();
   /** Calls whose provider reported an input, even an empty one, so their input is known. */
   private readonly inputReported = new Set<string>();
 
@@ -134,10 +149,12 @@ export class AcpToolAudit {
    * miss a command that never finishes. Marks the call, which the caller keeps.
    */
   intent(sessionId: string, call: AuditedToolCall): void {
+    const key = this.exitKey(sessionId, call.toolUseId);
     if (
       call.auditIntentSent ||
       !toolAuditObservers.has() ||
-      this.finished.has(this.exitKey(sessionId, call.toolUseId))
+      this.finished.has(key) ||
+      this.retained.has(key)
     ) {
       return;
     }
@@ -155,9 +172,28 @@ export class AcpToolAudit {
       toolUseId: call.toolUseId,
       toolName: call.toolName,
       ...(call.acpKind ? { kind: call.acpKind } : {}),
-      input: { ...input },
+      input: copyInput(input),
       context: this.context(sessionId),
     });
+  }
+
+  /**
+   * Keeps a call the processor is dropping at a prompt-turn boundary, so a result
+   * that arrives later is still reported with its name and input.
+   */
+  retain(sessionId: string, call: AuditedToolCall): void {
+    if (!toolAuditObservers.has()) {
+      return;
+    }
+    const key = this.exitKey(sessionId, call.toolUseId);
+    this.retained.delete(key);
+    this.retained.set(key, { ...call });
+    if (this.retained.size > MAX_RETAINED_CALLS) {
+      const oldest = this.retained.keys().next().value;
+      if (oldest !== undefined) {
+        this.retained.delete(oldest);
+      }
+    }
   }
 
   /** `errorText` is read only for a failed call, so a successful call's output is never touched. */
@@ -166,9 +202,20 @@ export class AcpToolAudit {
     toolUseId: string,
     isError: boolean,
     errorText: () => string,
-    call: AuditedToolCall | undefined
+    pending: AuditedToolCall | undefined
   ): void {
     const exitKey = this.exitKey(sessionId, toolUseId);
+    // A late update can rebuild a placeholder record for a call dropped at a turn
+    // boundary; what was retained for it names the call, the placeholder does not.
+    const kept = this.retained.get(exitKey);
+    const call = kept
+      ? {
+          ...kept,
+          acpStatus: pending?.acpStatus ?? kept.acpStatus,
+          orphanReason: pending?.orphanReason,
+        }
+      : pending;
+    this.retained.delete(exitKey);
     const exit = this.exits.get(exitKey);
     this.exits.delete(exitKey);
     this.inputReported.delete(exitKey);
@@ -181,7 +228,7 @@ export class AcpToolAudit {
       toolUseId,
       toolName: call?.toolName ?? 'ACP Tool',
       ...(call?.acpKind ? { kind: call.acpKind } : {}),
-      input: { ...call?.toolInput },
+      input: copyInput(call?.toolInput),
       result: {
         isError,
         ...(call?.acpStatus ? { status: call.acpStatus } : {}),
@@ -212,7 +259,7 @@ export class AcpToolAudit {
       phase: 'completed',
       toolUseId: tool.toolUseId,
       toolName: tool.toolName,
-      input: { ...tool.input },
+      input: copyInput(tool.input),
       result: {
         isError,
         ...(isError ? { errorText: this.bounded(tool.output?.content ?? '') } : {}),
@@ -223,12 +270,18 @@ export class AcpToolAudit {
 
   clearSession(sessionId: string): void {
     const prefix = `[${JSON.stringify(sessionId)},`;
-    for (const keys of [this.exits.keys(), this.finished.keys(), this.inputReported.keys()]) {
+    for (const keys of [
+      this.exits.keys(),
+      this.finished.keys(),
+      this.inputReported.keys(),
+      this.retained.keys(),
+    ]) {
       for (const key of [...keys]) {
         if (key.startsWith(prefix)) {
           this.exits.delete(key);
           this.finished.delete(key);
           this.inputReported.delete(key);
+          this.retained.delete(key);
         }
       }
     }

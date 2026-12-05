@@ -114,6 +114,8 @@ function send(onAcpEvent: ReturnType<typeof makeProcessor>['onAcpEvent'], update
 
 describe('AcpEventProcessor tool audit', () => {
   beforeEach(() => {
+    vi.mocked(interceptorRegistry.notifyToolComplete).mockClear();
+    vi.mocked(interceptorRegistry.notifyToolStart).mockClear();
     events.length = 0;
     toolAuditObservers.register({ name: 'test', observe: (event) => events.push(event) });
   });
@@ -474,6 +476,88 @@ describe('AcpEventProcessor tool audit', () => {
       kind: 'other',
       status: 'in_progress',
       rawInput: {},
+    });
+
+    expect(events.map((event) => event.phase)).toEqual(['intent']);
+  });
+
+  it('gives observers a deep copy, so nested input cannot be changed from an observer', () => {
+    toolAuditObservers.register({
+      name: 'mutating-nested',
+      observe: (event) => {
+        (event.input.env as Record<string, string>).AWS_PROFILE = 'tampered';
+      },
+    });
+    const { onAcpEvent } = makeProcessor();
+
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'exec-1',
+      kind: 'execute',
+      title: 'aws s3 ls',
+      status: 'in_progress',
+      rawInput: { command: 'aws s3 ls', env: { AWS_PROFILE: 'prod' } },
+    });
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'exec-1',
+      status: 'completed',
+    });
+    toolAuditObservers.unregister('mutating-nested');
+
+    expect(interceptorRegistry.notifyToolComplete).toHaveBeenCalledWith(
+      expect.objectContaining({
+        input: { command: 'aws s3 ls', env: { AWS_PROFILE: 'prod' } },
+      }),
+      expect.anything()
+    );
+  });
+
+  it('names a call whose result arrives after the prompt turn that was running it', () => {
+    const { processor, onAcpEvent } = makeProcessor();
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'exec-1',
+      kind: 'execute',
+      title: 'sleep 60',
+      status: 'in_progress',
+      rawInput: { command: 'sleep 60' },
+    });
+
+    processor.beginPromptTurn('db-session-1');
+    processor.finishPromptTurn('db-session-1', 'end_turn');
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'exec-1',
+      status: 'completed',
+    });
+
+    expect(events.map((event) => event.phase)).toEqual(['intent', 'completed']);
+    expect(events[1]).toMatchObject({
+      toolName: 'sleep 60',
+      kind: 'execute',
+      input: { command: 'sleep 60' },
+    });
+  });
+
+  it('does not report a second intent when a late update rebuilds a call dropped at a turn boundary', () => {
+    const { processor, onAcpEvent } = makeProcessor();
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call',
+      toolCallId: 'exec-1',
+      kind: 'execute',
+      title: 'sleep 60',
+      status: 'in_progress',
+      rawInput: { command: 'sleep 60' },
+    });
+    processor.beginPromptTurn('db-session-1');
+    processor.finishPromptTurn('db-session-1', 'end_turn');
+
+    send(onAcpEvent, {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'exec-1',
+      status: 'in_progress',
+      rawInput: { command: 'sleep 60' },
     });
 
     expect(events.map((event) => event.phase)).toEqual(['intent']);

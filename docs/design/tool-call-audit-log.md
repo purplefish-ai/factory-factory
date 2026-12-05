@@ -234,8 +234,8 @@ audit observers**, fed by the ACP event processor through `acp-tool-audit.ts`:
   when the provider reported them. The shared translator drops the exit status,
   so the processor reads `_meta.terminal_exit` from the raw update, and only
   while an observer is registered. `errorText` is set only when the call failed
-  and is bounded to 1,000 characters; the output of a successful call never
-  leaves the processor.
+  and is bounded to 1,000 characters here (the capsule keeps at most 256 as
+  `failure.reason`); the output of a successful call never leaves the processor.
 - Replayed history is not reported.
 - Observers run synchronously and must only enqueue. An error in one is logged
   and does not reach the others or the processor.
@@ -670,17 +670,18 @@ as stronger than it is.
   match the hash against a known-good script, but cannot read what the script
   did from the log alone. A script written inside a command (a heredoc) is
   visible in the command text.
-- **A call can have an `intent` and no outcome.** A call that was already
-  running when a prompt turn began, and is still running when it ends, is
-  dropped from tracking without a `completed` record, and its later result
-  arrives with no input. The provider may still be running it, so reporting it
-  as ended would be wrong. Analyzers join `intent`, `permission` and `completed`
-  records on `toolUseId` and treat an `intent` with no outcome as unfinished,
-  not as succeeded.
-- **A failed call's `errorText` can hold the command's output.** For a terminal
-  command the tool's error message is its captured output, bounded to 1,000
-  characters and redacted like any input. This is the failure-reason exception
-  in the decisions, and it is never present on a successful call.
+- **A call can outlive the prompt turn that was running it.** The processor
+  stops tracking a call that was already running when a turn began once that
+  turn ends. The audit retains its name, kind and input, so a result that
+  arrives later is still reported as `completed` with them. If no result ever
+  arrives, the call has only its `intent`. Analyzers join `intent`, `permission`
+  and `completed` records on `toolUseId` and treat an `intent` with no outcome
+  as unfinished, not as succeeded.
+- **A failed call's error text can hold the command's output.** For a terminal
+  command the tool's error message is its captured output. The processor hands
+  observers at most 1,000 characters of it; the audit capsule redacts it and
+  keeps at most 256 as `failure.reason`, the limit in the decisions. It is never
+  present on a successful call.
 - **Sub-agent calls carry no exit code**, because exit status is read from the
   parent session's updates.
 - **Sub-agents are recorded at completion only**, so a long-running sub-agent
