@@ -86,8 +86,9 @@ describe.skipIf(process.platform === 'win32')('ensureSpawnHelperExecutable', () 
     writeFileSync(helper, 'fixture helper');
     chmodSync(helper, 0o644);
     chmodFailure.error = Object.assign(new Error('not permitted'), { code: 'EPERM' });
+    // POSIX single-quoted: the quote closes, is escaped, and reopens.
     expect(() => ensureSpawnHelperExecutable(packageRoot, 'darwin', 'arm64')).toThrow(
-      `Run "chmod 755 '${helper.replace("'", "'\\''")}'"`
+      /Run "chmod 755 '[^']*node-pty-o'\\''quote-[^']*\/prebuilds\/darwin-arm64\/spawn-helper'"/
     );
   });
 
