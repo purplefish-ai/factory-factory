@@ -36,6 +36,7 @@ function isHiddenClass(node) {
     case 'TSAsExpression':
     case 'TSSatisfiesExpression':
     case 'TSNonNullExpression':
+    case 'TSTypeAssertion':
       return isHiddenClass(node.expression);
     case 'ConditionalExpression':
       return isHiddenClass(node.consequent) && isHiddenClass(node.alternate);

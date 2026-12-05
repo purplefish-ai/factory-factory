@@ -75,6 +75,10 @@ describeRuleFixtures('no-raw-alert-role', {
       "const x = createElement('span', { role: 'alert', className: 'sr-only' }, message);"
     ),
     at(
+      'src/client/features/agents/hidden-asserted.ts',
+      "const x = createElement('span', { role: 'alert', className: <string>'sr-only' }, message);"
+    ),
+    at(
       'src/client/features/agents/hidden-branches.tsx',
       "const x = <span role=\"alert\" className={busy ? 'sr-only' : 'sr-only absolute'}>{message}</span>;"
     ),
