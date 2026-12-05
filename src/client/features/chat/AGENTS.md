@@ -21,9 +21,9 @@ provider notice and tool renderers (`agent-activity/`). It does not own:
 - Wire schemas and replay framing: `src/shared/acp-protocol/protocol/`.
 - Main chat composition, its transcript readiness and the error strip's actions:
   `src/client/routes/projects/workspaces/`.
-- Quick chat: `src/client/features/kanban/`. Sub-agent transcripts:
-  `src/client/features/subagents/`. Saved main-chat positions and closed-session
-  transcripts: `src/client/features/workspace/`. Remembered disclosure choices:
+- Sub-agent transcripts: `src/client/features/subagents/`. Saved main-chat
+  positions and closed-session transcripts: `src/client/features/workspace/`.
+  Remembered disclosure choices:
   `src/client/hooks/use-remembered-disclosure.ts`.
 
 ## Public surface

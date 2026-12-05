@@ -1,19 +1,17 @@
 # Kanban feature
 
 The project board: its Todo, Working, Waiting and Done columns (sections on
-phones), the board filter and Waiting sort, workspace cards, issue intake, Quick
-Chat and the workspace creation form with its drafts. The
-[features guide](../AGENTS.md) covers barrels and shared code. Bare file names
-below are in this directory; paths that start with `src/` are from the
-repository root.
+phones), the board filter and Waiting sort, workspace cards, issue intake and
+the workspace creation form with its drafts. The [features guide](../AGENTS.md)
+covers barrels and shared code. Bare file names below are in this directory;
+paths that start with `src/` are from the repository root.
 
 ## Owns, and does not own
 
 This directory owns how the board shows one project's workspace list: grouping
 by `kanbanColumn`, filtering and ordering, phone sections, Archive All and
 selection mode, issue intake suppression while archives are pending, the
-creation form, its per-project drafts and dropped images, and Quick Chat. It
-does not own:
+creation form, its per-project drafts and dropped images. It does not own:
 
 - Which column a workspace is in: `kanbanColumn` comes from
   `src/shared/kanban-column-projection.ts`, a total map over status reason
@@ -41,8 +39,7 @@ form and its draft hooks.
 
 Mount `KanbanProvider` keyed by project ID, as
 `src/client/routes/projects/workspaces/components/workspaces-board-view.tsx`
-does, so archive recovery, Quick Chat and the inline form start fresh on a
-project switch.
+does, so archive recovery and the inline form start fresh on a project switch.
 `src/client/routes/projects/workspaces/components/workspaces-board-view.test.tsx`.
 
 ## Invariants
@@ -72,13 +69,9 @@ project switch.
   `workspace-create-cache.test.ts`, `use-create-workspace.test.tsx`.
 - An issue stays out of intake until every archive of its workspace has settled,
   including overlapping archives. `kanban-context.test.tsx`.
-- Quick Chat's sheet opens at once and loads its body, and with it the chat
-  feature, inside the open sheet; its scroll memory lives in the sheet, which
-  outlives the body. `lazy-quick-chat-sheet.test.tsx`.
-- No board module other than `quick-chat-sheet.tsx` and its imports may import
-  the chat, subagents or session-controls feature at runtime; type-only imports
-  are erased. Nothing checks the imports themselves: such an import brings the
-  Markdown renderer back, and `pnpm check:client-chunks` rejects that
+- Board modules keep chat, subagents and session-controls out of their runtime
+  imports. The board's static chunk graph stays free of the Markdown renderer,
+  as enforced by `pnpm check:client-chunks`
   ([client loading](../../../../docs/architecture/client-loading.md)).
 
 ## Map
@@ -113,7 +106,3 @@ project switch.
   `workspace-creation-drop-drain.tsx` appends them to the draft.
   `kanban-image-drop-zone.tsx`, `workspace-creation-image-drop-zone.tsx`: the
   board's and the sidebar's drop targets.
-- `lazy-quick-chat-sheet.tsx` (the sheet, its header, scroll memory and the lazy
-  boundary with its loading and failure states), `quick-chat-sheet.tsx` (the
-  body: tabs and content), `quick-chat-content.tsx`, `use-quick-chat.ts`,
-  `use-quick-chat-scroll.ts`.

@@ -115,10 +115,6 @@ vi.mock('@/client/features/kanban/kanban-column', () => ({
     </div>
   ),
 }));
-vi.mock('@/client/features/kanban/quick-chat-sheet', () => ({
-  QuickChatSheetBody: ({ workspaceId }: { workspaceId: string | null }) =>
-    workspaceId ? <div>Quick Chat: {workspaceId}</div> : null,
-}));
 vi.mock('@/client/data/use-project-workspace-query', () => {
   return {
     useProjectWorkspaceQuery: (projectId: string | undefined) =>
@@ -303,7 +299,7 @@ describe('WorkspacesBoardView project lifetime', () => {
       if (selectedProject === 'a') {
         await render('a');
       }
-      await act(() => mocks.context!.openQuickChat(`${selectedProject}-2`));
+      await act(() => mocks.context!.setShowInlineForm(true));
       const current = mocks.context!;
       await act(async () => {
         if (outcome === 'success') {
@@ -316,7 +312,7 @@ describe('WorkspacesBoardView project lifetime', () => {
       expect(mocks.rename).toHaveBeenCalledExactlyOnceWith({ id: 'a-1', name: 'Mock rename' });
       expect(mocks.context).toBe(current);
       expect(current.projectId).toBe(selectedProject);
-      expect(current.quickChatWorkspaceId).toBe(`${selectedProject}-2`);
+      expect(current.showInlineForm).toBe(true);
       expect(current.archiveGitLockWorkspaceIds).toEqual([]);
       // The refresh targets the renamed workspace's own project, whichever is selected.
       expect(mocks.refetch).not.toHaveBeenCalled();
@@ -333,31 +329,25 @@ describe('WorkspacesBoardView project lifetime', () => {
   it('preserves board state when the same project rerenders', async () => {
     await render('a');
     await act(() => {
-      mocks.context!.openQuickChat('a-1');
       mocks.context!.setShowInlineForm(true);
     });
     await render('a');
-    expect(mocks.context!.quickChatWorkspaceId).toBe('a-1');
     expect(mocks.context!.showInlineForm).toBe(true);
   });
 
-  it('clears recovery, Quick Chat and form state before showing another project', async () => {
+  it('clears recovery and form state before showing another project', async () => {
     await render('a');
     mocks.archive.mockRejectedValueOnce(gitLockError);
     await act(async () => {
-      mocks.context!.openQuickChat('a-1');
       mocks.context!.setShowInlineForm(true);
       await mocks.context!.archiveWorkspace('a-1');
     });
     expect(document.body.textContent).toContain('Git is locked');
-    expect(document.body.textContent).toContain('Quick Chat: a-1');
     await render('b');
     expect(mocks.context!.projectId).toBe('b');
     expect(mocks.context!.archiveGitLockWorkspaceIds).toEqual([]);
-    expect(mocks.context!.quickChatWorkspaceId).toBeNull();
     expect(mocks.context!.showInlineForm).toBe(false);
     expect(document.body.textContent).not.toContain('Git is locked');
-    expect(document.body.textContent).not.toContain('Quick Chat: a-1');
     await act(async () => mocks.context!.retryGitLockedArchives(true));
     expect(mocks.archive).toHaveBeenCalledTimes(1);
   });
@@ -380,14 +370,12 @@ describe('WorkspacesBoardView project lifetime', () => {
   it('starts fresh after rapid A to B to C to A switching', async () => {
     for (const projectId of ['a', 'b', 'c', 'a']) {
       await render(projectId);
-      expect(mocks.context!.quickChatWorkspaceId).toBeNull();
       expect(mocks.context!.showInlineForm).toBe(false);
       expect(mocks.context!.workspaces?.map((workspace) => workspace.id)).toEqual([
         `${projectId}-1`,
         `${projectId}-2`,
       ]);
       await act(() => {
-        mocks.context!.openQuickChat(`${projectId}-1`);
         mocks.context!.setShowInlineForm(true);
       });
     }
@@ -419,19 +407,16 @@ describe('WorkspacesBoardView project lifetime', () => {
     expect(container.querySelector('[data-column="WAITING"]')?.textContent).not.toContain('a-1');
   });
 
-  it('keeps old Quick Chat closed while the next project bootstrap is delayed', async () => {
+  it('clears the old workspace list while the next project bootstrap is delayed', async () => {
     await render('a');
-    await act(() => mocks.context!.openQuickChat('a-1'));
     deleteList('b');
     await render('b');
     expect(mocks.context!.isLoading).toBe(true);
-    expect(mocks.context!.quickChatWorkspaceId).toBeNull();
     expect(mocks.context!.workspaces).toBeUndefined();
     expect(document.body.textContent).not.toContain('a-1');
     setList('b', list('b'));
     await render('b');
     expect(mocks.context!.workspaces?.map((workspace) => workspace.id)).toEqual(['b-1', 'b-2']);
-    expect(mocks.context!.quickChatWorkspaceId).toBeNull();
   });
 
   it('reconciles a delayed successful archive only with its originating project', async () => {

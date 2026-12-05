@@ -109,7 +109,7 @@ export const NewChatUnavailable: Story = {
   },
 };
 
-/** Quick Chat on the board and other composers without new-chat support. */
+/** Composer with actions limited to the current chat. */
 export const ThisChatOnly: Story = {
   args: { onRunInNewChat: undefined },
   play: async ({ canvasElement }) => {

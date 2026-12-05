@@ -29,7 +29,6 @@ import {
   useKanbanWorkspaces,
 } from './kanban-context';
 import { KanbanFamilyProvider } from './kanban-family-highlight';
-import { LazyQuickChatSheet } from './lazy-quick-chat-sheet';
 import { MobileBoardSections } from './mobile-board-sections';
 import { useWaitingSortOrder } from './use-waiting-sort-order';
 
@@ -77,7 +76,6 @@ function KanbanBoardContent() {
     isArchiving,
     showInlineForm,
     inlineFormRequest,
-    quickChatWorkspaceId,
   } = useKanbanState();
   const { workspaces, unreadMailCounts, isLoading, error, isFetching } = useKanbanWorkspaces();
   const { issues } = useKanbanIssues();
@@ -90,8 +88,6 @@ function KanbanBoardContent() {
     stopSelecting,
     dismissArchiveGitLock,
     retryGitLockedArchives,
-    openQuickChat,
-    closeQuickChat,
   } = useKanbanActions();
 
   // Cards take a fire-and-forget archive; the command itself resolves for the git-lock retry.
@@ -352,7 +348,6 @@ function KanbanBoardContent() {
         onArchive={handleArchiveWorkspace}
         onBulkArchive={() => handleBulkArchive(column.id)}
         isBulkArchiving={isBulkArchiving}
-        onOpenQuickChat={openQuickChat}
         onRename={renameWorkspace}
         selection={isSelecting ? columnSelection(column.id) : undefined}
       />
@@ -412,7 +407,6 @@ function KanbanBoardContent() {
         onConfirm={handleArchiveConfirm}
       />
       {archiveGitLockDialog}
-      <LazyQuickChatSheet workspaceId={quickChatWorkspaceId} onClose={closeQuickChat} />
     </div>
   );
 }

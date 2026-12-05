@@ -77,8 +77,7 @@ export function useChatSession(options: UseChatSessionOptions): void {
       if (prevDbSessionId === undefined) {
         dispatch({ type: 'SESSION_LOADING_START' });
       }
-      // Both the initial mount and later selections enter loading, including
-      // Quick Chat's null -> created-session transition.
+      // Both the initial mount and later selections enter loading.
       loadingTimeoutRef.current = setTimeout(() => {
         debug.log('Loading timeout reached, clearing loading state');
         dispatch({ type: 'SESSION_LOADING_END' });

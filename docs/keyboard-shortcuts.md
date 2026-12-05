@@ -21,14 +21,13 @@ Tab bars have one Tab stop. Left/Right and Home/End move focus; Enter/Space
 select the focused tab. Delete (the Mac Backspace key) closes a focused tab when
 it offers a close action, with the existing confirmation when it has active work
 or queued messages. Close controls sit beside their tabs, never inside the tab
-control. Selection tab bars (workspace chats and open files, quick-chat
-sessions, desktop right-panel tools, log sources, and Logs with the terminals)
-render `TabList` and `TabButton` from
-[`tab-button.tsx`](../src/client/components/tab-button.tsx), which own this
-behavior. Tabs that switch panels, such as the PR detail panel and the mobile
-tool switcher, use the shadcn `Tabs` (Radix). `factory/no-raw-tab-role` rejects
-`role="tab"` and `role="tablist"` written anywhere else
-([rule](../lint-rules/rules/no-raw-tab-role.mjs)).
+control. Selection tab bars (workspace chats and open files, desktop right-panel
+tools, log sources, and Logs with the terminals) render `TabList` and
+`TabButton` from [`tab-button.tsx`](../src/client/components/tab-button.tsx),
+which own this behavior. Tabs that switch panels, such as the PR detail panel
+and the mobile tool switcher, use the shadcn `Tabs` (Radix).
+`factory/no-raw-tab-role` rejects `role="tab"` and `role="tablist"` written
+anywhere else ([rule](../lint-rules/rules/no-raw-tab-role.mjs)).
 
 Plain keys yield to text fields, typeahead widgets and modal dialogs; `?` and
 `/` remain available on ordinary buttons and links. Workspace arrows and

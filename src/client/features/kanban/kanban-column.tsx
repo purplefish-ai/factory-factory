@@ -46,7 +46,6 @@ interface KanbanColumnProps {
   onArchive?: (workspaceId: string) => void;
   onBulkArchive?: () => void;
   isBulkArchiving?: boolean;
-  onOpenQuickChat?: (workspaceId: string) => void;
   onRename?: (workspaceId: string, name: string) => Promise<void>;
   /** Present in selection mode; see `KanbanCard`. */
   selection?: ColumnSelectionProps;
@@ -71,7 +70,6 @@ export function KanbanColumn({
   onArchive,
   onBulkArchive,
   isBulkArchiving,
-  onOpenQuickChat,
   onRename,
   selection,
 }: KanbanColumnProps) {
@@ -140,7 +138,6 @@ export function KanbanColumn({
                 onToggleRatcheting={onToggleRatcheting}
                 isTogglePending={togglingWorkspaceIds?.includes(workspace.id) ?? false}
                 onArchive={onArchive}
-                onOpenQuickChat={onOpenQuickChat}
                 onRename={onRename}
                 selectionMode={selection !== undefined}
                 selected={selection?.selectedIds.has(workspace.id) ?? false}

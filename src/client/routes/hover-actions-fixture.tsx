@@ -80,7 +80,6 @@ export function HoverActionsFixture() {
               workspace={baseWorkspace}
               projectSlug="demo"
               onArchive={() => undefined}
-              onOpenQuickChat={() => undefined}
               onRename={async () => undefined}
             />
             <MessageItem

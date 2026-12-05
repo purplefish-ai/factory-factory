@@ -7,7 +7,6 @@ import { actFlushSync } from '@/test-utils/react-act';
 import { KanbanCard, type WorkspaceWithKanban } from './kanban-card';
 
 vi.mock('@phosphor-icons/react/dist/csr/Archive', () => ({ ArchiveIcon: () => null }));
-vi.mock('@phosphor-icons/react/dist/csr/Chat', () => ({ ChatIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/DotOutline', () => ({ DotOutlineIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/GitBranch', () => ({ GitBranchIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/GitPullRequest', () => ({
@@ -309,9 +308,10 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it('renders an actionable reason as the canonical chip', () => {
+  it('shows pending permission on the card and links to the workspace', () => {
     const { container, root } = renderCard({
       ...baseWorkspace,
+      pendingRequestType: 'permission_request',
       statusReason: {
         code: 'NEEDS_PERMISSION',
         label: 'Needs permission',
@@ -323,6 +323,9 @@ describe('KanbanCard', () => {
 
     expect(chips).toHaveLength(1);
     expect(chips[0]?.textContent).toBe('Needs permission');
+    expect(
+      container.querySelector('a[href="/projects/project/workspaces/ws-1"]')?.textContent
+    ).toBe(baseWorkspace.name);
 
     actFlushSync(() => root.unmount());
     container.remove();

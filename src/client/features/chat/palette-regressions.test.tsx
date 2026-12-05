@@ -1,25 +1,8 @@
 // @vitest-environment jsdom
 
-import { vi } from 'vitest';
-// Mock Prisma client to avoid node: module imports in jsdom - must be before imports
-import { actFlushSync } from '@/test-utils/react-act';
-
-vi.mock('@/shared/core', async (importOriginal) => {
-  const actual = await importOriginal<Record<string, unknown>>();
-  return {
-    ...actual,
-    SessionStatus: {
-      IDLE: 'IDLE',
-      RUNNING: 'RUNNING',
-      ERROR: 'ERROR',
-      STOPPED: 'STOPPED',
-    },
-  };
-});
-
 import { createElement, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   FileMentionPalette,
   type FileMentionPaletteHandle,
@@ -27,36 +10,7 @@ import {
   type SlashCommandPaletteHandle,
 } from '@/client/features/composer';
 import type { CommandInfo } from '@/lib/chat-protocol';
-import { SessionStatus } from '@/shared/core';
-import { type SessionData, SessionTabBar } from './session-tab-bar';
-
-function makeSession(id: string, createdAt: string): SessionData {
-  return {
-    id,
-    status: SessionStatus.IDLE,
-    name: null,
-    createdAt: new Date(createdAt),
-  };
-}
-
-function defineReadonlyLayout(
-  element: HTMLElement,
-  values: { scrollLeft: number; clientWidth: number; scrollWidth: number }
-): void {
-  Object.defineProperty(element, 'scrollLeft', {
-    configurable: true,
-    writable: true,
-    value: values.scrollLeft,
-  });
-  Object.defineProperty(element, 'clientWidth', {
-    configurable: true,
-    value: values.clientWidth,
-  });
-  Object.defineProperty(element, 'scrollWidth', {
-    configurable: true,
-    value: values.scrollWidth,
-  });
-}
+import { actFlushSync } from '@/test-utils/react-act';
 
 function renderInDom(render: (root: Root, container: HTMLDivElement) => void): () => void {
   const container = document.createElement('div');
@@ -104,66 +58,6 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
   configurable: true,
   writable: true,
   value: true,
-});
-
-describe('session-tab-bar regression coverage', () => {
-  it('recomputes overflow arrows when session count changes', () => {
-    const cleanup = renderInDom((root, container) => {
-      const onSelectSession = vi.fn();
-      const onCreateSession = vi.fn();
-      const onCloseSession = vi.fn();
-
-      actFlushSync(() => {
-        root.render(
-          createElement(SessionTabBar, {
-            sessions: [makeSession('s1', '2026-01-01T00:00:00Z')],
-            currentSessionId: 's1',
-            onSelectSession,
-            onCreateSession,
-            onCloseSession,
-          })
-        );
-      });
-
-      const tablist = container.querySelector('[role="tablist"]');
-      expect(tablist).not.toBeNull();
-      defineReadonlyLayout(tablist as HTMLElement, {
-        scrollLeft: 0,
-        clientWidth: 100,
-        scrollWidth: 100,
-      });
-
-      actFlushSync(() => {
-        window.dispatchEvent(new Event('resize'));
-      });
-      expect(container.querySelector('[aria-label="Scroll session tabs right"]')).toBeNull();
-
-      defineReadonlyLayout(tablist as HTMLElement, {
-        scrollLeft: 0,
-        clientWidth: 100,
-        scrollWidth: 300,
-      });
-      actFlushSync(() => {
-        root.render(
-          createElement(SessionTabBar, {
-            sessions: [
-              makeSession('s1', '2026-01-01T00:00:00Z'),
-              makeSession('s2', '2026-01-01T00:02:00Z'),
-              makeSession('s3', '2026-01-01T00:03:00Z'),
-            ],
-            currentSessionId: 's1',
-            onSelectSession,
-            onCreateSession,
-            onCloseSession,
-          })
-        );
-      });
-
-      expect(container.querySelector('[aria-label="Scroll session tabs right"]')).not.toBeNull();
-    });
-
-    cleanup();
-  });
 });
 
 describe('slash-command-palette regression coverage', () => {
