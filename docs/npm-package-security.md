@@ -73,8 +73,8 @@ The published package has no install scripts.
 `postinstall` and `prepare` from the packed manifest, and
 `scripts/postinstall.mjs` is not shipped. Source checkouts keep the repository
 manifest: pnpm runs its root `postinstall`, which generates the Prisma client,
-and `prepare`, which configures the Git hooks. Published installs use the compiled Prisma
-client.
+and `prepare`, which configures the Git hooks. Published installs use the
+compiled Prisma client.
 
 npm 12 blocks dependency install scripts unless `allowScripts` (in a project's
 `package.json`) or the `allow-scripts` config approves them; its default is
