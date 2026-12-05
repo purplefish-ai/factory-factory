@@ -62,6 +62,29 @@ describe('backend shutdown signal handlers', () => {
     await vi.waitFor(() => expect(harness.exits).toEqual([0]));
   });
 
+  it('bounds a stuck shutdown after a hangup, and only after a hangup', async () => {
+    vi.useFakeTimers();
+    try {
+      const hangup = createHarness(() => new Promise<void>(() => undefined));
+      const terminate = createHarness(() => new Promise<void>(() => undefined));
+      hangup.process.emit('SIGHUP');
+      terminate.process.emit('SIGTERM');
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(hangup.exits).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(hangup.exits).toEqual([1]);
+      expect(hangup.errors).toEqual([
+        expect.objectContaining({ message: 'Shutdown after SIGHUP timed out' }),
+      ]);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(terminate.exits).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('starts cleanup only once when both termination signals arrive', async () => {
     const harness = createHarness(() => Promise.resolve());
     harness.process.emit('SIGINT');

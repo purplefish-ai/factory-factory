@@ -32,7 +32,8 @@ it('removes a running marker even when migration code exits immediately with fai
   expect(result.status).toBe(1);
   expect(existsSync(path)).toBe(false);
 });
-it.each(['SIGINT', 'SIGHUP'] as const)(
+// Windows has no SIGHUP to deliver.
+it.each(process.platform === 'win32' ? (['SIGINT'] as const) : (['SIGINT', 'SIGHUP'] as const))(
   'removes a running marker when startup receives %s',
   async (signal) => {
     const { path, setup } = fixture();

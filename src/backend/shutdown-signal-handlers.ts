@@ -1,6 +1,8 @@
 import { toError } from './lib/error-utils';
 
 type ShutdownSignal = 'SIGTERM' | 'SIGINT' | 'SIGHUP';
+/** After a hangup no one is left to escalate a stuck shutdown, so it ends the process. */
+const HANGUP_SHUTDOWN_TIMEOUT_MS = 30_000;
 
 interface ShutdownDependencies {
   process: {
@@ -26,9 +28,26 @@ export function registerShutdownSignalHandlers({
     }
     shuttingDown = true;
     logger.info(`${signal} received, shutting down gracefully`);
-    void server.stop().then(
-      () => process.exit(0),
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const stopped =
+      signal === 'SIGHUP'
+        ? Promise.race([
+            server.stop(),
+            new Promise<never>((_resolve, reject) => {
+              timeout = setTimeout(
+                () => reject(new Error('Shutdown after SIGHUP timed out')),
+                HANGUP_SHUTDOWN_TIMEOUT_MS
+              );
+            }),
+          ])
+        : server.stop();
+    void stopped.then(
+      () => {
+        clearTimeout(timeout);
+        process.exit(0);
+      },
       (error: unknown) => {
+        clearTimeout(timeout);
         logger.error('Failed to shut down server', toError(error));
         process.exit(1);
       }
