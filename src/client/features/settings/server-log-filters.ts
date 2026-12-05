@@ -105,6 +105,46 @@ export function logFiltersReducer(state: LogFilters, action: LogFiltersAction): 
   }
 }
 
+const DATE_INPUT_VALUE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** The `YYYY-MM-DD` value of a date input for the local calendar day of `date`. */
+export function toDateInputValue(date: Date): string {
+  const year = String(date.getFullYear()).padStart(4, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Local midnight on the day a date input's value names, as the custom range
+ * reads whole local days; undefined for the empty value an unfinished or
+ * cleared input reports.
+ */
+export function parseDateInputValue(value: string): Date | undefined {
+  const match = DATE_INPUT_VALUE.exec(value);
+  if (!match) {
+    return undefined;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  // `new Date` reads years 0-99 as 1900-1999.
+  date.setFullYear(year);
+  return date.getMonth() === month - 1 && date.getDate() === day ? date : undefined;
+}
+
+/** The earliest day the custom range's date inputs offer. */
+export const EARLIEST_LOG_DAY = new Date(1970, 0, 1);
+
+/**
+ * Whether the custom range applies `day` (local midnight): from
+ * `EARLIEST_LOG_DAY` to today, as the date inputs' picker offers.
+ */
+export function isLogDayInRange(day: Date, now: Date): boolean {
+  return day >= EARLIEST_LOG_DAY && day <= now;
+}
+
 /** Whether the range moves with the clock, so the page must tick it. */
 export function isRelativeTimeRange(timeRange: LogTimeRange): boolean {
   return timeRange !== 'all' && timeRange !== 'custom';

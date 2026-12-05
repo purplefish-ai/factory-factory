@@ -7,8 +7,8 @@ copies, so updating package versions alone does not update the wrappers.
 
 The refresh brings React 19 ref props, data-slot attributes, focus and
 invalid-state styling, range slider thumbs, dialog close controls, command
-dialog accessible labels, calendar sizing and week-number range styling, and
-current toast styling.
+dialog accessible labels and current toast styling. The calendar it refreshed
+was later removed: the server logs date filter uses a native date input.
 
 ## Local adaptations
 
@@ -39,8 +39,6 @@ current toast styling.
 - Resizable retains layout persistence, direction compatibility, and handle hit
   targets. InputGroup retains native fieldset semantics and the compact focus
   treatment; Spinner retains its brand color.
-- Calendar uses `@daypicker/react` v10, retaining the package migration from
-  main.
 - Slider thumb keys follow positions rather than changing values, preserving
   focus during controlled updates. Omitted values retain Radix's single-thumb
   default, and thumb surfaces use the application background in both themes.
@@ -183,9 +181,9 @@ Two kinds of control keep their own focus treatment:
   keep `focus:`/`data-[highlighted]`/`data-[selected=true]` background styling
   with the `highlight-outline` utility in place of upstream's `outline-hidden`.
   `Popover` content panels keep `outline-hidden`.
-- Composite widgets that ring their container (`TabButton`, `InputGroup`,
-  calendar days and month dropdowns) keep their `has-[…]`, `group-*` or `data-*`
-  rings, at the same 2px width and `--ring` color.
+- Composite widgets that ring their container (`TabButton`, `InputGroup`) keep
+  their `has-[…]`, `group-*` or `data-*` rings, at the same 2px width and
+  `--ring` color.
 
 Forced-colors mode removes box-shadow rings and background highlights, so these
 utilities also set a transparent 2px outline, which that mode paints in the

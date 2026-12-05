@@ -3,8 +3,6 @@
  * Components render dates with `Timestamp` (src/client/components/timestamp.tsx);
  * strings such as titles call these functions (factory/no-raw-date-format).
  */
-import { formatDistanceStrict } from 'date-fns';
-
 export type DateInput = Date | string | number | null | undefined;
 
 export interface DateDisplayOptions {
@@ -98,6 +96,9 @@ export function formatTime(value: DateInput, options: DateTimeDisplayOptions = {
 
 const NOW_WINDOW_MS = 5000;
 
+/** English, as the rest of the app's copy is; `always` keeps "1 day ago" rather than "yesterday". */
+const relativeTimeFormat = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' });
+
 /**
  * Distance from `now` with a suffix ("5 seconds ago", "3 days ago", "in 2 hours"),
  * or "now" within five seconds either way. The one relative-time wording in the
@@ -112,7 +113,47 @@ export function formatRelativeTime(value: DateInput, now: Date | number = Date.n
   if (Math.abs(reference.getTime() - date.getTime()) <= NOW_WINDOW_MS) {
     return 'now';
   }
-  return formatDistanceStrict(date, reference, { addSuffix: true });
+  const { count, unit } = relativeDistance(date, reference);
+  return relativeTimeFormat.format(date > reference ? count : -count, unit);
+}
+
+const MINUTES_IN_DAY = 1440;
+const MINUTES_IN_MONTH = 43_200;
+const MINUTES_IN_YEAR = 525_600;
+
+/**
+ * The unit and rounded count date-fns `formatDistanceStrict` chose, which this
+ * replaced: seconds under a minute, minutes under an hour, hours under a day,
+ * then days, 30-day months and 365-day years, each rounded to the nearest
+ * whole unit (12 months reads as 1 year). Days, months and years discount a
+ * daylight-saving change between the two dates.
+ */
+function relativeDistance(
+  date: Date,
+  reference: Date
+): { count: number; unit: Intl.RelativeTimeFormatUnit } {
+  const [earlier, later] = date < reference ? [date, reference] : [reference, date];
+  const milliseconds = later.getTime() - earlier.getTime();
+  const minutes = milliseconds / 60_000;
+  const offsetChangeMinutes = later.getTimezoneOffset() - earlier.getTimezoneOffset();
+  const calendarMinutes = minutes - offsetChangeMinutes;
+  if (minutes < 1) {
+    return { count: Math.round(milliseconds / 1000), unit: 'second' };
+  }
+  if (minutes < 60) {
+    return { count: Math.round(minutes), unit: 'minute' };
+  }
+  if (minutes < MINUTES_IN_DAY) {
+    return { count: Math.round(minutes / 60), unit: 'hour' };
+  }
+  if (calendarMinutes < MINUTES_IN_MONTH) {
+    return { count: Math.round(calendarMinutes / MINUTES_IN_DAY), unit: 'day' };
+  }
+  if (calendarMinutes < MINUTES_IN_YEAR) {
+    const months = Math.round(calendarMinutes / MINUTES_IN_MONTH);
+    return months === 12 ? { count: 1, unit: 'year' } : { count: months, unit: 'month' };
+  }
+  return { count: Math.round(calendarMinutes / MINUTES_IN_YEAR), unit: 'year' };
 }
 
 /** Valid machine-readable time, including milliseconds; invalid dates omit the attribute. */

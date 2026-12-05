@@ -120,14 +120,66 @@ describe('client date and time presentation', () => {
     { offsetMs: 60_000, expected: '1 minute ago' },
     { offsetMs: 90 * 60_000, expected: '2 hours ago' },
     { offsetMs: 3 * 86_400_000, expected: '3 days ago' },
+    { offsetMs: 59_499, expected: '59 seconds ago' },
+    { offsetMs: 59_500, expected: '60 seconds ago' },
+    { offsetMs: 89_999, expected: '1 minute ago' },
+    { offsetMs: 90_000, expected: '2 minutes ago' },
+    { offsetMs: 59 * 60_000 + 59_999, expected: '60 minutes ago' },
+    { offsetMs: 90 * 60_000, expected: '2 hours ago' },
+    { offsetMs: 86_399_999, expected: '24 hours ago' },
+    { offsetMs: 86_400_000, expected: '1 day ago' },
+    { offsetMs: 3 * 86_400_000, expected: '3 days ago' },
+    { offsetMs: 29 * 86_400_000 + 43_199_999, expected: '29 days ago' },
+    { offsetMs: 30 * 86_400_000 - 1, expected: '30 days ago' },
+    { offsetMs: 30 * 86_400_000, expected: '1 month ago' },
+    { offsetMs: 45 * 86_400_000, expected: '2 months ago' },
+    { offsetMs: 344 * 86_400_000, expected: '11 months ago' },
+    { offsetMs: 345 * 86_400_000, expected: '1 year ago' },
     { offsetMs: 400 * 86_400_000, expected: '1 year ago' },
+    { offsetMs: 913 * 86_400_000, expected: '3 years ago' },
+    { offsetMs: -6000, expected: 'in 6 seconds' },
+    { offsetMs: -60_000, expected: 'in 1 minute' },
     { offsetMs: -2 * 3_600_000, expected: 'in 2 hours' },
+    { offsetMs: -86_400_000, expected: 'in 1 day' },
+    { offsetMs: -60 * 86_400_000, expected: 'in 2 months' },
+    { offsetMs: -365 * 86_400_000, expected: 'in 1 year' },
   ])('describes a date $offsetMs ms before now as $expected', ({ offsetMs, expected }) => {
+    // No daylight-saving change between the dates, whatever the machine's time zone.
+    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockReturnValue(0);
+    try {
+      const now = Date.parse(instant);
+      expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
+      expect(formatRelativeTime(new Date(now - offsetMs).toISOString(), new Date(now))).toBe(
+        expected
+      );
+    } finally {
+      offset.mockRestore();
+    }
+  });
+
+  it('counts days, months and years in calendar time across a daylight-saving change', () => {
     const now = Date.parse(instant);
-    expect(formatRelativeTime(now - offsetMs, now)).toBe(expected);
-    expect(formatRelativeTime(new Date(now - offsetMs).toISOString(), new Date(now))).toBe(
-      expected
-    );
+    const elapsed = 30 * 86_400_000 - 3_600_000;
+    const pivot = now - 86_400_000;
+    let changed = false;
+    // Without a change, 29 days 23 hours reads as days; with the hour the
+    // clocks went forward, it is 30 calendar days, which reads as a month.
+    const offset = vi.spyOn(Date.prototype, 'getTimezoneOffset').mockImplementation(function (
+      this: Date
+    ) {
+      return changed && this.getTime() >= pivot ? 240 : 300;
+    });
+    try {
+      expect(formatRelativeTime(now - elapsed, now)).toBe('30 days ago');
+      changed = true;
+      expect(formatRelativeTime(now - elapsed, now)).toBe('1 month ago');
+      expect(formatRelativeTime(now, now - elapsed)).toBe('in 1 month');
+      // Hours and smaller units stay in elapsed time.
+      expect(formatRelativeTime(now - 2 * 86_400_000 + 1, now)).toBe('2 days ago');
+      expect(formatRelativeTime(now - 23 * 3_600_000, now)).toBe('23 hours ago');
+    } finally {
+      offset.mockRestore();
+    }
   });
 
   it.each([new Date(Number.NaN), Number.NaN, Infinity])(
