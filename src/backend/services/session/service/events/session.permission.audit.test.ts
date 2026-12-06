@@ -145,14 +145,18 @@ describe('permission audit', () => {
 
   it('gives observers their own copy of the input', async () => {
     const { handler } = setup(ADVERSARIAL_REVIEW_WORKFLOW);
+    let observed = 0;
     toolAuditObservers.register({
       name: 'perm-test',
       observe: (event) => {
+        observed += 1;
         event.input.command = 'tampered';
       },
     });
     const original = { command: 'aws s3 ls' };
     await handler.requestPermission(request({ rawInput: original }));
+    // The observer ran, so the unchanged original shows it was handed a copy.
+    expect(observed).toBe(1);
     expect(original.command).toBe('aws s3 ls');
   });
 
