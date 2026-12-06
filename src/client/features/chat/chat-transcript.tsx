@@ -121,7 +121,7 @@ function TranscriptInstance({
         </div>
         {positioningInitialRows && (
           <div className="pointer-events-none absolute inset-x-0 top-0 px-4 py-4">
-            <TranscriptStartupIndicator props={display} fallbackLabel="Preparing messages…" />
+            <TranscriptStartupIndicator props={display} label="Preparing messages…" />
           </div>
         )}
         <StickyUserMessage

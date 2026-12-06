@@ -53,6 +53,38 @@ const display: TranscriptDisplayProps = {
   loadingSession: true,
 };
 
+it('keeps the preparing overlay label distinct from the workspace setup status', () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = mountRoot(host);
+  flushSync(() =>
+    root.render(
+      <ChatTranscript
+        {...display}
+        loadingSession={false}
+        initBanner={{
+          kind: 'info',
+          message: 'Running init script…',
+          showRetry: false,
+          showPlay: false,
+          showDismiss: false,
+        }}
+        scroll={{
+          identity: 'setup',
+          active: true,
+          ready: true,
+          initialIntent: 'following',
+          initialPosition: null,
+        }}
+      />
+    )
+  );
+  expect(host.textContent).toContain('Preparing messages…');
+  expect(host.textContent?.match(/Running init script…/g)).toHaveLength(1);
+});
+
 function LayoutCapture({
   display,
   onLayout,
