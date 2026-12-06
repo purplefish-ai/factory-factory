@@ -1,7 +1,7 @@
 # Chat feature
 
 The [features guide](../AGENTS.md) covers barrels and shared code. Paths
-starting with `src/` are relative to the repository root.
+starting with `src/` or `e2e/` are relative to the repository root.
 
 ## Owns, and does not own
 

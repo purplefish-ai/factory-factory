@@ -109,7 +109,13 @@ export function TranscriptStartupIndicator({ props }: { props: TranscriptDisplay
       <Spinner aria-hidden="true" />
       <span className="text-sm">{getStartupLabel(props)}</span>
       {props.initBanner?.kind === 'info' && props.onViewSetupOutput && (
-        <Button type="button" variant="link" size="inline" onClick={props.onViewSetupOutput}>
+        <Button
+          type="button"
+          variant="link"
+          size="inline"
+          className="pointer-events-auto"
+          onClick={props.onViewSetupOutput}
+        >
           View setup output
         </Button>
       )}

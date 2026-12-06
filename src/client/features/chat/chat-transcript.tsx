@@ -120,7 +120,7 @@ function TranscriptInstance({
           />
         </div>
         {positioningInitialRows && (
-          <div className="absolute inset-x-0 top-0 px-4 py-4">
+          <div className="pointer-events-none absolute inset-x-0 top-0 px-4 py-4">
             <TranscriptStartupIndicator props={{ ...display, loadingSession: true }} />
           </div>
         )}
