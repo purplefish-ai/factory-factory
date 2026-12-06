@@ -226,6 +226,12 @@ export class ToolAuditService {
       ...settings,
       enabled: true,
     });
+    if (!parsed.success) {
+      logger.warn('Managed tool audit settings are invalid', {
+        problem: parsed.error.issues[0]?.message,
+        field: parsed.error.issues[0]?.path.join('.'),
+      });
+    }
     return parsed.success ? parsed.data : null;
   }
 

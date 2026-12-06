@@ -1,23 +1,26 @@
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
-import { toast } from 'sonner';
+import { useCopyToClipboard } from '@/client/hooks/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 
 /** Copies a shell command with feedback, for a fix that is one line to paste. */
 export function CopyCommandButton({ command }: { command: string }) {
+  const { copy, copied } = useCopyToClipboard();
   return (
     <Button
       type="button"
       variant="outline"
       size="xs"
       onClick={() => {
-        navigator.clipboard.writeText(command).then(
-          () => toast.success('Command copied'),
-          () => toast.error("Couldn't copy the command")
-        );
+        void copy(command);
       }}
     >
-      <CopyIcon className="size-3.5" aria-hidden="true" />
-      Copy command
+      {copied ? (
+        <CheckIcon className="size-3.5" aria-hidden="true" />
+      ) : (
+        <CopyIcon className="size-3.5" aria-hidden="true" />
+      )}
+      {copied ? 'Copied' : 'Copy command'}
     </Button>
   );
 }

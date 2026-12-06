@@ -1,16 +1,18 @@
 # Design Note: Tool-Call Audit Log Streamed to S3
 
-> **Status:** Proposed. Nothing here is implemented. Written 2026-12-04 as the
-> starting point for a later implementer. It lays out the problem, what the code
-> does today, a recommended design and the open questions; it does not schedule
-> work. The owner has decided that tool output is never stored, delivery is
-> fail-open with a visible warning, AWS access uses the default credential chain
-> with a stale-login warning, and user-driven terminal activity is out of scope
-> (see [Decisions](#decisions)); failed and denied attempts are recorded with
-> the reason; file edits record path and hash only; identity comes from the AWS
-> credentials; the local spool is encrypted; macOS is the supported platform. A
-> further requirement is that the feature costs nothing when it is off (see
-> [Zero cost when off](#zero-cost-when-off)).
+> **Status:** Implemented through step 3 of the [rollout](#rollout) (capture,
+> the `tool-audit` capsule and the admin panel); step 4 (hardening) is open.
+> Written 2026-12-04 as the starting point for the implementation, and since
+> updated where the implementation differs (see decisions 22 and 28). It lays
+> out the problem, what the code does today, a recommended design and the open
+> questions; it does not schedule work. The owner has decided that tool output
+> is never stored, delivery is fail-open with a visible warning, AWS access uses
+> the default credential chain with a stale-login warning, and user-driven
+> terminal activity is out of scope (see [Decisions](#decisions)); failed and
+> denied attempts are recorded with the reason; file edits record path and hash
+> only; identity comes from the AWS credentials; the local spool is encrypted;
+> macOS is the supported platform. A further requirement is that the feature
+> costs nothing when it is off (see [Zero cost when off](#zero-cost-when-off)).
 
 ## Summary
 
@@ -639,19 +641,19 @@ Disabled must mean the app behaves as if the feature did not exist. The design
 enforces that by keeping every part of the feature out of the process until it
 is enabled, not by checking a flag inside it.
 
-| Part                         | When the feature is off                                                                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Observer                     | Not registered. Enabling registers it and disabling removes it, and `toolAuditObservers.has()` is false in between, so the processor's audit paths return at once |
-| Processor changes            | Every audit path in `AcpToolAudit` starts with `has()`; the exit-status read, intent and result events are built only when an observer exists                     |
-| Existing interceptors        | Untouched. They keep their own registry, types and context rules; `branch-naming` and `pr-detection` still skip events with no workspace context                  |
-| Permission capture points    | Call an observer that is absent while off, so a permission request does the same work as today                                                                    |
-| Recorder, queue, drain       | Not constructed. No timers, no allocations                                                                                                                        |
-| AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                        |
-| Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                              |
-| Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                             |
-| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner      |
-| Client                       | The banner's status query is not issued. The Audit log section loads data only while open                                                                         |
-| Network                      | No calls to AWS                                                                                                                                                   |
+| Part                         | When the feature is off                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Observer                     | Not registered. Enabling registers it and disabling removes it, and `toolAuditObservers.has()` is false in between, so the processor's audit paths return at once         |
+| Processor changes            | Every audit path in `AcpToolAudit` starts with `has()`; the exit-status read, intent and result events are built only when an observer exists                             |
+| Existing interceptors        | Untouched. They keep their own registry, types and context rules; `branch-naming` and `pr-detection` still skip events with no workspace context                          |
+| Permission capture points    | Call an observer that is absent while off, so a permission request does the same work as today                                                                            |
+| Recorder, queue, drain       | Not constructed. No timers, no allocations                                                                                                                                |
+| AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                                |
+| Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                                      |
+| Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                                     |
+| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner              |
+| Client                       | The banner reads the status once per page load (answered from memory, touching nothing) and never polls while the log is off. The Audit log section loads only while open |
+| Network                      | No calls to AWS                                                                                                                                                           |
 
 The costs that remain for everyone are a few kilobytes of added code in the
 bundle, one extra table in the database and one read of its config row at boot.

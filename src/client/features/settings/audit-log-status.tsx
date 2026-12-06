@@ -43,7 +43,7 @@ export function AuditLogStatus({ status }: { status: ToolAuditStatus }) {
       {isToolAuditUnhealthy(status) && status.message ? (
         <StatusCallout
           tone="warning"
-          role="alert"
+          role="status"
           action={status.fixCommand ? <CopyCommandButton command={status.fixCommand} /> : undefined}
         >
           {status.message}

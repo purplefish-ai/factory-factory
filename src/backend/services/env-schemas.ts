@@ -156,12 +156,12 @@ export const ConfigEnvSchema = z.object({
       z.boolean()
     )
     .catch(false),
-  TOOL_AUDIT_BUCKET: z.string().optional().catch(undefined),
-  TOOL_AUDIT_REGION: z.string().optional().catch(undefined),
-  TOOL_AUDIT_PREFIX: z.string().optional().catch(undefined),
-  TOOL_AUDIT_PROFILE: z.string().optional().catch(undefined),
-  TOOL_AUDIT_ENDPOINT_URL: z.string().optional().catch(undefined),
-  TOOL_AUDIT_KMS_KEY_ID: z.string().optional().catch(undefined),
+  TOOL_AUDIT_BUCKET: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  TOOL_AUDIT_REGION: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  TOOL_AUDIT_PREFIX: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  TOOL_AUDIT_PROFILE: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  TOOL_AUDIT_ENDPOINT_URL: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
+  TOOL_AUDIT_KMS_KEY_ID: z.preprocess(toTrimmedString, z.string()).optional().catch(undefined),
   PR_DISCOVERY_CANDIDATE_LIMIT: PositiveIntEnvSchema.catch(100),
   PR_DISCOVERY_REPOSITORY_LIMIT: PositiveIntEnvSchema.catch(10),
   WEBSOCKET_MAX_FRAME_BYTES: z.coerce

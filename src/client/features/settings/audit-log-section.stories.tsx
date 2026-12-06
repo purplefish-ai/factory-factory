@@ -123,7 +123,7 @@ export const ConfirmsTurningOff: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('switch'));
     const dialog = await within(document.body).findByRole('alertdialog');
-    await expect(dialog).toHaveTextContent('records not yet delivered will be deleted');
+    await expect(dialog).toHaveTextContent('delete what has not been delivered');
     await expect(handlers.onSave).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
     await expect(handlers.onSave).toHaveBeenCalledWith(

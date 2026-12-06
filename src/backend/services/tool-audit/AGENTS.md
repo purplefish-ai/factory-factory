@@ -47,9 +47,10 @@ panel is `src/client/features/settings/audit-log-section.tsx` and the router
   `tool-audit.service.test.ts`.
 - With `TOOL_AUDIT_LOCKED` every change is refused and the destination comes
   from the environment; the router also refuses a change from a local client
-  that sends no `Origin`, so a plain `curl` in an agent shell cannot turn the
-  log off. Nothing in an agent's tool list reaches the setting.
-  `tool-audit.service.test.ts`, `src/backend/trpc/tool-audit.router.test.ts`.
+  that sends no `Origin`, which stops a plain `curl` in an agent shell but not
+  one that sets the header; only `TOOL_AUDIT_LOCKED` is a hard lock. Nothing in
+  an agent's tool list reaches the setting. `tool-audit.service.test.ts`,
+  `src/backend/trpc/tool-audit.router.test.ts`.
 - Delivery goes through the person's own AWS CLI login (`aws sts` and
   `aws s3api put-object`), so no SDK is bundled and no keys are stored.
   `aws-cli.test.ts`.
