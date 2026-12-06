@@ -244,7 +244,7 @@ audit observers**, fed by the ACP event processor through `acp-tool-audit.ts`:
   last observer returns the processor to that state.
 
 This is step 1a of the [rollout](#rollout), implemented. Permission decisions
-still need their own capture points (see
+have their own capture point (see
 [Failures and denials](#failures-and-denials)).
 
 The audit capsule registers one observer, and records up to four phases per tool
@@ -379,13 +379,27 @@ single deliberate exception to "no output", and it exists because "why did it
 fail" is the requirement. Examples: `exit code 255`,
 `permission rejected by user`, `AccessDenied` as reported by the tool.
 
-Permission outcomes need new capture points in
-`src/backend/services/session/service/events/session.permission.service.ts` and
-`acp-permission-bridge.ts`: user responses (`resolvePermission`) and automatic
-decisions (`resolveAutomaticPermission`) both emit a `permission` record keyed
-by the tool call ID, and the `completed` record mirrors the decision. Recording
-automatic decisions shows whether a risky command ran because a person approved
-it or because the preset allowed it.
+Permission outcomes are captured at one point, the `AcpPermissionBridge`, which
+takes an observing callback that `SessionPermissionService` wires to
+`auditPermissionDecision`
+(`src/backend/services/session/service/events/permission-audit.ts`). The `acp/`
+directory stays isolated from app code, so the bridge only reports to a callback
+it is given. Every outcome of a request that reaches the bridge is reported: a
+person's choice (`decidedBy: user`), an automatic decision such as the
+adversarial-review reject rule (`automatic`), and a cancellation, whether the
+session stopped, the request was aborted or a newer request replaced it
+(`cancelled`, reported as `automatic` because nobody chose it). The record is
+keyed by the tool call ID, and the `completed` record mirrors the decision.
+Recording automatic decisions shows whether a risky command ran because a person
+approved it or because the preset allowed it.
+
+Limits: a provider that never asks (a YOLO preset, or a tool its own settings
+pre-approve) produces no `permission` record, so the absence of one means "not
+asked", not "denied". A request refused because the session has no bridge, or
+aborted before it reached one, has no `permission` record; the call's `intent`
+and `completed` records still show the attempt and the failure. Questions are
+conversation, not tool calls, and are not reported; an `ExitPlanMode` request is
+reported with an empty input, because the plan is prose for the person.
 
 ### Not slowing the app
 
@@ -800,8 +814,8 @@ setting is off.
      processor (intent, completed, orphaned, sub-agent, exit status, no output).
      No behaviour change for existing interceptors, and no work until an
      observer registers.
-   - 1b: permission-decision capture points in `session.permission.service.ts`
-     and `acp-permission-bridge.ts`, opt-in in the same way.
+   - 1b, implemented: one permission capture point in the permission bridge,
+     opt-in in the same way.
 2. **`tool-audit` capsule.** Record schema, recorder, spool, supervisor,
    uploader worker and shutdown step, against a fake S3 client. Config defaults
    to disabled, and the zero-cost tests land with this step.

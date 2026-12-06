@@ -22,6 +22,7 @@ import {
   isUserQuestionRequest,
   type PendingInteractiveRequest,
 } from '@/shared/pending-request-types';
+import { auditPermissionDecision } from './permission-audit';
 
 type InteractiveRequest = {
   delta: SessionDeltaEvent;
@@ -88,7 +89,9 @@ export class SessionPermissionService {
               ? { outcome: { outcome: 'selected', optionId: reject.optionId } }
               : { outcome: { outcome: 'cancelled' } };
           }
-        : undefined
+        : undefined,
+      (params, response, decidedBy) =>
+        auditPermissionDecision(sessionId, params, response, decidedBy)
     );
     this.acpPermissionBridges.set(sessionId, bridge);
     return bridge;

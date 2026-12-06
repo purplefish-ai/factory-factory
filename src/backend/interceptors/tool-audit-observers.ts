@@ -15,8 +15,12 @@ import { createLogger } from '@/backend/services/logger.service';
 
 const logger = createLogger('tool-audit-observers');
 
-/** `intent`: the input is first known. `completed`: the tool reported a result. `orphaned`: ended locally with no terminal status. */
-export type ToolAuditPhase = 'intent' | 'completed' | 'orphaned';
+/**
+ * `intent`: the input is first known. `completed`: the tool reported a result.
+ * `orphaned`: ended locally with no terminal status. `permission`: a permission
+ * request for the call was resolved.
+ */
+export type ToolAuditPhase = 'intent' | 'completed' | 'orphaned' | 'permission';
 
 export interface ToolAuditContext {
   sessionId: string;
@@ -43,6 +47,15 @@ export interface ToolAuditResult {
   errorText?: string;
 }
 
+/**
+ * How a permission request ended. `decidedBy` is `automatic` for a preset or
+ * fail-closed rule and for a cancellation, which no person chose.
+ */
+export interface ToolAuditPermission {
+  decision: 'allowed' | 'denied' | 'cancelled';
+  decidedBy: 'user' | 'automatic';
+}
+
 export interface ToolAuditEvent {
   phase: ToolAuditPhase;
   toolUseId: string;
@@ -52,6 +65,8 @@ export interface ToolAuditEvent {
   input: Record<string, unknown>;
   /** Present for `completed` and `orphaned`. */
   result?: ToolAuditResult;
+  /** Present for `permission`. */
+  permission?: ToolAuditPermission;
   context: ToolAuditContext;
 }
 
