@@ -825,6 +825,24 @@ describe('server websocket upgrade routing', () => {
     expect(lifecycle.database.$disconnect).toHaveBeenCalledOnce();
   });
 
+  it('closes the audit log when shutdown began while it was starting', async () => {
+    const { application, services } = createTestHarness();
+    const server = createTestServer(application, 0);
+    const starting = deferred();
+    services.toolAuditService.start.mockImplementationOnce(async () => {
+      void server.stop();
+      await starting.promise;
+    });
+    const running = server.start();
+    running.catch(() => undefined);
+    await vi.waitFor(() => expect(services.toolAuditService.start).toHaveBeenCalled());
+    starting.resolve();
+    await expect(running).rejects.toThrow('Server startup interrupted by shutdown');
+    // The shutdown plan called it once; the late start closes what it opened with a second call.
+    expect(services.toolAuditService.shutdown).toHaveBeenCalledTimes(2);
+    expect(services.worktreeTrashReclaimer.start).not.toHaveBeenCalled();
+  });
+
   it('closes active WebSocket clients before completing server cleanup', async () => {
     handlers.chat.mockImplementationOnce((request, socket, head, _url, wss) => {
       wss.handleUpgrade(request, socket, head, (ws: WebSocket) => {

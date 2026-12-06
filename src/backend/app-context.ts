@@ -153,6 +153,7 @@ import {
 } from './services/session';
 import { settingsHealthService, userSettingsService } from './services/settings';
 import { terminalService, terminalSessionService } from './services/terminal';
+import { createToolAuditService, type ToolAuditService } from './services/tool-audit';
 import {
   archivedBranchCleanupService,
   archivedRefCleanupService,
@@ -267,6 +268,7 @@ export type ApplicationServices = BridgeServices & {
   ) => ReturnType<typeof updateProjectSettings>;
   portShareService: PortShareService;
   hostMetricsService: HostMetricsService;
+  toolAuditService: ToolAuditService;
   rateLimiter: typeof rateLimiter;
   runScriptConfigPersistenceService: typeof runScriptConfigPersistenceService;
   runScriptService: RunScriptService;
@@ -354,6 +356,14 @@ let processRunScriptService: RunScriptService | null = null;
 function getProcessRunScriptService(): RunScriptService {
   processRunScriptService ??= createRunScriptService({ registerShutdownHandlers: true });
   return processRunScriptService;
+}
+
+let processToolAuditService: ToolAuditService | null = null;
+
+/** Its observer list and upload job are process-wide, so a process has one. */
+function getProcessToolAuditService(): ToolAuditService {
+  processToolAuditService ??= createToolAuditService();
+  return processToolAuditService;
 }
 
 export function createDefaultApplicationDependencies(): ApplicationDependencies {
@@ -529,6 +539,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     linearStateSyncService,
     listQuickActions,
     periodicTaskService,
+    toolAuditService: getProcessToolAuditService(),
     portShareService,
     hostMetricsService,
     projectManagementService,

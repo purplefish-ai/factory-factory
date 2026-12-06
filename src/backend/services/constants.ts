@@ -25,6 +25,7 @@ export const SERVICE_TIMEOUT_MS = Object.freeze({
 
 export const SERVICE_INTERVAL_MS = Object.freeze({
   applicationUpdateIdle: 1000,
+  toolAuditUpload: 30_000,
   agentSourcePoll: 60_000,
   agentEventEvaluation: 5000,
   agentSlackNotifications: 5000,

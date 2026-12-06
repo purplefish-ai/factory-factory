@@ -225,7 +225,11 @@ const slackReactionModelCoverage = {
 const slackFollowupModelCoverage = {
   AgentSlackFollowup: excluded('Slack thread reply inbox and dispatch authority absent.'),
 };
+const toolAuditModelCoverage = {
+  ToolAuditConfig: excluded('machine-specific audit destination; not restored from a backup.'),
+};
 export const questionResponsesModelCoverage = {
+  ...toolAuditModelCoverage,
   ...slackReactionModelCoverage,
   ...slackFollowupModelCoverage,
   ...slackConnectionsModelCoverage,
@@ -371,6 +375,13 @@ export const recoveryMetadataSchema = z
     // Older envelopes never carried this inbox or its dispatch authority.
     if (metadata.profile === questionResponsesRecoveryProfile && !includesFollowup) {
       slackFollowupModels.forEach((model) => expected.delete(model));
+    }
+    // Envelopes written before the audit log do not list its excluded configuration.
+    if (
+      metadata.profile === questionResponsesRecoveryProfile &&
+      !metadata.coverage.some(({ model }) => model in toolAuditModelCoverage)
+    ) {
+      Object.keys(toolAuditModelCoverage).forEach((model) => expected.delete(model));
     }
     for (const entry of metadata.coverage) {
       const canonical = expected.get(entry.model);

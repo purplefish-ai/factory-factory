@@ -52,6 +52,7 @@ export const AnyNull = runtime.AnyNull
 
 export const ModelName = {
   Project: 'Project',
+  ToolAuditConfig: 'ToolAuditConfig',
   DecisionLog: 'DecisionLog',
   Workspace: 'Workspace',
   WorkspaceMetadata: 'WorkspaceMetadata',
@@ -128,6 +129,24 @@ export const ProjectScalarFieldEnum = {
 } as const
 
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]
+
+
+export const ToolAuditConfigScalarFieldEnum = {
+  id: 'id',
+  enabled: 'enabled',
+  bucket: 'bucket',
+  region: 'region',
+  prefix: 'prefix',
+  profile: 'profile',
+  endpointUrl: 'endpointUrl',
+  kmsKeyId: 'kmsKeyId',
+  awsCliPath: 'awsCliPath',
+  uploadIntervalSec: 'uploadIntervalSec',
+  installationId: 'installationId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ToolAuditConfigScalarFieldEnum = (typeof ToolAuditConfigScalarFieldEnum)[keyof typeof ToolAuditConfigScalarFieldEnum]
 
 
 export const DecisionLogScalarFieldEnum = {

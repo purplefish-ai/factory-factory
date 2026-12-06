@@ -23,6 +23,7 @@ export const prismaModelNames = [
   'TerminalSession',
   'ClosedSession',
   'UserSettings',
+  'ToolAuditConfig',
   'PeriodicTask',
   'PeriodicTaskExecution',
   'AgentDefinition',
@@ -120,6 +121,7 @@ export const serviceNames = [
   'periodic-task',
   'agent-definition',
   'search',
+  'tool-audit',
 ] as const;
 
 export type ServiceName = (typeof serviceNames)[number];
@@ -176,6 +178,7 @@ export const serviceRegistry = {
     ],
   },
   'codex-accounts': { dependsOn: [], ownsModels: ['CodexAccount'] },
+  'tool-audit': { dependsOn: [], ownsModels: ['ToolAuditConfig'] },
   search: {
     dependsOn: [],
     dataDependsOn: {

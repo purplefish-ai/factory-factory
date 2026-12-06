@@ -415,6 +415,13 @@ export function createServer(application: Application, requestedPort?: number): 
       return;
     }
     periodicTaskService.start();
+    // Reads one row. Off, that is all it does.
+    await services.toolAuditService.start();
+    if (cleanupStarted) {
+      // Shutdown began while it started: its plan already ran, so close what it opened.
+      await services.toolAuditService.shutdown();
+      return;
+    }
     services.worktreeTrashReclaimer.start();
     services.agentRuntime?.start();
     // Provisioning (git, startup script, agent session) can take minutes, so it
