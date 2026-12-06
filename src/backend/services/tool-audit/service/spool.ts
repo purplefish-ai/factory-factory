@@ -14,6 +14,7 @@
  */
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import {
+  chmod,
   mkdir,
   readdir,
   readFile,
@@ -124,6 +125,7 @@ export class Spool {
     try {
       const existing = await readFile(this.options.keyPath);
       if (existing.length === KEY_BYTES) {
+        await this.requireOwnerOnly();
         this.key = existing;
         return existing;
       }
@@ -152,6 +154,21 @@ export class Spool {
     await rename(staged, this.options.keyPath);
     this.key = key;
     return key;
+  }
+
+  /** A key anyone else can read protects nothing: tighten a loose one, or refuse it. */
+  private async requireOwnerOnly(): Promise<void> {
+    const { mode } = await stat(this.options.keyPath);
+    if ((mode & 0o077) === 0) {
+      return;
+    }
+    try {
+      await chmod(this.options.keyPath, 0o600);
+    } catch {
+      throw new SpoolKeyError(
+        'The spool key file is readable by other users and could not be fixed'
+      );
+    }
   }
 
   private async diskBytes(): Promise<number> {
@@ -356,6 +373,7 @@ export class Spool {
       this.bytesOnDisk = 0;
       await rm(this.options.dir, { recursive: true, force: true });
       await rm(this.options.keyPath, { force: true });
+      await rm(`${this.options.keyPath}.tmp`, { force: true });
     });
   }
 }

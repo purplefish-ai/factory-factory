@@ -67,7 +67,6 @@ export type ToolAuditDeps = {
   runner?: JobRunner;
   cli?: AwsCli;
   baseDir?: () => string;
-  now?: () => number;
 };
 
 interface Active {
@@ -140,6 +139,8 @@ export class ToolAuditService {
   private readonly cli: AwsCli;
   private readonly baseDir: () => string;
   private active: Active | null = null;
+  /** Why an enabled or managed log is not running, shown as an unhealthy status. */
+  private configError: string | null = null;
   private resolveSession: ((sessionId: string) => SessionFacts | undefined) | undefined;
   /** Serialises enable, disable and change so they never interleave. */
   private chain: Promise<unknown> = Promise.resolve();
@@ -164,9 +165,11 @@ export class ToolAuditService {
   /** Read the saved settings once at boot. Off, this is the only cost. */
   start(): Promise<void> {
     return this.serial(async () => {
+      let wasEnabled = false;
       try {
         const row = await toolAuditConfigAccessor.get();
         const settings = toSettings(row);
+        wasEnabled = settings.enabled;
         if (settings.enabled && settings.installationId && this.isComplete(settings)) {
           await this.activate({ ...settings, installationId: settings.installationId });
         } else if (row) {
@@ -175,10 +178,13 @@ export class ToolAuditService {
           await this.removeLeftovers();
         }
       } catch (error) {
-        // A broken audit must not stop the server from starting.
-        logger.error('Tool audit log did not start', {
-          error: error instanceof Error ? error.message : String(error),
-        });
+        // A broken audit must not stop the server from starting, and must not look like
+        // an audit that is simply off.
+        const reason = error instanceof Error ? error.message : String(error);
+        logger.error('Tool audit log did not start', { error: reason });
+        if (wasEnabled) {
+          this.configError = `The audit log could not start: ${reason}`;
+        }
         await this.teardown();
       }
     });
@@ -211,6 +217,7 @@ export class ToolAuditService {
   }
 
   private async apply(input: ToolAuditConfigInput): Promise<ToolAuditSettings> {
+    this.configError = null;
     const before = this.active;
     if (before && input.enabled) {
       // A change keeps the queue and keeps recording throughout: announce it to the
@@ -218,6 +225,10 @@ export class ToolAuditService {
       await this.announce(before, 'changed', before.settings);
       const row = await toolAuditConfigAccessor.save(toData(input));
       before.settings = { ...toSettings(row), installationId: row.installationId };
+      // The new destination's stream shows when logging moved there.
+      before.recorder.system('config', {
+        config: { action: 'changed', bucket: input.bucket, prefix: input.prefix },
+      });
       return toSettings(row);
     }
     const row = await toolAuditConfigAccessor.save(toData(input));
@@ -443,16 +454,17 @@ export class ToolAuditService {
     const active = this.active;
     if (!active) {
       return {
-        enabled: false,
-        code: 'off',
-        message: null,
+        // A log that should be running but is not is on and unhealthy, never "off".
+        enabled: this.configError !== null,
+        code: this.configError === null ? 'off' : 'upload_failed',
+        message: this.configError,
         fixCommand: null,
         identity: null,
         queuedRecords: 0,
         spooledBytes: 0,
         droppedRecords: 0,
         lastSuccessAt: null,
-        lastError: null,
+        lastError: this.configError,
         oldestUnsentAgeSec: null,
       };
     }

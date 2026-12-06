@@ -200,10 +200,110 @@ describe('Uploader', () => {
     await spool.append(partition, 1, 'b', ['x']);
     putError = awsError('Could not connect');
     const uploader = make();
+    now += 31_000;
     await uploader.run(signal());
+    expect(puts).toHaveLength(0);
+    expect(uploader.status(noQueue).code).toBe('unreachable');
     putError = null;
+    // The circuit is open, so a normal tick waits; a forced one goes now.
+    await uploader.run(signal());
+    expect(puts).toHaveLength(0);
     await uploader.run(signal(), true);
     expect(puts).toHaveLength(1);
+  });
+
+  it('does not send a delivered segment again when its local copy cannot be removed', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    const failing = vi.spyOn(spool, 'remove').mockRejectedValueOnce(new Error('EPERM'));
+    const uploader = make();
+    now += 31_000;
+    await uploader.run(signal());
+    expect(puts).toHaveLength(1);
+    failing.mockRestore();
+    await uploader.run(signal());
+    expect(puts).toHaveLength(1);
+    expect(await spool.listSealed()).toEqual([]);
+  });
+
+  it('keeps a discarded segment on the status after later uploads succeed', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    await spool.seal();
+    await writeFile(join(root, 'k'), Buffer.alloc(32, 9));
+    const bad = new Spool({
+      dir: join(root, 's'),
+      keyPath: join(root, 'k'),
+      maxBytes: 1_000_000,
+      segmentBytes: 5_000_000,
+    });
+    const uploader = make({ spool: bad });
+    await uploader.run(signal());
+    await bad.append(partition, 5, 'b', ['y']);
+    await bad.seal();
+    await uploader.run(signal());
+    expect(puts).toHaveLength(1);
+    expect(uploader.status(noQueue)).toMatchObject({ code: 'ok' });
+    expect(uploader.status(noQueue).lastError).toContain('could not be decrypted');
+  });
+
+  it('passes its abort signal to the AWS CLI so a budget can end the process', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    const seen: (AbortSignal | undefined)[] = [];
+    const watching = new Uploader({
+      spool,
+      cli: new AwsCli((_file, args, _timeout, abort) => {
+        seen.push(abort);
+        return exec(_file, args, _timeout, abort);
+      }),
+      target: () => ({
+        bucket: 'audit',
+        region: 'us-east-1',
+        profile: null,
+        endpointUrl: null,
+        kmsKeyId: null,
+        awsCliPath: null,
+        prefix: '',
+      }),
+      installationId: 'i',
+      tmpDir: join(root, 'tmp'),
+      intervalMs: () => 30_000,
+      drainRecorder: async () => undefined,
+      heartbeat: () => undefined,
+      maxSpoolBytes: 1_000_000,
+      now: () => now,
+    });
+    const controller = new AbortController();
+    now += 31_000;
+    await watching.run(controller.signal);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((abort) => abort === controller.signal)).toBe(true);
+  });
+
+  it('keeps one destination for a whole tick even if the settings change during it', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    let bucket = 'old-bucket';
+    const buckets: string[] = [];
+    const uploader = make({
+      target: () => ({
+        bucket,
+        region: 'us-east-1',
+        profile: null,
+        endpointUrl: null,
+        kmsKeyId: null,
+        awsCliPath: null,
+        prefix: '',
+      }),
+      cli: new AwsCli(async (file, args, timeout, abort) => {
+        if (args[0] === 's3api') {
+          buckets.push(args[args.indexOf('--bucket') + 1] ?? '');
+        }
+        const result = await exec(file, args, timeout, abort);
+        bucket = 'new-bucket';
+        return result;
+      }),
+    });
+    now += 31_000;
+    await uploader.run(signal());
+    expect(buckets).toEqual(['old-bucket']);
   });
 
   it('does nothing once aborted', async () => {

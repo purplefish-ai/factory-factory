@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -151,6 +151,19 @@ describe('Spool', () => {
     await spool.seal();
     await writeFile(join(root, 'spool.key'), Buffer.alloc(5));
     await expect(make().append(partition, 2, 'b', ['b'])).rejects.toBeInstanceOf(SpoolKeyError);
+  });
+
+  it('tightens a key file that others can read, and does not trust it unfixed', async () => {
+    await make().append(partition, 1, 'b', ['x']);
+    await chmod(join(root, 'spool.key'), 0o644);
+    expect(await make().append(partition, 2, 'b', ['y'])).toBe(true);
+    expect((await stat(join(root, 'spool.key'))).mode & 0o777).toBe(0o600);
+  });
+
+  it('purges a key that was staged and never renamed', async () => {
+    await writeFile(join(root, 'spool.key.tmp'), Buffer.alloc(32));
+    await make().purge();
+    expect(await readdir(root)).toEqual([]);
   });
 
   it('removes a segment and purges everything including the key', async () => {

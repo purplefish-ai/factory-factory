@@ -111,6 +111,66 @@ describe('redaction review cases', () => {
   });
 });
 
+describe('second review cases', () => {
+  it.each([
+    ['--db-password hunter2secret', 'db-password'],
+    ['--token-value=hunter2secret', 'token-value'],
+    ['--client-secret "hunter2 secret value"', 'client-secret'],
+    ["--api-key 'hunter2 secret value'", 'api-key'],
+    ['DB_PASSWORD="hunter2 secret value" ./run', 'DB_PASSWORD'],
+  ])('removes the whole value in %s', (text) => {
+    const out = redactText(text).text;
+    expect(out).not.toMatch(/hunter2|secret value/);
+    expect(out).toContain('[REDACTED:');
+  });
+
+  it.each([
+    'aws secretsmanager get-secret-value --secret-id prod/db',
+    'tool --token-file /etc/token --password-file /etc/pw',
+    'cmd --api-key-name main --secret-name x',
+  ])('keeps the target flags in %s', (command) => {
+    expect(redactText(command).text).toBe(command);
+  });
+
+  it('redacts a long unterminated private key completely', () => {
+    const body = 'A'.repeat(9000);
+    const out = redactText(`-----BEGIN PRIVATE KEY-----\n${body}\n && aws s3 ls`).text;
+    expect(out).not.toContain('AAAA');
+    expect(out).toContain('aws s3 ls');
+  });
+
+  it('removes source text from a file tool that has no known path field, at any depth', () => {
+    const result = reduceInput('edit', {
+      target: '/repo/a.ts',
+      old_string: 'secret old',
+      edits: [
+        { path: '/repo/b.ts', old_string: 'secret old 2', new_string: 'secret new', text: 'x' },
+      ],
+    });
+    expect(result.files).toEqual([]);
+    expect(JSON.stringify(result.input)).not.toContain('secret');
+    expect(JSON.stringify(result.input)).toContain('/repo/a.ts');
+    expect(JSON.stringify(result.input)).toContain('/repo/b.ts');
+  });
+
+  it('bounds the files a file tool reports and marks the cut', () => {
+    const changes = Object.fromEntries(
+      Array.from({ length: 500 }, (_, i) => [`/${'p'.repeat(5000)}${i}`, { content: 'x' }])
+    );
+    const result = reduceInput('edit', { changes });
+    expect(result.files).toHaveLength(200);
+    expect(result.truncated).toBe(true);
+    expect(result.files.every((file) => file.path.length <= 1024)).toBe(true);
+  });
+
+  it('keeps a character that ends exactly on the byte limit', () => {
+    const edits = Array.from({ length: 5000 }, () => ({ text: 'é' }));
+    const result = reduceInput('other', { command: `c ${'é'.repeat(40_000)}`, edits });
+    expect(Buffer.byteLength(JSON.stringify(result.input))).toBeLessThanOrEqual(MAX_INPUT_BYTES);
+    expect(JSON.stringify(result.input)).not.toContain('\uFFFD');
+  });
+});
+
 describe('bounds', () => {
   it('does not split a surrogate pair', () => {
     expect(truncateChars('ab😀cd', 3)).toBe('ab');

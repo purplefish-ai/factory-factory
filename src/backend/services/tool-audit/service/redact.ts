@@ -3,12 +3,15 @@ import { createHash } from 'node:crypto';
 /** A record's tool input is kept in full up to this many bytes of JSON. */
 export const MAX_INPUT_BYTES = 32 * 1024;
 export const MAX_REASON_CHARS = 256;
+/** A file tool's record keeps this many paths, each at most this long. */
+const MAX_FILES = 200;
+const MAX_PATH_CHARS = 1024;
 
 const SECRET_PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
   {
     kind: 'pem',
     pattern:
-      /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s]{0,4000})/g,
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s]*)/g,
   },
   { kind: 'aws-access-key', pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b/g },
   {
@@ -27,16 +30,17 @@ const SECRET_PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
   },
   { kind: 'bearer', pattern: /(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi },
   {
-    // Only flags that carry a secret value: `--secret-id` and `--password-stdin` name a
-    // target or a mode and must survive.
+    // Flags that carry a secret value, with any prefix or suffix (`--db-password`,
+    // `--token-value`). Flags that name a target or a mode (`--secret-id`,
+    // `--password-stdin`) are excluded and must survive. A quoted value is taken whole.
     kind: 'flag-secret',
     pattern:
-      /(--(?:password|passwd|pass|token|auth-token|access-token|secret|secret-key|secret-access-key|client-secret|api-key|apikey|access-key)(?:=|\s+)["']?)(?!-|\[REDACTED)[^\s"']+/gi,
+      /(--(?![a-z0-9-]*-(?:id|ids|name|arn|stdin|file|path|version|type|prompt)(?:=|\s))[a-z0-9-]*(?:password|passwd|token|secret|api-?key|access-?key)[a-z0-9-]*(?:=|\s+))(?!-|\[REDACTED)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi,
   },
   {
     kind: 'env-secret',
     pattern:
-      /(\b[A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|ACCESS_KEY|PRIVATE_KEY)[A-Za-z0-9_]*=["']?)(?!\[REDACTED)[^\s"']+/gi,
+      /(\b[A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|ACCESS_KEY|PRIVATE_KEY)[A-Za-z0-9_]*=)(?!\[REDACTED)(?:"[^"]*"|'[^']*'|[^\s"']+)/gi,
   },
   {
     kind: 'api-key',
@@ -87,19 +91,16 @@ export function boundReason(text: string): { text: string; count: number } {
 }
 
 function truncateBytes(text: string, maxBytes: number): string {
-  if (Buffer.byteLength(text) <= maxBytes) {
+  const bytes = Buffer.from(text);
+  if (bytes.length <= maxBytes) {
     return text;
   }
-  const slice = Buffer.from(text).subarray(0, Math.max(0, maxBytes));
-  // Drop a trailing partial multi-byte sequence.
-  let end = slice.length;
-  while (end > 0 && ((slice[end - 1] ?? 0) & 0xc0) === 0x80) {
+  // Cut at a character boundary: back up while the byte at the cut is a continuation.
+  let end = Math.max(0, maxBytes);
+  while (end > 0 && ((bytes[end] ?? 0) & 0xc0) === 0x80) {
     end -= 1;
   }
-  if (end > 0 && ((slice[end - 1] ?? 0) & 0xc0) === 0xc0) {
-    end -= 1;
-  }
-  return slice.subarray(0, end).toString('utf8');
+  return bytes.subarray(0, end).toString('utf8');
 }
 
 const FILE_KINDS = new Set(['edit', 'delete', 'move']);
@@ -126,6 +127,17 @@ const CONTENT_FIELDS = [
   'new_content',
   'newContent',
 ];
+
+/** Everything that can carry file content, hashed or not: dropped from a file tool's input. */
+const STRIPPED_FIELDS = new Set([
+  ...CONTENT_FIELDS,
+  'old_string',
+  'oldString',
+  'old_source',
+  'old_content',
+  'oldContent',
+  'text',
+]);
 
 export interface FileChange {
   path: string;
@@ -222,8 +234,19 @@ export interface ReducedInput {
   redactions: number;
 }
 
-function withoutContent(input: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(input).filter(([key]) => !CONTENT_FIELDS.includes(key)));
+/** Drop every content field at any depth, so no source text reaches a record. */
+function withoutContent(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(withoutContent);
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !STRIPPED_FIELDS.has(key))
+        .map(([key, item]) => [key, withoutContent(item)])
+    );
+  }
+  return value;
 }
 
 /** Shrink the largest string until the JSON fits, then fall back to a cut of the JSON itself. */
@@ -271,9 +294,13 @@ export function reduceInput(
   if (kind && FILE_KINDS.has(kind)) {
     const files = fileOps(kind as FileChange['op'], input);
     if (files.length > 0) {
-      return { input: {}, files, truncated: false, redactions: 0 };
+      const kept = files.slice(0, MAX_FILES).map((file) => ({
+        ...file,
+        path: truncateChars(file.path, MAX_PATH_CHARS),
+      }));
+      return { input: {}, files: kept, truncated: files.length > MAX_FILES, redactions: 0 };
     }
-    source = withoutContent(input);
+    source = withoutContent(input) as Record<string, unknown>;
   }
   const walk: Walk = { count: 0, truncated: false };
   const redacted = redactDeep(source, walk) as Record<string, unknown>;

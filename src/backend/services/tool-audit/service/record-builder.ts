@@ -70,8 +70,15 @@ function outcome(
 ): { result: NonNullable<ToolAuditRecord['result']>; redactions: number } {
   const result = event.result;
   const exitCode = result?.exitCode ?? null;
+  // Any sign the call did not succeed counts, whichever the provider reported.
   const failed =
-    event.phase === 'orphaned' || result?.isError === true || (exitCode !== null && exitCode !== 0);
+    event.phase === 'orphaned' ||
+    result?.isError === true ||
+    result?.status === 'failed' ||
+    (result?.signal ?? null) !== null ||
+    (exitCode !== null && exitCode !== 0) ||
+    decision?.decision === 'denied' ||
+    decision?.decision === 'cancelled';
   let redactions = 0;
   const reason = (text: string | undefined, fallback: string): string => {
     if (!text) {

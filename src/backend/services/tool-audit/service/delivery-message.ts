@@ -16,8 +16,8 @@ export function deliveryMessage(
     case 'credentials_missing':
       return {
         message:
-          'No AWS credentials were found, so audit records are not being delivered. Sign in with the AWS CLI.',
-        fixCommand: login,
+          'No AWS credentials were found, so audit records are not being delivered. Sign in with the AWS CLI (aws sso login, or aws configure), or check the profile name.',
+        fixCommand: null,
       };
     case 'access_denied':
       return {
@@ -48,7 +48,8 @@ export function deliveryMessage(
       };
     case 'spool_full':
       return {
-        message: 'The local audit queue is full and records are being lost. Restore delivery now.',
+        message:
+          'The local audit spool on disk is full and records are being lost. Restore delivery now.',
         fixCommand: null,
       };
     default:

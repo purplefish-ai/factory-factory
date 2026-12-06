@@ -22,18 +22,20 @@ export interface AwsCliTarget {
 const callerIdentitySchema = z.object({ Account: z.string(), Arn: z.string(), UserId: z.string() });
 
 export type ExecResult = { stdout: string; stderr: string };
+/** `signal` ends the child process when a caller's time budget runs out. */
 export type Exec = (
   file: string,
   args: readonly string[],
-  timeoutMs: number
+  timeoutMs: number,
+  signal?: AbortSignal
 ) => Promise<ExecResult>;
 
-export const defaultExec: Exec = (file, args, timeoutMs) =>
+export const defaultExec: Exec = (file, args, timeoutMs, signal) =>
   new Promise((resolve, reject) => {
     execFile(
       file,
       [...args],
-      { timeout: timeoutMs, maxBuffer: 1024 * 1024 },
+      { timeout: timeoutMs, maxBuffer: 1024 * 1024, signal },
       (error, stdout, stderr) => {
         if (error) {
           reject(Object.assign(error, { stdout, stderr }));
@@ -80,7 +82,7 @@ export function classifyAwsFailure(error: unknown): AwsCliError {
   if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') {
     return new AwsCliError('cli_missing', 'The AWS CLI was not found');
   }
-  if ((error as { killed?: boolean })?.killed) {
+  if ((error as { killed?: boolean })?.killed || (error as Error)?.name === 'AbortError') {
     return new AwsCliError('unreachable', 'The AWS CLI did not answer in time');
   }
   for (const [pattern, code] of CHECKS) {
@@ -127,13 +129,15 @@ export class AwsCli {
   private async run(
     target: AwsCliTarget,
     args: readonly string[],
-    s3: boolean
+    s3: boolean,
+    signal?: AbortSignal
   ): Promise<ExecResult> {
     try {
       return await this.exec(
         target.awsCliPath ?? 'aws',
         [...args, ...base(target, { s3 })],
-        this.timeoutMs
+        this.timeoutMs,
+        signal
       );
     } catch (error) {
       throw classifyAwsFailure(error);
@@ -141,11 +145,12 @@ export class AwsCli {
   }
 
   /** `sts:GetCallerIdentity`: who the login is, and proof that it works. */
-  async identity(target: AwsCliTarget): Promise<AwsIdentity> {
+  async identity(target: AwsCliTarget, signal?: AbortSignal): Promise<AwsIdentity> {
     const { stdout } = await this.run(
       target,
       ['sts', 'get-caller-identity', '--output', 'json'],
-      false
+      false,
+      signal
     );
     try {
       const raw = callerIdentitySchema.parse(JSON.parse(stdout));
@@ -156,7 +161,12 @@ export class AwsCli {
   }
 
   /** `s3api put-object` from a file, with server-side encryption always requested. */
-  async put(target: AwsCliTarget, key: string, filePath: string): Promise<void> {
+  async put(
+    target: AwsCliTarget,
+    key: string,
+    filePath: string,
+    signal?: AbortSignal
+  ): Promise<void> {
     await this.run(
       target,
       [
@@ -178,7 +188,8 @@ export class AwsCli {
         '--output',
         'json',
       ],
-      true
+      true,
+      signal
     );
   }
 }
