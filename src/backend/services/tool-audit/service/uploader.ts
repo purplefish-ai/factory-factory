@@ -7,7 +7,7 @@
  * `put-object` succeeded. A failure opens a circuit with exponential backoff
  * and jitter; the spool keeps growing meanwhile and delivery is never blocking.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { rm, writeFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -46,6 +46,15 @@ export interface UploaderOptions {
   random?: () => number;
 }
 
+/**
+ * A segment's object ID is derived from its name, which never changes, so a retry
+ * after an upload that was accepted but not confirmed (a cancelled call, a timeout)
+ * writes the same key again instead of a second object.
+ */
+export function stableId(segmentName: string): string {
+  return createHash('sha256').update(segmentName).digest('hex').slice(0, 16);
+}
+
 export function objectKey(
   prefix: string,
   segment: Pick<SealedSegment, 'partition' | 'firstSeq' | 'bootId'>,
@@ -70,6 +79,7 @@ export class Uploader {
   private failures = 0;
   private nextAttemptAt = 0;
   private spoolFull = false;
+  private storageError = false;
   private checked = false;
   /** Segments sent whose local copy could not be removed yet. */
   private readonly delivered = new Set<string>();
@@ -89,6 +99,15 @@ export class Uploader {
 
   getIdentity(): AwsIdentity | null {
     return this.identity;
+  }
+
+  /** Records could not be written to the spool for a reason other than its cap. */
+  noteStorageError(): void {
+    this.storageError = true;
+  }
+
+  clearStorageError(): void {
+    this.storageError = false;
   }
 
   /** The recorder reports a spool that refused records. */
@@ -240,7 +259,7 @@ export class Uploader {
       await writeFile(file, await gzipAsync(`${lines.join('\n')}\n`), { mode: 0o600 });
       await this.options.cli.put(
         target,
-        objectKey(target.prefix, segment, this.options.installationId, randomUUID()),
+        objectKey(target.prefix, segment, this.options.installationId, stableId(segment.name)),
         file,
         signal
       );
@@ -263,12 +282,19 @@ export class Uploader {
 
   /** Upload a tiny object with the saved settings: a connection test. */
   async test(): Promise<
-    { ok: true; identity: AwsIdentity } | { ok: false; code: ToolAuditDeliveryCode; detail: string }
+    | { ok: true; identity: AwsIdentity | null }
+    | { ok: false; code: ToolAuditDeliveryCode; detail: string }
   > {
     const target = this.options.target();
     const file = join(this.options.tmpDir, `connection-test-${randomUUID()}.gz`);
     try {
-      const identity = await this.options.cli.identity(target);
+      // An S3-compatible store has no STS, so there the identity is best effort.
+      const identity = await this.options.cli.identity(target).catch((error: unknown) => {
+        if (target.endpointUrl) {
+          return null;
+        }
+        throw error;
+      });
       await mkdir(this.options.tmpDir, { recursive: true, mode: 0o700 });
       await writeFile(file, await gzipAsync('{"connectionTest":true}\n'), { mode: 0o600 });
       const head = target.prefix ? `${target.prefix.replace(/\/+$/, '')}/` : '';
@@ -291,16 +317,19 @@ export class Uploader {
     let code: ToolAuditDeliveryCode = 'ok';
     if (this.failure) {
       code = this.failure.code;
+    } else if (this.storageError) {
+      code = 'upload_failed';
     } else if (this.spoolFull) {
       code = 'spool_full';
     } else if (!this.checked) {
       code = 'starting';
     }
-    const { message, fixCommand } = deliveryMessage(
-      code,
-      this.options.target().profile,
-      this.failure?.detail ?? null
-    );
+    const detail =
+      this.failure?.detail ??
+      (this.storageError
+        ? 'records could not be written to the local spool; check disk space and permissions'
+        : null);
+    const { message, fixCommand } = deliveryMessage(code, this.options.target().profile, detail);
     return {
       code,
       message,
@@ -311,7 +340,7 @@ export class Uploader {
       droppedRecords: counters.droppedTotal,
       lastSuccessAt:
         this.lastSuccessAt === null ? null : new Date(this.lastSuccessAt).toISOString(),
-      lastError: this.failure?.detail ?? this.note,
+      lastError: detail ?? this.note,
       oldestUnsentAgeSec:
         this.oldestMtimeMs === null
           ? null

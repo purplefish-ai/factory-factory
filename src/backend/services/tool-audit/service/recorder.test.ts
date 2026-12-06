@@ -381,6 +381,39 @@ describe('Recorder', () => {
     expect(gaps).toHaveLength(2);
   });
 
+  it('charges for long property names and non-ASCII text, so they cannot slip the byte bound', async () => {
+    const recorder = make({ maxQueueBytes: 6000 });
+    const names = Object.fromEntries(
+      Array.from({ length: 5 }, (_, i) => [`${'k'.repeat(900)}${i}`, 1])
+    );
+    for (let i = 0; i < 4; i += 1) {
+      recorder.observe(event({ phase: 'intent', toolUseId: `n${i}`, input: names }));
+      recorder.observe(
+        event({ phase: 'intent', toolUseId: `u${i}`, input: { command: 'é'.repeat(700) } })
+      );
+    }
+    expect(recorder.counters().queued).toBeLessThan(8);
+    await recorder.close();
+  });
+
+  it('reports storage as healthy again after a write succeeds', async () => {
+    let fail = true;
+    const events: string[] = [];
+    const recorder = make({
+      spool: {
+        append: () => (fail ? Promise.reject(new Error('EACCES')) : Promise.resolve(true)),
+      } as unknown as Spool,
+      onLoss: (reason) => events.push(`lost:${reason}`),
+      onStored: () => events.push('stored'),
+    });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    await recorder.drain();
+    fail = false;
+    recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+    await recorder.drain();
+    expect(events).toEqual(expect.arrayContaining(['lost:write_failed', 'stored']));
+  });
+
   it('does not call a write error a full spool', async () => {
     const losses: string[] = [];
     const recorder = make({

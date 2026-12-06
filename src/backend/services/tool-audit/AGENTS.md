@@ -56,7 +56,9 @@ panel and its tRPC router are not here yet.
   schema analysts read. Bump `TOOL_AUDIT_SCHEMA_VERSION` for an incompatible
   change.
 - Keep the object key layout in `uploader.ts`:
-  `{prefix}/v1/account={id}/dt={date}/hr={hour}/installation={id}/{seq}-{boot}-{uuid}.ndjson.gz`.
+  `{prefix}/v1/account={id}/dt={date}/hr={hour}/installation={id}/{seq}-{boot}-{segment id}.ndjson.gz`.
+  `account` is the AWS account captured with the records, or `unknown`; the
+  segment id is derived from the segment, so a retry writes the same key.
   Analyzers partition on it.
 - Redaction must never remove a command verb or target: add a fixture to
   `redact.test.ts` for both outcomes with each new pattern.

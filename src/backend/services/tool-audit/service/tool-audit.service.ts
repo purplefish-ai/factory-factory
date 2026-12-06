@@ -238,6 +238,8 @@ export class ToolAuditService {
         await this.activate({ ...settings, installationId: row.installationId }, 'enabled');
       } catch (error) {
         await this.teardown();
+        // Enabled in the saved setting but not running: shown as unhealthy, never as off.
+        this.configError = `The audit log could not start: ${error instanceof Error ? error.message : String(error)}`;
         throw error;
       }
     } else if (before) {
@@ -316,8 +318,11 @@ export class ToolAuditService {
       onLoss: (reason) => {
         if (reason === 'spool_full') {
           uploader?.noteSpoolFull();
+        } else if (reason === 'write_failed') {
+          uploader?.noteStorageError();
         }
       },
+      onStored: () => uploader?.clearStorageError(),
     });
     uploader = new Uploader({
       spool,
@@ -421,7 +426,7 @@ export class ToolAuditService {
 
   /** Try the saved destination: an identity check and one small object. */
   async testConnection(): Promise<
-    | { ok: true; identity: { account: string; arn: string; userId: string } }
+    | { ok: true; identity: { account: string; arn: string; userId: string } | null }
     | { ok: false; code: string; message: string }
   > {
     const settings = await this.getSettings();

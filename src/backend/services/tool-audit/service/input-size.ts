@@ -33,7 +33,8 @@ class Estimate {
       return;
     }
     if (typeof value === 'string') {
-      this.bytes += value.length;
+      // UTF-8 takes at most three bytes per UTF-16 unit; counting by bytes would cost a scan.
+      this.bytes += value.length * 3;
     } else if (typeof value !== 'object' || value === null) {
       this.bytes += 8;
     } else if (depth >= MAX_DEPTH) {
@@ -56,6 +57,8 @@ class Estimate {
       if (!this.take(true)) {
         break;
       }
+      // Property names are retained too.
+      this.bytes += key.length * 3;
       this.visit((collection as Record<string, unknown>)[key], depth);
     }
   }

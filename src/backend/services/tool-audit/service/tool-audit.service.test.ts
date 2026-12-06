@@ -435,6 +435,14 @@ describe('ToolAuditService when on', () => {
     expect(service.getStatus().message).toContain('could not start');
   });
 
+  it('shows an enable that failed to start as on and unhealthy, not off', async () => {
+    await writeFile(join(root, 'tool-audit'), 'a file where the directory should be');
+    const service = make();
+    await expect(service.updateSettings(valid)).rejects.toBeDefined();
+    expect(service.getStatus()).toMatchObject({ enabled: true, code: 'upload_failed' });
+    expect(toolAuditObservers.has()).toBe(false);
+  });
+
   it('writes a change to the new destination too', async () => {
     const service = make();
     await service.updateSettings(valid);

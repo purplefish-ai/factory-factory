@@ -457,14 +457,15 @@ there is no separate worker process and no status file.
   record format later.
 - **Object key**, partitioned so Athena, Glue or any analyzer can prune by time
   without FF-specific code:
-  `{prefix}/v1/account={accountId}/dt=YYYY-MM-DD/hr=HH/installation={installationId}/{firstSeq}-{bootId}-{uuid}.ndjson.gz`.
+  `{prefix}/v1/account={accountId}/dt=YYYY-MM-DD/hr=HH/installation={installationId}/{firstSeq}-{bootId}-{segmentId}.ndjson.gz`.
   A segment never spans an hour or an account: the drain seals it when the next
   record's UTC hour, or its `awsIdentity.account`, differs, and the key's `dt`,
   `hr` and `account` come from the records in it, so every row in an object
   matches its partition. A record with no identity yet goes under
-  `account=unknown`. Keys are unique, so no overwrite and no read-modify-write.
-  A retry that succeeded server-side but timed out client-side produces a
-  duplicate object with the same `eventId`s, which is harmless.
+  `account=unknown`. A segment's key is derived from its name, which never
+  changes, so a retry that was accepted server-side but cancelled or timed out
+  client-side writes the same key again, not a second object. There is no
+  read-modify-write.
 - **Spool first, upload second.** The drain only ever writes the spool; the
   uploader only ever reads sealed segments and deletes a segment after a
   successful `PutObject`. On startup the spool is scanned and leftover segments
