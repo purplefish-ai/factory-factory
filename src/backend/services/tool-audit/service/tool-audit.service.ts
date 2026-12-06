@@ -55,7 +55,7 @@ function parseSettings(raw: unknown): ToolAuditConfigInput {
 
 export class ToolAuditError extends Error {
   constructor(
-    readonly code: 'INVALID' | 'INCOMPLETE',
+    readonly code: 'INVALID' | 'INCOMPLETE' | 'LOCKED',
     message: string
   ) {
     super(message);
@@ -63,7 +63,14 @@ export class ToolAuditError extends Error {
   }
 }
 
+export type ToolAuditLock = {
+  locked: boolean;
+  settings: Record<'bucket' | 'region' | 'prefix' | 'profile' | 'endpointUrl' | 'kmsKeyId', string>;
+};
+
 export type ToolAuditDeps = {
+  /** Managed install: settings come from the environment and cannot be changed in the app. */
+  lock?: () => ToolAuditLock;
   runner?: JobRunner;
   cli?: AwsCli;
   baseDir?: () => string;
@@ -134,14 +141,26 @@ function targetOf(settings: ToolAuditSettings): UploadTarget {
   };
 }
 
+function destinationChanged(a: ToolAuditSettings, b: ToolAuditConfigInput): boolean {
+  return (
+    a.bucket !== b.bucket ||
+    a.region !== b.region ||
+    a.prefix !== b.prefix ||
+    a.profile !== b.profile ||
+    a.endpointUrl !== b.endpointUrl ||
+    a.kmsKeyId !== b.kmsKeyId
+  );
+}
+
 export class ToolAuditService {
   private readonly runner: JobRunner;
   private readonly cli: AwsCli;
   private readonly baseDir: () => string;
+  private readonly lock: () => ToolAuditLock;
   private active: Active | null = null;
   /** Why an enabled or managed log is not running, shown as an unhealthy status. */
   private configError: string | null = null;
-  private resolveSession: ((sessionId: string) => SessionFacts | undefined) | undefined;
+  private resolveSession: ((sessionId: string) => Promise<SessionFacts | undefined>) | undefined;
   /** Serialises enable, disable and change so they never interleave. */
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -149,10 +168,11 @@ export class ToolAuditService {
     this.runner = deps.runner ?? jobRunner;
     this.cli = deps.cli ?? new AwsCli();
     this.baseDir = deps.baseDir ?? (() => configService.getBaseDir());
+    this.lock = deps.lock ?? (() => configService.getToolAuditLock());
   }
 
   /** Orchestration supplies how a session's model, preset and origin are looked up. */
-  setSessionResolver(resolve: (sessionId: string) => SessionFacts | undefined): void {
+  setSessionResolver(resolve: (sessionId: string) => Promise<SessionFacts | undefined>): void {
     this.resolveSession = resolve;
   }
 
@@ -167,6 +187,11 @@ export class ToolAuditService {
     return this.serial(async () => {
       let wasEnabled = false;
       try {
+        if (this.isLocked()) {
+          wasEnabled = true;
+          await this.startManaged();
+          return;
+        }
         const row = await toolAuditConfigAccessor.get();
         const settings = toSettings(row);
         wasEnabled = settings.enabled;
@@ -188,6 +213,61 @@ export class ToolAuditService {
         await this.teardown();
       }
     });
+  }
+
+  /** The settings a managed install sets, when it sets a usable destination. */
+  private managedSettings(): ToolAuditConfigInput | null {
+    const { locked, settings } = this.lock();
+    if (!(locked && settings.bucket && settings.region)) {
+      return null;
+    }
+    const parsed = toolAuditConfigInputSchema.safeParse({
+      ...DEFAULTS,
+      ...settings,
+      enabled: true,
+    });
+    if (!parsed.success) {
+      logger.warn('Managed tool audit settings are invalid', {
+        problem: parsed.error.issues[0]?.message,
+        field: parsed.error.issues[0]?.path.join('.'),
+      });
+    }
+    return parsed.success ? parsed.data : null;
+  }
+
+  isLocked(): boolean {
+    return this.lock().locked;
+  }
+
+  /**
+   * A managed install is configured by its environment on every start. An environment
+   * that names no usable destination is a visible failure, not an audit that is off, and
+   * it overrides anything saved earlier: nothing is recorded to a destination the
+   * installation did not choose.
+   */
+  private async startManaged(): Promise<void> {
+    const managed = this.managedSettings();
+    if (!managed) {
+      this.configError =
+        'This installation manages the audit log, but its TOOL_AUDIT_* settings are missing or invalid, so nothing is being recorded.';
+      logger.error('Managed tool audit settings are unusable');
+      return;
+    }
+    const row = await toolAuditConfigAccessor.get();
+    const previous = toSettings(row);
+    if (
+      row &&
+      previous.enabled &&
+      this.isComplete(previous) &&
+      destinationChanged(previous, managed)
+    ) {
+      // Start on the old destination so it hears that the log moved, then move in place.
+      await this.activate({ ...previous, installationId: row.installationId });
+      await this.apply(managed);
+      return;
+    }
+    const saved = await toolAuditConfigAccessor.save(toData(managed));
+    await this.activate({ ...toSettings(saved), installationId: saved.installationId });
   }
 
   private root(): string {
@@ -213,7 +293,15 @@ export class ToolAuditService {
    * before the change takes effect.
    */
   updateSettings(raw: unknown): Promise<ToolAuditSettings> {
-    return this.serial(() => this.apply(parseSettings(raw)));
+    return this.serial(() => {
+      if (this.isLocked()) {
+        throw new ToolAuditError(
+          'LOCKED',
+          'The audit log is managed by this installation and cannot be changed here'
+        );
+      }
+      return this.apply(parseSettings(raw));
+    });
   }
 
   private async apply(input: ToolAuditConfigInput): Promise<ToolAuditSettings> {
@@ -311,8 +399,8 @@ export class ToolAuditService {
         installationId: settings.installationId,
         bootId: randomUUID(),
         host: this.host(),
-        resolveSession: (sessionId) => this.resolveSession?.(sessionId),
       },
+      resolveSession: (sessionId) => this.resolveSession?.(sessionId) ?? Promise.resolve(undefined),
       spool,
       getIdentity: () => uploader?.getIdentity() ?? null,
       onLoss: (reason) => {

@@ -149,6 +149,8 @@ export interface AgentSessionAccessor {
   findConfigSnapshotState(
     id: string
   ): Promise<(ProviderIdentityExpectation & { model: string }) | null>;
+  /** Just the model and workflow, for the audit log's records. */
+  findModelAndWorkflow(id: string): Promise<Pick<AgentSession, 'model' | 'workflow'> | null>;
   findWorkspaceIdForSession(id: string, tx?: Prisma.TransactionClient): Promise<string | null>;
   findDispatchWorkspace(id: string): Promise<AgentSessionRecordWithWorkspace['workspace'] | null>;
   findById(id: string): Promise<AgentSessionRecordWithWorkspace | null>;
@@ -230,6 +232,13 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     return prisma.agentSession.findUnique({
       where: { id },
       select: { workspaceId: true, provider: true, codexAccountId: true },
+    });
+  }
+
+  findModelAndWorkflow(id: string) {
+    return prisma.agentSession.findUnique({
+      where: { id },
+      select: { model: true, workflow: true },
     });
   }
 

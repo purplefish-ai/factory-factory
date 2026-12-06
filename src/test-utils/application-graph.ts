@@ -459,6 +459,10 @@ const fakeSystemConfig = {
   tailscale: null,
   compression: { enabled: false },
   workspaceMetadata: { enabled: false, codexModel: 'gpt-6-luna', claudeModel: 'haiku' },
+  toolAudit: {
+    locked: false,
+    settings: { bucket: '', region: '', prefix: '', profile: '', endpointUrl: '', kmsKeyId: '' },
+  },
   appVersion: 'test',
 };
 

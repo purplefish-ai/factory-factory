@@ -17,6 +17,9 @@ bookmark it and use the browser's Back button:
   See [Slack automations](#slack-automations).
 - **Appearance** (`/admin/appearance`): color scheme, text size, and fonts.
 - **Voice** (`/admin/voice`): voice mode and Deepgram credentials.
+- **Audit log** (`/admin/audit`): records every tool call of every agent session
+  and streams the records to an S3 bucket for a security review. Off by default.
+  See [Audit log](#audit-log).
 - **System** (`/admin/system`): API usage, processes, app information, backups,
   and worktree, branch and snapshot cleanup. Diagnostics poll only while this
   section is open; loading or failed diagnostics never block other settings.
@@ -47,6 +50,48 @@ management page replaces the former Periodic Tasks settings editor. See the
 for schedule and run behavior. Event automations created from chat are listed on
 the Automations page too, start paused, and run only after you select Enable;
 see [current limits](#current-event-automation-limits).
+
+## Audit log
+
+The audit log records each tool call an agent makes (commands, file edits and
+the rest), in every session of both Claude and Codex, with its working
+directory, session, and outcome (including calls that failed or were denied, and
+why). Records are sent to your S3 bucket every 30 seconds by default. Nothing is
+recorded, written to disk or sent until you turn it on, and turning it off again
+deletes anything not yet delivered.
+
+- **Needs** the AWS CLI v2 signed in on this computer (`aws sso login` or
+  `aws configure`); Factory Factory uses that login and stores no AWS keys.
+  Choose a bucket, region and optionally a key prefix, AWS profile, endpoint
+  (for an S3-compatible store), KMS key, AWS CLI path and upload interval.
+  **Test connection** checks the AWS CLI's existing credentials and writes one
+  small object; it does not sign you in. With an S3-compatible endpoint (which
+  has no AWS identity service) it skips the identity check and says only that it
+  connected.
+- **Never stored:** tool output. File edits keep a path and a content hash, not
+  the content. Commands and paths can still be sensitive; known secret shapes
+  are redacted, best effort. Use a private bucket.
+- **Delivery never pauses an agent.** If the AWS login expires or the bucket is
+  unreachable, a banner appears on every page with the fix (for a stale login,
+  the `aws sso login` command to copy), and records queue on disk, up to 256 MB,
+  until delivery resumes. The Audit log section shows who is signed in and what
+  is waiting.
+- **Recommended bucket policy:** allow this login `s3:PutObject` on the prefix
+  only, with versioning and Object Lock on the bucket, so the writer cannot
+  remove what it wrote.
+- **What it cannot show:** the effect of a command (which AWS account it ran
+  against), or what a script an agent runs does inside. An analyzer should treat
+  a missing heartbeat, or a `config` record saying the log was disabled, as a
+  finding.
+- **Managed installs:** start the server with `TOOL_AUDIT_LOCKED=1` (or `true`)
+  to make the settings read-only in the app, and set `TOOL_AUDIT_BUCKET` and
+  `TOOL_AUDIT_REGION` (and optionally `TOOL_AUDIT_PREFIX`, `TOOL_AUDIT_PROFILE`,
+  `TOOL_AUDIT_ENDPOINT_URL`, `TOOL_AUDIT_KMS_KEY_ID`) to turn the log on from
+  the environment. Agents cannot change the server's launch environment.
+
+The record format and design are in the
+[design note](design/tool-call-audit-log.md); the capsule guide is
+[tool-audit](../src/backend/services/tool-audit/AGENTS.md).
 
 ## Slack automations
 

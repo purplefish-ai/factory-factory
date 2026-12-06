@@ -13,7 +13,13 @@ import type {
 } from '@/backend/interceptors/tool-audit-observers';
 import type { AwsIdentity, ToolAuditRecord } from '@/shared/tool-audit';
 import { estimateBytes } from './input-size';
-import { buildRecord, type CapturedItem, type Decision, type RecordEnv } from './record-builder';
+import {
+  buildRecord,
+  type CapturedItem,
+  type Decision,
+  type RecordEnv,
+  type SessionFacts,
+} from './record-builder';
 import type { Spool } from './spool';
 
 export type LossReason = 'queue_full' | 'spool_full' | 'record_failed' | 'write_failed';
@@ -21,11 +27,37 @@ export type LossReason = 'queue_full' | 'spool_full' | 'record_failed' | 'write_
 export const OBSERVER_NAME = 'tool-audit';
 
 const MAX_TRACKED = 5000;
+/** A session's facts are asked again after this long, since a model can change. */
+const FACTS_TTL_MS = 60_000;
+/** A slow lookup costs a record its session fields, never a hung drain, disable or shutdown. */
+const FACTS_LOOKUP_MS = 2000;
+
+async function withinBudget<T>(lookup: () => Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([
+      Promise.resolve()
+        .then(lookup)
+        .catch(() => undefined),
+      expired,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface RecorderOptions {
   env: RecordEnv;
   spool: Spool;
   getIdentity: () => AwsIdentity | null;
+  /**
+   * Looks up a session's model, workflow and the like. Called in the drain, never on the
+   * hot path, and cached per session. A failure leaves those fields null.
+   */
+  resolveSession?: (sessionId: string) => Promise<SessionFacts | undefined>;
   /** Continue a sequence, so a replacement recorder never repeats an event ID. */
   startSeq?: number;
   maxQueue?: number;
@@ -65,6 +97,8 @@ export class Recorder implements ToolAuditObserver {
   private closed = false;
   private readonly started = new Map<string, number>();
   private readonly decisions = new Map<string, Decision>();
+  /** Session facts that were found, each with when. A miss or a failure is never kept. */
+  private readonly facts = new Map<string, { facts: SessionFacts; at: number }>();
 
   constructor(options: RecorderOptions) {
     this.options = options;
@@ -260,10 +294,15 @@ export class Recorder implements ToolAuditObserver {
       }
       group = null;
     };
+    await this.resolveFacts(items);
     for (const item of items) {
       let record: ToolAuditRecord;
       try {
-        record = buildRecord(item, this.options.env);
+        record = buildRecord(
+          item,
+          this.options.env,
+          item.kind === 'event' ? this.facts.get(item.event.context.sessionId)?.facts : undefined
+        );
       } catch {
         // A record that cannot be built (a throwing lookup, an unserialisable input)
         // costs that record, never the rest of the batch.
@@ -286,6 +325,39 @@ export class Recorder implements ToolAuditObserver {
       }
     }
     await flush();
+  }
+
+  /** Look up each session in the batch once; later batches reuse the answer. */
+  private async resolveFacts(items: CapturedItem[]): Promise<void> {
+    const { resolveSession } = this.options;
+    if (!resolveSession) {
+      return;
+    }
+    const now = Date.now();
+    const wanted = new Set<string>();
+    for (const item of items) {
+      if (item.kind !== 'event') {
+        continue;
+      }
+      const known = this.facts.get(item.event.context.sessionId);
+      if (!known || now - known.at > FACTS_TTL_MS) {
+        wanted.add(item.event.context.sessionId);
+      }
+    }
+    await Promise.all(
+      [...wanted].map(async (sessionId) => {
+        const found = await withinBudget(() => resolveSession(sessionId), FACTS_LOOKUP_MS);
+        if (!found) {
+          // Not kept: the next batch asks again, and a stale answer is dropped.
+          this.facts.delete(sessionId);
+          return;
+        }
+        // Oldest first: one new session never costs every other session its facts.
+        this.facts.delete(sessionId);
+        this.facts.set(sessionId, { facts: found, at: now });
+        trim(this.facts);
+      })
+    );
   }
 
   /** Stop accepting records and write what is queued. */

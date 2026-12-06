@@ -32,6 +32,18 @@ describe('agentSessionAccessor', () => {
     vi.clearAllMocks();
   });
 
+  it('reads only the model and workflow for the audit log', async () => {
+    mockFindUnique.mockResolvedValue({ model: 'sonnet', workflow: 'implement' });
+    await expect(agentSessionAccessor.findModelAndWorkflow('s1')).resolves.toEqual({
+      model: 'sonnet',
+      workflow: 'implement',
+    });
+    expect(mockFindUnique).toHaveBeenCalledWith({
+      where: { id: 's1' },
+      select: { model: true, workflow: true },
+    });
+  });
+
   it('persists the account only at conversation creation and rejects account update attempts', async () => {
     mockCreate.mockResolvedValue({ id: 'bound' });
     await agentSessionAccessor.create({

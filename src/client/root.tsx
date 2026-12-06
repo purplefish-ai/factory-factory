@@ -13,6 +13,7 @@ import { ConnectionBanner } from '@/client/layouts/app-shell/connection-banner';
 import { FactoryUpdateBanner } from '@/client/layouts/app-shell/factory-update-banner';
 import { ModelCatalogWarning } from '@/client/layouts/app-shell/model-catalog-warning';
 import { AppLayout } from '@/client/layouts/app-shell/resizable-layout';
+import { ToolAuditBanner } from '@/client/layouts/app-shell/tool-audit-banner';
 import { hasExplicitLegacyProjectOwner } from '@/client/lib/project-navigation';
 import { Toaster } from '@/components/ui/sonner';
 import { useVisualViewportHeight } from '@/hooks/use-visual-viewport-height';
@@ -81,6 +82,9 @@ function RootLayout() {
             </BannerBoundary>
             <BannerBoundary>
               <ModelCatalogWarning />
+            </BannerBoundary>
+            <BannerBoundary>
+              <ToolAuditBanner />
             </BannerBoundary>
           </>
         }

@@ -12,7 +12,10 @@ const env: RecordEnv = {
   installationId: 'inst-1',
   bootId: 'boot-1',
   host: { hostname: 'laptop', osUser: 'jane', ffVersion: '0.5.16' },
-  resolveSession: (sessionId) =>
+};
+
+const facts = (sessionId: string) =>
+  Promise.resolve(
     sessionId === 's1'
       ? {
           model: 'sonnet',
@@ -21,8 +24,8 @@ const env: RecordEnv = {
           projectId: 'p1',
           branch: 'feat',
         }
-      : undefined,
-};
+      : undefined
+  );
 
 let root: string;
 let spool: Spool;
@@ -75,7 +78,13 @@ async function readRaw(): Promise<ToolAuditRecord[]> {
 const read = readRaw;
 
 function make(options: Partial<ConstructorParameters<typeof Recorder>[0]> = {}) {
-  return new Recorder({ env, spool, getIdentity: () => null, ...options });
+  return new Recorder({
+    env,
+    spool,
+    getIdentity: () => null,
+    resolveSession: facts,
+    ...options,
+  });
 }
 
 describe('Recorder', () => {
@@ -312,6 +321,95 @@ describe('Recorder', () => {
     expect(append).toHaveBeenCalled();
   });
 
+  it('asks again after a failed or missing lookup, instead of keeping the failure', async () => {
+    let calls = 0;
+    const lookup = vi.fn(() => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error('db busy')) : facts('s1');
+    });
+    const recorder = make({ resolveSession: lookup });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    await recorder.drain();
+    recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+    await recorder.close();
+    const models = (await read())
+      .filter((r) => r.phase === 'intent')
+      .map((r) => r.actor?.model ?? null);
+    expect(models).toEqual([null, 'sonnet']);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps other sessions facts when a new session arrives at a full cache', async () => {
+    const lookup = vi.fn((sessionId: string) => Promise.resolve({ model: `m-${sessionId}` }));
+    const recorder = make({ resolveSession: lookup, batchSize: 1 });
+    for (let i = 0; i < 5001; i += 1) {
+      recorder.observe(
+        event({
+          phase: 'intent',
+          toolUseId: `t${i}`,
+          context: { sessionId: `s${i}`, timestamp: new Date() },
+        })
+      );
+      if (i % 500 === 0) {
+        await recorder.drain();
+      }
+    }
+    await recorder.drain();
+    const before = lookup.mock.calls.length;
+    // The most recent session is still cached: asking for it again does not look it up.
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolUseId: 'again',
+        context: { sessionId: 's5000', timestamp: new Date() },
+      })
+    );
+    await recorder.close();
+    expect(lookup.mock.calls.length).toBe(before);
+  });
+
+  it('asks again once the cached facts are old, so a changed model shows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let model = 'sonnet';
+      const recorder = make({ resolveSession: () => Promise.resolve({ model }) });
+      recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+      await recorder.drain();
+      model = 'opus';
+      vi.setSystemTime(Date.now() + 61_000);
+      recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+      await recorder.close();
+      const models = (await read()).filter((r) => r.phase === 'intent').map((r) => r.actor?.model);
+      expect(models).toEqual(['sonnet', 'opus']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not let a lookup that never answers hold up the drain, close or abandon', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const recorder = make({ resolveSession: () => new Promise(() => undefined) });
+      recorder.observe(event({ phase: 'intent' }));
+      let closed = false;
+      const closing = recorder.close().then(() => {
+        closed = true;
+      });
+      await vi.waitFor(
+        async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+          expect(closed).toBe(true);
+        },
+        { timeout: 4000, interval: 10 }
+      );
+      await closing;
+      const [record] = await read();
+      expect(record).toMatchObject({ phase: 'intent', actor: { model: null } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps records from different sessions that reuse a tool ID apart', async () => {
     const recorder = make();
     const at = (ms: number) => new Date(Date.parse('2026-12-06T09:00:00.000Z') + ms);
@@ -474,27 +572,15 @@ describe('Recorder', () => {
 
   it('loses only the record that cannot be built, and reports it', async () => {
     const losses: [string, number][] = [];
-    const throwing = {
-      ...env,
-      resolveSession: (sessionId: string) => {
-        if (sessionId === 'bad') {
-          throw new Error('lookup failed');
-        }
-        return undefined;
+    const recorder = make({ onLoss: (reason, count) => losses.push([reason, count]) });
+    const hostile = event({ phase: 'intent', toolUseId: 'b' });
+    Object.defineProperty(hostile, 'input', {
+      get() {
+        throw new Error('unreadable input');
       },
-    };
-    const recorder = make({
-      env: throwing,
-      onLoss: (reason, count) => losses.push([reason, count]),
     });
     recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
-    recorder.observe(
-      event({
-        phase: 'intent',
-        toolUseId: 'b',
-        context: { sessionId: 'bad', timestamp: new Date() },
-      })
-    );
+    recorder.observe(hostile);
     recorder.observe(event({ phase: 'intent', toolUseId: 'c' }));
     await expect(recorder.close()).resolves.toBeUndefined();
     const records = await read();
@@ -506,6 +592,31 @@ describe('Recorder', () => {
       dropped: 1,
       reason: 'record_failed',
     });
+  });
+
+  it('records with empty session fields when the session lookup fails, and looks each session up once', async () => {
+    const lookup = vi.fn((sessionId: string) =>
+      sessionId === 'bad' ? Promise.reject(new Error('db down')) : facts(sessionId)
+    );
+    // One record per batch, so the repeated session crosses a batch boundary.
+    const recorder = make({ resolveSession: lookup, batchSize: 1 });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    recorder.observe(event({ phase: 'completed', toolUseId: 'a', result: { isError: false } }));
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolUseId: 'b',
+        context: { sessionId: 'bad', timestamp: new Date() },
+      })
+    );
+    await recorder.close();
+    const records = (await read()).filter((record) => record.phase !== 'gap');
+    expect(records.map((record) => record.actor?.model ?? null)).toEqual([
+      'sonnet',
+      'sonnet',
+      null,
+    ]);
+    expect(lookup).toHaveBeenCalledTimes(2);
   });
 
   it('survives an input that cannot be serialised', async () => {

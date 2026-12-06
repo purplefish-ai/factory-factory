@@ -74,6 +74,7 @@ import { searchGitHubIssues } from './orchestration/github-issue-search.orchestr
 import { getHostLoadBreakdown } from './orchestration/host-load-breakdown.orchestrator';
 import { getWorkspaceLinearContext } from './orchestration/linear-config.helper';
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
+import { createToolAuditSessionFacts } from './orchestration/tool-audit-session-facts';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
 import {
@@ -761,6 +762,11 @@ export function createApplication(
       readIdentity: (id) => services.sessionDataService.findAgentSessionById(id),
     });
   }
+  services.toolAuditService.setSessionResolver?.(
+    createToolAuditSessionFacts((id) =>
+      services.sessionDataService.findAgentSessionModelAndWorkflow(id)
+    )
+  );
   services.acpRuntimeManager.setAcpStartupTimeoutMs?.(
     services.configService.getAcpStartupTimeoutMs()
   );
