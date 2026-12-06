@@ -15,6 +15,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import {
   chmod,
+  lstat,
   mkdir,
   readdir,
   readFile,
@@ -123,6 +124,10 @@ export class Spool {
       return this.key;
     }
     try {
+      // A symlink here could make an unrelated file the key, and have its mode changed.
+      if ((await lstat(this.options.keyPath)).isSymbolicLink()) {
+        throw new SpoolKeyError('The spool key path is a symbolic link');
+      }
       const existing = await readFile(this.options.keyPath);
       if (existing.length === KEY_BYTES) {
         await this.requireOwnerOnly();

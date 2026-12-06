@@ -5,7 +5,7 @@ import { gunzipSync } from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AwsCli, type Exec } from './aws-cli';
 import { Spool } from './spool';
-import { CREDENTIAL_CHECK_MS, HEARTBEAT_MS, objectKey, Uploader } from './uploader';
+import { CREDENTIAL_CHECK_MS, HEARTBEAT_MS, objectKey, stableId, Uploader } from './uploader';
 
 const partition = { account: '123456789012', dt: '2026-12-06', hr: '09' };
 const identityJson = JSON.stringify({ Account: '123456789012', Arn: 'arn:x', UserId: 'AROA:jane' });
@@ -87,7 +87,7 @@ describe('Uploader', () => {
     await uploader.run(signal());
     expect(puts).toHaveLength(1);
     expect(puts[0]!.key).toMatch(
-      /^ff\/v1\/account=123456789012\/dt=2026-12-06\/hr=09\/installation=inst-1\/7-boot-[0-9a-f-]{36}\.ndjson\.gz$/
+      /^ff\/v1\/account=123456789012\/dt=2026-12-06\/hr=09\/installation=inst-1\/7-boot-[0-9a-f]{16}\.ndjson\.gz$/
     );
     expect(puts[0]!.body).toBe('{"a":1}\n{"b":2}\n');
     expect(puts[0]!.args).toEqual(expect.arrayContaining(['--server-side-encryption', 'AES256']));
@@ -210,6 +210,61 @@ describe('Uploader', () => {
     expect(puts).toHaveLength(0);
     await uploader.run(signal(), true);
     expect(puts).toHaveLength(1);
+  });
+
+  it('writes the same key when it retries a segment, so an accepted-but-unconfirmed upload is not duplicated', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    putError = awsError('Read timeout on endpoint URL');
+    const uploader = make();
+    now += 31_000;
+    await uploader.run(signal());
+    // The first attempt reached S3 but its answer was lost; record the key it used.
+    const keys: string[] = [];
+    const capture = new AwsCli((file, args, timeout, abort) => {
+      if (args[0] === 's3api') {
+        keys.push(args[args.indexOf('--key') + 1] ?? '');
+      }
+      return exec(file, args, timeout, abort);
+    });
+    putError = null;
+    const again = make({ cli: capture });
+    await again.run(signal(), true);
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/\/1-b-[0-9a-f]{16}\.ndjson\.gz$/);
+    expect(keys[0]).toBe(
+      objectKey(
+        'ff',
+        { partition, firstSeq: 1, bootId: 'b' },
+        'inst-1',
+        stableId('123456789012~2026-12-06~09~1-b.seg')
+      )
+    );
+  });
+
+  it('shows a storage error as unhealthy until a write succeeds', () => {
+    const uploader = make();
+    uploader.noteStorageError();
+    expect(uploader.status(noQueue).code).toBe('upload_failed');
+    expect(uploader.status(noQueue).lastError).toContain('local spool');
+    uploader.clearStorageError();
+    expect(uploader.status(noQueue).code).not.toBe('upload_failed');
+  });
+
+  it('tests a connection to an S3-compatible store that has no STS, without an identity', async () => {
+    identityError = awsError('Could not connect to the endpoint URL: sts');
+    const uploader = make({
+      target: () => ({
+        bucket: 'audit',
+        region: 'us-east-1',
+        profile: null,
+        endpointUrl: 'http://localhost:9000',
+        kmsKeyId: null,
+        awsCliPath: null,
+        prefix: '',
+      }),
+    });
+    expect(await uploader.test()).toEqual({ ok: true, identity: null });
+    expect(await make().test()).toMatchObject({ ok: false, code: 'unreachable' });
   });
 
   it('does not send a delivered segment again when its local copy cannot be removed', async () => {

@@ -838,8 +838,8 @@ describe('server websocket upgrade routing', () => {
     await vi.waitFor(() => expect(services.toolAuditService.start).toHaveBeenCalled());
     starting.resolve();
     await expect(running).rejects.toThrow('Server startup interrupted by shutdown');
-    // Its plan had already run, so what the late start opened is closed here.
-    expect(services.toolAuditService.shutdown).toHaveBeenCalled();
+    // The shutdown plan called it once; the late start closes what it opened with a second call.
+    expect(services.toolAuditService.shutdown).toHaveBeenCalledTimes(2);
     expect(services.worktreeTrashReclaimer.start).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,14 @@
-import { chmod, mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  stat,
+  symlink,
+  truncate,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -158,6 +168,14 @@ describe('Spool', () => {
     await chmod(join(root, 'spool.key'), 0o644);
     expect(await make().append(partition, 2, 'b', ['y'])).toBe(true);
     expect((await stat(join(root, 'spool.key'))).mode & 0o777).toBe(0o600);
+  });
+
+  it('refuses a key path that is a symbolic link, and leaves its target alone', async () => {
+    const target = join(root, 'other-file');
+    await writeFile(target, Buffer.alloc(32, 7), { mode: 0o644 });
+    await symlink(target, join(root, 'spool.key'));
+    await expect(make().append(partition, 1, 'b', ['x'])).rejects.toBeInstanceOf(SpoolKeyError);
+    expect((await stat(target)).mode & 0o777).toBe(0o644);
   });
 
   it('purges a key that was staged and never renamed', async () => {

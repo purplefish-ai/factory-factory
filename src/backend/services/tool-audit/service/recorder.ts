@@ -33,6 +33,8 @@ export interface RecorderOptions {
   batchSize?: number;
   /** Called when records could not be kept, so the status can say so. */
   onLoss?: (reason: LossReason, count: number) => void;
+  /** Called when a batch was written to the spool, so a storage error can clear. */
+  onStored?: () => void;
 }
 
 function utcPartition(at: Date, account: string) {
@@ -248,7 +250,9 @@ export class Recorder implements ToolAuditObserver {
       const written = await this.options.spool
         .append(group.partition, group.firstSeq, this.options.env.bootId, group.lines)
         .catch(() => 'failed' as const);
-      if (written === false) {
+      if (written === true) {
+        this.options.onStored?.();
+      } else if (written === false) {
         this.noteLoss('spool_full', group.lines.length);
       } else if (written === 'failed') {
         // A key, permission or filesystem failure is not a full spool.
