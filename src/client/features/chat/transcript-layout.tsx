@@ -96,18 +96,27 @@ export function useTranscriptLayout(props: TranscriptDisplayProps, hasHeader: bo
   ]);
 }
 
-function getStartupLabel(props: TranscriptDisplayProps) {
+function getStartupLabel(props: TranscriptDisplayProps, fallbackLabel?: string) {
   if (props.initBanner?.kind === 'info') {
     return props.initBanner.message;
   }
-  return props.loadingSession ? 'Loading session…' : (props.startingLabel ?? 'Starting agent…');
+  return (
+    fallbackLabel ??
+    (props.loadingSession ? 'Loading session…' : (props.startingLabel ?? 'Starting agent…'))
+  );
 }
 
-export function TranscriptStartupIndicator({ props }: { props: TranscriptDisplayProps }) {
+export function TranscriptStartupIndicator({
+  props,
+  fallbackLabel,
+}: {
+  props: TranscriptDisplayProps;
+  fallbackLabel?: string;
+}) {
   return (
     <div className="flex items-center gap-2 text-muted-foreground py-4">
       <Spinner aria-hidden="true" />
-      <span className="text-sm">{getStartupLabel(props)}</span>
+      <span className="text-sm">{getStartupLabel(props, fallbackLabel)}</span>
       {props.initBanner?.kind === 'info' && props.onViewSetupOutput && (
         <Button
           type="button"

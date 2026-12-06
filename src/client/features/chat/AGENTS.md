@@ -72,8 +72,8 @@ The barrel is `index.ts`. Callers in routes and other features must:
   `transcript-scroll-events.test.ts`, `transcript-scroll-controller.test.ts`.
 - A suspended or disposed scroll controller runs no pending frame and persists
   no position. `transcript-scroll-controller.test.ts`.
-- The first virtualized window starts near the tail or saved message. Its rows
-  stay measurable and hidden until the initial restore resolves or stalls.
+- After hydration, the virtualized window starts near the tail or saved message
+  and stays measurable and hidden until positioning resolves or stalls.
   `e2e/transcript-scroll.spec.ts`, `e2e/sandbox/reload.spec.ts`.
 - The thinking footer stays mounted outside the transcript viewport as work
   starts and stops. `chat-transcript.test.tsx`.

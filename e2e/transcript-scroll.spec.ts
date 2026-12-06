@@ -382,7 +382,9 @@ test('hydration suspends positioning and keeps the committed reading anchor', as
   await page.getByRole('button', { name: 'Toggle hydration', exact: true }).click();
   await expect(viewport).toContainText('Loading session…');
   await page.getByRole('button', { name: 'Append burst', exact: true }).click();
+  await recordFirstMessageFrame(page, true);
   await page.getByRole('button', { name: 'Toggle hydration', exact: true }).click();
+  await expect(viewport).toHaveAttribute('data-first-message-frame', anchor.key);
   await expectAnchor(viewport, anchor);
 });
 

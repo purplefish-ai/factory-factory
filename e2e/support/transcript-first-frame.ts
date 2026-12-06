@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
-export async function recordFirstMessageFrame(page: Page) {
-  await page.addInitScript(() => {
+export async function recordFirstMessageFrame(page: Page, currentDocument = false) {
+  const record = () => {
     const viewportSelector = '[data-testid="transcript-viewport"]';
     const messageSelector = '[data-transcript-key]:not([data-transcript-key^="transcript:"])';
     const mountObserver = new MutationObserver(() => {
@@ -13,6 +13,7 @@ export async function recordFirstMessageFrame(page: Page) {
       }
     });
     mountObserver.observe(document, { childList: true, subtree: true });
+    const deadline = performance.now() + 30_000;
     const sample = () => {
       const viewport = document.querySelector<HTMLElement>(viewportSelector);
       if (viewport) {
@@ -36,10 +37,15 @@ export async function recordFirstMessageFrame(page: Page) {
           return;
         }
       }
-      if (performance.now() < 30_000) {
+      if (performance.now() < deadline) {
         requestAnimationFrame(sample);
       }
     };
     requestAnimationFrame(sample);
-  });
+  };
+  if (currentDocument) {
+    await page.evaluate(record);
+  } else {
+    await page.addInitScript(record);
+  }
 }

@@ -172,7 +172,9 @@ export function useTranscriptScroll(
       0,
       paddingStart + rowKeys.length * rowStride - ROW_GAP + PADDING_END - viewport.clientHeight
     );
-    const { initialPosition, initialIntent } = options;
+    // An already mounted transcript can hydrate again with a newer reading anchor.
+    const initialPosition = livePosition.current ?? options.initialPosition;
+    const { initialIntent } = options;
     if ((initialPosition?.intent ?? initialIntent) === 'following') {
       return maxOffset;
     }
@@ -244,6 +246,9 @@ export function useTranscriptScroll(
   const totalSize = engine.getTotalSize();
 
   useLayoutEffect(() => {
+    if (!options.ready) {
+      setInitialPositionResolved(false);
+    }
     const current = controller.current;
     if (!(current && viewport)) {
       return;
@@ -254,7 +259,7 @@ export function useTranscriptScroll(
       current.suspend();
     }
     return () => current.suspend();
-  }, [enabled, viewport]);
+  }, [enabled, options.ready, viewport]);
 
   const previousLayout = useRef<{
     keys: string[];
