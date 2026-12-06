@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { expectChatReloaded, expectReloaded, markPage, trackSockets } from '../support/no-reload';
+import { recordFirstMessageFrame } from '../support/transcript-first-frame';
 import { sendMessage } from './conversation';
 import { launchWorkspace, openBoard, readSandbox, releaseGate, reply } from './sandbox';
 
@@ -44,4 +45,38 @@ test('a page reloaded mid-stream shows the same transcript and receives the rest
   await expect(conversation.getByText('Waiting at gate smoke-reload.')).toHaveCount(1);
   await expect(chat.getByRole('tab', { name: /^Idle\b/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+});
+
+test('cold reload lands at the tail with tool output collapsed or expanded', async ({ page }) => {
+  const sandbox = readSandbox();
+  await openBoard(page, sandbox);
+  const conversation = await launchWorkspace(
+    page,
+    'Reloadtool checks tool expansion',
+    /reloadtool/
+  );
+  const viewport = page.getByTestId('transcript-viewport');
+
+  for (let i = 0; i < 3; i++) {
+    const message = `History message ${i}. ${'This line makes the transcript scroll. '.repeat(24).trim()}`;
+    await sendMessage(page, message);
+    await expect(reply(conversation, message)).toBeVisible();
+  }
+  await sendMessage(page, 'ff-scenario:tool-call');
+  await expect(
+    reply(conversation, 'I ran cat README.md; it printed one line of scripted text.')
+  ).toBeVisible();
+  const toolToggle = conversation.getByRole('button', { name: 'Ran cat', exact: true });
+  await expect(toolToggle).toHaveAttribute('aria-expanded', 'false');
+  await recordFirstMessageFrame(page);
+
+  await page.reload();
+  await expect(viewport).toHaveAttribute('data-first-message-gap', /^[01]$/);
+  await expect(toolToggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toolToggle.click();
+  await expect(toolToggle).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect(viewport).toHaveAttribute('data-first-message-gap', /^[01]$/);
+  await expect(toolToggle).toHaveAttribute('aria-expanded', 'true');
 });

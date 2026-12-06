@@ -103,10 +103,15 @@ export const ReadingEarlierRequest: Story = {
     viewport.scrollTop = end + 8;
     viewport.dispatchEvent(new Event('scroll'));
     await expect(canvas.queryByRole('button', { name: /Back to your message:/ })).toBeNull();
-    viewport.scrollTop = end + 56;
-    viewport.dispatchEvent(new Event('scroll'));
-    const pinned = await canvas.findByRole('button', {
-      name: `Back to your message: ${earlierPrompt.text}`,
+    const pinned = await waitFor(() => {
+      // The first trip through history can still be replacing row estimates.
+      const measuredEnd =
+        row.getBoundingClientRect().bottom -
+        viewport.getBoundingClientRect().top +
+        viewport.scrollTop;
+      viewport.scrollTop = measuredEnd + 72;
+      viewport.dispatchEvent(new Event('scroll'));
+      return canvas.getByRole('button', { name: `Back to your message: ${earlierPrompt.text}` });
     });
     await expect(pinned).toBeVisible();
     await userEvent.click(pinned);

@@ -266,7 +266,8 @@ it.each([
   { contentHeight: 600, showsButton: true },
 ])(
   'shows scroll to bottom only with content below the viewport: %j',
-  ({ contentHeight, showsButton }) => {
+  async ({ contentHeight, showsButton }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
     vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(contentHeight);
     const host = document.createElement('div');
@@ -290,6 +291,9 @@ it.each([
     const viewport = host.querySelector<HTMLElement>('[data-testid="transcript-viewport"]');
     expect(viewport?.clientHeight).toBe(400);
     expect(viewport?.scrollHeight).toBe(contentHeight);
+    await vi.waitFor(() =>
+      expect(viewport?.querySelector<HTMLElement>(':scope > div')?.style.visibility).toBe('')
+    );
     expect(host.textContent?.includes('Scroll to bottom')).toBe(showsButton);
   }
 );

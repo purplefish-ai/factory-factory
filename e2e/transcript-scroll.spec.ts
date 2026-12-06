@@ -1,10 +1,19 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { recordFirstMessageFrame } from './support/transcript-first-frame';
 
 function gap(viewport: Locator) {
   return viewport.evaluate((element) =>
     Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop)
   );
 }
+
+test('the first populated frame follows the measured tail', async ({ page }) => {
+  await recordFirstMessageFrame(page);
+  await page.goto('/__transcript-scroll');
+  const viewport = page.getByTestId('transcript-viewport');
+  await expect(viewport).toHaveAttribute('data-first-message-gap', /^[01]$/);
+  await expect(viewport).toHaveAttribute('data-first-mounted-message', /^m-[2-3]\d$/);
+});
 
 async function expectCompletedHistory(page: Page, firstRowKey = 'm--100') {
   const viewport = page.getByTestId('transcript-viewport');
@@ -448,7 +457,9 @@ test('workspace round trip and reload restore real persisted keyed positions', a
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
   await expectAnchor(viewport, anchor);
+  await recordFirstMessageFrame(page);
   await page.reload();
+  await expect(viewport).toHaveAttribute('data-first-message-frame', anchor.key);
   await expectAnchor(viewport, anchor);
 });
 

@@ -103,6 +103,20 @@ function getStartupLabel(props: TranscriptDisplayProps) {
   return props.loadingSession ? 'Loading session…' : (props.startingLabel ?? 'Starting agent…');
 }
 
+export function TranscriptStartupIndicator({ props }: { props: TranscriptDisplayProps }) {
+  return (
+    <div className="flex items-center gap-2 text-muted-foreground py-4">
+      <Spinner aria-hidden="true" />
+      <span className="text-sm">{getStartupLabel(props)}</span>
+      {props.initBanner?.kind === 'info' && props.onViewSetupOutput && (
+        <Button type="button" variant="link" size="inline" onClick={props.onViewSetupOutput}>
+          View setup output
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export function TranscriptTail({
   props,
   queuedPRUpdate,
@@ -152,17 +166,7 @@ export function TranscriptTail({
         </div>
       )}
       {!loadingSession && <TodoPanel todoState={todoState} />}
-      {(initializing || loadingSession || starting) && (
-        <div className="flex items-center gap-2 text-muted-foreground py-4">
-          <Spinner aria-hidden="true" />
-          <span className="text-sm">{getStartupLabel(props)}</span>
-          {initializing && props.onViewSetupOutput && (
-            <Button type="button" variant="link" size="inline" onClick={props.onViewSetupOutput}>
-              View setup output
-            </Button>
-          )}
-        </div>
-      )}
+      {(initializing || loadingSession || starting) && <TranscriptStartupIndicator props={props} />}
       {(running || background) && (
         <SessionActivityIndicator
           sessionId={props.sessionId}
