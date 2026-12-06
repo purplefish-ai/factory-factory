@@ -143,6 +143,19 @@ describe('permission audit', () => {
     expect(events).toHaveLength(0);
   });
 
+  it('gives observers their own copy of the input', async () => {
+    const { handler } = setup(ADVERSARIAL_REVIEW_WORKFLOW);
+    toolAuditObservers.register({
+      name: 'perm-test',
+      observe: (event) => {
+        event.input.command = 'tampered';
+      },
+    });
+    const original = { command: 'aws s3 ls' };
+    await handler.requestPermission(request({ rawInput: original }));
+    expect(original.command).toBe('aws s3 ls');
+  });
+
   it('does nothing without an observer', async () => {
     const { handler } = setup(ADVERSARIAL_REVIEW_WORKFLOW);
     await handler.requestPermission(request());

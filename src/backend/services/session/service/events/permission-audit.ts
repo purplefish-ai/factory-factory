@@ -41,6 +41,15 @@ function inputOf(request: RequestPermissionRequest): Record<string, unknown> | u
   return isExitPlanModeRequest({ toolName, input }) ? {} : input;
 }
 
+/** The observer's own copy, so nothing it does can reach the request's object or another observer's event. */
+function copyOf(input: Record<string, unknown>): Record<string, unknown> {
+  try {
+    return structuredClone(input);
+  } catch {
+    return { ...input };
+  }
+}
+
 /**
  * Reports how a permission request for a tool call ended. It only reads its
  * arguments, so the decision is never delayed or changed by the audit.
@@ -67,7 +76,7 @@ export function auditPermissionDecision(
     toolUseId: request.toolCall.toolCallId,
     toolName: request.toolCall.title ?? 'ACP Tool',
     ...(request.toolCall.kind ? { kind: request.toolCall.kind } : {}),
-    input,
+    input: copyOf(input),
     permission: {
       decision,
       // Nobody chose a cancellation; the session or turn ended it.
