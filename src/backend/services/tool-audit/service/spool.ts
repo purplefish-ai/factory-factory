@@ -123,11 +123,16 @@ export class Spool {
     }
     try {
       const existing = await readFile(this.options.keyPath);
-      if (existing.length !== KEY_BYTES) {
+      if (existing.length === KEY_BYTES) {
+        this.key = existing;
+        return existing;
+      }
+      // A crash between creating the key and writing it leaves a short file. With
+      // nothing encrypted under it, it is safe to start again; otherwise it is a loss.
+      if (!(create && (await this.names()).length === 0)) {
         throw new SpoolKeyError('The spool key file is the wrong size');
       }
-      this.key = existing;
-      return existing;
+      await rm(this.options.keyPath, { force: true });
     } catch (error) {
       if (error instanceof SpoolKeyError) {
         throw error;
@@ -141,7 +146,10 @@ export class Spool {
     }
     const key = randomBytes(KEY_BYTES);
     await mkdir(join(this.options.keyPath, '..'), { recursive: true, mode: 0o700 });
-    await writeFile(this.options.keyPath, key, { mode: 0o600, flag: 'wx' });
+    // Written whole, then renamed, so a crash never leaves a short key behind.
+    const staged = `${this.options.keyPath}.tmp`;
+    await writeFile(staged, key, { mode: 0o600 });
+    await rename(staged, this.options.keyPath);
     this.key = key;
     return key;
   }
@@ -220,7 +228,15 @@ export class Spool {
           openedAt: this.now(),
         };
       }
-      await appendFile(join(this.options.dir, this.open.name), framed, { mode: 0o600 });
+      try {
+        await appendFile(join(this.options.dir, this.open.name), framed, { mode: 0o600 });
+      } catch (error) {
+        // A partial write leaves a torn frame mid-segment; later frames would be
+        // unreadable behind it. Start a new segment and recount on the next append.
+        await this.sealOpen().catch(() => undefined);
+        this.bytesOnDisk = null;
+        throw error;
+      }
       this.open.bytes += framed.length;
       this.bytesOnDisk = (this.bytesOnDisk ?? 0) + framed.length;
       if (this.open.bytes >= this.options.segmentBytes) {
@@ -308,12 +324,15 @@ export class Spool {
   remove(name: string): Promise<void> {
     return this.serial(async () => {
       const path = join(this.options.dir, name);
+      // Count what is on disk before removing, or a restart's first removal would
+      // start the counter from zero while the backlog is still there.
+      const total = await this.diskBytes();
       const size = await stat(path).then(
         (info) => info.size,
         () => 0
       );
       await rm(path, { force: true });
-      this.bytesOnDisk = Math.max(0, (this.bytesOnDisk ?? size) - size);
+      this.bytesOnDisk = Math.max(0, total - size);
     });
   }
 

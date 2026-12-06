@@ -35,6 +35,82 @@ describe('redactText', () => {
   });
 });
 
+describe('redaction review cases', () => {
+  it.each([
+    [
+      'aws secretsmanager delete-secret --secret-id prod/db',
+      'aws secretsmanager delete-secret --secret-id prod/db',
+    ],
+    [
+      'docker login --password-stdin registry.example.com',
+      'docker login --password-stdin registry.example.com',
+    ],
+    ['git clone https://github.com/org/repo.git', 'git clone https://github.com/org/repo.git'],
+  ])('keeps the target of %s', (command, expected) => {
+    expect(redactText(command).text).toBe(expected);
+  });
+
+  it.each([
+    'export ANTHROPIC_API_KEY=sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123',
+    'curl -H "x-key: sk-abcdefghijklmnopqrstuvwxyz0123456789"',
+    'jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk',
+    'psql postgres://admin:hunter2secret@db.example.com/app',
+    'password=hunter2secret ./run',
+    'npm publish with npm_abcdefghijklmnopqrstuvwxyz0123456789',
+  ])('removes the secret in %s', (text) => {
+    const { text: out, count } = redactText(text);
+    expect(count).toBeGreaterThan(0);
+    expect(out).not.toMatch(/hunter2secret|abcdefghijklmnopqrstuvwxyz0123|eyJzdWIi/);
+  });
+
+  it('keeps the host of a URL with credentials', () => {
+    expect(redactText('psql postgres://admin:hunter2secret@db.example.com/app').text).toBe(
+      'psql postgres://admin:[REDACTED:url-credentials]@db.example.com/app'
+    );
+  });
+
+  it('does not eat the text after a PEM header with no end', () => {
+    const { text } = redactText('echo -----BEGIN PRIVATE KEY-----\nabcDEF123 && aws s3 ls');
+    expect(text).toContain('aws s3 ls');
+    expect(text).not.toContain('abcDEF123');
+  });
+
+  it('redacts secret values by key name in structured input', () => {
+    const result = reduceInput('other', { password: 'x1', API_KEY: 'x2', command: 'deploy prod' });
+    expect(result.input).toEqual({
+      password: '[REDACTED:key]',
+      API_KEY: '[REDACTED:key]',
+      command: 'deploy prod',
+    });
+    expect(result.redactions).toBe(2);
+  });
+
+  it('keeps the target of a file tool whose path field is unknown, but not its content', () => {
+    const result = reduceInput('edit', { target_file: '/repo/deploy.sh', content: 'secret body' });
+    expect(result.files).toEqual([]);
+    expect(result.input).toEqual({ target_file: '/repo/deploy.sh' });
+  });
+
+  it('bounds nested bulk and keeps the start of the input', () => {
+    const edits = Array.from({ length: 5000 }, (_, i) => ({
+      path: `/f${i}`,
+      text: 'x'.repeat(100),
+    }));
+    const result = reduceInput('other', { command: 'apply-edits', edits });
+    expect(result.truncated).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(result.input))).toBeLessThanOrEqual(MAX_INPUT_BYTES);
+    expect(JSON.stringify(result.input)).toContain('apply-edits');
+  });
+
+  it('scans a bounded prefix of a huge string and marks it truncated', () => {
+    const result = reduceInput('execute', {
+      command: `aws s3 rm s3://prod ${'x'.repeat(5_000_000)}`,
+    });
+    expect(result.truncated).toBe(true);
+    expect(String(result.input.command).startsWith('aws s3 rm s3://prod')).toBe(true);
+  });
+});
+
 describe('bounds', () => {
   it('does not split a surrogate pair', () => {
     expect(truncateChars('ab😀cd', 3)).toBe('ab');

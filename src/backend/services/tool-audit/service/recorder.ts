@@ -15,6 +15,8 @@ import type { AwsIdentity, ToolAuditRecord } from '@/shared/tool-audit';
 import { buildRecord, type CapturedItem, type Decision, type RecordEnv } from './record-builder';
 import type { Spool } from './spool';
 
+export type LossReason = 'queue_full' | 'spool_full' | 'record_failed';
+
 export const OBSERVER_NAME = 'tool-audit';
 
 const MAX_TRACKED = 5000;
@@ -29,15 +31,32 @@ export interface RecorderOptions {
   maxQueueBytes?: number;
   batchSize?: number;
   /** Called when records could not be kept, so the status can say so. */
-  onLoss?: (reason: 'queue_full' | 'spool_full', count: number) => void;
+  onLoss?: (reason: LossReason, count: number) => void;
 }
 
-/** Cheap size estimate: the string lengths at the top of the input. */
+/**
+ * Cheap, bounded size estimate: string lengths through a few levels of nesting,
+ * stopping after a fixed number of nodes, so it is safe on the hot path.
+ */
 function estimateBytes(event: ToolAuditEvent): number {
   let bytes = 512;
-  for (const value of Object.values(event.input)) {
-    bytes += typeof value === 'string' ? value.length : 32;
-  }
+  let budget = 200;
+  const walk = (value: unknown, depth: number): void => {
+    if (budget-- <= 0) {
+      return;
+    }
+    if (typeof value === 'string') {
+      bytes += value.length;
+    } else if (depth < 4 && typeof value === 'object' && value !== null) {
+      bytes += 16;
+      for (const item of Array.isArray(value) ? value : Object.values(value)) {
+        walk(item, depth + 1);
+      }
+    } else {
+      bytes += 8;
+    }
+  };
+  walk(event.input, 0);
   return bytes;
 }
 
@@ -64,7 +83,7 @@ export class Recorder implements ToolAuditObserver {
   private seq: number;
   private dropped = 0;
   private droppedTotal = 0;
-  private droppedReason: 'queue_full' | 'spool_full' = 'queue_full';
+  private droppedReason: LossReason = 'queue_full';
   private scheduled = false;
   private running: Promise<void> | null = null;
   private closed = false;
@@ -116,6 +135,9 @@ export class Recorder implements ToolAuditObserver {
 
   /** A record that belongs to no tool call: `config`, `heartbeat`. */
   system(phase: 'config' | 'heartbeat', payload?: Pick<ToolAuditRecord, 'config'>): void {
+    if (this.closed) {
+      return;
+    }
     this.push(
       {
         kind: 'system',
@@ -149,7 +171,7 @@ export class Recorder implements ToolAuditObserver {
     this.schedule();
   }
 
-  private noteLoss(reason: 'queue_full' | 'spool_full', count: number): void {
+  private noteLoss(reason: LossReason, count: number): void {
     this.dropped += count;
     this.droppedTotal += count;
     this.droppedReason = reason;
@@ -163,7 +185,7 @@ export class Recorder implements ToolAuditObserver {
     this.scheduled = true;
     setImmediate(() => {
       this.scheduled = false;
-      void this.drain();
+      this.drain().catch(() => undefined);
     });
   }
 
@@ -208,6 +230,21 @@ export class Recorder implements ToolAuditObserver {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
     }
+    // Records lost during this run (one that could not be built) get their gap record
+    // now. A loss because the spool is full cannot be written down here, so it waits.
+    if (this.dropped > 0 && this.droppedReason !== 'spool_full') {
+      await this.write([
+        {
+          kind: 'system',
+          seq: ++this.seq,
+          identity: this.options.getIdentity(),
+          at: new Date(),
+          phase: 'gap',
+          payload: { gap: { dropped: this.dropped, reason: this.droppedReason } },
+        },
+      ]);
+      this.dropped = 0;
+    }
   }
 
   private async write(items: CapturedItem[]): Promise<void> {
@@ -230,7 +267,15 @@ export class Recorder implements ToolAuditObserver {
       group = null;
     };
     for (const item of items) {
-      const record = buildRecord(item, this.options.env);
+      let record: ToolAuditRecord;
+      try {
+        record = buildRecord(item, this.options.env);
+      } catch {
+        // A record that cannot be built (a throwing lookup, an unserialisable input)
+        // costs that record, never the rest of the batch.
+        this.noteLoss('record_failed', 1);
+        continue;
+      }
       const partition = utcPartition(
         new Date(record.occurredAt),
         record.awsIdentity?.account ?? 'unknown'
@@ -240,7 +285,11 @@ export class Recorder implements ToolAuditObserver {
         await flush();
       }
       group ??= { key, partition, firstSeq: record.seq, lines: [] };
-      group.lines.push(JSON.stringify(record));
+      try {
+        group.lines.push(JSON.stringify(record));
+      } catch {
+        this.noteLoss('record_failed', 1);
+      }
     }
     await flush();
   }

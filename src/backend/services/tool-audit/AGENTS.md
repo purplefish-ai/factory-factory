@@ -35,6 +35,10 @@ panel and its tRPC router are not here yet.
 - Disabling purges. Unsent records are discarded, one `config: disabled` record
   gets a bounded attempt, then the spool and key are deleted.
   `tool-audit.service.test.ts`.
+- A settings change applies in place: the observer stays registered, so no call
+  goes unrecorded while it happens. Disabling always ends off, even if a step
+  fails, and the next start removes what it left when the saved setting is off.
+  `tool-audit.service.test.ts`.
 - Delivery goes through the person's own AWS CLI login (`aws sts` and
   `aws s3api put-object`), so no SDK is bundled and no keys are stored.
   `aws-cli.test.ts`.

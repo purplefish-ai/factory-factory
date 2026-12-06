@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
  * or process. Enabling registers the observer and the upload job; disabling
  * removes both and purges the spool and its key.
  */
+import { rm } from 'node:fs/promises';
 import { hostname, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { toolAuditObservers } from '@/backend/interceptors/tool-audit-observers';
@@ -26,7 +27,7 @@ import {
 } from '@/shared/tool-audit';
 import { AwsCli } from './aws-cli';
 import type { SessionFacts } from './record-builder';
-import { Recorder } from './recorder';
+import { OBSERVER_NAME, Recorder } from './recorder';
 import { Spool } from './spool';
 import { Uploader, type UploadTarget } from './uploader';
 
@@ -39,6 +40,18 @@ const SEGMENT_BYTES = 5 * 1024 * 1024;
 const FINAL_ATTEMPT_MS = 5000;
 
 export type ToolAuditSettings = ToolAuditConfigInput & { installationId: string | null };
+
+function parseSettings(raw: unknown): ToolAuditConfigInput {
+  const parsed = toolAuditConfigInputSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ToolAuditError('INVALID', parsed.error.issues[0]?.message ?? 'Invalid settings');
+  }
+  const input = parsed.data;
+  if (input.enabled && !(input.bucket && input.region)) {
+    throw new ToolAuditError('INCOMPLETE', 'Save a bucket and region before turning the log on');
+  }
+  return input;
+}
 
 export class ToolAuditError extends Error {
   constructor(
@@ -151,11 +164,33 @@ export class ToolAuditService {
   /** Read the saved settings once at boot. Off, this is the only cost. */
   start(): Promise<void> {
     return this.serial(async () => {
-      const settings = toSettings(await toolAuditConfigAccessor.get());
-      if (settings.enabled && settings.installationId && this.isComplete(settings)) {
-        await this.activate({ ...settings, installationId: settings.installationId });
+      try {
+        const row = await toolAuditConfigAccessor.get();
+        const settings = toSettings(row);
+        if (settings.enabled && settings.installationId && this.isComplete(settings)) {
+          await this.activate({ ...settings, installationId: settings.installationId });
+        } else if (row) {
+          // Saved as off: anything an interrupted disable left behind goes now. With no
+          // saved row (a user who never used the log) nothing is touched.
+          await this.removeLeftovers();
+        }
+      } catch (error) {
+        // A broken audit must not stop the server from starting.
+        logger.error('Tool audit log did not start', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+        await this.teardown();
       }
     });
+  }
+
+  private root(): string {
+    return join(this.baseDir(), 'tool-audit');
+  }
+
+  /** The spool, its key and the upload staging directory. */
+  private async removeLeftovers(): Promise<void> {
+    await rm(this.root(), { recursive: true, force: true });
   }
 
   async getSettings(): Promise<ToolAuditSettings> {
@@ -172,37 +207,35 @@ export class ToolAuditService {
    * before the change takes effect.
    */
   updateSettings(raw: unknown): Promise<ToolAuditSettings> {
-    return this.serial(async () => {
-      const parsed = toolAuditConfigInputSchema.safeParse(raw);
-      if (!parsed.success) {
-        throw new ToolAuditError('INVALID', parsed.error.issues[0]?.message ?? 'Invalid settings');
-      }
-      const input = parsed.data;
-      if (input.enabled && !(input.bucket && input.region)) {
-        throw new ToolAuditError(
-          'INCOMPLETE',
-          'Save a bucket and region before turning the log on'
-        );
-      }
-      const before = this.active;
-      // Turning it off announces itself in `deactivate`, which discards what is
-      // queued; a change keeps the queue, so it announces here.
-      if (before && input.enabled) {
-        await this.announce(before, 'changed', before.settings);
-      }
+    return this.serial(() => this.apply(parseSettings(raw)));
+  }
+
+  private async apply(input: ToolAuditConfigInput): Promise<ToolAuditSettings> {
+    const before = this.active;
+    if (before && input.enabled) {
+      // A change keeps the queue and keeps recording throughout: announce it to the
+      // old destination, then swap the settings in place.
+      await this.announce(before, 'changed', before.settings);
       const row = await toolAuditConfigAccessor.save(toData(input));
-      const settings = toSettings(row);
-      const installationId = row.installationId;
-      if (!input.enabled) {
-        await this.deactivate();
-      } else if (before) {
-        await this.deactivate({ keepSpool: true });
-        await this.activate({ ...settings, installationId }, 'changed');
-      } else {
-        await this.activate({ ...settings, installationId }, 'enabled');
+      before.settings = { ...toSettings(row), installationId: row.installationId };
+      return toSettings(row);
+    }
+    const row = await toolAuditConfigAccessor.save(toData(input));
+    const settings = toSettings(row);
+    if (input.enabled) {
+      try {
+        await this.activate({ ...settings, installationId: row.installationId }, 'enabled');
+      } catch (error) {
+        await this.teardown();
+        throw error;
       }
-      return settings;
-    });
+    } else if (before) {
+      // Disabling announces itself in `deactivate`, which discards what is queued.
+      await this.deactivate();
+    } else {
+      await this.removeLeftovers();
+    }
+    return settings;
   }
 
   /** Write a `config` record to the current destination and try to deliver it. */
@@ -217,26 +250,41 @@ export class ToolAuditService {
     await this.attempt(active, FINAL_ATTEMPT_MS);
   }
 
-  /** Drain the recorder and make one bounded upload attempt. Never throws. */
+  /**
+   * Drain the recorder and make one upload attempt, and return within `budgetMs`
+   * whatever the bucket does. Never throws. An attempt still running when the time
+   * is up is aborted at its next step and finishes in the background.
+   */
   private async attempt(active: Active, budgetMs: number): Promise<void> {
-    try {
+    let timer: NodeJS.Timeout | undefined;
+    const work = (async () => {
       await active.recorder.drain();
       await active.uploader.run(AbortSignal.timeout(budgetMs), true);
-    } catch (error) {
+    })().catch((error: unknown) => {
       logger.warn('Bounded audit upload failed', {
         error: error instanceof Error ? error.message : String(error),
       });
+    });
+    const expired = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, budgetMs);
+    });
+    try {
+      await Promise.race([work, expired]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   private async activate(
     settings: ToolAuditSettings & { installationId: string },
-    announce?: 'enabled' | 'changed'
+    announce?: 'enabled'
   ): Promise<void> {
     if (this.active) {
       return;
     }
-    const root = join(this.baseDir(), 'tool-audit');
+    const root = this.root();
+    // A crash can leave a compressed copy behind; it is plaintext, so it never stays.
+    await rm(join(root, 'upload'), { recursive: true, force: true });
     const spool = new Spool({
       dir: join(root, 'spool'),
       keyPath: join(root, 'spool.key'),
@@ -249,11 +297,7 @@ export class ToolAuditService {
       env: {
         installationId: settings.installationId,
         bootId: randomUUID(),
-        host: {
-          hostname: hostname(),
-          osUser: userInfo().username,
-          ffVersion: configService.getAppVersion(),
-        },
+        host: this.host(),
         resolveSession: (sessionId) => this.resolveSession?.(sessionId),
       },
       spool,
@@ -295,58 +339,73 @@ export class ToolAuditService {
   }
 
   /**
-   * Turn the log off in the process. Disabling for good purges: the records still
-   * unsent are discarded, one `config: disabled` record gets a bounded attempt, and
-   * the spool and its key are deleted. `keepSpool` is for a destination change,
-   * where what is queued still goes out.
+   * Turn the log off for good: purge. The records still unsent are discarded, one
+   * `config: disabled` record gets a bounded attempt, and the spool, its key and the
+   * staging directory are deleted. It always leaves the service off, even if a step
+   * fails; whatever is left is removed at the next start, because the saved setting
+   * is off.
    */
-  private async deactivate(options: { keepSpool?: boolean } = {}): Promise<void> {
+  private async deactivate(): Promise<void> {
     const active = this.active;
     if (!active) {
       return;
     }
     toolAuditObservers.unregister(active.recorder.name);
-    await this.runner.stop(JOB_NAME);
-    if (options.keepSpool) {
-      await active.recorder.close();
-      await active.spool.seal();
-      this.active = null;
-      return;
-    }
-    const seq = await active.recorder.abandon();
-    await active.spool.purge();
-    const last = new Recorder({
-      env: {
-        installationId: active.settings.installationId,
-        bootId: randomUUID(),
-        host: {
-          hostname: hostname(),
-          osUser: userInfo().username,
-          ffVersion: configService.getAppVersion(),
+    try {
+      await this.runner.stop(JOB_NAME);
+      const seq = await active.recorder.abandon();
+      await active.spool.purge();
+      const last = new Recorder({
+        env: {
+          installationId: active.settings.installationId,
+          bootId: randomUUID(),
+          host: this.host(),
         },
-      },
-      spool: active.spool,
-      getIdentity: () => active.uploader.getIdentity(),
-      startSeq: seq,
-    });
-    last.system('config', {
-      config: {
-        action: 'disabled',
-        bucket: active.settings.bucket,
-        prefix: active.settings.prefix,
-      },
-    });
-    await last.close();
-    await active.uploader
-      .run(AbortSignal.timeout(FINAL_ATTEMPT_MS), true)
-      .catch((error: unknown) => {
-        logger.warn('Disabled record was not delivered', {
+        spool: active.spool,
+        getIdentity: () => active.uploader.getIdentity(),
+        startSeq: seq,
+      });
+      last.system('config', {
+        config: {
+          action: 'disabled',
+          bucket: active.settings.bucket,
+          prefix: active.settings.prefix,
+        },
+      });
+      await last.close();
+      await this.attempt({ ...active, recorder: last }, FINAL_ATTEMPT_MS);
+    } catch (error) {
+      logger.warn('Disabling the audit log hit an error; leftovers are removed anyway', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      this.active = null;
+      await this.removeLeftovers().catch((error: unknown) => {
+        logger.warn('Could not remove audit leftovers; the next start retries', {
           error: error instanceof Error ? error.message : String(error),
         });
       });
-    await active.spool.purge();
-    this.active = null;
+    }
     logger.info('Tool audit log disabled and purged');
+  }
+
+  /** Put the process back in the off state after a failed start or enable. */
+  private async teardown(): Promise<void> {
+    const active = this.active;
+    this.active = null;
+    toolAuditObservers.unregister(OBSERVER_NAME);
+    if (active) {
+      active.recorder.abandon().catch(() => undefined);
+    }
+    await this.runner.stop(JOB_NAME).catch(() => undefined);
+  }
+
+  private host() {
+    return {
+      hostname: hostname(),
+      osUser: userInfo().username,
+      ffVersion: configService.getAppVersion(),
+    };
   }
 
   /** Try the saved destination: an identity check and one small object. */

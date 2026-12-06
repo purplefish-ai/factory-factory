@@ -7,7 +7,8 @@ export const MAX_REASON_CHARS = 256;
 const SECRET_PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
   {
     kind: 'pem',
-    pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+    pattern:
+      /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[A-Za-z0-9+/=\s]{0,4000})/g,
   },
   { kind: 'aws-access-key', pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b/g },
   {
@@ -26,14 +27,29 @@ const SECRET_PATTERNS: readonly { kind: string; pattern: RegExp }[] = [
   },
   { kind: 'bearer', pattern: /(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}/gi },
   {
+    // Only flags that carry a secret value: `--secret-id` and `--password-stdin` name a
+    // target or a mode and must survive.
     kind: 'flag-secret',
     pattern:
-      /(--(?:[a-z-]*(?:password|passwd|token|secret|api-key|apikey|access-key)[a-z-]*)(?:=|\s+)["']?)[^\s"']+/gi,
+      /(--(?:password|passwd|pass|token|auth-token|access-token|secret|secret-key|secret-access-key|client-secret|api-key|apikey|access-key)(?:=|\s+)["']?)(?!-|\[REDACTED)[^\s"']+/gi,
   },
   {
     kind: 'env-secret',
     pattern:
-      /(\b[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|ACCESS_KEY|PRIVATE_KEY)[A-Z0-9_]*=["']?)[^\s"']+/g,
+      /(\b[A-Za-z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_KEY|APIKEY|ACCESS_KEY|PRIVATE_KEY)[A-Za-z0-9_]*=["']?)(?!\[REDACTED)[^\s"']+/gi,
+  },
+  {
+    kind: 'api-key',
+    pattern: /\b(?:sk-[A-Za-z0-9_-]{20,}|AIza[0-9A-Za-z_-]{30,}|npm_[A-Za-z0-9]{30,})/g,
+  },
+  {
+    kind: 'jwt',
+    pattern: /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}/g,
+  },
+  {
+    // Credentials in a URL: keep the scheme and host, drop the password.
+    kind: 'url-credentials',
+    pattern: /(\b[a-z][a-z0-9+.-]*:\/\/[^\s:/@]+:)[^\s@/]+(?=@)/gi,
   },
 ];
 
@@ -105,6 +121,7 @@ const CONTENT_FIELDS = [
   'newString',
   'new_source',
   'diff',
+  'unified_diff',
   'patch',
   'new_content',
   'newContent',
@@ -154,18 +171,45 @@ function fileOps(kind: FileChange['op'], input: Record<string, unknown>): FileCh
   return [...new Set(paths)].map((path) => change(path, kind, content));
 }
 
-function redactDeep(value: unknown, counter: { count: number }): unknown {
+/** Keys whose value is a secret whatever it looks like. */
+const SECRET_KEYS =
+  /^(?:password|passwd|pass|secret|token|api[-_]?key|access[-_]?key|secret[-_]?access[-_]?key|private[-_]?key|client[-_]?secret|authorization|auth[-_]?token|access[-_]?token)$/i;
+/** A string is cut to this before the patterns run, so a huge value costs a bounded scan. */
+const MAX_SCAN_CHARS = 64 * 1024;
+const MAX_DEPTH = 8;
+
+interface Walk {
+  count: number;
+  truncated: boolean;
+}
+
+function redactDeep(value: unknown, walk: Walk, depth = 0): unknown {
   if (typeof value === 'string') {
-    const redacted = redactText(value);
-    counter.count += redacted.count;
+    let text = value;
+    if (text.length > MAX_SCAN_CHARS) {
+      text = truncateChars(text, MAX_SCAN_CHARS);
+      walk.truncated = true;
+    }
+    const redacted = redactText(text);
+    walk.count += redacted.count;
     return redacted.text;
   }
+  if (depth >= MAX_DEPTH) {
+    walk.truncated = true;
+    return '[nested]';
+  }
   if (Array.isArray(value)) {
-    return value.map((item) => redactDeep(item, counter));
+    return value.map((item) => redactDeep(item, walk, depth + 1));
   }
   if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(
-      Object.entries(value).map(([key, item]) => [key, redactDeep(item, counter)])
+      Object.entries(value).map(([key, item]) => {
+        if (typeof item === 'string' && SECRET_KEYS.test(key)) {
+          walk.count += 1;
+          return [key, '[REDACTED:key]'];
+        }
+        return [key, redactDeep(item, walk, depth + 1)];
+      })
     );
   }
   return value;
@@ -178,39 +222,66 @@ export interface ReducedInput {
   redactions: number;
 }
 
+function withoutContent(input: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(input).filter(([key]) => !CONTENT_FIELDS.includes(key)));
+}
+
+/** Shrink the largest string until the JSON fits, then fall back to a cut of the JSON itself. */
+function fitInput(reduced: Record<string, unknown>): Record<string, unknown> {
+  let current = reduced;
+  const size = () => Buffer.byteLength(JSON.stringify(current));
+  const strings = Object.values(current)
+    .filter((value): value is string => typeof value === 'string')
+    .reduce((total, value) => total + Buffer.byteLength(value), 0);
+  // When the bulk is not in top-level strings, shrinking them would only destroy the command.
+  const shrinkable = size() - strings <= MAX_INPUT_BYTES / 2;
+  for (let guard = 0; shrinkable && guard < 16 && size() > MAX_INPUT_BYTES; guard += 1) {
+    const largest = Object.entries(current)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+      .sort((a, b) => Buffer.byteLength(b[1]) - Buffer.byteLength(a[1]))[0];
+    if (!largest) {
+      break;
+    }
+    const target = Math.max(0, Buffer.byteLength(largest[1]) - (size() - MAX_INPUT_BYTES) - 16);
+    current = { ...current, [largest[0]]: truncateBytes(largest[1], target) };
+  }
+  if (size() > MAX_INPUT_BYTES) {
+    // Nested or non-string bulk: keep the start of the input, where the verb and target are.
+    // Escaping can grow the cut, so shrink it until the wrapper fits.
+    let cut = truncateBytes(JSON.stringify(current), MAX_INPUT_BYTES - 64);
+    while (Buffer.byteLength(JSON.stringify({ truncatedInput: cut })) > MAX_INPUT_BYTES) {
+      cut = truncateBytes(cut, Math.floor(Buffer.byteLength(cut) * 0.8));
+    }
+    return { truncatedInput: cut };
+  }
+  return current;
+}
+
 /**
  * What a record keeps of a tool's input. File changes keep path, operation and
- * a hash of the content, never the content: only the allow-listed path fields
- * remain. Anything else is redacted and capped at 32 KB of JSON.
+ * a hash of the content, never the content. If a file tool's input has no path
+ * field this code knows, the rest of it is kept without any content field, so
+ * the target is not lost. Anything else is redacted and capped at 32 KB of JSON.
  */
 export function reduceInput(
   kind: string | undefined,
   input: Record<string, unknown>
 ): ReducedInput {
+  let source = input;
   if (kind && FILE_KINDS.has(kind)) {
-    const files = fileOps(kind as 'edit' | 'delete' | 'move', input);
-    return { input: {}, files, truncated: false, redactions: 0 };
-  }
-  const counter = { count: 0 };
-  let reduced = redactDeep(input, counter) as Record<string, unknown>;
-  let truncated = false;
-  const size = () => Buffer.byteLength(JSON.stringify(reduced));
-  if (size() > MAX_INPUT_BYTES) {
-    truncated = true;
-    // Shrink the largest string value until the whole input fits.
-    for (let guard = 0; guard < 64 && size() > MAX_INPUT_BYTES; guard += 1) {
-      const entries = Object.entries(reduced);
-      const largest = entries
-        .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-        .sort((a, b) => Buffer.byteLength(b[1]) - Buffer.byteLength(a[1]))[0];
-      if (!largest) {
-        reduced = { truncated: true };
-        break;
-      }
-      const excess = size() - MAX_INPUT_BYTES;
-      const target = Math.max(0, Buffer.byteLength(largest[1]) - excess - 16);
-      reduced = { ...reduced, [largest[0]]: truncateBytes(largest[1], target) };
+    const files = fileOps(kind as FileChange['op'], input);
+    if (files.length > 0) {
+      return { input: {}, files, truncated: false, redactions: 0 };
     }
+    source = withoutContent(input);
   }
-  return { input: reduced, files: [], truncated, redactions: counter.count };
+  const walk: Walk = { count: 0, truncated: false };
+  const redacted = redactDeep(source, walk) as Record<string, unknown>;
+  const oversized = Buffer.byteLength(JSON.stringify(redacted)) > MAX_INPUT_BYTES;
+  return {
+    input: oversized ? fitInput(redacted) : redacted,
+    files: [],
+    truncated: walk.truncated || oversized,
+    redactions: walk.count,
+  };
 }

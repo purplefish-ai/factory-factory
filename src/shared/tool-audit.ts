@@ -19,13 +19,18 @@ export const prefixSchema = z
   .refine((value) => !(value.startsWith('/') || value.includes('//') || value.includes('..')), {
     message: 'No leading slash, empty segment or ..',
   });
-const profileSchema = z.string().regex(/^[A-Za-z0-9_.@:-]{1,128}$/, 'Not a valid profile name');
+const profileSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_.@:][A-Za-z0-9_.@:-]{0,127}$/, 'Not a valid profile name');
 const endpointSchema = z
   .string()
   .max(300)
   .refine((value) => /^https?:\/\/[^\s]+$/.test(value), 'Must be an http(s) URL');
 const kmsKeySchema = z.string().regex(/^[A-Za-z0-9:/_-]{1,2048}$/, 'Not a valid KMS key');
-const cliPathSchema = z.string().min(1).max(500);
+const cliPathSchema = z
+  .string()
+  .max(500)
+  .regex(/^\/[^\0\n]*$/, 'Use an absolute path');
 
 /** What the admin saves. Empty strings clear an optional field. */
 export const toolAuditConfigInputSchema = z.object({
@@ -171,7 +176,10 @@ export const toolAuditRecordSchema = z.object({
     })
     .optional(),
   gap: z
-    .object({ dropped: z.number().int(), reason: z.enum(['queue_full', 'spool_full']) })
+    .object({
+      dropped: z.number().int(),
+      reason: z.enum(['queue_full', 'spool_full', 'record_failed']),
+    })
     .optional(),
   redactions: z.number().int(),
 });

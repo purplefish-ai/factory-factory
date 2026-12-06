@@ -92,7 +92,7 @@ export class Uploader {
     this.spoolFull = true;
   }
 
-  private fail(error: unknown): void {
+  private fail(error: unknown, { backoff = true }: { backoff?: boolean } = {}): void {
     const cli =
       error instanceof AwsCliError ? error : new AwsCliError('upload_failed', String(error));
     if (cli.code === 'credentials_stale' || cli.code === 'credentials_missing') {
@@ -100,11 +100,14 @@ export class Uploader {
       this.identity = null;
     }
     this.failure = { code: cli.code, detail: cli.message };
-    this.failures += 1;
-    const backoff = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(this.failures, 10));
-    this.nextAttemptAt =
-      this.now() + backoff * (0.5 + (this.options.random?.() ?? Math.random()) / 2);
     logger.warn('Audit delivery failed', { code: cli.code, detail: cli.message });
+    if (!backoff) {
+      return;
+    }
+    this.failures += 1;
+    const delay = Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.min(this.failures, 10));
+    this.nextAttemptAt =
+      this.now() + delay * (0.5 + (this.options.random?.() ?? Math.random()) / 2);
   }
 
   private succeed(): void {
@@ -129,7 +132,9 @@ export class Uploader {
         this.nextAttemptAt = 0;
       }
     } catch (error) {
-      this.fail(error);
+      // Only a failed credential check: S3 may be fine (an S3-compatible store has
+      // no STS), so it does not hold back uploads. An upload failure does.
+      this.fail(error, { backoff: false });
     }
   }
 
