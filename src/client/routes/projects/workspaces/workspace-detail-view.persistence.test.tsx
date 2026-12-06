@@ -77,9 +77,13 @@ async function render(workspaceId: string, visible = true) {
 }
 
 function sizes() {
-  return Array.from(container.querySelectorAll<HTMLElement>('[data-panel]'), (panel) =>
-    Number(panel.style.flexGrow)
+  const growthFactors = Array.from(
+    container.querySelectorAll<HTMLElement>('[data-panel]'),
+    (panel) => Number(panel.style.flexGrow)
   );
+  // The library expresses relative widths as fractional flex-grow values.
+  const totalGrowth = growthFactors.reduce((sum, growth) => sum + growth, 0);
+  return growthFactors.map((growth) => Number(((growth / totalGrowth) * 100).toFixed(3)));
 }
 
 async function resize() {

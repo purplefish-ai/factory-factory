@@ -490,12 +490,16 @@
 
 /*
  * Workspace side panel open/close (see workspace-side-panel.tsx). The resizable
- * panel library owns the inline flex-grow, so the closing state overrides it.
- * Content is pinned to its open width and anchored to the right edge.
+ * library uses fractional flex-grow values. Animate both panels together so
+ * their growth factors fill the group throughout the transition.
  */
 [data-side-panel-motion] {
   overflow: hidden !important;
   justify-content: flex-end;
+}
+
+[data-side-panel-motion],
+[data-group]:has(> [data-side-panel-motion]) > #workspace-chat {
   transition: flex-grow 150ms ease-out;
 }
 
@@ -509,8 +513,13 @@
   flex-grow: 0 !important;
 }
 
+[data-group]:has(> [data-side-panel-motion='closing']) > #workspace-chat {
+  flex-grow: 1 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  [data-side-panel-motion] {
+  [data-side-panel-motion],
+  [data-group]:has(> [data-side-panel-motion]) > #workspace-chat {
     transition: none;
   }
 }
