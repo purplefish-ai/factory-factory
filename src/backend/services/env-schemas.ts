@@ -148,6 +148,20 @@ export const ConfigEnvSchema = z.object({
   AGENT_ACTIVE_GLOBAL: PositiveIntEnvSchema.catch(4),
   AGENT_WAITING_PER_DEFINITION: PositiveIntEnvSchema.catch(100),
   AGENT_SLACK_INTAKE_ENABLED: z.preprocess(parseBoolean, z.boolean()).catch(false),
+  // Managed install: the tool-audit log is configured from these and cannot be changed in the app.
+  // Accepts 1 and true: a lock that silently ignored `1` would fail open.
+  TOOL_AUDIT_LOCKED: z
+    .preprocess(
+      (value) => typeof value === 'string' && ['1', 'true'].includes(value.trim().toLowerCase()),
+      z.boolean()
+    )
+    .catch(false),
+  TOOL_AUDIT_BUCKET: z.string().optional().catch(undefined),
+  TOOL_AUDIT_REGION: z.string().optional().catch(undefined),
+  TOOL_AUDIT_PREFIX: z.string().optional().catch(undefined),
+  TOOL_AUDIT_PROFILE: z.string().optional().catch(undefined),
+  TOOL_AUDIT_ENDPOINT_URL: z.string().optional().catch(undefined),
+  TOOL_AUDIT_KMS_KEY_ID: z.string().optional().catch(undefined),
   PR_DISCOVERY_CANDIDATE_LIMIT: PositiveIntEnvSchema.catch(100),
   PR_DISCOVERY_REPOSITORY_LIMIT: PositiveIntEnvSchema.catch(10),
   WEBSOCKET_MAX_FRAME_BYTES: z.coerce

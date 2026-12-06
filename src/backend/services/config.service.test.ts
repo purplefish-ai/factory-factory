@@ -492,6 +492,38 @@ describe('Slack event intake gate', () => {
   });
 });
 
+describe('tool audit lock', () => {
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+    configService.reload();
+  });
+  it.each(['1', 'true', 'TRUE', ' 1 '])('locks for %j', (value) => {
+    process.env.TOOL_AUDIT_LOCKED = value;
+    configService.reload();
+    expect(configService.getToolAuditLock().locked).toBe(true);
+  });
+  it.each([undefined, '', '0', 'false', 'yes'])('stays unlocked for %j', (value) => {
+    if (value === undefined) {
+      Reflect.deleteProperty(process.env, 'TOOL_AUDIT_LOCKED');
+    } else {
+      process.env.TOOL_AUDIT_LOCKED = value;
+    }
+    configService.reload();
+    expect(configService.getToolAuditLock().locked).toBe(false);
+  });
+  it('carries the destination a managed install sets', () => {
+    process.env.TOOL_AUDIT_LOCKED = '1';
+    process.env.TOOL_AUDIT_BUCKET = 'audit';
+    process.env.TOOL_AUDIT_REGION = 'us-east-1';
+    configService.reload();
+    expect(configService.getToolAuditLock().settings).toMatchObject({
+      bucket: 'audit',
+      region: 'us-east-1',
+      prefix: '',
+    });
+  });
+});
+
 describe('release check configuration', () => {
   afterEach(() => {
     process.env = { ...ORIGINAL_ENV };

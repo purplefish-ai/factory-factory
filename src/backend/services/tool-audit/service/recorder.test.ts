@@ -12,7 +12,10 @@ const env: RecordEnv = {
   installationId: 'inst-1',
   bootId: 'boot-1',
   host: { hostname: 'laptop', osUser: 'jane', ffVersion: '0.5.16' },
-  resolveSession: (sessionId) =>
+};
+
+const facts = (sessionId: string) =>
+  Promise.resolve(
     sessionId === 's1'
       ? {
           model: 'sonnet',
@@ -21,8 +24,8 @@ const env: RecordEnv = {
           projectId: 'p1',
           branch: 'feat',
         }
-      : undefined,
-};
+      : undefined
+  );
 
 let root: string;
 let spool: Spool;
@@ -75,7 +78,13 @@ async function readRaw(): Promise<ToolAuditRecord[]> {
 const read = readRaw;
 
 function make(options: Partial<ConstructorParameters<typeof Recorder>[0]> = {}) {
-  return new Recorder({ env, spool, getIdentity: () => null, ...options });
+  return new Recorder({
+    env,
+    spool,
+    getIdentity: () => null,
+    resolveSession: facts,
+    ...options,
+  });
 }
 
 describe('Recorder', () => {
@@ -474,27 +483,15 @@ describe('Recorder', () => {
 
   it('loses only the record that cannot be built, and reports it', async () => {
     const losses: [string, number][] = [];
-    const throwing = {
-      ...env,
-      resolveSession: (sessionId: string) => {
-        if (sessionId === 'bad') {
-          throw new Error('lookup failed');
-        }
-        return undefined;
+    const recorder = make({ onLoss: (reason, count) => losses.push([reason, count]) });
+    const hostile = event({ phase: 'intent', toolUseId: 'b' });
+    Object.defineProperty(hostile, 'input', {
+      get() {
+        throw new Error('unreadable input');
       },
-    };
-    const recorder = make({
-      env: throwing,
-      onLoss: (reason, count) => losses.push([reason, count]),
     });
     recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
-    recorder.observe(
-      event({
-        phase: 'intent',
-        toolUseId: 'b',
-        context: { sessionId: 'bad', timestamp: new Date() },
-      })
-    );
+    recorder.observe(hostile);
     recorder.observe(event({ phase: 'intent', toolUseId: 'c' }));
     await expect(recorder.close()).resolves.toBeUndefined();
     const records = await read();
@@ -506,6 +503,30 @@ describe('Recorder', () => {
       dropped: 1,
       reason: 'record_failed',
     });
+  });
+
+  it('records with empty session fields when the session lookup fails, and looks each session up once', async () => {
+    const lookup = vi.fn((sessionId: string) =>
+      sessionId === 'bad' ? Promise.reject(new Error('db down')) : facts(sessionId)
+    );
+    const recorder = make({ resolveSession: lookup });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    recorder.observe(event({ phase: 'completed', toolUseId: 'a', result: { isError: false } }));
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolUseId: 'b',
+        context: { sessionId: 'bad', timestamp: new Date() },
+      })
+    );
+    await recorder.close();
+    const records = (await read()).filter((record) => record.phase !== 'gap');
+    expect(records.map((record) => record.actor?.model ?? null)).toEqual([
+      'sonnet',
+      'sonnet',
+      null,
+    ]);
+    expect(lookup).toHaveBeenCalledTimes(2);
   });
 
   it('survives an input that cannot be serialised', async () => {

@@ -13,7 +13,11 @@ vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }));
 vi.mock('@/backend/services/config.service', () => ({
-  configService: { getBaseDir: () => '/unused', getAppVersion: () => '0.0.0-test' },
+  configService: {
+    getBaseDir: () => '/unused',
+    getAppVersion: () => '0.0.0-test',
+    getToolAuditLock: () => ({ locked: false, settings: {} }),
+  },
 }));
 
 type Row = {
@@ -85,8 +89,14 @@ const exec: Exec = async (_file, args) => {
   return { stdout: '{}', stderr: '' };
 };
 
-function make() {
-  return new ToolAuditService({ runner, cli: new AwsCli(exec), baseDir: () => root });
+function make(
+  lock?: ConstructorParameters<typeof ToolAuditService>[0] extends infer D
+    ? D extends { lock?: infer L }
+      ? L
+      : never
+    : never
+) {
+  return new ToolAuditService({ runner, cli: new AwsCli(exec), baseDir: () => root, lock });
 }
 
 function emitIntent(command = 'aws s3 rm s3://prod-bucket/key') {
@@ -319,6 +329,60 @@ describe('ToolAuditService when on', () => {
     const after = puts.filter((put) => put.body.includes('after-change'));
     expect(after.length).toBeGreaterThan(0);
     expect(after.every((put) => put.bucket === 'other-bucket')).toBe(true);
+  });
+
+  it('refuses every change on a managed install', async () => {
+    const service = make(() => ({
+      locked: true,
+      settings: { bucket: '', region: '', prefix: '', profile: '', endpointUrl: '', kmsKeyId: '' },
+    }));
+    expect(service.isLocked()).toBe(true);
+    await expect(service.updateSettings(valid)).rejects.toMatchObject({ code: 'LOCKED' });
+    await expect(service.updateSettings({ ...valid, enabled: false })).rejects.toMatchObject({
+      code: 'LOCKED',
+    });
+    expect(toolAuditObservers.has()).toBe(false);
+  });
+
+  it('configures itself from the environment on a managed install', async () => {
+    const lock = () => ({
+      locked: true,
+      settings: {
+        bucket: 'managed-bucket',
+        region: 'eu-west-1',
+        prefix: 'sec',
+        profile: 'audit',
+        endpointUrl: '',
+        kmsKeyId: '',
+      },
+    });
+    const service = make(lock);
+    await service.start();
+    expect(toolAuditObservers.has()).toBe(true);
+    expect(await service.getSettings()).toMatchObject({
+      enabled: true,
+      bucket: 'managed-bucket',
+      region: 'eu-west-1',
+      prefix: 'sec',
+      profile: 'audit',
+    });
+    await service.shutdown();
+  });
+
+  it('leaves a managed install off when its environment names no usable destination', async () => {
+    const service = make(() => ({
+      locked: true,
+      settings: {
+        bucket: 'Not_Valid',
+        region: 'us-east-1',
+        prefix: '',
+        profile: '',
+        endpointUrl: '',
+        kmsKeyId: '',
+      },
+    }));
+    await service.start();
+    expect(toolAuditObservers.has()).toBe(false);
   });
 
   it('removes what an interrupted disable left behind when started saved as off', async () => {
