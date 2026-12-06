@@ -397,15 +397,10 @@ test('reading clamped to the bottom by rewind does not resume following', async 
   const jump = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
   await expect(jump).toBeVisible();
   await page.getByRole('button', { name: 'Rewind', exact: true }).click();
-  const lastRow = viewport.locator('[data-transcript-key="m-1"]');
-  await expect(lastRow).toBeAttached();
-  // The estimated spacer can briefly fit while the remaining rows are still measuring.
+  // The saved anchor moves into the rewound window only after restoration commits.
   await expect
-    .poll(async () => {
-      const [row, bounds] = await Promise.all([lastRow.boundingBox(), viewport.boundingBox()]);
-      return row && bounds ? row.y + row.height - bounds.y - bounds.height : Infinity;
-    })
-    .toBeLessThanOrEqual(1);
+    .poll(() => page.evaluate(() => localStorage.getItem('workspace-panel-scroll-fixture-W1')))
+    .toMatch(/"key":"(?:m-[01]|transcript:header)"/);
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await expect(jump).toBeHidden();
   const top = await viewport.evaluate((element) => element.scrollTop);

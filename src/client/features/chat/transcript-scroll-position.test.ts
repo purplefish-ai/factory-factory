@@ -133,18 +133,21 @@ it('uses clamped pixels when the saved key vanished without changing intent', ()
   expect(missing.intent).toBe('reading');
 });
 
-it('waits for the measured bottom when a rewind removes the saved key', () => {
-  const h = harness();
-  const missing = { ...h.position, anchor: { key: 'removed', offset: 10 } };
-  Object.defineProperty(h.viewport, 'scrollHeight', { value: 500 });
-  expect(h.positioner.restore(missing)).toEqual({ measured: false, reached: true });
-  expect(h.viewport.scrollTop).toBe(0);
+it.each([0, 700])(
+  'waits for a measured bottom when the estimated max is 0 and the target is %s',
+  (top) => {
+    const h = harness();
+    const missing = { ...h.position, top, anchor: { key: 'removed', offset: 10 } };
+    Object.defineProperty(h.viewport, 'scrollHeight', { value: 500 });
+    expect(h.positioner.restore(missing)).toEqual({ measured: false, reached: true });
+    expect(h.viewport.scrollTop).toBe(0);
 
-  h.measure();
-  Object.defineProperty(h.viewport, 'scrollHeight', { value: 544 });
-  expect(h.positioner.restore(missing)).toEqual({ measured: true, reached: true });
-  expect(h.viewport.scrollTop).toBe(44);
-});
+    h.measure();
+    Object.defineProperty(h.viewport, 'scrollHeight', { value: 544 });
+    expect(h.positioner.restore(missing)).toEqual({ measured: true, reached: true });
+    expect(h.viewport.scrollTop).toBe(Math.min(top, 44));
+  }
+);
 it('following requires a measured last row and re-evaluates growing extent', () => {
   const h = harness();
   const following: TranscriptPosition = { intent: 'following', top: 0, left: 0 };

@@ -103,7 +103,7 @@ export function createTranscriptPositioner(
     }
     const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
     // After a rewind the estimated extent may fit the viewport until the remaining rows mount.
-    const clampedToEnd = top > maxTop;
+    const atEstimatedEnd = top >= maxTop;
     top = Math.min(Math.max(0, top), maxTop);
     if (written === null || Math.abs(written - top) > 1) {
       engine.cancelScroll();
@@ -115,7 +115,7 @@ export function createTranscriptPositioner(
       written = top;
     }
     return {
-      measured: !clampedToEnd || isEndMeasured(),
+      measured: !atEstimatedEnd || isEndMeasured(),
       reached: Math.abs(viewport.scrollTop - top) <= 1,
     };
   };
