@@ -34,13 +34,35 @@ export class AcpPermissionBridge {
     private readonly onCancelled?: (requestId: string) => void,
     private readonly automaticPermission?: (
       params: RequestPermissionRequest
-    ) => RequestPermissionResponse | undefined
+    ) => RequestPermissionResponse | undefined,
+    /** Told how each request ended. It must not throw or wait: it only observes. */
+    private readonly onDecided?: (
+      params: RequestPermissionRequest,
+      response: RequestPermissionResponse,
+      decidedBy: 'user' | 'automatic'
+    ) => void
   ) {}
 
   resolveAutomaticPermission(
     params: RequestPermissionRequest
   ): RequestPermissionResponse | undefined {
-    return this.automaticPermission?.(params);
+    const response = this.automaticPermission?.(params);
+    if (response) {
+      this.decided(params, response, 'automatic');
+    }
+    return response;
+  }
+
+  private decided(
+    params: RequestPermissionRequest,
+    response: RequestPermissionResponse,
+    decidedBy: 'user' | 'automatic'
+  ): void {
+    try {
+      this.onDecided?.(params, response, decidedBy);
+    } catch (error) {
+      logger.warn('Failed to report permission decision', { error });
+    }
   }
 
   /**
@@ -58,11 +80,9 @@ export class AcpPermissionBridge {
     return new Promise<RequestPermissionResponse>((resolve) => {
       const existing = this.pending.get(requestId);
       if (existing) {
-        existing.resolve({
-          outcome: {
-            outcome: 'cancelled',
-          },
-        });
+        const replaced: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
+        existing.resolve(replaced);
+        this.decided(existing.params, replaced, 'automatic');
       }
 
       this.pending.set(requestId, { resolve, params });
@@ -81,7 +101,7 @@ export class AcpPermissionBridge {
     }
 
     this.pending.delete(requestId);
-    entry.resolve({
+    const response: RequestPermissionResponse = {
       ...(answers && Object.keys(answers).length > 0
         ? {
             _meta: {
@@ -95,7 +115,9 @@ export class AcpPermissionBridge {
         outcome: 'selected',
         optionId,
       },
-    });
+    };
+    entry.resolve(response);
+    this.decided(entry.params, response, 'user');
     return true;
   }
 
@@ -122,7 +144,9 @@ export class AcpPermissionBridge {
   }
 
   private finishCancellation(requestId: string, entry: PendingPermission): void {
-    entry.resolve({ outcome: { outcome: 'cancelled' } });
+    const cancelled: RequestPermissionResponse = { outcome: { outcome: 'cancelled' } };
+    entry.resolve(cancelled);
+    this.decided(entry.params, cancelled, 'automatic');
     try {
       this.onCancelled?.(requestId);
     } catch (error) {
