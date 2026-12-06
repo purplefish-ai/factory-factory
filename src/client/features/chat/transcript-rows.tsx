@@ -20,6 +20,7 @@ interface Props {
   layout: TranscriptLayout;
   engine: Virtualizer<HTMLDivElement, HTMLDivElement>;
   totalSize: number;
+  positioningInitialRows?: boolean;
   header?: ReactNode;
   contentClassName?: string;
 }
@@ -90,6 +91,7 @@ export function TranscriptRows({
   layout,
   engine,
   totalSize,
+  positioningInitialRows,
   header,
   contentClassName,
 }: Props) {
@@ -148,7 +150,15 @@ export function TranscriptRows({
               ))}
             </div>
           ) : (
-            <div style={{ height: totalSize, position: 'relative', width: '100%' }}>
+            <div
+              style={{
+                height: totalSize,
+                position: 'relative',
+                width: '100%',
+                // Keep layout measurable while the first virtual window settles.
+                visibility: positioningInitialRows ? 'hidden' : undefined,
+              }}
+            >
               {engine.getVirtualItems().map((row) => {
                 const item = layout.messages[row.index - layout.headerOffset];
                 return (

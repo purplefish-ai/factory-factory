@@ -10,6 +10,7 @@ interface Options {
   port: TranscriptScrollPort;
   onChange: (state: TranscriptScrollState) => void;
   onPositionChange: (position: TranscriptPosition) => void;
+  onRestoreStalled: () => void;
 }
 
 /** Owns policy and cancellation; the port owns measured positioning. */
@@ -18,6 +19,7 @@ export function createTranscriptScrollController({
   port,
   onChange,
   onPositionChange,
+  onRestoreStalled,
 }: Options) {
   let intent = initialIntent;
   let phase: TranscriptScrollState['phase'] = 'suspended';
@@ -91,6 +93,7 @@ export function createTranscriptScrollController({
     if (attempts >= 12) {
       stalled = true;
       port.cancelPositioning();
+      onRestoreStalled();
       return;
     }
     schedule();

@@ -41,7 +41,9 @@ export const EarlierMessagesFailed: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button', { name: /^Retry$/ })).toBeVisible();
+    await expect(
+      await within(canvasElement).findByRole('button', { name: /^Retry$/ })
+    ).toBeVisible();
   },
 };
 

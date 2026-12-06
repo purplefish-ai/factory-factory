@@ -1,10 +1,7 @@
 # Chat feature
 
-The client side of one agent session's chat: the WebSocket connection, frame
-validation and load hydration, reducer state, the transcript surface and the
-composer. The [features guide](../AGENTS.md) covers barrels and shared code.
-Bare file names below are in this directory; paths that start with `src/` are
-from the repository root.
+The [features guide](../AGENTS.md) covers barrels and shared code. Paths
+starting with `src/` or `e2e/` are relative to the repository root.
 
 ## Owns, and does not own
 
@@ -75,6 +72,9 @@ The barrel is `index.ts`. Callers in routes and other features must:
   `transcript-scroll-events.test.ts`, `transcript-scroll-controller.test.ts`.
 - A suspended or disposed scroll controller runs no pending frame and persists
   no position. `transcript-scroll-controller.test.ts`.
+- After hydration, the virtualized window starts near the tail or saved message
+  and stays measurable and hidden until positioning resolves or stalls.
+  `e2e/transcript-scroll.spec.ts`, `e2e/sandbox/reload.spec.ts`.
 - The thinking footer stays mounted outside the transcript viewport as work
   starts and stops. `chat-transcript.test.tsx`.
 
@@ -98,8 +98,8 @@ The barrel is `index.ts`. Callers in routes and other features must:
   `transcript-scroll-position.ts`: keyed row offsets.
 - `thinking-footer.tsx`, `thinking-preview.ts`: the reserved footer and its text
   cleanup. `agent-error-strip.tsx`: the pinned runtime error.
-- [Streaming Markdown](../../../../docs/performance/streaming-markdown.md): how
-  the live reply renders.
+- [Streaming Markdown](../../../../docs/performance/streaming-markdown.md): live
+  reply rendering.
 
 ## Checks
 

@@ -20,6 +20,10 @@ import type {
   TranscriptScrollState,
 } from './transcript-scroll.types';
 
+const ESTIMATED_ROW_HEIGHT = 80;
+const ROW_GAP = 8;
+const PADDING_END = 16;
+
 interface Measurement {
   width: number;
   height: number;
@@ -55,6 +59,7 @@ export function useTranscriptScroll(
   const committedTotal = useRef(-1);
   const livePosition = useRef<TranscriptPosition | null>(null);
   const [hasContentBelow, setHasContentBelow] = useState(false);
+  const [initialPositionResolved, setInitialPositionResolved] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [state, setState] = useState<TranscriptScrollState>({
     intent: options.initialIntent,
@@ -106,6 +111,9 @@ export function useTranscriptScroll(
       },
       onChange: (next) => {
         stateRef.current = next;
+        if (next.phase === 'ready') {
+          setInitialPositionResolved(true);
+        }
         setState((previous) =>
           previous.intent === next.intent && previous.phase === next.phase ? previous : next
         );
@@ -114,6 +122,7 @@ export function useTranscriptScroll(
         livePosition.current = position;
         latest.current.onPositionChange?.(position);
       },
+      onRestoreStalled: () => setInitialPositionResolved(true),
     });
     controller.current = current;
     const events = observeTranscriptScroll(viewport, current);
@@ -152,6 +161,31 @@ export function useTranscriptScroll(
     [rowKeys]
   );
   const leadingHeader = rowKeys[0] === 'transcript:header';
+  // The stable history row already contributes one gap before content.
+  const paddingStart = leadingHeader && anchorHeaderToContent ? 8 : 16;
+  const initialOffset = () => {
+    if (!viewport || initialPositionResolved || rowKeys.length === 0) {
+      return 0;
+    }
+    const rowStride = ESTIMATED_ROW_HEIGHT + ROW_GAP;
+    const maxOffset = Math.max(
+      0,
+      paddingStart + rowKeys.length * rowStride - ROW_GAP + PADDING_END - viewport.clientHeight
+    );
+    // An already mounted transcript can hydrate again with a newer reading anchor.
+    const initialPosition = livePosition.current ?? options.initialPosition;
+    const { initialIntent } = options;
+    if ((initialPosition?.intent ?? initialIntent) === 'following') {
+      return maxOffset;
+    }
+    const anchor = initialPosition?.anchor;
+    const index = anchor ? rowKeys.indexOf(anchor.key) : -1;
+    const offset =
+      anchor && index >= 0
+        ? paddingStart + index * rowStride + anchor.offset
+        : (initialPosition?.top ?? 0);
+    return Math.max(0, Math.min(offset, maxOffset));
+  };
   // A banner/image can resize while scrolled out of view. Keep this one
   // leading row measured so its size and native compensation stay current.
   const rangeExtractor = useCallback(
@@ -165,12 +199,12 @@ export function useTranscriptScroll(
     count: rowKeys.length,
     getScrollElement: () => viewport,
     getItemKey,
-    estimateSize: () => 80,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: 5,
-    // The stable history row already contributes one 8px gap before content.
-    paddingStart: leadingHeader && anchorHeaderToContent ? 8 : 16,
-    paddingEnd: 16,
-    gap: 8,
+    paddingStart,
+    paddingEnd: PADDING_END,
+    gap: ROW_GAP,
+    initialOffset,
     rangeExtractor,
     anchorTo: 'start',
     followOnAppend: false,
@@ -212,6 +246,9 @@ export function useTranscriptScroll(
   const totalSize = engine.getTotalSize();
 
   useLayoutEffect(() => {
+    if (!options.ready) {
+      setInitialPositionResolved(false);
+    }
     const current = controller.current;
     if (!(current && viewport)) {
       return;
@@ -222,7 +259,7 @@ export function useTranscriptScroll(
       current.suspend();
     }
     return () => current.suspend();
-  }, [enabled, viewport]);
+  }, [enabled, options.ready, viewport]);
 
   const previousLayout = useRef<{
     keys: string[];
@@ -289,6 +326,7 @@ export function useTranscriptScroll(
     engine,
     totalSize,
     state,
+    initialPositionResolved,
     hasContentBelow,
     jumpToLatest: () => controller.current?.jumpToLatest(),
     jumpToMessage: (key: string) => controller.current?.jumpToMessage(key),

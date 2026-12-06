@@ -7,7 +7,7 @@ import { StickyUserMessage } from './sticky-user-message';
 import { ThinkingFooter } from './thinking-footer';
 import type { TranscriptDisplayProps } from './transcript-display.types';
 import { TranscriptHistoryHeader } from './transcript-history-header';
-import { useTranscriptLayout } from './transcript-layout';
+import { TranscriptStartupIndicator, useTranscriptLayout } from './transcript-layout';
 import { TranscriptRows } from './transcript-rows';
 import type { TranscriptScrollOptions } from './transcript-scroll.types';
 import type { TranscriptHistoryControls } from './use-transcript-history';
@@ -61,8 +61,22 @@ function TranscriptInstance({
     banner
   );
   const layout = useTranscriptLayout(display, Boolean(header));
-  const { engine, totalSize, state, hasContentBelow, jumpToLatest, jumpToMessage } =
-    useTranscriptScroll(viewport, layout.keys, scroll, Boolean(history));
+  const {
+    engine,
+    totalSize,
+    state,
+    initialPositionResolved,
+    hasContentBelow,
+    jumpToLatest,
+    jumpToMessage,
+  } = useTranscriptScroll(
+    viewport,
+    layout.keys,
+    { ...scroll, ready: !display.loadingSession },
+    Boolean(history)
+  );
+  const positioningInitialRows =
+    !display.loadingSession && layout.messages.length > 0 && !initialPositionResolved;
   useEffect(() => {
     if (
       !(viewport && history) ||
@@ -100,10 +114,16 @@ function TranscriptInstance({
             layout={layout}
             engine={engine}
             totalSize={totalSize}
+            positioningInitialRows={positioningInitialRows}
             header={header}
             contentClassName={contentClassName}
           />
         </div>
+        {positioningInitialRows && (
+          <div className="pointer-events-none absolute inset-x-0 top-0 px-4 py-4">
+            <TranscriptStartupIndicator props={display} label="Preparing messages…" />
+          </div>
+        )}
         <StickyUserMessage
           viewport={viewport}
           engine={engine}
@@ -116,19 +136,22 @@ function TranscriptInstance({
           }
           onJump={jumpToMessage}
         />
-        {state.intent === 'reading' && scroll.ready && hasContentBelow && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={jumpToLatest}
-              className="pointer-events-auto rounded-full"
-            >
-              <ArrowDownIcon />
-              Scroll to bottom
-            </Button>
-          </div>
-        )}
+        {state.intent === 'reading' &&
+          scroll.ready &&
+          !positioningInitialRows &&
+          hasContentBelow && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={jumpToLatest}
+                className="pointer-events-auto rounded-full"
+              >
+                <ArrowDownIcon />
+                Scroll to bottom
+              </Button>
+            </div>
+          )}
       </div>
       {thinkingInFooter && (
         <ThinkingFooter

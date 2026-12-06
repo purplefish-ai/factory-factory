@@ -30,6 +30,33 @@ export const ShortReadingTranscript: Story = {
   },
 };
 
+export const ColdFollowTranscript: Story = {
+  args: {
+    loadingSession: false,
+    messages: Array.from({ length: 40 }, (_, index) =>
+      createAssistantMessage(
+        `Message ${index}. ${'Variable height transcript. '.repeat(index % 8)}`,
+        index
+      )
+    ),
+    scroll: {
+      identity: 'cold-follow',
+      active: true,
+      ready: true,
+      initialIntent: 'following',
+      initialPosition: null,
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const viewport = canvas.getByTestId('transcript-viewport');
+    await waitFor(() => expect(canvas.getByText(/^Message 39\./)).toBeVisible());
+    await expect(
+      viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop
+    ).toBeLessThanOrEqual(1);
+  },
+};
+
 /** Exercise composer growth and clearing next to a scrollable transcript. */
 function ComposerScrollPreview(args: ComponentProps<typeof ChatTranscript>) {
   const [draft, setDraft] = useState('');

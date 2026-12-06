@@ -26,11 +26,13 @@ function harness(initialIntent: 'following' | 'reading' = 'following') {
   };
   const onChange = vi.fn();
   const onPositionChange = vi.fn();
+  const onRestoreStalled = vi.fn();
   const controller = createTranscriptScrollController({
     initialIntent,
     port,
     onChange,
     onPositionChange,
+    onRestoreStalled,
   });
   const frame = () => {
     const callbacks = [...frames.values()];
@@ -42,7 +44,17 @@ function harness(initialIntent: 'following' | 'reading' = 'following') {
     frame();
     frame();
   };
-  return { controller, port, onChange, onPositionChange, frames, frame, ready, position };
+  return {
+    controller,
+    port,
+    onChange,
+    onPositionChange,
+    onRestoreStalled,
+    frames,
+    frame,
+    ready,
+    position,
+  };
 }
 
 describe('transcript scroll intent', () => {
@@ -144,6 +156,7 @@ describe('transcript restoration lifecycle', () => {
     }
     expect(h.port.restorePosition).toHaveBeenCalledTimes(12);
     expect(h.frames.size).toBe(0);
+    expect(h.onRestoreStalled).toHaveBeenCalledOnce();
     expect(h.onPositionChange).not.toHaveBeenCalled();
     expect(h.port.cancelPositioning).toHaveBeenCalled();
     h.controller.layoutChanged();

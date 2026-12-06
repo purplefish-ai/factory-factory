@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { type ComponentProps, useState } from 'react';
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { createUserMessage } from '@/lib/claude.fixture';
 import type { ChatTranscript } from './chat-transcript';
 import {
@@ -58,7 +58,7 @@ export const QueuedMessageSteering: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const steer = canvas.getByRole('button', { name: 'Steer queued message' });
+    const steer = await canvas.findByRole('button', { name: 'Steer queued message' });
     const cancel = canvas.getByRole('button', { name: 'Cancel queued message' });
     const steerBox = steer.getBoundingClientRect();
     const cancelBox = cancel.getBoundingClientRect();
@@ -98,7 +98,7 @@ export const QueuedMessageSteeringPending: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const steer = canvas.getByRole('button', { name: 'Steering queued message' });
+    const steer = await canvas.findByRole('button', { name: 'Steering queued message' });
     await expect(steer).toBeDisabled();
     await expect(steer).toHaveTextContent('Steering…');
     await expect(steer).toHaveAttribute('aria-busy', 'true');
@@ -193,7 +193,7 @@ export const SendingImage: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Can you explain this image?')).toBeVisible();
+    await waitFor(() => expect(canvas.getByText('Can you explain this image?')).toBeVisible());
     await expect(canvas.getByText('Sending…')).toBeVisible();
   },
 };

@@ -1,10 +1,19 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { recordFirstMessageFrame } from './support/transcript-first-frame';
 
 function gap(viewport: Locator) {
   return viewport.evaluate((element) =>
     Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop)
   );
 }
+
+test('the first populated frame follows the measured tail', async ({ page }) => {
+  await recordFirstMessageFrame(page);
+  await page.goto('/__transcript-scroll');
+  const viewport = page.getByTestId('transcript-viewport');
+  await expect(viewport).toHaveAttribute('data-first-message-gap', /^[01]$/);
+  await expect(viewport).toHaveAttribute('data-first-mounted-message', /^m-[2-3]\d$/);
+});
 
 async function expectCompletedHistory(page: Page, firstRowKey = 'm--100') {
   const viewport = page.getByTestId('transcript-viewport');
@@ -373,7 +382,9 @@ test('hydration suspends positioning and keeps the committed reading anchor', as
   await page.getByRole('button', { name: 'Toggle hydration', exact: true }).click();
   await expect(viewport).toContainText('Loading session…');
   await page.getByRole('button', { name: 'Append burst', exact: true }).click();
+  await recordFirstMessageFrame(page, true);
   await page.getByRole('button', { name: 'Toggle hydration', exact: true }).click();
+  await expect(viewport).toHaveAttribute('data-first-message-frame', anchor.key);
   await expectAnchor(viewport, anchor);
 });
 
@@ -386,7 +397,10 @@ test('reading clamped to the bottom by rewind does not resume following', async 
   const jump = page.getByRole('button', { name: 'Scroll to bottom', exact: true });
   await expect(jump).toBeVisible();
   await page.getByRole('button', { name: 'Rewind', exact: true }).click();
-  await expect(viewport.locator('[data-transcript-key="m-1"]')).toBeAttached();
+  // The saved anchor moves into the rewound window only after restoration commits.
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('workspace-panel-scroll-fixture-W1')))
+    .toMatch(/"key":"(?:m-[01]|transcript:header)"/);
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await expect(jump).toBeHidden();
   const top = await viewport.evaluate((element) => element.scrollTop);
@@ -448,7 +462,9 @@ test('workspace round trip and reload restore real persisted keyed positions', a
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
   await expectAnchor(viewport, anchor);
+  await recordFirstMessageFrame(page);
   await page.reload();
+  await expect(viewport).toHaveAttribute('data-first-message-frame', anchor.key);
   await expectAnchor(viewport, anchor);
 });
 
