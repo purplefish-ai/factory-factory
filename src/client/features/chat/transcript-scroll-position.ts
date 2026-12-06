@@ -59,6 +59,10 @@ export function createTranscriptPositioner(
       engine.scrollToEnd({ behavior: 'instant' });
     }
   };
+  const isEndMeasured = () => {
+    const index = engine.options.count - 1;
+    return index < 0 || isMeasured(String(engine.options.getItemKey(index)));
+  };
   const readingTop = (position: TranscriptPosition) => {
     let top = position.top;
     const anchor = position.anchor;
@@ -88,10 +92,8 @@ export function createTranscriptPositioner(
     }
     if (position.intent === 'following') {
       scrollToEnd();
-      const key =
-        engine.options.count > 0 ? engine.options.getItemKey(engine.options.count - 1) : null;
       return {
-        measured: key === null || isMeasured(String(key)),
+        measured: isEndMeasured(),
         reached: viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1,
       };
     }
@@ -99,7 +101,10 @@ export function createTranscriptPositioner(
     if (top === null) {
       return { measured: false, reached: false };
     }
-    top = Math.min(Math.max(0, top), Math.max(0, viewport.scrollHeight - viewport.clientHeight));
+    const maxTop = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+    // After a rewind the estimated extent may fit the viewport until the remaining rows mount.
+    const clampedToEnd = top > maxTop;
+    top = Math.min(Math.max(0, top), maxTop);
     if (written === null || Math.abs(written - top) > 1) {
       engine.cancelScroll();
       engine.scrollToOffset(top, { behavior: 'instant' });
@@ -109,7 +114,10 @@ export function createTranscriptPositioner(
       );
       written = top;
     }
-    return { measured: true, reached: Math.abs(viewport.scrollTop - top) <= 1 };
+    return {
+      measured: !clampedToEnd || isEndMeasured(),
+      reached: Math.abs(viewport.scrollTop - top) <= 1,
+    };
   };
   return {
     restore,

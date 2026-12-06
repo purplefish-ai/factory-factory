@@ -9,7 +9,7 @@ import type { TranscriptPosition } from './transcript-scroll.types';
 function harness() {
   const viewport = document.createElement('div');
   Object.defineProperties(viewport, {
-    scrollHeight: { value: 3000 },
+    scrollHeight: { value: 3000, configurable: true },
     clientHeight: { value: 500 },
     scrollWidth: { value: 500 },
     clientWidth: { value: 500 },
@@ -127,9 +127,23 @@ it('uses clamped pixels when the saved key vanished without changing intent', ()
     left: 0,
     anchor: { key: 'removed', offset: 10 },
   };
+  h.measure();
   expect(h.positioner.restore(missing)).toEqual({ measured: true, reached: true });
   expect(h.viewport.scrollTop).toBe(2500);
   expect(missing.intent).toBe('reading');
+});
+
+it('waits for the measured bottom when a rewind removes the saved key', () => {
+  const h = harness();
+  const missing = { ...h.position, anchor: { key: 'removed', offset: 10 } };
+  Object.defineProperty(h.viewport, 'scrollHeight', { value: 500 });
+  expect(h.positioner.restore(missing)).toEqual({ measured: false, reached: true });
+  expect(h.viewport.scrollTop).toBe(0);
+
+  h.measure();
+  Object.defineProperty(h.viewport, 'scrollHeight', { value: 544 });
+  expect(h.positioner.restore(missing)).toEqual({ measured: true, reached: true });
+  expect(h.viewport.scrollTop).toBe(44);
 });
 it('following requires a measured last row and re-evaluates growing extent', () => {
   const h = harness();
