@@ -104,7 +104,7 @@ function firstLine(text: string): string {
   return line.trim().slice(0, 300);
 }
 
-function base(target: AwsCliTarget): string[] {
+function base(target: AwsCliTarget, { s3 }: { s3: boolean }): string[] {
   return [
     '--no-cli-pager',
     '--cli-connect-timeout',
@@ -113,7 +113,8 @@ function base(target: AwsCliTarget): string[] {
     '20',
     ...(target.profile ? ['--profile', target.profile] : []),
     ...(target.region ? ['--region', target.region] : []),
-    ...(target.endpointUrl ? ['--endpoint-url', target.endpointUrl] : []),
+    // The endpoint override is for the S3-compatible store; STS has its own.
+    ...(s3 && target.endpointUrl ? ['--endpoint-url', target.endpointUrl] : []),
   ];
 }
 
@@ -123,11 +124,15 @@ export class AwsCli {
     private readonly timeoutMs = 30_000
   ) {}
 
-  private async run(target: AwsCliTarget, args: readonly string[]): Promise<ExecResult> {
+  private async run(
+    target: AwsCliTarget,
+    args: readonly string[],
+    s3: boolean
+  ): Promise<ExecResult> {
     try {
       return await this.exec(
         target.awsCliPath ?? 'aws',
-        [...args, ...base(target)],
+        [...args, ...base(target, { s3 })],
         this.timeoutMs
       );
     } catch (error) {
@@ -137,7 +142,11 @@ export class AwsCli {
 
   /** `sts:GetCallerIdentity`: who the login is, and proof that it works. */
   async identity(target: AwsCliTarget): Promise<AwsIdentity> {
-    const { stdout } = await this.run(target, ['sts', 'get-caller-identity', '--output', 'json']);
+    const { stdout } = await this.run(
+      target,
+      ['sts', 'get-caller-identity', '--output', 'json'],
+      false
+    );
     try {
       const raw = callerIdentitySchema.parse(JSON.parse(stdout));
       return { account: raw.Account, arn: raw.Arn, userId: raw.UserId };
@@ -148,24 +157,28 @@ export class AwsCli {
 
   /** `s3api put-object` from a file, with server-side encryption always requested. */
   async put(target: AwsCliTarget, key: string, filePath: string): Promise<void> {
-    await this.run(target, [
-      's3api',
-      'put-object',
-      '--bucket',
-      target.bucket,
-      '--key',
-      key,
-      '--body',
-      filePath,
-      '--content-type',
-      'application/x-ndjson',
-      '--content-encoding',
-      'gzip',
-      ...(target.kmsKeyId
-        ? ['--server-side-encryption', 'aws:kms', '--ssekms-key-id', target.kmsKeyId]
-        : ['--server-side-encryption', 'AES256']),
-      '--output',
-      'json',
-    ]);
+    await this.run(
+      target,
+      [
+        's3api',
+        'put-object',
+        '--bucket',
+        target.bucket,
+        '--key',
+        key,
+        '--body',
+        filePath,
+        '--content-type',
+        'application/x-ndjson',
+        '--content-encoding',
+        'gzip',
+        ...(target.kmsKeyId
+          ? ['--server-side-encryption', 'aws:kms', '--ssekms-key-id', target.kmsKeyId]
+          : ['--server-side-encryption', 'AES256']),
+        '--output',
+        'json',
+      ],
+      true
+    );
   }
 }

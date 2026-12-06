@@ -80,6 +80,15 @@ describe('AwsCli', () => {
     );
   });
 
+  it('does not send the S3 endpoint override to STS', async () => {
+    const exec = vi.fn<Exec>().mockResolvedValue({
+      stdout: JSON.stringify({ Account: '1', Arn: 'a', UserId: 'u' }),
+      stderr: '',
+    });
+    await new AwsCli(exec).identity({ ...target, endpointUrl: 'http://localhost:9000' });
+    expect(exec.mock.calls[0]![1]).not.toContain('--endpoint-url');
+  });
+
   it('puts an object with server-side encryption, SSE-KMS when a key is set', async () => {
     const exec = vi.fn<Exec>().mockResolvedValue({ stdout: '{}', stderr: '' });
     const cli = new AwsCli(exec);

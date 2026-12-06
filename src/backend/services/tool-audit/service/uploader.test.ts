@@ -146,6 +146,16 @@ describe('Uploader', () => {
     });
   });
 
+  it('still uploads when only the identity check fails', async () => {
+    await spool.append(partition, 1, 'b', ['x']);
+    identityError = awsError('Could not connect to the endpoint URL');
+    const uploader = make();
+    now += 31_000;
+    await uploader.run(signal());
+    expect(puts).toHaveLength(1);
+    expect(uploader.status(noQueue).code).toBe('ok');
+  });
+
   it('reports starting before the first check', () => {
     expect(make().status(noQueue).code).toBe('starting');
   });

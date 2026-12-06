@@ -310,6 +310,72 @@ describe('Recorder', () => {
     expect(append).toHaveBeenCalled();
   });
 
+  it('loses only the record that cannot be built, and reports it', async () => {
+    const losses: [string, number][] = [];
+    const throwing = {
+      ...env,
+      resolveSession: (sessionId: string) => {
+        if (sessionId === 'bad') {
+          throw new Error('lookup failed');
+        }
+        return undefined;
+      },
+    };
+    const recorder = make({
+      env: throwing,
+      onLoss: (reason, count) => losses.push([reason, count]),
+    });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolUseId: 'b',
+        context: { sessionId: 'bad', timestamp: new Date() },
+      })
+    );
+    recorder.observe(event({ phase: 'intent', toolUseId: 'c' }));
+    await expect(recorder.close()).resolves.toBeUndefined();
+    const records = await read();
+    expect(
+      records.filter((record) => record.phase === 'intent').map((record) => record.tool?.toolUseId)
+    ).toEqual(['a', 'c']);
+    expect(losses).toEqual([['record_failed', 1]]);
+    expect(records.find((record) => record.phase === 'gap')?.gap).toEqual({
+      dropped: 1,
+      reason: 'record_failed',
+    });
+  });
+
+  it('survives an input that cannot be serialised', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a', input: { n: BigInt(1) } }));
+    recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+    await expect(recorder.close()).resolves.toBeUndefined();
+    expect((await read()).map((record) => record.tool?.toolUseId).filter(Boolean)).toEqual(['b']);
+  });
+
+  it('counts nested input toward the byte bound', async () => {
+    const recorder = make({ maxQueueBytes: 5000 });
+    for (let i = 0; i < 10; i += 1) {
+      recorder.observe(
+        event({
+          phase: 'intent',
+          toolUseId: `t${i}`,
+          input: { edits: [{ text: 'x'.repeat(2000) }] },
+        })
+      );
+    }
+    expect(recorder.counters().queued).toBeLessThan(10);
+    await recorder.close();
+  });
+
+  it('ignores system records once closed', async () => {
+    const recorder = make();
+    await recorder.close();
+    recorder.system('heartbeat');
+    expect(recorder.counters().queued).toBe(0);
+  });
+
   it('ignores events after it is closed', async () => {
     const recorder = make();
     await recorder.close();

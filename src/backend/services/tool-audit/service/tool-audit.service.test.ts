@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
@@ -63,7 +63,7 @@ const valid = {
 };
 
 let root: string;
-let puts: { key: string; body: string }[];
+let puts: { key: string; body: string; bucket: string }[];
 let putError: Error | null;
 let runner: JobRunner;
 
@@ -78,6 +78,7 @@ const exec: Exec = async (_file, args) => {
     throw putError;
   }
   puts.push({
+    bucket: args[args.indexOf('--bucket') + 1] ?? '',
     key: args[args.indexOf('--key') + 1]!,
     body: gunzipSync(await readFile(args[args.indexOf('--body') + 1]!)).toString('utf8'),
   });
@@ -265,6 +266,132 @@ describe('ToolAuditService when on', () => {
     expect(changed.config.bucket).toBe('audit-bucket');
     expect(toolAuditObservers.has()).toBe(true);
     await service.shutdown();
+  });
+
+  it('keeps recording through a change: the observer stays registered', async () => {
+    const service = make();
+    await service.updateSettings(valid);
+    const seen: boolean[] = [];
+    const slow = vi.fn(() => {
+      seen.push(toolAuditObservers.has());
+      emitIntent('aws s3 ls during-change');
+    });
+    // Delivery is slow, so the change is in flight while a call arrives.
+    const change = service.updateSettings({ ...valid, bucket: 'other-bucket' });
+    slow();
+    await change;
+    expect(seen).toEqual([true]);
+    expect(toolAuditObservers.has()).toBe(true);
+    await service.shutdown();
+    const phases = puts.flatMap((put) =>
+      put.body
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+    );
+    expect(phases.some((line) => line.tool?.input?.command === 'aws s3 ls during-change')).toBe(
+      true
+    );
+  });
+
+  it('uploads to the new destination after a change', async () => {
+    const service = make();
+    await service.updateSettings(valid);
+    await service.updateSettings({ ...valid, bucket: 'other-bucket' });
+    puts.length = 0;
+    emitIntent('aws s3 ls after-change');
+    await service.shutdown();
+    const after = puts.filter((put) => put.body.includes('after-change'));
+    expect(after.length).toBeGreaterThan(0);
+    expect(after.every((put) => put.bucket === 'other-bucket')).toBe(true);
+  });
+
+  it('removes what an interrupted disable left behind when started saved as off', async () => {
+    const leftover = join(root, 'tool-audit', 'spool');
+    await mkdir(leftover, { recursive: true });
+    await writeFile(join(leftover, 'x.seg'), 'plaintext?');
+    await writeFile(join(root, 'tool-audit', 'spool.key'), Buffer.alloc(32));
+    db.row = {
+      ...valid,
+      enabled: false,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: null,
+      updatedAt: new Date(),
+    } satisfies Row;
+    await make().start();
+    expect(existsSync(join(root, 'tool-audit'))).toBe(false);
+  });
+
+  it('touches nothing at start when the log was never saved', async () => {
+    const stray = join(root, 'tool-audit', 'note');
+    await mkdir(join(root, 'tool-audit'), { recursive: true });
+    await writeFile(stray, 'not ours to delete');
+    await make().start();
+    expect(existsSync(stray)).toBe(true);
+  });
+
+  it('does not stop the server from starting when activation fails', async () => {
+    db.row = {
+      ...valid,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: null,
+      updatedAt: new Date(),
+    } satisfies Row;
+    await writeFile(join(root, 'tool-audit'), 'a file where the directory should be');
+    const service = make();
+    await expect(service.start()).resolves.toBeUndefined();
+    expect(toolAuditObservers.has()).toBe(false);
+    expect(service.isActive()).toBe(false);
+  });
+
+  it('removes a stale compressed copy when enabled', async () => {
+    const upload = join(root, 'tool-audit', 'upload');
+    await mkdir(upload, { recursive: true });
+    await writeFile(join(upload, 'old.gz'), 'x');
+    const service = make();
+    await service.updateSettings(valid);
+    expect(existsSync(join(upload, 'old.gz'))).toBe(false);
+    await service.shutdown();
+  });
+
+  it('returns from a final attempt within its budget when the bucket never answers', async () => {
+    // Only the timer the budget uses; the drain needs the real setImmediate.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const hang = new ToolAuditService({
+        runner,
+        cli: new AwsCli(() => new Promise(() => undefined)),
+        baseDir: () => root,
+      });
+      const started = hang.updateSettings(valid);
+      await vi.advanceTimersByTimeAsync(0);
+      emitIntent();
+      let settled = false;
+      const stopped = hang.shutdown().then(() => {
+        settled = true;
+      });
+      // The budget's timer is created once the queue has been written to disk, so
+      // keep moving the clock until the shutdown returns.
+      await vi.waitFor(
+        async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+          expect(settled).toBe(true);
+        },
+        { timeout: 4000, interval: 10 }
+      );
+      await stopped;
+      await started.catch(() => undefined);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps recording when delivery fails, and says why', async () => {

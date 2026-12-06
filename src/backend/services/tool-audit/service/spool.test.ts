@@ -122,6 +122,37 @@ describe('Spool', () => {
     expect((await second.stats()).bytes).toBeGreaterThan(0);
   });
 
+  it('keeps the cap honest after a restart: the first removal counts the backlog', async () => {
+    const first = make();
+    await first.append(partition, 1, 'b', ['x'.repeat(100)]);
+    await first.append({ ...partition, hr: '10' }, 2, 'b', ['y'.repeat(100)]);
+    await first.seal();
+    const used = (await first.stats()).bytes;
+    const restarted = make({ maxBytes: used + 20 });
+    const [oldest] = await restarted.listSealed();
+    await restarted.remove(oldest!.name);
+    // One segment left, so a second large frame must still not fit under the cap.
+    expect(await restarted.append(partition, 3, 'b', ['z'.repeat(500)])).toBe(false);
+  });
+
+  it('starts again over a key a crash left short, when nothing is encrypted under it', async () => {
+    await writeFile(join(root, 'spool.key'), Buffer.alloc(5));
+    const spool = make();
+    expect(await spool.append(partition, 1, 'b', ['ok'])).toBe(true);
+    await spool.seal();
+    const [segment] = await spool.listSealed();
+    expect((await spool.read(segment!.name)).lines).toEqual(['ok']);
+    expect((await stat(join(root, 'spool.key'))).size).toBe(32);
+  });
+
+  it('does not replace a short key while segments depend on it', async () => {
+    const spool = make();
+    await spool.append(partition, 1, 'b', ['a']);
+    await spool.seal();
+    await writeFile(join(root, 'spool.key'), Buffer.alloc(5));
+    await expect(make().append(partition, 2, 'b', ['b'])).rejects.toBeInstanceOf(SpoolKeyError);
+  });
+
   it('removes a segment and purges everything including the key', async () => {
     const spool = make();
     await spool.append(partition, 1, 'b', ['a']);
