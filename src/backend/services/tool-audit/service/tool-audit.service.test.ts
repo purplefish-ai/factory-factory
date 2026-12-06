@@ -273,30 +273,40 @@ describe('ToolAuditService when on', () => {
     await service.shutdown();
   });
 
-  it('keeps recording through a change: the observer stays registered', async () => {
-    const service = make();
-    await service.updateSettings(valid);
-    const seen: boolean[] = [];
-    const slow = vi.fn(() => {
-      seen.push(toolAuditObservers.has());
-      emitIntent('aws s3 ls during-change');
+  it('keeps recording through a change, while its delivery to the old destination is in flight', async () => {
+    let gateOn = false;
+    let putStarted = false;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
     });
-    // Delivery is slow, so the change is in flight while a call arrives.
+    const gated: Exec = async (file, args, timeout, abort) => {
+      if (gateOn && args[0] === 's3api') {
+        putStarted = true;
+        await gate;
+      }
+      return exec(file, args, timeout, abort);
+    };
+    const service = new ToolAuditService({ runner, cli: new AwsCli(gated), baseDir: () => root });
+    await service.updateSettings(valid);
+    gateOn = true;
     const change = service.updateSettings({ ...valid, bucket: 'other-bucket' });
-    slow();
+    // The announcement is now being delivered, and the change has not taken effect.
+    await vi.waitFor(() => expect(putStarted).toBe(true));
+    expect(toolAuditObservers.has()).toBe(true);
+    emitIntent('aws s3 ls during-change');
+    expect(toolAuditObservers.has()).toBe(true);
+    release();
     await change;
-    expect(seen).toEqual([true]);
     expect(toolAuditObservers.has()).toBe(true);
     await service.shutdown();
-    const phases = puts.flatMap((put) =>
+    const commands = puts.flatMap((put) =>
       put.body
         .trim()
         .split('\n')
-        .map((line) => JSON.parse(line))
+        .map((line) => JSON.parse(line).tool?.input?.command)
     );
-    expect(phases.some((line) => line.tool?.input?.command === 'aws s3 ls during-change')).toBe(
-      true
-    );
+    expect(commands).toContain('aws s3 ls during-change');
   });
 
   it('uploads to the new destination after a change', async () => {

@@ -215,15 +215,22 @@ describe('reduceInput', () => {
     expect(JSON.stringify(result)).not.toContain('aws s3 rm');
   });
 
-  it('reads Codex style changes keyed by path, and a delete', () => {
+  it('reads Codex style changes keyed by path, with each file hashed, and a delete and a move', () => {
+    const sha = (text: string) => createHash('sha256').update(text).digest('hex');
     const patch = reduceInput('edit', {
-      changes: { '/a.ts': { content: 'one' }, '/b.ts': { diff: 'two' } },
+      changes: { '/a.ts': { content: 'one' }, '/b.ts': { diff: 'twoo' } },
     });
-    expect(patch.files.map((file) => file.path)).toEqual(['/a.ts', '/b.ts']);
+    expect(patch.files).toEqual([
+      { path: '/a.ts', op: 'edit', sha256: sha('one'), bytes: 3 },
+      { path: '/b.ts', op: 'edit', sha256: sha('twoo'), bytes: 4 },
+    ]);
     expect(reduceInput('delete', { path: '/old.ts' }).files).toEqual([
       { path: '/old.ts', op: 'delete', sha256: null, bytes: null },
     ]);
-    expect(reduceInput('move', { old_path: '/a', new_path: '/b' }).files).toHaveLength(2);
+    expect(reduceInput('move', { old_path: '/a', new_path: '/b' }).files).toEqual([
+      { path: '/a', op: 'move', sha256: null, bytes: null },
+      { path: '/b', op: 'move', sha256: null, bytes: null },
+    ]);
   });
 
   it('caps a large command at the byte limit on a character boundary', () => {
