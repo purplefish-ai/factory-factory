@@ -129,6 +129,20 @@ describe('permission audit', () => {
     expect(events).toHaveLength(1);
   });
 
+  it.each([
+    [
+      'a malformed question',
+      { type: 'AskUserQuestion', questions: [{ question: ' ', isSecret: true }] },
+    ],
+    ['a form elicitation', { type: 'FormElicitation', message: 'Confirm?' }],
+    ['a url elicitation', { type: 'UrlElicitation', url: 'https://x/auth?token=abc' }],
+  ])('does not report %s', async (_name, rawInput) => {
+    const { handler } = setup(ADVERSARIAL_REVIEW_WORKFLOW);
+    observe();
+    await handler.requestPermission(request({ title: 'Confirm request', rawInput }));
+    expect(events).toHaveLength(0);
+  });
+
   it('does nothing without an observer', async () => {
     const { handler } = setup(ADVERSARIAL_REVIEW_WORKFLOW);
     await handler.requestPermission(request());

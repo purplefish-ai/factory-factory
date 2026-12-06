@@ -26,6 +26,14 @@ function inputOf(request: RequestPermissionRequest): Record<string, unknown> | u
       ? (raw as Record<string, unknown>)
       : {};
   const toolName = request.toolCall.title ?? '';
+  // Questions and elicitations (a form, a URL to authorize) are conversation, not
+  // tool calls. Their text can hold secrets or a token in a URL, so none is kept.
+  if (
+    typeof input.type === 'string' &&
+    ['AskUserQuestion', 'FormElicitation', 'UrlElicitation'].includes(input.type)
+  ) {
+    return undefined;
+  }
   if (isUserQuestionRequest({ toolName, input })) {
     return undefined;
   }
