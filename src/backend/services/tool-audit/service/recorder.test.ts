@@ -381,18 +381,30 @@ describe('Recorder', () => {
     expect(gaps).toHaveLength(2);
   });
 
-  it('charges for long property names and non-ASCII text, so they cannot slip the byte bound', async () => {
+  it('charges for long property names: one such event alone is over the bound', async () => {
     const recorder = make({ maxQueueBytes: 6000 });
     const names = Object.fromEntries(
       Array.from({ length: 5 }, (_, i) => [`${'k'.repeat(900)}${i}`, 1])
     );
     for (let i = 0; i < 4; i += 1) {
       recorder.observe(event({ phase: 'intent', toolUseId: `n${i}`, input: names }));
+    }
+    // Counted, the names alone are about 13 KB; uncounted they would be a few hundred bytes
+    // each and all four would stay queued.
+    expect(recorder.counters().queued).toBe(0);
+    await recorder.close();
+  });
+
+  it('charges non-ASCII text by its UTF-8 size, not its character count', async () => {
+    const recorder = make({ maxQueueBytes: 6000 });
+    for (let i = 0; i < 4; i += 1) {
       recorder.observe(
         event({ phase: 'intent', toolUseId: `u${i}`, input: { command: 'é'.repeat(700) } })
       );
     }
-    expect(recorder.counters().queued).toBeLessThan(8);
+    // About 2.6 KB each as bytes, so two fit under 6 KB; counted as 700 characters all
+    // four (1.2 KB each) would fit.
+    expect(recorder.counters().queued).toBe(2);
     await recorder.close();
   });
 
