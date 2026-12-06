@@ -127,7 +127,8 @@ export const ConfirmsTurningOff: Story = {
     await expect(handlers.onSave).not.toHaveBeenCalled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
     await expect(handlers.onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ enabled: false, bucket: 'acme-agent-audit' })
+      expect.objectContaining({ enabled: false, bucket: 'acme-agent-audit' }),
+      expect.any(Function)
     );
   },
 };
