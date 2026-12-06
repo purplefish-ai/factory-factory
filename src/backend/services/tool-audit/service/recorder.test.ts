@@ -321,6 +321,66 @@ describe('Recorder', () => {
     expect(append).toHaveBeenCalled();
   });
 
+  it('asks again after a failed or missing lookup, instead of keeping the failure', async () => {
+    let calls = 0;
+    const lookup = vi.fn(() => {
+      calls += 1;
+      return calls === 1 ? Promise.reject(new Error('db busy')) : facts('s1');
+    });
+    const recorder = make({ resolveSession: lookup });
+    recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+    await recorder.drain();
+    recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+    await recorder.close();
+    const models = (await read())
+      .filter((r) => r.phase === 'intent')
+      .map((r) => r.actor?.model ?? null);
+    expect(models).toEqual([null, 'sonnet']);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again once the cached facts are old, so a changed model shows', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let model = 'sonnet';
+      const recorder = make({ resolveSession: () => Promise.resolve({ model }) });
+      recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
+      await recorder.drain();
+      model = 'opus';
+      vi.setSystemTime(Date.now() + 61_000);
+      recorder.observe(event({ phase: 'intent', toolUseId: 'b' }));
+      await recorder.close();
+      const models = (await read()).filter((r) => r.phase === 'intent').map((r) => r.actor?.model);
+      expect(models).toEqual(['sonnet', 'opus']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not let a lookup that never answers hold up the drain, close or abandon', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const recorder = make({ resolveSession: () => new Promise(() => undefined) });
+      recorder.observe(event({ phase: 'intent' }));
+      let closed = false;
+      const closing = recorder.close().then(() => {
+        closed = true;
+      });
+      await vi.waitFor(
+        async () => {
+          await vi.advanceTimersByTimeAsync(1000);
+          expect(closed).toBe(true);
+        },
+        { timeout: 4000, interval: 10 }
+      );
+      await closing;
+      const [record] = await read();
+      expect(record).toMatchObject({ phase: 'intent', actor: { model: null } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps records from different sessions that reuse a tool ID apart', async () => {
     const recorder = make();
     const at = (ms: number) => new Date(Date.parse('2026-12-06T09:00:00.000Z') + ms);

@@ -24,11 +24,11 @@ const base: ToolAuditStatus = {
 let container: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 
-function render(status: ToolAuditStatus) {
+function render(status: ToolAuditStatus, stale = false) {
   act(() =>
     root.render(
       <MemoryRouter>
-        <ToolAuditBannerContent status={status} />
+        <ToolAuditBannerContent status={status} stale={stale} />
       </MemoryRouter>
     )
   );
@@ -78,11 +78,22 @@ it('warns with the fix and the waiting records when the login is stale', () => {
 });
 
 it('cannot be dismissed', () => {
-  render({ ...base, code: 'spool_full', message: 'The local audit queue is full.' });
+  render({ ...base, code: 'spool_full', message: 'The local audit spool is full.' });
   expect(container.querySelector('[aria-label*="ismiss"]')).toBeNull();
   expect(
     [...container.querySelectorAll('button')].some((b) =>
       /dismiss|close/i.test(b.textContent ?? '')
     )
   ).toBe(false);
+});
+
+it('warns that a log that was on may be failing when its status could not be refreshed', () => {
+  render(base, true);
+  expect(banner()?.getAttribute('data-code')).toBe('stale');
+  expect(banner()?.textContent).toContain('could not be refreshed');
+});
+
+it('says nothing about a failed refresh when the log is off', () => {
+  render({ ...base, enabled: false, code: 'off' }, true);
+  expect(banner()).toBeNull();
 });

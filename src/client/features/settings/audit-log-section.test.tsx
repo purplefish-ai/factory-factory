@@ -107,8 +107,45 @@ it('asks before turning the log off, and saves only after confirming', () => {
   expect(document.body.textContent).toContain('Turn off the audit log?');
   act(() => button('Turn off')?.click());
   expect(onSave).toHaveBeenCalledWith(
-    expect.objectContaining({ enabled: false, bucket: 'audit-bucket' })
+    expect.objectContaining({ enabled: false, bucket: 'audit-bucket' }),
+    expect.any(Function)
   );
+});
+
+it('keeps the confirmation open while the save is pending, and closes it when it succeeds', () => {
+  render({ enabled: true });
+  act(() => container.querySelector<HTMLButtonElement>('[role="switch"]')?.click());
+  act(() => button('Turn off')?.click());
+  expect(document.body.textContent).toContain('Turn off the audit log?');
+  const done = onSave.mock.calls[0]?.[1] as () => void;
+  act(() => done());
+  expect(document.body.textContent).not.toContain('Turn off the audit log?');
+});
+
+it('replaces the draft when the saved settings change underneath it', () => {
+  render();
+  expect(container.querySelector<HTMLInputElement>('#audit-bucket')?.value).toBe('audit-bucket');
+  render({ bucket: 'changed-elsewhere' });
+  expect(container.querySelector<HTMLInputElement>('#audit-bucket')?.value).toBe(
+    'changed-elsewhere'
+  );
+  expect((button('Save destination') as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('keeps unsaved edits while the saved settings stay the same', () => {
+  render();
+  type('audit-prefix', 'mine');
+  render();
+  expect(container.querySelector<HTMLInputElement>('#audit-prefix')?.value).toBe('mine');
+});
+
+it('will not save an upload interval outside 10 to 300 seconds', () => {
+  render();
+  type('audit-uploadIntervalSec', '5');
+  expect((button('Save destination') as HTMLButtonElement).disabled).toBe(true);
+  expect(container.textContent).toContain('10 to 300 seconds');
+  type('audit-uploadIntervalSec', '60');
+  expect((button('Save destination') as HTMLButtonElement).disabled).toBe(false);
 });
 
 it('keeps cancelled turning-off from saving', () => {
