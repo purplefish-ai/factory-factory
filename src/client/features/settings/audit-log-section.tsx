@@ -14,7 +14,11 @@ import { useToolAuditStatus } from '@/client/data/tool-audit-queries';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import type { ToolAuditConfigInput, ToolAuditStatus } from '@/shared/tool-audit';
+import {
+  type ToolAuditConfigInput,
+  type ToolAuditStatus,
+  uploadIntervalSchema,
+} from '@/shared/tool-audit';
 import { AuditLogStatus } from './audit-log-status';
 import {
   type ToolAuditConfig,
@@ -84,8 +88,8 @@ function toInput(draft: Draft, enabled: boolean): ToolAuditConfigInput {
 }
 
 function isValidInterval(text: string): boolean {
-  const seconds = Number(text);
-  return text.trim() !== '' && Number.isInteger(seconds) && seconds >= 10 && seconds <= 300;
+  // The shared rule, so the form and the server cannot drift; an empty field is not 0.
+  return text.trim() !== '' && uploadIntervalSchema.safeParse(Number(text)).success;
 }
 
 interface AuditLogViewProps {
@@ -188,7 +192,7 @@ function DestinationForm({
       {testResult ? (
         <p role="status" className="text-sm" data-testid="audit-log-test-result">
           {testResult.ok
-            ? `Connected as ${testResult.identity.arn}. A test object was written.`
+            ? `Connected${testResult.identity ? ` as ${testResult.identity.arn}` : ''}. A test object was written.`
             : `Test failed: ${testResult.message}`}
         </p>
       ) : null}

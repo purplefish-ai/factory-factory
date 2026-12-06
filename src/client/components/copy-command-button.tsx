@@ -21,6 +21,10 @@ export function CopyCommandButton({ command }: { command: string }) {
         <CopyIcon className="size-3.5" aria-hidden="true" />
       )}
       {copied ? 'Copied' : 'Copy command'}
+      {/* The label swap is silent; this is what a screen reader hears. */}
+      <span role="status" className="sr-only">
+        {copied ? 'Command copied' : ''}
+      </span>
     </Button>
   );
 }
