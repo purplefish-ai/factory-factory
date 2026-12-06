@@ -449,7 +449,19 @@ second SDK and its native Claude CLI (over 300 MB on macOS arm64), and direct
 ACP sessions and from the published `factoryFactoryRuntimeVersions`.
 `src/backend/testing/upstream-recordings-versions.test.ts` fails on a mismatch,
 and Dependabot ignores both packages, so they change together in the pull
-request that records the new runtime. Claude ACP 0.103.0 and later reject the
-deep `dist/` imports that `src/backend/lib/claude-cli-command.ts` and the
-upstream controls integration test use, so moving the adapter past 0.102.0 needs
-those replaced as well as a new recording.
+request that records the new runtime.
+
+Since 0.103.0 the adapter's `exports` map publishes only its root (`serveAcp`
+and the auth status names) and `package.json`, so nothing here imports its
+`dist/` files. The application runs the adapter's `claude-agent-acp` bin, found
+through the exported `package.json`, for sessions and for the `--cli`
+passthrough (`src/backend/lib/claude-cli-command.ts`), and checks its native
+subagent contract through that bin on the fake Claude CLI
+(`fake-claude-scenarios.integration.test.ts`). The application negotiates ACP
+v1, which 0.103.0 left unchanged when it gave ACP v2 clients a separate agent.
+
+Claude ACP 0.114.0, with Claude Agent SDK 0.3.333 (Claude Code 2.1.333), was
+recorded on December 5, 2026. That SDK sends a session's MCP servers and
+settings in its stdin initialize request and ends the session when the CLI does
+not confirm them, so a `CLAUDE_CODE_EXECUTABLE` older than Claude Code 2.1.328
+fails at session start, and the fake Claude CLI confirms the fields it receives.

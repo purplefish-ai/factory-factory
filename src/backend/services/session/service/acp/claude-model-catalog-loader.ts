@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
-import type { NewSessionMeta } from '@agentclientprotocol/claude-agent-acp';
+import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type { SessionConfigSelectOption } from '@/shared/acp-protocol/sdk-types';
 import { createAcpConnection, type AcpClientCallbacks } from './acp-connection';
@@ -19,6 +19,13 @@ export type ClaudeModelCatalogEntry = {
   displayName: string;
   description: string | null;
 };
+
+/**
+ * The part of the adapter's `session/new` `_meta` this loader sends. The adapter
+ * forwards `claudeCode.options` to the SDK; its package root no longer exports
+ * the type, so the SDK's `Options` checks the values.
+ */
+type ClaudeNewSessionMeta = { claudeCode: { options: Options } };
 
 const CATALOG_OPERATION_TIMEOUT_MS = 30_000;
 const appLogger = createLogger('claude-model-catalog-loader');
@@ -108,7 +115,7 @@ export async function fetchClaudeModelCatalogFromAcp(
       }),
       'Claude catalog initialize handshake'
     );
-    const meta: NewSessionMeta = {
+    const meta: ClaudeNewSessionMeta = {
       claudeCode: {
         options: {
           persistSession: false,

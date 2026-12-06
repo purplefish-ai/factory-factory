@@ -16,6 +16,18 @@ vi.mock('node:child_process', () => ({
 
 vi.mock('node:module', () => ({ createRequire: () => ({ resolve: mockResolve }) }));
 
+// The bundled Claude command runs the bin that the adapter's package.json names.
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...fs,
+    readFileSync: ((path: string, ...rest: [never]) =>
+      String(path).endsWith('/@agentclientprotocol/claude-agent-acp/package.json')
+        ? JSON.stringify({ bin: { 'claude-agent-acp': 'dist/index.js' } })
+        : fs.readFileSync(path, ...rest)) as typeof fs.readFileSync,
+  };
+});
+
 vi.mock('node:util', () => ({
   promisify: (fn: unknown) => fn,
 }));

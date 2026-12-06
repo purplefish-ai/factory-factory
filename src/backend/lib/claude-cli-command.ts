@@ -1,13 +1,27 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
 import { getNodeExecPath } from './node-runtime';
 
 const require = createRequire(import.meta.url);
+const AdapterManifestSchema = z.object({
+  bin: z.object({ 'claude-agent-acp': z.string().min(1) }),
+});
+
+/**
+ * The adapter's `claude-agent-acp` bin. Its `exports` map publishes only the
+ * package root and `package.json`, so the bin is found through the manifest.
+ */
+function resolveAdapterEntrypoint(): string {
+  const manifestPath = require.resolve('@agentclientprotocol/claude-agent-acp/package.json');
+  const manifest = AdapterManifestSchema.parse(JSON.parse(readFileSync(manifestPath, 'utf8')));
+  return join(dirname(manifestPath), manifest.bin['claude-agent-acp']);
+}
 
 /** CLI operations and ACP sessions must use the same managed Claude runtime. */
 export function getBundledClaudeCommand(args: string[]): { command: string; args: string[] } {
-  const entrypoint = require
-    .resolve('@agentclientprotocol/claude-agent-acp/dist/index.js')
-    .replace(/\.asar([/\\])/g, '.asar.unpacked$1');
+  const entrypoint = resolveAdapterEntrypoint().replace(/\.asar([/\\])/g, '.asar.unpacked$1');
   return { command: getNodeExecPath(), args: [entrypoint, '--cli', ...args] };
 }
 

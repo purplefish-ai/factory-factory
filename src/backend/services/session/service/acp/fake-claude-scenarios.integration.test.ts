@@ -8,6 +8,7 @@ import type { RequestPermissionRequest, SessionUpdate } from '@/shared/acp-proto
 import { AcpClientFactory, cleanupFailedAcpClientCreation } from './acp-client-factory';
 import { AcpPermissionBridge } from './acp-permission-bridge';
 import type { AcpProcessHandle } from './acp-process-handle';
+import type { AcpMcpServerConfig } from './types';
 
 // Plays the fake Claude CLI's scenarios through the released Claude ACP adapter and the Claude
 // Agent SDK it runs, as the application starts them, and checks what an ACP client receives.
@@ -40,6 +41,10 @@ async function fakeHome() {
     new URL('../../../../testing/fixtures/fake-claude-cli.mjs', import.meta.url),
     fake
   );
+  await copyFile(
+    new URL('../../../../testing/fixtures/fake-claude-answers.mjs', import.meta.url),
+    join(dir, 'fake-claude-answers.mjs')
+  );
   await chmod(fake, 0o755);
   const home = join(dir, 'home');
   const workingDir = join(dir, 'repo');
@@ -63,8 +68,8 @@ const never = {
   },
 };
 
-/** Starts the adapter on the fake, sends `prompt` and answers a permission with `optionId`. */
-async function playScenario(prompt: string, optionId = 'allow-once') {
+/** Starts the adapter on the fake, answering every permission request with `optionId`. */
+async function startClient(optionId = 'allow-once', mcpServers?: AcpMcpServerConfig[]) {
   const home = await fakeHome();
   const updates: SessionUpdate[] = [];
   const permissions: RequestPermissionRequest[] = [];
@@ -85,7 +90,12 @@ async function playScenario(prompt: string, optionId = 'allow-once') {
   });
   const handle = await factory.createClient({
     sessionId: 'claude-scenario',
-    options: { provider: 'CLAUDE', workingDir: home.workingDir, sessionId: 'claude-scenario' },
+    options: {
+      provider: 'CLAUDE',
+      workingDir: home.workingDir,
+      sessionId: 'claude-scenario',
+      ...(mcpServers ? { mcpServers } : {}),
+    },
     handlers: {
       permissionBridge: bridge,
       onAcpEvent: (_id, event) => {
@@ -103,6 +113,12 @@ async function playScenario(prompt: string, optionId = 'allow-once') {
     shouldDispatchRuntimeError: () => false,
   });
   handles.push(handle);
+  return { home, handle, updates, permissions };
+}
+
+/** Starts the adapter on the fake, sends `prompt` and answers a permission with `optionId`. */
+async function playScenario(prompt: string, optionId = 'allow-once') {
+  const { home, handle, updates, permissions } = await startClient(optionId);
   const response = await handle.connection.prompt({
     sessionId: handle.providerSessionId,
     prompt: [{ type: 'text', text: prompt }],
@@ -147,4 +163,36 @@ it('goes on without the command when the user declines it', async () => {
   expect(played.response.stopReason).toBe('end_turn');
   expect(played.permissions).toHaveLength(1);
   expect(played.reply).toBe('You declined the command, so I did not run it.');
+}, 30_000);
+
+it('starts a session that carries MCP servers, which the SDK sends over stdin', async () => {
+  // Like the workspace MCP server the application gives a session. The fake does not run it.
+  const server = { name: 'workspace', command: process.execPath, args: ['--version'], env: {} };
+  const { handle } = await startClient('allow-once', [server]);
+  const response = await handle.connection.prompt({
+    sessionId: handle.providerSessionId,
+    prompt: [{ type: 'text', text: 'Hello with tools' }],
+  });
+  expect(response.stopReason).toBe('end_turn');
+}, 30_000);
+
+it('lists a running native subagent without a stop control, then cancels its turn', async () => {
+  // The released adapter serves our AIR capabilities (asyncTasks, sessionFailure,
+  // loadReplayEnd) its native subagent sessions, but offers no per-child cancellation.
+  const { handle } = await startClient();
+  const tracker = handle.nativeSessionTracker;
+  expect(tracker?.isAvailable()).toBe(true);
+  const turn = handle.connection.prompt({
+    sessionId: handle.providerSessionId,
+    prompt: [{ type: 'text', text: 'Delegate ff-scenario:native-subagent' }],
+  });
+  await expect
+    .poll(() => tracker?.list({ limit: 10 }).subagents, { timeout: 15_000 })
+    .toEqual([expect.objectContaining({ status: 'running' })]);
+  expect(tracker?.list({ limit: 10 }).subagents[0]?.stopControl).toBeUndefined();
+  await handle.connection.cancel({ sessionId: handle.providerSessionId });
+  expect((await turn).stopReason).toBe('cancelled');
+  await expect
+    .poll(() => tracker?.list({ limit: 10 }).subagents[0]?.status, { timeout: 15_000 })
+    .not.toBe('running');
 }, 30_000);
