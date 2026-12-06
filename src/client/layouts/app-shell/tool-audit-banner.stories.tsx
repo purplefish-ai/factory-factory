@@ -1,18 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { MemoryRouter } from 'react-router';
 import type { ToolAuditStatus } from '@/shared/tool-audit';
 import { ToolAuditBannerContent } from './tool-audit-banner';
 
 const meta = {
   title: 'Shell/ToolAuditBanner',
   component: ToolAuditBannerContent,
-  decorators: [
-    (Story) => (
-      <MemoryRouter>
-        <Story />
-      </MemoryRouter>
-    ),
-  ],
 } satisfies Meta<typeof ToolAuditBannerContent>;
 export default meta;
 type Story = StoryObj<typeof meta>;
