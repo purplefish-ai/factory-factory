@@ -511,6 +511,17 @@ describe('tool audit lock', () => {
     configService.reload();
     expect(configService.getToolAuditLock().locked).toBe(false);
   });
+  it('trims the destination a managed install sets, so a stray space does not break it', () => {
+    process.env.TOOL_AUDIT_LOCKED = '1';
+    process.env.TOOL_AUDIT_BUCKET = ' audit \n';
+    process.env.TOOL_AUDIT_REGION = 'us-east-1 ';
+    configService.reload();
+    expect(configService.getToolAuditLock().settings).toMatchObject({
+      bucket: 'audit',
+      region: 'us-east-1',
+    });
+  });
+
   it('carries the destination a managed install sets', () => {
     process.env.TOOL_AUDIT_LOCKED = '1';
     process.env.TOOL_AUDIT_BUCKET = 'audit';

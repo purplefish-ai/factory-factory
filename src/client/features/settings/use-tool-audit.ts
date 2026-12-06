@@ -1,13 +1,12 @@
 import type { inferRouterOutputs } from '@trpc/server';
 import { toast } from 'sonner';
-import { QUERY_RETRY } from '@/client/data/query-options';
 import { type AppRouter, trpc } from '@/client/data/trpc';
 
 export type ToolAuditConfig = inferRouterOutputs<AppRouter>['toolAudit']['getConfig'];
 export type ToolAuditConnectionTest = inferRouterOutputs<AppRouter>['toolAudit']['testConnection'];
 
 export function useToolAuditConfig() {
-  return trpc.toolAudit.getConfig.useQuery(undefined, { retry: QUERY_RETRY.costlyRead });
+  return trpc.toolAudit.getConfig.useQuery();
 }
 
 export function useUpdateToolAudit() {

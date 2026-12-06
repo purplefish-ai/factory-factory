@@ -352,10 +352,10 @@ export class Recorder implements ToolAuditObserver {
           this.facts.delete(sessionId);
           return;
         }
-        if (this.facts.size >= MAX_TRACKED) {
-          this.facts.clear();
-        }
+        // Oldest first: one new session never costs every other session its facts.
+        this.facts.delete(sessionId);
         this.facts.set(sessionId, { facts: found, at: now });
+        trim(this.facts);
       })
     );
   }

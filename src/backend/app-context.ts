@@ -763,7 +763,9 @@ export function createApplication(
     });
   }
   services.toolAuditService.setSessionResolver?.(
-    createToolAuditSessionFacts((id) => services.sessionDataService.findAgentSessionById(id))
+    createToolAuditSessionFacts((id) =>
+      services.sessionDataService.findAgentSessionModelAndWorkflow(id)
+    )
   );
   services.acpRuntimeManager.setAcpStartupTimeoutMs?.(
     services.configService.getAcpStartupTimeoutMs()

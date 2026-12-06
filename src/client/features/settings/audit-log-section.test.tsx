@@ -139,6 +139,16 @@ it('keeps unsaved edits while the saved settings stay the same', () => {
   expect(container.querySelector<HTMLInputElement>('#audit-prefix')?.value).toBe('mine');
 });
 
+it('lets the interval field be emptied and retyped, and will not save it empty', () => {
+  render();
+  type('audit-uploadIntervalSec', '');
+  expect(container.querySelector<HTMLInputElement>('#audit-uploadIntervalSec')?.value).toBe('');
+  expect((button('Save destination') as HTMLButtonElement).disabled).toBe(true);
+  type('audit-uploadIntervalSec', '90');
+  act(() => button('Save destination')?.click());
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ uploadIntervalSec: 90 }));
+});
+
 it('will not save an upload interval outside 10 to 300 seconds', () => {
   render();
   type('audit-uploadIntervalSec', '5');

@@ -24,7 +24,8 @@ import {
   useUpdateToolAudit,
 } from './use-tool-audit';
 
-type Draft = Omit<ToolAuditConfigInput, 'enabled'>;
+/** Every field as typed text, so a cleared number field stays empty instead of becoming 0. */
+type Draft = Record<keyof Omit<ToolAuditConfigInput, 'enabled'>, string>;
 
 const FIELDS: readonly {
   key: keyof Draft;
@@ -74,12 +75,17 @@ const FIELDS: readonly {
 ];
 
 function draftOf(settings: ToolAuditConfig['settings']): Draft {
-  const { enabled: _enabled, installationId: _installationId, ...draft } = settings;
-  return draft;
+  const { enabled: _enabled, installationId: _installationId, ...rest } = settings;
+  return { ...rest, uploadIntervalSec: String(rest.uploadIntervalSec) };
 }
 
 function toInput(draft: Draft, enabled: boolean): ToolAuditConfigInput {
-  return { ...draft, enabled };
+  return { ...draft, uploadIntervalSec: Number(draft.uploadIntervalSec), enabled };
+}
+
+function isValidInterval(text: string): boolean {
+  const seconds = Number(text);
+  return text.trim() !== '' && Number.isInteger(seconds) && seconds >= 10 && seconds <= 300;
 }
 
 interface AuditLogViewProps {
@@ -107,10 +113,7 @@ function DestinationForm({
   const saved = draftOf(settings);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const canEnable = saved.bucket !== '' && saved.region !== '';
-  const intervalOk =
-    Number.isInteger(draft.uploadIntervalSec) &&
-    draft.uploadIntervalSec >= 10 &&
-    draft.uploadIntervalSec <= 300;
+  const intervalOk = isValidInterval(draft.uploadIntervalSec);
   return (
     <>
       {locked ? (
@@ -155,14 +158,8 @@ function DestinationForm({
               className={`font-mono text-sm ${SETTING_FIELD_WIDTH}`}
               placeholder={field.placeholder}
               disabled={locked}
-              value={String(draft[field.key])}
-              onChange={(event) =>
-                setDraft({
-                  ...draft,
-                  [field.key]:
-                    field.type === 'number' ? Number(event.target.value) : event.target.value,
-                })
-              }
+              value={draft[field.key]}
+              onChange={(event) => setDraft({ ...draft, [field.key]: event.target.value })}
             />
           </SettingField>
         ))}
@@ -199,7 +196,7 @@ function DestinationForm({
         open={confirmOff}
         onOpenChange={setConfirmOff}
         title="Turn off the audit log?"
-        description="Agent tool calls will stop being recorded, and records not yet delivered will be deleted from this computer. One record saying the log was turned off is sent first."
+        description="Agent tool calls will stop being recorded, and records not yet delivered will be deleted from this computer. We try once to send a record saying the log was turned off, then delete what has not been delivered."
         confirmText="Turn off"
         pendingText="Turning off…"
         variant="destructive"

@@ -1,4 +1,4 @@
-import { POLL_INTERVAL_MS, QUERY_RETRY } from './query-options';
+import { POLL_INTERVAL_MS } from './query-options';
 import { trpc } from './trpc';
 
 /**
@@ -23,7 +23,6 @@ export function toolAuditStatusInterval(state: {
  */
 export function useToolAuditStatus() {
   return trpc.toolAudit.getStatus.useQuery(undefined, {
-    retry: QUERY_RETRY.nextPoll,
     // Polled while the log is on, and slowly after a failed read, so a status that was
     // unreachable at load or since is found again instead of staying blank or stale.
     refetchInterval: (query) => toolAuditStatusInterval(query.state),

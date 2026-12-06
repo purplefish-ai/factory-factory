@@ -53,17 +53,19 @@ see [current limits](#current-event-automation-limits).
 
 ## Audit log
 
-The audit log records each command an agent runs, in every session of both
-Claude and Codex, with its working directory, session, and outcome (including
-calls that failed or were denied, and why). Records are sent to your S3 bucket
-every 30 seconds by default. Nothing is recorded, written to disk or sent until
-you turn it on, and turning it off again deletes anything not yet delivered.
+The audit log records each tool call an agent makes (commands, file edits and
+the rest), in every session of both Claude and Codex, with its working
+directory, session, and outcome (including calls that failed or were denied, and
+why). Records are sent to your S3 bucket every 30 seconds by default. Nothing is
+recorded, written to disk or sent until you turn it on, and turning it off again
+deletes anything not yet delivered.
 
 - **Needs** the AWS CLI v2 signed in on this computer (`aws sso login` or
   `aws configure`); Factory Factory uses that login and stores no AWS keys.
   Choose a bucket, region and optionally a key prefix, AWS profile, endpoint
   (for an S3-compatible store), KMS key, AWS CLI path and upload interval.
-  **Test connection** signs in and writes one small object.
+  **Test connection** checks the AWS CLI's existing credentials and writes one
+  small object; it does not sign you in.
 - **Never stored:** tool output. File edits keep a path and a content hash, not
   the content. Commands and paths can still be sensitive; known secret shapes
   are redacted, best effort. Use a private bucket.

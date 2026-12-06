@@ -339,6 +339,35 @@ describe('Recorder', () => {
     expect(lookup).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps other sessions facts when a new session arrives at a full cache', async () => {
+    const lookup = vi.fn((sessionId: string) => Promise.resolve({ model: `m-${sessionId}` }));
+    const recorder = make({ resolveSession: lookup, batchSize: 1 });
+    for (let i = 0; i < 5001; i += 1) {
+      recorder.observe(
+        event({
+          phase: 'intent',
+          toolUseId: `t${i}`,
+          context: { sessionId: `s${i}`, timestamp: new Date() },
+        })
+      );
+      if (i % 500 === 0) {
+        await recorder.drain();
+      }
+    }
+    await recorder.drain();
+    const before = lookup.mock.calls.length;
+    // The most recent session is still cached: asking for it again does not look it up.
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolUseId: 'again',
+        context: { sessionId: 's5000', timestamp: new Date() },
+      })
+    );
+    await recorder.close();
+    expect(lookup.mock.calls.length).toBe(before);
+  });
+
   it('asks again once the cached facts are old, so a changed model shows', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
@@ -569,7 +598,8 @@ describe('Recorder', () => {
     const lookup = vi.fn((sessionId: string) =>
       sessionId === 'bad' ? Promise.reject(new Error('db down')) : facts(sessionId)
     );
-    const recorder = make({ resolveSession: lookup });
+    // One record per batch, so the repeated session crosses a batch boundary.
+    const recorder = make({ resolveSession: lookup, batchSize: 1 });
     recorder.observe(event({ phase: 'intent', toolUseId: 'a' }));
     recorder.observe(event({ phase: 'completed', toolUseId: 'a', result: { isError: false } }));
     recorder.observe(
