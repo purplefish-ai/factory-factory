@@ -65,7 +65,9 @@ deletes anything not yet delivered.
   Choose a bucket, region and optionally a key prefix, AWS profile, endpoint
   (for an S3-compatible store), KMS key, AWS CLI path and upload interval.
   **Test connection** checks the AWS CLI's existing credentials and writes one
-  small object; it does not sign you in.
+  small object; it does not sign you in. With an S3-compatible endpoint (which
+  has no AWS identity service) it skips the identity check and says only that it
+  connected.
 - **Never stored:** tool output. File edits keep a path and a content hash, not
   the content. Commands and paths can still be sensitive; known secret shapes
   are redacted, best effort. Use a private bucket.

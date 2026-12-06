@@ -216,6 +216,26 @@ it('shows a stale login with its command, and the signed-in account', () => {
   expect(button('Copy command')).toBeDefined();
 });
 
+it('does not require an identity to report a connection to a store that has none', () => {
+  const data: ToolAuditConfig = { settings: saved, locked: false };
+  act(() =>
+    root.render(
+      <AuditLogView
+        query={{ data, error: null, isFetching: false, refetch: vi.fn() } as never}
+        status={off}
+        saving={false}
+        onSave={onSave}
+        testing={false}
+        testResult={{ ok: true, identity: null }}
+        onTest={onTest}
+      />
+    )
+  );
+  expect(container.querySelector('[data-testid="audit-log-test-result"]')?.textContent).toBe(
+    'Connected. A test object was written.'
+  );
+});
+
 it('shows who is signed in while delivering', () => {
   render(
     { enabled: true },

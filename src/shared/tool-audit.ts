@@ -46,6 +46,9 @@ const cliPathSchema = z
   .max(500)
   .regex(/^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\0\n]*$/, 'Use an absolute path');
 
+/** Seconds between uploads. The admin form validates with the same rule. */
+export const uploadIntervalSchema = z.number().int().min(10).max(300);
+
 /** What the admin saves. Empty strings clear an optional field. */
 export const toolAuditConfigInputSchema = z.object({
   enabled: z.boolean(),
@@ -56,7 +59,7 @@ export const toolAuditConfigInputSchema = z.object({
   endpointUrl: z.union([endpointSchema, z.literal('')]),
   kmsKeyId: z.union([kmsKeySchema, z.literal('')]),
   awsCliPath: z.union([cliPathSchema, z.literal('')]),
-  uploadIntervalSec: z.number().int().min(10).max(300),
+  uploadIntervalSec: uploadIntervalSchema,
 });
 export type ToolAuditConfigInput = z.infer<typeof toolAuditConfigInputSchema>;
 
