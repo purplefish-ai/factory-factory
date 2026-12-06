@@ -170,7 +170,7 @@ export async function runRestartableServer({
     return child;
   };
 
-  const backendAlive = () => backend && backend.child.exitCode === null && !backend.exited;
+  const backendAlive = () => backend?.child.exitCode === null && !backend.exited;
 
   const stop = (reason, code) => {
     stopping ??= (async () => {
@@ -319,12 +319,12 @@ export async function runRestartableServer({
         const route = `${request.method} ${request.url}`;
         const handler =
           route === 'GET /status'
-            ? async () => [200, status()]
+            ? () => Promise.resolve().then(() => [200, status()])
             : route === 'POST /signal'
               ? () => handleSignal(body)
               : route === 'POST /restart'
                 ? handleRestart
-                : async () => [404, { error: `No route ${route}.` }];
+                : () => Promise.resolve([404, { error: `No route ${route}.` }]);
         handler().then(
           ([code, result]) => reply(response, code, result),
           (error) =>

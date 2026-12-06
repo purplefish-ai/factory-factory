@@ -1,4 +1,4 @@
-import pLimit, { type LimitFunction } from 'p-limit';
+import { type ConcurrencyLimit, createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-error';
 import { createLogger } from '@/backend/services/logger.service';
 import { type AcpRuntimeManager, PromptTimeoutError } from '@/backend/services/session/service/acp';
@@ -57,7 +57,7 @@ export class SessionService {
     SessionLifecycleGate,
     'getGeneration' | 'isGenerationCurrent' | 'isSessionStopping'
   >;
-  private readonly acpPromptLimiters = new Map<string, LimitFunction>();
+  private readonly acpPromptLimiters = new Map<string, ConcurrencyLimit>();
   /** Cross-domain bridge for workspace activity (injected by orchestration layer) */
   private workspaceBridge: SessionLifecycleWorkspaceBridge | null = null;
 
@@ -259,7 +259,7 @@ export class SessionService {
     this.acpPromptLimiters.delete(sessionId);
   }
 
-  private deleteAcpPromptLimiterIfDrained(sessionId: string, limiter: LimitFunction): void {
+  private deleteAcpPromptLimiterIfDrained(sessionId: string, limiter: ConcurrencyLimit): void {
     if (
       this.acpPromptLimiters.get(sessionId) === limiter &&
       limiter.activeCount === 0 &&
@@ -269,12 +269,12 @@ export class SessionService {
     }
   }
 
-  private getAcpPromptLimiter(sessionId: string): LimitFunction {
+  private getAcpPromptLimiter(sessionId: string): ConcurrencyLimit {
     const existing = this.acpPromptLimiters.get(sessionId);
     if (existing) {
       return existing;
     }
-    const limiter = pLimit({ concurrency: 1, rejectOnClear: true });
+    const limiter = createConcurrencyLimit(1, { rejectOnClear: true });
     this.acpPromptLimiters.set(sessionId, limiter);
     return limiter;
   }

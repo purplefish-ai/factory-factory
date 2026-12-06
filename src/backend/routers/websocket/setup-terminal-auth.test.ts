@@ -7,7 +7,7 @@ import type { AppContext } from '@/backend/app-context';
 import { createSetupTerminalUpgradeHandler } from './setup-terminal.handler';
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn(), claude: vi.fn(), codex: vi.fn() }));
-vi.mock('node:module', () => ({ createRequire: () => () => ({ spawn: mocks.spawn }) }));
+vi.mock('@/backend/lib/node-pty', () => ({ loadNodePty: () => ({ spawn: mocks.spawn }) }));
 vi.mock('@/backend/lib/claude-cli-command', () => ({ getBundledClaudeCommand: mocks.claude }));
 vi.mock('@/backend/lib/codex-cli-command', () => ({ getBundledCodexCommand: mocks.codex }));
 

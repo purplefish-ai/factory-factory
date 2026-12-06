@@ -221,6 +221,7 @@ export const OptionalNote: Story = {
 };
 
 export const ChoiceWithCompanionNote: Story = {
+  globals: { viewport: { value: 'phone', isRotated: false } },
   args: {
     question: createUserQuestion([
       {

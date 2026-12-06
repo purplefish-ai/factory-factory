@@ -8,6 +8,12 @@ export interface RuntimeControlVisibilityInput {
   onSetConfigOption?: (configId: string, value: string) => void;
 }
 
+export function supportsImageAttachments(capabilities?: ChatBarCapabilities): boolean {
+  return (
+    capabilities?.attachments.enabled === true && capabilities.attachments.kinds.includes('image')
+  );
+}
+
 function providesPlanning(option: AcpConfigOption) {
   const planningIds = ['collaboration_mode', 'plan_mode'];
   if (planningIds.includes(option.id) || planningIds.includes(option.category ?? '')) {

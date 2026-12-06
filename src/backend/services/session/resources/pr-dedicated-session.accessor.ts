@@ -112,8 +112,7 @@ class PRDedicatedSessionAccessor {
     const config = pr?.workspace.prMonitoring;
     if (
       input.isCurrent?.() === false ||
-      !pr ||
-      pr.workspace.status !== 'READY' ||
+      pr?.workspace.status !== 'READY' ||
       !config?.enabled ||
       config.deliveryMode !== 'DEDICATED' ||
       config.deliveryPauseReason ||

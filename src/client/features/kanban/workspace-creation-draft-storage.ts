@@ -218,7 +218,7 @@ export function saveWorkspaceCreationDraft(
   publish(entry, { draft, isRestoring: false, hasUnreadableDraft: false });
   return enqueue(entry, async () => {
     try {
-      await transact<void>('readwrite', (store) => {
+      await transact<undefined>('readwrite', (store) => {
         store.put(draft, projectId);
       });
       entry.revisions.persisted(draft.revision, order);

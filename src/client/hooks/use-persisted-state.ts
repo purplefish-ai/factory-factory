@@ -94,7 +94,7 @@ export function usePersistedState<T>(
     }
     const raw = readStorageItem(key, area);
     const cached = cache.current;
-    if (cached && cached.source === source && cached.raw === raw) {
+    if (cached?.source === source && cached.raw === raw) {
       return cached.value;
     }
     const value = decode(raw, codec.current.schema, codec.current.fallback, format);

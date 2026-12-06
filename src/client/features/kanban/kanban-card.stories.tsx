@@ -487,7 +487,6 @@ export const SelectionMode: Story = {
     projectSlug: 'my-project',
     onArchive: fn(),
     onRename: fn(),
-    onOpenQuickChat: fn(),
     selectionMode: true,
     selected: false,
     onToggleSelected: fn(),
@@ -704,14 +703,13 @@ export const CompactControlsPhone: Story = {
     workspace: { ...baseWorkspace, name: 'Mobile card controls with a longer workspace title' },
     projectSlug: 'my-project',
     onRename: fn(),
-    onOpenQuickChat: fn(),
     onToggleRatcheting: fn(),
     onArchive: fn(),
   },
   globals: { viewport: { value: 'phone', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    for (const name of ['Rename workspace', 'Quick Chat', 'PR updates', 'Archive workspace']) {
+    for (const name of ['Rename workspace', 'PR updates', 'Archive workspace']) {
       await expect(canvas.getByRole('button', { name })).toBeVisible();
     }
   },

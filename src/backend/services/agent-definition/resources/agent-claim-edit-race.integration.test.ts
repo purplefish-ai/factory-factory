@@ -44,7 +44,7 @@ beforeAll(async () => {
               ? 'edit'
               : null;
         const result = await query(args);
-        if (selected && write === selected.winner && !selected.winnerLocked) {
+        if (write === selected?.winner && !selected.winnerLocked) {
           selected.winnerLocked = true;
           selected.acquired.resolve();
           await selected.release.promise;

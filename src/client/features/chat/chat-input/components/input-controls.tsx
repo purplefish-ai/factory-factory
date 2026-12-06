@@ -1,20 +1,30 @@
 import { BrainIcon } from '@phosphor-icons/react/dist/csr/Brain';
+import { ClipboardIcon } from '@phosphor-icons/react/dist/csr/Clipboard';
 import { ImageIcon } from '@phosphor-icons/react/dist/csr/Image';
 import { MapTrifoldIcon } from '@phosphor-icons/react/dist/csr/MapTrifold';
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
 import { SlidersHorizontalIcon } from '@phosphor-icons/react/dist/csr/SlidersHorizontal';
 import { SquareIcon } from '@phosphor-icons/react/dist/csr/Square';
-import { memo, useMemo, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { getConfigPresentation } from '@/client/components/acp-config-presentation';
 import { AcpConfigSelector } from '@/client/components/acp-config-selector';
 import { IconButton } from '@/client/components/icon-button';
-import { getRuntimeControlVisibility } from '@/client/features/chat/chat-input/runtime-control-visibility';
+import {
+  getRuntimeControlVisibility,
+  supportsImageAttachments,
+} from '@/client/features/chat/chat-input/runtime-control-visibility';
 import type { AcpConfigOption } from '@/client/features/chat/reducer';
 import { AttachmentPreview } from '@/client/features/composer';
 import { ProviderModelPicker } from '@/client/features/session-selection';
 import { ShortcutKeys } from '@/client/features/shortcuts';
 import { formatShortcut } from '@/client/lib/keyboard-shortcuts';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
   Sheet,
   SheetContent,
@@ -56,31 +66,83 @@ export const AttachmentSection = memo(function AttachmentSection({
 const FileUploadButton = memo(function FileUploadButton({
   fileInputRef,
   onFileSelect,
+  onPasteImage,
+  pasteInputRef,
   supportedImageTypes,
   disabled,
 }: {
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onPasteImage?: () => Promise<void>;
+  pasteInputRef?: React.RefObject<HTMLTextAreaElement | null>;
   supportedImageTypes: readonly string[];
   disabled: boolean;
 }) {
+  const pasteSelected = useRef(false);
+  const openFilePicker = () => fileInputRef.current?.click();
+  const uploadLabel = (
+    <span className="flex items-center gap-2">
+      Upload image
+      <ShortcutKeys id="composer.attachImage" />
+    </span>
+  );
   return (
     <>
-      <IconButton
-        label="Upload image"
-        size="icon-xs"
-        onClick={() => fileInputRef.current?.click()}
-        disabled={disabled}
-        tooltipSide="top"
-        tooltip={
-          <p className="flex items-center gap-2">
-            Upload image
-            <ShortcutKeys id="composer.attachImage" />
-          </p>
-        }
-      >
-        <ImageIcon />
-      </IconButton>
+      {onPasteImage ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              label="Image attachments"
+              size="icon-xs"
+              disabled={disabled}
+              tooltipSide="top"
+              tooltip={uploadLabel}
+            >
+              <ImageIcon />
+            </IconButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            onCloseAutoFocus={(event) => {
+              if (!pasteSelected.current) {
+                return;
+              }
+              pasteSelected.current = false;
+              const input = pasteInputRef?.current;
+              if (input && !input.disabled) {
+                event.preventDefault();
+                input.focus({ preventScroll: true });
+              }
+            }}
+          >
+            <DropdownMenuItem onSelect={openFilePicker}>
+              <ImageIcon />
+              {uploadLabel}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                pasteSelected.current = true;
+                void onPasteImage();
+              }}
+            >
+              <ClipboardIcon />
+              Paste image
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : (
+        <IconButton
+          label="Upload image"
+          size="icon-xs"
+          onClick={openFilePicker}
+          disabled={disabled}
+          tooltipSide="top"
+          tooltip={uploadLabel}
+        >
+          <ImageIcon />
+        </IconButton>
+      )}
       <input
         ref={fileInputRef}
         type="file"
@@ -106,6 +168,8 @@ export interface LeftControlsProps {
   stopping?: boolean;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onFileSelect: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onPasteImage?: () => Promise<void>;
+  pasteInputRef?: React.RefObject<HTMLTextAreaElement | null>;
   supportedImageTypes: readonly string[];
   disabled: boolean;
   onQuickAction: (action: string) => void;
@@ -350,9 +414,7 @@ export const LeftControls = memo(function LeftControls(props: LeftControlsProps)
     onPlanModeChange: props.onPlanModeChange,
     disabled: props.disabled || props.stopping,
   };
-  const showAttachments =
-    props.capabilities?.attachments.enabled === true &&
-    props.capabilities.attachments.kinds.includes('image');
+  const showAttachments = supportsImageAttachments(props.capabilities);
 
   return (
     <div className="flex min-w-0 flex-1 basis-auto items-center gap-1 pr-1">
@@ -377,6 +439,8 @@ export const LeftControls = memo(function LeftControls(props: LeftControlsProps)
         <FileUploadButton
           fileInputRef={props.fileInputRef}
           onFileSelect={props.onFileSelect}
+          onPasteImage={props.onPasteImage}
+          pasteInputRef={props.pasteInputRef}
           supportedImageTypes={props.supportedImageTypes}
           disabled={props.disabled}
         />

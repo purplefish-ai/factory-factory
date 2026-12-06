@@ -73,12 +73,12 @@ afterEach(async () => {
 });
 
 describe('session loading safety timeout', () => {
-  it('arms the timeout for Quick Chat when null becomes a newly created session', async () => {
+  it('arms the timeout when a session is selected after mounting without one', async () => {
     const harness = await mount(null);
     await act(() =>
       harness.session.dispatch({ type: 'UPDATE_SETTINGS', payload: { selectedModel: 'opus' } })
     );
-    await harness.render('created-quick-chat');
+    await harness.render('created-session');
     expect(harness.session.state.modelSelectionSource).toBe('bootstrap');
     expect(harness.session.state.sessionStatus.phase).toBe('loading');
     await act(() => vi.advanceTimersByTime(10_000));

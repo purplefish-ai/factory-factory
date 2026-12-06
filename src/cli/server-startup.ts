@@ -1,10 +1,10 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import chalk from 'chalk';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild } from './child-lifecycle';
 import { waitForPort } from './runtime-utils';
+import { styleErr } from './terminal-style';
 
 const LOCAL_HOST = '127.0.0.1';
 
@@ -42,11 +42,9 @@ export async function startFactoryFactoryServer(params: {
           FF_TAILSCALE_ORIGIN: tailscale.origin,
           FF_TAILSCALE_HTTPS_PORT: tailscale.httpsPort.toString(),
         }
-      : // Present but empty, so neither the parent environment nor a dotenv
+      : // Present but empty, so neither the parent environment nor a `.env`
         // file can turn on port sharing for a non-Tailscale launch.
         { FF_TAILSCALE_ORIGIN: '', FF_TAILSCALE_HTTPS_PORT: '' }),
-    DOTENV_CONFIG_OVERRIDE: 'false',
-    DOTENV_OVERRIDE: 'false',
     FF_EMIT_BACKEND_PORT: '1',
     // Private Tailscale sessions share run-script ports through Serve, never a
     // public cloudflared tunnel.
@@ -65,7 +63,7 @@ export async function startFactoryFactoryServer(params: {
     if (!message) {
       return;
     }
-    process.stderr.write(chalk.red(`  [server] ${message}\n`));
+    process.stderr.write(styleErr('red', `  [server] ${message}\n`));
   });
 
   let startupBuffer = '';

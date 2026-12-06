@@ -34,6 +34,17 @@ manifest.factoryFactoryRuntimeVersions = {
   ),
   codex: resolvedRuntimeVersion('@agentclientprotocol/codex-acp', '@openai/codex'),
 };
+// The published package runs nothing at install time: npm 12 blocks dependency
+// install scripts by default. Checkout hooks (Prisma generation, Git hooks) stay in
+// the repository manifest, and terminals repair node-pty's helper at runtime.
+const installScripts = new Set(['preinstall', 'install', 'postinstall', 'prepare']);
+if (manifest.scripts !== undefined) {
+  manifest.scripts = Object.fromEntries(
+    Object.entries(z.record(z.string(), z.string()).parse(manifest.scripts)).filter(
+      ([name]) => !installScripts.has(name)
+    )
+  );
+}
 // Keep the first checkout bytes across retries after a failed or interrupted pack.
 // The package's files allowlist excludes this recovery file from the artifact.
 const backupPath = join(process.cwd(), '.package.json.runtime-metadata-backup');

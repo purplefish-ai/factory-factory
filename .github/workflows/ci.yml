@@ -137,6 +137,9 @@ jobs:
   # floor. macOS, where most users run the package, runs one leg because its
   # runners are slower and scarcer: the oldest floor, where support broke last.
   # The release workflow runs every Node version on macOS before publishing.
+  # The macOS leg installs without lifecycle scripts, as npm 12 does for
+  # dependencies, and must still start a terminal from node-pty's prebuild.
+  # Linux has no node-pty prebuild, so its legs keep install scripts.
   minimum-node:
     name: Minimum Node runtime (${{ matrix.node-version }}${{ matrix.os == 'macos-latest' && ', macOS' || '' }})
     needs: [changes, build]
@@ -151,6 +154,7 @@ jobs:
         include:
           - os: macos-latest
             node-version: '24.0.0'
+            install: ignore-scripts
     permissions:
       contents: read
     steps:
@@ -169,7 +173,7 @@ jobs:
           package-manager-cache: false
 
       - name: Launch the packed CLI
-        run: bash scripts/check-packed-consumer.sh cold
+        run: bash scripts/check-packed-consumer.sh cold ${{ matrix.install }}
 
   storybook:
     name: Storybook Build work

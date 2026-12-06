@@ -45,7 +45,8 @@ try {
 const windows = process.platform === 'win32';
 const shell = windows ? 'cmd.exe' : '/bin/sh';
 const args = windows ? ['/d', '/c', 'echo native-pty-ready'] : ['-c', 'printf native-pty-ready'];
-const pty = require('node-pty');
+// Load node-pty the way terminals do, so installs without scripts are covered.
+const pty = require('./dist/src/backend/lib/node-pty.js').loadNodePty();
 const terminal = pty.spawn(shell, args, {
   cols: 80,
   rows: 24,

@@ -11,15 +11,12 @@ import { MemoryRouter } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
-import { useQuickChat } from '@/client/features/kanban/use-quick-chat';
 import { useSelectedSessionId } from '@/client/routes/projects/workspaces/use-selected-session-id';
 import { useSessionManagement } from '@/client/routes/projects/workspaces/use-workspace-detail';
 import { waitForCheck } from '@/test-utils/react-act';
 
-vi.mock('@/client/features/chat/use-chat-websocket', () => ({ useChatWebSocket: () => ({}) }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-type Surface = 'full' | 'quick';
 interface Commands {
   selected: string | null;
   newChat: () => void;
@@ -81,12 +78,12 @@ function SuspendWorkspace({
   return null;
 }
 
-interface SurfaceProps {
+interface WorkspaceChatProps {
   workspaceId: string;
   onResult: (commands: Commands) => void;
   suspended?: SuspendedWorkspace;
 }
-function Full({ workspaceId, onResult, suspended }: SurfaceProps) {
+function WorkspaceChat({ workspaceId, onResult, suspended }: WorkspaceChatProps) {
   const { data: sessions } = trpc.session.listSessions.useQuery({ workspaceId });
   const { selectedDbSessionId, setSelectedDbSessionId } = useSelectedSessionId(
     workspaceId,
@@ -121,21 +118,6 @@ function Full({ workspaceId, onResult, suspended }: SurfaceProps) {
     </>
   );
 }
-function Quick({ workspaceId, onResult, suspended }: SurfaceProps) {
-  const chat = useQuickChat(workspaceId);
-  useLayoutEffect(() => {
-    onResult({
-      selected: chat.selectedSessionId,
-      newChat: chat.handleNewChat,
-      quickAction: () => chat.handleQuickAction('Review', 'Review prompt'),
-      close: chat.handleCloseSession,
-      select: chat.setSelectedSessionId,
-      pending: chat.isCreatingSession,
-    });
-  });
-  return <SuspendWorkspace workspaceId={workspaceId} suspended={suspended} />;
-}
-
 function queryResponse(
   path: string,
   input: unknown,
@@ -149,7 +131,7 @@ function queryResponse(
   }
 }
 
-function renderSurface(surface: Surface) {
+function renderWorkspaceChat() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -193,13 +175,12 @@ function renderSurface(surface: Surface) {
   document.body.appendChild(container);
   const root = createRoot(container);
   roots.push(root);
-  const SurfaceComponent = surface === 'full' ? Full : Quick;
   const renderTree = (workspaceId: string, suspended?: SuspendedWorkspace) => (
     <QueryClientProvider client={queryClient}>
       <trpc.Provider client={client} queryClient={queryClient}>
         <MemoryRouter>
           <Suspense fallback={<div data-testid="pending-workspace" />}>
-            <SurfaceComponent
+            <WorkspaceChat
               workspaceId={workspaceId}
               suspended={suspended}
               onResult={(commands) => {
@@ -229,7 +210,7 @@ function renderSurface(surface: Surface) {
   return {
     get: () => {
       if (!result) {
-        throw new Error('Missing surface result');
+        throw new Error('Workspace chat did not render');
       }
       return result;
     },
@@ -263,11 +244,11 @@ function renderSurface(surface: Surface) {
   };
 }
 
-describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface) => {
+describe('workspace chat session collection', () => {
   it.each(['chat', 'action'])(
     'keeps a late %s completion in its originating workspace',
     async (kind) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       const operation = kind === 'chat' ? view.get().newChat() : view.get().quickAction();
       await waitForCheck(() => expect(view.pending).toHaveLength(1));
@@ -295,7 +276,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   it.each(['chat', 'action'])(
     'selects a completed %s in the committed workspace during an interrupted workspace transition',
     async (kind) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       const operation = kind === 'chat' ? view.get().newChat() : view.get().quickAction();
       await waitForCheck(() => expect(view.get().pending).toBe(true));
@@ -311,9 +292,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
       });
       await waitForCheck(() => expect(view.get().selected).toBe('created-a'));
       expect(view.committedWorkspace()).toBe('a');
-      expect(localStorage.getItem('workspace-selected-session-a')).toBe(
-        surface === 'full' ? 'created-a' : null
-      );
+      expect(localStorage.getItem('workspace-selected-session-a')).toBe('created-a');
       expect(localStorage.getItem('workspace-selected-session-b')).toBeNull();
 
       // Interrupt the suspended transition and keep the original workspace committed.
@@ -329,7 +308,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   it.each(['chat', 'action'])(
     'preserves defaults, naming, prompt scheduling and loading for a %s',
     async (kind) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       const operation = kind === 'chat' ? view.get().newChat() : view.get().quickAction();
       await waitForCheck(() => expect(view.get().pending).toBe(true));
@@ -352,10 +331,8 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
       });
       await waitForCheck(() => expect(view.get().selected).toBe('created-a'));
       await waitForCheck(() => expect(view.get().pending).toBe(false));
-      expect(localStorage.getItem('workspace-selected-session-a')).toBe(
-        surface === 'full' ? 'created-a' : null
-      );
-      if (surface === 'full' && kind === 'chat') {
+      expect(localStorage.getItem('workspace-selected-session-a')).toBe('created-a');
+      if (kind === 'chat') {
         await waitForCheck(() => expect(document.activeElement?.tagName).toBe('TEXTAREA'));
       } else {
         expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
@@ -366,7 +343,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   it.each(['chat', 'action'])(
     'reports a failed %s once without changing selection or retrying creation',
     async (kind) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       const operation = kind === 'chat' ? view.get().newChat() : view.get().quickAction();
       await waitForCheck(() => expect(view.pending).toHaveLength(1));
@@ -388,9 +365,9 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
     }
   );
 
-  it('keeps the surface-specific pending selection fallback while the roster is delayed', async () => {
+  it('falls back to the first session if the new session stays missing from the roster', async () => {
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1000);
-    const view = renderSurface(surface);
+    const view = renderWorkspaceChat();
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
     view.get().newChat();
     await waitForCheck(() => expect(view.pending).toHaveLength(1));
@@ -398,23 +375,11 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
     await waitForCheck(() => expect(view.get().selected).toBe('created-a'));
     clock.mockReturnValue(7000);
     view.render('a');
-    await waitForCheck(() =>
-      expect(view.get().selected).toBe(surface === 'full' ? 'a1' : 'created-a')
-    );
-    if (surface === 'quick') {
-      view.setRoster('a', [{ id: 'created-a', name: 'Chat 8' }]);
-      await waitForCheck(() =>
-        expect(view.cache('a')).toEqual([{ id: 'created-a', name: 'Chat 8' }])
-      );
-      view.render('a');
-      // Once confirmed by the roster, the pending exception no longer applies.
-      view.setRoster('a', [{ id: 'a1', name: 'Chat 2' }]);
-      await waitForCheck(() => expect(view.get().selected).toBe('a1'));
-    }
+    await waitForCheck(() => expect(view.get().selected).toBe('a1'));
   });
 
   it('issues one request per rapid command while the roster stays stale', async () => {
-    const view = renderSurface(surface);
+    const view = renderWorkspaceChat();
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
     view.get().newChat();
     view.get().newChat();
@@ -428,7 +393,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   it.each(['chat', 'action'])(
     "starts a %s with the workspace's first provider and model, without thinking or Plan",
     async (kind) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       try {
@@ -455,7 +420,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   );
 
   it('keeps selection when another tab closes and ignores unknown tabs', async () => {
-    const view = renderSurface(surface);
+    const view = renderWorkspaceChat();
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
     await view.get().close('unknown');
     await view.get().close('a2');
@@ -480,7 +445,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   });
 
   it("refreshes the closing workspace's closed sessions once the close lands", async () => {
-    const view = renderSurface(surface);
+    const view = renderWorkspaceChat();
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
     const closedKey = (workspaceId: string) =>
       getQueryKey(trpc.closedSessions.list, { workspaceId, limit: 20 }, 'query');
@@ -502,7 +467,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   });
 
   it('selects the previous tab when the selected last tab closes', async () => {
-    const view = renderSurface(surface);
+    const view = renderWorkspaceChat();
     await waitForCheck(() => expect(view.get().selected).toBe('a1'));
     flushSync(() => view.get().select('a2'));
     await view.get().close('a2');
@@ -519,7 +484,7 @@ describe.each<Surface>(['full', 'quick'])('%s chat session collection', (surface
   ])(
     'reports deletion failure and rolls back the originating cache after navigation: $notification',
     async ({ message, notification }) => {
-      const view = renderSurface(surface);
+      const view = renderWorkspaceChat();
       await waitForCheck(() => expect(view.get().selected).toBe('a1'));
       await view.get().close('a1');
       await waitForCheck(() => expect(view.cache('a')).toEqual([{ id: 'a2', name: 'Chat 7' }]));

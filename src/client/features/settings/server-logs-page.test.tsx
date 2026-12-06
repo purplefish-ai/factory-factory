@@ -3,6 +3,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { toDateInputValue } from './server-log-filters';
 import { ServerLogsPage } from './server-logs-page';
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
@@ -271,4 +272,99 @@ it('ignores a level or time range the selects do not offer', () => {
   choose(level, 'fatal');
   choose(range, '7');
   expect(mocks.query.mock.lastCall?.[0]).toEqual(chosen);
+});
+
+it('filters a custom range by whole local days from the date inputs, up to today', () => {
+  void act(() =>
+    root.render(
+      <MemoryRouter initialEntries={['/admin/logs']}>
+        <ServerLogsPage />
+      </MemoryRouter>
+    )
+  );
+  const range = container.querySelectorAll('select')[1];
+  void act(() => {
+    if (range) {
+      range.value = 'custom';
+      range.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+  const field = (name: string) => {
+    const label = [...container.querySelectorAll('label')].find((l) => l.textContent === name);
+    const input = label?.htmlFor ? document.getElementById(label.htmlFor) : null;
+    if (!(input instanceof HTMLInputElement)) {
+      throw new Error(`No date input is labelled ${name}`);
+    }
+    return input;
+  };
+  const from = field('From');
+  const to = field('To');
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  expect(from.type).toBe('date');
+  expect(to.type).toBe('date');
+  expect(from.max).toBe(toDateInputValue(today));
+  expect(to.max).toBe(toDateInputValue(today));
+  expect(from.min).toBe('1970-01-01');
+  expect(from.value).toBe('');
+
+  const type = (input: HTMLInputElement, value: string) =>
+    void act(() => {
+      const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setValue?.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  type(from, '2026-10-01');
+  type(to, toDateInputValue(today));
+  const applied = mocks.query.mock.lastCall?.[0];
+  expect(applied).toMatchObject({
+    since: new Date(2026, 9, 1).toISOString(),
+    until: new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate(),
+      23,
+      59,
+      59,
+      999
+    ).toISOString(),
+  });
+  expect(from.value).toBe('2026-10-01');
+
+  // A day after today, or a year still being typed, stays in the input marked
+  // invalid and is not applied.
+  for (const outside of [toDateInputValue(tomorrow), '0202-10-01', '1969-12-31']) {
+    type(to, outside);
+    expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+    expect(to.value).toBe(outside);
+    expect(to.getAttribute('aria-invalid')).toBe('true');
+  }
+  type(to, toDateInputValue(today));
+  expect(to.getAttribute('aria-invalid')).toBe('false');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+
+  // An unfinished entry (a segment blanked while editing) reports an empty
+  // value with badInput, and keeps the applied day without marking it invalid.
+  Object.defineProperty(from, 'validity', { configurable: true, value: { badInput: true } });
+  type(from, '');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+  expect(from.getAttribute('aria-invalid')).toBe('false');
+  // Leaving it unfinished shows the applied day again.
+  void act(() => from.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  expect(from.value).toBe('2026-10-01');
+  Reflect.deleteProperty(from, 'validity');
+
+  // Blanking the last segments fires no input event; leaving the empty input
+  // clears its bound.
+  from.value = '';
+  void act(() => from.dispatchEvent(new FocusEvent('focusout', { bubbles: true })));
+  expect(mocks.query.mock.lastCall?.[0]).toMatchObject({ since: undefined, until: applied.until });
+  type(from, '2026-10-01');
+  expect(mocks.query.mock.lastCall?.[0]).toEqual(applied);
+
+  // Clearing an input removes that bound alone.
+  type(from, '');
+  expect(mocks.query.mock.lastCall?.[0]).toMatchObject({ since: undefined, until: applied.until });
+  expect(from.value).toBe('');
 });

@@ -17,6 +17,7 @@ import { z } from 'zod';
 import {
   ApplicationUpdateInstaller,
   ApplicationUpdateActivationRecoveryError,
+  nodePtyScriptApproval,
 } from './application-update-installer';
 
 const roots: string[] = [];
@@ -24,7 +25,7 @@ afterEach(async () => {
   await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })));
   roots.length = 0;
 });
-async function fixture() {
+async function fixture(platform: NodeJS.Platform = 'darwin') {
   const prefix = await mkdtemp(join(tmpdir(), 'ff-update-test-'));
   roots.push(prefix);
   const root = join(prefix, 'lib/node_modules/factory-factory');
@@ -61,10 +62,12 @@ async function fixture() {
       packageRoot: root,
       env: {},
       run,
-      platform: 'darwin',
+      platform,
     }),
   };
 }
+const installArgs = (run: Awaited<ReturnType<typeof fixture>>['run']) =>
+  run.mock.calls.find((call) => call[1][0] === 'install')?.[1];
 it('only allows updating the actual npm-global installation', async () => {
   const { installer, run } = await fixture();
   expect(await installer.isSupported()).toBe(true);
@@ -107,13 +110,59 @@ it('stages a pinned release without changing the running installation', async ()
   const { installer, root, run } = await fixture();
   const prepared = await installer.prepare('0.5.4', new AbortController().signal);
   expect(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version).toBe('0.5.3');
-  expect(run.mock.calls.find((call) => call[1].includes('install'))?.[1]).toContain(
-    'factory-factory@0.5.4'
-  );
+  expect(installArgs(run)).toContain('factory-factory@0.5.4');
   await prepared.activate();
   expect(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version).toBe('0.5.4');
   await prepared.rollback();
   expect(JSON.parse(await readFile(join(root, 'package.json'), 'utf8')).version).toBe('0.5.3');
+  await prepared.dispose();
+});
+it.each([
+  ['an exact version', { 'node-pty': '1.1.0', ws: '^8.23.0' }, ['--allow-scripts=node-pty@1.1.0']],
+  ['a prerelease', { 'node-pty': '1.2.0-beta.19' }, ['--allow-scripts=node-pty@1.2.0-beta.19']],
+  ['a range, which npm would drop', { 'node-pty': '^1.1.0' }, ['--allow-scripts=node-pty']],
+  ['no node-pty dependency', { ws: '^8.23.0' }, []],
+])('approves node-pty install scripts for %s', (_case, dependencies, expected) => {
+  expect(nodePtyScriptApproval(dependencies)).toEqual(expected);
+});
+it.each([
+  ['npm 11', { 'node-pty': '1.1.0' }],
+  ['npm 12', [{ 'node-pty': '1.1.0' }]],
+])(
+  "approves the release's pinned node-pty script on Linux from %s registry output",
+  async (_npm, view) => {
+    const { installer, run } = await fixture('linux');
+    const install = run.getMockImplementation()!;
+    run.mockImplementation((command, args) =>
+      args[0] === 'view' ? Promise.resolve(JSON.stringify(view)) : install(command, args)
+    );
+    const prepared = await installer.prepare('0.5.4', new AbortController().signal);
+    expect(run.mock.calls.find((call) => call[1][0] === 'view')?.[1]).toEqual([
+      'view',
+      'factory-factory@0.5.4',
+      'dependencies',
+      '--json',
+      '--registry=https://registry.npmjs.org',
+    ]);
+    expect(installArgs(run)).toEqual([
+      'install',
+      '--global',
+      '--prefix',
+      expect.any(String),
+      'factory-factory@0.5.4',
+      '--registry=https://registry.npmjs.org',
+      '--no-audit',
+      '--no-fund',
+      '--allow-scripts=node-pty@1.1.0',
+    ]);
+    await prepared.dispose();
+  }
+);
+it('approves no install scripts on macOS, where node-pty ships prebuilds', async () => {
+  const { installer, run } = await fixture('darwin');
+  const prepared = await installer.prepare('0.5.4', new AbortController().signal);
+  expect(run.mock.calls.some((call) => call[1][0] === 'view')).toBe(false);
+  expect(installArgs(run)?.some((arg) => arg.startsWith('--allow-scripts'))).toBe(false);
   await prepared.dispose();
 });
 it('can leave one file of its stage behind when it disposes, and still releases the lock', async () => {

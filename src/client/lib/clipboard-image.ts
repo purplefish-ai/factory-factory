@@ -8,8 +8,8 @@
  * instead exposes a normalized `image/png` representation of the *current*
  * clipboard, even when the legacy paste path only offered TIFF.
  *
- * Used as a fallback by the paste handler when the paste event carried image
- * data but nothing directly usable could be extracted from it.
+ * Used on an explicit paste-image click or as a fallback when a native paste
+ * event carries image data that the browser cannot expose as a usable file.
  */
 
 const PNG_MIME = 'image/png';

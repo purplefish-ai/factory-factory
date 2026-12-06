@@ -38,7 +38,7 @@ export async function prepareSessionStartup(
   deps: {
     repository: Pick<SessionRepository, 'getSessionById'>;
     config: StartupConfig;
-    assertCurrent(): void;
+    assertCurrent: () => void;
     checkCurrent(): Promise<void>;
     isRequestFailure(error: unknown): boolean;
   }

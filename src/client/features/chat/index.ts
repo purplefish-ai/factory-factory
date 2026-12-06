@@ -19,8 +19,6 @@ export { projectAcpTranscriptUpdates } from './project-acp-transcript';
 export { QuestionPrompt } from './question-prompt';
 export { QueuedMessages } from './queued-messages';
 export type { TaskNotification } from './reducer';
-export type { SessionData } from './session-tab-bar';
-export { SessionTabBar } from './session-tab-bar';
 export { TodoPanel } from './todo-panel';
 // Hooks
 export {
@@ -29,8 +27,7 @@ export {
   useChatSessionStore,
   useChatSessionSummary,
 } from './chat-session-provider';
-export type { UseChatWebSocketOptions, UseChatWebSocketReturn } from './use-chat-websocket';
-export { useChatWebSocket } from './use-chat-websocket';
+export type { UseChatWebSocketReturn } from './use-chat-websocket';
 export { useGroupedChatMessages } from './use-grouped-chat-messages';
 export { useSessionCollectionCommands } from './use-session-collection-commands';
 export type { Todo, TodoState } from './use-todo-tracker';

@@ -27,8 +27,8 @@ export function PRRecipientPicker({
   pending,
 }: {
   candidates: PRRecipientChoice[];
-  onSelect(id: string): void;
-  onCancel(): void;
+  onSelect: (id: string) => void;
+  onCancel: () => void;
   pending: boolean;
 }) {
   const [selected, setSelected] = useState('');

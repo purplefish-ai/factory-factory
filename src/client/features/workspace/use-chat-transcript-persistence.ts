@@ -58,7 +58,7 @@ export function useTranscriptPositionPersistence({
         clearScrollState(closedTabId);
       }
     },
-    [workspaceId, clearScrollState]
+    [workspaceId, clearScrollState, mounted]
   );
 
   return { ready, initialPosition: scope.initialPosition, onPositionChange, clearTab };

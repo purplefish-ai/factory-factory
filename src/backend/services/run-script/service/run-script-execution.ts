@@ -24,10 +24,10 @@ type ProcessObservation =
   | { kind: 'ended'; child: ChildProcess; code: number | null; signal: string | null };
 
 type ExecutionHooks = {
-  isCurrent(): boolean;
-  release(): void;
-  appendOutput(output: string): void;
-  appendPostRunOutput(output: string): void;
+  isCurrent: () => boolean;
+  release: () => void;
+  appendOutput: (output: string) => void;
+  appendPostRunOutput: (output: string) => void;
 };
 
 /** One attempt, including resources and callbacks that can outlive its main process. */
@@ -306,7 +306,7 @@ export class RunScriptExecution {
     const mainProcess = this.state.kind === 'live' ? this.state.child : undefined;
     for (const child of [mainProcess, this.postRunProcess]) {
       try {
-        if (child && child.exitCode === null && child.signalCode === null) {
+        if (child?.exitCode === null && child.signalCode === null) {
           child.kill('SIGKILL');
         }
       } catch {

@@ -11,7 +11,7 @@
  * - NODE_ENV: Environment (development/production)
  */
 
-import 'dotenv/config';
+import './load-env';
 import type { UpdateSupervisorMessage } from '@/shared/application-updates';
 import { createApplication } from './app-context';
 import { registerFatalErrorHandlers } from './fatal-error-handlers';

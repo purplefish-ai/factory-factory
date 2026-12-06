@@ -48,13 +48,8 @@ const mockPtySpawn = vi.fn().mockImplementation(() => ({
   kill: mockPtyKill,
 }));
 
-vi.mock('node:module', () => ({
-  createRequire: () => (id: string) => {
-    if (id === 'node-pty') {
-      return { spawn: mockPtySpawn };
-    }
-    throw new Error(`Unexpected require: ${id}`);
-  },
+vi.mock('@/backend/lib/node-pty', () => ({
+  loadNodePty: () => ({ spawn: mockPtySpawn }),
 }));
 
 vi.mock('pidusage', () => ({

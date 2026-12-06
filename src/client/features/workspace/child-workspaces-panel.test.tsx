@@ -43,7 +43,7 @@ vi.mock('@/components/ui/select', () => ({
   Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   SelectItem: ({ children }: { children: React.ReactNode }) => (
-    <div role="option" tabIndex={0}>
+    <div role="option" aria-selected={false} tabIndex={0}>
       {children}
     </div>
   ),

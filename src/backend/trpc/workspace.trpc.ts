@@ -1,7 +1,7 @@
 import { TRPCError } from '@trpc/server';
-import pLimit from 'p-limit';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
   buildWorkspaceSessionSummaries,
   hasWorkingSessionSummary,
@@ -343,7 +343,7 @@ export const workspaceCoreRouter = router({
       const ids = [...new Set(input.ids)];
       logger.info('Archiving selected workspaces', { projectId, count: ids.length });
 
-      const limit = pLimit(ARCHIVE_MANY_CONCURRENCY);
+      const limit = createConcurrencyLimit(ARCHIVE_MANY_CONCURRENCY);
       const results = await Promise.all(
         ids.map((workspaceId) =>
           limit(async (): Promise<ArchiveManyResult> => {

@@ -26,7 +26,6 @@ export const LongTitles: Story = {
     column: { id: 'DONE', label: 'Done', description: 'PR merged or closed' },
     projectSlug: 'my-project',
     onRename: fn(),
-    onOpenQuickChat: fn(),
     onToggleRatcheting: fn(),
     onArchive: fn(),
     workspaces: [

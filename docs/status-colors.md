@@ -89,8 +89,8 @@ classes. Tinted chips and callouts use `bg-<token>-accent/15` with
 `success`, `warning`, `info` and `danger` variants reuse the chip classes.
 
 `StatusDot` sizes are `xs` (6px, beside small text such as tabs and log
-banners), `sm` and `md`. Session tabs in the workspace and quick chat take their
-icon, color and label from `deriveSessionTabRuntime`
+banners), `sm` and `md`. Session tabs in the workspace take their icon, color
+and label from `deriveSessionTabRuntime`
 ([`session-tab-runtime.ts`](../src/client/lib/session-tab-runtime.ts)) and
 render them with `SessionStatusIcon`.
 
@@ -199,9 +199,8 @@ tokens. It checks each string on its own, so classes split across `cn()`
 arguments are not caught. Its exceptions are the tone map and status-carrying
 board cards and sidebar rows, which tint a whole item rather than show a
 message. `factory/no-arbitrary-font-size` rejects `text-[10px]`, `text-[0.8rem]`
-and other arbitrary font sizes in favor of the type scale; its exceptions are
-the shadcn calendar and files whose remaining arbitrary size is pending another
-change. Both rules take the same `exceptions` map, skip tests, and have the same
+and other arbitrary font sizes in favor of the type scale; it has no exceptions.
+Both rules take an `exceptions` option, skip tests, and have the same
 stale-exception check.
 
 ## Content surfaces

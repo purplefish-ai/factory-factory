@@ -1,5 +1,4 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
-import { ChatIcon } from '@phosphor-icons/react/dist/csr/Chat';
 import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
 import { PencilIcon } from '@phosphor-icons/react/dist/csr/Pencil';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
@@ -8,7 +7,6 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { memo, type RefObject, useState } from 'react';
 import { Link } from 'react-router';
 import { IconButton } from '@/client/components/icon-button';
-import { StatusDot } from '@/client/components/status-indicators';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
@@ -52,7 +50,6 @@ export interface KanbanCardProps {
   onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
   isTogglePending?: boolean;
   onArchive?: (workspaceId: string) => void;
-  onOpenQuickChat?: (workspaceId: string) => void;
   onRename?: (workspaceId: string, name: string) => Promise<void>;
   /**
    * Selection mode: the card shows a checkbox, hides its own actions, and a
@@ -173,7 +170,6 @@ function CardTitleIcons({
   selectionMode,
   onToggleRatcheting,
   onArchive,
-  onOpenQuickChat,
   onStartEdit,
 }: {
   workspace: WorkspaceWithKanban;
@@ -184,16 +180,9 @@ function CardTitleIcons({
   selectionMode: boolean;
   onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
   onArchive?: (workspaceId: string) => void;
-  onOpenQuickChat?: (workspaceId: string) => void;
   onStartEdit?: () => void;
 }) {
   const showActions = !selectionMode;
-  const showQuickChat =
-    showActions &&
-    !isArchived &&
-    workspace.status !== 'NEW' &&
-    workspace.status !== 'PROVISIONING' &&
-    onOpenQuickChat;
   return (
     <div className="relative z-10 flex items-center gap-1.5 [@media(any-pointer:coarse)]:gap-0 shrink-0">
       {showActions && onStartEdit && !isArchived && (
@@ -208,26 +197,6 @@ function CardTitleIcons({
           }}
         >
           <PencilIcon />
-        </IconButton>
-      )}
-      {showQuickChat && (
-        <IconButton
-          label="Quick Chat"
-          size="icon-xs"
-          className={cn(
-            'shrink-0 relative',
-            !workspace.pendingRequestType && 'hover-reveal transition-opacity'
-          )}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onOpenQuickChat(workspace.id);
-          }}
-        >
-          <ChatIcon />
-          {workspace.pendingRequestType && (
-            <StatusDot tone="attention" className="absolute -top-0.5 -right-0.5" />
-          )}
         </IconButton>
       )}
       {showActions && (
@@ -458,7 +427,6 @@ export const KanbanCard = memo(function KanbanCard({
   onToggleRatcheting,
   isTogglePending = false,
   onArchive,
-  onOpenQuickChat,
   onRename,
   selectionMode = false,
   selected = false,
@@ -530,7 +498,6 @@ export const KanbanCard = memo(function KanbanCard({
             selectionMode={selectionMode}
             onToggleRatcheting={onToggleRatcheting}
             onArchive={onArchive}
-            onOpenQuickChat={onOpenQuickChat}
             onStartEdit={onRename && !isSaving ? handleStartEdit : undefined}
           />
         </div>

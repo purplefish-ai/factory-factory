@@ -3,13 +3,13 @@ import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 import type { AppContext } from '@/backend/app-context';
 import { shouldAllowOwnLoopbackOrigin } from '@/backend/lib/request-trust';
 import { createWebSocketUpgradeHandler } from '@/backend/routers/websocket/upgrade-utils';
 import type { CorsConfig } from '@/backend/services/config.service';
+import { sendTestRequest } from '@/backend/testing/http-test-utils';
 import { createContext, publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { proxyInternals } from './proxy';
@@ -123,7 +123,7 @@ function getSessionCookie(setCookie: string[] | string | undefined): string {
 describe('password-protected tunnel proxy', () => {
   let upstream: Upstream;
   let proxy: Awaited<ReturnType<typeof proxyInternals.createAuthProxy>>;
-  let client: ReturnType<typeof request>;
+  let client: string;
 
   beforeEach(async () => {
     upstream = await startUpstream();
@@ -132,7 +132,7 @@ describe('password-protected tunnel proxy', () => {
       password: PASSWORD,
       magicToken: TOKEN,
     });
-    client = request(`http://127.0.0.1:${proxy.port}`);
+    client = `http://127.0.0.1:${proxy.port}`;
   });
 
   afterEach(async () => {
@@ -144,29 +144,38 @@ describe('password-protected tunnel proxy', () => {
     await new Promise<void>((resolve) => upstream.server.close(() => resolve()));
   });
 
+  /** Posts the sign-in form as a browser does. */
+  function logIn(password: string, headers: Record<string, string> = {}) {
+    return sendTestRequest(client, {
+      method: 'POST',
+      path: '/__proxy_auth/login',
+      form: { password },
+      headers,
+    });
+  }
+
   async function signIn(ip = '198.51.100.1'): Promise<string> {
-    const response = await client
-      .post('/__proxy_auth/login')
-      .type('form')
-      .set({ 'cf-connecting-ip': ip, origin: TUNNEL_ORIGIN })
-      .send({ password: PASSWORD });
+    const response = await logIn(PASSWORD, { 'cf-connecting-ip': ip, origin: TUNNEL_ORIGIN });
     expect(response.status).toBe(302);
     return getSessionCookie(response.headers['set-cookie']);
   }
 
   function mutate(path: 'write' | 'privileged', headers: Record<string, string>) {
-    return client
-      .post(`/api/trpc/${path}`)
-      .set({ ...CLIENT_HEADERS, ...headers })
-      .send({ json: null });
+    return sendTestRequest(client, {
+      method: 'POST',
+      path: `/api/trpc/${path}`,
+      headers: { ...CLIENT_HEADERS, ...headers },
+      json: { json: null },
+    });
+  }
+
+  function read(headers: Record<string, string>, path = '/api/trpc/read') {
+    return sendTestRequest(client, { path, headers });
   }
 
   it('sets a host-only, Secure, HttpOnly, SameSite session cookie', async () => {
     proxy.setTunnelUrl(TUNNEL_URL);
-    const response = await client
-      .post('/__proxy_auth/login')
-      .type('form')
-      .send({ password: PASSWORD });
+    const response = await logIn(PASSWORD);
     const cookie = String(response.headers['set-cookie']);
     expect(cookie).toMatch(/^__Host-ff_proxy_session=[0-9a-f]+\.[0-9a-f]+;/);
     expect(cookie).toContain('HttpOnly');
@@ -239,21 +248,20 @@ describe('password-protected tunnel proxy', () => {
 
     expect((await mutate('write', { cookie })).status).toBe(403);
     await expect(openWebSocket(proxy.port, { cookie })).resolves.toBe(403);
-    const read = await client.get('/api/trpc/read').set({ ...CLIENT_HEADERS, cookie });
-    expect(read.status).toBe(200);
+    const plainRead = await read({ ...CLIENT_HEADERS, cookie });
+    expect(plainRead.status).toBe(200);
     expect(upstream.state).toMatchObject({ reads: 1, writes: 0 });
   });
 
   it('refuses unauthenticated mutations and upgrades from the tunnel origin', async () => {
     proxy.setTunnelUrl(TUNNEL_URL);
     const mutation = await mutate('write', { origin: TUNNEL_ORIGIN });
-    expect(mutation.type).toBe('text/html');
+    expect(mutation.headers['content-type']).toMatch(/^text\/html(;|$)/);
     expect(mutation.text).toContain('Enter Access Code');
 
     const forged = 'ff_proxy_session=x.y; __Host-ff_proxy_session=abc.def';
-    expect((await mutate('privileged', { origin: TUNNEL_ORIGIN, cookie: forged })).type).toBe(
-      'text/html'
-    );
+    const forgedMutation = await mutate('privileged', { origin: TUNNEL_ORIGIN, cookie: forged });
+    expect(forgedMutation.headers['content-type']).toMatch(/^text\/html(;|$)/);
     await expect(openWebSocket(proxy.port, { origin: TUNNEL_ORIGIN })).resolves.toBe(401);
     await expect(
       openWebSocket(proxy.port, { origin: TUNNEL_ORIGIN, cookie: forged })
@@ -267,7 +275,7 @@ describe('password-protected tunnel proxy', () => {
 
     expect((await mutate('write', { cookie, origin: TUNNEL_ORIGIN })).status).toBe(503);
     await expect(openWebSocket(proxy.port, { cookie, origin: TUNNEL_ORIGIN })).resolves.toBe(503);
-    expect((await client.get('/api/trpc/read').set({ cookie })).status).toBe(200);
+    expect((await read({ cookie })).status).toBe(200);
 
     proxy.setTunnelUrl(TUNNEL_URL);
     expect((await mutate('write', { cookie, origin: TUNNEL_ORIGIN })).status).toBe(200);
@@ -279,28 +287,21 @@ describe('password-protected tunnel proxy', () => {
 
     // Each failure comes from a different address, so the per-IP limit never applies.
     for (let i = 0; i < GLOBAL_PASSWORD_FAILURE_LIMIT; i += 1) {
-      const failed = await client
-        .post('/__proxy_auth/login')
-        .type('form')
-        .set('cf-connecting-ip', `203.0.113.${i + 1}`)
-        .send({ password: 'BAD000' });
+      const failed = await logIn('BAD000', { 'cf-connecting-ip': `203.0.113.${i + 1}` });
       expect(failed.status).toBe(401);
     }
 
-    const locked = await client
-      .post('/__proxy_auth/login')
-      .type('form')
-      .set('cf-connecting-ip', '192.0.2.200')
-      .send({ password: PASSWORD });
+    const locked = await logIn(PASSWORD, { 'cf-connecting-ip': '192.0.2.200' });
     expect(locked.status).toBe(429);
     expect(Number(locked.headers['retry-after'])).toBeGreaterThan(0);
     expect(locked.headers['set-cookie']).toBeUndefined();
 
     // Signed-in sessions and the direct link keep working.
     expect((await mutate('write', { cookie, origin: TUNNEL_ORIGIN })).status).toBe(200);
-    const viaToken = await client
-      .get(`/api/trpc/read?token=${TOKEN}`)
-      .set('cf-connecting-ip', '192.0.2.201');
+    const viaToken = await read(
+      { 'cf-connecting-ip': '192.0.2.201' },
+      `/api/trpc/read?token=${TOKEN}`
+    );
     expect(viaToken.status).toBe(200);
   });
 });

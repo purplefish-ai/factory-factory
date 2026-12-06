@@ -34,11 +34,11 @@ recovering an interrupted update, and restarting the backend. It does not own:
   the backend receives manual guidance and no update journal is written.
   `application-update-installer.test.ts`, `supervised-serve-session.test.ts`.
 - Preparation installs the requested version into a stage beside the package and
-  checks its version, entrypoints and PTY module. `sqlite-runtime.mjs` queries
-  an in-memory database from each distinct driver used by the app and its Prisma
-  adapter. The running package stays active throughout preparation. A second
-  update fails while the installation lock is held.
-  `application-update-installer.test.ts`.
+  checks its version, entrypoints and PTY module; on Linux it approves
+  node-pty's script for npm 12 (the exact pin, or any version for a range).
+  `sqlite-runtime.mjs` queries an in-memory database per distinct driver of the
+  app and its Prisma adapter. The running package stays active; a second update
+  fails while the lock is held. `application-update-installer.test.ts`.
 - The supervisor installs once per request and only after the backend sent
   `update-ready`; it stops the backend only after preparation succeeds, and
   snapshots the database only after the backend stops and before the package
@@ -116,3 +116,5 @@ recovering an interrupted update, and restarting the backend. It does not own:
   through `readBackup`. `backup.test.ts`.
 - `proxy-mode.ts`, `tailscale.ts`, `build-command.ts`, `claude.ts` and
   `codex.ts` register the other commands.
+- `terminal-style.ts`: colour; `styleOut` for `console.log`, `styleErr` for
+  stderr writes, so colour is judged on the stream the text goes to.

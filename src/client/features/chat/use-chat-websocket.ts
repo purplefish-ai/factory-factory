@@ -57,7 +57,7 @@ function sendLoadSession(send: WebSocketSend, loadRequestId: string, offered: Of
 // Types
 // =============================================================================
 
-export interface UseChatWebSocketOptions {
+interface UseChatWebSocketOptions {
   /**
    * Database session ID (required).
    * This is the primary key for the agent session record.

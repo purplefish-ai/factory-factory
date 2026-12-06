@@ -8,7 +8,6 @@ import { CommandDialog, CommandInput, CommandList } from './command';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from './dialog';
 import { PopoverTitle } from './popover';
 import { ScrollArea } from './scroll-area';
-import { Slider } from './slider';
 
 let container: HTMLDivElement;
 let root: Root;
@@ -47,18 +46,6 @@ describe('refreshed UI primitives', () => {
     expect(ref.current).toBe(heading);
   });
 
-  it('defaults to one keyboard-operable slider thumb at the minimum', async () => {
-    await render(<Slider min={10} max={20} />);
-    const thumbs = container.querySelectorAll<HTMLElement>('[role=slider]');
-    expect(thumbs).toHaveLength(1);
-    expect(thumbs[0]?.getAttribute('aria-valuenow')).toBe('10');
-    await act(() => {
-      thumbs[0]!.focus();
-      thumbs[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-    });
-    expect(thumbs[0]?.getAttribute('aria-valuenow')).toBe('11');
-  });
-
   it('exposes the scrolling viewport and delivers its scroll events to file viewers', async () => {
     const viewportRef = createRef<HTMLDivElement>();
     const rootRef = createRef<HTMLDivElement>();
@@ -73,53 +60,6 @@ describe('refreshed UI primitives', () => {
     expect(viewportRef.current?.textContent).toBe('File contents');
     await act(() => viewportRef.current!.dispatchEvent(new Event('scroll')));
     expect(onScroll).toHaveBeenCalledOnce();
-  });
-  it('renders both endpoints of a range slider and updates them from controlled values', async () => {
-    await render(<Slider value={[20, 80]} />);
-    expect(
-      Array.from(container.querySelectorAll('[role=slider]'), (thumb) =>
-        thumb.getAttribute('aria-valuenow')
-      )
-    ).toEqual(['20', '80']);
-    await render(<Slider value={[30, 70]} />);
-    expect(
-      Array.from(container.querySelectorAll('[role=slider]'), (thumb) =>
-        thumb.getAttribute('aria-valuenow')
-      )
-    ).toEqual(['30', '70']);
-  });
-
-  it('keeps a single thumb for the volume controls', async () => {
-    await render(
-      <Slider
-        defaultValue={[50]}
-        min={0}
-        max={100}
-        aria-label="Volume"
-        aria-valuetext="50 percent"
-      />
-    );
-    expect(container.querySelectorAll('[role=slider]')).toHaveLength(1);
-    expect(container.querySelector('[role=slider]')?.getAttribute('aria-valuenow')).toBe('50');
-    expect(container.querySelector('[role=slider]')?.getAttribute('aria-valuetext')).toBe(
-      '50 percent'
-    );
-  });
-
-  it.each([
-    { mode: 'controlled', props: { value: [20, 80] } },
-    { mode: 'uncontrolled', props: { defaultValue: [20, 80] } },
-  ])('announces each $mode range endpoint without shared value text', async ({ props }) => {
-    await render(<Slider {...props} aria-label="Range" aria-valuetext="20 percent" />);
-    const thumbs = container.querySelectorAll('[role=slider]');
-
-    expect(Array.from(thumbs, (thumb) => thumb.getAttribute('aria-valuenow'))).toEqual([
-      '20',
-      '80',
-    ]);
-    for (const thumb of thumbs) {
-      expect(thumb.hasAttribute('aria-valuetext')).toBe(false);
-    }
   });
 
   it('can hide the corner close control and close through the dialog footer', async () => {

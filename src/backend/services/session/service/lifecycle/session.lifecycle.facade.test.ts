@@ -145,6 +145,7 @@ describe('SessionLifecycleFacade', () => {
       markSessionIdle: vi.fn(),
     });
     const messageQueueBridge = { tryDispatchNextMessage: vi.fn(async () => undefined) };
+    const archiveTranscriptBridge = { hydrate: vi.fn(async () => undefined) };
     const startOptions = { initialPrompt: 'Continue exactly' };
     const stopOptions = { reason: 'USER_STOP' as const };
     const clientOptions = { model: 'delegated-model', reasoningEffort: 'high' };
@@ -184,6 +185,7 @@ describe('SessionLifecycleFacade', () => {
     service.configure({
       workspace: workspaceBridge,
       messageQueue: messageQueueBridge,
+      archiveTranscript: archiveTranscriptBridge,
     });
     await expect(service.startSession('start-session', startOptions)).rejects.toBe(startupFailure);
     await service.restartSession('restart-session', startOptions);
@@ -245,6 +247,7 @@ describe('SessionLifecycleFacade', () => {
 
     expect(workflowFinalizer.configure).toHaveBeenCalledExactlyOnceWith({
       workspace: workspaceBridge,
+      archiveTranscript: archiveTranscriptBridge,
     });
     expect(terminationCoordinator.configure).toHaveBeenCalledExactlyOnceWith({
       workspace: workspaceBridge,

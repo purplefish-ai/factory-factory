@@ -53,7 +53,7 @@ export class AcpRuntimeManager {
   /** Reads only an installed live runtime; never starts one to obtain identity. */
   getRuntimeSource(sessionId: string): ProviderSource | null {
     const handle = this.supervisor.getClient(sessionId);
-    if (!handle || handle.eventLifecycleGeneration === undefined) {
+    if (handle?.eventLifecycleGeneration === undefined) {
       return null;
     }
     return {

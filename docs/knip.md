@@ -170,7 +170,9 @@ the Codex adapter resolves to the recorded version
 (`src/backend/testing/upstream-recordings-versions.test.ts`). Both must remain
 production dependencies. Knip follows `tw-animate-css` and
 `@tailwindcss/typography` in `src/client/globals.css`, and detects the
-`@agentclientprotocol/claude-agent-acp` executable dependency. These packages
-remain in dependency analysis.
+`@agentclientprotocol/claude-agent-acp` executable dependency through the
+string-literal `require.resolve` of its `package.json` in
+`src/backend/lib/claude-cli-command.ts`; a computed specifier there makes Knip
+report the adapter unused. These packages remain in dependency analysis.
 
 See [shadcn maintenance](shadcn.md) for component refresh and local adaptations.

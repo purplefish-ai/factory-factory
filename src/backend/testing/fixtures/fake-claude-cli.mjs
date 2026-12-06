@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Synthetic Claude Code CLI for testing the released Claude ACP adapter and the Claude Agent SDK
 // without inference. The adapter and the application find it through CLAUDE_CODE_EXECUTABLE.
-// Tests copy this file into a temp dir. The opt-in widget scenario uses a sibling MCP driver.
+// Tests copy this file into a temp dir, with fake-claude-answers.mjs beside it. The opt-in widget
+// scenario uses a sibling MCP driver.
 //
 // The exchange. The SDK starts the CLI with `--input-format stream-json --output-format
 // stream-json` and talks newline-delimited JSON on stdin and stdout: `control_request` /
@@ -34,6 +35,9 @@
 //   for them in acp.jsonl and resolved ids `claude-<family>-5-5`; effort levels
 //   low/medium/high/xhigh/max (acp.jsonl). Three built-in commands (compact, init, review), one
 //   agent (general-purpose), output style `default`, account values as in `auth status`.
+//   `mcp_servers_applied`, `settings_applied`, `managed_settings_applied` and
+//   `disallowed_tools_applied` are true for each of those the request carried (the recording
+//   scrubs their names; the SDK's types and its startup check name them).
 // - system/init: `tools` (Bash, Edit, Glob, Grep, Read, Write unless `--tools` names others),
 //   `permissionMode` (from `--permission-mode` or set_permission_mode), `apiKeySource` `none`,
 //   no skills, plugins or MCP servers.
@@ -64,6 +68,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
+import { contextUsage, planUsage, sampleFor, subjectOf } from './fake-claude-answers.mjs';
 
 const CLI_VERSION = '2.1.312';
 const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
@@ -201,7 +206,7 @@ async function publishWidget(turn, kind) {
   await turn.reply('I ran the chat suite.');
   try {
     const { publishClaudeSandboxWidget } = require('./a2ui-sandbox-mcp.mjs');
-    await publishClaudeSandboxWidget(options.get('mcp-config'), kind);
+    await publishClaudeSandboxWidget(session.mcpServers, kind);
     await new Promise((resolve) => setTimeout(resolve, 25));
     await turn.reply('Two failures need attention.');
   } catch (error) {
@@ -227,6 +232,66 @@ const scenarios = {
         ? 'You approved the command, so I ran it.'
         : 'You declined the command, so I did not run it.'
     );
+  },
+  // A foreground Agent call whose subagent runs until the turn is interrupted, so a client can
+  // look at the running child. The task_* fields are the SDK's SDKTaskStartedMessage and
+  // SDKTaskNotificationMessage; no recording has a subagent yet.
+  'native-subagent': async (turn) => {
+    turn.numTurns += 1;
+    turn.requesting();
+    const toolUseId = `toolu_fake_${randomUUID().replaceAll('-', '')}`;
+    const taskId = `agent_fake_${randomUUID().replaceAll('-', '')}`;
+    const input = {
+      description: 'Contract child',
+      prompt: 'Read the README and say what it is for.',
+      subagent_type: 'general-purpose',
+    };
+    await streamMessage(
+      turn,
+      [{ type: 'tool_use', id: toolUseId, name: 'Agent', input }],
+      'tool_use'
+    );
+    const task = { task_id: taskId, run_id: `run_${taskId}`, tool_use_id: toolUseId };
+    emit({
+      type: 'system',
+      subtype: 'task_started',
+      ...task,
+      description: input.description,
+      subagent_type: input.subagent_type,
+      is_backgrounded: false,
+      spawn_depth: 1,
+      task_type: 'local_agent',
+      prompt: input.prompt,
+      session_id: session.id,
+      uuid: randomUUID(),
+    });
+    if (!turn.interrupted) {
+      await new Promise((resolve) => {
+        turn.cancel = resolve;
+      });
+      turn.cancel = () => undefined;
+    }
+    emit({
+      type: 'system',
+      subtype: 'task_notification',
+      ...task,
+      status: 'stopped',
+      output_file: '',
+      summary: input.description,
+      session_id: session.id,
+      uuid: randomUUID(),
+    });
+    emit({
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          { tool_use_id: toolUseId, type: 'tool_result', content: 'Interrupted', is_error: true },
+        ],
+      },
+      parent_tool_use_id: null,
+      timestamp: new Date().toISOString(),
+    });
   },
 };
 const scenarioName = process.env.FF_SANDBOX_SCENARIO;
@@ -292,6 +357,8 @@ const session = {
   tools: parseTools(options.get('tools')),
   // Event name -> [{ matcher, hookCallbackIds }], from initialize.
   hooks: {},
+  // Server name -> config: `--mcp-config` (an SDK's 'argv' delivery), else initialize's.
+  mcpServers: parseJson(options.get('mcp-config'))?.mcpServers ?? null,
 };
 
 function parseJson(value) {
@@ -348,64 +415,6 @@ const usage = (input, output) => ({
   output_tokens: output,
   service_tier: 'standard',
 });
-
-/**
- * A schema-shaped value: the application's disposable inference asks for one. Strings start with
- * `subject`, the first word of the conversation, so a workspace keeps its distinguishing word
- * when its metadata renames it ("Clauderobin says hello" becomes `Clauderobin title`).
- */
-function sampleFor(schema, subject, key = 'value') {
-  if (!schema || typeof schema !== 'object') {
-    return null;
-  }
-  if (Array.isArray(schema.enum) && schema.enum.length > 0) {
-    return schema.enum[0];
-  }
-  if (Array.isArray(schema.anyOf) && schema.anyOf.length > 0) {
-    return sampleFor(schema.anyOf[0], subject, key);
-  }
-  switch (schema.type) {
-    case 'object':
-      return Object.fromEntries(
-        Object.entries(schema.properties ?? {}).map(([name, value]) => [
-          name,
-          sampleFor(value, subject, name),
-        ])
-      );
-    case 'array':
-      return [];
-    case 'boolean':
-      return false;
-    case 'number':
-    case 'integer':
-      return schema.minimum ?? 0;
-    case 'string': {
-      const words = key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
-      const text = schema.pattern
-        ? `${subject.toLowerCase().replace(/[^a-z0-9]/g, '') || 'sandbox'}-${words.replace(/\s+/g, '-')}`
-        : `${subject} ${words}`;
-      // A cut can end at a separator ("<47 letters>-branch" cut at 48 ends in a hyphen), which the
-      // branch pattern rejects: the application would then keep the workspace's name.
-      return text.slice(0, schema.maxLength ?? text.length).replace(/[-\s]+$/, '');
-    }
-    default:
-      return null;
-  }
-}
-
-/** The first word of the prompt, or of its `objective` when it is the metadata input (JSON). */
-function subjectOf(text) {
-  let source = text;
-  try {
-    const parsed = JSON.parse(text);
-    if (typeof parsed?.objective === 'string') {
-      source = parsed.objective;
-    }
-  } catch {
-    // Not JSON: the prompt itself.
-  }
-  return /[\p{L}\p{N}]+/u.exec(source)?.[0] ?? 'Sandbox';
-}
 
 let currentTurn = null;
 
@@ -822,54 +831,21 @@ function systemInit(userMessageUuids) {
   };
 }
 
-const contextUsage = () => ({
-  categories: [],
-  totalTokens: 0,
-  maxTokens: 200_000,
-  rawMaxTokens: 200_000,
-  autocompactSource: 'default',
-  percentage: 0,
-  gridRows: [],
-  model: session.model,
-  memoryFiles: [],
-  mcpTools: [],
-  mcpInstructions: [],
-  agents: [],
-  slashCommands: { totalCommands: commands.length, includedCommands: 0, tokens: 0 },
-  skills: { totalSkills: 0, includedSkills: 0, tokens: 0, skillFrontmatter: [] },
-  isAutoCompactEnabled: false,
-  messageBreakdown: {
-    toolCallTokens: 0,
-    toolResultTokens: 0,
-    attachmentTokens: 0,
-    assistantMessageTokens: 0,
-    userMessageTokens: 0,
-    redirectedContextTokens: 0,
-    unattributedTokens: 0,
-    toolCallsByType: [],
-    attachmentsByType: [],
-  },
-  apiUsage: null,
-});
-
-const planUsage = () => {
-  const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
-  return {
-    rate_limits_available: true,
-    rate_limits: {
-      five_hour: { utilization: 12, resets_at: inDays(0.2) },
-      seven_day: { utilization: 34, resets_at: inDays(3) },
-    },
-  };
-};
-
 /** The answer to one control request from the SDK; undefined for an unsupported one. */
 function answerControl(request) {
   switch (request.subtype) {
     case 'initialize':
       session.hooks = request.hooks ?? {};
       session.jsonSchema ??= request.jsonSchema ?? null;
+      session.mcpServers ??= request.mcpServers ?? null;
       return {
+        // SDK 0.3.333 sends these over stdin (with `--await-initialize`) and ends a session whose
+        // CLI does not confirm the ones it sent. The fake runs none of them; the widget scenario
+        // reads the MCP servers.
+        ...(request.mcpServers === undefined ? {} : { mcp_servers_applied: true }),
+        ...(request.settings === undefined ? {} : { settings_applied: true }),
+        ...(request.managedSettings === undefined ? {} : { managed_settings_applied: true }),
+        ...(request.disallowedTools === undefined ? {} : { disallowed_tools_applied: true }),
         commands,
         agents,
         output_style: 'default',
@@ -910,7 +886,7 @@ function answerControl(request) {
         },
       };
     case 'get_context_usage':
-      return contextUsage();
+      return contextUsage({ model: session.model, commandCount: commands.length });
     case 'mcp_status':
       return { mcpServers: [] };
     case 'generate_session_title': {

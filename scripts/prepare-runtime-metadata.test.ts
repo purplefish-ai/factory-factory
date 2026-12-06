@@ -68,6 +68,31 @@ it('stamps the publishing manifest with adapter-resolved runtime versions', () =
   });
 });
 
+it('publishes no install-time scripts and keeps the others', () => {
+  const { root, writePackage } = fixture();
+  writePackage('', {
+    name: 'factory-factory',
+    version: '0.5.4',
+    scripts: {
+      preinstall: 'node a.mjs',
+      install: 'node b.mjs',
+      postinstall: 'node scripts/postinstall.mjs',
+      prepare: 'husky',
+      prepack: 'node c.mjs',
+      start: 'node d.mjs',
+    },
+  });
+  const result = spawnSync(process.execPath, [resolve('scripts/prepare-runtime-metadata.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const manifest = z
+    .object({ scripts: z.record(z.string(), z.string()) })
+    .parse(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')));
+  expect(manifest.scripts).toEqual({ prepack: 'node c.mjs', start: 'node d.mjs' });
+});
+
 it('fails publishing without writing partial metadata when a runtime cannot be resolved', () => {
   const { root } = fixture();
   rmSync(join(root, 'node_modules/@agentclientprotocol/codex-acp'), { recursive: true });
@@ -156,7 +181,11 @@ it('packs runtime metadata while restoring the checkout and excluding recovery f
     name: 'factory-factory',
     version: '0.5.4',
     files,
-    scripts: { prepack: scripts.prepack, postpack: scripts.postpack },
+    scripts: {
+      prepack: scripts.prepack,
+      postpack: scripts.postpack,
+      postinstall: scripts.postinstall,
+    },
   });
   mkdirSync(join(root, 'dist'));
   writeFileSync(join(root, 'dist/artifact.txt'), 'artifact');
@@ -181,13 +210,17 @@ it('packs runtime metadata while restoring the checkout and excluding recovery f
     encoding: 'utf8',
   });
   expect(manifest.status, manifest.stderr).toBe(0);
-  expect(
-    z
-      .object({
-        factoryFactoryRuntimeVersions: z.object({ claude: z.string(), codex: z.string() }),
-      })
-      .parse(JSON.parse(manifest.stdout)).factoryFactoryRuntimeVersions
-  ).toEqual({ claude: '0.3.312', codex: '0.165.0' });
+  const packedManifest = z
+    .object({
+      factoryFactoryRuntimeVersions: z.object({ claude: z.string(), codex: z.string() }),
+      scripts: z.record(z.string(), z.string()).optional(),
+    })
+    .parse(JSON.parse(manifest.stdout));
+  expect(packedManifest.factoryFactoryRuntimeVersions).toEqual({
+    claude: '0.3.312',
+    codex: '0.165.0',
+  });
+  expect(packedManifest.scripts ?? {}).not.toHaveProperty('postinstall');
   const contents = spawnSync('tar', ['-tf', archive], { encoding: 'utf8' });
   expect(contents.status, contents.stderr).toBe(0);
   expect(contents.stdout.trim().split('\n').sort()).toEqual([

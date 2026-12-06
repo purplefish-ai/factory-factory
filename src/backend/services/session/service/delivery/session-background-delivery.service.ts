@@ -236,7 +236,7 @@ export class SessionBackgroundDeliveryService {
   }
   async complete(message: QueuedMessage) {
     const entry = this.deliveries.get(message.id);
-    if (!(entry && entry.message === message && this.port)) {
+    if (!(entry?.message === message && this.port)) {
       return;
     }
     try {
@@ -287,8 +287,7 @@ export class SessionBackgroundDeliveryService {
         );
         if (
           (outcome.paused || deliveryState === 'cancelled') &&
-          token !== undefined &&
-          token.message === message &&
+          token?.message === message &&
           currentToken === token &&
           this.deliveries.get(message.id) === entry
         ) {

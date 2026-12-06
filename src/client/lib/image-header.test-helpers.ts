@@ -23,7 +23,10 @@ export function pngHeader(
     0x89,
     ...ascii('PNG\r\n\x1a\n'),
     ...pngChunk('IHDR', [...u32be(width), ...u32be(height), 8, 6, 0, 0, 0]),
-    ...pngChunk('iCCP', new Array(metadataBytes).fill(1)),
+    ...pngChunk(
+      'iCCP',
+      Array.from({ length: metadataBytes }, () => 1)
+    ),
     ...(animated ? pngChunk('acTL', [...u32be(2), ...u32be(0)]) : []),
     ...pngChunk('IDAT', [0, 0, 0, 0]),
   ]);
@@ -34,7 +37,7 @@ export function jpegHeader(
   height: number,
   { progressive = false }: { progressive?: boolean } = {}
 ): Uint8Array<ArrayBuffer> {
-  const exif = [...ascii('Exif\0\0'), ...new Array(40).fill(0)];
+  const exif = [...ascii('Exif\0\0'), ...Array.from({ length: 40 }, () => 0)];
   return new Uint8Array([
     0xff,
     0xd8,
@@ -42,7 +45,7 @@ export function jpegHeader(
     0xe0,
     ...u16be(16),
     ...ascii('JFIF\0'),
-    ...new Array(9).fill(0),
+    ...Array.from({ length: 9 }, () => 0),
     0xff,
     0xe1,
     ...u16be(exif.length + 2),
@@ -59,7 +62,7 @@ export function jpegHeader(
     ...u16be(height),
     ...u16be(width),
     3,
-    ...new Array(9).fill(0),
+    ...Array.from({ length: 9 }, () => 0),
   ]);
 }
 

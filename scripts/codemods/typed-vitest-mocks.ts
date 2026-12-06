@@ -139,7 +139,11 @@ export function runTypedVitestMocks(workspace: string, args: readonly string[]):
   host.getSourceFile = (path, languageVersion) =>
     ts.createSourceFile(path, readFileSync(path, 'utf8'), languageVersion, true);
   const program = ts.createProgram(filePaths, bindingOptions, host);
-  const cache = ts.createModuleResolutionCache(root, host.getCanonicalFileName, options);
+  const cache = ts.createModuleResolutionCache(
+    root,
+    (fileName) => host.getCanonicalFileName(fileName),
+    options
+  );
 
   const report: string[] = [];
   const updates = new Map<string, string>();

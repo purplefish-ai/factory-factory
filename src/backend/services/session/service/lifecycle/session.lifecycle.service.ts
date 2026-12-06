@@ -1,5 +1,6 @@
 import type { AcpProcessHandle, AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import type {
+  SessionArchiveTranscriptBridge,
   SessionLifecycleMessageQueueBridge,
   SessionLifecycleWorkspaceBridge,
 } from '@/backend/services/session/service/bridges';
@@ -28,6 +29,7 @@ export type { SessionStopReason, StopSessionOptions } from './session-terminatio
 export type LifecycleBridges = {
   workspace: SessionLifecycleWorkspaceBridge;
   messageQueue?: SessionLifecycleMessageQueueBridge;
+  archiveTranscript?: SessionArchiveTranscriptBridge;
 };
 
 export type SessionLifecycleServiceDependencies = {
@@ -65,6 +67,7 @@ export class SessionLifecycleService {
     this.configured = false;
     this.dependencies.workflowFinalizer.configure({
       workspace: bridges.workspace,
+      archiveTranscript: bridges.archiveTranscript,
     });
     this.dependencies.terminationCoordinator.configure({ workspace: bridges.workspace });
     this.dependencies.startupCoordinator.configure({ messageQueue: bridges.messageQueue });

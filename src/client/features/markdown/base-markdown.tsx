@@ -16,7 +16,7 @@ import {
 } from 'react';
 import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
-import type { Components, UrlTransform } from 'streamdown';
+import type { Components, ExtraProps, UrlTransform } from 'streamdown';
 import { cn } from '@/lib/utils';
 import { safeMarkdownUrl } from './markdown-url-policy';
 import { type RehypePlugins, StreamdownContent } from './streamdown-markdown';
@@ -99,8 +99,14 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
               renderImage({ src, alt, title }),
           }
         : {}),
-      // Override code rendering: inline code is not wrapped in <pre>
-      code: ({ className, children, ...props }: ComponentPropsWithoutRef<'code'>) => {
+      // Override code rendering: inline code is not wrapped in <pre>.
+      // Streamdown passes its HAST `node` to function components; keep it off the DOM.
+      code: ({
+        node: _node,
+        className,
+        children,
+        ...props
+      }: ComponentPropsWithoutRef<'code'> & ExtraProps) => {
         // Check if this is a code block (has language class) or inline code
         const hasLanguage = className?.startsWith('language-');
         const language = className?.replace('language-', '');
@@ -128,7 +134,7 @@ export const BaseMarkdownRenderer = memo(function BaseMarkdownRenderer({
         );
       },
       // Override pre for code blocks
-      pre: ({ children, ...props }: ComponentPropsWithoutRef<'pre'>) => {
+      pre: ({ node: _node, children, ...props }: ComponentPropsWithoutRef<'pre'> & ExtraProps) => {
         // Check if the child is a Mermaid diagram
         const child = Array.isArray(children) ? children[0] : children;
         if (

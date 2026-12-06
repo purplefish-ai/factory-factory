@@ -12,7 +12,6 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import chalk from 'chalk';
 import type { Command } from 'commander';
 import { snapshotSqliteDatabase } from '@/backend/lib/sqlite-snapshot';
 import { getPreMigrationBackupDirectory } from '@/backend/migrate-with-backup';
@@ -28,6 +27,7 @@ import {
   isNotFound,
 } from './backup-manifest';
 import { getBaseDir, resolveDatabasePath } from './database-path';
+import { styleErr, styleOut } from './terminal-style';
 
 export interface CreateBackupOptions {
   databasePath: string;
@@ -446,11 +446,13 @@ export function registerBackupCommand(program: Command, applicationVersion: stri
       try {
         const databasePath = resolveDatabasePath({ databasePath: options.databasePath });
         const baseDir = resolve(getBaseDir());
-        console.log(chalk.blue(`Backing up ${databasePath}`));
-        console.log(chalk.gray(`  data directory (encryption key, Codex accounts): ${baseDir}`));
+        console.log(styleOut('blue', `Backing up ${databasePath}`));
+        console.log(
+          styleOut('gray', `  data directory (encryption key, Codex accounts): ${baseDir}`)
+        );
         const mismatch = await describeMismatchedSources({ databasePath, baseDir });
         if (mismatch) {
-          console.warn(chalk.yellow(`  Warning: ${mismatch}`));
+          console.warn(styleErr('yellow', `  Warning: ${mismatch}`));
         }
         const result = await createBackup({
           databasePath,
@@ -459,24 +461,33 @@ export function registerBackupCommand(program: Command, applicationVersion: stri
           destination: options.output,
         });
         const { contents } = result.manifest;
-        console.log(chalk.green(`Backup written to ${result.directory}`));
-        console.log(chalk.gray(`  database:       included`));
+        console.log(styleOut('green', `Backup written to ${result.directory}`));
+        console.log(styleOut('gray', `  database:       included`));
         console.log(
-          chalk.gray(`  encryption key: ${contents.encryptionKey ? 'included' : 'not present'}`)
+          styleOut(
+            'gray',
+            `  encryption key: ${contents.encryptionKey ? 'included' : 'not present'}`
+          )
         );
         console.log(
-          chalk.gray(`  Codex accounts: ${contents.codexAccounts ? 'included' : 'not present'}`)
+          styleOut(
+            'gray',
+            `  Codex accounts: ${contents.codexAccounts ? 'included' : 'not present'}`
+          )
         );
         for (const entry of result.skipped) {
-          console.warn(chalk.yellow(`  Skipped (not a regular file or directory): ${entry}`));
+          console.warn(styleErr('yellow', `  Skipped (not a regular file or directory): ${entry}`));
         }
         for (const leftover of result.leftovers) {
-          console.warn(chalk.yellow(`  ${describeLeftover(leftover)}`));
+          console.warn(styleErr('yellow', `  ${describeLeftover(leftover)}`));
         }
-        console.log(chalk.yellow(BACKUP_CREDENTIALS_WARNING));
+        console.log(styleOut('yellow', BACKUP_CREDENTIALS_WARNING));
       } catch (error) {
         console.error(
-          chalk.red(`Backup failed: ${error instanceof Error ? error.message : String(error)}`)
+          styleErr(
+            'red',
+            `Backup failed: ${error instanceof Error ? error.message : String(error)}`
+          )
         );
         process.exitCode = 1;
       }

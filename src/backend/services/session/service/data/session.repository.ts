@@ -296,7 +296,7 @@ function mergeSnapshotMetadata(
     : launch
       ? {
           ...launch,
-          ...(change?.patch ?? {}),
+          ...change?.patch,
           ...(change?.intent && canAcknowledgeSessionLaunch(launch, change.intent)
             ? { applied: true }
             : {}),

@@ -91,21 +91,24 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
     undefined
   );
 
-  const setInputDraft = useCallback((draft: string) => {
-    setComposer((current) => ({ ...current, draft }));
-    const sessionId = dbSessionIdRef.current;
+  const setInputDraft = useCallback(
+    (draft: string) => {
+      setComposer((current) => ({ ...current, draft }));
+      const sessionId = dbSessionIdRef.current;
 
-    // Debounce sessionStorage write to avoid blocking main thread on every keystroke
-    if (persistDraftDebounced.current) {
-      clearTimeout(persistDraftDebounced.current);
-    }
-    pendingDraftRef.current = { sessionId, draft };
-    persistDraftDebounced.current = setTimeout(() => {
-      persistDraft(sessionId, draft);
-      pendingDraftRef.current = undefined;
-      persistDraftDebounced.current = undefined;
-    }, 300);
-  }, []);
+      // Debounce sessionStorage write to avoid blocking main thread on every keystroke
+      if (persistDraftDebounced.current) {
+        clearTimeout(persistDraftDebounced.current);
+      }
+      pendingDraftRef.current = { sessionId, draft };
+      persistDraftDebounced.current = setTimeout(() => {
+        persistDraft(sessionId, draft);
+        pendingDraftRef.current = undefined;
+        persistDraftDebounced.current = undefined;
+      }, 300);
+    },
+    [dbSessionIdRef]
+  );
 
   // Bound to the visit it was rendered for, so a slow paste/drop/upload cannot
   // land in a later session.
@@ -127,7 +130,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
         showAttachmentPersistenceError(persistenceResult.operation);
       }
     },
-    [visit]
+    [visit, inputAttachmentsRef, visitRef]
   );
 
   const clearInput = useCallback(() => {
@@ -148,7 +151,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
     if (!persistenceResult.ok) {
       showAttachmentPersistenceError(persistenceResult.operation);
     }
-  }, []);
+  }, [dbSessionIdRef, inputAttachmentsRef]);
 
   // Flush the outgoing draft when the session changes or the composer unmounts,
   // including switches made before the debounce completes.
@@ -159,7 +162,7 @@ export function useChatPersistence(dbSessionId: string | null): UseChatPersisten
         persistDraftDebounced.current = undefined;
       }
       const pending = pendingDraftRef.current;
-      if (pending && pending.sessionId === dbSessionId) {
+      if (pending?.sessionId === dbSessionId) {
         persistDraft(dbSessionId, pending.draft);
         pendingDraftRef.current = undefined;
       }

@@ -6,9 +6,9 @@ using the matching component JSON for each retained primitive. These are source
 copies, so updating package versions alone does not update the wrappers.
 
 The refresh brings React 19 ref props, data-slot attributes, focus and
-invalid-state styling, range slider thumbs, dialog close controls, command
-dialog accessible labels, calendar sizing and week-number range styling, and
-current toast styling.
+invalid-state styling, slider thumbs, dialog close controls, command dialog
+accessible labels and current toast styling. The calendar it refreshed was later
+removed: the server logs date filter uses a native date input.
 
 ## Local adaptations
 
@@ -39,11 +39,21 @@ current toast styling.
 - Resizable retains layout persistence, direction compatibility, and handle hit
   targets. InputGroup retains native fieldset semantics and the compact focus
   treatment; Spinner retains its brand color.
-- Calendar uses `@daypicker/react` v10, retaining the package migration from
-  main.
-- Slider thumb keys follow positions rather than changing values, preserving
-  focus during controlled updates. Omitted values retain Radix's single-thumb
-  default, and thumb surfaces use the application background in both themes.
+- Label, Separator, Toggle, Progress and Slider wrap native elements instead of
+  Radix. Label, Separator, Toggle and Progress keep the registry classes and
+  data attributes; Slider keeps only `data-slot="slider"` on the input, with no
+  track, range or thumb elements or slots. Label is a `<label>` with
+  `select-none`; Radix's `mousedown` guard against a double-click selecting the
+  text around it is not kept, as jsx-a11y rejects handlers on a label. Separator
+  is an `<hr>` (`role="none"` when decorative). Toggle is a `<button>` with
+  `aria-pressed` and `data-state="on|off"`; a wrapping trigger such as
+  `TooltipTrigger asChild` may still set its own `data-state`. Progress is a
+  `role="progressbar"` `<div>` whose only child is the indicator. Slider is a
+  single-thumb `<input type="range">` taking numbers rather than arrays:
+  `onValueChange` follows the `input` event and `onValueCommit` the native
+  `change` (release, or each keyboard step). An omitted value starts at `min`,
+  as Radix's did, and `globals.css` draws its track and thumb, the thumb on the
+  application background in both themes.
 - Menu inset attributes are present only when enabled. Keep semantic popover
   headings, visible tab-panel focus rings, and the existing sheet title size.
 - `PopoverContent`, `DropdownMenuContent` and `DropdownMenuSubContent` cap their
@@ -183,9 +193,9 @@ Two kinds of control keep their own focus treatment:
   keep `focus:`/`data-[highlighted]`/`data-[selected=true]` background styling
   with the `highlight-outline` utility in place of upstream's `outline-hidden`.
   `Popover` content panels keep `outline-hidden`.
-- Composite widgets that ring their container (`TabButton`, `InputGroup`,
-  calendar days and month dropdowns) keep their `has-[…]`, `group-*` or `data-*`
-  rings, at the same 2px width and `--ring` color.
+- Composite widgets that ring their container (`TabButton`, `InputGroup`) keep
+  their `has-[…]`, `group-*` or `data-*` rings, at the same 2px width and
+  `--ring` color.
 
 Forced-colors mode removes box-shadow rings and background highlights, so these
 utilities also set a transparent 2px outline, which that mode paints in the

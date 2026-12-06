@@ -4,7 +4,6 @@ import { createServer as createHttpServer, type IncomingMessage } from 'node:htt
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { promisify } from 'node:util';
-import chalk from 'chalk';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv } from '@/backend/services/logger.service';
 import {
@@ -39,6 +38,7 @@ import { decideTunnelOrigin, toTunnelOrigin } from './proxy-tunnel-origin';
 import { ensureDataDir, findAvailablePort, treeKillAsync } from './runtime-utils';
 import { startFactoryFactoryServer } from './server-startup';
 import { supportsTerminalQrRendering, tryRenderTerminalQrCode } from './terminal-qr';
+import { styleErr, styleOut } from './terminal-style';
 
 export { startFactoryFactoryServer } from './server-startup';
 
@@ -68,7 +68,7 @@ function printDirectLinkQrCode(url: string): void {
     return;
   }
 
-  console.log(chalk.green('📱 Scan direct link:'));
+  console.log(styleOut('green', '📱 Scan direct link:'));
   process.stdout.write(`${qr}\n`);
 }
 
@@ -144,7 +144,7 @@ async function ensureCloudflaredInstalled(): Promise<void> {
   try {
     await execFileAsync('cloudflared', ['--version'], { timeout: 5000 });
   } catch {
-    console.error(chalk.red('\n❌ cloudflared is not installed.\n'));
+    console.error(styleErr('red', '\n❌ cloudflared is not installed.\n'));
     console.error('Install it:');
     console.error('  macOS:    brew install cloudflared');
     console.error(
@@ -661,7 +661,7 @@ async function createAuthProxy(params: {
 
   const server = createHttpServer((req, res) => {
     void handleAuthHttpRequest({ req, res, state }).catch((error) => {
-      process.stderr.write(chalk.red(`  [proxy] ${(error as Error).message}\n`));
+      process.stderr.write(styleErr('red', `  [proxy] ${(error as Error).message}\n`));
       if (!res.headersSent) {
         res.statusCode = 500;
         res.end('Proxy error');
@@ -719,7 +719,7 @@ export async function runProxyCommand({
   try {
     mode = resolveProxyMode(options);
   } catch (error) {
-    console.error(chalk.red(`\n❌ ${(error as Error).message}`));
+    console.error(styleErr('red', `\n❌ ${(error as Error).message}`));
     process.exit(1);
     return;
   }
@@ -738,9 +738,9 @@ export async function runProxyCommand({
 
     if (message) {
       if (exitCode === 0) {
-        console.log(chalk.yellow(`\n${message}`));
+        console.log(styleOut('yellow', `\n${message}`));
       } else {
-        console.error(chalk.red(`\n${message}`));
+        console.error(styleErr('red', `\n${message}`));
       }
     }
 
@@ -788,14 +788,14 @@ export async function runProxyCommand({
   try {
     await runMigrations(projectRoot, databasePath);
   } catch (error) {
-    console.error(chalk.red(`\n❌ ${describeMigrationFailure(error)}`));
+    console.error(styleErr('red', `\n❌ ${describeMigrationFailure(error)}`));
     detachSignalHandlers();
     process.exit(1);
     return;
   }
 
   const requestedPort = await findAvailablePort(3001, { maxAttempts: 50 });
-  console.log(chalk.blue(`Starting server on port ${requestedPort}...`));
+  console.log(styleOut('blue', `Starting server on port ${requestedPort}...`));
 
   let backend: { process: ChildProcess; port: number };
   attachSignalHandlers();
@@ -806,7 +806,7 @@ export async function runProxyCommand({
       requestedPort,
     });
   } catch (error) {
-    console.error(chalk.red(`\n❌ ${(error as Error).message}`));
+    console.error(styleErr('red', `\n❌ ${(error as Error).message}`));
     detachSignalHandlers();
     process.exit(1);
     return;
@@ -841,7 +841,9 @@ export async function runProxyCommand({
   const targetPort = localProxy.port;
   localProxyClose = localProxy.close;
 
-  console.log(chalk.blue(usePrivateMode ? 'Starting tunnel...' : 'Starting public tunnel...'));
+  console.log(
+    styleOut('blue', usePrivateMode ? 'Starting tunnel...' : 'Starting public tunnel...')
+  );
 
   let tunnel: { proc: ChildProcess; publicUrl: string };
   try {
@@ -864,15 +866,15 @@ export async function runProxyCommand({
 
   if (usePrivateMode && password && directToken) {
     const directLink = `${tunnel.publicUrl}?token=${directToken}`;
-    console.log(chalk.green(`🌍 Public URL:  ${tunnel.publicUrl}`));
-    console.log(chalk.green(`🔑 Password:   ${password}`));
-    console.log(chalk.green(`🔗 Direct link: ${directLink}\n`));
+    console.log(styleOut('green', `🌍 Public URL:  ${tunnel.publicUrl}`));
+    console.log(styleOut('green', `🔑 Password:   ${password}`));
+    console.log(styleOut('green', `🔗 Direct link: ${directLink}\n`));
     printDirectLinkQrCode(directLink);
     console.log('Share the password or direct link with people you want to grant access.');
     console.log('Press Ctrl+C to stop.');
   } else {
-    console.log(chalk.green(`🌍 Public URL:  ${tunnel.publicUrl}\n`));
-    console.log(chalk.yellow(`${PUBLIC_MODE_WARNING}\n`));
+    console.log(styleOut('green', `🌍 Public URL:  ${tunnel.publicUrl}\n`));
+    console.log(styleOut('yellow', `${PUBLIC_MODE_WARNING}\n`));
     console.log('Press Ctrl+C to stop.');
   }
 

@@ -7,7 +7,6 @@ import { expect } from 'storybook/test';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Badge } from './badge';
 import { Button } from './button';
-import { Calendar } from './calendar';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from './card';
 import { Checkbox } from './checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible';
@@ -120,8 +119,7 @@ export const FormControls: Story = {
             <Label htmlFor="refresh-remote">Remote</Label>
           </div>
         </RadioGroup>
-        <Slider defaultValue={[25, 75]} aria-label="Range" />
-        <Slider defaultValue={[50]} aria-label="Volume" />
+        <Slider defaultValue={50} aria-label="Volume" />
         <Toggle aria-label="Pin workspace">Pin</Toggle>
       </div>
     </div>
@@ -264,17 +262,6 @@ function OverlayPreview() {
 }
 
 export const Overlays: Story = { render: () => <OverlayPreview /> };
-
-export const DateRange: Story = {
-  render: () => (
-    <Calendar
-      mode="range"
-      defaultMonth={new Date(2026, 8, 1)}
-      selected={{ from: new Date(2026, 8, 7), to: new Date(2026, 8, 12) }}
-      showWeekNumber
-    />
-  ),
-};
 
 export const Panels: Story = {
   render: () => (

@@ -8,7 +8,7 @@
     }
   ],
   "categories": {
-    "correctness": "off"
+    "correctness": "error"
   },
   "ignorePatterns": ["prisma/generated/**"],
   "rules": {
@@ -89,9 +89,162 @@
     "factory/no-unsafe-resolver-cast": "error",
     "factory/no-forward-ref": "error",
     "typescript/no-floating-promises": "error",
-    "typescript/no-misused-promises": "error"
+    "typescript/no-misused-promises": "error",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "typescript/no-meaningless-void-operator": "off",
+    "react/exhaustive-deps": "error",
+    "react/error-boundaries": "off",
+    "react/globals": "off",
+    "react/immutability": "off",
+    "react/incompatible-library": "off",
+    "react/preserve-manual-memoization": "off",
+    "react/purity": "off",
+    "react/refs": "off",
+    "react/set-state-in-effect": "off",
+    "react/set-state-in-render": "off",
+    "react/static-components": "off",
+    "react/use-memo": "off",
+    "react/void-use-memo": "off",
+    "typescript/no-base-to-string": "off",
+    "typescript/no-misused-spread": "off",
+    "unicorn/no-useless-spread": "off",
+    "typescript/require-array-sort-compare": ["error", { "ignoreStringArrays": true }],
+    "typescript/restrict-template-expressions": ["error", { "allowNever": true }],
+    "typescript/require-await": "error",
+    "no-empty-function": "error",
+    "no-empty-static-block": "error",
+    "typescript/no-invalid-void-type": ["error", { "allowInGenericTypeArguments": true }],
+    "typescript/no-wrapper-object-types": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-empty-object-type": ["error", { "allowInterfaces": "with-single-extends" }],
+    "oxc/no-accumulating-spread": "error",
+    "typescript/prefer-optional-chain": "error",
+    "react/rules-of-hooks": "error",
+    "no-cond-assign": ["error", "always"],
+    "no-return-assign": ["error", "except-parens"],
+    "jsx-a11y/anchor-ambiguous-text": "error",
+    "no-regex-spaces": "error",
+    "prefer-rest-params": "error",
+    "no-sequences": "error",
+    "no-extra-label": "error",
+    "no-lone-blocks": "error",
+    "no-unneeded-ternary": "error",
+    "prefer-arrow-callback": ["error", { "allowNamedFunctions": true }],
+    "no-case-declarations": "error",
+    "radix": "error",
+    "no-array-constructor": "error",
+    "no-labels": ["error", { "allowLoop": true }],
+    "no-fallthrough": "error",
+    "default-case-last": "error",
+    "no-useless-constructor": "error",
+    "no-constructor-return": "error",
+    "no-script-url": "error",
+    "no-label-var": "error",
+    "no-proto": "error",
+    "no-prototype-builtins": "error",
+    "no-self-compare": "error",
+    "no-template-curly-in-string": "error",
+    "react/jsx-no-useless-fragment": ["error", { "allowExpressions": true }],
+    "react/jsx-no-target-blank": "error",
+    "react/jsx-no-comment-textnodes": "error",
+    "typescript/prefer-literal-enum-member": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/adjacent-overload-signatures": "error",
+    "unicorn/prefer-array-index-of": "error",
+    "unicorn/no-instanceof-array": "error",
+    "unicorn/no-useless-switch-case": "error",
+    "unicorn/prefer-date-now": "error",
+    "unicorn/prefer-math-min-max": "error",
+    "unicorn/prefer-dom-node-text-content": "error",
+    "unicorn/prefer-modern-math-apis": "error",
+    "unicorn/no-document-cookie": "error",
+    "oxc/approx-constant": "error",
+    "oxc/misrefactored-assign-op": "error",
+    "oxc/no-const-enum": "error",
+    "prefer-numeric-literals": "error",
+    "prefer-regex-literals": "error"
   },
   "overrides": [
+    {
+      "files": ["lint-rules/**/*.test.ts", "scripts/**/*.test.ts"],
+      "rules": {
+        "no-template-curly-in-string": "off"
+      }
+    },
+    {
+      "files": ["**/*.{js,jsx,mjs,cjs}"],
+      "rules": {
+        "typescript/restrict-template-expressions": "off",
+        "typescript/no-unsafe-unary-minus": "off",
+        "typescript/require-array-sort-compare": "off"
+      }
+    },
+    {
+      "files": ["src/backend/services/workspace/resources/workspace.accessor.ts"],
+      "rules": {
+        "typescript/no-useless-default-assignment": "off"
+      }
+    },
+    {
+      "files": ["src/test-utils/agent-management-ui.integration.test.ts"],
+      "rules": {
+        "react/no-children-prop": "off"
+      }
+    },
+    {
+      "files": ["src/client/components/page-shell.tsx", "src/components/ui/popover.tsx"],
+      "rules": {
+        "jsx-a11y/heading-has-content": "off"
+      }
+    },
+    {
+      "files": ["src/client/components/tab-button.tsx"],
+      "rules": {
+        "jsx-a11y/interactive-supports-focus": "off"
+      }
+    },
+    {
+      "files": ["src/hooks/use-websocket-transport.ts", "src/hooks/websocket-liveness.ts"],
+      "rules": {
+        "typescript/prefer-optional-chain": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/components/terminal-instance.tsx",
+        "src/client/features/workspace/workspace-pr-menu.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/no-noninteractive-element-interactions": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/features/chat/use-chat-state.ts",
+        "src/client/features/chat/use-chat-websocket.ts",
+        "src/client/features/chat/use-transcript-scroll.ts",
+        "src/client/features/codex-accounts/codex-accounts-settings.tsx",
+        "src/client/features/session-selection/use-session-launch-selection.ts",
+        "src/client/features/subagents/subagent-transcript-view.tsx",
+        "src/client/features/subagents/use-live-subagent-selection.ts",
+        "src/client/features/voice/use-voice-playback.ts",
+        "src/client/features/workspace/use-diff-scroll.ts",
+        "src/client/features/workspace/use-persistent-scroll.ts",
+        "src/client/routes/projects/workspaces/workspace-detail-view.tsx"
+      ],
+      "rules": {
+        "react/exhaustive-deps": "off"
+      }
+    },
+    {
+      "files": [
+        "src/client/features/agent-authoring/slack-reaction-fields.tsx",
+        "**/*.stories.tsx"
+      ],
+      "rules": {
+        "jsx-a11y/control-has-associated-label": "off"
+      }
+    },
     {
       "files": [
         "src/backend/services/logger.service.ts",
@@ -239,6 +392,13 @@
       }
     },
     {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "complexity": ["error", 30],
+        "max-depth": ["error", 5]
+      }
+    },
+    {
       "files": ["src/backend/**/*.ts"],
       "rules": {
         "factory/no-service-singleton": "error"
@@ -357,6 +517,30 @@
       ],
       "rules": {
         "factory/typed-browser-events": "off"
+      }
+    },
+    {
+      "files": [
+        "**/*.test.ts",
+        "**/*.test.tsx",
+        "**/*.stories.tsx",
+        "e2e/**",
+        "src/**/{testing,test-utils}/**",
+        "src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}",
+        "src/**/*.{story-fixtures,fixture}.{ts,tsx}",
+        "src/client/routes/*-fixture.tsx",
+        "src/client/**/*-story.tsx"
+      ],
+      "rules": {
+        "typescript/unbound-method": "off",
+        "typescript/await-thenable": "off",
+        "typescript/require-array-sort-compare": "off",
+        "typescript/require-await": "off",
+        "typescript/no-invalid-void-type": "off",
+        "react/rules-of-hooks": "off",
+        "no-script-url": "off",
+        "complexity": "off",
+        "max-depth": "off"
       }
     },
     {

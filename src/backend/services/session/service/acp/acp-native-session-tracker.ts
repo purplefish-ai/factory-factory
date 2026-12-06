@@ -504,8 +504,7 @@ export class AcpNativeSessionTracker {
         ? this.children.get(this.childId(update.sessionId))
         : undefined;
     if (
-      child &&
-      child.parentSessionId === parentSessionId &&
+      child?.parentSessionId === parentSessionId &&
       child.activeSessionId === update.sessionId &&
       child.summary.status === 'running'
     ) {

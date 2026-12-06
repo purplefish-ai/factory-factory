@@ -166,7 +166,7 @@ export class SessionFileLogger {
       logger.error('Write stream error', { sessionId, logFile, error: err });
       const state = this.sessionLogs.get(sessionId);
       // Verify this error is for the current session's stream, not a stale one
-      if (state && state.stream === stream) {
+      if (state?.stream === stream) {
         state.errored = true;
         this.sessionLogs.delete(sessionId);
       }

@@ -44,7 +44,7 @@ function read(row: SourceRow) {
 
 function openGap(gaps: Gap[]) {
   const last = gaps.at(-1);
-  return last && last.to === null ? last : null;
+  return last?.to === null ? last : null;
 }
 
 function withGap(gaps: Gap[], from: Date) {

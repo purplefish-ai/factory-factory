@@ -202,13 +202,15 @@ by dropping blank lines or comments.
 The [pre-commit hook](.husky/pre-commit) formats staged files and checks types,
 migration drift, single-writer ownership, relative imports, dependencies, unused
 files and dependencies (Knip), and unused code. It is a plain shell script with
-no hook manager: `pnpm install` runs the `prepare` script, which sets
-`core.hooksPath` to `.husky`. Linked worktrees share that setting, and each runs
-its own checked-out hook. Git runs the hook with the `PATH` it was started with,
-so `pnpm` and `node` must be on it outside an interactive shell too. CI also
-runs coverage, production and Storybook builds, story tests, and generated
-Prisma drift checks. Hooks and CI supplement the verification above; report any
-local skips rather than assuming CI ran.
+no hook manager: in each worktree, `pnpm install` runs the `prepare` script. It
+keeps the shared `core.hooksPath` husky used, the `_` directory inside
+`.husky/`, and writes an ignored shim there that runs that worktree's own
+`.husky/pre-commit` with `sh`. Worktrees on older branches keep working, and a
+new worktree runs no hook until `pnpm install` has run in it. Git runs the hook
+with the `PATH` it was started with, so `pnpm` and `node` must be on it outside
+an interactive shell too. CI also runs coverage, production and Storybook
+builds, story tests, and generated Prisma drift checks. Hooks and CI supplement
+the verification above; report any local skips rather than assuming CI ran.
 
 CI runs the full Vitest suite across exactly two parallel shards. The sequencer
 balances files using measured test, import, setup and environment durations from
@@ -263,7 +265,7 @@ seconds in the same conditions, of which Oxlint took about 33.
 
 | Check                                                                                                                                                                                                | Rejects                                                                                                                                    | Lines           | Seconds         | Runs in                                            | Overlap                                                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------- | --------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/check-lint-suppressions.mjs`                                                                                                                                                                | Inline Biome, Oxlint, ESLint, Oxfmt and Prettier suppressions                                                                              | 153 / 209 / 0   | 1.2             | `pnpm lint`                                        | None: the linters and formatter honour the directives                                                                                                                 |
+| `scripts/check-lint-suppressions.mjs`                                                                                                                                                                | Inline Oxlint, ESLint, Oxfmt and Prettier suppressions                                                                                     | 153 / 209 / 0   | 1.2             | `pnpm lint`                                        | None: the linters and formatter honour the directives                                                                                                                 |
 | `scripts/check-file-length.ts`                                                                                                                                                                       | Source files over 1,000 lines or over their baseline                                                                                       | 448 / 720 / 11  | 0.9             | `pnpm check`                                       | None for source; `pnpm check:guidance` caps guides only                                                                                                               |
 | `scripts/check-no-direct-process-env.mjs`                                                                                                                                                            | `process.env` in `src/backend/` outside its allowlist                                                                                      | 163 / 47 / 0    | 0.8             | `pnpm check`                                       | None                                                                                                                                                                  |
 | `scripts/check-ambiguous-relative-imports.mjs`                                                                                                                                                       | Parent-relative imports, and a relative import that names both a file and a directory index                                                | 188 / 0 / 0     | 3.9             | `pnpm check`, pre-commit, `pnpm build`             | Partial: Knip reports the shadowed index only when nothing imports it                                                                                                 |
@@ -316,9 +318,9 @@ Write clear, descriptive commit messages:
 
 - We use [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) for source
   linting and [Oxfmt](https://oxc.rs/docs/guide/usage/formatter.html) for
-  formatting and import sorting. [Biome](https://biomejs.dev/) preserves CSS and
-  remaining lint guards; see [lint guardrails](lint-rules/README.md). Markdown
-  prose wraps at 80 columns; fenced code is preserved.
+  formatting and import sorting; CSS and JSON are formatted but not linted. See
+  [lint guardrails](lint-rules/README.md). Markdown prose wraps at 80 columns;
+  fenced code is preserved.
 - `prisma/generated/` is generated and excluded from linting and formatting;
   follow the schema row in [verification](#verification) when changing it.
 - Follow existing patterns in the codebase

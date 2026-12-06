@@ -47,8 +47,6 @@ overrides:
   body-parser: 2.4.0
   fast-uri: 4.2.3
   brace-expansion: 5.0.12
-  braces: '>=3.0.3'
-  micromatch: '>=4.0.8'
   postcss: 8.5.32
   hono: 4.13.16
   ip-address: 10.7.5
@@ -56,8 +54,6 @@ overrides:
   lodash-es: 4.18.1
   next: 16.4.3
   path-to-regexp: 9.0.0
-  # tsc-alias's glob/watch consumers still request Picomatch 2.
-  'picomatch@^2': 2.3.2
   'picomatch@^4': 4.0.7
   serialize-javascript: 7.1.4
   smol-toml: 1.9.1
@@ -66,7 +62,6 @@ overrides:
   find-my-way: 9.10.0
   qs: 6.17.1
   sharp: 0.35.5
-  form-data: 4.0.6
   # Keep each consumer on its supported, patched major: Slack 7 and jsdom 8.
   # A global pin would force incompatible APIs across those tools.
   'undici@^7': 7.30.1
@@ -87,7 +82,3 @@ overrides:
   proxy-addr: 2.0.8
   postcss-selector-parser: 7.1.7
   '@modelcontextprotocol/sdk': 1.32.2
-
-# Remove these local mitigations once upstream publishes fixed releases.
-patchedDependencies:
-  braces@3.0.3: patches/braces@3.0.3.patch

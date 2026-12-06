@@ -6,6 +6,7 @@ import {
   StoryTrpcProvider,
   storyTrpcHandlersFrom,
 } from '@/client/testing/storybook-trpc';
+import { toDateInputValue } from './server-log-filters';
 import { ServerLogsPage } from './server-logs-page';
 import { SettingsStoryLayout } from './settings-page-layout.story-fixtures';
 
@@ -139,8 +140,32 @@ export const CustomRange: Story = {
     await userEvent.click(
       await within(document.body).findByRole('option', { name: 'Custom range' })
     );
-    await expect(canvas.getByRole('button', { name: 'From: Start date' })).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'To: End date' })).toBeVisible();
+    const from = canvas.getByLabelText('From');
+    const to = canvas.getByLabelText('To');
+    const today = toDateInputValue(new Date());
+    for (const input of [from, to]) {
+      await expect(input).toBeVisible();
+      await expect(input).toHaveAttribute('type', 'date');
+      await expect(input).toHaveAttribute('max', today);
+    }
+    await userEvent.type(from, '2026-11-01');
+    await expect(from).toHaveValue('2026-11-01');
+    await waitFor(() =>
+      expect(onRequest).toHaveBeenLastCalledWith(
+        'admin.getLogs',
+        expect.objectContaining({ since: new Date(2026, 10, 1).toISOString(), until: undefined })
+      )
+    );
+  },
+};
+export const CustomRangeDark: Story = { ...CustomRange, globals: { theme: 'dark' } };
+export const CustomRangePhone: Story = {
+  ...CustomRange,
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async (context) => {
+    await CustomRange.play?.(context);
+    const root = context.canvasElement;
+    await expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth);
   },
 };
 export const Phone: Story = {

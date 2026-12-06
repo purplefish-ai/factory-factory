@@ -5,7 +5,7 @@ import { createTrailingRefresh } from '@/client/lib/trailing-refresh';
 
 export function useSubagentInvalidation(sessionId: string | null, enabled: boolean): boolean {
   const utils = trpc.useUtils();
-  const invalidateList = utils.session.listSubagents.invalidate;
+  const listSubagents = utils.session.listSubagents;
   const previousStateRef = useRef({ sessionId, enabled });
   const [, finishReconnect] = useReducer((version: number) => version + 1, 0);
   const previous = previousStateRef.current;
@@ -28,11 +28,11 @@ export function useSubagentInvalidation(sessionId: string | null, enabled: boole
       previousStateRef.current = { sessionId, enabled: true };
       finishReconnect();
     };
-    void invalidateList({ sessionId }).then(complete, complete);
+    void listSubagents.invalidate({ sessionId }).then(complete, complete);
     return () => {
       active = false;
     };
-  }, [enabled, invalidateList, sessionId]);
+  }, [enabled, listSubagents, sessionId]);
 
   useEffect(() => {
     if (!sessionId) {
@@ -40,7 +40,7 @@ export function useSubagentInvalidation(sessionId: string | null, enabled: boole
     }
 
     // Change bursts run one invalidation at a time plus one trailing invalidation.
-    const refreshOnChange = createTrailingRefresh(() => invalidateList({ sessionId }));
+    const refreshOnChange = createTrailingRefresh(() => listSubagents.invalidate({ sessionId }));
     const unsubscribe = subscribeToSubagentChanges((detail) => {
       if (detail.sessionId === sessionId) {
         refreshOnChange.trigger();
@@ -50,7 +50,7 @@ export function useSubagentInvalidation(sessionId: string | null, enabled: boole
       unsubscribe();
       refreshOnChange.dispose();
     };
-  }, [invalidateList, sessionId]);
+  }, [listSubagents, sessionId]);
 
   return enabled && !reconnecting;
 }

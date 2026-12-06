@@ -55,11 +55,11 @@ vi.mock('@/components/ui/slider', () => ({
     onValueCommit,
   }: {
     id: string;
-    value: number[];
+    value: number;
     step: number;
-    onValueCommit: (values: number[]) => void;
+    onValueCommit: (value: number) => void;
   }) => (
-    <button type="button" data-testid={id} onClick={() => onValueCommit([(value[0] ?? 0) + step])}>
+    <button type="button" data-testid={id} onClick={() => onValueCommit(value + step)}>
       Adjust {id}
     </button>
   ),

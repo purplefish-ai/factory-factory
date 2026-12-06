@@ -6,7 +6,7 @@
  * recurring lifecycle belongs to `jobRunner`; this file owns only the work.
  */
 
-import pLimit from 'p-limit';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import { toError } from '@/backend/lib/error-utils';
 import { configService } from '@/backend/services/config.service';
 import { SERVICE_INTERVAL_MS, SERVICE_THRESHOLDS } from '@/backend/services/constants';
@@ -21,7 +21,7 @@ import {
 const logger = createLogger('scheduler');
 
 // At most 3 concurrent GitHub CLI calls from the scheduler to avoid rate limit bursts
-const ghLimit = pLimit(3);
+const ghLimit = createConcurrencyLimit(3);
 
 type PRDiscoveryCandidate = Awaited<
   ReturnType<typeof workspaceMaintenanceService.findNeedingPRDiscovery>

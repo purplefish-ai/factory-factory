@@ -68,7 +68,7 @@ export class SessionEventBus extends EventEmitter {
    * Without a transport this is false, keeping publishes observable in tests.
    */
   hasNoViewers(sessionId: string): boolean {
-    return this.viewerCountProvider !== null && this.viewerCountProvider(sessionId) === 0;
+    return this.viewerCountProvider?.(sessionId) === 0;
   }
 
   /**

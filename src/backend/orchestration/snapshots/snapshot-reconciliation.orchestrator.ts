@@ -8,7 +8,7 @@ import { isDeepStrictEqual } from 'node:util';
  * and is the only path for expensive git stats computation.
  *
  * Key behaviors:
- * - RCNL-02: Git stats computed with bounded p-limit concurrency
+ * - RCNL-02: Git stats computed with bounded concurrency
  * - RCNL-03: pollStartTs passed to every upsert for field-timestamp safety
  * - RCNL-04: Drift detection compares existing snapshot against authoritative values
  *
@@ -17,7 +17,7 @@ import { isDeepStrictEqual } from 'node:util';
  * - Runtime accessors, stores, Git, logging, and session ports supplied at construction
  * - NOT re-exported from orchestration/index.ts (circular dep avoidance)
  */
-import pLimit from 'p-limit';
+import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
   buildWorkspaceSessionSummaries,
   hasWorkingSessionSummary,
@@ -396,7 +396,7 @@ export class SnapshotReconciliationService {
       resolveSeed();
 
       // 4. Compute and publish git stats independently with bounded concurrency.
-      const gitLimit = pLimit(GIT_CONCURRENCY);
+      const gitLimit = createConcurrencyLimit(GIT_CONCURRENCY);
       await Promise.all(
         workspaces.map((ws) => {
           const worktreePath = ws.worktreePath;

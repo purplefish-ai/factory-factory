@@ -92,8 +92,12 @@ listed in `allowBuilds` as `true`. pnpm fails an install when a dependency's
 script is neither approved nor denied, so a reviewed script that is not needed
 is listed as `false`, and a new version of either kind needs a fresh review.
 Review the script and its downloads whenever updating a listed package, then
-update that version's entry in the same PR. Only node-pty is approved. Scripts
-reviewed and denied on 2026-12-05:
+update that version's entry in the same PR. Only node-pty is approved. Its
+`package.json` dependency is pinned to the same exact version, so npm users
+install the reviewed script; move the pin with the `allowBuilds` entry. The pin
+does not approve the script: npm 12 users on Linux still pass
+`--allow-scripts=node-pty` themselves, and the in-app updater passes
+`--allow-scripts=node-pty@<pin>`. Scripts reviewed and denied on 2026-12-05:
 
 - `esbuild`: `install.js` checks that the platform package (an optional
   dependency pnpm installs) is present, hard-links its binary over the
@@ -113,7 +117,11 @@ Unused approvals for Protobuf.js and Sharp were removed earlier. The independent
 coverage and release-tags toolchains use the same intake policy and approve no
 build scripts. Avoid approving new build scripts solely because installation
 requests it. The allowlist is a repository installation control; it does not
-govern customers' npm installs.
+govern customers' npm installs. Those are governed by npm: npm 12 skips every
+unapproved dependency install script, including `factory-factory`'s own under
+`npx` and `npm install -g`. The published package therefore ships no install
+scripts, and macOS terminals work without node-pty's; see
+[installation hook](npm-package-security.md#installation-hook).
 
 `scripts/dependency-intake.test.ts` uses the pinned pnpm CLI and a local fixture
 registry to exercise release-age rejection, exact-version exceptions, missing
@@ -271,8 +279,9 @@ The November 5, 2026 hardening work is split into independently reviewed PRs:
    and replacing `qrcode` with `qr` removed 28 packages. Native and provider
    runtimes are verified by the packed-consumer matrix. Still open: a malicious
    transitive release within its first days, which no advisory audit catches.
-   Minimize the published postinstall hook only when cross-platform installation
-   still works.
+   The published postinstall hook was removed on December 5, 2026, after
+   terminals began repairing node-pty's macOS helper at runtime; Linux still
+   needs node-pty's install script.
 3. Verify npm artifact identity from tests through staging and publication.
    Compare registry integrity with the tested tarball and verify provenance's
    source/workflow. Verify trusted-publisher stage-only permissions, maintainer
@@ -325,24 +334,16 @@ Inspect each finding and its dependency path. Do not treat an arbitrary nonzero
 exit as expected or suppress an advisory solely to obtain a passing audit.
 
 The complete registry audit on October 30, 2026 reported no known advisories.
-The repository still carries a local development-tooling mitigation for
-[GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm).
-`tsc-alias` reaches `braces@3.0.3` through both Chokidar and Micromatch. No
-upstream fixed release is available at the time of this check.
+Re-run the full audit before removing a mitigation.
 
-The repository's existing `patches/braces@3.0.3.patch` limits parsing and
-recursive AST traversal to a bounded depth.
-`src/backend/testing/dependency-security-patches.test.ts` verifies both
-installed dependency paths: normal glob behavior still works, deeply nested
-braces and parentheses fail with a controlled `SyntaxError`, and pre-parsed ASTs
-cannot bypass the compile, expand or stringify guards. Registry scanners
-identify the upstream version, not the local patch, so this advisory may be
-reported even when the mitigation is installed. No audit ignore rule is
-configured.
-
-Keep the patch and regressions until an upstream release or dependency change
-removes the vulnerable code. Re-run the full audit before removing a mitigation;
-check new findings independently of this known, locally patched advisory.
+The repository used to patch Braces locally for
+[GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm). Its
+only consumer was `tsc-alias`, through Chokidar 3 and Micromatch, which the
+backend build no longer uses: `scripts/rewrite-dist-imports.mjs` rewrites path
+aliases and adds `.js` extensions after `tsc`. The patch and the Braces,
+Micromatch and Picomatch 2 overrides were removed with it. Do not add a glob or
+watch library back for a build step that `node:fs` and the TypeScript parser
+already cover.
 
 ### Consumer audit exceptions
 
@@ -398,7 +399,7 @@ latest stable registry tags, including Linear SDK 100, ACP SDK 2.1, Claude ACP
 0.99.1, Codex ACP 2.5, and Electron 45.1. The Linear major removes Salesforce
 settings fields that this application's team and issue integration does not use.
 The refresh also updates the pinned `qs` override to 6.17.1. Existing
-compatibility pins and the Braces mitigation remain in place.
+compatibility pins remain in place.
 
 Keep Prisma, its client, and the SQLite adapter aligned on the latest stable
 Prisma 7 release. The Prisma CLI's `latest` registry tag currently points to an
@@ -414,20 +415,26 @@ permit, while version 13 ships N-API prebuilds. Validate the real Prisma
 database tests and the packed-consumer checks together before changing this
 override.
 
-Undici security overrides follow each consumer's requested major: the Slack
-socket client uses 7 and jsdom uses 8. Keep these selectors separate when
-updating patched releases; a global override silently forces tools onto a
-different major than they support. Verify Slack connections and
-browser-environment tests after changes.
+Undici security overrides follow each consumer's resolved major: the checkout's
+lockfile resolves the Slack socket client to 7 and jsdom requests 8. Keep these
+selectors separate when updating patched releases; a global override silently
+forces tools onto a different major than they request. Verify Slack connections
+and browser-environment tests after changes.
+
+The application does not import undici. The direct dependency added for Electron
+packaging in #3331 was removed on December 5, 2026. `@slack/socket-mode`
+declares undici as a required peer (`^7.0.0 || ^8.0.0`) and supports both
+majors. The checkout keeps Slack on the 7 release it already locked, and the
+`undici@^7` selector keeps that release patched. Moving Slack to 8 in the
+checkout is a separate, tested change. An npm install of the package resolves
+the newest release in the peer range, currently 8.
 
 Some maintained parent packages still require older dependency APIs. Storybook's
-React doc generator uses Babel 7 and its companion packages. `tsc-alias` uses
-Picomatch 2 through its glob/watch dependencies, including the locally patched
-Braces paths above. Keep their latest supported releases rather than forcing
-unrelated majors. Revisit the parent dependency or a replacement when its
-maintenance or security posture warrants the migration; a newer transitive major
-alone does not establish that replacing Storybook or the build tool is worth the
-compatibility cost.
+React doc generator uses Babel 7 and its companion packages. Keep their latest
+supported releases rather than forcing unrelated majors. Revisit the parent
+dependency or a replacement when its maintenance or security posture warrants
+the migration; a newer transitive major alone does not establish that replacing
+Storybook is worth the compatibility cost.
 
 For transitive major overrides, verify the actual consumer: Ajv's relative
 schema references for fast-uri, application and MCP routes for path-to-regexp,
@@ -442,7 +449,19 @@ second SDK and its native Claude CLI (over 300 MB on macOS arm64), and direct
 ACP sessions and from the published `factoryFactoryRuntimeVersions`.
 `src/backend/testing/upstream-recordings-versions.test.ts` fails on a mismatch,
 and Dependabot ignores both packages, so they change together in the pull
-request that records the new runtime. Claude ACP 0.103.0 and later reject the
-deep `dist/` imports that `src/backend/lib/claude-cli-command.ts` and the
-upstream controls integration test use, so moving the adapter past 0.102.0 needs
-those replaced as well as a new recording.
+request that records the new runtime.
+
+Since 0.103.0 the adapter's `exports` map publishes only its root (`serveAcp`
+and the auth status names) and `package.json`, so nothing here imports its
+`dist/` files. The application runs the adapter's `claude-agent-acp` bin, found
+through the exported `package.json`, for sessions and for the `--cli`
+passthrough (`src/backend/lib/claude-cli-command.ts`), and checks its native
+subagent contract through that bin on the fake Claude CLI
+(`fake-claude-scenarios.integration.test.ts`). The application negotiates ACP
+v1, which 0.103.0 left unchanged when it gave ACP v2 clients a separate agent.
+
+Claude ACP 0.114.0, with Claude Agent SDK 0.3.333 (Claude Code 2.1.333), was
+recorded on December 5, 2026. That SDK sends a session's MCP servers and
+settings in its stdin initialize request and ends the session when the CLI does
+not confirm them, so a `CLAUDE_CODE_EXECUTABLE` older than Claude Code 2.1.328
+fails at session start, and the fake Claude CLI confirms the fields it receives.

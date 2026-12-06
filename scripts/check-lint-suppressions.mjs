@@ -76,12 +76,12 @@ export function countSuppressions(rootDir = process.cwd()) {
       continue;
     }
 
-    if (!/(?:biome-ignore|(?:oxlint|eslint)-disable|(?:oxfmt|prettier)-ignore)\b/.test(content)) {
+    if (!/(?:(?:oxlint|eslint)-disable|(?:oxfmt|prettier)-ignore)\b/.test(content)) {
       continue;
     }
 
     const directive =
-      /^(?:biome-ignore(?:-all)?|(?:oxlint|eslint)-disable(?:-next-line|-line)?|(?:oxfmt|prettier)-ignore)\b/;
+      /^(?:(?:oxlint|eslint)-disable(?:-next-line|-line)?|(?:oxfmt|prettier)-ignore)\b/;
     let count = 0;
     const extension = path.extname(filePath);
     const commentReader = {

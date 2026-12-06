@@ -1,62 +1,89 @@
-import * as SliderPrimitive from '@radix-ui/react-slider';
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
+interface SliderProps extends Omit<
+  React.ComponentProps<'input'>,
+  'type' | 'value' | 'defaultValue' | 'onChange' | 'min' | 'max' | 'step' | 'ref'
+> {
+  /** Controlled value; leave unset to let the slider keep its own. */
+  value?: number;
+  /** Starts at `min` when omitted, as the Radix slider did, not halfway. */
+  defaultValue?: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  /** Each value while dragging, and each keyboard step. */
+  onValueChange?: (value: number) => void;
+  /** The value the user settles on: at release after a drag, and after each keyboard step. */
+  onValueCommit?: (value: number) => void;
+}
+
+/**
+ * A single-thumb slider on a native range input, so arrow keys, Page Up/Down
+ * and Home/End step it and `role="slider"` comes from the element. The track,
+ * filled to the value, and the thumb are drawn in globals.css.
+ */
 function Slider({
   className,
-  defaultValue,
+  style,
   value,
+  defaultValue,
   min = 0,
   max = 100,
-  'aria-label': ariaLabel,
-  'aria-labelledby': ariaLabelledBy,
-  'aria-valuetext': ariaValueText,
+  step = 1,
+  onValueChange,
+  onValueCommit,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
-  const thumbCount = value?.length ?? defaultValue?.length ?? 1;
-  // Thumb identity follows its position, never its changing value while dragging.
-  const thumbKeys = React.useMemo(
-    () => Array.from({ length: thumbCount }, (_, position) => `thumb-${position}`),
-    [thumbCount]
-  );
+}: SliderProps) {
+  const [ownValue, setOwnValue] = React.useState(defaultValue ?? min);
+  const current = value ?? ownValue;
+  const fill = max > min ? ((Math.min(max, Math.max(min, current)) - min) / (max - min)) * 100 : 0;
+  const sliderStyle: React.CSSProperties & { '--slider-fill': string } = {
+    ...style,
+    '--slider-fill': `${fill}%`,
+  };
+
+  // React's onChange follows `input`; the native `change` event is the commit.
+  // It reports the value the user moved to, even if a controlled owner has not
+  // shown it (React has already put the owner's value back on the input).
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const movedTo = React.useRef<number | null>(null);
+  const commit = React.useEffectEvent((input: HTMLInputElement) => {
+    const next = movedTo.current ?? input.valueAsNumber;
+    movedTo.current = null;
+    onValueCommit?.(next);
+  });
+  React.useEffect(() => {
+    const input = inputRef.current;
+    if (!input) {
+      return;
+    }
+    const onCommit = () => commit(input);
+    input.addEventListener('change', onCommit);
+    return () => input.removeEventListener('change', onCommit);
+  }, []);
 
   return (
-    <SliderPrimitive.Root
+    <input
+      ref={inputRef}
+      type="range"
       data-slot="slider"
-      defaultValue={defaultValue}
-      value={value}
       min={min}
       max={max}
-      className={cn(
-        'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50 data-[orientation=vertical]:h-full data-[orientation=vertical]:min-h-44 data-[orientation=vertical]:w-auto data-[orientation=vertical]:flex-col',
-        className
-      )}
+      step={step}
+      value={current}
+      onChange={(event) => {
+        const next = event.currentTarget.valueAsNumber;
+        movedTo.current = next;
+        if (value === undefined) {
+          setOwnValue(next);
+        }
+        onValueChange?.(next);
+      }}
+      style={sliderStyle}
+      className={cn('block w-full', className)}
       {...props}
-    >
-      <SliderPrimitive.Track
-        data-slot="slider-track"
-        className={cn(
-          'relative grow overflow-hidden rounded-full bg-muted data-[orientation=horizontal]:h-1.5 data-[orientation=horizontal]:w-full data-[orientation=vertical]:h-full data-[orientation=vertical]:w-1.5'
-        )}
-      >
-        <SliderPrimitive.Range
-          data-slot="slider-range"
-          className={cn(
-            'absolute bg-primary data-[orientation=horizontal]:h-full data-[orientation=vertical]:w-full'
-          )}
-        />
-      </SliderPrimitive.Track>
-      {thumbKeys.map((key) => (
-        <SliderPrimitive.Thumb
-          data-slot="slider-thumb"
-          key={key}
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
-          aria-valuetext={thumbCount === 1 ? ariaValueText : undefined}
-          className="block size-4 shrink-0 rounded-full border border-primary bg-background shadow-sm ring-ring/50 transition-[color,box-shadow] hover:ring-4 focus-ring disabled:pointer-events-none disabled:opacity-50"
-        />
-      ))}
-    </SliderPrimitive.Root>
+    />
   );
 }
 

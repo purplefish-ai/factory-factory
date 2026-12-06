@@ -47,6 +47,13 @@ in your terminal.
 npx factory-factory@latest serve
 ```
 
+On Linux, terminals use a native module that node-pty compiles in its install
+script, and npm 12 skips dependency install scripts unless they are allowed. Add
+`--allow-scripts=node-pty`, as in
+`npx --allow-scripts=node-pty factory-factory@latest serve` or
+`npm install -g --allow-scripts=node-pty factory-factory`. macOS needs no
+install scripts.
+
 Factory Factory opens in your browser and stores its database in
 `~/factory-factory/` by default. The CLI checks Node.js, Git and the files
 needed for the selected mode before creating a database. Development mode
@@ -96,7 +103,9 @@ was using the same installation when this server started, close the other
 servers and restart this `ff serve` server to enable automatic updates.
 Eligibility is checked at startup. The browser reconnects and reloads after the
 replacement is ready. Failed preparation keeps the current app running; failed
-migration or startup restores the previous package and database.
+migration or startup restores the previous package and database. On Linux the
+update allows node-pty's install script itself, so terminals keep working under
+npm 12.
 
 Claude and Codex are bundled with Factory Factory. When a release includes newer
 runtime packages, their notices appear together and share the application
@@ -196,13 +205,14 @@ started by the command:
   through your `gh` login, path probes, server logs, data export). `--public`
   cannot be combined with `--private`.
 
-Both tunnel modes disable inherited `TRUST_PROXY_HEADERS` and dotenv override
-settings before launching the backend. A public tunnel keeps (or adds)
-forwarded-address headers, so the backend also refuses its trusted-local
-operations. A password-protected tunnel relies on the backend accepting its own
-loopback origin, which it does only while every `CORS_ALLOWED_ORIGINS` entry in
-your environment is a valid loopback origin (the default). Otherwise, including
-for a malformed or empty entry, its mutations and WebSockets are refused.
+Both tunnel modes disable inherited `TRUST_PROXY_HEADERS` before launching the
+backend, and a `.env` file never overrides what they set. A public tunnel keeps
+(or adds) forwarded-address headers, so the backend also refuses its
+trusted-local operations. A password-protected tunnel relies on the backend
+accepting its own loopback origin, which it does only while every
+`CORS_ALLOWED_ORIGINS` entry in your environment is a valid loopback origin (the
+default). Otherwise, including for a malformed or empty entry, its mutations and
+WebSockets are refused.
 
 The server listens on loopback only unless you pass another address with
 `ff serve --host` (for example `--host 0.0.0.0` on a remote machine you reach
@@ -451,10 +461,9 @@ Use pnpm 12.24.0, pinned in `package.json`. Dependency build permissions live in
 
 Source checkout installation generates the Prisma TypeScript client.
 `pnpm build` regenerates it before compiling the runtime client into
-`dist/prisma/generated`. Published packages ship that compiled client; their
-postinstall only prepares native helper permissions and does not generate an
-unused source client. The Prisma CLI is a development dependency, so installed
-packages include neither it nor Prisma Studio.
+`dist/prisma/generated`. Published packages ship that compiled client and run no
+install scripts of their own. The Prisma CLI is a development dependency, so
+installed packages include neither it nor Prisma Studio.
 
 `pnpm db:studio` opens Prisma Studio on the database the app would use:
 `DATABASE_PATH`, then `BASE_DIR/data.db` (default `~/factory-factory/data.db`).

@@ -20,7 +20,7 @@ const boardRoute = 'src/client/routes/projects/workspaces/list.tsx';
 // Files the board loads beyond the startup closure: 167,089 bytes when set.
 const boardLimit = 185_000;
 // The Markdown renderer (streamdown and the marked/remend pair it uses) and the unified
-// pipeline load where Markdown is shown (transcripts, Quick Chat, PR panels), never at
+// pipeline load where Markdown is shown (transcripts and PR panels), never at
 // startup or with the board.
 const markdownPackage =
   /^(?:streamdown|marked|remend|unified|micromark(?:-.+)?|remark-.+|rehype-.+|mdast-util-.+)$/;

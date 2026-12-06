@@ -114,6 +114,6 @@ export function inspectChatImage(data: string): InspectedChatImage | null {
   return {
     mediaType: sniffed.mediaType,
     size: (data.length / 4) * 3 - padding,
-    ...(sniffed.dimensions ?? {}),
+    ...sniffed.dimensions,
   };
 }

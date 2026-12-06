@@ -106,10 +106,6 @@ vi.mock('./inline-workspace-form', () => ({
   ),
 }));
 
-vi.mock('./quick-chat-sheet', () => ({
-  QuickChatSheetBody: () => null,
-}));
-
 // Every board hook reads one merged object; the real provider splits them.
 vi.mock('./kanban-context', () => {
   const kanban = () => ({
@@ -147,9 +143,6 @@ vi.mock('./kanban-context', () => {
     },
     syncAndRefetch: vi.fn(),
     isSyncing: false,
-    quickChatWorkspaceId: null,
-    openQuickChat: vi.fn(),
-    closeQuickChat: vi.fn(),
   });
   return {
     useKanbanState: kanban,

@@ -217,7 +217,7 @@ export function useSessionManagement({
   const archiveCommand = useWorkspaceArchiveCommand();
   const archiveMutate = useStableCallback<
     Parameters<UseSessionManagementReturn['archiveWorkspace']['mutate']>,
-    void
+    undefined
   >((input, options) => {
     const originatingLifetime = archiveLifetime.current;
     const projectId = utils.workspace.get.getData({ id: input.id })?.projectId;
@@ -240,7 +240,7 @@ export function useSessionManagement({
   });
   const archiveWorkspace = useMemo<UseSessionManagementReturn['archiveWorkspace']>(
     () => ({ isPending: archiveCommand.isArchiving, mutate: archiveMutate }),
-    [archiveCommand.isArchiving]
+    [archiveCommand.isArchiving, archiveMutate]
   );
   const { openInIde, availableIdes, preferredIde } = useWorkspaceIdeActions();
 

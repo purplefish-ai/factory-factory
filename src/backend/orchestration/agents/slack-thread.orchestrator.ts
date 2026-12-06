@@ -174,7 +174,7 @@ export function createSlackThreadActions(ports: Ports) {
   }
 
   return {
-    async prepareMcpGrant(runtime: Runtime) {
+    prepareMcpGrant: async (runtime: Runtime) => {
       const binding = await ports.readBinding(runtime.sessionId);
       if (!binding || binding.ffWorkspaceId !== runtime.workspaceId) {
         return null;

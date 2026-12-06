@@ -511,7 +511,7 @@ function findPrecedingAgentText(messages: ChatMessage[], startIndex: number): st
  */
 export function filterDuplicateResultMessages(messages: ChatMessage[]): ChatMessage[] {
   return messages.filter((msg, index) => {
-    if (msg.source !== 'agent' || !msg.message || msg.message.type !== 'result') {
+    if (msg.source !== 'agent' || msg.message?.type !== 'result') {
       return true;
     }
     const resultText = extractTextFromMessage(msg.message).trim();

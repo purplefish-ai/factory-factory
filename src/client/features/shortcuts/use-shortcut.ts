@@ -38,7 +38,7 @@ export function useShortcut(
       (event) => handlerRef.current(event),
       () => availabilityRef.current?.() ?? true
     );
-  }, [id, enabled]);
+  }, [id, enabled, availabilityRef, handlerRef]);
 }
 
 export interface ShortcutCommand {
