@@ -10,8 +10,22 @@ export const TOOL_AUDIT_SCHEMA_VERSION = 1;
 /** S3 bucket naming rules: 3 to 63 lowercase letters, digits, dots and hyphens. */
 export const bucketNameSchema = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'Not a valid S3 bucket name');
-export const regionSchema = z.string().regex(/^[a-z]{2}(?:-[a-z]+)+-\d$/, 'Not an AWS region');
+  .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'Not a valid S3 bucket name')
+  .refine(
+    (name) =>
+      !(
+        name.includes('..') ||
+        name.includes('.-') ||
+        name.includes('-.') ||
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(name) ||
+        /^(?:xn--|sthree-|amzn-s3-demo-)/.test(name) ||
+        /(?:-s3alias|--ol-s3|\.mrap|--x-s3)$/.test(name)
+      ),
+    'Not a valid S3 bucket name'
+  );
+export const regionSchema = z
+  .string()
+  .regex(/^[a-z]{2,}(?:-[a-z0-9]+)+-\d{1,2}$/, 'Not an AWS region');
 export const prefixSchema = z
   .string()
   .max(200)
@@ -30,7 +44,7 @@ const kmsKeySchema = z.string().regex(/^[A-Za-z0-9:/_-]{1,2048}$/, 'Not a valid 
 const cliPathSchema = z
   .string()
   .max(500)
-  .regex(/^\/[^\0\n]*$/, 'Use an absolute path');
+  .regex(/^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\0\n]*$/, 'Use an absolute path');
 
 /** What the admin saves. Empty strings clear an optional field. */
 export const toolAuditConfigInputSchema = z.object({
@@ -178,7 +192,7 @@ export const toolAuditRecordSchema = z.object({
   gap: z
     .object({
       dropped: z.number().int(),
-      reason: z.enum(['queue_full', 'spool_full', 'record_failed']),
+      reason: z.enum(['queue_full', 'spool_full', 'record_failed', 'write_failed']),
     })
     .optional(),
   redactions: z.number().int(),

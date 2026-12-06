@@ -12,10 +12,11 @@ import type {
   ToolAuditObserver,
 } from '@/backend/interceptors/tool-audit-observers';
 import type { AwsIdentity, ToolAuditRecord } from '@/shared/tool-audit';
+import { estimateBytes } from './input-size';
 import { buildRecord, type CapturedItem, type Decision, type RecordEnv } from './record-builder';
 import type { Spool } from './spool';
 
-export type LossReason = 'queue_full' | 'spool_full' | 'record_failed';
+export type LossReason = 'queue_full' | 'spool_full' | 'record_failed' | 'write_failed';
 
 export const OBSERVER_NAME = 'tool-audit';
 
@@ -32,32 +33,6 @@ export interface RecorderOptions {
   batchSize?: number;
   /** Called when records could not be kept, so the status can say so. */
   onLoss?: (reason: LossReason, count: number) => void;
-}
-
-/**
- * Cheap, bounded size estimate: string lengths through a few levels of nesting,
- * stopping after a fixed number of nodes, so it is safe on the hot path.
- */
-function estimateBytes(event: ToolAuditEvent): number {
-  let bytes = 512;
-  let budget = 200;
-  const walk = (value: unknown, depth: number): void => {
-    if (budget-- <= 0) {
-      return;
-    }
-    if (typeof value === 'string') {
-      bytes += value.length;
-    } else if (depth < 4 && typeof value === 'object' && value !== null) {
-      bytes += 16;
-      for (const item of Array.isArray(value) ? value : Object.values(value)) {
-        walk(item, depth + 1);
-      }
-    } else {
-      bytes += 8;
-    }
-  };
-  walk(event.input, 0);
-  return bytes;
 }
 
 function utcPartition(at: Date, account: string) {
@@ -81,9 +56,8 @@ export class Recorder implements ToolAuditObserver {
   private queue: { item: CapturedItem; bytes: number }[] = [];
   private queueBytes = 0;
   private seq: number;
-  private dropped = 0;
+  private readonly lost = new Map<LossReason, number>();
   private droppedTotal = 0;
-  private droppedReason: LossReason = 'queue_full';
   private scheduled = false;
   private running: Promise<void> | null = null;
   private closed = false;
@@ -100,7 +74,8 @@ export class Recorder implements ToolAuditObserver {
     if (this.closed) {
       return;
     }
-    const id = event.toolUseId;
+    // Provider tool IDs are only unique within a session.
+    const id = `${event.context.sessionId}\u0000${event.toolUseId}`;
     let durationMs: number | null = null;
     let decision: Decision | null = null;
     if (event.phase === 'intent') {
@@ -172,9 +147,8 @@ export class Recorder implements ToolAuditObserver {
   }
 
   private noteLoss(reason: LossReason, count: number): void {
-    this.dropped += count;
+    this.lost.set(reason, (this.lost.get(reason) ?? 0) + count);
     this.droppedTotal += count;
-    this.droppedReason = reason;
     this.options.onLoss?.(reason, count);
   }
 
@@ -202,48 +176,61 @@ export class Recorder implements ToolAuditObserver {
     return this.running;
   }
 
+  /** One `gap` record per reason records were lost, so each count has its own cause. */
+  private takeGaps(): CapturedItem[] {
+    const gaps = [...this.lost].map(([reason, dropped]): CapturedItem => ({
+      kind: 'system',
+      seq: ++this.seq,
+      identity: this.options.getIdentity(),
+      at: new Date(),
+      phase: 'gap',
+      payload: { gap: { dropped, reason } },
+    }));
+    this.lost.clear();
+    return gaps;
+  }
+
   private async drainAll(): Promise<void> {
     const batchSize = this.options.batchSize ?? 200;
     // A gap record goes at the start of a run. A loss while writing it (the spool
     // is full) waits for the next run, or the run would never end.
     let first = true;
-    while (this.queue.length > 0 || (first && this.dropped > 0)) {
+    while (this.queue.length > 0 || (first && this.lost.size > 0)) {
       first = false;
       const taken = this.queue.splice(0, batchSize);
       for (const entry of taken) {
         this.queueBytes -= entry.bytes;
       }
       const items = taken.map((entry) => entry.item);
-      if (this.dropped > 0) {
-        items.unshift({
-          kind: 'system',
-          seq: ++this.seq,
-          identity: this.options.getIdentity(),
-          at: new Date(),
-          phase: 'gap',
-          payload: { gap: { dropped: this.dropped, reason: this.droppedReason } },
-        });
-        this.dropped = 0;
-      }
+      items.unshift(...this.takeGaps());
       await this.write(items);
       if (this.queue.length > 0) {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
     }
-    // Records lost during this run (one that could not be built) get their gap record
-    // now. A loss because the spool is full cannot be written down here, so it waits.
-    if (this.dropped > 0 && this.droppedReason !== 'spool_full') {
-      await this.write([
-        {
-          kind: 'system',
-          seq: ++this.seq,
-          identity: this.options.getIdentity(),
-          at: new Date(),
-          phase: 'gap',
-          payload: { gap: { dropped: this.dropped, reason: this.droppedReason } },
-        },
-      ]);
-      this.dropped = 0;
+    // Records lost during this run for a reason other than a full spool (one that could
+    // not be built) get their gap record now. A full spool cannot take its own gap record,
+    // so those losses wait for the next run.
+    const writable = [...this.lost].filter(
+      ([reason]) => reason !== 'spool_full' && reason !== 'write_failed'
+    );
+    if (writable.length > 0) {
+      const pending = new Map(this.lost);
+      this.lost.clear();
+      for (const [reason, count] of pending) {
+        if (reason === 'spool_full' || reason === 'write_failed') {
+          this.lost.set(reason, count);
+        }
+      }
+      const gaps = writable.map(([reason, dropped]): CapturedItem => ({
+        kind: 'system',
+        seq: ++this.seq,
+        identity: this.options.getIdentity(),
+        at: new Date(),
+        phase: 'gap',
+        payload: { gap: { dropped, reason } },
+      }));
+      await this.write(gaps);
     }
   }
 
@@ -260,9 +247,12 @@ export class Recorder implements ToolAuditObserver {
       }
       const written = await this.options.spool
         .append(group.partition, group.firstSeq, this.options.env.bootId, group.lines)
-        .catch(() => false);
-      if (!written) {
+        .catch(() => 'failed' as const);
+      if (written === false) {
         this.noteLoss('spool_full', group.lines.length);
+      } else if (written === 'failed') {
+        // A key, permission or filesystem failure is not a full spool.
+        this.noteLoss('write_failed', group.lines.length);
       }
       group = null;
     };
@@ -313,11 +303,11 @@ export class Recorder implements ToolAuditObserver {
     this.closed = true;
     this.queue = [];
     this.queueBytes = 0;
-    this.dropped = 0;
+    this.lost.clear();
     await this.running;
     // The slice that was in flight may have left more behind; none of it is kept.
     this.queue = [];
-    this.dropped = 0;
+    this.lost.clear();
     return this.seq;
   }
 

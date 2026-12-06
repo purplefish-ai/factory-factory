@@ -111,6 +111,8 @@ beforeEach(async () => {
 
 afterEach(async () => {
   toolAuditObservers.unregister('tool-audit');
+  // Stop a running upload loop before dropping it, or its timer outlives the test.
+  await runner.stopAll();
   runner.reset();
   await rm(root, { recursive: true, force: true });
 });
@@ -192,6 +194,9 @@ describe('ToolAuditService when on', () => {
   it('refuses to enable without a bucket and region, and rejects bad input', async () => {
     const service = make();
     await expect(service.updateSettings({ ...valid, bucket: '' })).rejects.toMatchObject({
+      code: 'INCOMPLETE',
+    });
+    await expect(service.updateSettings({ ...valid, region: '' })).rejects.toMatchObject({
       code: 'INCOMPLETE',
     });
     await expect(service.updateSettings({ ...valid, bucket: 'Not_Valid' })).rejects.toBeInstanceOf(
@@ -368,7 +373,15 @@ describe('ToolAuditService when on', () => {
     try {
       const hang = new ToolAuditService({
         runner,
-        cli: new AwsCli(() => new Promise(() => undefined)),
+        // Never answers, but ends when told to, as the real CLI does.
+        cli: new AwsCli(
+          (_file, _args, _timeout, abort) =>
+            new Promise((_resolve, reject) => {
+              abort?.addEventListener('abort', () =>
+                reject(Object.assign(new Error('aborted'), { name: 'AbortError' }))
+              );
+            })
+        ),
         baseDir: () => root,
       });
       const started = hang.updateSettings(valid);
@@ -394,12 +407,51 @@ describe('ToolAuditService when on', () => {
     }
   });
 
+  it('shows a log that could not start as on and unhealthy, never as off', async () => {
+    db.row = {
+      ...valid,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: null,
+      updatedAt: new Date(),
+    } satisfies Row;
+    await writeFile(join(root, 'tool-audit'), 'a file where the directory should be');
+    const service = make();
+    await service.start();
+    expect(service.getStatus()).toMatchObject({ enabled: true, code: 'upload_failed' });
+    expect(service.getStatus().message).toContain('could not start');
+  });
+
+  it('writes a change to the new destination too', async () => {
+    const service = make();
+    await service.updateSettings(valid);
+    await service.updateSettings({ ...valid, bucket: 'other-bucket' });
+    await service.shutdown();
+    const changed = puts
+      .flatMap((put) =>
+        put.body
+          .trim()
+          .split('\n')
+          .map((line) => ({ bucket: put.bucket, line: JSON.parse(line) }))
+      )
+      .filter((entry) => entry.line.phase === 'config' && entry.line.config.action === 'changed');
+    expect(changed.map((entry) => [entry.bucket, entry.line.config.bucket])).toEqual(
+      expect.arrayContaining([
+        ['audit-bucket', 'audit-bucket'],
+        ['other-bucket', 'other-bucket'],
+      ])
+    );
+  });
+
   it('keeps recording when delivery fails, and says why', async () => {
     putError = Object.assign(new Error('x'), { stderr: 'An error occurred (ExpiredToken)' });
     const service = make();
     await service.updateSettings(valid);
     emitIntent();
-    await service.shutdown().catch(() => undefined);
+    await service.shutdown();
     expect(puts).toEqual([]);
     expect(existsSync(join(root, 'tool-audit', 'spool'))).toBe(true);
   });

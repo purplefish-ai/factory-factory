@@ -71,6 +71,10 @@ export class Uploader {
   private nextAttemptAt = 0;
   private spoolFull = false;
   private checked = false;
+  /** Segments sent whose local copy could not be removed yet. */
+  private readonly delivered = new Set<string>();
+  /** A loss worth showing after delivery recovers, such as a discarded segment. */
+  private note: string | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private spoolBytes = 0;
   private oldestMtimeMs: number | null = null;
@@ -118,11 +122,11 @@ export class Uploader {
   }
 
   /** Resolve the credentials, so a stale login shows before records pile up. */
-  private async checkCredentials(): Promise<void> {
+  private async checkCredentials(target: UploadTarget, signal: AbortSignal): Promise<void> {
     this.lastCheckAt = this.now();
     this.checked = true;
     try {
-      this.identity = await this.options.cli.identity(this.options.target());
+      this.identity = await this.options.cli.identity(target, signal);
       if (
         this.failure?.code === 'credentials_stale' ||
         this.failure?.code === 'credentials_missing'
@@ -154,8 +158,11 @@ export class Uploader {
 
   private async tick(signal: AbortSignal, force: boolean): Promise<void> {
     const now = this.now();
+    // One destination for the whole tick. A change of settings during a tick that
+    // outlived its time budget cannot send what it started under to the new one.
+    const target = this.options.target();
     if (now - this.lastCheckAt >= CREDENTIAL_CHECK_MS || !(this.checked || force)) {
-      await this.checkCredentials();
+      await this.checkCredentials(target, signal);
     }
     if (signal.aborted) {
       return;
@@ -175,7 +182,7 @@ export class Uploader {
       if (signal.aborted) {
         break;
       }
-      if (!(await this.uploadSegment(segment))) {
+      if (!(await this.uploadSegment(segment, target, signal))) {
         break;
       }
     }
@@ -185,8 +192,30 @@ export class Uploader {
     }
   }
 
-  private async uploadSegment(segment: SealedSegment): Promise<boolean> {
+  /** Remove a delivered segment. A failure is remembered, never answered by sending it again. */
+  private async removeDelivered(name: string): Promise<void> {
+    try {
+      await this.options.spool.remove(name);
+      this.delivered.delete(name);
+    } catch (error) {
+      this.delivered.add(name);
+      logger.warn('Could not remove a delivered audit segment; will retry the removal', {
+        name,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private async uploadSegment(
+    segment: SealedSegment,
+    target: UploadTarget,
+    signal: AbortSignal
+  ): Promise<boolean> {
     const { spool } = this.options;
+    if (this.delivered.has(segment.name)) {
+      await this.removeDelivered(segment.name);
+      return true;
+    }
     let lines: string[];
     try {
       lines = (await spool.read(segment.name)).lines;
@@ -194,7 +223,8 @@ export class Uploader {
       if (error instanceof SpoolKeyError) {
         // Unreadable for good: discard rather than retry forever.
         logger.error('Discarding an undecryptable audit segment', { name: segment.name });
-        this.failure = { code: 'upload_failed', detail: error.message };
+        // Kept apart from the delivery state, which the next good upload would clear.
+        this.note = `Discarded an audit segment that could not be decrypted: ${error.message}`;
         await spool.remove(segment.name);
         return true;
       }
@@ -208,11 +238,11 @@ export class Uploader {
     try {
       await mkdir(this.options.tmpDir, { recursive: true, mode: 0o700 });
       await writeFile(file, await gzipAsync(`${lines.join('\n')}\n`), { mode: 0o600 });
-      const target = this.options.target();
       await this.options.cli.put(
         target,
         objectKey(target.prefix, segment, this.options.installationId, randomUUID()),
-        file
+        file,
+        signal
       );
     } catch (error) {
       this.fail(error);
@@ -220,8 +250,8 @@ export class Uploader {
     } finally {
       await rm(file, { force: true });
     }
-    await spool.remove(segment.name);
     this.succeed();
+    await this.removeDelivered(segment.name);
     return true;
   }
 
@@ -281,7 +311,7 @@ export class Uploader {
       droppedRecords: counters.droppedTotal,
       lastSuccessAt:
         this.lastSuccessAt === null ? null : new Date(this.lastSuccessAt).toISOString(),
-      lastError: this.failure?.detail ?? null,
+      lastError: this.failure?.detail ?? this.note,
       oldestUnsentAgeSec:
         this.oldestMtimeMs === null
           ? null

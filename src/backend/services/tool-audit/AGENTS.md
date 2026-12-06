@@ -16,10 +16,11 @@ panel and its tRPC router are not here yet.
 
 ## Invariants
 
-- Off is absence. Nothing is registered, constructed, scheduled or written until
-  the log is enabled: no observer, recorder, job, directory, key or child
-  process, and the one cost is one config read at boot.
-  `tool-audit.service.test.ts` "when off".
+- Off is absence. The service object and its AWS CLI adapter are built with the
+  app but hold no timer, handle or file. Nothing is registered, scheduled or
+  written until the log is enabled: no observer, recorder, job, directory or
+  key, and the one cost is one config read at boot. Only an explicit connection
+  test runs `aws` while the log is off. `tool-audit.service.test.ts` "when off".
 - The hot path is `Recorder.observe`: a bounded queue push, no I/O. Everything
   else happens in `drain`, in slices. On overflow the oldest are dropped and a
   `gap` record says how many. `recorder.test.ts`.
@@ -32,12 +33,16 @@ panel and its tRPC router are not here yet.
 - The spool is AES-256-GCM, with a 0600 key created on first write and deleted
   on purge. A torn final frame is skipped; a wrong or missing key discards the
   segment. `spool.test.ts`.
-- Disabling purges. Unsent records are discarded, one `config: disabled` record
-  gets a bounded attempt, then the spool and key are deleted.
+- Disabling purges. Once the disabled setting is saved, unsent records are
+  discarded, one `config: disabled` record gets a bounded attempt, then the
+  spool, its key and the staging directory are deleted.
   `tool-audit.service.test.ts`.
-- A settings change applies in place: the observer stays registered, so no call
-  goes unrecorded while it happens. Disabling always ends off, even if a step
-  fails, and the next start removes what it left when the saved setting is off.
+- A change of destination while the log stays on applies in place: the observer
+  stays registered, so no call goes unrecorded while it happens, and both the
+  old and the new destination get a `config: changed` record. Disabling always
+  ends off once the setting is saved, even if a cleanup step fails; the next
+  start removes what it left when the saved setting is off. A log that is
+  enabled but could not start reports an unhealthy status, never "off".
   `tool-audit.service.test.ts`.
 - Delivery goes through the person's own AWS CLI login (`aws sts` and
   `aws s3api put-object`), so no SDK is bundled and no keys are stored.
@@ -51,7 +56,8 @@ panel and its tRPC router are not here yet.
   schema analysts read. Bump `TOOL_AUDIT_SCHEMA_VERSION` for an incompatible
   change.
 - Keep the object key layout in `uploader.ts`:
-  `{prefix}/v1/account=/dt=/hr=/ installation=/…`. Analyzers partition on it.
+  `{prefix}/v1/account={id}/dt={date}/hr={hour}/installation={id}/{seq}-{boot}-{uuid}.ndjson.gz`.
+  Analyzers partition on it.
 - Redaction must never remove a command verb or target: add a fixture to
   `redact.test.ts` for both outcomes with each new pattern.
 - Add a new delivery failure to `aws-cli.ts` (`CHECKS`), `delivery-message.ts`

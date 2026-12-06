@@ -441,11 +441,12 @@ signs in with the AWS CLI (decision 3), so the uploader runs
 `aws sts get-caller-identity` and `aws s3api put-object` with `execFile`. No AWS
 package is added, nothing is loaded for a user who never enables the log, and
 SSO, profiles and role chains work because the CLI resolves them. Each call is
-asynchronous, so gzip, TLS and the credential work happen in a child process and
-never touch the backend's event loop. The cost is that the AWS CLI v2 must be
-installed (a missing CLI is its own status, `cli_missing`, with a setting for
-its path). The upload job is a `jobRunner` job registered only when the log is
-enabled, so there is no separate worker process and no status file.
+asynchronous: gzip runs on the thread pool through Node's `zlib`, and the TLS
+and credential work happen in the AWS CLI's child process, so none of it blocks
+the backend's event loop. The cost is that the AWS CLI v2 must be installed (a
+missing CLI is its own status, `cli_missing`, with a setting for its path). The
+upload job is a `jobRunner` job registered only when the log is enabled, so
+there is no separate worker process and no status file.
 
 ### Delivery to S3
 
@@ -480,12 +481,13 @@ enabled, so there is no separate worker process and no status file.
   nothing. It is separate from `encryption.key` so it can be rotated or deleted
   on its own, and a leftover segment is unreadable without it. The uploader
   decrypts frames only while preparing an upload, then gzips to a 0600 temporary
-  file, hands that file to the AWS CLI over TLS with S3 server-side encryption,
-  and deletes it. If the key is lost, the spooled records cannot be recovered;
-  the status shows the loss and the uploader discards the unreadable segments.
-  This protects against a copied disk, backups and other local users. It does
-  not protect against the same OS user (see
-  [Limits](#limits-what-this-log-cannot-prove)).
+  file, hands that file to the AWS CLI (TLS for the default and any `https://`
+  endpoint; an `http://` override for a local S3-compatible store is plaintext)
+  with S3 server-side encryption, and deletes it. If the key is lost, the
+  spooled records cannot be recovered; the status shows the loss and the
+  uploader discards the unreadable segments. This protects against a copied
+  disk, backups and other local users. It does not protect against the same OS
+  user (see [Limits](#limits-what-this-log-cannot-prove)).
 - **Authentication.** The AWS default credential chain: environment variables,
   shared config, SSO and instance or task roles. A person signs in with the AWS
   CLI (`aws sso login`, or `aws configure`) and FF uses that login, with an
@@ -644,7 +646,7 @@ is enabled, not by checking a flag inside it.
 | AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                        |
 | Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                              |
 | Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                             |
-| Background jobs and shutdown | None registered. The shutdown step returns immediately                                                                                                            |
+| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner      |
 | Client                       | The banner's status query is not issued. The Audit log section loads data only while open                                                                         |
 | Network                      | No calls to AWS                                                                                                                                                   |
 

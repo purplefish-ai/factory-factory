@@ -92,7 +92,17 @@ describe('AwsCli', () => {
   it('puts an object with server-side encryption, SSE-KMS when a key is set', async () => {
     const exec = vi.fn<Exec>().mockResolvedValue({ stdout: '{}', stderr: '' });
     const cli = new AwsCli(exec);
-    await cli.put(target, 'p/v1/x.ndjson.gz', '/tmp/x.gz');
+    const abort = new AbortController();
+    await cli.put(target, 'p/v1/x.ndjson.gz', '/tmp/x.gz', abort.signal);
+    expect(exec.mock.calls[0]![3]).toBe(abort.signal);
+    expect(exec.mock.calls[0]![1]).toEqual(
+      expect.arrayContaining([
+        '--content-type',
+        'application/x-ndjson',
+        '--content-encoding',
+        'gzip',
+      ])
+    );
     expect(exec.mock.calls[0]![1]).toEqual(
       expect.arrayContaining([
         '--bucket',
