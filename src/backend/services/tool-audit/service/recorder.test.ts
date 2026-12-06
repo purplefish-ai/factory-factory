@@ -1,0 +1,319 @@
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ToolAuditEvent } from '@/backend/interceptors/tool-audit-observers';
+import { toolAuditRecordSchema, type ToolAuditRecord } from '@/shared/tool-audit';
+import { eventIdOf, type RecordEnv } from './record-builder';
+import { Recorder } from './recorder';
+import { Spool } from './spool';
+
+const env: RecordEnv = {
+  installationId: 'inst-1',
+  bootId: 'boot-1',
+  host: { hostname: 'laptop', osUser: 'jane', ffVersion: '0.5.16' },
+  resolveSession: (sessionId) =>
+    sessionId === 's1'
+      ? {
+          model: 'sonnet',
+          permissionPreset: 'RELAXED',
+          origin: 'interactive',
+          projectId: 'p1',
+          branch: 'feat',
+        }
+      : undefined,
+};
+
+let root: string;
+let spool: Spool;
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'recorder-'));
+  spool = new Spool({
+    dir: join(root, 's'),
+    keyPath: join(root, 'k'),
+    maxBytes: 10_000_000,
+    segmentBytes: 5_000_000,
+  });
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+function event(
+  partial: Partial<ToolAuditEvent> & Pick<ToolAuditEvent, 'phase'>,
+  at = '2026-12-06T09:00:00.000Z'
+): ToolAuditEvent {
+  return {
+    toolUseId: 't1',
+    toolName: 'Bash',
+    kind: 'execute',
+    input: { command: 'aws s3 rm s3://prod-bucket/key' },
+    context: {
+      sessionId: 's1',
+      timestamp: new Date(at),
+      workspaceId: 'w1',
+      workingDir: '/repo',
+      provider: 'CLAUDE',
+    },
+    ...partial,
+  };
+}
+
+async function read(): Promise<ToolAuditRecord[]> {
+  await spool.seal();
+  const records: ToolAuditRecord[] = [];
+  for (const segment of await spool.listSealed()) {
+    for (const line of (await spool.read(segment.name)).lines) {
+      records.push(toolAuditRecordSchema.parse(JSON.parse(line)));
+    }
+  }
+  return records.sort((a, b) => a.seq - b.seq);
+}
+
+function make(options: Partial<ConstructorParameters<typeof Recorder>[0]> = {}) {
+  return new Recorder({ env, spool, getIdentity: () => null, ...options });
+}
+
+describe('Recorder', () => {
+  it('records an intent with session facts, and the command', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'intent' }));
+    await recorder.close();
+    const [record] = await read();
+    expect(record).toMatchObject({
+      phase: 'intent',
+      eventId: eventIdOf('inst-1', 'boot-1', 1),
+      host: { hostname: 'laptop' },
+      actor: {
+        provider: 'CLAUDE',
+        model: 'sonnet',
+        permissionPreset: 'RELAXED',
+        sessionOrigin: 'interactive',
+        sessionId: 's1',
+      },
+      scope: { projectId: 'p1', workspaceId: 'w1', branch: 'feat', cwd: '/repo' },
+      tool: {
+        name: 'Bash',
+        kind: 'execute',
+        input: { command: 'aws s3 rm s3://prod-bucket/key' },
+        files: [],
+      },
+    });
+    expect(record?.result).toBeUndefined();
+  });
+
+  it('records a success with duration and exit code, and no output', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'intent' }));
+    recorder.observe(
+      event(
+        { phase: 'completed', result: { isError: false, status: 'completed', exitCode: 0 } },
+        '2026-12-06T09:00:00.912Z'
+      )
+    );
+    await recorder.close();
+    const completed = (await read())[1];
+    expect(completed?.result).toEqual({
+      status: 'succeeded',
+      exitCode: 0,
+      signal: null,
+      durationMs: 912,
+      failure: null,
+    });
+    expect(completed?.permission).toEqual({ decision: 'none', decidedBy: null });
+  });
+
+  it.each([
+    [
+      'a non-zero exit',
+      { isError: true, exitCode: 255 },
+      'failed',
+      'nonzero_exit',
+      'exit code 255',
+    ],
+    [
+      'a tool error',
+      { isError: true, errorText: 'AccessDenied: nope' },
+      'failed',
+      'tool_error',
+      'AccessDenied: nope',
+    ],
+  ])('records %s', async (_n, result, status, category, reason) => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'completed', result }));
+    await recorder.close();
+    expect((await read())[0]?.result).toMatchObject({ status, failure: { category, reason } });
+  });
+
+  it('redacts and bounds a failure reason', async () => {
+    const recorder = make();
+    recorder.observe(
+      event({
+        phase: 'completed',
+        result: { isError: true, errorText: `AKIAIOSFODNN7EXAMPLE ${'x'.repeat(900)}` },
+      })
+    );
+    await recorder.close();
+    const [record] = await read();
+    expect(record?.result?.failure?.reason).toContain('[REDACTED:aws-access-key]');
+    expect(record?.result?.failure?.reason?.length).toBeLessThanOrEqual(256);
+    expect(record?.redactions).toBe(1);
+  });
+
+  it('records an orphaned call', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'orphaned', result: { isError: true } }));
+    await recorder.close();
+    expect((await read())[0]?.result).toMatchObject({
+      status: 'orphaned',
+      failure: { category: 'no_terminal_status' },
+    });
+  });
+
+  it('mirrors a denial on the call that follows it', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'intent' }));
+    recorder.observe(
+      event({ phase: 'permission', permission: { decision: 'denied', decidedBy: 'user' } })
+    );
+    recorder.observe(event({ phase: 'completed', result: { isError: true } }));
+    await recorder.close();
+    const records = await read();
+    expect(records[1]?.permission).toEqual({ decision: 'denied', decidedBy: 'user' });
+    expect(records[2]).toMatchObject({
+      permission: { decision: 'denied', decidedBy: 'user' },
+      result: {
+        status: 'denied',
+        failure: { category: 'denied_by_user', reason: 'permission rejected by user' },
+      },
+    });
+  });
+
+  it('marks an automatic denial as policy', async () => {
+    const recorder = make();
+    recorder.observe(
+      event({ phase: 'permission', permission: { decision: 'denied', decidedBy: 'automatic' } })
+    );
+    recorder.observe(event({ phase: 'completed', result: { isError: true } }));
+    await recorder.close();
+    expect((await read())[1]?.result?.failure?.category).toBe('denied_by_policy');
+  });
+
+  it('keeps a file change as path and hash only', async () => {
+    const recorder = make();
+    recorder.observe(
+      event({
+        phase: 'intent',
+        toolName: 'Write',
+        kind: 'edit',
+        input: { file_path: '/repo/deploy.sh', content: 'aws s3 rm s3://prod' },
+      })
+    );
+    await recorder.close();
+    const [record] = await read();
+    expect(record?.tool?.files).toMatchObject([{ path: '/repo/deploy.sh', op: 'edit', bytes: 19 }]);
+    expect(JSON.stringify(record)).not.toContain('aws s3 rm');
+  });
+
+  it('stamps the identity known when the record was captured', async () => {
+    let identity: { account: string; arn: string; userId: string } | null = null;
+    const recorder = make({ getIdentity: () => identity });
+    recorder.observe(event({ phase: 'intent' }));
+    identity = { account: '123456789012', arn: 'arn', userId: 'u' };
+    recorder.observe(event({ phase: 'intent', toolUseId: 't2' }));
+    await recorder.close();
+    const records = await read();
+    expect(records.map((record) => record.awsIdentity?.account ?? null)).toEqual([
+      null,
+      '123456789012',
+    ]);
+    const segments = await spool.listSealed();
+    expect(segments.map((segment) => segment.partition.account).sort()).toEqual([
+      '123456789012',
+      'unknown',
+    ]);
+  });
+
+  it('writes a config and a heartbeat record with their own sequence numbers', async () => {
+    const recorder = make();
+    recorder.observe(event({ phase: 'intent' }));
+    recorder.system('config', { config: { action: 'enabled', bucket: 'b', prefix: 'p' } });
+    recorder.system('heartbeat');
+    await recorder.close();
+    const records = await read();
+    expect(records.map((record) => [record.phase, record.seq])).toEqual([
+      ['intent', 1],
+      ['config', 2],
+      ['heartbeat', 3],
+    ]);
+    expect(new Set(records.map((record) => record.eventId)).size).toBe(3);
+  });
+
+  it('drops the oldest on overflow and writes a gap record with the count', async () => {
+    const losses: [string, number][] = [];
+    const recorder = make({ maxQueue: 3, onLoss: (reason, count) => losses.push([reason, count]) });
+    for (let i = 0; i < 5; i += 1) {
+      recorder.observe(event({ phase: 'intent', toolUseId: `t${i}` }));
+    }
+    await recorder.close();
+    const records = await read();
+    expect(
+      records.filter((record) => record.phase === 'intent').map((record) => record.tool?.toolUseId)
+    ).toEqual(['t2', 't3', 't4']);
+    expect(records.find((record) => record.phase === 'gap')?.gap).toEqual({
+      dropped: 2,
+      reason: 'queue_full',
+    });
+    expect(losses).toEqual([
+      ['queue_full', 1],
+      ['queue_full', 1],
+    ]);
+  });
+
+  it('bounds the queue by an estimate of bytes', async () => {
+    const recorder = make({ maxQueueBytes: 3000 });
+    for (let i = 0; i < 10; i += 1) {
+      recorder.observe(
+        event({ phase: 'intent', toolUseId: `t${i}`, input: { command: 'x'.repeat(1000) } })
+      );
+    }
+    expect(recorder.counters().queued).toBeLessThan(10);
+    expect(recorder.counters().droppedTotal).toBeGreaterThan(0);
+    await recorder.close();
+  });
+
+  it('reports records the spool refused', async () => {
+    const full = new Spool({
+      dir: join(root, 'f'),
+      keyPath: join(root, 'fk'),
+      maxBytes: 10,
+      segmentBytes: 1000,
+    });
+    const onLoss = vi.fn();
+    const recorder = make({ spool: full, onLoss });
+    recorder.observe(event({ phase: 'intent' }));
+    await recorder.close();
+    expect(onLoss).toHaveBeenCalledWith('spool_full', 1);
+  });
+
+  it('does not touch the disk or wait inside observe', async () => {
+    const append = vi.spyOn(spool, 'append');
+    const recorder = make();
+    const started = performance.now();
+    for (let i = 0; i < 10_000; i += 1) {
+      recorder.observe(event({ phase: 'intent', toolUseId: `t${i}` }));
+    }
+    const elapsed = performance.now() - started;
+    expect(append).not.toHaveBeenCalled();
+    expect(elapsed).toBeLessThan(500);
+    expect(recorder.counters().queued).toBeLessThanOrEqual(5000);
+    await recorder.close();
+    expect(append).toHaveBeenCalled();
+  });
+
+  it('ignores events after it is closed', async () => {
+    const recorder = make();
+    await recorder.close();
+    recorder.observe(event({ phase: 'intent' }));
+    expect(recorder.counters().queued).toBe(0);
+  });
+});

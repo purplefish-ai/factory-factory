@@ -235,6 +235,23 @@ model Project {
   @@index([isArchived, updatedAt])
 }
 
+// Singleton (id = 'singleton'): the tool-call audit log destination. The row is
+// created the first time it is saved; a missing row means the feature is off.
+model ToolAuditConfig {
+  id                String   @id
+  enabled           Boolean  @default(false)
+  bucket            String   @default("")
+  region            String   @default("")
+  prefix            String   @default("")
+  profile           String?
+  endpointUrl       String?
+  kmsKeyId          String?
+  awsCliPath        String?
+  uploadIntervalSec Int      @default(30)
+  installationId    String
+  updatedAt         DateTime @updatedAt
+}
+
 model DecisionLog {
   id                String      @id @default(cuid())
   agentId           String      // Can be sessionId or any identifier

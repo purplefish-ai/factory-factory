@@ -415,6 +415,8 @@ export function createServer(application: Application, requestedPort?: number): 
       return;
     }
     periodicTaskService.start();
+    // Reads one row. Off, that is all it does.
+    await services.toolAuditService.start();
     services.worktreeTrashReclaimer.start();
     services.agentRuntime?.start();
     // Provisioning (git, startup script, agent session) can take minutes, so it
