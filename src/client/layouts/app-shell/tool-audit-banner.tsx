@@ -11,7 +11,28 @@ import type { ToolAuditStatus } from '@/shared/tool-audit';
  * app-wide and cannot be dismissed. It shows only while the log is on and delivery
  * is unhealthy. The status is read once at load and polled only while the log is on.
  */
-export function ToolAuditBannerContent({ status }: { status: ToolAuditStatus }) {
+export function ToolAuditBannerContent({
+  status,
+  stale = false,
+}: {
+  status: ToolAuditStatus;
+  /** The last read failed, so `status` may be out of date. */
+  stale?: boolean;
+}) {
+  if (stale && status.enabled && !isToolAuditUnhealthy(status)) {
+    return (
+      <StatusCallout
+        tone="warning"
+        variant="strip"
+        size="sm"
+        role="status"
+        data-testid="tool-audit-banner"
+        data-code="stale"
+      >
+        Audit log: its delivery status could not be refreshed, so it may be failing.
+      </StatusCallout>
+    );
+  }
   if (!(isToolAuditUnhealthy(status) && status.message)) {
     return null;
   }
@@ -43,6 +64,6 @@ export function ToolAuditBannerContent({ status }: { status: ToolAuditStatus }) 
 }
 
 export function ToolAuditBanner() {
-  const { data } = useToolAuditStatus();
-  return data ? <ToolAuditBannerContent status={data} /> : null;
+  const { data, isError } = useToolAuditStatus();
+  return data ? <ToolAuditBannerContent status={data} stale={isError} /> : null;
 }

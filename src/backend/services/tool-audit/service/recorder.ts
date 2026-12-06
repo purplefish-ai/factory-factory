@@ -27,6 +27,27 @@ export type LossReason = 'queue_full' | 'spool_full' | 'record_failed' | 'write_
 export const OBSERVER_NAME = 'tool-audit';
 
 const MAX_TRACKED = 5000;
+/** A session's facts are asked again after this long, since a model can change. */
+const FACTS_TTL_MS = 60_000;
+/** A slow lookup costs a record its session fields, never a hung drain, disable or shutdown. */
+const FACTS_LOOKUP_MS = 2000;
+
+async function withinBudget<T>(lookup: () => Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const expired = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  try {
+    return await Promise.race([
+      Promise.resolve()
+        .then(lookup)
+        .catch(() => undefined),
+      expired,
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export interface RecorderOptions {
   env: RecordEnv;
@@ -76,7 +97,8 @@ export class Recorder implements ToolAuditObserver {
   private closed = false;
   private readonly started = new Map<string, number>();
   private readonly decisions = new Map<string, Decision>();
-  private readonly facts = new Map<string, SessionFacts | undefined>();
+  /** Session facts that were found, each with when. A miss or a failure is never kept. */
+  private readonly facts = new Map<string, { facts: SessionFacts; at: number }>();
 
   constructor(options: RecorderOptions) {
     this.options = options;
@@ -279,7 +301,7 @@ export class Recorder implements ToolAuditObserver {
         record = buildRecord(
           item,
           this.options.env,
-          item.kind === 'event' ? this.facts.get(item.event.context.sessionId) : undefined
+          item.kind === 'event' ? this.facts.get(item.event.context.sessionId)?.facts : undefined
         );
       } catch {
         // A record that cannot be built (a throwing lookup, an unserialisable input)
@@ -311,21 +333,29 @@ export class Recorder implements ToolAuditObserver {
     if (!resolveSession) {
       return;
     }
+    const now = Date.now();
     const wanted = new Set<string>();
     for (const item of items) {
-      if (item.kind === 'event' && !this.facts.has(item.event.context.sessionId)) {
+      if (item.kind !== 'event') {
+        continue;
+      }
+      const known = this.facts.get(item.event.context.sessionId);
+      if (!known || now - known.at > FACTS_TTL_MS) {
         wanted.add(item.event.context.sessionId);
       }
     }
     await Promise.all(
       [...wanted].map(async (sessionId) => {
-        const found = await Promise.resolve()
-          .then(() => resolveSession(sessionId))
-          .catch(() => undefined);
+        const found = await withinBudget(() => resolveSession(sessionId), FACTS_LOOKUP_MS);
+        if (!found) {
+          // Not kept: the next batch asks again, and a stale answer is dropped.
+          this.facts.delete(sessionId);
+          return;
+        }
         if (this.facts.size >= MAX_TRACKED) {
           this.facts.clear();
         }
-        this.facts.set(sessionId, found);
+        this.facts.set(sessionId, { facts: found, at: now });
       })
     );
   }

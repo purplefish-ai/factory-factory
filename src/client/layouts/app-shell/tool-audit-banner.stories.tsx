@@ -39,7 +39,8 @@ export const QueueFull: Story = {
     status: {
       ...base,
       code: 'spool_full',
-      message: 'The local audit queue is full and records are being lost. Restore delivery now.',
+      message:
+        'The local audit spool on disk is full and records are being lost. Restore delivery now.',
       fixCommand: null,
       droppedRecords: 40,
     },

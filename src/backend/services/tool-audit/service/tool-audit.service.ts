@@ -141,6 +141,17 @@ function targetOf(settings: ToolAuditSettings): UploadTarget {
   };
 }
 
+function destinationChanged(a: ToolAuditSettings, b: ToolAuditConfigInput): boolean {
+  return (
+    a.bucket !== b.bucket ||
+    a.region !== b.region ||
+    a.prefix !== b.prefix ||
+    a.profile !== b.profile ||
+    a.endpointUrl !== b.endpointUrl ||
+    a.kmsKeyId !== b.kmsKeyId
+  );
+}
+
 export class ToolAuditService {
   private readonly runner: JobRunner;
   private readonly cli: AwsCli;
@@ -176,10 +187,10 @@ export class ToolAuditService {
     return this.serial(async () => {
       let wasEnabled = false;
       try {
-        const managed = this.managedSettings();
-        if (managed) {
-          // A managed install is configured by its environment, on every start.
-          await toolAuditConfigAccessor.save(toData(managed));
+        if (this.isLocked()) {
+          wasEnabled = true;
+          await this.startManaged();
+          return;
         }
         const row = await toolAuditConfigAccessor.get();
         const settings = toSettings(row);
@@ -220,6 +231,37 @@ export class ToolAuditService {
 
   isLocked(): boolean {
     return this.lock().locked;
+  }
+
+  /**
+   * A managed install is configured by its environment on every start. An environment
+   * that names no usable destination is a visible failure, not an audit that is off, and
+   * it overrides anything saved earlier: nothing is recorded to a destination the
+   * installation did not choose.
+   */
+  private async startManaged(): Promise<void> {
+    const managed = this.managedSettings();
+    if (!managed) {
+      this.configError =
+        'This installation manages the audit log, but its TOOL_AUDIT_* settings are missing or invalid, so nothing is being recorded.';
+      logger.error('Managed tool audit settings are unusable');
+      return;
+    }
+    const row = await toolAuditConfigAccessor.get();
+    const previous = toSettings(row);
+    if (
+      row &&
+      previous.enabled &&
+      this.isComplete(previous) &&
+      destinationChanged(previous, managed)
+    ) {
+      // Start on the old destination so it hears that the log moved, then move in place.
+      await this.activate({ ...previous, installationId: row.installationId });
+      await this.apply(managed);
+      return;
+    }
+    const saved = await toolAuditConfigAccessor.save(toData(managed));
+    await this.activate({ ...toSettings(saved), installationId: saved.installationId });
   }
 
   private root(): string {

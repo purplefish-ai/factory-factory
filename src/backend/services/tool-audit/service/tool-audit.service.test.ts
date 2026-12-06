@@ -369,20 +369,91 @@ describe('ToolAuditService when on', () => {
     await service.shutdown();
   });
 
-  it('leaves a managed install off when its environment names no usable destination', async () => {
-    const service = make(() => ({
+  const managedLock =
+    (settings: Partial<Record<string, string>> = {}) =>
+    () => ({
       locked: true,
       settings: {
-        bucket: 'Not_Valid',
-        region: 'us-east-1',
+        bucket: 'managed-bucket',
+        region: 'eu-west-1',
         prefix: '',
         profile: '',
         endpointUrl: '',
         kmsKeyId: '',
+        ...settings,
       },
-    }));
+    });
+
+  it('fails visibly, not open, when a managed install names no usable destination', async () => {
+    const service = make(managedLock({ bucket: 'Not_Valid' }));
     await service.start();
     expect(toolAuditObservers.has()).toBe(false);
+    expect(service.getStatus()).toMatchObject({ enabled: true, code: 'upload_failed' });
+    expect(service.getStatus().message).toContain('manages the audit log');
+  });
+
+  it('does not keep recording to a destination a user saved before the install was managed', async () => {
+    db.row = {
+      ...valid,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: null,
+      updatedAt: new Date(),
+    } satisfies Row;
+    const service = make(managedLock({ region: '' }));
+    await service.start();
+    expect(toolAuditObservers.has()).toBe(false);
+    expect(service.getStatus().enabled).toBe(true);
+    expect(service.getStatus().code).toBe('upload_failed');
+  });
+
+  it('tells the old destination when a managed install moves the log', async () => {
+    db.row = {
+      ...valid,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: null,
+      updatedAt: new Date(),
+    } satisfies Row;
+    const service = make(managedLock({ bucket: 'new-managed-bucket' }));
+    await service.start();
+    await service.shutdown();
+    const entries = puts.flatMap((put) =>
+      put.body
+        .trim()
+        .split('\n')
+        .map((line) => ({ bucket: put.bucket, line: JSON.parse(line) }))
+    );
+    const changed = entries.filter(
+      (entry) => entry.line.phase === 'config' && entry.line.config.action === 'changed'
+    );
+    expect(changed.map((entry) => entry.bucket)).toEqual(
+      expect.arrayContaining(['audit-bucket', 'new-managed-bucket'])
+    );
+  });
+
+  it('overwrites a saved CLI path and interval with the managed defaults on every start', async () => {
+    db.row = {
+      ...valid,
+      id: 'singleton',
+      installationId: 'i',
+      profile: null,
+      endpointUrl: null,
+      kmsKeyId: null,
+      awsCliPath: '/opt/aws',
+      uploadIntervalSec: 120,
+      updatedAt: new Date(),
+    } satisfies Row;
+    const service = make(managedLock());
+    await service.start();
+    expect(await service.getSettings()).toMatchObject({ awsCliPath: '', uploadIntervalSec: 30 });
+    await service.shutdown();
   });
 
   it('removes what an interrupted disable left behind when started saved as off', async () => {

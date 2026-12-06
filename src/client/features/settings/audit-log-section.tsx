@@ -1,6 +1,7 @@
 import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText';
 import { useState } from 'react';
 import { ConfirmDialog } from '@/client/components/confirm-dialog';
+import { FieldError } from '@/client/components/field-error';
 import type { QueryStateQuery } from '@/client/components/query-state';
 import {
   SETTING_FIELD_WIDTH,
@@ -85,7 +86,8 @@ interface AuditLogViewProps {
   query: QueryStateQuery<ToolAuditConfig>;
   status: ToolAuditStatus | undefined;
   saving: boolean;
-  onSave: (input: ToolAuditConfigInput) => void;
+  /** `done` runs once the save succeeded, so a dialog can stay open while it is pending. */
+  onSave: (input: ToolAuditConfigInput, done?: () => void) => void;
   testing: boolean;
   testResult: ToolAuditConnectionTest | undefined;
   onTest: () => void;
@@ -105,6 +107,10 @@ function DestinationForm({
   const saved = draftOf(settings);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const canEnable = saved.bucket !== '' && saved.region !== '';
+  const intervalOk =
+    Number.isInteger(draft.uploadIntervalSec) &&
+    draft.uploadIntervalSec >= 10 &&
+    draft.uploadIntervalSec <= 300;
   return (
     <>
       {locked ? (
@@ -164,7 +170,7 @@ function DestinationForm({
       <div className="flex flex-wrap items-center gap-2">
         <Button
           onClick={() => onSave(toInput(draft, settings.enabled))}
-          disabled={locked || !dirty}
+          disabled={locked || !dirty || !intervalOk}
           pending={saving}
           pendingLabel="Saving…"
         >
@@ -180,6 +186,7 @@ function DestinationForm({
           Test connection
         </Button>
         {dirty ? <SettingHelp>Save before testing.</SettingHelp> : null}
+        {intervalOk ? null : <FieldError>The upload interval is 10 to 300 seconds.</FieldError>}
       </div>
       {testResult ? (
         <p role="status" className="text-sm" data-testid="audit-log-test-result">
@@ -197,10 +204,7 @@ function DestinationForm({
         pendingText="Turning off…"
         variant="destructive"
         isPending={saving}
-        onConfirm={() => {
-          onSave(toInput(saved, false));
-          setConfirmOff(false);
-        }}
+        onConfirm={() => onSave(toInput(saved, false), () => setConfirmOff(false))}
       />
     </>
   );
@@ -217,7 +221,8 @@ export function AuditLogView({ query, status, ...form }: AuditLogViewProps) {
     >
       {(config) => (
         <>
-          <DestinationForm config={config} {...form} />
+          {/* Keyed by what was saved, so a change made elsewhere replaces a stale draft. */}
+          <DestinationForm key={JSON.stringify(config.settings)} config={config} {...form} />
           {status ? (
             <div className="border-t pt-4">
               <AuditLogStatus status={status} />
@@ -249,15 +254,25 @@ export function AuditLogSection() {
   const statusQuery = useToolAuditStatus();
   const update = useUpdateToolAudit();
   const test = useTestToolAuditConnection();
+  // A connection test describes the settings it ran against; once they change it no longer applies.
+  const [testedFor, setTestedFor] = useState<string | null>(null);
+  const currentKey = JSON.stringify(configQuery.data?.settings ?? null);
   return (
     <AuditLogView
       query={configQuery}
       status={statusQuery.data}
       saving={update.isPending}
-      onSave={(input) => update.mutate(input)}
+      onSave={(input, done) => {
+        test.reset();
+        setTestedFor(null);
+        update.mutate(input, { onSuccess: done });
+      }}
       testing={test.isPending}
-      testResult={test.data}
-      onTest={() => test.mutate()}
+      testResult={testedFor === currentKey ? test.data : undefined}
+      onTest={() => {
+        const key = currentKey;
+        test.mutate(undefined, { onSuccess: () => setTestedFor(key) });
+      }}
     />
   );
 }
