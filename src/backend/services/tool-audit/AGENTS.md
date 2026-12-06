@@ -12,7 +12,8 @@ spool, the AWS CLI adapter and the upload job. It does not own the capture
 points: `src/backend/interceptors/tool-audit-observers.ts` is the observer list,
 fed by `src/backend/services/session/service/events/acp-tool-audit.ts` and
 `src/backend/services/session/service/events/permission-audit.ts`. The admin
-panel and its tRPC router are not here yet.
+panel is `src/client/features/settings/audit-log-section.tsx` and the router
+`src/backend/trpc/tool-audit.trpc.ts`.
 
 ## Invariants
 
@@ -44,6 +45,11 @@ panel and its tRPC router are not here yet.
   start removes what it left when the saved setting is off. A log that is
   enabled but could not start reports an unhealthy status, never "off".
   `tool-audit.service.test.ts`.
+- With `TOOL_AUDIT_LOCKED` every change is refused and the destination comes
+  from the environment; the router also refuses a change from a local client
+  that sends no `Origin`, so a plain `curl` in an agent shell cannot turn the
+  log off. Nothing in an agent's tool list reaches the setting.
+  `tool-audit.service.test.ts`, `src/backend/trpc/tool-audit.router.test.ts`.
 - Delivery goes through the person's own AWS CLI login (`aws sts` and
   `aws s3api put-object`), so no SDK is bundled and no keys are stored.
   `aws-cli.test.ts`.

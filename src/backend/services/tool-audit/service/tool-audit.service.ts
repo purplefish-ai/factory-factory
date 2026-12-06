@@ -55,7 +55,7 @@ function parseSettings(raw: unknown): ToolAuditConfigInput {
 
 export class ToolAuditError extends Error {
   constructor(
-    readonly code: 'INVALID' | 'INCOMPLETE',
+    readonly code: 'INVALID' | 'INCOMPLETE' | 'LOCKED',
     message: string
   ) {
     super(message);
@@ -63,7 +63,14 @@ export class ToolAuditError extends Error {
   }
 }
 
+export type ToolAuditLock = {
+  locked: boolean;
+  settings: Record<'bucket' | 'region' | 'prefix' | 'profile' | 'endpointUrl' | 'kmsKeyId', string>;
+};
+
 export type ToolAuditDeps = {
+  /** Managed install: settings come from the environment and cannot be changed in the app. */
+  lock?: () => ToolAuditLock;
   runner?: JobRunner;
   cli?: AwsCli;
   baseDir?: () => string;
@@ -138,10 +145,11 @@ export class ToolAuditService {
   private readonly runner: JobRunner;
   private readonly cli: AwsCli;
   private readonly baseDir: () => string;
+  private readonly lock: () => ToolAuditLock;
   private active: Active | null = null;
   /** Why an enabled or managed log is not running, shown as an unhealthy status. */
   private configError: string | null = null;
-  private resolveSession: ((sessionId: string) => SessionFacts | undefined) | undefined;
+  private resolveSession: ((sessionId: string) => Promise<SessionFacts | undefined>) | undefined;
   /** Serialises enable, disable and change so they never interleave. */
   private chain: Promise<unknown> = Promise.resolve();
 
@@ -149,10 +157,11 @@ export class ToolAuditService {
     this.runner = deps.runner ?? jobRunner;
     this.cli = deps.cli ?? new AwsCli();
     this.baseDir = deps.baseDir ?? (() => configService.getBaseDir());
+    this.lock = deps.lock ?? (() => configService.getToolAuditLock());
   }
 
   /** Orchestration supplies how a session's model, preset and origin are looked up. */
-  setSessionResolver(resolve: (sessionId: string) => SessionFacts | undefined): void {
+  setSessionResolver(resolve: (sessionId: string) => Promise<SessionFacts | undefined>): void {
     this.resolveSession = resolve;
   }
 
@@ -167,6 +176,11 @@ export class ToolAuditService {
     return this.serial(async () => {
       let wasEnabled = false;
       try {
+        const managed = this.managedSettings();
+        if (managed) {
+          // A managed install is configured by its environment, on every start.
+          await toolAuditConfigAccessor.save(toData(managed));
+        }
         const row = await toolAuditConfigAccessor.get();
         const settings = toSettings(row);
         wasEnabled = settings.enabled;
@@ -188,6 +202,24 @@ export class ToolAuditService {
         await this.teardown();
       }
     });
+  }
+
+  /** The settings a managed install sets, when it sets a usable destination. */
+  private managedSettings(): ToolAuditConfigInput | null {
+    const { locked, settings } = this.lock();
+    if (!(locked && settings.bucket && settings.region)) {
+      return null;
+    }
+    const parsed = toolAuditConfigInputSchema.safeParse({
+      ...DEFAULTS,
+      ...settings,
+      enabled: true,
+    });
+    return parsed.success ? parsed.data : null;
+  }
+
+  isLocked(): boolean {
+    return this.lock().locked;
   }
 
   private root(): string {
@@ -213,7 +245,15 @@ export class ToolAuditService {
    * before the change takes effect.
    */
   updateSettings(raw: unknown): Promise<ToolAuditSettings> {
-    return this.serial(() => this.apply(parseSettings(raw)));
+    return this.serial(() => {
+      if (this.isLocked()) {
+        throw new ToolAuditError(
+          'LOCKED',
+          'The audit log is managed by this installation and cannot be changed here'
+        );
+      }
+      return this.apply(parseSettings(raw));
+    });
   }
 
   private async apply(input: ToolAuditConfigInput): Promise<ToolAuditSettings> {
@@ -311,8 +351,8 @@ export class ToolAuditService {
         installationId: settings.installationId,
         bootId: randomUUID(),
         host: this.host(),
-        resolveSession: (sessionId) => this.resolveSession?.(sessionId),
       },
+      resolveSession: (sessionId) => this.resolveSession?.(sessionId) ?? Promise.resolve(undefined),
       spool,
       getIdentity: () => uploader?.getIdentity() ?? null,
       onLoss: (reason) => {

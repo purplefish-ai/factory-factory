@@ -181,6 +181,15 @@ interface SystemConfig {
   // Workspace metadata settings
   workspaceMetadata: { enabled: boolean; codexModel: string; claudeModel: string };
 
+  // Tool-audit log: locked and pre-filled by the environment on a managed install
+  toolAudit: {
+    locked: boolean;
+    settings: Record<
+      'bucket' | 'region' | 'prefix' | 'profile' | 'endpointUrl' | 'kmsKeyId',
+      string
+    >;
+  };
+
   // App version
   appVersion: string;
 }
@@ -261,6 +270,20 @@ function buildCorsConfig(env: ConfigEnv): CorsConfig {
 
 function resolveShellPath(env: ConfigEnv): string {
   return env.SHELL ?? (process.platform === 'win32' ? 'cmd.exe' : '/bin/bash');
+}
+
+function loadToolAuditConfig(env: ConfigEnv): SystemConfig['toolAudit'] {
+  return {
+    locked: env.TOOL_AUDIT_LOCKED,
+    settings: {
+      bucket: env.TOOL_AUDIT_BUCKET ?? '',
+      region: env.TOOL_AUDIT_REGION ?? '',
+      prefix: env.TOOL_AUDIT_PREFIX ?? '',
+      profile: env.TOOL_AUDIT_PROFILE ?? '',
+      endpointUrl: env.TOOL_AUDIT_ENDPOINT_URL ?? '',
+      kmsKeyId: env.TOOL_AUDIT_KMS_KEY_ID ?? '',
+    },
+  };
 }
 
 /**
@@ -364,6 +387,8 @@ function loadSystemConfig(): SystemConfig {
       codexModel: env.WORKSPACE_METADATA_CODEX_MODEL,
       claudeModel: env.WORKSPACE_METADATA_CLAUDE_MODEL,
     },
+
+    toolAudit: loadToolAuditConfig(env),
 
     // App version
     appVersion: readAppVersion() ?? 'unknown',
@@ -803,6 +828,12 @@ class ConfigService {
   /** Event-filter classifier settings, separate from automation execution settings. */
   getAgentEventClassifierConfig() {
     return { ...AGENT_EVENT_CLASSIFIER };
+  }
+
+  /** A managed install sets TOOL_AUDIT_LOCKED=1: the audit log cannot be changed in the app. */
+  getToolAuditLock(): SystemConfig['toolAudit'] {
+    const { locked, settings } = this.config.toolAudit;
+    return { locked, settings: { ...settings } };
   }
 
   /**

@@ -55,6 +55,7 @@ vi.mock('@/client/layouts/app-shell/factory-update-banner', async (original) => 
   };
 });
 vi.mock('@/client/layouts/app-shell/cli-health-banner', () => ({ CLIHealthBanner: () => null }));
+vi.mock('@/client/layouts/app-shell/tool-audit-banner', () => ({ ToolAuditBanner: () => null }));
 vi.mock('@/client/layouts/app-shell/model-catalog-warning', () => ({
   ModelCatalogWarning: () => null,
 }));

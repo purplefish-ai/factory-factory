@@ -13,7 +13,13 @@ import type {
 } from '@/backend/interceptors/tool-audit-observers';
 import type { AwsIdentity, ToolAuditRecord } from '@/shared/tool-audit';
 import { estimateBytes } from './input-size';
-import { buildRecord, type CapturedItem, type Decision, type RecordEnv } from './record-builder';
+import {
+  buildRecord,
+  type CapturedItem,
+  type Decision,
+  type RecordEnv,
+  type SessionFacts,
+} from './record-builder';
 import type { Spool } from './spool';
 
 export type LossReason = 'queue_full' | 'spool_full' | 'record_failed' | 'write_failed';
@@ -26,6 +32,11 @@ export interface RecorderOptions {
   env: RecordEnv;
   spool: Spool;
   getIdentity: () => AwsIdentity | null;
+  /**
+   * Looks up a session's model, workflow and the like. Called in the drain, never on the
+   * hot path, and cached per session. A failure leaves those fields null.
+   */
+  resolveSession?: (sessionId: string) => Promise<SessionFacts | undefined>;
   /** Continue a sequence, so a replacement recorder never repeats an event ID. */
   startSeq?: number;
   maxQueue?: number;
@@ -65,6 +76,7 @@ export class Recorder implements ToolAuditObserver {
   private closed = false;
   private readonly started = new Map<string, number>();
   private readonly decisions = new Map<string, Decision>();
+  private readonly facts = new Map<string, SessionFacts | undefined>();
 
   constructor(options: RecorderOptions) {
     this.options = options;
@@ -260,10 +272,15 @@ export class Recorder implements ToolAuditObserver {
       }
       group = null;
     };
+    await this.resolveFacts(items);
     for (const item of items) {
       let record: ToolAuditRecord;
       try {
-        record = buildRecord(item, this.options.env);
+        record = buildRecord(
+          item,
+          this.options.env,
+          item.kind === 'event' ? this.facts.get(item.event.context.sessionId) : undefined
+        );
       } catch {
         // A record that cannot be built (a throwing lookup, an unserialisable input)
         // costs that record, never the rest of the batch.
@@ -286,6 +303,31 @@ export class Recorder implements ToolAuditObserver {
       }
     }
     await flush();
+  }
+
+  /** Look up each session in the batch once; later batches reuse the answer. */
+  private async resolveFacts(items: CapturedItem[]): Promise<void> {
+    const { resolveSession } = this.options;
+    if (!resolveSession) {
+      return;
+    }
+    const wanted = new Set<string>();
+    for (const item of items) {
+      if (item.kind === 'event' && !this.facts.has(item.event.context.sessionId)) {
+        wanted.add(item.event.context.sessionId);
+      }
+    }
+    await Promise.all(
+      [...wanted].map(async (sessionId) => {
+        const found = await Promise.resolve()
+          .then(() => resolveSession(sessionId))
+          .catch(() => undefined);
+        if (this.facts.size >= MAX_TRACKED) {
+          this.facts.clear();
+        }
+        this.facts.set(sessionId, found);
+      })
+    );
   }
 
   /** Stop accepting records and write what is queued. */

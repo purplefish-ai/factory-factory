@@ -6,6 +6,7 @@ import { CodexAccountsSettings } from '@/client/features/codex-accounts';
 import { SlackSettings } from '@/client/features/slack';
 import { AdversarialReviewSection } from './adversarial-review-section';
 import { AppearanceSettingsSection } from './appearance-settings-section';
+import { AuditLogSection } from './audit-log-section';
 import { ChatProviderDefaultsSection } from './chat-provider-defaults-section';
 import { ChildWorkspaceSettingsSection } from './child-workspace-settings-section';
 import { CliAuthSection } from './cli-auth-section';
@@ -100,6 +101,8 @@ function SettingsContent({ section }: { section: string }) {
       return <AppearanceSettingsSection />;
     case 'voice':
       return <VoiceModeSection />;
+    case 'audit':
+      return <AuditLogSection />;
     case 'system':
       return <SystemSettingsSection />;
     case 'project':
