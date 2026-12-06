@@ -265,6 +265,10 @@ const ACCESSOR_POLICIES = {
     owner: 'decision-log',
     module: 'src/backend/services/decision-log/resources/decision-log.accessor',
   },
+  toolAuditConfigAccessor: {
+    owner: 'tool-audit',
+    module: 'src/backend/services/tool-audit/resources/tool-audit-config.accessor',
+  },
   periodicTaskAccessor: {
     owner: 'periodic-task',
     module: 'src/backend/services/periodic-task/resources/periodic-task.accessor',

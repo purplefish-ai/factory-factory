@@ -47,6 +47,11 @@ export { Prisma }
  */
 export type Project = Prisma.ProjectModel
 /**
+ * Model ToolAuditConfig
+ * 
+ */
+export type ToolAuditConfig = Prisma.ToolAuditConfigModel
+/**
  * Model DecisionLog
  * 
  */

@@ -9,6 +9,7 @@
  * 🟢 You can import this file directly.
  */
 export type * from './models/Project'
+export type * from './models/ToolAuditConfig'
 export type * from './models/DecisionLog'
 export type * from './models/Workspace'
 export type * from './models/WorkspaceMetadata'
