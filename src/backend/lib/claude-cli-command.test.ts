@@ -1,27 +1,48 @@
-import { join } from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { getBundledClaudeCommand, getOwnedClaudeCommand } from './claude-cli-command';
 
 const resolve = vi.hoisted(() => vi.fn());
 const readFileSync = vi.hoisted(() => vi.fn());
+// The path functions of the platform a case names, so Windows paths are checked on any host.
+const pathPlatform = vi.hoisted(() => ({ current: 'posix' as 'posix' | 'win32' }));
 vi.mock('node:module', () => ({ createRequire: () => ({ resolve }) }));
 vi.mock('node:fs', () => ({ readFileSync }));
+vi.mock('node:path', async (importOriginal) => {
+  const path = await importOriginal<typeof import('node:path')>();
+  return {
+    ...path,
+    dirname: (target: string) => path[pathPlatform.current].dirname(target),
+    join: (...parts: string[]) => path[pathPlatform.current].join(...parts),
+  };
+});
 
 const adapterManifest = JSON.stringify({ bin: { 'claude-agent-acp': 'dist/index.js' } });
 
 beforeEach(() => {
   resolve.mockReset();
   readFileSync.mockReset();
+  pathPlatform.current = 'posix';
 });
 
-it('runs the adapter bin outside ASAR', () => {
-  const manifest = join('/app/app.asar/node_modules/claude', 'package.json');
+it.each([
+  [
+    'posix',
+    '/app/app.asar/node_modules/claude/package.json',
+    '/app/app.asar.unpacked/node_modules/claude/dist/index.js',
+  ],
+  [
+    'win32',
+    'C:\\app\\app.asar\\node_modules\\claude\\package.json',
+    'C:\\app\\app.asar.unpacked\\node_modules\\claude\\dist\\index.js',
+  ],
+] as const)('runs the adapter bin outside ASAR (%s)', (platform, manifest, unpacked) => {
+  pathPlatform.current = platform;
   resolve.mockReturnValue(manifest);
   readFileSync.mockReturnValue(adapterManifest);
   const args = ['auth', 'login', '--console'];
   expect(getBundledClaudeCommand(args)).toEqual({
     command: process.execPath,
-    args: [join('/app/app.asar.unpacked/node_modules/claude', 'dist/index.js'), '--cli', ...args],
+    args: [unpacked, '--cli', ...args],
   });
   // The adapter's exports publish only its root and package.json, not its dist/ files.
   expect(resolve).toHaveBeenCalledWith('@agentclientprotocol/claude-agent-acp/package.json');
