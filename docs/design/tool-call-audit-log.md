@@ -384,14 +384,15 @@ takes an observing callback that `SessionPermissionService` wires to
 `auditPermissionDecision`
 (`src/backend/services/session/service/events/permission-audit.ts`). The `acp/`
 directory stays isolated from app code, so the bridge only reports to a callback
-it is given. Every outcome of a request that reaches the bridge is reported: a
-person's choice (`decidedBy: user`), an automatic decision such as the
-adversarial-review reject rule (`automatic`), and a cancellation, whether the
-session stopped, the request was aborted or a newer request replaced it
-(`cancelled`, reported as `automatic` because nobody chose it). The record is
-keyed by the tool call ID, and the `completed` record mirrors the decision.
-Recording automatic decisions shows whether a risky command ran because a person
-approved it or because the preset allowed it.
+it is given. Every outcome of a tool-call request that reaches the bridge is
+reported (questions and elicitations are not, below): a person's choice
+(`decidedBy: user`), an automatic decision such as the adversarial-review reject
+rule (`automatic`), and a cancellation, whether the session stopped, the request
+was aborted or a newer request replaced it (`cancelled`, reported as `automatic`
+because nobody chose it). The record is keyed by the tool call ID, and the
+`completed` record mirrors the decision once the recorder (step 2) pairs them by
+tool call. Recording automatic decisions shows whether a risky command ran
+because a person approved it or because the preset allowed it.
 
 Limits: a provider that never asks (a YOLO preset, or a tool its own settings
 pre-approve) produces no `permission` record, so the absence of one means "not
