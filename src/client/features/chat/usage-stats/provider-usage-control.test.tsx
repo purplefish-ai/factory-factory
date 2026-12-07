@@ -80,6 +80,27 @@ describe('Combined usage control', () => {
     expect(document.body.textContent).toContain('Resets');
     expect(document.body.textContent).toContain('Updated');
   });
+  it.each([
+    [80, 'text-warning'],
+    [95, 'text-destructive'],
+  ])('matches the dot to the highest plan limit bar at %i%%', (usedPercent, color) => {
+    render({
+      planUsage: {
+        ...plan,
+        windows: [
+          { id: 'session', label: '5-hour limit', usedPercent: 80, resetsAt: null },
+          { id: 'weekly', label: 'Weekly limit', usedPercent, resetsAt: null },
+        ],
+      },
+    });
+    const trigger = button('Usage: 20% context, plan limit nearly reached');
+    const dot = trigger.querySelector('span[aria-hidden="true"]');
+    click(trigger);
+    const bar = document.querySelector('[role="progressbar"][aria-label="Weekly limit used"]');
+    expect(bar?.classList.contains(color)).toBe(true);
+    expect(dot?.classList.contains(color)).toBe(true);
+    expect(dot?.classList.contains('bg-current')).toBe(true);
+  });
   it('keeps unavailable context explicit and disables compaction despite cumulative totals', () => {
     render({
       tokenStats: { ...createEmptyTokenStats(), inputTokens: 900_000, contextWindow: 200_000 },
