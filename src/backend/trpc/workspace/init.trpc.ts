@@ -124,6 +124,7 @@ async function retryReadyWorkspaceWithWarning(
   worktreePath: string,
   maxRetries: number,
   endSlotExpectation: () => void,
+  onStarted: () => void,
   guard?: WorkspaceInitGuard
 ) {
   const {
@@ -164,16 +165,33 @@ async function retryReadyWorkspaceWithWarning(
       throw maxRetriesExceededError(maxRetries);
     }
 
-    const startupScriptPipelineResult = await executeStartupScriptPipeline({
-      workspaceId: workspace.id,
-      workspaceWithProject: workspace,
-      worktreePath,
-      factoryConfig,
-      ...(guard && { guard }),
-    });
+    onStarted();
 
-    if (!startupScriptPipelineResult.handled) {
-      await workspaceStateMachine.markReady(workspace.id, ...(guard ? ([{ guard }] as const) : []));
+    try {
+      const startupScriptPipelineResult = await executeStartupScriptPipeline({
+        workspaceId: workspace.id,
+        workspaceWithProject: workspace,
+        worktreePath,
+        factoryConfig,
+        ...(guard && { guard }),
+      });
+
+      if (!startupScriptPipelineResult.handled) {
+        await workspaceStateMachine.markReady(
+          workspace.id,
+          ...(guard ? ([{ guard }] as const) : [])
+        );
+      }
+    } catch (error) {
+      getLogger(ctx).error('Workspace setup retry failed', toError(error), {
+        workspaceId: workspace.id,
+      });
+      await workspaceStateMachine.markReadyWithWarning(
+        workspace.id,
+        `Setup retry failed: ${toError(error).message}`,
+        ...(guard ? ([guard] as const) : [])
+      );
+      return;
     }
   } finally {
     slot.release();
@@ -290,28 +308,46 @@ export const workspaceInitRouter = router({
           ctx.appContext.services;
         // Report a queue position while it waits in the tail, before it asks for a slot.
         const endSlotExpectation = expectWorkspaceSlotRequest(workspace.id, 'interactive');
-        try {
-          await enqueueWorkspaceInitializationTask(workspace.id, async () => {
-            await guard?.check();
-            guard?.assertCurrent();
-            const current = await workspaceDataService.findByIdWithProject(workspace.id);
-            if (!isUnchangedReadyWarning(current, workspace, worktreePath)) {
+        const started = Promise.withResolvers<undefined>();
+        let provisioningStarted = false;
+        const task = enqueueWorkspaceInitializationTask(workspace.id, async () => {
+          await guard?.check();
+          guard?.assertCurrent();
+          const current = await workspaceDataService.findByIdWithProject(workspace.id);
+          if (!isUnchangedReadyWarning(current, workspace, worktreePath)) {
+            return;
+          }
+          await guard?.check();
+          guard?.assertCurrent();
+          await retryReadyWorkspaceWithWarning(
+            ctx,
+            current,
+            worktreePath,
+            maxRetries,
+            endSlotExpectation,
+            () => {
+              provisioningStarted = true;
+              started.resolve(undefined);
+            },
+            guard
+          );
+        }).finally(endSlotExpectation);
+
+        // Report admission errors to the caller. Once provisioning starts, status
+        // polling reports progress while the queue still owns the background work.
+        void task.then(
+          () => started.resolve(undefined),
+          (error) => {
+            if (!provisioningStarted) {
+              started.reject(error);
               return;
             }
-            await guard?.check();
-            guard?.assertCurrent();
-            await retryReadyWorkspaceWithWarning(
-              ctx,
-              current,
-              worktreePath,
-              maxRetries,
-              endSlotExpectation,
-              guard
-            );
-          });
-        } finally {
-          endSlotExpectation();
-        }
+            getLogger(ctx).error('Unexpected error during background setup retry', toError(error), {
+              workspaceId: workspace.id,
+            });
+          }
+        );
+        await started.promise;
 
         return workspaceDataService.findById(input.id);
       }

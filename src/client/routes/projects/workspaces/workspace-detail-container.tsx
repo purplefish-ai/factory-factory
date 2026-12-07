@@ -186,6 +186,7 @@ export function WorkspaceDetailContainer() {
 
   const persistence = useChatTranscriptPersistence({ workspaceId, sessionId: selectedDbSessionId });
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
+  const chatTabActive = !activeMainTab || activeMainTab.type === 'chat';
   const selectedSession = sessions?.find((session) => session.id === selectedDbSessionId);
 
   // The memoized chat content compares its view models by identity and the
@@ -321,6 +322,7 @@ export function WorkspaceDetailContainer() {
             maxSessions,
             hasWorktreePath: Boolean(workspace?.worktreePath),
           }}
+          chatTabActive={chatTabActive}
           chat={
             <WorkspaceChat
               workspace={chatWorkspace}
@@ -329,7 +331,7 @@ export function WorkspaceDetailContainer() {
               codexAccountId={selectedSession?.codexAccountId}
               inputRef={inputRef}
               issueAutoStart={workspace?.creationSource === 'GITHUB_ISSUE'}
-              active={!activeMainTab || activeMainTab.type === 'chat'}
+              active={chatTabActive}
               position={persistence}
             />
           }

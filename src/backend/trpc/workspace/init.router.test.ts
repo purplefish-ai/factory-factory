@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockFindByIdWithProject = vi.hoisted(() => vi.fn());
 const mockFindById = vi.hoisted(() => vi.fn());
 const mockFindInitStatus = vi.hoisted(() => vi.fn());
+const mockMarkReadyWithWarning = vi.hoisted(() => vi.fn());
 const mockMarkReady = vi.hoisted(() => vi.fn());
 const mockResetToNew = vi.hoisted(() => vi.fn());
 const mockStartProvisioning = vi.hoisted(() => vi.fn());
@@ -49,6 +50,7 @@ function createCaller(requestTrust?: {
           findInitStatus: (...args: unknown[]) => mockFindInitStatus(...args),
         },
         workspaceStateMachine: {
+          markReadyWithWarning: (...args: unknown[]) => mockMarkReadyWithWarning(...args),
           markReady: (...args: unknown[]) => mockMarkReady(...args),
           resetToNew: (...args: unknown[]) => mockResetToNew(...args),
           startProvisioning: (...args: unknown[]) => mockStartProvisioning(...args),
@@ -326,6 +328,43 @@ describe('workspaceInitRouter', () => {
     });
   });
 
+  it('acknowledges a READY setup retry while the script is still running', async () => {
+    const script = Promise.withResolvers<{ handled: boolean }>();
+    const started = Promise.withResolvers<void>();
+    const workspace = {
+      id: 'w3',
+      status: 'READY',
+      initErrorMessage: 'setup script failed',
+      worktreePath: '/tmp/w3',
+      project: { id: 'p1' },
+    };
+    const provisioning = { ...workspace, status: 'PROVISIONING' };
+    mockFindByIdWithProject.mockResolvedValue(workspace);
+    mockStartProvisioningFromReady.mockResolvedValue(provisioning);
+    mockFindById.mockResolvedValue(provisioning);
+    mockReadConfig.mockResolvedValue(null);
+    mockExecuteStartupScriptPipeline.mockImplementationOnce(() => {
+      started.resolve();
+      return script.promise;
+    });
+
+    let response: unknown;
+    const retry = createCaller()
+      .retryInit({ id: 'w3' })
+      .then((result) => {
+        response = result;
+      });
+    try {
+      await started.promise;
+      await vi.waitFor(() => expect(response).toMatchObject({ status: 'PROVISIONING' }));
+      expect(mockReleaseSlot).not.toHaveBeenCalled();
+    } finally {
+      script.resolve({ handled: true });
+      await retry;
+      await vi.waitFor(() => expect(mockRetryQueuedDispatchAfterWorkspaceReady).toHaveBeenCalled());
+    }
+  });
+
   it('retries startup script pipeline for READY+warning workspace', async () => {
     const workspace = {
       id: 'w3',
@@ -354,7 +393,9 @@ describe('workspaceInitRouter', () => {
         worktreePath: '/tmp/w3',
       })
     );
-    expect(mockRetryQueuedDispatchAfterWorkspaceReady).toHaveBeenCalledWith('w3', null);
+    await vi.waitFor(() =>
+      expect(mockRetryQueuedDispatchAfterWorkspaceReady).toHaveBeenCalledWith('w3', null)
+    );
     const pipelineCallOrder = mockExecuteStartupScriptPipeline.mock.invocationCallOrder[0];
     const retryDispatchCallOrder =
       mockRetryQueuedDispatchAfterWorkspaceReady.mock.invocationCallOrder[0];
@@ -412,9 +453,13 @@ describe('workspaceInitRouter', () => {
     mockReadConfig.mockResolvedValue(null);
     mockExecuteStartupScriptPipeline.mockRejectedValue(new Error('script crashed'));
 
-    await expect(createCaller().retryInit({ id: 'w3' })).rejects.toThrow('script crashed');
+    await createCaller().retryInit({ id: 'w3' });
 
-    expect(mockReleaseSlot).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(mockReleaseSlot).toHaveBeenCalledOnce());
+    expect(mockMarkReadyWithWarning).toHaveBeenCalledWith(
+      'w3',
+      'Setup retry failed: script crashed'
+    );
     expect(mockRetryQueuedDispatchAfterWorkspaceReady).not.toHaveBeenCalled();
   });
 
@@ -441,14 +486,15 @@ describe('workspaceInitRouter', () => {
       return Promise.resolve();
     });
     mockFindById.mockImplementation(() => Promise.resolve(workspace));
+    let statusAtDispatch: string | undefined;
     mockRetryQueuedDispatchAfterWorkspaceReady.mockImplementationOnce(() => {
-      expect(workspace.status).toBe('READY');
+      statusAtDispatch = workspace.status;
       return Promise.resolve();
     });
 
-    await expect(createCaller().retryInit({ id: 'w3' })).resolves.toMatchObject({
-      status: 'READY',
-    });
+    await createCaller().retryInit({ id: 'w3' });
+
+    await vi.waitFor(() => expect(statusAtDispatch).toBe('READY'));
     expect(mockMarkReady).toHaveBeenCalledWith('w3');
   });
 
