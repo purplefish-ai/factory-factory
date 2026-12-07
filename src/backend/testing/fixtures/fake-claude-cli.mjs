@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Synthetic Claude Code CLI for testing the released Claude ACP adapter and the Claude Agent SDK
 // without inference. The adapter and the application find it through CLAUDE_CODE_EXECUTABLE.
-// Tests copy this file into a temp dir, with fake-claude-answers.mjs beside it. The opt-in widget
-// scenario uses a sibling MCP driver.
+// Tests copy this file into a temp dir, with fake-claude-answers.mjs and fake-claude-subagents.mjs
+// beside it. The opt-in widget scenario uses a sibling MCP driver.
 //
 // The exchange. The SDK starts the CLI with `--input-format stream-json --output-format
 // stream-json` and talks newline-delimited JSON on stdin and stdout: `control_request` /
@@ -19,6 +19,14 @@
 // ones. FF_SANDBOX_SCENARIO is the sandbox's Codex scenario too, so an unknown one does not stop
 // the process: discovery and health checks still work. A session started with a JSON schema (the
 // application's disposable inference) always answers with structured output instead.
+//
+// Subagents. `ff-scenario:subagent-run` delegates to one subagent through the Agent tool, as the
+// CLI does: `task_started`, the child's own messages (`parent_tool_use_id` set to the Agent call),
+// `task_progress`, `task_notification` and the Agent call's result. The adapter turns these into a
+// native child session, so the application discovers the subagent as it would a real one. Its
+// steps are FF_SANDBOX_CHUNK_DELAY_MS apart (default 1500 ms, slow enough to watch).
+// `ff-scenario:subagent-run:<gate>` also holds the child, running, before its last reply until the
+// file `<FF_SANDBOX_GATE_DIR>/<gate>` exists, then deletes it, as fake-codex-app-server.mjs does.
 //
 // Isolation. The fake refuses to start unless CLAUDE_CONFIG_DIR is set inside the OS temporary
 // directory. FF_SANDBOX_CLAUDE_LOG, when set (also inside
@@ -63,12 +71,13 @@
 // application's own SDK (0.3.328), which was never recorded: the `get_usage` shape is the one the
 // application's provider-usage-normalizer.ts reads.
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, lstatSync, mkdirSync, realpathSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { contextUsage, planUsage, sampleFor, subjectOf } from './fake-claude-answers.mjs';
+import { subagentScenarios } from './fake-claude-subagents.mjs';
 
 const CLI_VERSION = '2.1.312';
 const scenarioToken = /\bff-scenario:([a-z][a-z-]*)(?::([\w-]+))?/;
@@ -76,6 +85,8 @@ const a2uiEnabled = process.env.FF_A2UI_SPIKE === '1';
 const require = createRequire(import.meta.url);
 const widgetPrompt = 'Show the latest chat test results.';
 const reviewWidgetPrompt = 'Review the latest chat test results.';
+// How often a waiting gate looks for its file.
+const gatePollMs = 50;
 
 /** True when `path`, or where it would be made, is strictly inside the OS temp dir. */
 function insideTempDir(path) {
@@ -233,66 +244,6 @@ const scenarios = {
         : 'You declined the command, so I did not run it.'
     );
   },
-  // A foreground Agent call whose subagent runs until the turn is interrupted, so a client can
-  // look at the running child. The task_* fields are the SDK's SDKTaskStartedMessage and
-  // SDKTaskNotificationMessage; no recording has a subagent yet.
-  'native-subagent': async (turn) => {
-    turn.numTurns += 1;
-    turn.requesting();
-    const toolUseId = `toolu_fake_${randomUUID().replaceAll('-', '')}`;
-    const taskId = `agent_fake_${randomUUID().replaceAll('-', '')}`;
-    const input = {
-      description: 'Contract child',
-      prompt: 'Read the README and say what it is for.',
-      subagent_type: 'general-purpose',
-    };
-    await streamMessage(
-      turn,
-      [{ type: 'tool_use', id: toolUseId, name: 'Agent', input }],
-      'tool_use'
-    );
-    const task = { task_id: taskId, run_id: `run_${taskId}`, tool_use_id: toolUseId };
-    emit({
-      type: 'system',
-      subtype: 'task_started',
-      ...task,
-      description: input.description,
-      subagent_type: input.subagent_type,
-      is_backgrounded: false,
-      spawn_depth: 1,
-      task_type: 'local_agent',
-      prompt: input.prompt,
-      session_id: session.id,
-      uuid: randomUUID(),
-    });
-    if (!turn.interrupted) {
-      await new Promise((resolve) => {
-        turn.cancel = resolve;
-      });
-      turn.cancel = () => undefined;
-    }
-    emit({
-      type: 'system',
-      subtype: 'task_notification',
-      ...task,
-      status: 'stopped',
-      output_file: '',
-      summary: input.description,
-      session_id: session.id,
-      uuid: randomUUID(),
-    });
-    emit({
-      type: 'user',
-      message: {
-        role: 'user',
-        content: [
-          { tool_use_id: toolUseId, type: 'tool_result', content: 'Interrupted', is_error: true },
-        ],
-      },
-      parent_tool_use_id: null,
-      timestamp: new Date().toISOString(),
-    });
-  },
 };
 const scenarioName = process.env.FF_SANDBOX_SCENARIO;
 
@@ -417,6 +368,9 @@ const usage = (input, output) => ({
 });
 
 let currentTurn = null;
+
+// The subagent scenarios join the others once the helpers they borrow exist.
+Object.assign(scenarios, subagentScenarios({ emit, session, streamMessage, usage }));
 
 /** The per-turn rate limit report; the recording scrubs its values. */
 const rateLimitEvent = () => ({
@@ -692,6 +646,31 @@ function createTurn(message, text) {
     },
     fail(errorText) {
       turn.failure = errorText;
+    },
+    /** Waits `ms`; false when the turn is interrupted first. */
+    async pause(ms) {
+      if (!turn.interrupted) {
+        await new Promise((resolve) => {
+          const timer = setTimeout(resolve, ms);
+          turn.cancel = () => {
+            clearTimeout(timer);
+            resolve();
+          };
+        });
+        turn.cancel = () => undefined;
+      }
+      return !turn.interrupted;
+    },
+    /** Waits until `file` exists, then deletes it; false when the turn is interrupted first. */
+    async gate(file) {
+      while (!turn.interrupted) {
+        if (existsSync(file)) {
+          rmSync(file, { force: true });
+          return true;
+        }
+        await turn.pause(gatePollMs);
+      }
+      return false;
     },
   };
   return turn;

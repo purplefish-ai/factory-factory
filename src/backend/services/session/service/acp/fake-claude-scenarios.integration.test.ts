@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
-import { chmod, copyFile, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
+import { chmod, copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { RequestPermissionRequest, SessionUpdate } from '@/shared/acp-protocol/sdk-types';
+import type { SubagentsChangedParams } from '@/shared/acp-protocol/subagents';
 import { AcpClientFactory, cleanupFailedAcpClientCreation } from './acp-client-factory';
 import { AcpPermissionBridge } from './acp-permission-bridge';
 import type { AcpProcessHandle } from './acp-process-handle';
@@ -41,10 +42,12 @@ async function fakeHome() {
     new URL('../../../../testing/fixtures/fake-claude-cli.mjs', import.meta.url),
     fake
   );
-  await copyFile(
-    new URL('../../../../testing/fixtures/fake-claude-answers.mjs', import.meta.url),
-    join(dir, 'fake-claude-answers.mjs')
-  );
+  for (const sibling of ['fake-claude-answers.mjs', 'fake-claude-subagents.mjs']) {
+    await copyFile(
+      new URL(`../../../../testing/fixtures/${sibling}`, import.meta.url),
+      join(dir, sibling)
+    );
+  }
   await chmod(fake, 0o755);
   const home = join(dir, 'home');
   const workingDir = join(dir, 'repo');
@@ -52,6 +55,9 @@ async function fakeHome() {
   await mkdir(workingDir);
   return { dir, fake, home, workingDir, log: join(dir, 'claude-calls.log') };
 }
+
+/** A text content block. */
+const textSchema = z.object({ type: z.literal('text'), text: z.string() });
 
 /** One line of the fake's call log. */
 const callSchema = z.object({
@@ -69,9 +75,14 @@ const never = {
 };
 
 /** Starts the adapter on the fake, answering every permission request with `optionId`. */
-async function startClient(optionId = 'allow-once', mcpServers?: AcpMcpServerConfig[]) {
+async function startClient(
+  optionId = 'allow-once',
+  mcpServers?: AcpMcpServerConfig[],
+  env: Record<string, string> = {}
+) {
   const home = await fakeHome();
   const updates: SessionUpdate[] = [];
+  const subagentChanges: SubagentsChangedParams['change'][] = [];
   const permissions: RequestPermissionRequest[] = [];
   const bridge = new AcpPermissionBridge();
   const factory = new AcpClientFactory();
@@ -86,6 +97,7 @@ async function startClient(optionId = 'allow-once', mcpServers?: AcpMcpServerCon
       CLAUDE_CODE_EXECUTABLE: home.fake,
       FF_SANDBOX_CLAUDE_LOG: home.log,
       FF_SANDBOX_SCENARIO: 'echo',
+      ...env,
     }),
   });
   const handle = await factory.createClient({
@@ -101,6 +113,8 @@ async function startClient(optionId = 'allow-once', mcpServers?: AcpMcpServerCon
       onAcpEvent: (_id, event) => {
         if (event.type === 'acp_session_update') {
           updates.push(event.update);
+        } else if (event.type === 'acp_subagents_changed') {
+          subagentChanges.push(event.change);
         } else if (event.type === 'acp_permission_request') {
           permissions.push(event.params);
           bridge.resolvePermission(event.requestId, optionId);
@@ -113,7 +127,7 @@ async function startClient(optionId = 'allow-once', mcpServers?: AcpMcpServerCon
     shouldDispatchRuntimeError: () => false,
   });
   handles.push(handle);
-  return { home, handle, updates, permissions };
+  return { home, handle, updates, permissions, subagentChanges };
 }
 
 /** Starts the adapter on the fake, sends `prompt` and answers a permission with `optionId`. */
@@ -195,4 +209,57 @@ it('lists a running native subagent without a stop control, then cancels its tur
   await expect
     .poll(() => tracker?.list({ limit: 10 }).subagents[0]?.status, { timeout: 15_000 })
     .not.toBe('running');
+}, 30_000);
+
+it('discovers a subagent that works, reports progress and completes', async () => {
+  // The sandbox's subagent scenario, held at a gate so that the running child can be read.
+  const gates = await realpath(await mkdtemp(join(tmpdir(), 'ff-claude-gates-')));
+  dirs.push(gates);
+  const { handle, updates, subagentChanges } = await startClient('allow-once', undefined, {
+    FF_SANDBOX_CHUNK_DELAY_MS: '20',
+    FF_SANDBOX_GATE_DIR: gates,
+  });
+  const tracker = handle.nativeSessionTracker;
+  const turn = handle.connection.prompt({
+    sessionId: handle.providerSessionId,
+    prompt: [{ type: 'text', text: 'Delegate ff-scenario:subagent-run:child' }],
+  });
+  const child = () => tracker?.list({ limit: 10 }).subagents[0];
+  await expect
+    .poll(() => child()?.latestActivity, { timeout: 15_000 })
+    .toBe('README.md has one line of scripted text; it describes the seeded project.');
+  expect(child()).toMatchObject({ name: 'Summarise the README', status: 'running' });
+  await writeFile(join(gates, 'child'), '');
+  expect((await turn).stopReason).toBe('end_turn');
+  const report = 'README.md says this repository is the sandbox’s seeded project.';
+  expect(tracker?.list({ limit: 10 }).subagents).toEqual([
+    expect.objectContaining({
+      status: 'completed',
+      resultPreview: expect.stringContaining(report),
+    }),
+  ]);
+  expect(subagentChanges[0]).toBe('created');
+  expect(subagentChanges).toContain('updated');
+  expect(subagentChanges.at(-1)).toBe('completed');
+  // The child's transcript: its prompt, its replies and its Read call, not the parent's.
+  const transcript = tracker?.read({ subagentId: child()?.id ?? '', limit: 10 }).updates ?? [];
+  const texts = transcript.flatMap((update) => {
+    const content = 'content' in update ? textSchema.safeParse(update.content) : undefined;
+    return content?.success ? [content.data.text] : [];
+  });
+  expect(texts.join('')).toContain('Read README.md and say in one sentence');
+  expect(texts.join('')).toContain(report);
+  expect(transcript).toContainEqual(
+    expect.objectContaining({
+      sessionUpdate: 'tool_call',
+      title: expect.stringContaining('README'),
+    })
+  );
+  // The parent's own reply follows the Agent call's result.
+  const reply = updates.flatMap((update) =>
+    update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text'
+      ? [update.content.text]
+      : []
+  );
+  expect(reply.join('')).toBe(`The subagent finished: ${report}`);
 }, 30_000);

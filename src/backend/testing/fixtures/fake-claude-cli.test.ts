@@ -405,10 +405,33 @@ describe('a stream-json session', () => {
     expect(await result).toMatchObject({ subtype: 'error_during_execution', is_error: true });
   });
 
+  it('stops a delegated subagent when interrupted, and needs a gate directory for a gate', async () => {
+    const session = startSession(sandboxEnv().env);
+    await session.control('initialize', { hooks: {} });
+    expect(await session.prompt('ff-scenario:subagent-run:held')).toMatchObject({
+      is_error: true,
+      result: 'subagent-run:<gate> needs FF_SANDBOX_GATE_DIR, the directory of gate files.',
+    });
+    void session.prompt('ff-scenario:subagent-run', 'user-delegate');
+    const started = await session.next((message) => message.subtype === 'task_started');
+    expect((await session.control('interrupt')).subtype).toBe('success');
+    const result = await session.next(
+      (message) => message.type === 'result' && message.user_message_uuid === 'user-delegate'
+    );
+    expect(result).toMatchObject({ subtype: 'error_during_execution', is_error: true });
+    expect(session.messages).toContainEqual(
+      expect.objectContaining({
+        subtype: 'task_notification',
+        task_id: started.task_id,
+        status: 'stopped',
+      })
+    );
+  });
+
   it('fails a turn that names an unknown scenario, in its prompt or the sandbox', async () => {
     const failure = (name: string) => ({
       is_error: true,
-      result: `Unknown scenario "${name}". Valid scenarios: echo, permission-request, native-subagent`,
+      result: `Unknown scenario "${name}". Valid scenarios: echo, permission-request, native-subagent, subagent-run`,
     });
     const session = startSession(sandboxEnv().env);
     await session.control('initialize', { hooks: {} });
