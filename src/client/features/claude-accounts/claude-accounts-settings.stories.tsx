@@ -48,9 +48,10 @@ function Preview({ unavailable = false }: { unavailable?: boolean }) {
         accounts={unavailable ? undefined : accounts}
         error={unavailable ? 'Manage profiles from a trusted local connection.' : undefined}
         onRegister={async ({ label }) => {
+          const id = crypto.randomUUID();
           setAccounts((previous) => [
             ...previous,
-            { ...native, id: label, label, kind: 'MANAGED', enabled: true, authenticated: true },
+            { ...native, id, label, kind: 'MANAGED', enabled: true, authenticated: true },
           ]);
           return true;
         }}

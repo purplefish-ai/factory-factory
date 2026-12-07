@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { getOwnedClaudeCommand } from '@/backend/lib/claude-cli-command';
@@ -22,30 +22,32 @@ export async function readClaudeAuthStatus(
   if (context.accountId !== null) {
     await assertClaudeProfileRouting(context.configDir, workingDir);
   }
-  const command = getOwnedClaudeCommand(['auth', 'status', '--json'], context.env);
-  const child = spawn(command.command, command.args, {
-    cwd: workingDir ?? tmpdir(),
-    windowsHide: true,
-    detached: process.platform !== 'win32',
-    env: { ...context.env, ELECTRON_RUN_AS_NODE: '1' },
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  let child: ChildProcess | undefined;
   let timer: NodeJS.Timeout | undefined;
-  let closed = false;
   try {
+    const command = getOwnedClaudeCommand(['auth', 'status', '--json'], context.env);
+    const probe = spawn(command.command, command.args, {
+      cwd: workingDir ?? tmpdir(),
+      windowsHide: true,
+      detached: process.platform !== 'win32',
+      env: { ...context.env, ELECTRON_RUN_AS_NODE: '1' },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    child = probe;
     const result = await new Promise<{ output: string; code: number }>((resolve, reject) => {
       let output = '';
-      child.stdout.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => {
-        if (output.length + chunk.length > 16_384) {
+      let bytes = 0;
+      probe.stdout.setEncoding('utf8');
+      probe.stdout.on('data', (chunk: string) => {
+        bytes += Buffer.byteLength(chunk);
+        if (bytes > 16_384) {
           reject(unavailable());
           return;
         }
         output += chunk;
       });
-      child.on('error', () => reject(unavailable()));
-      child.once('close', (code) => {
-        closed = true;
+      probe.on('error', () => reject(unavailable()));
+      probe.once('close', (code) => {
         if (code === 0 || code === 1) {
           resolve({ output, code });
         } else {
@@ -63,7 +65,7 @@ export async function readClaudeAuthStatus(
     throw unavailable();
   } finally {
     clearTimeout(timer);
-    if (!closed) {
+    if (child) {
       await terminateDisposableProcessTree(child).catch(() => {
         throw unavailable();
       });

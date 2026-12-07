@@ -18,7 +18,7 @@ export function resolveRestoredClaudeAccountId(
 ): string {
   const accountId = accounts.get(id);
   if (!accountId) {
-    throw new Error('Saved Claude account metadata is required');
+    throw new Error(`Saved Claude account metadata is required for account ${id}`);
   }
   return accountId;
 }

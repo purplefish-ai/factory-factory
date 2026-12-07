@@ -154,12 +154,21 @@ async function rollbackCreatedSession(
 export const sessionRouter = router({
   getLaunchOptions: trustedLocalProcedure
     .input(
-      z.object({
-        provider: z.nativeEnum(SessionProvider),
-        model: z.string().trim().min(1).optional(),
-        codexAccountId: z.string().trim().min(1).optional(),
-        claudeAccountId: z.string().trim().min(1).optional(),
-      })
+      z
+        .object({
+          provider: z.nativeEnum(SessionProvider),
+          model: z.string().trim().min(1).optional(),
+          codexAccountId: z.string().trim().min(1).optional(),
+          claudeAccountId: z.string().trim().min(1).optional(),
+        })
+        .refine(
+          (input) => input.provider === 'CLAUDE' || input.claudeAccountId === undefined,
+          'A Claude account requires Claude'
+        )
+        .refine(
+          (input) => input.provider === 'CODEX' || input.codexAccountId === undefined,
+          'A Codex account requires Codex'
+        )
     )
     .query(({ ctx, input }) =>
       ctx.appContext.services.sessionConfigService.getLaunchOptions(input)

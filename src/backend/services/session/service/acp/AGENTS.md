@@ -1,8 +1,7 @@
 # ACP module
 
 ACP processes and provider discovery. See the [capsule guide](../../AGENTS.md)
-and [steering rules](../dispatch/AGENTS.md). Bare paths are local, and `src/`
-paths start at the repository root.
+and [steering rules](../dispatch/AGENTS.md).
 
 ## Owns, and does not own
 
@@ -40,10 +39,10 @@ and `fetchSessionLaunchOptionsFromAcp`.
 - A session runtime's adapter is spawned only after its working directory is
   confirmed to exist and to be a directory.
   `acp-runtime-manager.working-dir.test.ts`, `acp-working-directory.test.ts`.
-- A saved Claude profile scopes startup. Adapter auth must confirm subscription
-  use after workspace settings apply and before any prompt.
-  `acp-client-factory.test.ts`, `fake-claude-scenarios.integration.test.ts`,
-  `../lifecycle/session-startup.coordinator.test.ts`.
+- A saved Claude profile scopes startup. Before accepting prompts, require the
+  adapter's subscription email to match and recheck the saved identity with the
+  native CLI in the same worktree. `acp-client-factory.claude-accounts.test.ts`,
+  `fake-claude-scenarios.integration.test.ts`.
 - If a model is requested, active startup fails when the provider cannot confirm
   it or when it is neither advertised nor current. Claude family aliases need
   one advertised match. Codex's `default` uses its native model. Codex passes
@@ -66,9 +65,10 @@ and `fetchSessionLaunchOptionsFromAcp`.
 - A prompt or a background task other than a shell keeps a session working, but
   only the prompt holds its prompt slot; a browse-only runtime is never working.
   `acp-runtime-supervisor.status.test.ts`.
-- Elicitation requires acceptance and valid answers. Inverted bounds and
-  unsupported patterns cancel the form, as does stopping the session.
-  `acp-elicitation.test.ts`.
+- Elicitation requires explicit acceptance and valid form answers. Inverted
+  bounds or unsupported patterns cancel a form before it is shown. Stopping the
+  session cancels pending elicitation (`acp-elicitation.ts`,
+  `acp-elicitation.test.ts`).
 - The model catalog loaders and the launch options probe never start a turn:
   Claude's loader opens a session with no tools and closes it, Codex's only
   lists models from the app server, and the probe rejects permission and

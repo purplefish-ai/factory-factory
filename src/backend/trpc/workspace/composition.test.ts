@@ -91,6 +91,13 @@ describe('workspace router composition', () => {
     services.claudeAccountService = Object.assign({}, services.claudeAccountService, {
       validateLaunch,
     });
+    services.userSettingsQueryService = Object.assign(
+      {},
+      fakeGraph.services.userSettingsQueryService,
+      {
+        get: vi.fn().mockResolvedValue({ defaultClaudeModel: 'sonnet' }),
+      }
+    );
     services.createWorkspaceCreationService = () => ({ create: createWorkspace });
     services.sessionDataService = Object.assign({}, fakeGraph.services.sessionDataService, {
       createAgentSession,

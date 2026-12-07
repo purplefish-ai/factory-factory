@@ -28,19 +28,19 @@ export interface ClaudeRuntimeContext {
 }
 
 export function subscriptionIdentity(status: ClaudeAuthStatus): string | null {
-  const subject = status.accountUuid
-    ? ['uuid', status.accountUuid.toLowerCase()]
-    : ['email', status.email?.toLowerCase()];
   if (
     !status.loggedIn ||
     status.authMethod !== 'claude.ai' ||
     (status.apiProvider && status.apiProvider !== 'firstParty') ||
     (status.apiKeySource && status.apiKeySource !== 'none') ||
-    !subject[1] ||
+    !status.email ||
     !status.orgId
   ) {
     return null;
   }
+  const subject = status.accountUuid
+    ? ['uuid', status.accountUuid.toLowerCase()]
+    : ['email', status.email.toLowerCase()];
   return createHash('sha256')
     .update(JSON.stringify([...subject, status.orgId]))
     .digest('hex');
@@ -71,18 +71,22 @@ export async function canonicalClaudeProfile(path: string): Promise<string> {
   }
 }
 
+export function isClaudeRoutingOverride(key: string): boolean {
+  return (
+    /^(ANTHROPIC_|CLAUDE_CODE_(USE_|.*BASE_URL))/i.test(key) ||
+    /^(CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR|CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR)$/i.test(
+      key
+    )
+  );
+}
+
 export function scopedClaudeEnvironment(
   env: NodeJS.ProcessEnv,
   configDir: string
 ): NodeJS.ProcessEnv {
   const scoped = { ...env };
   for (const key of Object.keys(scoped)) {
-    if (
-      /^(ANTHROPIC_|CLAUDE_CODE_USE_)/i.test(key) ||
-      /^(CLAUDE_CONFIG_DIR|CLAUDE_SECURESTORAGE_CONFIG_DIR|CLAUDE_CODE_OAUTH_TOKEN|CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR|CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR)$/i.test(
-        key
-      )
-    ) {
+    if (isClaudeRoutingOverride(key)) {
       delete scoped[key];
     }
   }

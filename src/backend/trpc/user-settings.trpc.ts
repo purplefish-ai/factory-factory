@@ -6,6 +6,7 @@
 
 import { z } from 'zod';
 import type { ApplicationServices } from '@/backend/app-context';
+import { ApplicationError } from '@/backend/lib/application-error';
 import { type ExecResult, execCommand } from '@/backend/lib/shell';
 import {
   colorSchemeIdSchema,
@@ -84,7 +85,14 @@ async function getClaudeProviderOptions(
     return {
       ...CLAUDE_FALLBACK_OPTIONS,
       ...(accountId === undefined ? {} : { models: [], efforts: [] }),
-      error: error instanceof Error ? error.message : String(error),
+      error:
+        accountId === undefined
+          ? error instanceof Error
+            ? error.message
+            : String(error)
+          : error instanceof ApplicationError
+            ? error.message
+            : 'Could not discover Claude models.',
     };
   }
 }
@@ -96,23 +104,26 @@ async function getClaudeAutoProviderOptions(
   if (!ids.length) {
     return getClaudeProviderOptions(services.claudeModelCatalogService);
   }
-  const observations = await Promise.allSettled(
-    ids.map(async (id) => {
-      await services.claudeAccountService.getRuntimeContext(id);
-      return getClaudeProviderOptions(services.claudeModelCatalogService, id);
-    })
+  // Cold catalog reads verify the profile. Cached display options never authorize a launch.
+  const observations = await Promise.all(
+    ids.map((id) => getClaudeProviderOptions(services.claudeModelCatalogService, id))
   );
   const models = new Map<string, ProviderOptions['models'][number]>();
   for (const observation of observations) {
-    if (observation.status === 'fulfilled') {
-      for (const model of observation.value.models) {
-        models.set(model.value, model);
-      }
+    for (const model of observation.models) {
+      models.set(model.value, model);
     }
   }
   return models.size
     ? { source: 'cli', models: [...models.values()], efforts: CLAUDE_FALLBACK_OPTIONS.efforts }
-    : { ...CLAUDE_FALLBACK_OPTIONS, error: 'Could not discover models from Claude profiles.' };
+    : {
+        source: 'fallback',
+        models: [],
+        efforts: [],
+        error:
+          observations.find((observation) => observation.error)?.error ??
+          'Could not discover models from Claude profiles.',
+      };
 }
 
 async function getCodexProviderOptions(

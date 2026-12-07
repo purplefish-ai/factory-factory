@@ -1,4 +1,5 @@
 import type { fetchClaudeModelCatalogFromAcp } from '@/backend/services/session/service/acp';
+import { NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID } from '@/shared/claude-accounts';
 import { ModelCatalogCache } from './model-catalog-cache';
 
 type ClaudeModelCatalog = Awaited<ReturnType<typeof fetchClaudeModelCatalogFromAcp>>;
@@ -21,13 +22,14 @@ export class ClaudeModelCatalogService {
     if (this.stopped) {
       throw new Error('Model catalog discovery stopped');
     }
-    let cache = this.profiles.get(accountId);
+    const key = accountId === NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID ? undefined : accountId;
+    let cache = this.profiles.get(key);
     if (!cache) {
       cache = new ModelCatalogCache({
         fetchModels: (signal, retainLifetime) =>
-          this.dependencies.fetchModels(signal, retainLifetime, accountId),
+          this.dependencies.fetchModels(signal, retainLifetime, key),
       });
-      this.profiles.set(accountId, cache);
+      this.profiles.set(key, cache);
     }
     return cache.getModels();
   }

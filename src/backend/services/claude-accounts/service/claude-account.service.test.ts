@@ -106,6 +106,30 @@ describe('Claude accounts', () => {
     expect(managed).toMatchObject({ kind: 'MANAGED', enabled: true });
   });
 
+  it('reports enabled profiles awaiting relink without allowing a Native fallback', async () => {
+    const { service } = setup([
+      ...rows.map((row) =>
+        row.id === 'a' ? { ...row, configDir: null } : { ...row, enabled: false }
+      ),
+    ]);
+    await expect(service.getEnabledProfileIds()).resolves.toEqual(['a']);
+    await expect(service.validateLaunch({})).rejects.toThrow(/link an enabled Claude account/i);
+  });
+
+  it('rejects UUID-only sign-ins that cannot be verified by ACP', async () => {
+    const { service, readIdentity } = setup();
+    readIdentity.mockResolvedValue({
+      loggedIn: true,
+      authMethod: 'claude.ai',
+      orgId: 'org',
+      accountUuid: 'some-uuid',
+      configDirectory: '/profiles/new',
+    });
+    await expect(
+      service.registerAccount({ label: 'Work', configDir: '/profiles/new' })
+    ).rejects.toThrow(/Sign in to this directory/);
+  });
+
   it('scopes the managed environment and rejects an identity change', async () => {
     const { service, readIdentity } = setup();
     await expect(service.getRuntimeContext('a')).resolves.toMatchObject({

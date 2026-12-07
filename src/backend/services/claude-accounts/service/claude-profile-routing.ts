@@ -2,33 +2,35 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { isClaudeRoutingOverride } from './claude-account-profile';
 
 const authSettings = z.object({
   apiKeyHelper: z.unknown().optional(),
   env: z.record(z.string(), z.unknown()).optional(),
 });
 
-// Settings may affect both authentication and routing without changing auth status.
-const authenticationOverride =
-  /^(ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL|PROFILE|CUSTOM_HEADERS)|CLAUDE_(CONFIG_DIR|SECURESTORAGE_CONFIG_DIR|CODE_OAUTH_TOKEN(_FILE_DESCRIPTOR)?|CODE_API_KEY_FILE_DESCRIPTOR))$/i;
-const providerOverride = /^CLAUDE_CODE_(USE_|.*BASE_URL)/i;
-
 async function hasRoutingOverride(path: string): Promise<boolean> {
   try {
     const settings = authSettings.parse(JSON.parse(await readFile(path, 'utf8')));
     return (
       Boolean(settings.apiKeyHelper) ||
-      Object.keys(settings.env ?? {}).some(
-        (key) => authenticationOverride.test(key) || providerOverride.test(key)
-      )
+      Object.keys(settings.env ?? {}).some(isClaudeRoutingOverride)
     );
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return false;
     }
+    // JSON parser diagnostics can quote settings values, including credentials.
+    const cause =
+      error instanceof SyntaxError
+        ? new SyntaxError('Invalid JSON in Claude settings')
+        : error instanceof z.ZodError
+          ? new Error('Invalid authentication or environment settings')
+          : error;
     throw new ApplicationError(
       'PRECONDITION_FAILED',
-      'Claude profile authentication settings could not be verified.'
+      'Claude profile authentication settings could not be verified.',
+      { cause }
     );
   }
 }

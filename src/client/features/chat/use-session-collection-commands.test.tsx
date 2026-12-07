@@ -201,3 +201,12 @@ it('uses the explicit Claude account only when the new chat launches with Claude
   commands.createQuickAction('Review', 'Review this');
   expect(mutate.mock.calls[1]?.[0]).not.toHaveProperty('claudeAccountId');
 });
+
+it('does not send a Claude account when creating a Codex chat', () => {
+  renderCommands('workspace', [{ provider: 'CODEX', model: 'sol' }]).createChat({
+    claudeAccountId: 'claude-work',
+  });
+  expect(mutate).toHaveBeenCalledOnce();
+  expect(mutate.mock.calls[0]?.[0]).toMatchObject({ provider: 'CODEX' });
+  expect(mutate.mock.calls[0]?.[0]).not.toHaveProperty('claudeAccountId');
+});

@@ -31,12 +31,18 @@ test('Claude Auto chooses the profile with headroom and keeps it across restart'
   };
   const lowProfile = createProfileDirectory('low');
   const highProfile = createProfileDirectory('high');
-  const profilePaths = [lowProfile, highProfile];
+  // Four cold catalogs exercise the account-probe concurrency limit.
+  const profilePaths = [
+    lowProfile,
+    highProfile,
+    createProfileDirectory('high-2'),
+    createProfileDirectory('high-3'),
+  ];
   const registered: string[] = [];
   try {
     for (const [index, configDir] of profilePaths.entries()) {
       const { id } = await client.claudeAccounts.register.mutate({
-        label: index === 0 ? 'Low Claude quota use' : 'High Claude quota use',
+        label: index === 0 ? 'Low Claude quota use' : `High Claude quota use ${index}`,
         configDir,
       });
       registered.push(id);
@@ -50,6 +56,12 @@ test('Claude Auto chooses the profile with headroom and keeps it across restart'
     );
     await expectUsage(page, 3);
 
+    const callsBeforeRestart = claudeCalls(sandbox);
+    expect(
+      callsBeforeRestart.some(
+        (call) => call.configDir === highProfile && call.control === 'get_usage'
+      )
+    ).toBe(true);
     await killBackend('SIGKILL');
     // The other profile can no longer authenticate after this restart.
     writeFileSync(join(highProfile, 'signed-out'), '');
@@ -64,10 +76,13 @@ test('Claude Auto chooses the profile with headroom and keeps it across restart'
       }
     );
     await expectUsage(page, 3);
-    const calls = claudeCalls(sandbox);
+    const calls = claudeCalls(sandbox).slice(callsBeforeRestart.length);
     expect(
-      calls.some((call) => call.configDir === highProfile && call.control === 'get_usage')
-    ).toBe(true);
+      calls.some(
+        (call) =>
+          call.configDir === highProfile && call.argv?.some((arg) => arg.startsWith('--resume'))
+      )
+    ).toBe(false);
     expect(
       calls.some(
         (call) =>

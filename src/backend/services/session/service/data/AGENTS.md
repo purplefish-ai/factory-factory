@@ -41,7 +41,8 @@ only lines that contain its marker.
 - New interactive Claude sessions persist a profile through the account
   reservation before provider startup. History searches only that profile's
   directory, including when it scans other projects. Existing rows without a
-  Claude account ID use the Native default. `session-data.construction.test.ts`,
+  Claude account ID use the Native default. Missing or unlinked profiles leave
+  passive history unavailable. `session-data.construction.test.ts`,
   `session-history-loader.service.test.ts`.
 - A shared read stops only when every caller is stale, and a stopped read is
   never cached. `provider-history-transcript-loader.test.ts`.

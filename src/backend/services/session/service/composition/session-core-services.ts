@@ -143,7 +143,7 @@ export const claudeModelCatalogService = new ClaudeModelCatalogService({
 
 claudeAccountService.configureProbes({
   readModels: async (context) =>
-    (await claudeModelCatalogService.getModels(context.accountId ?? undefined)).map((model) => ({
+    (await fetchClaudeModelCatalogFromAcp(undefined, undefined, context.env)).map((model) => ({
       id: model.id,
       model: model.displayName,
       isDefault: model.id === 'default',

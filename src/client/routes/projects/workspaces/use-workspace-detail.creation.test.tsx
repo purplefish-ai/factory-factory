@@ -79,6 +79,7 @@ describe('new session provider boundary', () => {
         )
       );
       result?.handleNewChat({ claudeAccountId: 'work' });
+      expect(mocks.mutate).toHaveBeenCalledOnce();
       expect(mocks.mutate.mock.calls[0]?.[0]).toMatchObject({
         provider: 'CLAUDE',
         claudeAccountId: 'work',

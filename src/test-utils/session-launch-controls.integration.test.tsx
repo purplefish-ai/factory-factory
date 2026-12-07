@@ -196,6 +196,7 @@ function renderLaunch(inline = false) {
                   authenticated: false,
                   enabled: false,
                   kind: 'NATIVE_DEFAULT',
+                  email: null,
                 },
                 {
                   id: 'claude-work',
@@ -203,8 +204,17 @@ function renderLaunch(inline = false) {
                   authenticated: true,
                   enabled: true,
                   kind: 'MANAGED',
+                  email: 'work@example.test',
                 },
-              ],
+              ].map((account) => ({
+                ...account,
+                usage: {
+                  provider: 'CLAUDE',
+                  status: 'unavailable',
+                  updatedAt: '2026-12-07T12:00:00Z',
+                  windows: [],
+                },
+              })),
               'codexAccounts.list': ['personal', 'work'].map((id) => ({
                 id,
                 label: id === 'work' ? 'Work account' : 'Personal',

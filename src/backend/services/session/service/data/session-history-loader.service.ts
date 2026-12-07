@@ -503,8 +503,14 @@ class ClaudeSessionHistoryLoaderService {
     const configDir =
       params.configDir ??
       (params.accountId
-        ? (await claudeAccountService.getHistoryContext(params.accountId)).configDir
+        ? await claudeAccountService.getHistoryContext(params.accountId).then(
+            (profile) => profile.configDir,
+            () => null
+          )
         : configService.getClaudeConfigDir());
+    if (configDir === null) {
+      return { status: 'not_found' };
+    }
     const filePath = await resolveSessionFilePath(
       params.workingDir,
       params.providerSessionId,

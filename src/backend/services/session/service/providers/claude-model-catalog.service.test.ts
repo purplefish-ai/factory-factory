@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDeferred } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
+import { NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID } from '@/shared/claude-accounts';
 import { ClaudeModelCatalogService } from './claude-model-catalog.service';
 
 function catalog() {
@@ -15,7 +16,7 @@ describe('ClaudeModelCatalogService', () => {
     const service = new ClaudeModelCatalogService({ fetchModels });
 
     const first = service.getModels();
-    const second = service.getModels();
+    const second = service.getModels(NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID);
     pending.resolve(catalog());
 
     await expect(first).resolves.toEqual(catalog());
@@ -67,6 +68,38 @@ describe('ClaudeModelCatalogService', () => {
     await vi.advanceTimersByTimeAsync(0);
     await expect(service.getModels()).resolves.toMatchObject([{ id: 'new-model' }]);
     expect(fetchModels).toHaveBeenCalledTimes(2);
+  });
+
+  it('aborts and drains every profile before stopping', async () => {
+    const started = createDeferred<void>();
+    const drain = createDeferred<void>();
+    const signals: AbortSignal[] = [];
+    const service = new ClaudeModelCatalogService({
+      fetchModels: (signal, retain) => {
+        if (!signal) {
+          throw new Error('Expected cancellation signal');
+        }
+        retain?.(drain.promise);
+        signals.push(signal);
+        if (signals.length === 2) {
+          started.resolve();
+        }
+        return new Promise((_, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      },
+    });
+    const pending = Promise.allSettled([service.getModels('work'), service.getModels('personal')]);
+    await started.promise;
+    const stopped = vi.fn();
+    const stopping = service.stop().then(stopped);
+    await pending;
+    expect(signals.every((signal) => signal.aborted)).toBe(true);
+    expect(stopped).not.toHaveBeenCalled();
+    await expect(service.getModels()).rejects.toThrow('Model catalog discovery stopped');
+    drain.resolve();
+    await stopping;
+    expect(stopped).toHaveBeenCalledOnce();
   });
 
   it('shares discovery failures and retries on the next request', async () => {

@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { sessionRouter } from './session.trpc';
 import type { Context, RequestTrustInfo } from './trpc';
 
-function createCaller(requestTrust: RequestTrustInfo) {
+function createCaller(requestTrust: RequestTrustInfo, provider: 'CLAUDE' | 'CODEX' = 'CODEX') {
   const snapshot = {
-    provider: 'CODEX' as const,
+    provider,
     status: 'available' as const,
     windows: [],
     updatedAt: '2026-10-27T12:00:00.000Z',
@@ -60,11 +60,16 @@ it('forwards a saved Codex account to the quota service', async () => {
 });
 
 it('forwards a saved Claude profile to the quota service', async () => {
-  const { caller, getUsage } = createCaller({
-    isLocal: true,
-    remoteAddress: '127.0.0.1',
-  });
-  await caller.getProviderUsage({ provider: 'CLAUDE', claudeAccountId: 'claude-work' });
+  const { caller, getUsage, snapshot } = createCaller(
+    {
+      isLocal: true,
+      remoteAddress: '127.0.0.1',
+    },
+    'CLAUDE'
+  );
+  await expect(
+    caller.getProviderUsage({ provider: 'CLAUDE', claudeAccountId: 'claude-work' })
+  ).resolves.toEqual(snapshot);
   expect(getUsage).toHaveBeenCalledExactlyOnceWith('CLAUDE', 'claude-work');
 });
 
@@ -77,4 +82,12 @@ it('rejects a Claude profile on Codex quota requests', async () => {
     caller.getProviderUsage({ provider: 'CODEX', claudeAccountId: 'claude-work' })
   ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   expect(getUsage).not.toHaveBeenCalled();
+});
+
+it.each([
+  { provider: 'CODEX', claudeAccountId: 'work' },
+  { provider: 'CLAUDE', codexAccountId: 'work' },
+] as const)('rejects mismatched launch options %j', async (input) => {
+  const { caller } = createCaller({ isLocal: true, remoteAddress: '127.0.0.1' });
+  await expect(caller.getLaunchOptions(input)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });

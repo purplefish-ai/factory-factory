@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  CLIHealthBanner,
   CLIHealthBannerContent,
   collectIssues,
   forgetDismissedCLIHealthWarning,
@@ -237,4 +238,41 @@ it('omits the native Claude sign-in issue when a managed profile is available', 
     true
   );
   expect(issues.map((issue) => issue.title)).toEqual(['GitHub CLI not installed']);
+});
+
+const accountState = vi.hoisted(() => ({
+  pending: true,
+  data: undefined as { authenticated: boolean; enabled: boolean }[] | undefined,
+}));
+
+vi.mock('@/client/data/cli-health-queries', () => ({
+  useCLIHealth: () => ({
+    data: {
+      claude: { isInstalled: true, isAuthenticated: false },
+      codex: { isInstalled: true, isAuthenticated: true },
+      github: { isInstalled: false, isAuthenticated: false },
+    },
+    refetch: vi.fn(),
+    isRefetching: false,
+  }),
+}));
+vi.mock('@/client/data/use-cli-health-refresh', () => ({
+  useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
+}));
+vi.mock('@/client/features/claude-accounts', () => ({
+  useClaudeAccounts: () => ({ data: accountState.data, isPending: accountState.pending }),
+}));
+
+it('waits for the Claude profile lookup while still showing unrelated health issues', () => {
+  accountState.data = undefined;
+  accountState.pending = true;
+  const pending = renderToStaticMarkup(<CLIHealthBanner />);
+  expect(pending).toContain('GitHub CLI not installed');
+  expect(pending).not.toContain('Claude sign-in required');
+
+  accountState.data = [];
+  accountState.pending = false;
+  const settled = renderToStaticMarkup(<CLIHealthBanner />);
+  expect(settled).toContain('GitHub CLI not installed');
+  expect(settled).toContain('Claude sign-in required');
 });

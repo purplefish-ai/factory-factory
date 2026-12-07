@@ -25,7 +25,7 @@ describe('Claude profile routing settings', () => {
       join(configDir, 'settings.json'),
       JSON.stringify({
         model: 'sonnet',
-        env: { EDITOR: 'vim', ANTHROPIC_MODEL: 'claude-sonnet' },
+        env: { EDITOR: 'vim' },
       })
     );
     await writeFile(
@@ -41,6 +41,7 @@ describe('Claude profile routing settings', () => {
     ['profile', 'settings.json', { apiKeyHelper: 'test helper' }],
     ['workspace', 'settings.json', { env: { CLAUDE_CODE_USE_BEDROCK: '1' } }],
     ['workspace', 'settings.local.json', { env: { ANTHROPIC_BASE_URL: 'https://example.test' } }],
+    ['profile', 'settings.json', { env: { ANTHROPIC_AWS_BASE_URL: 'https://example.test' } }],
   ] as const)('rejects routing in %s %s', async (location, name, settings) => {
     const root = location === 'profile' ? configDir : join(workingDir, '.claude');
     await writeFile(join(root, name), JSON.stringify(settings));
@@ -48,4 +49,18 @@ describe('Claude profile routing settings', () => {
       'Claude profile settings override authentication or routing'
     );
   });
+
+  it.each(['SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS', '{"env":"invalid"}'])(
+    'rejects malformed settings and preserves a safe diagnostic cause',
+    async (settings) => {
+      await writeFile(join(configDir, 'settings.json'), settings);
+      await expect(assertClaudeProfileRouting(configDir, workingDir)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Claude profile authentication settings could not be verified.',
+        cause: expect.objectContaining({
+          message: expect.not.stringContaining('SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS'),
+        }),
+      });
+    }
+  );
 });

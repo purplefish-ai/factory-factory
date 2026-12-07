@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationError } from '@/backend/lib/application-error';
 import { deferred } from '@/test-utils/deferred';
 import type { RequestTrustInfo } from './trpc';
 
@@ -9,7 +10,6 @@ const mockUpdateWorkspaceOrder = vi.hoisted(() => vi.fn());
 const mockExecCommand = vi.hoisted(() => vi.fn());
 const mockGetClaudeModels = vi.hoisted(() => vi.fn());
 const mockGetEnabledClaudeProfiles = vi.hoisted(() => vi.fn());
-const mockVerifyClaudeProfile = vi.hoisted(() => vi.fn());
 const mockGetCodexModels = vi.hoisted(() => vi.fn());
 
 vi.mock('@/backend/lib/shell', () => ({
@@ -28,7 +28,6 @@ function createCaller(requestTrust?: RequestTrustInfo) {
         },
         claudeAccountService: {
           getEnabledProfileIds: mockGetEnabledClaudeProfiles,
-          getRuntimeContext: mockVerifyClaudeProfile,
         },
         claudeModelCatalogService: {
           getModels: (...args: unknown[]) => mockGetClaudeModels(...args),
@@ -67,12 +66,10 @@ describe('userSettingsRouter', () => {
 
   it('offers models from verified Auto profiles without a native login', async () => {
     mockGetEnabledClaudeProfiles.mockResolvedValue(['work', 'personal', 'signed-out']);
-    mockVerifyClaudeProfile.mockImplementation(async (id) => {
-      if (id === 'signed-out') {
-        throw new Error('Signed out');
-      }
-    });
     mockGetClaudeModels.mockImplementation(async (id) => {
+      if (id === 'signed-out') {
+        throw new ApplicationError('PRECONDITION_FAILED', 'Sign in to the registered profile.');
+      }
       if (!id) {
         throw new Error('Native profile signed out');
       }
@@ -84,7 +81,26 @@ describe('userSettingsRouter', () => {
       remoteAddress: '127.0.0.1',
     }).getProviderOptions({ claudeAuto: true });
     expect(CLAUDE.models.map((model) => model.value)).toEqual(['opus', 'sonnet']);
-    expect(mockGetClaudeModels).not.toHaveBeenCalledWith('signed-out');
+    expect(mockGetClaudeModels).not.toHaveBeenCalledWith();
+  });
+
+  it('reports an unlinked Auto profile without showing Native models', async () => {
+    mockGetEnabledClaudeProfiles.mockResolvedValue(['unlinked']);
+    mockGetClaudeModels.mockRejectedValue(
+      new ApplicationError(
+        'PRECONDITION_FAILED',
+        'Link this Claude account to a local Claude Code profile to continue.'
+      )
+    );
+    const { CLAUDE } = await createCaller({
+      isLocal: true,
+      remoteAddress: '127.0.0.1',
+    }).getProviderOptions({ claudeAuto: true });
+    expect(CLAUDE).toMatchObject({
+      models: [],
+      error: 'Link this Claude account to a local Claude Code profile to continue.',
+    });
+    expect(mockGetClaudeModels).toHaveBeenCalledExactlyOnceWith('unlinked');
   });
 
   it.each([null, 1, 30, 240, 10_080])('saves turn limit %s', async (turnLimitMinutes) => {

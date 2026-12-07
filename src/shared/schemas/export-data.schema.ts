@@ -478,7 +478,8 @@ function validateAccountReferences(
       ctx.addIssue({
         code: 'custom',
         path: ['data', 'agentSessions', index, 'claudeAccountId'],
-        message: 'Saved Claude account metadata is required for the Claude session',
+        message:
+          'Claude account binding requires a Claude session with saved Claude account metadata',
       });
     }
     if (session.codexAccountId !== null && !ids.has(session.codexAccountId)) {
@@ -503,6 +504,16 @@ const version8Schema = z
     }),
   })
   .superRefine((backup, ctx) => {
+    if (
+      backup.data.claudeAccounts?.length &&
+      !backup.meta.recovery.coverage.some(({ model }) => model === 'ClaudeAccount')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['meta', 'recovery', 'coverage'],
+        message: 'Claude account coverage is required when the backup contains Claude accounts',
+      });
+    }
     const slack = backup.meta.recovery.capabilities.slackConnections === 1;
     if (
       slack !== Object.hasOwn(backup.data.recovery, 'slackConnections') ||

@@ -36,6 +36,7 @@ interface ClaudeAccountsViewProps {
   editorError?: string;
   busy?: boolean;
   refreshingId?: string;
+  onEditorOpen?: () => void;
   onRegister: (profile: RegisterProfile) => Promise<boolean>;
   onUpdate: (profile: UpdateProfile) => Promise<boolean>;
   onRefresh: (id: string) => void;
@@ -52,12 +53,17 @@ export function ClaudeAccountsView({
   editorError,
   busy,
   refreshingId,
+  onEditorOpen,
   onRegister,
   onUpdate,
   onRefresh,
   onRetry,
 }: ClaudeAccountsViewProps) {
   const [editor, setEditor] = useState<ProfileEditor | null>(null);
+  const openEditor = (next: ProfileEditor) => {
+    onEditorOpen?.();
+    setEditor(next);
+  };
   return (
     <>
       <SettingsSection
@@ -67,7 +73,7 @@ export function ClaudeAccountsView({
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setEditor({ type: 'add' })}
+            onClick={() => openEditor({ type: 'add' })}
             disabled={!accounts || busy}
           >
             Add Claude profile
@@ -101,6 +107,11 @@ export function ClaudeAccountsView({
                 {account.email && !account.authenticated && (
                   <p className="text-xs text-muted-foreground">Sign in required</p>
                 )}
+                {account.kind === 'NATIVE_DEFAULT' && !account.authenticated && (
+                  <p className="text-xs text-muted-foreground">
+                    Run <code>ff claude auth login</code> in your terminal.
+                  </p>
+                )}
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 {account.kind === 'MANAGED' && (
@@ -109,7 +120,7 @@ export function ClaudeAccountsView({
                     size="sm"
                     aria-label={`Rename ${account.label}`}
                     disabled={busy}
-                    onClick={() => setEditor({ type: 'rename', account })}
+                    onClick={() => openEditor({ type: 'rename', account })}
                   >
                     Rename
                   </Button>
@@ -177,6 +188,7 @@ function ProfileDialog({
 }) {
   const [label, setLabel] = useState(editor.type === 'rename' ? editor.account.label : '');
   const [configDir, setConfigDir] = useState('');
+  const [submitted, setSubmitted] = useState(false);
   const labelId = useId();
   const directoryId = useId();
   const isAdding = editor.type === 'add';
@@ -201,6 +213,7 @@ function ProfileDialog({
           onSubmit={(event) => {
             event.preventDefault();
             if (!busy && label.trim() && (!isAdding || configDir.trim())) {
+              setSubmitted(true);
               void onSubmit({ label: label.trim(), configDir: configDir.trim() });
             }
           }}
@@ -238,7 +251,7 @@ function ProfileDialog({
               />
             </div>
           )}
-          {error && (
+          {submitted && error && (
             <StatusCallout tone="warning" role="alert">
               {error}
             </StatusCallout>

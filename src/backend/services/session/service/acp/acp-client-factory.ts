@@ -366,8 +366,10 @@ export class AcpClientFactory {
               params.discardFailedResumeReplay?.();
             }
           ).then(async (sessionInfo) => {
-            if (options.claudeAccountContext) {
-              await verifyClaudeSessionAccount(connection, options.claudeAccountContext.email);
+            const profile = options.claudeAccountContext;
+            if (profile && profile.accountId !== null) {
+              await verifyClaudeSessionAccount(connection, profile.email);
+              await profile.recheckIdentity();
             }
             return sessionInfo;
           }),

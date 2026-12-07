@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   claudeAccountMetadataSchema,
   type ClaudeAccountMetadata,
@@ -31,11 +30,12 @@ export async function restoreClaudeAccountMetadata(
       where: { id: row.id },
       select: { id: true },
     });
-    const id = collision
-      ? `imported-claude-${createHash('sha256').update(row.identityKey).digest('hex')}`
-      : row.id;
-    await tx.claudeAccount.create({ data: { ...row, id, configDir: null } });
-    ids.set(row.id, id);
+    const { id, ...profile } = row;
+    const { id: restoredId } = await tx.claudeAccount.create({
+      data: { ...profile, id: collision ? undefined : id, configDir: null },
+      select: { id: true },
+    });
+    ids.set(id, restoredId);
   }
   return ids;
 }

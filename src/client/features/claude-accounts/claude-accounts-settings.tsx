@@ -21,15 +21,20 @@ export function ClaudeAccountsSettings() {
   return (
     <ClaudeAccountsView
       accounts={accounts.data}
-      loading={accounts.isFetching && !accounts.data}
+      loading={accounts.isPending && !accounts.error}
       error={accounts.error?.message}
       mutationError={update.error?.message ?? refresh.error?.message}
       editorError={register.error?.message ?? update.error?.message}
       refreshingId={refresh.isPending ? refresh.variables?.id : undefined}
       busy={register.isPending || update.isPending || refresh.isPending}
+      onEditorOpen={() => {
+        register.reset();
+        update.reset();
+      }}
       onRegister={async (profile) => {
         register.reset();
         update.reset();
+        refresh.reset();
         try {
           await register.mutateAsync(profile);
           return true;

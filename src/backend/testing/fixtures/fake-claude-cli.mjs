@@ -33,7 +33,7 @@
 // the temporary directory), receives one JSON line per invocation (`argv`) and one per control
 // request the fake answers (`control`), so a sandbox run can show that every Claude launch reached
 // the fake. The widget spike also writes prose in the Claude history format.
-// Directories named ff-profile-low and ff-profile-high simulate two accounts with distinct
+// Directories named ff-profile-low and ff-profile-high simulate accounts with distinct
 // quotas and persistent history. A signed-out marker simulates revoking a profile login.
 //
 // Guesses. The recording scrubs these values, so the fake uses plausible ones:
@@ -125,7 +125,9 @@ const configDir = process.env.CLAUDE_CONFIG_DIR?.trim() || null;
 if (!(configDir && isAbsolute(configDir) && insideTempDir(configDir))) {
   refuse('CLAUDE_CONFIG_DIR must be set to a directory inside the OS temporary directory.');
 }
-const profile = /^(?:ff-profile)-(low|high)$/.exec(basename(configDir))?.[1];
+const profileMatch = /^ff-profile-((low|high)(?:-\d+)?)$/.exec(basename(configDir));
+const profileName = profileMatch?.[1];
+const profile = profileMatch?.[2];
 const signedOut = profile && existsSync(join(configDir, 'signed-out'));
 const callLog = process.env.FF_SANDBOX_CLAUDE_LOG?.trim() || null;
 if (callLog && !(isAbsolute(callLog) && insideTempDir(callLog))) {
@@ -173,7 +175,7 @@ function parseOptions(list) {
 const options = parseOptions(args);
 
 const account = {
-  email: `${profile ?? 'sandbox'}@factory-factory.invalid`,
+  email: `${profileName ?? 'sandbox'}@factory-factory.invalid`,
   organization: 'Sandbox organisation',
   subscriptionType: 'max',
   apiProvider: 'firstParty',
@@ -346,7 +348,7 @@ function recordHistory(type, message, uuid, timestamp) {
     return;
   }
   if (!/^[a-z0-9_-]+$/i.test(session.id) || !insideTempDir(transcriptPath)) {
-    refuse('The widget scenario requires a sandbox-local transcript path.');
+    refuse('The session requires a sandbox-local transcript path.');
   }
   mkdirSync(dirname(transcriptPath), { recursive: true });
   appendFileSync(
@@ -896,7 +898,7 @@ function answerControl(request) {
 function startSession() {
   const canResume =
     profile && !signedOut && insideTempDir(transcriptPath) && existsSync(transcriptPath);
-  if ((options.has('resume') && !canResume) || options.has('continue')) {
+  if ((typeof options.get('resume') === 'string' && !canResume) || options.has('continue')) {
     process.stderr.write(
       `No conversation found with session ID: ${options.get('resume') || '(latest)'}\n`
     );

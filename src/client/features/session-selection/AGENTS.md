@@ -57,6 +57,7 @@ storage validates.
 - `use-session-launch-selection.ts`: the draft, the options query and the launch
   settings; `launch-options-state.ts` resolves effective choices and which are
   invalid; `launch-selection-snapshot.ts` is the draft's restorable form.
-- `session-launch-controls.tsx`: the thinking, Access and Plan controls.
+- `session-launch-controls.tsx`: the thinking, Access and Plan controls and
+  `LaunchAccountPicker`.
 - `provider-model-picker.tsx`, `provider-model-submenu.tsx`: provider and model.
 - `new-session-account-action.tsx`: the provider account choice for a new chat.

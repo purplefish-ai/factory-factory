@@ -113,7 +113,10 @@ async function startClient(
       ...(profile
         ? {
             claudeAccountContext: {
+              accountId: profile,
               env: { ...nativeEnv, CLAUDE_CONFIG_DIR: join(home.dir, profile) },
+              email: `${profile.replace('ff-profile-', '')}@factory-factory.invalid`,
+              recheckIdentity: async () => undefined,
             },
           }
         : {}),

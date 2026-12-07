@@ -112,6 +112,13 @@ describe('SessionStartupCoordinator', () => {
       claudeAccountId: 'work',
       claudeConfigDir: '/profiles/work',
     });
+    const profile = h.runtimeManager.getOrCreateClient.mock.calls[0]?.[1].claudeAccountContext;
+    expect(profile?.accountId).toBe('work');
+    if (profile?.accountId) {
+      getRuntimeContext.mockRejectedValueOnce(new Error('Pinned identity changed'));
+      await expect(profile.recheckIdentity()).rejects.toThrow('Pinned identity changed');
+      expect(getRuntimeContext).toHaveBeenNthCalledWith(2, 'work', '/tmp/workspace');
+    }
   });
 
   it('fails startup when the saved Claude profile no longer verifies', async () => {

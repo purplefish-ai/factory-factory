@@ -70,9 +70,13 @@ describe('constructed session data service', () => {
     }
   );
 
-  it.each(['ordinary', 'limited'] as const)(
-    'binds the selected Claude profile before %s persistence',
-    async (kind) => {
+  it.each([
+    { accountId: undefined, persisted: 'auto-choice' },
+    { accountId: 'work', persisted: 'work' },
+  ])(
+    'reserves the Claude profile before both session writes (%j)',
+    async ({ accountId, persisted }) => {
+      const events: string[] = [];
       const observeReservation = vi.fn();
       const service = createSessionDataService({
         providerResolver: {
@@ -81,28 +85,47 @@ describe('constructed session data service', () => {
             .mockResolvedValue({ provider: 'CLAUDE', model: 'sonnet' }),
         },
         claudeAccounts: {
-          withAccountReservation(selection, create) {
+          async withAccountReservation(selection, create) {
             observeReservation(selection);
-            return create('work');
+            events.push('reservation');
+            const result = await create(selection.accountId ?? 'auto-choice');
+            events.push('release');
+            return result;
           },
         },
       });
-      const supplied = { ...input, reasoningEffort: 'high' };
-      if (kind === 'ordinary') {
-        await service.createAgentSession(supplied);
-      } else {
-        await service.createAgentSessionWithinWorkspaceLimit({ ...supplied, maxSessions: 3 });
-      }
-      const write =
-        kind === 'ordinary'
-          ? agentSessionAccessor.create
-          : agentSessionAccessor.createWithinWorkspaceLimit;
-      expect(observeReservation).toHaveBeenCalledWith({
-        accountId: undefined,
-        model: 'sonnet',
-        reasoningEffort: 'high',
+      vi.mocked(agentSessionAccessor.create).mockImplementation(async () => {
+        events.push('ordinary write');
+        return createLifecycleTestSession();
       });
-      expect(write).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'work' }));
+      vi.mocked(agentSessionAccessor.createWithinWorkspaceLimit).mockImplementation(async () => {
+        events.push('limited write');
+        return { outcome: 'created', session: createLifecycleTestSession() };
+      });
+      const supplied = { ...input, reasoningEffort: 'high', claudeAccountId: accountId };
+      await service.createAgentSession(supplied);
+      await service.createAgentSessionWithinWorkspaceLimit({ ...supplied, maxSessions: 3 });
+
+      expect(observeReservation.mock.calls).toEqual([
+        [{ accountId, model: 'sonnet', reasoningEffort: 'high' }],
+        [{ accountId, model: 'sonnet', reasoningEffort: 'high' }],
+      ]);
+      expect(events).toEqual([
+        'reservation',
+        'ordinary write',
+        'release',
+        'reservation',
+        'limited write',
+        'release',
+      ]);
+      for (const write of [
+        agentSessionAccessor.create,
+        agentSessionAccessor.createWithinWorkspaceLimit,
+      ]) {
+        expect(write).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ claudeAccountId: persisted })
+        );
+      }
     }
   );
 

@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configService } from '@/backend/services/config.service';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import { processAttachmentsAndBuildContent } from '@/backend/services/session/service/attachments/attachment-processing';
 import { combineBatchContents } from '@/backend/services/session/service/dispatch/session-dispatch-batch';
 import { buildTranscriptFromHistory } from '@/backend/services/session/service/store/session-transcript';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import { MAX_IMAGE_SIZE } from '@/shared/attachment-limits';
+import { loadProviderHistoryTranscript } from './provider-history-transcript-loader';
 import { claudeSessionHistoryLoaderService } from './session-history-loader.service';
 
 function encodeProjectPath(cwd: string): string {
@@ -99,6 +101,77 @@ describe('claudeSessionHistoryLoaderService', () => {
         configDir,
       })
     ).toMatchObject({ status: 'loaded', history: [{ content: 'Work' }] });
+  });
+
+  it('keeps the selected Claude profile during the cross-project fallback scan', async () => {
+    const providerSessionId = 'native-only-conversation';
+    const configDir = join(tempDir, 'work-profile');
+    const history = [{ type: 'user', message: { role: 'user', content: 'Original project' } }];
+    writeSessionFile({
+      claudeConfigDir: tempDir,
+      cwd: '/old-project',
+      providerSessionId,
+      entries: history,
+    });
+    writeSessionFile({
+      claudeConfigDir: configDir,
+      cwd: '/other-project',
+      providerSessionId: 'unrelated',
+      entries: history,
+    });
+
+    await expect(
+      claudeSessionHistoryLoaderService.loadSessionHistory({
+        providerSessionId,
+        workingDir: '/new-project',
+      })
+    ).resolves.toMatchObject({ status: 'loaded' });
+    await expect(
+      claudeSessionHistoryLoaderService.loadSessionHistory({
+        providerSessionId,
+        workingDir: '/new-project',
+        configDir,
+      })
+    ).resolves.toEqual({ status: 'not_found' });
+  });
+
+  it('reports unavailable history for an unlinked Claude profile without searching Native default', async () => {
+    const providerSessionId = 'unlinked-conversation';
+    const workingDir = '/work';
+    writeSessionFile({
+      claudeConfigDir: tempDir,
+      cwd: workingDir,
+      providerSessionId,
+      entries: [{ type: 'user', message: { role: 'user', content: 'Native-only history' } }],
+    });
+    const profile = vi
+      .spyOn(claudeAccountService, 'getHistoryContext')
+      .mockRejectedValue(new Error('Link this Claude account'));
+    try {
+      await expect(
+        claudeSessionHistoryLoaderService.loadSessionHistory({
+          providerSessionId,
+          workingDir,
+          accountId: 'work',
+        })
+      ).resolves.toEqual({ status: 'not_found' });
+      await expect(
+        loadProviderHistoryTranscript(
+          'session',
+          {
+            provider: 'CLAUDE',
+            providerSessionId,
+            providerMetadata: null,
+            claudeAccountId: 'work',
+            workspace: { worktreePath: workingDir },
+          },
+          providerSessionId,
+          () => true
+        )
+      ).resolves.toEqual({ status: 'not_found' });
+    } finally {
+      profile.mockRestore();
+    }
   });
 
   it('parses only lines containing onlyLinesContaining, keeping line-based timestamps', async () => {

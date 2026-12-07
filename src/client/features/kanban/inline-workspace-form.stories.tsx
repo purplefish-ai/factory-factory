@@ -80,7 +80,7 @@ function previewResponse(path: string, input: unknown, provider: ChatProvider) {
     return previewLaunchOptions(input);
   }
   const responses: Record<string, unknown> = {
-    'claudeAccounts.list': () => [],
+    'claudeAccounts.list': [],
     'codexAccounts.list': [
       { id: 'personal', label: 'Personal', authenticated: true, enabled: true },
       { id: 'work', label: 'Work', authenticated: true, enabled: true },

@@ -168,3 +168,14 @@ it('accepts an available managed Claude profile when the default chat uses Auto'
     'ff claude auth login'
   );
 });
+
+it.each([
+  ['disabled', { enabled: false, authenticated: true }],
+  ['signed out', { enabled: true, authenticated: false }],
+] as const)('offers managed Claude login when the only profile is %s', (_label, profile) => {
+  state.health.claude.isAuthenticated = false;
+  state.claudeAccounts = [{ id: 'work', ...profile }];
+  expect(
+    renderToStaticMarkup(<ProviderCliWarning provider="CLAUDE" allowManagedClaude />)
+  ).toContain('ff claude auth login');
+});

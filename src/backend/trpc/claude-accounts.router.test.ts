@@ -85,4 +85,18 @@ describe('Claude account transport', () => {
       configDir: '/profiles/work',
     });
   });
+  it('forwards account updates, refresh and usage reads', async () => {
+    const { caller, service } = setup();
+    await expect(
+      caller.update({ id: account.id, label: 'Work laptop', enabled: false })
+    ).resolves.toEqual(account);
+    expect(service.updateAccount).toHaveBeenCalledExactlyOnceWith(account.id, {
+      label: 'Work laptop',
+      enabled: false,
+    });
+    await expect(caller.refresh({ id: account.id })).resolves.toEqual(account);
+    expect(service.refreshAccount).toHaveBeenCalledExactlyOnceWith(account.id);
+    await expect(caller.getUsage({ id: account.id })).resolves.toEqual(usage);
+    expect(service.getUsage).toHaveBeenCalledExactlyOnceWith(account.id);
+  });
 });

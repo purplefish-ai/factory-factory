@@ -307,7 +307,7 @@ export class ClaudeAccountService {
 
   async getEnabledProfileIds(): Promise<string[]> {
     const rows = await this.dependencies.list();
-    return rows.filter((row) => row.enabled && row.configDir !== null).map((row) => row.id);
+    return rows.filter((row) => row.enabled).map((row) => row.id);
   }
 
   async getAccounts(): Promise<ClaudeAccountSummary[]> {

@@ -1,4 +1,3 @@
-import type { ClaudeRuntimeContext } from '@/backend/services/claude-accounts';
 import {
   codexAccountService,
   type CodexRuntimeContext,
@@ -6,6 +5,7 @@ import {
 } from '@/backend/services/codex-accounts';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
+import type { AcpClientOptions } from '@/backend/services/session/service/acp';
 
 export type SessionCodexAccountPort = Pick<typeof codexAccountService, 'getRuntimeContext'>;
 export type SessionClaudeAccountPort = Pick<typeof claudeAccountService, 'getRuntimeContext'>;
@@ -17,7 +17,9 @@ export async function resolveSessionProviderAccount(
   claudeAccounts: SessionClaudeAccountPort = claudeAccountService
 ): Promise<{
   codexAccountContext?: CodexRuntimeContext;
-  claudeAccountContext?: ClaudeRuntimeContext;
+  claudeAccountContext?: NonNullable<AcpClientOptions['claudeAccountContext']> & {
+    configDir: string;
+  };
 }> {
   if (session.provider === 'CODEX') {
     return {
@@ -26,14 +28,34 @@ export async function resolveSessionProviderAccount(
       ),
     };
   }
-  return session.claudeAccountId
-    ? {
-        claudeAccountContext: await claudeAccounts.getRuntimeContext(
-          session.claudeAccountId,
-          workingDir
-        ),
-      }
-    : {};
+  if (!session.claudeAccountId) {
+    return {};
+  }
+  const context = await claudeAccounts.getRuntimeContext(session.claudeAccountId, workingDir);
+  const { accountId, configDir, env, email } = context;
+  if (accountId === null) {
+    return { claudeAccountContext: { accountId, configDir, env } };
+  }
+  return {
+    claudeAccountContext: {
+      accountId,
+      configDir,
+      env,
+      email,
+      async recheckIdentity() {
+        // The adapter reports email but omits UUID and organization ID. Re-read
+        // the native worktree identity against the persisted account binding.
+        const current = await claudeAccounts.getRuntimeContext(accountId, workingDir);
+        if (
+          current.accountId !== accountId ||
+          current.configDir !== configDir ||
+          current.email?.toLowerCase() !== email?.toLowerCase()
+        ) {
+          throw new Error('The Claude profile identity changed during startup.');
+        }
+      },
+    },
+  };
 }
 
 export function assertSessionAccountBinding(

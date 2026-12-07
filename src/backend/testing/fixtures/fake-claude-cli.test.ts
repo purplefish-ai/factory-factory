@@ -1,6 +1,15 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -224,6 +233,46 @@ describe('the command line', () => {
     });
     await expect(
       run(process.execPath, [fakePath, ...streamArgs, `--resume=${sessionId}`], { env })
+    ).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining(`No conversation found with session ID: ${sessionId}`),
+    });
+  });
+});
+
+describe('registered profile fixtures', () => {
+  it.each([
+    ['low', 3, 6],
+    ['high', 83, 86],
+  ])('reports %s profile quota', async (profile, fiveHour, weekly) => {
+    const { dir, env } = sandboxEnv();
+    const session = startSession({ ...env, CLAUDE_CONFIG_DIR: join(dir, `ff-profile-${profile}`) });
+    expect((await session.control('get_usage')).response).toMatchObject({
+      rate_limits_available: true,
+      rate_limits: { five_hour: { utilization: fiveHour }, seven_day: { utilization: weekly } },
+    });
+  });
+
+  it('resumes a saved profile session until the profile signs out', async () => {
+    const { dir, env } = sandboxEnv();
+    const configDir = join(dir, 'ff-profile-low');
+    const projectDir = join(configDir, 'projects', process.cwd().replace(/[^A-Za-z0-9]/g, '-'));
+    mkdirSync(projectDir, { recursive: true });
+    writeFileSync(join(projectDir, `${sessionId}.jsonl`), '');
+    const profileEnv = { ...env, CLAUDE_CONFIG_DIR: configDir };
+    const resumeArgs = [...streamArgs, `--resume=${sessionId}`];
+    const resumed = startSession(profileEnv, resumeArgs);
+    expect(await resumed.control('initialize')).toMatchObject({ subtype: 'success' });
+    const closed = once(resumed.child, 'close');
+    resumed.child.stdin.end();
+    await expect(closed).resolves.toEqual([0, null]);
+
+    writeFileSync(join(configDir, 'signed-out'), '');
+    await expect(
+      run(process.execPath, [fakePath, 'auth', 'status', '--json'], { env: profileEnv })
+    ).rejects.toMatchObject({ code: 1, stdout: expect.stringContaining('"loggedIn": false') });
+    await expect(
+      run(process.execPath, [fakePath, ...resumeArgs], { env: profileEnv })
     ).rejects.toMatchObject({
       code: 1,
       stderr: expect.stringContaining(`No conversation found with session ID: ${sessionId}`),
