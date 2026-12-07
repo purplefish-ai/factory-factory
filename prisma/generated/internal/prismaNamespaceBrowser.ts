@@ -404,6 +404,7 @@ export const UserSettingsScalarFieldEnum = {
   userId: 'userId',
   preferredIde: 'preferredIde',
   customIdeCommand: 'customIdeCommand',
+  newProjectDirectory: 'newProjectDirectory',
   playSoundOnComplete: 'playSoundOnComplete',
   notificationSoundPath: 'notificationSoundPath',
   childWorkspacesEnabled: 'childWorkspacesEnabled',

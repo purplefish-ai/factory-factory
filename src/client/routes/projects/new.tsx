@@ -10,6 +10,7 @@ import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { DataImportButton } from '@/client/features/data-import/data-import-button';
 import { useProjectHeaderNavigation } from '@/client/features/navigation';
 import { GithubUrlForm } from '@/client/features/project/github-url-form';
+import { NewProjectForm } from '@/client/features/project/new-project-form';
 import { OnboardingCliHealth } from '@/client/features/project/onboarding-cli-health';
 import {
   ProjectRepoForm,
@@ -17,6 +18,7 @@ import {
 } from '@/client/features/project/project-repo-form';
 import { SetupTerminalModal } from '@/client/features/project/setup-terminal-modal';
 import type { ScriptType } from '@/client/features/project/startup-script-form';
+import { useNewProject } from '@/client/features/project/use-new-project';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { Logo } from '@/client/layouts/app-shell/logo';
 import { runInBackground } from '@/client/lib/background-task';
@@ -26,7 +28,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { parseGithubUrl } from '@/shared/github-url';
 
-type ProjectSource = 'local' | 'github';
+type ProjectSource = 'new' | 'local' | 'github';
 
 export default function NewProjectPage() {
   const navigate = useNavigate();
@@ -77,8 +79,12 @@ export default function NewProjectPage() {
     error: authError,
     refetch: refetchAuth,
   } = trpc.project.checkGithubAuth.useQuery(undefined, {
-    enabled: source === 'github',
+    // The New tab needs the signed-in user too, to offer creating a GitHub repository.
+    enabled: source === 'github' || source === 'new',
   });
+
+  const githubUser = authStatus?.authenticated ? (authStatus.user ?? null) : null;
+  const newProject = useNewProject({ githubUser, isCheckingAuth });
 
   const hasExistingProjects = projects && projects.length > 0;
   const selectedProject = projects?.find((project) => project.slug === selectedProjectSlug);
@@ -201,7 +207,32 @@ export default function NewProjectPage() {
     submittingLabel: 'Cloning…',
   };
 
-  const sourceSelector = (
+  const newFormProps = {
+    ...newProject,
+    githubUser,
+    isCheckingAuth,
+    authError,
+    isRetryingAuth: githubFormProps.isRetryingAuth,
+    githubCliMissing:
+      authStatus?.authenticated === false && /not installed/i.test(authStatus.error ?? ''),
+    onRetryAuth: githubFormProps.onRetryAuth,
+    onOpenTerminal: githubFormProps.onOpenTerminal,
+    submitLabel: 'Create project',
+    submittingLabel: 'Creating…',
+  };
+
+  /** The three sources; `idPrefix` keeps ids unique between the onboarding and normal views. */
+  const renderSources = ({
+    idPrefix,
+    localHelperText,
+    footerActions,
+    submitFullWidth,
+  }: {
+    idPrefix: string;
+    localHelperText: string;
+    footerActions?: React.ReactNode;
+    submitFullWidth?: boolean;
+  }) => (
     <Tabs value={source} onValueChange={(v) => setSource(v as ProjectSource)}>
       <TabsList className="w-full">
         <TabsTrigger value="local" className="flex-1">
@@ -210,20 +241,43 @@ export default function NewProjectPage() {
         <TabsTrigger value="github" className="flex-1">
           GitHub URL
         </TabsTrigger>
+        <TabsTrigger value="new" className="flex-1">
+          New
+        </TabsTrigger>
       </TabsList>
       <TabsContent value="local">
         <ProjectRepoForm
           {...localFormProps}
-          helperText="Path to a git repository on your local machine."
-          idPrefix="onboard"
-          submitFullWidth
+          helperText={localHelperText}
+          idPrefix={idPrefix}
+          footerActions={footerActions}
+          submitFullWidth={submitFullWidth}
         />
       </TabsContent>
       <TabsContent value="github">
-        <GithubUrlForm {...githubFormProps} idPrefix="onboard-gh" submitFullWidth />
+        <GithubUrlForm
+          {...githubFormProps}
+          idPrefix={`${idPrefix}-gh`}
+          footerActions={footerActions}
+          submitFullWidth={submitFullWidth}
+        />
+      </TabsContent>
+      <TabsContent value="new">
+        <NewProjectForm
+          {...newFormProps}
+          idPrefix={`${idPrefix}-create`}
+          footerActions={footerActions}
+          submitFullWidth={submitFullWidth}
+        />
       </TabsContent>
     </Tabs>
   );
+
+  const sourceSelector = renderSources({
+    idPrefix: 'onboard',
+    localHelperText: 'Path to a git repository on your local machine.',
+    submitFullWidth: true,
+  });
 
   if (projects === undefined) {
     if (projectsError) {
@@ -277,7 +331,7 @@ export default function NewProjectPage() {
             <CardHeader>
               <CardTitle>Get started</CardTitle>
               <CardDescription>
-                Add your first repository to begin using FactoryFactory.
+                Add your first repository, or create a new one, to begin using FactoryFactory.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -343,42 +397,21 @@ export default function NewProjectPage() {
       <Card>
         <CardHeader>
           <CardTitle>Repository details</CardTitle>
-          <CardDescription>Provide a local path or clone from GitHub.</CardDescription>
+          <CardDescription>
+            Provide a local path, clone from GitHub, or create a new repository.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <Tabs value={source} onValueChange={(v) => setSource(v as ProjectSource)}>
-            <TabsList className="w-full">
-              <TabsTrigger value="local" className="flex-1">
-                Local Path
-              </TabsTrigger>
-              <TabsTrigger value="github" className="flex-1">
-                GitHub URL
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="local">
-              <ProjectRepoForm
-                {...localFormProps}
-                helperText="Path to a git repository on your local machine. The project name will be derived from the directory name."
-                idPrefix="new"
-                footerActions={
-                  <Button variant="secondary" asChild>
-                    <Link to={selectedProjectHref}>Cancel</Link>
-                  </Button>
-                }
-              />
-            </TabsContent>
-            <TabsContent value="github">
-              <GithubUrlForm
-                {...githubFormProps}
-                idPrefix="new-gh"
-                footerActions={
-                  <Button variant="secondary" asChild>
-                    <Link to={selectedProjectHref}>Cancel</Link>
-                  </Button>
-                }
-              />
-            </TabsContent>
-          </Tabs>
+          {renderSources({
+            idPrefix: 'new',
+            localHelperText:
+              'Path to a git repository on your local machine. The project name will be derived from the directory name.',
+            footerActions: (
+              <Button variant="secondary" asChild>
+                <Link to={selectedProjectHref}>Cancel</Link>
+              </Button>
+            ),
+          })}
         </CardContent>
       </Card>
 

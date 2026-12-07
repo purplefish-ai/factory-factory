@@ -723,10 +723,12 @@ describe('DataBackupService', () => {
       const exported = await dataBackupService.exportData('test');
       expect(exported.meta.schemaVersion).toBe(8);
       expect(exported.data.userSettings?.turnLimitMinutes).toBe(120);
+      expect(exported.data.userSettings?.newProjectDirectory).toBe('/projects/new');
       await dataBackupService.importData(exported);
       expect(mockTx.userSettings.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           turnLimitMinutes: 120,
+          newProjectDirectory: '/projects/new',
           ticketDispatchPrompt: mockUserSettings.ticketDispatchPrompt,
           automationPermissions: 'YOLO',
         }),

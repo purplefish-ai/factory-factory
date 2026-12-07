@@ -122,6 +122,7 @@ interface SystemConfig {
   baseDir: string;
   worktreeBaseDir: string;
   reposDir: string;
+  projectsDir: string;
   debugLogDir: string;
   acpTraceLogsPath: string;
   claudeConfigDir: string;
@@ -294,6 +295,7 @@ function loadSystemConfig(): SystemConfig {
     baseDir,
     worktreeBaseDir,
     reposDir: env.REPOS_DIR ? expandEnvVars(env.REPOS_DIR, expandedEnv) : join(baseDir, 'repos'),
+    projectsDir: join(baseDir, 'projects'),
     debugLogDir,
     acpTraceLogsPath: env.ACP_TRACE_LOGS_PATH ?? join(debugLogDir, 'acp-events'),
     claudeConfigDir: env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'),
@@ -575,6 +577,14 @@ class ConfigService {
    */
   getReposDir(): string {
     return this.config.reposDir;
+  }
+
+  /**
+   * Built-in parent directory for projects created in the app, used when the
+   * user has not saved a default directory in Settings.
+   */
+  getProjectsDir(): string {
+    return this.config.projectsDir;
   }
 
   /**

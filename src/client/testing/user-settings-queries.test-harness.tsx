@@ -42,6 +42,7 @@ export const TEST_USER_SETTINGS = {
   turnLimitMinutes: null as number | null,
   preferredIde: 'cursor',
   customIdeCommand: null as string | null,
+  newProjectDirectory: null as string | null,
   playSoundOnComplete: true,
   childWorkspacesEnabled: true,
   ticketDispatchPrompt: null as string | null,

@@ -3,6 +3,13 @@ export type { AgentIssueEventPage, AgentIssueEventRequest } from '@/shared/agent
 // --- GitHub CLI auth check ---
 export { type AuthCheckResult, checkGithubAuth } from './service/github-cli/auth-check';
 
+// --- GitHub repository creation ---
+export {
+  createGithubRepository,
+  type RepositoryAvailability,
+  type RepositoryVisibility,
+} from './service/github-cli/repository';
+
 // --- Adversarial-review code review posting ---
 export {
   type CodeReviewComment,

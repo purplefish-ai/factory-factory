@@ -5,6 +5,7 @@
  * Used when database migrations require a reset.
  */
 import type { z } from 'zod';
+import { normalizeNewProjectDirectory } from '@/backend/orchestration/new-project.orchestrator';
 import {
   exportSlackConnectionsRecovery,
   planSlackConnectionsRecovery,
@@ -18,6 +19,7 @@ import {
   restoreCodexAccountMetadata,
   resolveRestoredCodexAccountId as restoredAccountId,
 } from '@/backend/services/codex-accounts';
+import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   exportPeriodicConfigRecovery,
@@ -34,6 +36,7 @@ import {
 } from '@/backend/services/settings/resources/data-backup.accessor';
 import {
   projectManagementService,
+  resolveRealPath,
   workspaceDataService,
   workspacePrSnapshotService,
   workspaceChildHistoryService,
@@ -51,7 +54,6 @@ import type {
   exportedAgentSessionSchema,
   exportedProjectSchema,
   exportedTerminalSessionSchema,
-  exportedUserSettingsSchema,
 } from '@/shared/schemas/export-data.schema';
 import { Prisma } from '@prisma-gen/client';
 import { planLegacyImport } from './data-backup-legacy-collisions';
@@ -67,10 +69,25 @@ import {
   recordStoppedProcess,
   type InertImportReport,
 } from './data-backup-runtime';
+import { importUserSettings } from './data-backup-user-settings';
 
 type TransactionClient = DataBackupTransactionClient;
 
 const logger = createLogger('data-backup');
+
+/** A backed-up default directory is kept only if Settings would accept it here. */
+function acceptNewProjectDirectory(directory: string): string | null {
+  try {
+    return normalizeNewProjectDirectory(directory, {
+      reposDir: () => configService.getReposDir(),
+      realPath: resolveRealPath,
+      checkProjectLocation: (target) => projectManagementService.checkProjectLocation(target),
+    });
+  } catch (error) {
+    logger.warn('Dropped a backed-up default directory for new projects', { directory, error });
+    return null;
+  }
+}
 
 function planAutomationDefinitionImport(
   tx: TransactionClient,
@@ -104,7 +121,6 @@ type ExportedProject = z.infer<typeof exportedProjectSchema>;
 type ExportedWorkspace = ExportData['data']['workspaces'][number];
 type ExportedAgentSession = z.infer<typeof exportedAgentSessionSchema>;
 type ExportedTerminalSession = z.infer<typeof exportedTerminalSessionSchema>;
-type ExportedUserSettings = z.infer<typeof exportedUserSettingsSchema>;
 
 // ============================================================================
 // Helpers
@@ -513,65 +529,6 @@ async function importTerminalSessions(
   return counter;
 }
 
-async function importUserSettings(
-  settings: ExportedUserSettings | null,
-  tx: TransactionClient
-): Promise<{ imported: boolean; skipped: boolean }> {
-  if (!settings) {
-    return { imported: false, skipped: false };
-  }
-
-  const existing = await tx.userSettings.findFirst({ where: { userId: 'default' } });
-  if (existing) {
-    return { imported: false, skipped: true };
-  }
-
-  await tx.userSettings.create({
-    data: {
-      userId: 'default',
-      preferredIde: settings.preferredIde,
-      customIdeCommand: settings.customIdeCommand,
-      playSoundOnComplete: settings.playSoundOnComplete,
-      childWorkspacesEnabled: settings.childWorkspacesEnabled,
-      ticketDispatchPrompt: settings.ticketDispatchPrompt,
-      notificationSoundPath: settings.notificationSoundPath,
-      // Ratchet settings
-      ratchetEnabled: settings.ratchetEnabled,
-      ratchetReplyToPrComments: settings.ratchetReplyToPrComments,
-      ratchetReviewTriggerMode: settings.ratchetReviewTriggerMode,
-      defaultSessionProvider: settings.defaultSessionProvider,
-      defaultClaudeModel: settings.defaultClaudeModel,
-      defaultCodexModel: settings.defaultCodexModel,
-      defaultClaudeReasoningEffort: settings.defaultClaudeReasoningEffort,
-      defaultCodexReasoningEffort: settings.defaultCodexReasoningEffort,
-      defaultWorkspacePermissions: settings.defaultWorkspacePermissions,
-      turnLimitMinutes: settings.turnLimitMinutes,
-      automationPermissions: settings.automationPermissions,
-      // Adversarial review settings
-      reviewerSessionProvider: settings.reviewerSessionProvider,
-      reviewerClaudeModel: settings.reviewerClaudeModel,
-      reviewerCodexModel: settings.reviewerCodexModel,
-      postReviewToGitHub: settings.postReviewToGitHub,
-      voiceModeEnabled: settings.voiceModeEnabled,
-      voiceTtsModel: settings.voiceTtsModel,
-      voiceTtsSpeed: settings.voiceTtsSpeed,
-      voiceUtteranceEndMs: settings.voiceUtteranceEndMs,
-      voiceBargeInSustainedMs: settings.voiceBargeInSustainedMs,
-      appearanceColorScheme: settings.appearanceColorScheme,
-      appearanceBackgroundColor: settings.appearanceBackgroundColor,
-      appearanceForegroundColor: settings.appearanceForegroundColor,
-      appearanceFontScale: settings.appearanceFontScale,
-      appearanceFontSans: settings.appearanceFontSans,
-      appearanceFontMono: settings.appearanceFontMono,
-      // Note: workspaceOrder and cachedSlashCommands are intentionally not imported
-      // as they are rebuild-able cache data. deepgramApiKeyEncrypted is never
-      // exported (secret), so it's left unset here too.
-    },
-  });
-
-  return { imported: true, skipped: false };
-}
-
 // ============================================================================
 // Service Class
 // ============================================================================
@@ -777,6 +734,7 @@ class DataBackupService {
           ? {
               preferredIde: userSettings.preferredIde,
               customIdeCommand: userSettings.customIdeCommand,
+              newProjectDirectory: userSettings.newProjectDirectory,
               playSoundOnComplete: userSettings.playSoundOnComplete,
               childWorkspacesEnabled: userSettings.childWorkspacesEnabled,
               ticketDispatchPrompt: userSettings.ticketDispatchPrompt,
@@ -963,7 +921,11 @@ class DataBackupService {
       const periodicHistory = historyPlan
         ? await restorePeriodicHistoryRecovery(tx, historyPlan, createdTaskIds, createdWorkspaceIds)
         : undefined;
-      const userSettings = await importUserSettings(input.data.userSettings, tx);
+      const userSettings = await importUserSettings(
+        input.data.userSettings,
+        tx,
+        acceptNewProjectDirectory
+      );
 
       return {
         recovery: createRecoveryImportReport(

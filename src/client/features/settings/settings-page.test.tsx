@@ -108,6 +108,9 @@ vi.mock('./data-backup-section', () => ({
 vi.mock('./ide-settings-section', () => ({
   IdeSettingsSection: () => createElement('section', null, 'IDE settings'),
 }));
+vi.mock('./new-project-directory-section', () => ({
+  NewProjectDirectorySection: () => createElement('section', null, 'New projects'),
+}));
 vi.mock('./ratchet-settings-section', () => ({
   RatchetSettingsSection: () => createElement('section', null, 'Ratchet Pull Requests'),
 }));

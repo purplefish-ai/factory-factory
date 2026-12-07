@@ -425,6 +425,7 @@ const fakeSystemConfig = {
   baseDir: '/tmp/factory-factory',
   worktreeBaseDir: '/tmp/factory-factory/worktrees',
   reposDir: '/tmp/factory-factory/repos',
+  projectsDir: '/tmp/factory-factory/projects',
   debugLogDir: '/tmp/factory-factory/debug',
   acpTraceLogsPath: '/tmp/factory-factory/debug/acp-events',
   claudeConfigDir: '/tmp/.claude',

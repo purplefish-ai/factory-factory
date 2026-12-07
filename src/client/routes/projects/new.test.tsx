@@ -125,6 +125,14 @@ vi.mock('@/components/ui/tabs', () => ({
     createElement('button', { type: 'button' }, children),
 }));
 
+vi.mock('@/client/features/project/use-new-project', () => ({
+  useNewProject: () => ({}),
+}));
+
+vi.mock('@/client/features/project/new-project-form', () => ({
+  NewProjectForm: () => createElement('div', null, 'New Project Form'),
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({

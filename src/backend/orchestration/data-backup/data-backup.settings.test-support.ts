@@ -6,6 +6,7 @@ export const mockUserSettings: UserSettings = {
   turnLimitMinutes: 120,
   preferredIde: 'cursor',
   customIdeCommand: null,
+  newProjectDirectory: '/projects/new',
   playSoundOnComplete: true,
   ticketDispatchPrompt: 'Implement the ticket and run tests.',
   childWorkspacesEnabled: false,

@@ -294,6 +294,60 @@ export const projectRouter = router({
       return toPublicProject(project);
     }),
 
+  // Create a brand-new repository from a name, then the project (optionally with a GitHub remote)
+  createNew: trustedLocalProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(1, 'Project name is required').max(100),
+        // Absent: the default directory from Settings.
+        parentDir: z.string().trim().min(1).optional(),
+        startupScriptCommand: z.string().optional(),
+        startupScriptPath: z.string().optional(),
+        startupScriptTimeout: z.number().min(1).max(3600).optional(),
+        // Absent: do not create a GitHub repository. Personal account only.
+        github: z
+          .object({ visibility: z.enum(['private', 'public']).default('private') })
+          .optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      if (input.startupScriptCommand && input.startupScriptPath) {
+        throw new Error('Cannot specify both startupScriptCommand and startupScriptPath');
+      }
+      const result = await ctx.appContext.services.newProject.create(input);
+      return result.status === 'created'
+        ? { ...result, project: toPublicProject(result.project) }
+        : result;
+    }),
+
+  // Where a new project would go, with no writes (for the form's preview)
+  suggestNewLocation: publicProcedure
+    .input(
+      z.object({
+        name: z.string().trim().min(1).max(100),
+        parentDir: z.string().trim().min(1).optional(),
+      })
+    )
+    .query(({ ctx, input }) => ctx.appContext.services.newProject.describe(input)),
+
+  // Whether the GitHub repository name for a new project is free on the signed-in account
+  checkGithubRepoName: publicProcedure
+    .input(z.object({ name: z.string().trim().min(1).max(100) }))
+    .query(({ ctx, input }) => ctx.appContext.services.newProject.checkGithubName(input.name)),
+
+  // Create a GitHub repository for an existing project that has none, and record it
+  publishToGithub: trustedLocalProcedure
+    .input(
+      z.object({
+        projectId: z.string(),
+        visibility: z.enum(['private', 'public']).default('private'),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { project, url } = await ctx.appContext.services.newProject.publishToGithub(input);
+      return { project: toPublicProject(project), url };
+    }),
+
   // Update a project
   update: trustedLocalProcedure
     .input(

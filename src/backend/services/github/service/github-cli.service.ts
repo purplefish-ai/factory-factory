@@ -22,6 +22,7 @@ import {
   getPRStatusDetails,
 } from './github-cli/pr-details';
 import { findRecentlyCreatedPR, type RecentPullRequestLookup } from './github-cli/recent-pr';
+import type { RepositoryAvailability } from './github-cli/repository';
 import {
   collectResolvedReviewCommentIds,
   type TruncatedResolvedThread,
@@ -138,6 +139,25 @@ class GitHubCLIService {
     if (missingCli || classifyError(error) === 'auth_required') {
       this.cachedHealth = null;
       this.reviewRequests.invalidate();
+    }
+  }
+
+  /**
+   * Whether `owner/name` is free on GitHub. It goes through the shared read path
+   * (process budget, singleflight, rate-limit and connectivity fast-fail), so
+   * repeated checks while offline or rate limited do not spawn a process each.
+   * Anything but a clear "not found" is `unknown`, which never blocks creation.
+   */
+  async checkRepositoryAvailability(owner: string, name: string): Promise<RepositoryAvailability> {
+    try {
+      await this.exec(['repo', 'view', `${owner}/${name}`, '--json', 'name'], {
+        timeout: GH_TIMEOUT_MS.repositoryLookup,
+      });
+      return 'taken';
+    } catch (error) {
+      return /could not resolve to a repository|not found/i.test(getGitHubCLIDiagnostic(error))
+        ? 'available'
+        : 'unknown';
     }
   }
 

@@ -191,6 +191,8 @@ export const userSettingsRouter = router({
           )
           .nullable()
           .optional(),
+        // Parent directory for projects created in the app; null restores the built-in default.
+        newProjectDirectory: z.string().trim().min(1).max(1024).nullable().optional(),
         playSoundOnComplete: z.boolean().optional(),
         childWorkspacesEnabled: z.boolean().optional(),
         ticketDispatchPrompt: z.string().trim().min(1).max(20_000).nullable().optional(),
@@ -227,7 +229,19 @@ export const userSettingsRouter = router({
       if (input.preferredIde === 'custom' && !input.customIdeCommand) {
         throw new Error('Custom IDE command is required when using custom IDE');
       }
-      return await ctx.appContext.services.userSettingsQueryService.update(input);
+      const { newProjectDirectory, ...rest } = input;
+      return await ctx.appContext.services.userSettingsQueryService.update({
+        ...rest,
+        // Stored absolute (a leading ~ expanded), inside FF_PROJECT_ROOT, outside the clone folder.
+        ...(typeof newProjectDirectory === 'string'
+          ? {
+              newProjectDirectory:
+                ctx.appContext.services.newProject.normalizeDirectory(newProjectDirectory),
+            }
+          : newProjectDirectory === null
+            ? { newProjectDirectory: null }
+            : {}),
+      });
     }),
 
   /**

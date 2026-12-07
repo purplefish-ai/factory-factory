@@ -66,6 +66,7 @@ describe('sessionProviderResolverService', () => {
       turnLimitMinutes: null,
       preferredIde: 'cursor',
       customIdeCommand: null,
+      newProjectDirectory: null,
       playSoundOnComplete: true,
       ticketDispatchPrompt: null,
       childWorkspacesEnabled: true,

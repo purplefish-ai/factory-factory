@@ -3,7 +3,8 @@
 Open Settings from the app navigation. Each section has its own URL, so you can
 bookmark it and use the browser's Back button:
 
-- **General** (`/admin`): notifications, preferred IDE, and chat defaults.
+- **General** (`/admin`): notifications, preferred IDE, the default directory
+  for new projects, and chat defaults.
 - **Workspace** (`/admin/workspace`): child workspaces, ticket dispatch prompts,
   and PR review defaults.
 - **Integrations** (`/admin/integrations`): Codex accounts, CLI authentication,
@@ -370,6 +371,21 @@ the field available to edit.
 
 **Test** runs the command currently in the field. Choosing Cursor or VS Code
 preserves the saved custom command for later use.
+
+## New projects
+
+**New projects** under General sets the **Default directory** where projects
+created with the **New** tab of Add project are stored. Each project gets its
+own folder inside it, named after the project. Leave it empty to use
+`<base directory>/projects`. Enter an absolute path or start with `~`; Save
+stores the expanded path, and Reset clears it. The directory need not exist yet.
+
+Saving is refused for a relative path, for the folder cloned repositories use
+(`REPOS_DIR`, or `<base directory>/repos`) or anything inside it, and, when
+`FF_PROJECT_ROOT` is set, for a directory outside that root. The saved value is
+part of a data backup. A value restored from a backup is dropped if Settings
+would not accept it on this computer (a relative path, a path outside
+`FF_PROJECT_ROOT` or inside the clone folder), so the built-in folder is used.
 
 ## Chat defaults
 

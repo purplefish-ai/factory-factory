@@ -73,6 +73,14 @@ import {
 import { searchGitHubIssues } from './orchestration/github-issue-search.orchestrator';
 import { getHostLoadBreakdown } from './orchestration/host-load-breakdown.orchestrator';
 import { getWorkspaceLinearContext } from './orchestration/linear-config.helper';
+import {
+  checkNewProjectGithubName,
+  createNewProject,
+  describeNewProject,
+  type NewProjectPorts,
+  normalizeNewProjectDirectory,
+  publishProjectToGithub,
+} from './orchestration/new-project.orchestrator';
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
@@ -92,6 +100,7 @@ import { cryptoService } from './services/crypto.service';
 import { decisionLogService } from './services/decision-log';
 import {
   checkGithubAuth,
+  createGithubRepository,
   githubCLIService,
   prFetchCoordinator,
   prSnapshotService,
@@ -160,8 +169,11 @@ import {
   getWorkspaceInitPolicy,
   gitCloneService,
   gitOpsService,
+  createNewRepositoryService,
   orphanedWorktreeService,
   projectManagementService,
+  resolveRealPath,
+  slugFromName,
   WorkspaceCreationService,
   workspaceActivityService,
   workspaceDataService,
@@ -265,6 +277,17 @@ export type ApplicationServices = BridgeServices & {
   updateProjectSettings: (
     input: Parameters<typeof updateProjectSettings>[0]
   ) => ReturnType<typeof updateProjectSettings>;
+  newProject: {
+    create: (input: Parameters<typeof createNewProject>[0]) => ReturnType<typeof createNewProject>;
+    describe: (
+      input: Parameters<typeof describeNewProject>[0]
+    ) => ReturnType<typeof describeNewProject>;
+    checkGithubName: (name: string) => ReturnType<typeof checkNewProjectGithubName>;
+    publishToGithub: (
+      input: Parameters<typeof publishProjectToGithub>[0]
+    ) => ReturnType<typeof publishProjectToGithub>;
+    normalizeDirectory: (value: string) => string;
+  };
   portShareService: PortShareService;
   hostMetricsService: HostMetricsService;
   rateLimiter: typeof rateLimiter;
@@ -542,6 +565,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.projectManagementService.updateIfStartupUnchanged(id, expected, updates),
         encrypt: (apiKey) => services.cryptoService.encrypt(apiKey),
       }),
+    newProject: createNewProjectService(() => services),
     prFetchCoordinator,
     prSnapshotService,
     prObservationService,
@@ -797,6 +821,49 @@ export function createApplication(
     lifecycle: Object.freeze(lifecycle),
     config: services.configService.getSystemConfig(),
   });
+}
+
+function createNewProjectService(
+  getServices: () => Application['services']
+): Application['services']['newProject'] {
+  const newRepositoryService = createNewRepositoryService();
+  const ports: NewProjectPorts = {
+    getSavedDirectory: async () =>
+      (await getServices().userSettingsQueryService.get()).newProjectDirectory,
+    builtInDirectory: () => getServices().configService.getProjectsDir(),
+    reposDir: () => getServices().configService.getReposDir(),
+    realPath: resolveRealPath,
+    checkProjectLocation: (repoPath) =>
+      getServices().projectManagementService.checkProjectLocation(repoPath),
+    inspectDestination: (parentDir, name) =>
+      newRepositoryService.inspectDestination(parentDir, name),
+    createRepository: (parentDir, name) => newRepositoryService.create(parentDir, name),
+    createProject: (input) =>
+      getServices().projectManagementService.create(input, {
+        worktreeBaseDir: getServices().configService.getWorktreeBaseDir(),
+      }),
+    findProject: (id) => getServices().projectManagementService.findById(id),
+    updateProject: (id, data) => getServices().projectManagementService.update(id, data),
+    pushFirstBranch: (repoPath, expected) =>
+      newRepositoryService.pushFirstBranch(repoPath, expected),
+    slugFromName,
+    github: {
+      authenticatedUser: async () => {
+        const auth = await getServices().checkGithubAuth();
+        return auth.authenticated ? (auth.user ?? null) : null;
+      },
+      checkAvailability: (owner, name) =>
+        getServices().githubCLIService.checkRepositoryAvailability(owner, name),
+      createRepository: createGithubRepository,
+    },
+  };
+  return {
+    create: (input) => createNewProject(input, ports),
+    describe: (input) => describeNewProject(input, ports),
+    checkGithubName: (name) => checkNewProjectGithubName(name, ports),
+    publishToGithub: (input) => publishProjectToGithub(input, ports),
+    normalizeDirectory: (value) => normalizeNewProjectDirectory(value, ports),
+  };
 }
 
 /**

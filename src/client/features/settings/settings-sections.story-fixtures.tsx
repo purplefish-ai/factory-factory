@@ -44,6 +44,7 @@ const defaultSettings = {
   ticketDispatchPrompt: null as string | null,
   preferredIde: 'cursor',
   customIdeCommand: null as string | null,
+  newProjectDirectory: null as string | null,
   defaultSessionProvider: 'CLAUDE',
   defaultClaudeModel: 'sonnet',
   defaultCodexModel: 'default',

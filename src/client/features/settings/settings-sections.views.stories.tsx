@@ -7,6 +7,7 @@ import { AppInfoView } from './app-info-section';
 import { ChildWorkspaceSettingsView } from './child-workspace-settings-section';
 import { DataBackupView } from './data-backup-section';
 import { IdeSettingsView } from './ide-settings-section';
+import { NewProjectDirectoryView } from './new-project-directory-section';
 import { ProjectFactoryConfigView } from './project-factory-config-card';
 import { RatchetSettingsView } from './ratchet-settings-section';
 import {
@@ -646,4 +647,83 @@ export const FailedAdversarialReviewSettings: Story = {
     await expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
     await expect(canvas.queryByRole('switch')).not.toBeInTheDocument();
   },
+};
+
+const onNewProjectDirectorySave = fn();
+const onNewProjectDirectoryReset = fn();
+
+const newProjectDirectoryViewProps = {
+  draft: null,
+  onDraftChange: fn(),
+  onSave: onNewProjectDirectorySave,
+  onReset: onNewProjectDirectoryReset,
+  isSaving: () => false,
+  isSubmitting: false,
+};
+
+/** Nothing saved: the built-in folder is used, so there is nothing to reset. */
+export const NewProjectDirectoryDefault: Story = {
+  render: () => (
+    <NewProjectDirectoryView
+      {...newProjectDirectoryViewProps}
+      query={loadedStoryQuery({ newProjectDirectory: null })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: 'Reset' })).not.toBeInTheDocument();
+  },
+};
+
+/** A saved directory, which Reset clears. */
+export const NewProjectDirectorySaved: Story = {
+  beforeEach: () => {
+    onNewProjectDirectoryReset.mockClear();
+  },
+  render: () => (
+    <NewProjectDirectoryView
+      {...newProjectDirectoryViewProps}
+      query={loadedStoryQuery({ newProjectDirectory: '/Users/ada/code' })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset' }));
+    await expect(onNewProjectDirectoryReset).toHaveBeenCalled();
+  },
+};
+
+/** An unsaved edit that Save will store. */
+export const NewProjectDirectoryEdited: Story = {
+  beforeEach: () => {
+    onNewProjectDirectorySave.mockClear();
+  },
+  render: () => (
+    <NewProjectDirectoryView
+      {...newProjectDirectoryViewProps}
+      draft="  ~/code  "
+      query={loadedStoryQuery({ newProjectDirectory: null })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Save' }));
+    await expect(onNewProjectDirectorySave).toHaveBeenCalledWith('~/code');
+  },
+};
+
+export const NewProjectDirectoryLoading: Story = {
+  render: () => (
+    <NewProjectDirectoryView {...newProjectDirectoryViewProps} query={loadingStoryQuery()} />
+  ),
+};
+
+export const NewProjectDirectoryFailed: Story = {
+  render: () => (
+    <NewProjectDirectoryView
+      {...newProjectDirectoryViewProps}
+      query={failedStoryQuery("Couldn't reach the server.")}
+    />
+  ),
 };

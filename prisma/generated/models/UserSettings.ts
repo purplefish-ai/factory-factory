@@ -48,6 +48,7 @@ export type UserSettingsMinAggregateOutputType = {
   userId: string | null
   preferredIde: string | null
   customIdeCommand: string | null
+  newProjectDirectory: string | null
   playSoundOnComplete: boolean | null
   notificationSoundPath: string | null
   childWorkspacesEnabled: boolean | null
@@ -88,6 +89,7 @@ export type UserSettingsMaxAggregateOutputType = {
   userId: string | null
   preferredIde: string | null
   customIdeCommand: string | null
+  newProjectDirectory: string | null
   playSoundOnComplete: boolean | null
   notificationSoundPath: string | null
   childWorkspacesEnabled: boolean | null
@@ -128,6 +130,7 @@ export type UserSettingsCountAggregateOutputType = {
   userId: number
   preferredIde: number
   customIdeCommand: number
+  newProjectDirectory: number
   playSoundOnComplete: number
   notificationSoundPath: number
   childWorkspacesEnabled: number
@@ -188,6 +191,7 @@ export type UserSettingsMinAggregateInputType = {
   userId?: true
   preferredIde?: true
   customIdeCommand?: true
+  newProjectDirectory?: true
   playSoundOnComplete?: true
   notificationSoundPath?: true
   childWorkspacesEnabled?: true
@@ -228,6 +232,7 @@ export type UserSettingsMaxAggregateInputType = {
   userId?: true
   preferredIde?: true
   customIdeCommand?: true
+  newProjectDirectory?: true
   playSoundOnComplete?: true
   notificationSoundPath?: true
   childWorkspacesEnabled?: true
@@ -268,6 +273,7 @@ export type UserSettingsCountAggregateInputType = {
   userId?: true
   preferredIde?: true
   customIdeCommand?: true
+  newProjectDirectory?: true
   playSoundOnComplete?: true
   notificationSoundPath?: true
   childWorkspacesEnabled?: true
@@ -397,6 +403,7 @@ export type UserSettingsGroupByOutputType = {
   userId: string
   preferredIde: string
   customIdeCommand: string | null
+  newProjectDirectory: string | null
   playSoundOnComplete: boolean
   notificationSoundPath: string | null
   childWorkspacesEnabled: boolean
@@ -462,6 +469,7 @@ export type UserSettingsWhereInput = {
   userId?: Prisma.StringFilter<"UserSettings"> | string
   preferredIde?: Prisma.StringFilter<"UserSettings"> | string
   customIdeCommand?: Prisma.StringNullableFilter<"UserSettings"> | string | null
+  newProjectDirectory?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   playSoundOnComplete?: Prisma.BoolFilter<"UserSettings"> | boolean
   notificationSoundPath?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   childWorkspacesEnabled?: Prisma.BoolFilter<"UserSettings"> | boolean
@@ -504,6 +512,7 @@ export type UserSettingsOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   preferredIde?: Prisma.SortOrder
   customIdeCommand?: Prisma.SortOrderInput | Prisma.SortOrder
+  newProjectDirectory?: Prisma.SortOrderInput | Prisma.SortOrder
   playSoundOnComplete?: Prisma.SortOrder
   notificationSoundPath?: Prisma.SortOrderInput | Prisma.SortOrder
   childWorkspacesEnabled?: Prisma.SortOrder
@@ -549,6 +558,7 @@ export type UserSettingsWhereUniqueInput = Prisma.AtLeast<{
   turnLimitMinutes?: Prisma.IntNullableFilter<"UserSettings"> | number | null
   preferredIde?: Prisma.StringFilter<"UserSettings"> | string
   customIdeCommand?: Prisma.StringNullableFilter<"UserSettings"> | string | null
+  newProjectDirectory?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   playSoundOnComplete?: Prisma.BoolFilter<"UserSettings"> | boolean
   notificationSoundPath?: Prisma.StringNullableFilter<"UserSettings"> | string | null
   childWorkspacesEnabled?: Prisma.BoolFilter<"UserSettings"> | boolean
@@ -591,6 +601,7 @@ export type UserSettingsOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   preferredIde?: Prisma.SortOrder
   customIdeCommand?: Prisma.SortOrderInput | Prisma.SortOrder
+  newProjectDirectory?: Prisma.SortOrderInput | Prisma.SortOrder
   playSoundOnComplete?: Prisma.SortOrder
   notificationSoundPath?: Prisma.SortOrderInput | Prisma.SortOrder
   childWorkspacesEnabled?: Prisma.SortOrder
@@ -641,6 +652,7 @@ export type UserSettingsScalarWhereWithAggregatesInput = {
   userId?: Prisma.StringWithAggregatesFilter<"UserSettings"> | string
   preferredIde?: Prisma.StringWithAggregatesFilter<"UserSettings"> | string
   customIdeCommand?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
+  newProjectDirectory?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   playSoundOnComplete?: Prisma.BoolWithAggregatesFilter<"UserSettings"> | boolean
   notificationSoundPath?: Prisma.StringNullableWithAggregatesFilter<"UserSettings"> | string | null
   childWorkspacesEnabled?: Prisma.BoolWithAggregatesFilter<"UserSettings"> | boolean
@@ -683,6 +695,7 @@ export type UserSettingsCreateInput = {
   userId?: string
   preferredIde?: string
   customIdeCommand?: string | null
+  newProjectDirectory?: string | null
   playSoundOnComplete?: boolean
   notificationSoundPath?: string | null
   childWorkspacesEnabled?: boolean
@@ -725,6 +738,7 @@ export type UserSettingsUncheckedCreateInput = {
   userId?: string
   preferredIde?: string
   customIdeCommand?: string | null
+  newProjectDirectory?: string | null
   playSoundOnComplete?: boolean
   notificationSoundPath?: string | null
   childWorkspacesEnabled?: boolean
@@ -767,6 +781,7 @@ export type UserSettingsUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   preferredIde?: Prisma.StringFieldUpdateOperationsInput | string
   customIdeCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  newProjectDirectory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playSoundOnComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notificationSoundPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   childWorkspacesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -809,6 +824,7 @@ export type UserSettingsUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   preferredIde?: Prisma.StringFieldUpdateOperationsInput | string
   customIdeCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  newProjectDirectory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playSoundOnComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notificationSoundPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   childWorkspacesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -851,6 +867,7 @@ export type UserSettingsCreateManyInput = {
   userId?: string
   preferredIde?: string
   customIdeCommand?: string | null
+  newProjectDirectory?: string | null
   playSoundOnComplete?: boolean
   notificationSoundPath?: string | null
   childWorkspacesEnabled?: boolean
@@ -893,6 +910,7 @@ export type UserSettingsUpdateManyMutationInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   preferredIde?: Prisma.StringFieldUpdateOperationsInput | string
   customIdeCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  newProjectDirectory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playSoundOnComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notificationSoundPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   childWorkspacesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -935,6 +953,7 @@ export type UserSettingsUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   preferredIde?: Prisma.StringFieldUpdateOperationsInput | string
   customIdeCommand?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  newProjectDirectory?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   playSoundOnComplete?: Prisma.BoolFieldUpdateOperationsInput | boolean
   notificationSoundPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   childWorkspacesEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -977,6 +996,7 @@ export type UserSettingsCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   preferredIde?: Prisma.SortOrder
   customIdeCommand?: Prisma.SortOrder
+  newProjectDirectory?: Prisma.SortOrder
   playSoundOnComplete?: Prisma.SortOrder
   notificationSoundPath?: Prisma.SortOrder
   childWorkspacesEnabled?: Prisma.SortOrder
@@ -1027,6 +1047,7 @@ export type UserSettingsMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   preferredIde?: Prisma.SortOrder
   customIdeCommand?: Prisma.SortOrder
+  newProjectDirectory?: Prisma.SortOrder
   playSoundOnComplete?: Prisma.SortOrder
   notificationSoundPath?: Prisma.SortOrder
   childWorkspacesEnabled?: Prisma.SortOrder
@@ -1067,6 +1088,7 @@ export type UserSettingsMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   preferredIde?: Prisma.SortOrder
   customIdeCommand?: Prisma.SortOrder
+  newProjectDirectory?: Prisma.SortOrder
   playSoundOnComplete?: Prisma.SortOrder
   notificationSoundPath?: Prisma.SortOrder
   childWorkspacesEnabled?: Prisma.SortOrder
@@ -1133,6 +1155,7 @@ export type UserSettingsSelect<ExtArgs extends runtime.Types.Extensions.Internal
   userId?: boolean
   preferredIde?: boolean
   customIdeCommand?: boolean
+  newProjectDirectory?: boolean
   playSoundOnComplete?: boolean
   notificationSoundPath?: boolean
   childWorkspacesEnabled?: boolean
@@ -1175,6 +1198,7 @@ export type UserSettingsSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   userId?: boolean
   preferredIde?: boolean
   customIdeCommand?: boolean
+  newProjectDirectory?: boolean
   playSoundOnComplete?: boolean
   notificationSoundPath?: boolean
   childWorkspacesEnabled?: boolean
@@ -1217,6 +1241,7 @@ export type UserSettingsSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   userId?: boolean
   preferredIde?: boolean
   customIdeCommand?: boolean
+  newProjectDirectory?: boolean
   playSoundOnComplete?: boolean
   notificationSoundPath?: boolean
   childWorkspacesEnabled?: boolean
@@ -1259,6 +1284,7 @@ export type UserSettingsSelectScalar = {
   userId?: boolean
   preferredIde?: boolean
   customIdeCommand?: boolean
+  newProjectDirectory?: boolean
   playSoundOnComplete?: boolean
   notificationSoundPath?: boolean
   childWorkspacesEnabled?: boolean
@@ -1295,7 +1321,7 @@ export type UserSettingsSelectScalar = {
   updatedAt?: boolean
 }
 
-export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
+export type UserSettingsOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"turnLimitMinutes" | "id" | "userId" | "preferredIde" | "customIdeCommand" | "newProjectDirectory" | "playSoundOnComplete" | "notificationSoundPath" | "childWorkspacesEnabled" | "ticketDispatchPrompt" | "workspaceOrder" | "cachedSlashCommands" | "ratchetEnabled" | "ratchetReplyToPrComments" | "ratchetReviewTriggerMode" | "defaultSessionProvider" | "defaultClaudeModel" | "defaultCodexModel" | "defaultClaudeReasoningEffort" | "defaultCodexReasoningEffort" | "defaultWorkspacePermissions" | "automationPermissions" | "reviewerSessionProvider" | "reviewerClaudeModel" | "reviewerCodexModel" | "postReviewToGitHub" | "voiceModeEnabled" | "deepgramApiKeyEncrypted" | "voiceTtsModel" | "voiceTtsSpeed" | "voiceUtteranceEndMs" | "voiceBargeInSustainedMs" | "appearanceColorScheme" | "appearanceBackgroundColor" | "appearanceForegroundColor" | "appearanceFontScale" | "appearanceFontSans" | "appearanceFontMono" | "createdAt" | "updatedAt", ExtArgs["result"]["userSettings"]>
 
 export type $UserSettingsPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "UserSettings"
@@ -1306,6 +1332,7 @@ export type $UserSettingsPayload<ExtArgs extends runtime.Types.Extensions.Intern
     userId: string
     preferredIde: string
     customIdeCommand: string | null
+    newProjectDirectory: string | null
     playSoundOnComplete: boolean
     notificationSoundPath: string | null
     childWorkspacesEnabled: boolean
@@ -1768,6 +1795,7 @@ export interface UserSettingsFieldRefs {
   readonly userId: Prisma.FieldRef<"UserSettings", 'String'>
   readonly preferredIde: Prisma.FieldRef<"UserSettings", 'String'>
   readonly customIdeCommand: Prisma.FieldRef<"UserSettings", 'String'>
+  readonly newProjectDirectory: Prisma.FieldRef<"UserSettings", 'String'>
   readonly playSoundOnComplete: Prisma.FieldRef<"UserSettings", 'Boolean'>
   readonly notificationSoundPath: Prisma.FieldRef<"UserSettings", 'String'>
   readonly childWorkspacesEnabled: Prisma.FieldRef<"UserSettings", 'Boolean'>
