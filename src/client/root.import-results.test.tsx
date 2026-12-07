@@ -208,6 +208,21 @@ describe('Root import results', () => {
     act(() => appContent.blur());
     expect(appContent.hasAttribute('tabindex')).toBe(false);
   });
+  it('releases the restored focus target on the next press on the page background', async () => {
+    await mount();
+    await importBackup();
+    await click('Import');
+    await click('Dismiss');
+    const appContent = document.getElementById('app-content')!;
+    await vi.waitFor(() => expect(document.activeElement).toBe(appContent));
+    // The press keeps focus on its nearest focusable ancestor, so no blur follows.
+    act(() => {
+      document
+        .querySelector('main')!
+        .dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }));
+    });
+    expect(appContent.hasAttribute('tabindex')).toBe(false);
+  });
   it('keeps the app content out of click focus, so keyboard scrolling reaches the page', async () => {
     await mount();
     // A focusable ancestor of the page's scroller would take focus from every

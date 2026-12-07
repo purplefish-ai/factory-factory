@@ -25,17 +25,25 @@ const APP_CONTENT_ID = 'app-content';
 
 /**
  * Moves focus to the app content, for a dialog whose trigger is gone. The
- * content is focusable only until focus leaves it: a focusable ancestor would
- * take focus from every click on a page's background, and Page Down, Home and
- * End would then scroll nothing, since the content itself does not scroll.
+ * content is focusable only until focus leaves it or the next press inside it:
+ * a focusable ancestor would take focus from every click on a page's
+ * background, and Page Down, Home and End would then scroll nothing, since the
+ * content itself does not scroll.
  */
 function focusAppContent() {
   const content = document.getElementById(APP_CONTENT_ID);
   if (!content) {
     return;
   }
+  const listeners = new AbortController();
+  const release = () => {
+    listeners.abort();
+    content.removeAttribute('tabindex');
+  };
   content.tabIndex = -1;
-  content.addEventListener('blur', () => content.removeAttribute('tabindex'), { once: true });
+  content.addEventListener('blur', release, { signal: listeners.signal });
+  // A press on the page background would otherwise keep focus here, with no blur.
+  content.addEventListener('pointerdown', release, { signal: listeners.signal });
   content.focus();
 }
 
