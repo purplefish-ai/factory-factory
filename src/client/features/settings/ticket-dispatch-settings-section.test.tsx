@@ -2,6 +2,7 @@
 
 import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SAVE_SETTINGS_ERROR } from '@/client/data/user-settings-queries';
 import {
   createSettingsServer,
   type RenderedSettings,
@@ -14,7 +15,9 @@ import { DEFAULT_TICKET_DISPATCH_PROMPT } from '@/shared/issue-start-prompt';
 import { waitForCheck } from '@/test-utils/react-act';
 import { TicketDispatchSettingsSection } from './ticket-dispatch-settings-section';
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+// The design system wraps `toast.error` to add defaults, so assert on the wrapped spy.
+const showError = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: showError }));
 vi.mock('sonner', () => ({ toast, Toaster: () => null }));
 
 let server: SettingsServer;
@@ -109,12 +112,18 @@ describe('TicketDispatchSettingsSection', () => {
     expect(button(container, 'Reset to default')?.disabled).toBe(true);
   });
 
-  it('retains the draft when the save fails', async () => {
+  it('reports a failed save and keeps the draft', async () => {
     const container = await render();
     server.failUpdates = 'offline';
     typeInto(promptField(container), 'Handle carefully.');
     await act(async () => button(container, 'Save prompt')?.click());
-    await waitForCheck(() => expect(button(container, 'Save prompt')?.disabled).toBe(false));
+    await waitForCheck(() =>
+      expect(showError).toHaveBeenCalledExactlyOnceWith(
+        SAVE_SETTINGS_ERROR,
+        expect.objectContaining({ id: SAVE_SETTINGS_ERROR, description: 'offline' })
+      )
+    );
+    expect(button(container, 'Save prompt')?.disabled).toBe(false);
     expect(updates()).toEqual([{ ticketDispatchPrompt: 'Handle carefully.' }]);
     expect(promptField(container)?.value).toBe('Handle carefully.');
     expect(toast.success).not.toHaveBeenCalled();
