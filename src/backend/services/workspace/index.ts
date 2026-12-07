@@ -98,6 +98,7 @@ export {
   createNewRepositoryService,
 } from './service/worktree/new-repository.service';
 export { slugFromName } from './service/worktree/project-naming';
+export { resolveRealPath } from './service/worktree/project-root';
 export { APP_PRIVATE_REF_PREFIX, gitOpsService } from './service/worktree/git-ops.service';
 export {
   type OrphanedWorktree,

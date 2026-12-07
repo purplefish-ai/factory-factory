@@ -34,6 +34,10 @@ export interface NewProjectFormProps {
   githubUser: string | null;
   isCheckingAuth: boolean;
   authError: { message: string } | null;
+  /** The auth check failed and its Retry is running. */
+  isRetryingAuth: boolean;
+  /** `gh` is not installed, so signing in cannot help. */
+  githubCliMissing: boolean;
   onRetryAuth: () => void;
   onOpenTerminal: () => void;
   createRepository: boolean;
@@ -72,7 +76,7 @@ function OrphanedRepositoryBanner({ notice }: { notice: OrphanedRepositoryNotice
             </a>
           </>
         ) : null}
-        . Delete it on GitHub, or add this project from Local Path.
+        . Delete it on GitHub, or clone it from the GitHub URL tab.
       </p>
       <p className="mt-1 text-muted-foreground">{notice.message}</p>
     </StatusCallout>
@@ -85,7 +89,7 @@ function GithubRepositoryOption(props: NewProjectFormProps) {
   if (isCheckingAuth) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
+        <Spinner className="size-4" aria-hidden="true" />
         <span>Checking GitHub authentication…</span>
       </div>
     );
@@ -105,18 +109,28 @@ function GithubRepositoryOption(props: NewProjectFormProps) {
             title="Couldn't check GitHub authentication"
             error={authError}
             onRetry={props.onRetryAuth}
-            isRetrying={false}
+            isRetrying={props.isRetryingAuth}
             className="p-0"
           />
+        ) : props.githubCliMissing ? (
+          <p className="text-xs text-muted-foreground">
+            The GitHub CLI (gh) isn't installed. Install it from{' '}
+            <a href="https://cli.github.com" target="_blank" rel="noreferrer" className="underline">
+              cli.github.com
+            </a>{' '}
+            to create a repository for this project.
+          </p>
         ) : (
           <p className="text-xs text-muted-foreground">
             Sign in to GitHub to create a repository for this project.
           </p>
         )}
-        <Button type="button" variant="outline" size="sm" onClick={props.onOpenTerminal}>
-          <TerminalIcon />
-          Open Terminal to Login
-        </Button>
+        {props.githubCliMissing ? null : (
+          <Button type="button" variant="outline" size="sm" onClick={props.onOpenTerminal}>
+            <TerminalIcon />
+            Open Terminal to Login
+          </Button>
+        )}
       </div>
     );
   }
@@ -207,8 +221,8 @@ export function NewProjectForm(props: NewProjectFormProps) {
               {props.usesDefaultDirectory ? (
                 <>
                   {' '}
-                  ·{' '}
-                  <Link to="/admin" className="underline">
+                  · {/* A new tab, so the name and startup script typed here are kept. */}
+                  <Link to="/admin" target="_blank" rel="noreferrer" className="underline">
                     Change default directory
                   </Link>
                 </>

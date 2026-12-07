@@ -5,7 +5,6 @@ export { type AuthCheckResult, checkGithubAuth } from './service/github-cli/auth
 
 // --- GitHub repository creation ---
 export {
-  checkRepositoryAvailability,
   createGithubRepository,
   type RepositoryAvailability,
   type RepositoryVisibility,

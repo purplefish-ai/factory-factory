@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewProjectForm, type NewProjectFormProps } from './new-project-form';
 
 vi.mock('react-router', () => ({
-  Link: ({ children, to }: { children: React.ReactNode; to: string }) =>
-    createElement('a', { href: to }, children),
+  Link: ({ children, to, ...rest }: { children: React.ReactNode; to: string }) =>
+    createElement('a', { href: to, ...rest }, children),
 }));
 
 let container: HTMLElement;
@@ -26,6 +26,8 @@ const baseProps: NewProjectFormProps = {
   githubUser: 'octocat',
   isCheckingAuth: false,
   authError: null,
+  isRetryingAuth: false,
+  githubCliMissing: false,
   onRetryAuth: vi.fn(),
   onOpenTerminal: vi.fn(),
   createRepository: true,
@@ -77,9 +79,10 @@ describe('NewProjectForm', () => {
     await render();
 
     expect(container.textContent).toContain('/home/ada/factory-factory/projects/my-app');
-    expect(container.querySelector('a[href="/admin"]')?.textContent).toBe(
-      'Change default directory'
-    );
+    const link = container.querySelector('a[href="/admin"]');
+    expect(link?.textContent).toBe('Change default directory');
+    // A new tab, so the typed name and startup script are not lost.
+    expect(link?.getAttribute('target')).toBe('_blank');
   });
 
   it('does not offer the settings link when a parent directory was typed', async () => {
@@ -126,6 +129,54 @@ describe('NewProjectForm', () => {
     expect(onOpenTerminal).toHaveBeenCalledOnce();
   });
 
+  it('turns the repository box off and on, and chooses Public', async () => {
+    const setWantsRepository = vi.fn();
+    const setVisibility = vi.fn();
+    await render({ setWantsRepository, setVisibility });
+
+    await act(async () => checkbox()?.click());
+    expect(setWantsRepository).toHaveBeenCalledWith(false);
+
+    await act(async () => container.querySelector<HTMLElement>('#new-create-public')?.click());
+    expect(setVisibility).toHaveBeenCalledWith('public');
+  });
+
+  it('retries a failed auth check and shows the retry in flight', async () => {
+    const onRetryAuth = vi.fn();
+    await render({
+      githubUser: null,
+      authError: { message: 'gh is not responding' },
+      onRetryAuth,
+    });
+    const retry = [...container.querySelectorAll('button')].find((b) => b.textContent === 'Retry');
+    await act(async () => retry?.click());
+    expect(onRetryAuth).toHaveBeenCalledOnce();
+
+    await render({
+      githubUser: null,
+      authError: { message: 'gh is not responding' },
+      onRetryAuth,
+      isRetryingAuth: true,
+    });
+    expect(
+      [...container.querySelectorAll('button')].find((b) => b.textContent === 'Retrying…')?.disabled
+    ).toBe(true);
+  });
+
+  it('offers an install hint instead of a sign-in button when gh is missing', async () => {
+    await render({ githubUser: null, createRepository: false, githubCliMissing: true });
+
+    expect(container.textContent).toContain("The GitHub CLI (gh) isn't installed");
+    expect(container.querySelector('a[href="https://cli.github.com"]')).not.toBeNull();
+    expect(container.textContent).not.toContain('Open Terminal to Login');
+  });
+
+  it('hides the loading spinner from assistive technology', async () => {
+    await render({ githubUser: null, isCheckingAuth: true });
+
+    expect(container.querySelector('svg[aria-hidden="true"], [aria-hidden="true"]')).not.toBeNull();
+  });
+
   it('waits for the auth check before showing the option', async () => {
     await render({ githubUser: null, isCheckingAuth: true });
 
@@ -168,6 +219,9 @@ describe('NewProjectForm', () => {
     expect(banner?.querySelector('a')?.getAttribute('href')).toBe(
       'https://github.com/octocat/my-app'
     );
+    // The local folder is gone, so Local Path cannot recover it; cloning can.
+    expect(banner?.textContent).toContain('clone it from the GitHub URL tab');
+    expect(banner?.textContent).not.toContain('Local Path');
   });
 
   it('submits through the form and shows the pending label', async () => {

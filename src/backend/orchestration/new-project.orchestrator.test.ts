@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { slugFromName } from '@/backend/services/workspace';
 import {
   checkNewProjectGithubName,
   createNewProject,
@@ -9,39 +10,33 @@ import {
   publishProjectToGithub,
 } from './new-project.orchestrator';
 
-function slug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-}
-
 function createPorts(overrides: Partial<NewProjectPorts> = {}) {
   const discard = vi.fn().mockResolvedValue(undefined);
   const ports = {
     getSavedDirectory: vi.fn().mockResolvedValue(null),
     builtInDirectory: vi.fn(() => '/data/projects'),
     reposDir: vi.fn(() => '/data/repos'),
+    realPath: vi.fn((target: string) => target),
+    pushFirstBranch: vi.fn().mockResolvedValue(undefined),
     homeDir: () => '/home/ada',
     checkProjectLocation: vi.fn((target: string) => ({ valid: true as const, path: target })),
     inspectDestination: vi.fn(async (parent: string, name: string) => ({
-      path: `${parent}/${slug(name)}`,
-      dirName: slug(name),
-      slug: slug(name),
+      path: `${parent}/${slugFromName(name)}`,
+      dirName: slugFromName(name),
+      slug: slugFromName(name),
       exists: false,
       isEmpty: true,
       isGitRepository: false,
     })),
     createRepository: vi.fn(async (parent: string, name: string) => ({
-      path: `${parent}/${slug(name)}`,
+      path: `${parent}/${slugFromName(name)}`,
       usedFallbackIdentity: false,
       discard,
     })),
     createProject: vi.fn(async (input: { repoPath: string }) => ({ id: 'p1', ...input })),
     findProject: vi.fn(),
     updateProject: vi.fn(),
-    slugFromName: slug,
+    slugFromName,
     github: {
       authenticatedUser: vi.fn().mockResolvedValue('octocat'),
       checkAvailability: vi.fn().mockResolvedValue('available'),
@@ -205,6 +200,33 @@ describe('the clone folder rule at creation time', () => {
   });
 });
 
+describe('the clone folder rule against links and the final folder', () => {
+  it('rejects a parent that is a symbolic link into the clone folder', async () => {
+    const { ports } = createPorts({
+      realPath: vi.fn((target: string) =>
+        target === '/home/ada/shortcut' ? '/data/repos/octocat' : target
+      ),
+    });
+
+    await expect(
+      createNewProject({ name: 'x', parentDir: '/home/ada/shortcut' }, ports)
+    ).rejects.toThrow('cloned repositories');
+    expect(ports.createRepository).not.toHaveBeenCalled();
+  });
+
+  it('rejects a name that would put the project at the clone folder itself', async () => {
+    const { ports } = createPorts();
+
+    await expect(createNewProject({ name: 'repos', parentDir: '/data' }, ports)).rejects.toThrow(
+      'cloned repositories'
+    );
+    await expect(describeNewProject({ name: 'repos', parentDir: '/data' }, ports)).rejects.toThrow(
+      'cloned repositories'
+    );
+    expect(ports.createRepository).not.toHaveBeenCalled();
+  });
+});
+
 describe('describeNewProject', () => {
   it('previews the destination and whether it can be used', async () => {
     const { ports } = createPorts({
@@ -279,17 +301,34 @@ describe('publishProjectToGithub', () => {
     expect(result.url).toBe('https://github.com/octocat/my-app');
   });
 
-  it('refuses a project that already has a remote', async () => {
+  it('finishes a first push that failed after the repository was created', async () => {
+    const { ports } = createPorts();
+    const pointed = { ...project, githubOwner: 'octocat', githubRepo: 'my-app' };
+    vi.mocked(ports.findProject).mockResolvedValue(pointed as never);
+
+    const result = await publishProjectToGithub({ projectId: 'p1', visibility: 'private' }, ports);
+
+    expect(ports.pushFirstBranch).toHaveBeenCalledWith('/data/projects/my-app');
+    expect(ports.github.createRepository).not.toHaveBeenCalled();
+    expect(result).toEqual({ project: pointed, url: 'https://github.com/octocat/my-app' });
+  });
+
+  it('refuses a remote that is already in use and says why', async () => {
     const { ports } = createPorts();
     vi.mocked(ports.findProject).mockResolvedValue({
       ...project,
       githubOwner: 'octocat',
       githubRepo: 'my-app',
     } as never);
+    vi.mocked(ports.pushFirstBranch).mockRejectedValue(
+      new Error('origin already has branches, so nothing was pushed.')
+    );
 
     await expect(
       publishProjectToGithub({ projectId: 'p1', visibility: 'private' }, ports)
-    ).rejects.toThrow('git push -u origin main');
+    ).rejects.toThrow(
+      'This project already points at octocat/my-app. origin already has branches, so nothing was pushed.'
+    );
     expect(ports.github.createRepository).not.toHaveBeenCalled();
   });
 

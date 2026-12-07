@@ -72,6 +72,21 @@ describe('NewProjectDirectorySection', () => {
     expect(button(container, 'Reset')).toBeDefined();
   });
 
+  it('keeps text typed while a save is still running', async () => {
+    const container = await render({ hold: ['userSettings.update'] });
+    const input = container.querySelector<HTMLInputElement>('#new-project-directory');
+
+    typeInto(input, '/first');
+    await act(async () => button(container, 'Save')?.click());
+    await waitForCheck(() => expect(server.held).toHaveLength(1));
+    // Newer text typed while the save runs is a new draft, not the one being saved.
+    typeInto(input, '/second');
+    await act(async () => server.held[0]?.respond());
+
+    await waitForCheck(() => expect(server.settings.newProjectDirectory).toBe('/first'));
+    expect(input?.value).toBe('/second');
+  });
+
   it('submits with Enter', async () => {
     const container = await render();
     typeInto(container.querySelector('#new-project-directory'), '/work');

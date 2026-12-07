@@ -4,10 +4,17 @@ import type { Prisma } from '@prisma-gen/client';
 
 type ExportedUserSettings = z.infer<typeof exportedUserSettingsSchema>;
 
-/** Imports the single settings row unless the local one already exists. */
+/**
+ * Imports the single settings row unless the local one already exists.
+ * `acceptNewProjectDirectory` returns the directory to keep, or null to drop one
+ * this machine would not accept in Settings (a relative path, a path from another
+ * computer outside `FF_PROJECT_ROOT`, the clone folder); the setting then falls
+ * back to the built-in folder instead of failing later at project creation.
+ */
 export async function importUserSettings(
   settings: ExportedUserSettings | null,
-  tx: Pick<Prisma.TransactionClient, 'userSettings'>
+  tx: Pick<Prisma.TransactionClient, 'userSettings'>,
+  acceptNewProjectDirectory: (directory: string) => string | null
 ): Promise<{ imported: boolean; skipped: boolean }> {
   if (!settings) {
     return { imported: false, skipped: false };
@@ -23,7 +30,10 @@ export async function importUserSettings(
       userId: 'default',
       preferredIde: settings.preferredIde,
       customIdeCommand: settings.customIdeCommand,
-      newProjectDirectory: settings.newProjectDirectory,
+      newProjectDirectory:
+        settings.newProjectDirectory === null
+          ? null
+          : acceptNewProjectDirectory(settings.newProjectDirectory),
       playSoundOnComplete: settings.playSoundOnComplete,
       childWorkspacesEnabled: settings.childWorkspacesEnabled,
       ticketDispatchPrompt: settings.ticketDispatchPrompt,

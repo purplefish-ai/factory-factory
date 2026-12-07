@@ -156,12 +156,12 @@ in a new `ProjectManagementService.createNew` (or a small
    symbolic links. Check _before_ touching the disk, as `createFromGithub` does
    for clones.
 3. **Refuse unsafe destinations.** The destination must be absent, or an
-   existing _empty_ directory. An existing non-empty directory is an error that
-   points at **Local Path** ("That folder already has files. Use Local Path to
-   add it as a project"). An existing git repository is the same error. This is
-   the one place the flow could destroy user data, so it never writes into a
-   non-empty directory and never uses `rm -rf` on failure of anything it did not
-   create (below).
+   existing _empty_ directory. An existing non-empty directory is an error
+   ("That folder already has files. Choose another name or parent directory.");
+   an existing git repository is a different one that points at **Local Path**.
+   A destination that is a symbolic link is refused. This is the one place the
+   flow could destroy user data, so it never writes into a non-empty directory
+   and never uses `rm -rf` on failure of anything it did not create (below).
 4. **Create the repository** with argument-array spawning only
    (`execCommand`/`gitCommandC` from `src/backend/lib/shell`): `mkdir -p`, then
    `git init -b main`, then an initial commit
@@ -177,11 +177,14 @@ in a new `ProjectManagementService.createNew` (or a small
 7. **Roll back only what was created.** If step 4 or 6 fails and this call
    created the directory, remove it, as `GitCloneService.performClone` does
    (`destinationExistedBeforeClone`). If the destination pre-existed as an empty
-   directory, leave the directory and remove only the `.git` this call added. A
-   GitHub repository created in step 5 is **not** deleted automatically:
-   deleting a remote repository is not something a rollback should do. Instead
-   the failure response carries `orphanedGithubRepository: { url }`, and the New
-   form shows a persistent banner (see "GitHub repository").
+   directory, leave the directory. Remove `.git` only when this call is the one
+   that ran `git init`: a last look for `.git` runs immediately before it, so a
+   repository that appeared after the first check is neither reinitialized nor
+   removed on failure. A GitHub repository created in step 5 is **not** deleted
+   automatically: deleting a remote repository is not something a rollback
+   should do. Instead the failure response carries
+   `orphanedGithubRepository: { url }`, and the New form shows a persistent
+   banner (see "GitHub repository").
 
 The result is `{ project, github }`, where `github` is `{ status: 'skipped' }`,
 `{ status: 'created', url }` or `{ status: 'failed', reason }`, plus
@@ -192,10 +195,13 @@ Serialize per destination with an in-flight map keyed by resolved path, the
 mechanism `GitCloneService` already uses for clones.
 
 **`project.suggestNewLocation`** (`publicProcedure` query, input `name`):
-returns `{ path, dirName, slug, exists, isEmpty, outsideProjectRoot }` so the
-form can show the preview and disable submit with an explanation before the user
-clicks. It does no writes. This replaces the client guessing paths and keeps the
-slug and location logic on the server.
+returns
+`{ path, dirName, slug, exists, isEmpty, isGitRepository, parentDirectory, available }`
+and throws for a location it would refuse (outside `FF_PROJECT_ROOT`, inside the
+clone folder, a symbolic link, a name with no letters), so the form can show the
+preview and disable submit with an explanation before the user clicks. It does
+no writes. This replaces the client guessing paths and keeps the slug and
+location logic on the server.
 
 ### Why an initial commit
 
@@ -325,8 +331,10 @@ account only.
   personal-only falls out without extra code. The `workspace` capsule must not
   call `gh` directly; the orchestration function that reads the default
   directory also makes this call.
-- The repository name is the slug, the same value as the directory name, so
-  local and remote names match.
+- The repository name is the folder name, `slugFromName(name)`, which is what
+  the preview and the name-taken check use. The project's own slug can gain a
+  `-2` suffix when another project has the same slug, so it can differ from
+  both; the folder and the GitHub repository still match each other.
 - **Order matters.** The GitHub step runs after the initial commit (push needs
   one) and before registration (so `inspectProjectRepository` sees `origin`).
 - **Failure of the GitHub step.** Any failure leaves the local repository and
@@ -340,14 +348,19 @@ account only.
   form shows a persistent `StatusCallout` banner (not a toast, which would
   disappear) that stays until dismissed or the form is resubmitted: "Couldn't
   create the project. A repository was already created on GitHub and was not
-  deleted: <url>. Delete it on GitHub, or add this project again after choosing
-  Local Path." The banner links to the repository. Resubmitting with the same
-  name fails the name-taken check, which points the user at the same repository.
+  deleted: <url>. Delete it on GitHub, or clone it from the GitHub URL tab." The
+  banner links to the repository. Local Path is not offered because the folder
+  this call created is gone; a pre-existing empty folder is kept, but it holds
+  no repository either. Resubmitting with the same name fails the name-taken
+  check, which points the user at the same repository.
 - **Publish to GitHub** is the retry, and the path for projects that skipped the
   checkbox: `project.publishToGithub` (`trustedLocalProcedure`, input
   `{ projectId, visibility }`) runs the same `gh repo create` against the
   project's existing path, then writes `githubOwner` and `githubRepo` with
-  `updateProjectSettings`. It refuses a project that already has an `origin`.
+  `updateProjectSettings`. For a project that already points at a GitHub
+  repository it instead finishes a first push that failed after `gh` created the
+  repository (`pushFirstBranch`): it pushes only when `origin` has no branches
+  yet, and otherwise refuses and says why.
 - **Idempotence.** A second click while the first is running must not create two
   repositories; serialize per project, as the creation path does per
   destination.
@@ -509,18 +522,20 @@ Phase 1 is implemented. The differences from the proposal above:
   directory.
 - **Settings validation.** `normalizeNewProjectDirectory` checks a child of the
   directory against `FF_PROJECT_ROOT`, so the root itself is a valid parent.
-- **Import.** A backed-up directory outside `FF_PROJECT_ROOT` is not dropped on
-  import. Creation checks the location again and fails with the usual message,
-  and the preview shows it first.
+- **Import.** A backed-up directory that Settings would not accept on this
+  machine (relative, outside `FF_PROJECT_ROOT`, in the clone folder) is dropped
+  on import, so the built-in folder is used. Creation checks every parent again.
 - **Publish to GitHub** (`project.publishToGithub`) exists as the retry action
   but has no button on the project page yet; the toast is its only entry point.
-- **Clone-folder rule.** The rule that a parent directory is not inside
-  `REPOS_DIR` applies to the saved default when it is stored and to every parent
-  used at creation, including one typed under Advanced and one restored from a
-  backup.
-- **Known limit.** `gh repo create --push` can create the repository and add
+- **Clone-folder rule.** The rule that a project is not inside `REPOS_DIR`
+  applies to the saved default when it is stored and to every parent and final
+  folder used at creation, including one typed under Advanced. It compares both
+  the paths as written and their real paths, so a symbolic link cannot carry a
+  project into the clone folder. A destination that is itself a symbolic link is
+  refused.
+- **Partial create.** `gh repo create --push` can create the repository and add
   `origin`, then fail to push. The project is still created with `origin` set,
-  so **Publish to GitHub** refuses it; its message says to run
-  `git push -u origin main`. A failure like this is not detected as a partial
-  create, so if registration also fails, no banner names the repository.
+  and **Publish to GitHub** finishes the push when the remote is still empty. If
+  registration then also fails, no banner names the repository, because the
+  failure is not detected as a partial create.
 - **Not done.** Windows reserved folder names are not checked.

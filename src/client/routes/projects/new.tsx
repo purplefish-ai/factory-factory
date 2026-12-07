@@ -84,7 +84,7 @@ export default function NewProjectPage() {
   });
 
   const githubUser = authStatus?.authenticated ? (authStatus.user ?? null) : null;
-  const newProject = useNewProject({ githubUser });
+  const newProject = useNewProject({ githubUser, isCheckingAuth });
 
   const hasExistingProjects = projects && projects.length > 0;
   const selectedProject = projects?.find((project) => project.slug === selectedProjectSlug);
@@ -212,6 +212,9 @@ export default function NewProjectPage() {
     githubUser,
     isCheckingAuth,
     authError,
+    isRetryingAuth: githubFormProps.isRetryingAuth,
+    githubCliMissing:
+      authStatus?.authenticated === false && /not installed/i.test(authStatus.error ?? ''),
     onRetryAuth: githubFormProps.onRetryAuth,
     onOpenTerminal: githubFormProps.onOpenTerminal,
     submitLabel: 'Create project',

@@ -100,7 +100,6 @@ import { cryptoService } from './services/crypto.service';
 import { decisionLogService } from './services/decision-log';
 import {
   checkGithubAuth,
-  checkRepositoryAvailability,
   createGithubRepository,
   githubCLIService,
   prFetchCoordinator,
@@ -173,6 +172,7 @@ import {
   createNewRepositoryService,
   orphanedWorktreeService,
   projectManagementService,
+  resolveRealPath,
   slugFromName,
   WorkspaceCreationService,
   workspaceActivityService,
@@ -565,7 +565,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.projectManagementService.updateIfStartupUnchanged(id, expected, updates),
         encrypt: (apiKey) => services.cryptoService.encrypt(apiKey),
       }),
-    newProject: createNewProjectService(),
+    newProject: createNewProjectService(() => services),
     prFetchCoordinator,
     prSnapshotService,
     prObservationService,
@@ -823,29 +823,36 @@ export function createApplication(
   });
 }
 
-function createNewProjectService(): Application['services']['newProject'] {
+function createNewProjectService(
+  getServices: () => Application['services']
+): Application['services']['newProject'] {
   const newRepositoryService = createNewRepositoryService();
   const ports: NewProjectPorts = {
-    getSavedDirectory: async () => (await userSettingsService.get()).newProjectDirectory,
-    builtInDirectory: () => configService.getProjectsDir(),
-    reposDir: () => configService.getReposDir(),
-    checkProjectLocation: (repoPath) => projectManagementService.checkProjectLocation(repoPath),
+    getSavedDirectory: async () =>
+      (await getServices().userSettingsQueryService.get()).newProjectDirectory,
+    builtInDirectory: () => getServices().configService.getProjectsDir(),
+    reposDir: () => getServices().configService.getReposDir(),
+    realPath: resolveRealPath,
+    checkProjectLocation: (repoPath) =>
+      getServices().projectManagementService.checkProjectLocation(repoPath),
     inspectDestination: (parentDir, name) =>
       newRepositoryService.inspectDestination(parentDir, name),
     createRepository: (parentDir, name) => newRepositoryService.create(parentDir, name),
     createProject: (input) =>
-      projectManagementService.create(input, {
-        worktreeBaseDir: configService.getWorktreeBaseDir(),
+      getServices().projectManagementService.create(input, {
+        worktreeBaseDir: getServices().configService.getWorktreeBaseDir(),
       }),
-    findProject: (id) => projectManagementService.findById(id),
-    updateProject: (id, data) => projectManagementService.update(id, data),
+    findProject: (id) => getServices().projectManagementService.findById(id),
+    updateProject: (id, data) => getServices().projectManagementService.update(id, data),
+    pushFirstBranch: (repoPath) => newRepositoryService.pushFirstBranch(repoPath),
     slugFromName,
     github: {
       authenticatedUser: async () => {
-        const auth = await checkGithubAuth();
+        const auth = await getServices().checkGithubAuth();
         return auth.authenticated ? (auth.user ?? null) : null;
       },
-      checkAvailability: checkRepositoryAvailability,
+      checkAvailability: (owner, name) =>
+        getServices().githubCLIService.checkRepositoryAvailability(owner, name),
       createRepository: createGithubRepository,
     },
   };

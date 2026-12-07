@@ -55,6 +55,8 @@ const meta = {
     githubUser: 'octocat',
     isCheckingAuth: false,
     authError: null,
+    isRetryingAuth: false,
+    githubCliMissing: false,
     onRetryAuth: fn(),
     onOpenTerminal: fn(),
     createRepository: true,
@@ -100,6 +102,17 @@ export const NotSignedInToGithub: Story = {
   },
 };
 
+export const GithubCliNotInstalled: Story = {
+  args: { githubUser: null, createRepository: false, githubCliMissing: true },
+  parameters: {
+    docs: {
+      description: {
+        story: 'Signing in cannot help, so the sign-in button is replaced by an install hint.',
+      },
+    },
+  },
+};
+
 export const CheckingGithub: Story = { args: { githubUser: null, isCheckingAuth: true } };
 
 export const GithubCheckFailed: Story = {
@@ -114,7 +127,7 @@ export const FolderHasFiles: Story = {
   args: {
     previewPath: null,
     canSubmit: false,
-    blockReason: 'That folder already has files. Use Local Path to add it as a project.',
+    blockReason: 'That folder already has files. Choose another name or parent directory.',
   },
 };
 

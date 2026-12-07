@@ -17,12 +17,16 @@ cannot be created.
 - A project created in the app is a git repository on `main` with one empty
   commit and no files. The orphan-worktree path stays for blank repositories a
   user adds by hand.
-- When `user.name` or `user.email` is not configured, that one commit is
-  authored as `Factory Factory <noreply@factory-factory.invalid>`, passed with
-  `git -c` and never written to any git configuration. A configured identity
-  always wins, and the app tells the user which author was used.
+- When `user.name` or `user.email` is not configured, the missing field or
+  fields for that one commit come from
+  `Factory Factory <noreply@factory-factory.invalid>`, passed with `git -c` and
+  never written to any git configuration. A configured field is always kept, so
+  a partly configured identity gives a mixed author, and the app tells the user
+  the placeholder was used.
 - The folder for a new project must be absent or empty. Rolling back removes
-  only the `.git` this call added and a directory it created, never other files.
+  only the `.git` this call added (it checks again just before `git init`) and a
+  directory it created, never other files. A destination that is a symbolic link
+  is refused.
 - When the user asks for a GitHub repository, it is created after the first
   commit and before the project is registered, so the existing repository
   inspection records the owner and name. A failure of that step never blocks the

@@ -41,6 +41,8 @@ export interface NewProjectPorts {
   getSavedDirectory(): Promise<string | null>;
   builtInDirectory(): string;
   reposDir(): string;
+  /** The real path a path resolves to, links followed; null when it cannot be placed. */
+  realPath(target: string): string | null;
   homeDir?(): string;
   checkProjectLocation: typeof projectManagementService.checkProjectLocation;
   inspectDestination(parentDir: string, name: string): Promise<NewRepositoryDestination>;
@@ -53,6 +55,8 @@ export interface NewProjectPorts {
   }): Promise<Project>;
   findProject(id: string): Promise<Project | null>;
   updateProject(id: string, data: { githubOwner: string; githubRepo: string }): Promise<Project>;
+  /** Pushes the first branch to an empty `origin` (see `pushFirstBranch`). */
+  pushFirstBranch(repoPath: string): Promise<void>;
   slugFromName: typeof slugFromName;
   github: {
     authenticatedUser(): Promise<string | null>;
@@ -77,15 +81,29 @@ function expandHome(value: string, home: string): string {
  * the setting can predate a changed `REPOS_DIR` or come from another machine's
  * backup.
  */
-function assertOutsideReposDir(directory: string, ports: Pick<NewProjectPorts, 'reposDir'>): void {
-  const fromRepos = path.relative(path.resolve(ports.reposDir()), directory);
-  // Compare whole segments: a folder named `..x` is inside, `..` is outside.
-  const outside = path.isAbsolute(fromRepos) || fromRepos.split(path.sep)[0] === '..';
-  if (!outside) {
-    throw new ApplicationError(
-      'INVALID_INPUT',
-      'Choose a folder outside the one used for cloned repositories.'
-    );
+function assertOutsideReposDir(
+  directory: string,
+  ports: Pick<NewProjectPorts, 'reposDir' | 'realPath'>
+): void {
+  // Both spellings: as written, and with symbolic links followed, so a link cannot
+  // carry a new project into the clone folder.
+  const reposDir = path.resolve(ports.reposDir());
+  const pairs: Array<[string, string]> = [[reposDir, directory]];
+  const realRepos = ports.realPath(reposDir);
+  const realDirectory = ports.realPath(directory);
+  if (realRepos !== null && realDirectory !== null) {
+    pairs.push([realRepos, realDirectory]);
+  }
+  for (const [repos, candidate] of pairs) {
+    const fromRepos = path.relative(repos, candidate);
+    // Compare whole segments: a folder named `..x` is inside, `..` is outside.
+    const outside = path.isAbsolute(fromRepos) || fromRepos.split(path.sep)[0] === '..';
+    if (!outside) {
+      throw new ApplicationError(
+        'INVALID_INPUT',
+        'Choose a folder outside the one used for cloned repositories.'
+      );
+    }
   }
 }
 
@@ -95,7 +113,7 @@ function assertOutsideReposDir(directory: string, ports: Pick<NewProjectPorts, '
  */
 export function normalizeNewProjectDirectory(
   value: string,
-  ports: Pick<NewProjectPorts, 'reposDir' | 'checkProjectLocation' | 'homeDir'>
+  ports: Pick<NewProjectPorts, 'reposDir' | 'realPath' | 'checkProjectLocation' | 'homeDir'>
 ): string {
   const expanded = expandHome(value.trim(), ports.homeDir?.() ?? homedir());
   if (!path.isAbsolute(expanded)) {
@@ -142,6 +160,9 @@ export async function describeNewProject(
 ): Promise<NewProjectPreview> {
   const parentDirectory = await resolveParentDirectory(input.parentDir, ports);
   const destination = await ports.inspectDestination(parentDirectory, input.name);
+  // The folder itself, not only its parent: a name equal to the clone folder's own
+  // name would otherwise place a project at the clone folder.
+  assertOutsideReposDir(destination.path, ports);
   return {
     ...destination,
     parentDirectory,
@@ -198,6 +219,8 @@ export async function createNewProject(
   ports: NewProjectPorts
 ): Promise<NewProjectResult> {
   const parentDirectory = await resolveParentDirectory(input.parentDir, ports);
+  const destination = await ports.inspectDestination(parentDirectory, input.name);
+  assertOutsideReposDir(destination.path, ports);
   const repository = await ports.createRepository(parentDirectory, input.name);
   const github: GithubOutcome = input.github
     ? await publish(repository, ports.slugFromName(input.name), input.github.visibility, ports)
@@ -243,11 +266,19 @@ export async function publishProjectToGithub(
     throw new ApplicationError('NOT_FOUND', `Project not found: ${input.projectId}`);
   }
   if (project.githubOwner && project.githubRepo) {
-    throw new ApplicationError(
-      'PRECONDITION_FAILED',
-      `This project already points at ${project.githubOwner}/${project.githubRepo}. ` +
-        'If its first push failed, run `git push -u origin main` in the project folder.'
-    );
+    // `gh repo create --push` can add `origin` and then fail to push. Finish that
+    // push when the remote is still empty; anything else is a remote in use.
+    const remote = `${project.githubOwner}/${project.githubRepo}`;
+    try {
+      await ports.pushFirstBranch(project.repoPath);
+    } catch (error) {
+      throw new ApplicationError(
+        'PRECONDITION_FAILED',
+        `This project already points at ${remote}. ${error instanceof Error ? error.message : String(error)}`,
+        { cause: error }
+      );
+    }
+    return { project, url: `https://github.com/${remote}` };
   }
   const name = ports.slugFromName(path.basename(project.repoPath));
   if (!name) {

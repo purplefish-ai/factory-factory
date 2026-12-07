@@ -5,6 +5,7 @@
  * Used when database migrations require a reset.
  */
 import type { z } from 'zod';
+import { normalizeNewProjectDirectory } from '@/backend/orchestration/new-project.orchestrator';
 import {
   exportSlackConnectionsRecovery,
   planSlackConnectionsRecovery,
@@ -18,6 +19,7 @@ import {
   restoreCodexAccountMetadata,
   resolveRestoredCodexAccountId as restoredAccountId,
 } from '@/backend/services/codex-accounts';
+import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   exportPeriodicConfigRecovery,
@@ -34,6 +36,7 @@ import {
 } from '@/backend/services/settings/resources/data-backup.accessor';
 import {
   projectManagementService,
+  resolveRealPath,
   workspaceDataService,
   workspacePrSnapshotService,
   workspaceChildHistoryService,
@@ -71,6 +74,20 @@ import { importUserSettings } from './data-backup-user-settings';
 type TransactionClient = DataBackupTransactionClient;
 
 const logger = createLogger('data-backup');
+
+/** A backed-up default directory is kept only if Settings would accept it here. */
+function acceptNewProjectDirectory(directory: string): string | null {
+  try {
+    return normalizeNewProjectDirectory(directory, {
+      reposDir: () => configService.getReposDir(),
+      realPath: resolveRealPath,
+      checkProjectLocation: (target) => projectManagementService.checkProjectLocation(target),
+    });
+  } catch {
+    logger.warn('Dropped a backed-up default directory for new projects', { directory });
+    return null;
+  }
+}
 
 function planAutomationDefinitionImport(
   tx: TransactionClient,
@@ -904,7 +921,11 @@ class DataBackupService {
       const periodicHistory = historyPlan
         ? await restorePeriodicHistoryRecovery(tx, historyPlan, createdTaskIds, createdWorkspaceIds)
         : undefined;
-      const userSettings = await importUserSettings(input.data.userSettings, tx);
+      const userSettings = await importUserSettings(
+        input.data.userSettings,
+        tx,
+        acceptNewProjectDirectory
+      );
 
       return {
         recovery: createRecoveryImportReport(

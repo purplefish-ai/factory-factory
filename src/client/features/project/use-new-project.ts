@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { invalidateProjectLists } from '@/client/data/project-cache';
+import { invalidateProject, invalidateProjectLists } from '@/client/data/project-cache';
 import { QUERY_RETRY } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import type { ScriptType } from '@/client/features/project/startup-script-form';
 import { useDebouncedValue } from '@/client/hooks/use-debounced-value';
 import { runInBackground } from '@/client/lib/background-task';
 
+type TrpcUtils = ReturnType<typeof trpc.useUtils>;
+
 export type GithubVisibility = 'private' | 'public';
 
-export const FOLDER_NOT_EMPTY_MESSAGE =
-  'That folder already has files. Use Local Path to add it as a project.';
+export const FOLDER_HAS_FILES_MESSAGE =
+  'That folder already has files. Choose another name or parent directory.';
+export const FOLDER_IS_REPOSITORY_MESSAGE =
+  'That folder is already a git repository. Use Local Path to add it as a project.';
 export const GITHUB_NAME_TAKEN_MESSAGE =
   'That repository name is already taken on GitHub. Choose another name, or turn off repository creation.';
 
@@ -28,7 +32,14 @@ export interface OrphanedRepositoryNotice {
  * GitHub name check, and creation. `githubUser` is the signed-in `gh` user, or
  * null when `gh` is missing or signed out, which turns repository creation off.
  */
-export function useNewProject({ githubUser }: { githubUser: string | null }) {
+export function useNewProject({
+  githubUser,
+  isCheckingAuth,
+}: {
+  githubUser: string | null;
+  /** While true, `githubUser` is not yet known and creating could silently skip GitHub. */
+  isCheckingAuth: boolean;
+}) {
   const navigate = useNavigate();
   const utils = trpc.useUtils();
 
@@ -66,7 +77,7 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
         return;
       }
       runInBackground(invalidateProjectLists(utils));
-      notifyAfterCreate(result, variables.github?.visibility ?? 'private', utils.client);
+      notifyAfterCreate(result, variables.github?.visibility ?? 'private', utils);
       void navigate(`/projects/${result.project.slug}`);
     },
     onError: (err) => setError(err.message),
@@ -77,7 +88,9 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
     if (preview.error) {
       blockReason = preview.error.message;
     } else if (preview.data && !preview.data.available) {
-      blockReason = FOLDER_NOT_EMPTY_MESSAGE;
+      blockReason = preview.data.isGitRepository
+        ? FOLDER_IS_REPOSITORY_MESSAGE
+        : FOLDER_HAS_FILES_MESSAGE;
     } else if (createRepository && nameCheck.data?.availability === 'taken') {
       blockReason = GITHUB_NAME_TAKEN_MESSAGE;
     }
@@ -125,7 +138,12 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
     previewPath: previewReady ? (preview.data?.path ?? null) : null,
     usesDefaultDirectory: trimmedParent === '',
     blockReason,
-    canSubmit: previewReady && !nameCheckPending && blockReason === null && !create.isPending,
+    canSubmit:
+      previewReady &&
+      !isCheckingAuth &&
+      !nameCheckPending &&
+      blockReason === null &&
+      !create.isPending,
     isSubmitting: create.isPending,
     onSubmit: submit,
   };
@@ -140,7 +158,7 @@ type CreateResult = Extract<
 function notifyAfterCreate(
   result: CreateResult,
   visibility: GithubVisibility,
-  client: ReturnType<typeof trpc.useUtils>['client']
+  utils: TrpcUtils
 ): void {
   if (result.github.status === 'failed') {
     const projectId = result.project.id;
@@ -151,7 +169,7 @@ function notifyAfterCreate(
         closeButton: true,
         action: {
           label: 'Publish to GitHub',
-          onClick: () => runInBackground(publishToGithub(client, projectId, visibility)),
+          onClick: () => runInBackground(publishToGithub(utils, projectId, visibility)),
         },
       }
     );
@@ -164,12 +182,14 @@ function notifyAfterCreate(
 }
 
 async function publishToGithub(
-  client: ReturnType<typeof trpc.useUtils>['client'],
+  utils: TrpcUtils,
   projectId: string,
   visibility: GithubVisibility
 ): Promise<void> {
   try {
-    const { url } = await client.project.publishToGithub.mutate({ projectId, visibility });
+    const { url } = await utils.client.project.publishToGithub.mutate({ projectId, visibility });
+    // The project now has a GitHub owner and name; reviews and branch links read them.
+    runInBackground(invalidateProject(utils, projectId));
     toast.success(url ? `Published to GitHub: ${url}` : 'Published to GitHub');
   } catch (err) {
     toast.error(`Couldn't publish to GitHub. ${err instanceof Error ? err.message : 'Try again.'}`);

@@ -4,7 +4,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  FOLDER_NOT_EMPTY_MESSAGE,
+  FOLDER_HAS_FILES_MESSAGE,
+  FOLDER_IS_REPOSITORY_MESSAGE,
   GITHUB_NAME_TAKEN_MESSAGE,
   useNewProject,
 } from './use-new-project';
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   toast: { warning: vi.fn(), info: vi.fn(), success: vi.fn(), error: vi.fn() },
   invalidateProjectLists: vi.fn(() => Promise.resolve()),
+  invalidateProject: vi.fn(() => Promise.resolve()),
   suggest: vi.fn(),
   nameCheck: vi.fn(),
   createMutate: vi.fn(),
@@ -29,6 +31,7 @@ vi.mock('react-router', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('sonner', () => ({ toast: mocks.toast }));
 vi.mock('@/client/data/project-cache', () => ({
   invalidateProjectLists: mocks.invalidateProjectLists,
+  invalidateProject: mocks.invalidateProject,
 }));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
@@ -56,13 +59,19 @@ let current: Hook;
 let root: Root;
 let container: HTMLElement;
 
-function Probe({ githubUser }: { githubUser: string | null }) {
-  current = useNewProject({ githubUser });
+function Probe({
+  githubUser,
+  isCheckingAuth,
+}: {
+  githubUser: string | null;
+  isCheckingAuth: boolean;
+}) {
+  current = useNewProject({ githubUser, isCheckingAuth });
   return null;
 }
 
-async function render(githubUser: string | null = 'octocat') {
-  await act(async () => root.render(createElement(Probe, { githubUser })));
+async function render(githubUser: string | null = 'octocat', isCheckingAuth = false) {
+  await act(async () => root.render(createElement(Probe, { githubUser, isCheckingAuth })));
 }
 
 /** Types a name and lets the debounce settle. */
@@ -118,16 +127,36 @@ describe('useNewProject', () => {
     );
   });
 
-  it('blocks a folder that already has files', async () => {
+  it('blocks a folder that already has files, and says what to do', async () => {
     mocks.suggest.mockReturnValue({
-      data: { path: '/projects/busy', available: false },
+      data: { path: '/projects/busy', available: false, isGitRepository: false },
       isFetching: false,
     });
     await render();
     await enterName('busy');
 
-    expect(current.blockReason).toBe(FOLDER_NOT_EMPTY_MESSAGE);
+    expect(current.blockReason).toBe(FOLDER_HAS_FILES_MESSAGE);
     expect(current.canSubmit).toBe(false);
+  });
+
+  it('points an existing repository at Local Path', async () => {
+    mocks.suggest.mockReturnValue({
+      data: { path: '/projects/existing', available: false, isGitRepository: true },
+      isFetching: false,
+    });
+    await render();
+    await enterName('existing');
+
+    expect(current.blockReason).toBe(FOLDER_IS_REPOSITORY_MESSAGE);
+  });
+
+  it('cannot submit while the GitHub sign-in check is still running', async () => {
+    await render(null, true);
+    await enterName('My App');
+    expect(current.canSubmit).toBe(false);
+
+    await render('octocat', false);
+    expect(current.canSubmit).toBe(true);
   });
 
   it("blocks and explains a name the server's preview rejects", async () => {
@@ -267,6 +296,8 @@ describe('useNewProject', () => {
     expect(mocks.toast.success).toHaveBeenCalledWith(
       'Published to GitHub: https://github.com/octocat/my-app'
     );
+    // The project's cached GitHub owner and name are stale until refetched.
+    expect(mocks.invalidateProject).toHaveBeenCalledWith(expect.anything(), 'p1');
   });
 
   it('retries publishing with the visibility the user chose', async () => {

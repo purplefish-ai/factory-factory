@@ -87,8 +87,10 @@ is signed in: the repository is created under your personal account and the
 commit is pushed. Visibility can be changed to Public beside it. When `gh` is
 missing or signed out the box is unchecked and disabled, with a way to sign in.
 A failed GitHub step still creates the project, with a notice and a **Publish to
-GitHub** action. If the project cannot be created after the GitHub repository
-exists, the form keeps a banner linking to the repository, which is not deleted.
+GitHub** action; if the repository was created but its first push failed, that
+action finishes the push. If the project cannot be created after the GitHub
+repository exists, the form keeps a banner linking to the repository, which is
+not deleted; clone it from the GitHub URL tab to continue.
 
 ## Phone navigation
 

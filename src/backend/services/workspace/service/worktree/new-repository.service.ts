@@ -1,4 +1,4 @@
-import { mkdir, readdir, rm, rmdir, stat } from 'node:fs/promises';
+import { lstat, mkdir, readdir, rm, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { pathExists } from '@/backend/lib/file-helpers';
@@ -11,6 +11,7 @@ import { checkProjectLocation } from './project-root';
 const logger = createLogger('new-repository');
 
 const INITIAL_BRANCH = 'main';
+const GIT_REMOTE_TIMEOUT_MS = 2 * 60 * 1000;
 const INITIAL_COMMIT_MESSAGE = 'Initial commit';
 
 /**
@@ -56,6 +57,29 @@ async function isDirectory(target: string): Promise<boolean> {
   }
 }
 
+async function isSymbolicLink(target: string): Promise<boolean> {
+  try {
+    return (await lstat(target)).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+const FOLDER_HAS_FILES_MESSAGE =
+  'That folder already has files. Choose another name or parent directory.';
+const FOLDER_IS_REPOSITORY_MESSAGE =
+  'That folder is already a git repository. Use Local Path to add it as a project.';
+
+/** Never prompt: a push or lookup that needs credentials fails instead of hanging. */
+function nonInteractiveGitEnv(): NodeJS.ProcessEnv {
+  return {
+    ...configService.getChildProcessEnv(),
+    GCM_INTERACTIVE: 'never',
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_SSH_COMMAND: 'ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new',
+  };
+}
+
 async function hasConfigured(repoPath: string, key: string): Promise<boolean> {
   const result = await gitCommandC(repoPath, ['config', key]);
   return result.code === 0 && result.stdout.trim() !== '';
@@ -75,6 +99,13 @@ export class NewRepositoryService {
       throw invalidInput(`Invalid repository path: ${location.error}`);
     }
     const path = location.path;
+    // A link would make `git init` act on whatever it points at, not on this folder.
+    if (await isSymbolicLink(path)) {
+      throw new ApplicationError(
+        'CONFLICT',
+        `${path} is a symbolic link. Choose another name or parent directory.`
+      );
+    }
     const exists = await pathExists(path);
     if (exists && !(await isDirectory(path))) {
       throw new ApplicationError('CONFLICT', `${path} already exists and is not a folder.`);
@@ -97,20 +128,28 @@ export class NewRepositoryService {
    */
   async create(parentDir: string, name: string): Promise<CreatedRepository> {
     const destination = await this.inspectDestination(parentDir, name);
-    if (!destination.isEmpty || destination.isGitRepository) {
-      throw new ApplicationError(
-        'CONFLICT',
-        'That folder already has files. Use Local Path to add it as a project.'
-      );
+    if (destination.isGitRepository) {
+      throw new ApplicationError('CONFLICT', FOLDER_IS_REPOSITORY_MESSAGE);
+    }
+    if (!destination.isEmpty) {
+      throw new ApplicationError('CONFLICT', FOLDER_HAS_FILES_MESSAGE);
     }
     if (this.inFlight.has(destination.path)) {
       throw new ApplicationError('CONFLICT', 'This project is already being created.');
     }
     this.inFlight.add(destination.path);
     const createdDirectory = !destination.exists;
-    const discard = () => this.discard(destination.path, createdDirectory);
+    // Only metadata this call wrote is ever removed: set once `git init` is about to run.
+    let ownsGitMetadata = false;
+    const discard = () => this.discard(destination.path, createdDirectory, ownsGitMetadata);
     try {
       await mkdir(destination.path, { recursive: true });
+      // Last look before writing: a repository that appeared since the check is not
+      // ours to reinitialize, and not ours to remove if this call then fails.
+      if (await pathExists(join(destination.path, '.git'))) {
+        throw new ApplicationError('CONFLICT', FOLDER_IS_REPOSITORY_MESSAGE);
+      }
+      ownsGitMetadata = true;
       await this.initialize(destination.path);
       const usedFallbackIdentity = await this.commitInitial(destination.path);
       logger.info('Created repository', { path: destination.path, usedFallbackIdentity });
@@ -175,9 +214,49 @@ export class NewRepositoryService {
     return missing.length > 0;
   }
 
-  private async discard(repoPath: string, createdDirectory: boolean): Promise<void> {
+  /**
+   * Pushes the first branch to `origin` for a project whose repository exists
+   * but is empty, the state a failed `gh repo create --push` leaves behind. It
+   * refuses when `origin` already has branches, so it can never overwrite or
+   * extend a remote someone else has been using.
+   */
+  async pushFirstBranch(repoPath: string): Promise<void> {
+    const env = nonInteractiveGitEnv();
+    const listing = await execCommand('git', ['-C', repoPath, 'ls-remote', '--heads', 'origin'], {
+      env,
+      timeout: GIT_REMOTE_TIMEOUT_MS,
+    });
+    if (listing.code !== 0) {
+      throw new Error(`Couldn't reach origin: ${(listing.stderr || listing.stdout).trim()}`);
+    }
+    if (listing.stdout.trim() !== '') {
+      throw new ApplicationError(
+        'PRECONDITION_FAILED',
+        'origin already has branches, so nothing was pushed.'
+      );
+    }
+    const branch = (await gitCommandC(repoPath, ['symbolic-ref', '--short', 'HEAD'])).stdout.trim();
+    if (!branch) {
+      throw new Error('The repository has no current branch to push.');
+    }
+    const push = await execCommand('git', ['-C', repoPath, 'push', '-u', 'origin', branch], {
+      env,
+      timeout: GIT_REMOTE_TIMEOUT_MS,
+    });
+    if (push.code !== 0) {
+      throw new Error(`Push failed: ${(push.stderr || push.stdout).trim()}`);
+    }
+  }
+
+  private async discard(
+    repoPath: string,
+    createdDirectory: boolean,
+    ownsGitMetadata: boolean
+  ): Promise<void> {
     try {
-      await rm(join(repoPath, '.git'), { recursive: true, force: true });
+      if (ownsGitMetadata) {
+        await rm(join(repoPath, '.git'), { recursive: true, force: true });
+      }
       if (createdDirectory) {
         await rmdir(repoPath);
       }

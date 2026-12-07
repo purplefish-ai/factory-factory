@@ -107,7 +107,11 @@ export function NewProjectDirectorySection() {
         updateSettings.mutate(
           { newProjectDirectory: directory },
           // The server stores the expanded, absolute form; show that, not the draft.
-          { onSuccess: () => setDraft(null) }
+          // Keep text typed while the save ran; it is a newer draft, not this one.
+          {
+            onSuccess: () =>
+              setDraft((current) => (current?.trim() === directory ? null : current)),
+          }
         )
       }
       onReset={() => {

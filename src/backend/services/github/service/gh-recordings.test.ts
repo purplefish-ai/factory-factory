@@ -293,7 +293,7 @@ const GH_CALLS: Record<string, string> = {
   'github-cli.service.ts fetchThreadCommentsPage: api graphql -f': 'graphql-thread-comments.json',
   'github-cli.service.ts listOpenPRs: api graphql -f': 'graphql-open-prs.json',
   'recent-pr.ts findRecentlyCreatedPR: api': 'api-recent-prs.json',
-  'repository.ts checkRepositoryAvailability: repo view':
+  'github-cli.service.ts checkRepositoryAvailability: repo view':
     'not recorded: only the exit status and a not-found message are read; its output is not parsed',
   'repository.ts createGithubRepository: repo create':
     'not recorded: a write whose output is only searched for the new repository URL; no schema reads it',

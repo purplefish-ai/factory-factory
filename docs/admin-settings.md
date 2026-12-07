@@ -383,9 +383,9 @@ stores the expanded path, and Reset clears it. The directory need not exist yet.
 Saving is refused for a relative path, for the folder cloned repositories use
 (`REPOS_DIR`, or `<base directory>/repos`) or anything inside it, and, when
 `FF_PROJECT_ROOT` is set, for a directory outside that root. The saved value is
-part of a data backup. A value restored from a backup is checked again when a
-project is created, so one outside `FF_PROJECT_ROOT` fails with the usual
-outside-the-project-root message instead of being dropped.
+part of a data backup. A value restored from a backup is dropped if Settings
+would not accept it on this computer (a relative path, a path outside
+`FF_PROJECT_ROOT` or inside the clone folder), so the built-in folder is used.
 
 ## Chat defaults
 

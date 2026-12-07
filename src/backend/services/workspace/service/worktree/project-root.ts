@@ -48,6 +48,14 @@ function resolveAsSystemWould(target: string): string | null {
   return null;
 }
 
+/**
+ * The real path `target` resolves to, symbolic links followed even when only its
+ * parent exists yet; null when it cannot be placed (see `resolveAsSystemWould`).
+ */
+export function resolveRealPath(target: string): string | null {
+  return resolveAsSystemWould(target);
+}
+
 export type ProjectLocation = { valid: true; path: string } | { valid: false; error: string };
 
 /**

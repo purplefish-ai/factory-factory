@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const projectRoot = vi.hoisted(() => ({ value: null as string | null }));
 
 vi.mock('@/backend/services/config.service', () => ({
-  configService: { getProjectRoot: () => projectRoot.value },
+  configService: { getProjectRoot: () => projectRoot.value, getChildProcessEnv: () => process.env },
 }));
 
 import { createNewRepositoryService, FALLBACK_GIT_IDENTITY } from './new-repository.service';
@@ -132,9 +140,71 @@ describe('newRepositoryService', () => {
     writeFileSync(path.join(target, 'a.txt'), 'a');
 
     await expect(newRepositoryService.create(parent, 'busy')).rejects.toThrow(
-      'That folder already has files. Use Local Path to add it as a project.'
+      'That folder already has files. Choose another name or parent directory.'
     );
     expect(readdirSync(target)).toEqual(['a.txt']);
+  });
+
+  it('names the actual conflict: files versus a repository', async () => {
+    const files = path.join(parent, 'has-files');
+    mkdirSync(files, { recursive: true });
+    writeFileSync(path.join(files, 'a.txt'), 'a');
+    const repo = path.join(parent, 'is-repo');
+    mkdirSync(repo, { recursive: true });
+    git(repo, 'init');
+
+    await expect(newRepositoryService.create(parent, 'has-files')).rejects.toThrow(
+      'That folder already has files. Choose another name or parent directory.'
+    );
+    await expect(newRepositoryService.create(parent, 'is-repo')).rejects.toThrow(
+      'That folder is already a git repository. Use Local Path to add it as a project.'
+    );
+  });
+
+  it('refuses a symbolic link as the destination and leaves its target alone', async () => {
+    const target = path.join(path.dirname(parent), 'elsewhere');
+    mkdirSync(target);
+    mkdirSync(parent, { recursive: true });
+    symlinkSync(target, path.join(parent, 'linked'));
+
+    await expect(newRepositoryService.create(parent, 'linked')).rejects.toThrow('symbolic link');
+    await expect(newRepositoryService.inspectDestination(parent, 'linked')).rejects.toThrow(
+      'symbolic link'
+    );
+    expect(readdirSync(target)).toEqual([]);
+  });
+
+  it('does not reinitialize or remove a repository that appeared after the check', async () => {
+    const target = path.join(parent, 'raced');
+    mkdirSync(target, { recursive: true });
+    git(target, 'init', '-b', 'main');
+    git(
+      target,
+      '-c',
+      'user.name=Ada',
+      '-c',
+      'user.email=ada@example.com',
+      'commit',
+      '--allow-empty',
+      '-m',
+      'mine'
+    );
+    // The check saw an empty folder; the repository arrived afterwards.
+    vi.spyOn(newRepositoryService, 'inspectDestination').mockResolvedValue({
+      path: target,
+      dirName: 'raced',
+      slug: 'raced',
+      exists: true,
+      isEmpty: true,
+      isGitRepository: false,
+    });
+
+    await expect(newRepositoryService.create(parent, 'raced')).rejects.toThrow(
+      'already a git repository'
+    );
+
+    expect(git(target, 'log', '-1', '--format=%s')).toBe('mine');
+    expect(existsSync(target)).toBe(true);
   });
 
   it('refuses an existing repository', async () => {
@@ -143,7 +213,7 @@ describe('newRepositoryService', () => {
     git(target, 'init');
 
     await expect(newRepositoryService.create(parent, 'existing')).rejects.toThrow(
-      'already has files'
+      'already a git repository'
     );
   });
 
@@ -171,6 +241,65 @@ describe('newRepositoryService', () => {
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+  });
+
+  describe('pushFirstBranch', () => {
+    function withOrigin(name: string) {
+      const remote = path.join(path.dirname(parent), `${name}.git`);
+      execFileSync('git', ['init', '--bare', '-b', 'main', remote]);
+      return remote;
+    }
+
+    it('pushes the first branch to an empty origin, the state a failed gh push leaves', async () => {
+      const created = await newRepositoryService.create(parent, 'to-push');
+      const remote = withOrigin('empty');
+      git(created.path, 'remote', 'add', 'origin', remote);
+
+      await newRepositoryService.pushFirstBranch(created.path);
+
+      expect(
+        execFileSync('git', ['-C', remote, 'rev-list', '--count', 'main'], {
+          encoding: 'utf8',
+        }).trim()
+      ).toBe('1');
+      expect(git(created.path, 'rev-parse', '--abbrev-ref', 'main@{upstream}')).toBe('origin/main');
+    });
+
+    it('refuses an origin that already has branches and pushes nothing', async () => {
+      const created = await newRepositoryService.create(parent, 'busy-origin');
+      const remote = withOrigin('busy');
+      git(created.path, 'remote', 'add', 'origin', remote);
+      git(created.path, 'push', 'origin', 'main');
+      git(
+        created.path,
+        '-c',
+        'user.name=Ada',
+        '-c',
+        'user.email=ada@example.com',
+        'commit',
+        '--allow-empty',
+        '-m',
+        'second'
+      );
+
+      await expect(newRepositoryService.pushFirstBranch(created.path)).rejects.toThrow(
+        'origin already has branches'
+      );
+      expect(
+        execFileSync('git', ['-C', remote, 'rev-list', '--count', 'main'], {
+          encoding: 'utf8',
+        }).trim()
+      ).toBe('1');
+    });
+
+    it('reports an unreachable origin', async () => {
+      const created = await newRepositoryService.create(parent, 'no-origin');
+      git(created.path, 'remote', 'add', 'origin', path.join(path.dirname(parent), 'missing.git'));
+
+      await expect(newRepositoryService.pushFirstBranch(created.path)).rejects.toThrow(
+        "Couldn't reach origin"
+      );
+    });
   });
 
   it('describes a destination without writing', async () => {
