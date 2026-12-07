@@ -252,14 +252,14 @@ export const adminRouter = router({
     const terminalSessionsWithPid = await terminalSessionService.listPidBackedSessions();
 
     // The session limit counts sessions with or without a process, so read it from the database.
-    const highestWorkspaceSessionCount =
-      await sessionDataService.findHighestWorkspaceSessionSlotCount();
+    const busiestSlots = await sessionDataService.findBusiestWorkspaceSessionSlots();
 
     // Get workspace info for all related workspaces (with project for URL generation)
     const workspaceIds = new Set([
       ...mergedAgentSessions.map((s) => s.workspaceId),
       ...terminalSessionsWithPid.map((s) => s.workspaceId),
       ...activeTerminals.map((t) => t.workspaceId),
+      ...(busiestSlots ? [busiestSlots.workspaceId] : []),
     ]);
     const workspaces = await workspaceDataService.findByIdsWithProject(Array.from(workspaceIds));
     const workspaceMap = new Map(workspaces.map((w) => [w.id, w]));
@@ -301,6 +301,8 @@ export const adminRouter = router({
       };
     });
 
+    const busiestWorkspace = busiestSlots && workspaceMap.get(busiestSlots.workspaceId);
+
     return {
       agent: agentProcesses,
       terminal: terminalProcesses,
@@ -308,7 +310,14 @@ export const adminRouter = router({
         totalAgent: agentProcesses.length,
         totalTerminal: terminalProcesses.length,
         total: agentProcesses.length + terminalProcesses.length,
-        highestWorkspaceSessionCount,
+        busiestWorkspace: busiestSlots
+          ? {
+              workspaceId: busiestSlots.workspaceId,
+              workspaceName: busiestWorkspace?.name ?? 'Unknown',
+              projectSlug: busiestWorkspace?.project.slug ?? null,
+              sessionCount: busiestSlots.slotCount,
+            }
+          : null,
       },
     };
   }),

@@ -48,7 +48,7 @@ function createSession(
 }
 
 it('counts the session slots the limit counts, with or without a process', async () => {
-  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(0);
+  await expect(agentSessionAccessor.findBusiestWorkspaceSlots()).resolves.toBeNull();
 
   await createWorkspace('busy', 'READY');
   // One session has a process; the two idle ones are open chats without one.
@@ -79,7 +79,10 @@ it('counts the session slots the limit counts, with or without a process', async
     await createSession('archived', { status: 'IDLE' });
   }
 
-  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(5);
+  await expect(agentSessionAccessor.findBusiestWorkspaceSlots()).resolves.toEqual({
+    workspaceId: 'busy',
+    slotCount: 5,
+  });
 
   // The limit check agrees: five slots are taken, so a limit of five is full.
   const newSession = {
@@ -94,5 +97,24 @@ it('counts the session slots the limit counts, with or without a process', async
   await expect(
     agentSessionAccessor.createWithinWorkspaceLimit({ ...newSession, maxSessions: 6 })
   ).resolves.toMatchObject({ outcome: 'created' });
-  await expect(agentSessionAccessor.findHighestWorkspaceSlotCount()).resolves.toBe(6);
+  await expect(agentSessionAccessor.findBusiestWorkspaceSlots()).resolves.toEqual({
+    workspaceId: 'busy',
+    slotCount: 6,
+  });
+});
+
+it('names the same busiest workspace on every read when two hold as many slots', async () => {
+  // Created out of ID order, so insertion order can't pick the winner.
+  await createWorkspace('tie-b', 'READY');
+  await createWorkspace('tie-a', 'READY');
+  for (const workspaceId of ['tie-b', 'tie-a']) {
+    for (let i = 0; i < 7; i++) {
+      await createSession(workspaceId, { status: 'IDLE' });
+    }
+  }
+
+  await expect(agentSessionAccessor.findBusiestWorkspaceSlots()).resolves.toEqual({
+    workspaceId: 'tie-a',
+    slotCount: 7,
+  });
 });

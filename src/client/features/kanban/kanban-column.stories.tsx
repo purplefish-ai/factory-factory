@@ -4,6 +4,7 @@ import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary
 import type { WorkspaceWithKanban } from './kanban-card';
 import { baseWorkspace } from './kanban-card.stories';
 import { getKanbanColumns, KanbanColumn } from './kanban-column';
+import { KanbanColumnHeaderSkeleton } from './kanban-column-header';
 
 const meta = {
   title: 'Board/KanbanColumn',
@@ -179,6 +180,33 @@ export const DoneColumn: Story = {
       },
     ],
     projectSlug: 'my-project',
+  },
+};
+
+/** The loading board's header placeholder is as tall as the header, so nothing jumps on load. */
+export const HeaderSkeletonMatchesHeader: Story = {
+  args: { ...DoneColumn.args, onBulkArchive: fn() },
+  render: (args) => (
+    <div className="flex items-start gap-4">
+      <div style={{ width: 280 }} data-testid="loaded">
+        <KanbanColumn {...args} />
+      </div>
+      <div style={{ width: 280 }} data-testid="loading">
+        <KanbanColumnHeaderSkeleton />
+      </div>
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Done shows Archive All, the tallest header action.
+    await expect(await canvas.findByRole('button', { name: /Archive All/ })).toBeVisible();
+    const header = canvas.getByTestId('loaded').querySelector('[data-slot="kanban-column-header"]');
+    const skeleton = canvas.getByTestId('loading').querySelector('[data-slot="skeleton"]');
+    await expect(header).not.toBeNull();
+    await expect(skeleton).not.toBeNull();
+    await expect(skeleton?.getBoundingClientRect().height).toBe(
+      header?.getBoundingClientRect().height
+    );
   },
 };
 

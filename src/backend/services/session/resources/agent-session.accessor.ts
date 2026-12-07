@@ -110,6 +110,12 @@ export interface CreateLimitedAgentSessionInput extends CreateAgentSessionInput 
   maxSessions: number;
 }
 
+/** The unarchived workspace holding the most session slots, and how many it holds. */
+export interface BusiestWorkspaceSlots {
+  workspaceId: string;
+  slotCount: number;
+}
+
 export type LimitedAgentSessionCreation =
   | { outcome: 'limit_reached' }
   | { outcome: 'created'; session: AgentSessionRecord };
@@ -169,7 +175,7 @@ export interface AgentSessionAccessor {
   ): Promise<number>;
   delete(id: string): Promise<AgentSessionRecord>;
   findWithPid(): Promise<AgentSessionRecord[]>;
-  findHighestWorkspaceSlotCount(): Promise<number>;
+  findBusiestWorkspaceSlots(): Promise<BusiestWorkspaceSlots | null>;
   recoverStaleRunning(): Promise<number>;
 }
 
@@ -392,10 +398,10 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   }
 
   /**
-   * The most session slots any one unarchived workspace holds, as the limit
-   * counts them: with or without a process. 0 with none.
+   * The unarchived workspace holding the most session slots, as the limit
+   * counts them: with or without a process. Null when none holds a slot.
    */
-  async findHighestWorkspaceSlotCount(): Promise<number> {
+  async findBusiestWorkspaceSlots(): Promise<BusiestWorkspaceSlots | null> {
     const [busiest] = await prisma.agentSession.groupBy({
       by: ['workspaceId'],
       where: {
@@ -403,10 +409,11 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         workspace: { status: { not: WorkspaceStatus.ARCHIVED } },
       },
       _count: { _all: true },
-      orderBy: { _count: { workspaceId: 'desc' } },
+      // Ties go to the lowest ID, so a polled view doesn't flip between workspaces.
+      orderBy: [{ _count: { workspaceId: 'desc' } }, { workspaceId: 'asc' }],
       take: 1,
     });
-    return busiest?._count._all ?? 0;
+    return busiest ? { workspaceId: busiest.workspaceId, slotCount: busiest._count._all } : null;
   }
 
   async recoverStaleRunning(): Promise<number> {

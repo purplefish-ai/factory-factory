@@ -6,7 +6,7 @@ import type { inferRouterOutputs } from '@trpc/server';
 import { Link } from 'react-router';
 import { EmptyState } from '@/client/components/empty-state';
 import { IconButton } from '@/client/components/icon-button';
-import { SettingsSection } from '@/client/components/settings-section';
+import { SettingHelp, SettingsSection } from '@/client/components/settings-section';
 import { Timestamp } from '@/client/components/timestamp';
 import type { AppRouter } from '@/client/data/trpc';
 import { Badge } from '@/components/ui/badge';
@@ -28,33 +28,66 @@ const PROCESSES_DESCRIPTION = 'Agent and Terminal processes currently running';
 type RouterOutputs = inferRouterOutputs<AppRouter>;
 export type ProcessesData = RouterOutputs['admin']['getActiveProcesses'];
 
-function WorkspaceCell(props: {
-  process: {
-    projectSlug?: string | null;
-    workspaceId: string;
-    workspaceName: string;
-    workspaceBranch?: string | null;
-  };
-}) {
+interface WorkspaceRef {
+  projectSlug?: string | null;
+  workspaceId: string;
+  workspaceName: string;
+}
+
+/** The workspace's name, linked to it when its project is known. */
+function WorkspaceLink({ workspace }: { workspace: WorkspaceRef }) {
+  return workspace.projectSlug ? (
+    <Link
+      to={`/projects/${workspace.projectSlug}/workspaces/${workspace.workspaceId}`}
+      className="font-medium hover:underline"
+    >
+      {workspace.workspaceName}
+    </Link>
+  ) : (
+    <span className="font-medium">{workspace.workspaceName}</span>
+  );
+}
+
+function WorkspaceCell(props: { process: WorkspaceRef & { workspaceBranch?: string | null } }) {
   const { process } = props;
   return (
     <TableCell>
       <div className="flex flex-col">
-        {process.projectSlug ? (
-          <Link
-            to={`/projects/${process.projectSlug}/workspaces/${process.workspaceId}`}
-            className="font-medium hover:underline"
-          >
-            {process.workspaceName}
-          </Link>
-        ) : (
-          <span className="font-medium">{process.workspaceName}</span>
-        )}
+        <WorkspaceLink workspace={process} />
         {process.workspaceBranch && (
           <span className="text-xs text-muted-foreground font-mono">{process.workspaceBranch}</span>
         )}
       </div>
     </TableCell>
+  );
+}
+
+/**
+ * The workspace closest to the per-workspace chat limit. It counts open chats,
+ * idle ones without a process included, so it sits apart from the process lists.
+ */
+function BusiestWorkspace({
+  busiest,
+  maxSessions,
+}: {
+  busiest: NonNullable<ProcessesData['summary']['busiestWorkspace']>;
+  maxSessions: number;
+}) {
+  const nearLimit = busiest.sessionCount >= maxSessions * 0.8;
+  return (
+    <div className="space-y-1 border-t pt-4">
+      <p className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-muted-foreground">Busiest workspace:</span>
+        <WorkspaceLink workspace={busiest} />
+        <Badge variant={nearLimit ? 'destructive' : 'outline'}>
+          {busiest.sessionCount} of {maxSessions} chats
+        </Badge>
+      </p>
+      <SettingHelp>
+        Open chats count towards the limit of {maxSessions} per workspace, with or without a running
+        process.
+      </SettingHelp>
+    </div>
   );
 }
 
@@ -192,7 +225,7 @@ export function ProcessesSection({
   const hasTerminalProcesses = processes?.terminal && processes.terminal.length > 0;
   const hasNoProcesses = !(hasAgentProcesses || hasTerminalProcesses);
   // From the database: idle chats without a process hold slots too, so the list can't count them.
-  const maxSessionsPerWorkspace = processes?.summary.highestWorkspaceSessionCount ?? 0;
+  const busiestWorkspace = processes?.summary.busiestWorkspace;
 
   return (
     <SettingsSection
@@ -200,17 +233,7 @@ export function ProcessesSection({
       // Counts beside the heading, so it reads as the section's name alone.
       action={
         processes?.summary && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <Badge variant="secondary">{processes.summary.totalAgent} Agent sessions</Badge>
-            {maxSessions !== undefined && maxSessionsPerWorkspace > 0 && (
-              <Badge
-                variant={maxSessionsPerWorkspace >= maxSessions * 0.8 ? 'destructive' : 'outline'}
-                title={`Most active chats in one workspace, with or without a process. Limit is ${maxSessions} per workspace.`}
-              >
-                Max per workspace: {maxSessionsPerWorkspace}/{maxSessions}
-              </Badge>
-            )}
-          </div>
+          <Badge variant="secondary">{processes.summary.totalAgent} Agent sessions</Badge>
         )
       }
       description={PROCESSES_DESCRIPTION}
@@ -357,6 +380,10 @@ export function ProcessesSection({
             </div>
           )}
         </div>
+      )}
+
+      {busiestWorkspace && maxSessions !== undefined && (
+        <BusiestWorkspace busiest={busiestWorkspace} maxSessions={maxSessions} />
       )}
     </SettingsSection>
   );
