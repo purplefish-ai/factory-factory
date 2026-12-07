@@ -35,6 +35,8 @@ export const Default: Story = {};
 
 /** The toggle is usable at once and shows the moon in dark mode. */
 export const DarkMode: Story = {
+  // The toolbar global sets `.dark` before the provider mounts, as index.html does in the app.
+  globals: { theme: 'dark' },
   parameters: { darkMode: true },
   play: async ({ canvasElement }) => {
     const trigger = within(canvasElement).getByRole('button', { name: 'Toggle theme' });
