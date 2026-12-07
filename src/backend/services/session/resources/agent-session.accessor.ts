@@ -398,8 +398,8 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   }
 
   /**
-   * The most session slots any one unarchived workspace holds, as the limit
-   * counts them: with or without a process. 0 with none.
+   * The unarchived workspace holding the most session slots, as the limit
+   * counts them: with or without a process. Null when none holds a slot.
    */
   async findBusiestWorkspaceSlots(): Promise<BusiestWorkspaceSlots | null> {
     const [busiest] = await prisma.agentSession.groupBy({
