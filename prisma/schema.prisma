@@ -644,6 +644,9 @@ model UserSettings {
   preferredIde          String   @default("cursor")  // "cursor" | "vscode" | "custom"
   customIdeCommand      String?  // For custom IDE, supports placeholders like {workspace}
 
+  // New project location
+  newProjectDirectory   String?  // Parent directory for projects created in the app; null uses the built-in default
+
   // Notification Settings
   playSoundOnComplete   Boolean  @default(true)   // Play sound when workspace completes
   notificationSoundPath String?                   // Path to custom notification sound file

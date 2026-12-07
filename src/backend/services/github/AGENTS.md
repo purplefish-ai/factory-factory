@@ -11,11 +11,11 @@ paths that start with `src/` are from the repository root.
 
 This capsule owns the `gh` process budget (one limit of five processes, read
 singleflight, rate-limit and connectivity fast-fail), the `gh` health and
-authentication checks, issue and pull request reads, review submission and
-comments, review-request search and its cache, the normalized `PRObservation`,
-and attach, detach and refresh of a workspace's PR associations. Authentication
-is the local `gh` login; no GitHub token is stored. It owns no Prisma model. It
-does not own:
+authentication checks, issue and pull request reads, repository creation, review
+submission and comments, review-request search and its cache, the normalized
+`PRObservation`, and attach, detach and refresh of a workspace's PR
+associations. Authentication is the local `gh` login; no GitHub token is stored.
+It owns no Prisma model. It does not own:
 
 - PR rows and their writes: the workspace capsule's `workspacePrSnapshotService`
   (`src/backend/services/workspace/`), reached through `GitHubWorkspaceBridge`.
@@ -37,7 +37,7 @@ does not own:
 `prSnapshotService` with its `PR_*` events, `prFetchCoordinator`, the
 adversarial-review posting functions (`submitCodeReview`, `createReviewComment`,
 `getPRDescription`, `getPRHeadCommitSha`) and their `ReviewSubmissionError`, the
-review-activity helpers and `classifyGitHubCLIError`.
+review-activity helpers, `classifyGitHubCLIError` and the repository functions.
 
 ## Invariants
 

@@ -10,6 +10,7 @@ import { ChatProviderDefaultsSection } from './chat-provider-defaults-section';
 import { ChildWorkspaceSettingsSection } from './child-workspace-settings-section';
 import { CliAuthSection } from './cli-auth-section';
 import { IdeSettingsSection } from './ide-settings-section';
+import { NewProjectDirectorySection } from './new-project-directory-section';
 import { NotificationSettingsSection } from './notification-settings-section';
 import { ProjectSettingsRow } from './project-settings-row';
 import { RatchetSettingsSection } from './ratchet-settings-section';
@@ -76,6 +77,7 @@ function SettingsContent({ section }: { section: string }) {
         <>
           <NotificationSettingsSection />
           <IdeSettingsSection />
+          <NewProjectDirectorySection />
           <ChatProviderDefaultsSection />
         </>
       );

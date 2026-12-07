@@ -73,6 +73,14 @@ import {
 import { searchGitHubIssues } from './orchestration/github-issue-search.orchestrator';
 import { getHostLoadBreakdown } from './orchestration/host-load-breakdown.orchestrator';
 import { getWorkspaceLinearContext } from './orchestration/linear-config.helper';
+import {
+  checkNewProjectGithubName,
+  createNewProject,
+  describeNewProject,
+  type NewProjectPorts,
+  normalizeNewProjectDirectory,
+  publishProjectToGithub,
+} from './orchestration/new-project.orchestrator';
 import { updateProjectSettings } from './orchestration/project-settings.orchestrator';
 import { getQuickAction, listQuickActions } from './prompts/quick-actions';
 import { agentManagementService, type AgentManagementService } from './services/agent-definition';
@@ -92,6 +100,8 @@ import { cryptoService } from './services/crypto.service';
 import { decisionLogService } from './services/decision-log';
 import {
   checkGithubAuth,
+  checkRepositoryAvailability,
+  createGithubRepository,
   githubCLIService,
   prFetchCoordinator,
   prSnapshotService,
@@ -160,8 +170,10 @@ import {
   getWorkspaceInitPolicy,
   gitCloneService,
   gitOpsService,
+  createNewRepositoryService,
   orphanedWorktreeService,
   projectManagementService,
+  slugFromName,
   WorkspaceCreationService,
   workspaceActivityService,
   workspaceDataService,
@@ -265,6 +277,17 @@ export type ApplicationServices = BridgeServices & {
   updateProjectSettings: (
     input: Parameters<typeof updateProjectSettings>[0]
   ) => ReturnType<typeof updateProjectSettings>;
+  newProject: {
+    create: (input: Parameters<typeof createNewProject>[0]) => ReturnType<typeof createNewProject>;
+    describe: (
+      input: Parameters<typeof describeNewProject>[0]
+    ) => ReturnType<typeof describeNewProject>;
+    checkGithubName: (name: string) => ReturnType<typeof checkNewProjectGithubName>;
+    publishToGithub: (
+      input: Parameters<typeof publishProjectToGithub>[0]
+    ) => ReturnType<typeof publishProjectToGithub>;
+    normalizeDirectory: (value: string) => string;
+  };
   portShareService: PortShareService;
   hostMetricsService: HostMetricsService;
   rateLimiter: typeof rateLimiter;
@@ -542,6 +565,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.projectManagementService.updateIfStartupUnchanged(id, expected, updates),
         encrypt: (apiKey) => services.cryptoService.encrypt(apiKey),
       }),
+    newProject: createNewProjectService(),
     prFetchCoordinator,
     prSnapshotService,
     prObservationService,
@@ -797,6 +821,41 @@ export function createApplication(
     lifecycle: Object.freeze(lifecycle),
     config: services.configService.getSystemConfig(),
   });
+}
+
+function createNewProjectService(): Application['services']['newProject'] {
+  const newRepositoryService = createNewRepositoryService();
+  const ports: NewProjectPorts = {
+    getSavedDirectory: async () => (await userSettingsService.get()).newProjectDirectory,
+    builtInDirectory: () => configService.getProjectsDir(),
+    reposDir: () => configService.getReposDir(),
+    checkProjectLocation: (repoPath) => projectManagementService.checkProjectLocation(repoPath),
+    inspectDestination: (parentDir, name) =>
+      newRepositoryService.inspectDestination(parentDir, name),
+    createRepository: (parentDir, name) => newRepositoryService.create(parentDir, name),
+    createProject: (input) =>
+      projectManagementService.create(input, {
+        worktreeBaseDir: configService.getWorktreeBaseDir(),
+      }),
+    findProject: (id) => projectManagementService.findById(id),
+    updateProject: (id, data) => projectManagementService.update(id, data),
+    slugFromName,
+    github: {
+      authenticatedUser: async () => {
+        const auth = await checkGithubAuth();
+        return auth.authenticated ? (auth.user ?? null) : null;
+      },
+      checkAvailability: checkRepositoryAvailability,
+      createRepository: createGithubRepository,
+    },
+  };
+  return {
+    create: (input) => createNewProject(input, ports),
+    describe: (input) => describeNewProject(input, ports),
+    checkGithubName: (name) => checkNewProjectGithubName(name, ports),
+    publishToGithub: (input) => publishProjectToGithub(input, ports),
+    normalizeDirectory: (value) => normalizeNewProjectDirectory(value, ports),
+  };
 }
 
 /**

@@ -107,10 +107,10 @@ Orchestration wires the bridges declared in `service/bridges.ts`.
   `project-management.service.ts` creates, updates and archives projects and
   runs the `FF_PROJECT_ROOT` location check.
 - `service/worktree/`: `git-ops.service.ts`, `worktree-lifecycle.service.ts`,
-  clone, orphaned-worktree, archived branch, ref and registration cleanup, the
-  trash (`worktree-trash*.ts`); `project-root.ts` (`FF_PROJECT_ROOT` membership,
-  real path); `project-repository-inspector.ts` (`origin`, default branch,
-  readable).
+  clone, new-repository (a new project's first commit), orphaned-worktree,
+  archived branch, ref and registration cleanup, the trash
+  (`worktree-trash*.ts`); `project-root.ts` (`FF_PROJECT_ROOT` membership, real
+  path); `project-repository-inspector.ts` (`origin`, default branch, readable).
 
 ## Decisions
 

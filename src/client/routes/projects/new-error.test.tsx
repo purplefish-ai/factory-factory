@@ -29,6 +29,14 @@ vi.mock('@/client/data/use-project-workspace-query', () => {
   };
 });
 
+vi.mock('@/client/features/project/use-new-project', () => ({
+  useNewProject: () => ({}),
+}));
+
+vi.mock('@/client/features/project/new-project-form', () => ({
+  NewProjectForm: () => createElement('div', null, 'New Project Form'),
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({

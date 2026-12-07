@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, type ReactNode } from 'react';
+import { act, createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,14 @@ vi.mock('@/client/features/navigation/use-project-header-navigation', () => ({
 vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));
+vi.mock('@/client/features/project/use-new-project', () => ({
+  useNewProject: () => ({}),
+}));
+
+vi.mock('@/client/features/project/new-project-form', () => ({
+  NewProjectForm: () => createElement('div', null, 'New Project Form'),
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ project: { list: { invalidate: vi.fn() } } }),

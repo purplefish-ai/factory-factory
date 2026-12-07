@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { configService } from '@/backend/services/config.service';
 import { projectAccessor } from '@/backend/services/workspace/resources/project.accessor';
+import { slugFromName } from '@/backend/services/workspace/service/worktree/project-naming';
 import {
   inspectProjectRepository,
   validateRepositoryPath,
@@ -70,11 +71,7 @@ class ProjectManagementService {
     const repoPath = this.storedRepoPath(data.repoPath);
     const basename = path.basename(repoPath);
     const name = basename.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    const baseSlug = basename
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '');
+    const baseSlug = slugFromName(basename);
     if (!baseSlug) {
       throw new Error(
         `Unable to create project: repo path "${repoPath}" does not produce a valid slug`

@@ -14,6 +14,8 @@ export const GH_TIMEOUT_MS = Object.freeze({
   healthVersion: 5000,
   healthAuth: 10_000,
   userLookup: 10_000,
+  repositoryLookup: 15_000,
+  repositoryCreate: 120_000, // creates the repository, then pushes the initial commit
   default: 30_000,
   reviewDetails: 10_000,
   diff: 60_000,

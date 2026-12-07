@@ -73,7 +73,22 @@ provides **Go to projects** to choose another repository.
 
 With no projects, onboarding uses the full page without an empty sidebar.
 Desktop onboarding starts with **Local Path**; the browser starts with **GitHub
-URL**. Both sources remain available.
+URL**. Both sources remain available, and a **New** tab creates a repository
+from a project name (see below).
+
+### Creating a new project
+
+**New** asks for a project name and previews the folder it will create inside
+the default directory from [Settings](admin-settings.md#new-projects); Advanced
+sets another parent directory for one project. The folder must be absent or
+empty. The app runs `git init` on `main`, makes one empty commit and opens the
+project. The **Create a private repository on GitHub** box is checked when `gh`
+is signed in: the repository is created under your personal account and the
+commit is pushed. Visibility can be changed to Public beside it. When `gh` is
+missing or signed out the box is unchecked and disabled, with a way to sign in.
+A failed GitHub step still creates the project, with a notice and a **Publish to
+GitHub** action. If the project cannot be created after the GitHub repository
+exists, the form keeps a banner linking to the repository, which is not deleted.
 
 ## Phone navigation
 

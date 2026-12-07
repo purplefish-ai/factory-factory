@@ -198,6 +198,7 @@ const exportedUserSettingsSchema = z.object({
   turnLimitMinutes: turnLimitMinutesSchema.optional().default(null),
   preferredIde: z.string(),
   customIdeCommand: z.string().nullable(),
+  newProjectDirectory: z.string().nullable().optional().default(null),
   playSoundOnComplete: z.boolean(),
   childWorkspacesEnabled: z.boolean().default(true),
   ticketDispatchPrompt: z.string().nullable().optional().default(null),

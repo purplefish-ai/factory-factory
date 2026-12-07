@@ -175,6 +175,7 @@ const exportColumns: Record<string, ModelColumns> = {
     userId: excluded('Single-user key ("default"); import writes the local row.'),
     preferredIde: exported(),
     customIdeCommand: exported(),
+    newProjectDirectory: exported(),
     playSoundOnComplete: exported(),
     notificationSoundPath: exported(),
     childWorkspacesEnabled: exported(),

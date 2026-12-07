@@ -10,6 +10,7 @@ export interface UpdateUserSettingsInput {
   turnLimitMinutes?: number | null;
   preferredIde?: string;
   customIdeCommand?: string | null;
+  newProjectDirectory?: string | null;
   playSoundOnComplete?: boolean;
   childWorkspacesEnabled?: boolean;
   ticketDispatchPrompt?: string | null;

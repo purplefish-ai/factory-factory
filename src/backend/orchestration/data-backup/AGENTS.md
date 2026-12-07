@@ -63,6 +63,7 @@ the inert import report for restored processes and workflows. It does not own:
   transaction, then writes in one transaction, model by model.
 - `data-backup-manifest.ts`: the recovery manifest and its model coverage.
 - `data-backup-pr-events.ts`: the flattened PR event and delivery format.
+- `data-backup-user-settings.ts`: the settings row import.
 - `data-backup-question-responses.ts`: safe transcript summary projection and
   restore.
 - `data-backup-legacy-collisions.ts`: identity reservation for older backups.
