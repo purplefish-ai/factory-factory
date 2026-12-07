@@ -368,6 +368,8 @@ const usage = (input, output) => ({
 });
 
 let currentTurn = null;
+// Set at end of input: a gate then stops waiting, so the process can end.
+let inputClosed = false;
 
 // The subagent scenarios join the others once the helpers they borrow exist.
 Object.assign(scenarios, subagentScenarios({ emit, session, streamMessage, usage }));
@@ -661,9 +663,12 @@ function createTurn(message, text) {
       }
       return !turn.interrupted;
     },
-    /** Waits until `file` exists, then deletes it; false when the turn is interrupted first. */
+    /**
+     * Waits until `file` exists, then deletes it; false when the turn is interrupted or the input
+     * ends first.
+     */
     async gate(file) {
-      while (!turn.interrupted) {
+      while (!(turn.interrupted || inputClosed)) {
         if (existsSync(file)) {
           rmSync(file, { force: true });
           return true;
@@ -930,6 +935,8 @@ function startSession() {
   });
   input.on('close', () => {
     // Every pending turn finishes, then the process ends: as the CLI, which exits at end of input.
+    // A turn held at a gate is not released by anyone once the input ends, so it stops there.
+    inputClosed = true;
     void turns.then(() => {
       process.exitCode ??= 0;
     });

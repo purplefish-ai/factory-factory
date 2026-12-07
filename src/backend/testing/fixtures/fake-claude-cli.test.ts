@@ -428,6 +428,34 @@ describe('a stream-json session', () => {
     );
   });
 
+  it('stops a subagent held at a gate when its input ends, and exits', async () => {
+    const { dir, env } = sandboxEnv();
+    const session = startSession({
+      ...env,
+      FF_SANDBOX_GATE_DIR: dir,
+      FF_SANDBOX_CHUNK_DELAY_MS: '5',
+    });
+    await session.control('initialize', { hooks: {} });
+    void session.prompt('ff-scenario:subagent-run:never');
+    await session.next((message) => message.subtype === 'task_progress');
+    const exited = once(session.child, 'exit');
+    session.child.stdin.end();
+    expect(await exited).toEqual([0, null]);
+    expect(session.messages).toContainEqual(
+      expect.objectContaining({ subtype: 'task_notification', status: 'stopped' })
+    );
+  });
+
+  it('fails a subagent turn when the step delay setting is invalid', async () => {
+    const session = startSession(sandboxEnv({ FF_SANDBOX_CHUNK_DELAY_MS: 'soon' }).env);
+    await session.control('initialize', { hooks: {} });
+    expect(await session.prompt('ff-scenario:subagent-run')).toMatchObject({
+      is_error: true,
+      result:
+        'Invalid FF_SANDBOX_CHUNK_DELAY_MS "soon": expected a positive whole number of milliseconds.',
+    });
+  });
+
   it('fails a turn that names an unknown scenario, in its prompt or the sandbox', async () => {
     const failure = (name: string) => ({
       is_error: true,

@@ -6,10 +6,11 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 
 const gateDir = process.env.FF_SANDBOX_GATE_DIR?.trim() || null;
-// The pause between a subagent's steps; tests shorten it (see the top of fake-claude-cli.mjs).
-const stepDelayMs = /^[1-9]\d{0,8}$/.test(process.env.FF_SANDBOX_CHUNK_DELAY_MS ?? '')
-  ? Number(process.env.FF_SANDBOX_CHUNK_DELAY_MS)
-  : 1500;
+// The pause between a subagent's steps; tests shorten it (see the top of fake-claude-cli.mjs). An
+// invalid value fails the turn that would use it, as the process also serves discovery.
+const delaySetting = process.env.FF_SANDBOX_CHUNK_DELAY_MS;
+const stepDelayMs =
+  delaySetting === undefined ? 1500 : /^[1-9]\d{0,8}$/.test(delaySetting) ? +delaySetting : null;
 
 export function subagentScenarios(cli) {
   const { emit, session, streamMessage, usage } = cli;
@@ -149,6 +150,11 @@ export function subagentScenarios(cli) {
       if (gate && !gateDir) {
         return turn.fail(
           'subagent-run:<gate> needs FF_SANDBOX_GATE_DIR, the directory of gate files.'
+        );
+      }
+      if (stepDelayMs === null) {
+        return turn.fail(
+          `Invalid FF_SANDBOX_CHUNK_DELAY_MS "${delaySetting}": expected a positive whole number of milliseconds.`
         );
       }
       turn.numTurns += 1;
