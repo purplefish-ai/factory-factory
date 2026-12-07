@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { createRef } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn, within } from 'storybook/test';
 import { DEFAULT_CHAT_SETTINGS } from '@/lib/chat-protocol';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { LeftControls } from './input-controls';
@@ -133,6 +133,14 @@ export const Running: Story = { ...PartialAcp, args: { ...PartialAcp.args, runni
 export const RunningMobile: Story = {
   ...Running,
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Open chat options' }));
+    await expect(
+      within(canvasElement.ownerDocument.body).getByRole('dialog', { name: 'Chat options' })
+    ).toHaveAccessibleDescription(
+      'Changes can take effect during this turn or when the next turn starts.'
+    );
+  },
 };
 
 export const CodexToolbar: Story = {

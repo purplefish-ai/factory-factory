@@ -374,7 +374,9 @@ const MobileSettingsSheet = memo(function MobileSettingsSheet(props: RuntimeOpti
       >
         <SheetHeader>
           <SheetTitle>Chat options</SheetTitle>
-          <SheetDescription>Settings apply to the next turn.</SheetDescription>
+          <SheetDescription>
+            Changes can take effect during this turn or when the next turn starts.
+          </SheetDescription>
         </SheetHeader>
         <div className="space-y-3 py-4">
           <RuntimeOptions {...props} mobile />

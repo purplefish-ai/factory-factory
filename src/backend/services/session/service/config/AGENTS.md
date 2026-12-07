@@ -50,10 +50,11 @@ shutdown.
   with `session/set_config_option`. `session.config.service.test.ts`,
   `session.config.service.startup-options.test.ts`,
   `session.config.service.periodic-task.test.ts`.
-- Edits to one session wait for the runtime's configuration readiness and run
-  one at a time, each after the previous edit's persistence and publication and
-  after the prompt in flight settles, and the next prompt waits for them; edits
-  to different sessions never wait for each other.
+- Edits to one session wait for runtime configuration readiness and run one at a
+  time through persistence and publication. Explicit edits can reach ACP during
+  a prompt. Settings captured in a queued message wait for the current prompt to
+  settle. The next prompt waits for pending edits to this session. Edits to
+  different sessions never wait for each other.
   `session.config.service.serialization.test.ts`,
   `session-config-mutation-queue.test.ts`,
   `session.config.service.readiness.test.ts`.
