@@ -1,6 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { StatusCallout } from '@/client/components/status-callout';
+import { DEFAULT_TICKET_DISPATCH_PROMPT } from '@/shared/issue-start-prompt';
+import { AdversarialReviewView } from './adversarial-review-section';
 import { AppInfoView } from './app-info-section';
+import { ChildWorkspaceSettingsView } from './child-workspace-settings-section';
 import { DataBackupView } from './data-backup-section';
 import { IdeSettingsView } from './ide-settings-section';
 import { ProjectFactoryConfigView } from './project-factory-config-card';
@@ -11,6 +15,7 @@ import {
   loadingStoryQuery,
   settingsSectionsMeta,
 } from './settings-sections.story-fixtures';
+import { TicketDispatchSettingsView } from './ticket-dispatch-settings-section';
 import { WorktreeCleanupView } from './worktree-cleanup-section';
 
 // Views of the sections whose containers call tRPC, rendered from props alone.
@@ -360,5 +365,285 @@ export const FailedRatchetSettings: Story = {
     await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
     await expect(canvas.queryByRole('switch')).not.toBeInTheDocument();
     await expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
+  },
+};
+
+const onChildWorkspacesUpdate = fn();
+
+export const ChildWorkspacesView: Story = {
+  beforeEach: () => {
+    onChildWorkspacesUpdate.mockClear();
+  },
+  render: () => (
+    <ChildWorkspaceSettingsView
+      query={loadedStoryQuery({ childWorkspacesEnabled: true })}
+      isSaving={() => false}
+      onUpdate={onChildWorkspacesUpdate}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const toggle = await within(canvasElement).findByRole('switch', {
+      name: 'Enable child workspaces',
+    });
+    await expect(toggle).toBeChecked();
+    await userEvent.click(toggle);
+    await expect(onChildWorkspacesUpdate).toHaveBeenCalledWith({ childWorkspacesEnabled: false });
+  },
+};
+
+/** The switch stays usable while its write runs; the row shows the save. */
+export const ChildWorkspacesViewSaving: Story = {
+  render: () => (
+    <ChildWorkspaceSettingsView
+      query={loadedStoryQuery({ childWorkspacesEnabled: false })}
+      isSaving={(field) => field === 'childWorkspacesEnabled'}
+      onUpdate={fn()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const toggle = canvas.getByRole('switch', { name: 'Enable child workspaces' });
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await expect(canvas.getByRole('status', { name: 'Saving' })).toBeVisible();
+  },
+};
+
+export const LoadingChildWorkspacesView: Story = {
+  render: () => (
+    <ChildWorkspaceSettingsView
+      query={loadingStoryQuery()}
+      isSaving={() => false}
+      onUpdate={fn()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('switch')).not.toBeInTheDocument();
+  },
+};
+
+export const FailedChildWorkspacesView: Story = {
+  render: () => (
+    <ChildWorkspaceSettingsView
+      query={failedStoryQuery('Request rejected: userSettings.get')}
+      isSaving={() => false}
+      onUpdate={fn()}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "Couldn't load child workspace settings"
+    );
+    await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    await expect(canvas.queryByRole('switch')).not.toBeInTheDocument();
+  },
+};
+
+const onTicketPromptDraftChange = fn();
+const onSaveTicketPrompt = fn();
+const onResetTicketPrompt = fn();
+
+const ticketDispatchViewProps = {
+  draft: null,
+  onDraftChange: onTicketPromptDraftChange,
+  onSave: onSaveTicketPrompt,
+  onReset: onResetTicketPrompt,
+  isSaving: () => false,
+  isSubmitting: false,
+};
+
+const customTicketPromptQuery = loadedStoryQuery({
+  ticketDispatchPrompt: 'Implement the ticket and run tests.',
+});
+
+/** The default prompt: nothing to save or reset until it is edited. */
+export const TicketDispatchView: Story = {
+  beforeEach: () => {
+    onTicketPromptDraftChange.mockClear();
+  },
+  render: () => (
+    <TicketDispatchSettingsView
+      {...ticketDispatchViewProps}
+      query={loadedStoryQuery({ ticketDispatchPrompt: null })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = canvas.getByLabelText('Prompt');
+    await expect(input).toHaveValue(DEFAULT_TICKET_DISPATCH_PROMPT);
+    await expect(canvas.getByRole('button', { name: 'Save prompt' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    await userEvent.type(input, '!');
+    await expect(onTicketPromptDraftChange).toHaveBeenCalledWith(
+      `${DEFAULT_TICKET_DISPATCH_PROMPT}!`
+    );
+  },
+};
+
+/** A saved custom prompt and an unsaved edit: Save sends it trimmed. */
+export const TicketDispatchViewDraft: Story = {
+  beforeEach: () => {
+    onSaveTicketPrompt.mockClear();
+    onResetTicketPrompt.mockClear();
+  },
+  render: () => (
+    <TicketDispatchSettingsView
+      {...ticketDispatchViewProps}
+      query={customTicketPromptQuery}
+      draft="  Handle carefully.  "
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Prompt')).toHaveValue('  Handle carefully.  ');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save prompt' }));
+    await expect(onSaveTicketPrompt).toHaveBeenCalledWith('Handle carefully.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Reset to default' }));
+    await expect(onResetTicketPrompt).toHaveBeenCalledOnce();
+  },
+};
+
+/** Saving keeps the prompt editable, so it keeps focus; Save shows the write. */
+export const TicketDispatchViewSaving: Story = {
+  render: () => (
+    <TicketDispatchSettingsView
+      {...ticketDispatchViewProps}
+      query={customTicketPromptQuery}
+      draft="Handle carefully."
+      isSaving={(field) => field === 'ticketDispatchPrompt'}
+      isSubmitting
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
+    await expect(canvas.getByRole('status', { name: 'Saving' })).toBeVisible();
+    await expect(canvas.getByLabelText('Prompt')).toBeEnabled();
+  },
+};
+
+export const FailedTicketDispatchView: Story = {
+  render: () => (
+    <TicketDispatchSettingsView
+      {...ticketDispatchViewProps}
+      query={failedStoryQuery('Request rejected: userSettings.get')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "Couldn't load ticket dispatch settings"
+    );
+    await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
+  },
+};
+
+const onAdversarialReviewUpdate = fn();
+
+const adversarialReviewViewProps = {
+  claudeModels: [
+    { value: 'default', label: 'Default — Opus 4.8 (1M)' },
+    { value: 'sonnet', label: 'Sonnet 5' },
+  ],
+  codexModels: [
+    { value: 'default', label: 'Default' },
+    { value: 'gpt-test', label: 'Test Codex Model' },
+  ],
+  renderProviderWarning: () => null,
+  isSaving: () => false,
+  onUpdate: onAdversarialReviewUpdate,
+};
+
+const adversarialReviewQuery = loadedStoryQuery({
+  reviewerSessionProvider: 'CODEX' as const,
+  reviewerClaudeModel: null,
+  reviewerCodexModel: 'gpt-test',
+  postReviewToGitHub: true,
+});
+
+export const AdversarialReview: Story = {
+  beforeEach: () => {
+    onAdversarialReviewUpdate.mockClear();
+  },
+  render: () => (
+    <AdversarialReviewView {...adversarialReviewViewProps} query={adversarialReviewQuery} />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Reviewer provider')).toHaveTextContent('Codex');
+    await expect(canvas.getByLabelText('Claude reviewer model')).toHaveTextContent('Sonnet 5');
+    await userEvent.click(canvas.getByLabelText('Codex reviewer model'));
+    await userEvent.click(await within(document.body).findByRole('option', { name: 'Default' }));
+    await expect(onAdversarialReviewUpdate).toHaveBeenCalledWith({ reviewerCodexModel: 'default' });
+    await userEvent.click(canvas.getByRole('switch', { name: 'Post reviews to GitHub' }));
+    await expect(onAdversarialReviewUpdate).toHaveBeenCalledWith({ postReviewToGitHub: false });
+  },
+};
+
+/** The selected provider's CLI warning renders below the provider select. */
+export const AdversarialReviewProviderWarning: Story = {
+  render: () => (
+    <AdversarialReviewView
+      {...adversarialReviewViewProps}
+      query={adversarialReviewQuery}
+      renderProviderWarning={(provider) => (
+        <StatusCallout
+          tone="warning"
+          title={`${provider === 'CODEX' ? 'Codex' : 'Claude'} is not authenticated`}
+        >
+          Open the setup terminal in Settings to sign in.
+        </StatusCallout>
+      )}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(
+      await within(canvasElement).findByText('Codex is not authenticated')
+    ).toBeVisible();
+  },
+};
+
+/** Without a catalog, or for a model it no longer lists, the saved value shows as is. */
+export const AdversarialReviewSavedModelOutsideCatalog: Story = {
+  render: () => (
+    <AdversarialReviewView
+      {...adversarialReviewViewProps}
+      query={loadedStoryQuery({
+        reviewerSessionProvider: 'CLAUDE' as const,
+        reviewerClaudeModel: 'claude-retired',
+        reviewerCodexModel: null,
+        postReviewToGitHub: false,
+      })}
+      codexModels={undefined}
+      isSaving={(field) => field === 'reviewerSessionProvider'}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByLabelText('Claude reviewer model')).toHaveTextContent(
+      'claude-retired'
+    );
+    await expect(canvas.getByLabelText('Codex reviewer model')).toHaveTextContent('default');
+    await expect(canvas.getByRole('switch', { name: 'Post reviews to GitHub' })).not.toBeChecked();
+    await expect(canvas.getByRole('status', { name: 'Saving' })).toBeVisible();
+  },
+};
+
+export const FailedAdversarialReviewSettings: Story = {
+  render: () => (
+    <AdversarialReviewView
+      {...adversarialReviewViewProps}
+      query={failedStoryQuery('Request rejected: userSettings.get')}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+      "Couldn't load adversarial review settings"
+    );
+    await expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('switch')).not.toBeInTheDocument();
   },
 };

@@ -746,6 +746,29 @@ export const FailedTicketDispatchPrompt: Story = {
     </SettingsStoryProvider>
   ),
 };
+/** The prompt stays editable while a save runs, so it can take focus and more text. */
+export const TicketDispatchPromptSaving: Story = {
+  render: () => (
+    <SettingsStoryProvider pendingRequests={['userSettings.update']}>
+      <TicketDispatchSettingsSection />
+    </SettingsStoryProvider>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const input = await canvas.findByLabelText('Prompt');
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Handle carefully.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Save prompt' }));
+    await expect(await canvas.findByRole('button', { name: 'Saving…' })).toBeDisabled();
+    await expect(onRequest).toHaveBeenCalledWith('userSettings.update', {
+      ticketDispatchPrompt: 'Handle carefully.',
+    });
+    await userEvent.type(input, ' Run the tests.');
+    await expect(canvas.getByLabelText('Prompt')).toBe(input);
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue('Handle carefully. Run the tests.');
+  },
+};
 
 export const CustomFontExplicitSave: Story = {
   render: () => (
