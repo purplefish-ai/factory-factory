@@ -27,7 +27,17 @@ const agent: AgentProcess = {
 const processes = {
   agent: [agent],
   terminal: [],
-  summary: { totalAgent: 1, totalTerminal: 0, total: 1, highestWorkspaceSessionCount: 1 },
+  summary: {
+    totalAgent: 1,
+    totalTerminal: 0,
+    total: 1,
+    busiestWorkspace: {
+      workspaceId: agent.workspaceId,
+      workspaceName: agent.workspaceName,
+      projectSlug: agent.projectSlug,
+      sessionCount: 1,
+    },
+  },
 } satisfies ProcessesData;
 
 const meta = {
@@ -44,24 +54,56 @@ export const NoProcesses: Story = {
     processes: {
       agent: [],
       terminal: [],
-      summary: { totalAgent: 0, totalTerminal: 0, total: 0, highestWorkspaceSessionCount: 0 },
+      summary: { totalAgent: 0, totalTerminal: 0, total: 0, busiestWorkspace: null },
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('No active processes')).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('No active processes')).toBeVisible();
+    // No workspace holds a chat, so there is no busiest one to name.
+    await expect(canvas.queryByText('Busiest workspace:')).toBeNull();
   },
 };
 
-/** Idle chats without a process still count against the limit, so the badge reads past the list. */
+/**
+ * Idle chats without a process still count against the limit, so the busiest
+ * workspace sits apart from the process list, which can't account for them.
+ */
 export const IdleChatsCountTowardsLimit: Story = {
   args: {
-    processes: { ...processes, summary: { ...processes.summary, highestWorkspaceSessionCount: 4 } },
+    processes: {
+      ...processes,
+      summary: {
+        ...processes.summary,
+        busiestWorkspace: {
+          workspaceId: 'workspace-beta',
+          workspaceName: 'beta',
+          projectSlug: 'factory-factory',
+          sessionCount: 4,
+        },
+      },
+    },
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText('Max per workspace: 4/5')).toBeVisible();
+    const count = await canvas.findByText('4 of 5 chats');
+    await expect(count).toBeVisible();
+    // At 80% of the limit the count turns destructive.
+    await expect(count).toHaveAttribute('data-variant', 'destructive');
+    await expect(canvas.getByRole('link', { name: 'beta' })).toHaveAttribute(
+      'href',
+      '/projects/factory-factory/workspaces/workspace-beta'
+    );
     await expect(canvas.getByText('Agent Sessions (1)')).toBeVisible();
+    // The header counts processes only.
+    await expect(canvas.queryByText(/Max per workspace/)).toBeNull();
   },
+};
+
+/** Phones stack the process cards; the busiest workspace still follows them. */
+export const IdleChatsCountTowardsLimitPhone: Story = {
+  ...IdleChatsCountTowardsLimit,
+  globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
 export const StopSession: Story = {

@@ -6,6 +6,7 @@ import {
   type AgentSessionRecord as PersistenceAgentSessionRecord,
   type AgentSessionRecordWithWorkspace as PersistenceAgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord as PersistenceAgentSessionSummaryRecord,
+  type BusiestWorkspaceSlots,
 } from '@/backend/services/session/resources/agent-session.accessor';
 import {
   type ClosedSessionRecord,
@@ -313,9 +314,9 @@ class SessionDataImplementation {
       .then((sessions) => sessions.map(toAgentSessionRecord));
   }
 
-  /** The most sessions any one unarchived workspace has against its session limit. */
-  findHighestWorkspaceSessionSlotCount(): Promise<number> {
-    return agentSessionAccessor.findHighestWorkspaceSlotCount();
+  /** The unarchived workspace with the most sessions against its session limit, if any. */
+  findBusiestWorkspaceSessionSlots(): Promise<BusiestWorkspaceSlots | null> {
+    return agentSessionAccessor.findBusiestWorkspaceSlots();
   }
 
   // Closed sessions

@@ -1,5 +1,10 @@
 import type { ReactNode } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
+
+/** The header's box, shared with its skeleton so the board doesn't jump when it loads. */
+const COLUMN_HEADER_BOX = 'h-13 shrink-0 rounded-t-lg';
 
 interface KanbanColumnHeaderProps {
   label: string;
@@ -18,7 +23,10 @@ interface KanbanColumnHeaderProps {
  */
 export function KanbanColumnHeader({ label, count, leading, actions }: KanbanColumnHeaderProps) {
   return (
-    <div className="flex h-13 shrink-0 items-center justify-between rounded-t-lg bg-muted/50 px-3 py-3">
+    <div
+      data-slot="kanban-column-header"
+      className={cn(COLUMN_HEADER_BOX, 'flex items-center justify-between bg-muted/50 px-3 py-3')}
+    >
       <div className="flex items-center gap-2">
         {leading}
         <h3 className="text-sm font-semibold">{label}</h3>
@@ -29,4 +37,9 @@ export function KanbanColumnHeader({ label, count, leading, actions }: KanbanCol
       {actions}
     </div>
   );
+}
+
+/** Holds a {@link KanbanColumnHeader}'s place while the board loads. */
+export function KanbanColumnHeaderSkeleton() {
+  return <Skeleton className={cn(COLUMN_HEADER_BOX, 'w-full rounded-b-none')} />;
 }

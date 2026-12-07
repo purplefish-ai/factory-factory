@@ -22,6 +22,7 @@ import { BoardViewControls } from './board-view-controls';
 import { IssuesColumn } from './issues-column';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { getKanbanColumns, KanbanColumn } from './kanban-column';
+import { KanbanColumnHeaderSkeleton } from './kanban-column-header';
 import {
   useKanbanActions,
   useKanbanIssues,
@@ -291,7 +292,7 @@ function KanbanBoardContent() {
       <div className="flex flex-col md:flex-row gap-3 md:gap-4 pb-4 h-full overflow-y-auto md:overflow-y-hidden md:overflow-x-auto mx-auto w-full max-w-[1800px]">
         {columns.map((column) => (
           <div key={column.id} className={KANBAN_COLUMN_CLASS_NAME}>
-            <Skeleton className="h-10 w-full rounded-t-lg rounded-b-none" />
+            <KanbanColumnHeaderSkeleton />
             <Skeleton className="flex-1 w-full rounded-b-lg rounded-t-none" />
           </div>
         ))}
