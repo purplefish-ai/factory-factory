@@ -1,6 +1,7 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { StatusCallout } from '@/client/components/status-callout';
 import { type ScriptType, StartupScriptForm } from '@/client/features/project/startup-script-form';
+import { useInitialFocus } from '@/client/features/project/use-initial-focus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -42,6 +43,7 @@ export function ProjectRepoForm({
   footerActions,
   submitFullWidth = false,
 }: ProjectRepoFormProps) {
+  const repoPathInputRef = useInitialFocus<HTMLInputElement>();
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {error && (
@@ -60,7 +62,7 @@ export function ProjectRepoForm({
             onChange={(e) => setRepoPath(e.target.value)}
             className="font-mono"
             placeholder="/Users/you/code/my-project"
-            autoFocus
+            ref={repoPathInputRef}
           />
         </div>
         {factoryConfigExists && repoPath.trim() && (
