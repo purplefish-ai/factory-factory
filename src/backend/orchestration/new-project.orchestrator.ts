@@ -56,7 +56,7 @@ export interface NewProjectPorts {
   findProject(id: string): Promise<Project | null>;
   updateProject(id: string, data: { githubOwner: string; githubRepo: string }): Promise<Project>;
   /** Pushes the first branch to an empty `origin` (see `pushFirstBranch`). */
-  pushFirstBranch(repoPath: string): Promise<void>;
+  pushFirstBranch(repoPath: string, expected: { owner: string; repo: string }): Promise<void>;
   slugFromName: typeof slugFromName;
   github: {
     authenticatedUser(): Promise<string | null>;
@@ -270,7 +270,10 @@ export async function publishProjectToGithub(
     // push when the remote is still empty; anything else is a remote in use.
     const remote = `${project.githubOwner}/${project.githubRepo}`;
     try {
-      await ports.pushFirstBranch(project.repoPath);
+      await ports.pushFirstBranch(project.repoPath, {
+        owner: project.githubOwner,
+        repo: project.githubRepo,
+      });
     } catch (error) {
       throw new ApplicationError(
         'PRECONDITION_FAILED',

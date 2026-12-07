@@ -844,7 +844,8 @@ function createNewProjectService(
       }),
     findProject: (id) => getServices().projectManagementService.findById(id),
     updateProject: (id, data) => getServices().projectManagementService.update(id, data),
-    pushFirstBranch: (repoPath) => newRepositoryService.pushFirstBranch(repoPath),
+    pushFirstBranch: (repoPath, expected) =>
+      newRepositoryService.pushFirstBranch(repoPath, expected),
     slugFromName,
     github: {
       authenticatedUser: async () => {

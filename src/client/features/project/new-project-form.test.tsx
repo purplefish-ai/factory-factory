@@ -174,7 +174,9 @@ describe('NewProjectForm', () => {
   it('hides the loading spinner from assistive technology', async () => {
     await render({ githubUser: null, isCheckingAuth: true });
 
-    expect(container.querySelector('svg[aria-hidden="true"], [aria-hidden="true"]')).not.toBeNull();
+    // Only the spinner is on screen, beside the visible label.
+    const spinner = container.querySelector('[aria-hidden="true"]');
+    expect(spinner?.parentElement?.textContent).toContain('Checking GitHub authentication…');
   });
 
   it('waits for the auth check before showing the option', async () => {

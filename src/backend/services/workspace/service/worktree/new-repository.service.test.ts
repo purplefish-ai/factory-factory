@@ -244,31 +244,73 @@ describe('newRepositoryService', () => {
   });
 
   describe('pushFirstBranch', () => {
-    function withOrigin(name: string) {
+    const expected = { owner: 'octocat', repo: 'my-app' };
+    const githubUrl = 'https://github.com/octocat/my-app.git';
+
+    function bareRemote(name: string) {
       const remote = path.join(path.dirname(parent), `${name}.git`);
       execFileSync('git', ['init', '--bare', '-b', 'main', remote]);
       return remote;
     }
 
+    /** Points `origin` at the GitHub URL, which `insteadOf` serves from a local remote. */
+    function pointOriginAt(repoPath: string, remote: string, url = githubUrl) {
+      git(repoPath, 'remote', 'add', 'origin', url);
+      git(repoPath, 'config', `url.${remote}.insteadOf`, url);
+    }
+
+    const commitCount = (remote: string) =>
+      execFileSync('git', ['-C', remote, 'rev-list', '--count', 'main'], {
+        encoding: 'utf8',
+      }).trim();
+
     it('pushes the first branch to an empty origin, the state a failed gh push leaves', async () => {
       const created = await newRepositoryService.create(parent, 'to-push');
-      const remote = withOrigin('empty');
-      git(created.path, 'remote', 'add', 'origin', remote);
+      const remote = bareRemote('empty');
+      pointOriginAt(created.path, remote);
 
-      await newRepositoryService.pushFirstBranch(created.path);
+      await newRepositoryService.pushFirstBranch(created.path, expected);
 
-      expect(
-        execFileSync('git', ['-C', remote, 'rev-list', '--count', 'main'], {
-          encoding: 'utf8',
-        }).trim()
-      ).toBe('1');
+      expect(commitCount(remote)).toBe('1');
       expect(git(created.path, 'rev-parse', '--abbrev-ref', 'main@{upstream}')).toBe('origin/main');
+    });
+
+    it('accepts the recorded repository in any letter case and over ssh', async () => {
+      const created = await newRepositoryService.create(parent, 'ssh-origin');
+      const remote = bareRemote('ssh');
+      pointOriginAt(created.path, remote, 'git@github.com:OctoCat/My-App.git');
+
+      await newRepositoryService.pushFirstBranch(created.path, expected);
+
+      expect(commitCount(remote)).toBe('1');
+    });
+
+    it('refuses an origin that is not the recorded repository and pushes nothing', async () => {
+      const created = await newRepositoryService.create(parent, 'wrong-origin');
+      const remote = bareRemote('other');
+      pointOriginAt(created.path, remote, 'https://github.com/someone/else.git');
+
+      await expect(newRepositoryService.pushFirstBranch(created.path, expected)).rejects.toThrow(
+        'origin is not octocat/my-app, so nothing was pushed.'
+      );
+      expect(
+        execFileSync('git', ['-C', remote, 'branch', '--list'], { encoding: 'utf8' }).trim()
+      ).toBe('');
+    });
+
+    it('refuses an origin that is not a GitHub URL', async () => {
+      const created = await newRepositoryService.create(parent, 'local-origin');
+      git(created.path, 'remote', 'add', 'origin', bareRemote('plain'));
+
+      await expect(newRepositoryService.pushFirstBranch(created.path, expected)).rejects.toThrow(
+        'nothing was pushed'
+      );
     });
 
     it('refuses an origin that already has branches and pushes nothing', async () => {
       const created = await newRepositoryService.create(parent, 'busy-origin');
-      const remote = withOrigin('busy');
-      git(created.path, 'remote', 'add', 'origin', remote);
+      const remote = bareRemote('busy');
+      pointOriginAt(created.path, remote);
       git(created.path, 'push', 'origin', 'main');
       git(
         created.path,
@@ -282,21 +324,17 @@ describe('newRepositoryService', () => {
         'second'
       );
 
-      await expect(newRepositoryService.pushFirstBranch(created.path)).rejects.toThrow(
+      await expect(newRepositoryService.pushFirstBranch(created.path, expected)).rejects.toThrow(
         'origin already has branches'
       );
-      expect(
-        execFileSync('git', ['-C', remote, 'rev-list', '--count', 'main'], {
-          encoding: 'utf8',
-        }).trim()
-      ).toBe('1');
+      expect(commitCount(remote)).toBe('1');
     });
 
     it('reports an unreachable origin', async () => {
       const created = await newRepositoryService.create(parent, 'no-origin');
-      git(created.path, 'remote', 'add', 'origin', path.join(path.dirname(parent), 'missing.git'));
+      pointOriginAt(created.path, path.join(path.dirname(parent), 'missing.git'));
 
-      await expect(newRepositoryService.pushFirstBranch(created.path)).rejects.toThrow(
+      await expect(newRepositoryService.pushFirstBranch(created.path, expected)).rejects.toThrow(
         "Couldn't reach origin"
       );
     });

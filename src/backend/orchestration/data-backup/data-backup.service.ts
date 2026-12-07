@@ -83,8 +83,8 @@ function acceptNewProjectDirectory(directory: string): string | null {
       realPath: resolveRealPath,
       checkProjectLocation: (target) => projectManagementService.checkProjectLocation(target),
     });
-  } catch {
-    logger.warn('Dropped a backed-up default directory for new projects', { directory });
+  } catch (error) {
+    logger.warn('Dropped a backed-up default directory for new projects', { directory, error });
     return null;
   }
 }

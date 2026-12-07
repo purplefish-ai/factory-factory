@@ -308,7 +308,10 @@ describe('publishProjectToGithub', () => {
 
     const result = await publishProjectToGithub({ projectId: 'p1', visibility: 'private' }, ports);
 
-    expect(ports.pushFirstBranch).toHaveBeenCalledWith('/data/projects/my-app');
+    expect(ports.pushFirstBranch).toHaveBeenCalledWith('/data/projects/my-app', {
+      owner: 'octocat',
+      repo: 'my-app',
+    });
     expect(ports.github.createRepository).not.toHaveBeenCalled();
     expect(result).toEqual({ project: pointed, url: 'https://github.com/octocat/my-app' });
   });

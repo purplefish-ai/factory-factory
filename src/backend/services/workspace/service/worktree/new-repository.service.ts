@@ -6,6 +6,7 @@ import { execCommand, gitCommandC } from '@/backend/lib/shell';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
 import { slugFromName } from './project-naming';
+import { parseGitHubRemoteUrl } from './project-repository-inspector';
 import { checkProjectLocation } from './project-root';
 
 const logger = createLogger('new-repository');
@@ -218,10 +219,28 @@ export class NewRepositoryService {
    * Pushes the first branch to `origin` for a project whose repository exists
    * but is empty, the state a failed `gh repo create --push` leaves behind. It
    * refuses when `origin` already has branches, so it can never overwrite or
-   * extend a remote someone else has been using.
+   * extend a remote someone else has been using. `expected` is the repository the
+   * project is recorded against; an `origin` that points elsewhere is refused.
    */
-  async pushFirstBranch(repoPath: string): Promise<void> {
+  async pushFirstBranch(
+    repoPath: string,
+    expected: { owner: string; repo: string }
+  ): Promise<void> {
     const env = nonInteractiveGitEnv();
+    // Only the repository the project is recorded against; any other origin is left alone.
+    // The URL as configured, not as rewritten by `insteadOf` rules.
+    const origin = await gitCommandC(repoPath, ['config', '--get', 'remote.origin.url']);
+    const actual = origin.code === 0 ? parseGitHubRemoteUrl(origin.stdout.trim()) : null;
+    if (
+      !actual ||
+      actual.owner.toLowerCase() !== expected.owner.toLowerCase() ||
+      actual.repo.toLowerCase() !== expected.repo.toLowerCase()
+    ) {
+      throw new ApplicationError(
+        'PRECONDITION_FAILED',
+        `origin is not ${expected.owner}/${expected.repo}, so nothing was pushed.`
+      );
+    }
     const listing = await execCommand('git', ['-C', repoPath, 'ls-remote', '--heads', 'origin'], {
       env,
       timeout: GIT_REMOTE_TIMEOUT_MS,
