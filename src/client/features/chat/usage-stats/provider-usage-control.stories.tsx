@@ -52,6 +52,19 @@ export const PlanWarning: Story = {
   },
   play: Details.play,
 };
+export const PlanCritical: Story = {
+  args: {
+    planUsage: {
+      ...plan,
+      provider: 'CODEX',
+      windows: [
+        { id: 'session', label: '5-hour limit', usedPercent: 84, resetsAt: 1_793_124_000 },
+        { id: 'weekly', label: 'Weekly limit', usedPercent: 97, resetsAt: 1_793_390_400 },
+      ],
+    },
+  },
+  play: Details.play,
+};
 export const ContextWarning: Story = {
   args: {
     tokenStats: { ...createEmptyTokenStats(), contextUsedTokens: 192_000, contextWindow: 200_000 },

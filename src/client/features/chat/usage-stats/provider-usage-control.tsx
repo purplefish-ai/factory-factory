@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
-import type { TokenStats } from '@/lib/chat-protocol';
+import { CONTEXT_WARNING_THRESHOLD, type TokenStats } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 import type { ProviderPlanUsage, UsageProvider } from '@/shared/provider-usage';
 import { getUsageColorClass } from './usage-stats-utils';
@@ -71,7 +71,8 @@ export function UsageControl({
   const context = getContextUsage(tokenStats);
   const percent = context?.percent ?? null;
   const windows = getPlanWindows(planUsage);
-  const planWarning = windows.some((window) => window.usedPercent >= 80);
+  const highestPlanUsage = Math.max(0, ...windows.map((window) => window.usedPercent));
+  const planWarning = highestPlanUsage >= CONTEXT_WARNING_THRESHOLD * 100;
   const label = `Usage${percent === null ? '' : `: ${Math.round(percent)}% context`}${planWarning ? ', plan limit nearly reached' : ''}`;
 
   return (
@@ -121,7 +122,12 @@ export function UsageControl({
           <span className="@max-sm/composer:hidden">
             {percent === null ? 'Usage' : `${Math.round(percent)}%`}
           </span>
-          {planWarning && <span aria-hidden="true" className="size-1 rounded-full bg-warning" />}
+          {planWarning && (
+            <span
+              aria-hidden="true"
+              className={cn('size-1 rounded-full bg-current', usageColor(highestPlanUsage))}
+            />
+          )}
         </Button>
       </PopoverTrigger>
       <PopoverContent
