@@ -111,6 +111,14 @@ export function ScriptFailedBanner({
   );
 }
 
+export function SetupProgressBanner({ message }: { message: string }) {
+  return (
+    <StatusCallout tone="info" variant="strip" role="status" icon={<Spinner aria-hidden="true" />}>
+      {message}
+    </StatusCallout>
+  );
+}
+
 // =============================================================================
 // Archiving Overlay
 // =============================================================================

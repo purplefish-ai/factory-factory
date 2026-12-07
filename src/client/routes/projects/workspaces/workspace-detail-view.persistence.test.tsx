@@ -64,6 +64,7 @@ async function render(workspaceId: string, visible = true) {
     },
     header: { archivePending: false, isCreatingSession: false },
     sessionTabs: { sessions: [], sessionSummariesById: new Map() },
+    chatTabActive: true,
     chat: <div data-testid="chat">Mock workspace chat</div>,
     resumeQueuedMessages: vi.fn(),
     rightPanelVisible: visible,

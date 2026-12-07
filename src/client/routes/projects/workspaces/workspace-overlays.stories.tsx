@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { ArchivingOverlay, ScriptFailedBanner } from './workspace-overlays';
+import { ArchivingOverlay, ScriptFailedBanner, SetupProgressBanner } from './workspace-overlays';
 
 const meta = {
   title: 'Workspace/Overlays',
@@ -29,6 +29,15 @@ export const Archiving: Story = {
   render: () => <ArchivingOverlay />,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Archiving…');
+  },
+};
+
+export const SetupInProgress: Story = {
+  render: () => <SetupProgressBanner message="Running init script..." />,
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('status')).toHaveTextContent(
+      'Running init script...'
+    );
   },
 };
 

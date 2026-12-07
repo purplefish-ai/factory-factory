@@ -236,6 +236,7 @@ function createViewProps(
       maxSessions: 5,
       hasWorktreePath: true,
     },
+    chatTabActive: true,
     chat: createElement('section', { 'data-testid': 'parent-chat' }, 'Chat'),
     resumeQueuedMessages: vi.fn(),
     rightPanelVisible: false,
@@ -313,6 +314,48 @@ describe('WorkspaceDetailView', () => {
 
     act(() => root.unmount());
   });
+
+  it.each([
+    ['there is no session', true, null, true],
+    ['sessions are loading in chat', true, undefined, false],
+    ['a file tab is active', false, 'session-1', true],
+    ['the chat transcript is visible', true, 'session-1', false],
+  ] as const)(
+    'shows setup progress outside chat when %s',
+    (_label, chatTabActive, sessionId, visible) => {
+      const props = createViewProps(0);
+      props.chatTabActive = chatTabActive;
+      props.sessionTabs.selectedDbSessionId = sessionId ?? null;
+      if (sessionId === undefined) {
+        props.sessionTabs.sessions = undefined;
+      }
+      if (sessionId === null) {
+        props.sessionTabs.sessions = [];
+      }
+      props.workspaceState.workspaceInitStatus = {
+        ...createInitStatus(false),
+        status: 'PROVISIONING',
+        phase: 'RUNNING_INIT_SCRIPT',
+        chatBanner: {
+          kind: 'info',
+          message: 'Running init script...',
+          showRetry: false,
+          showPlay: false,
+          showDismiss: false,
+        },
+      };
+
+      const { container, root } = renderView(props);
+      try {
+        const progress = Array.from(container.querySelectorAll('[role="status"]')).some((element) =>
+          element.textContent?.includes('Running init script...')
+        );
+        expect(progress).toBe(visible);
+      } finally {
+        act(() => root.unmount());
+      }
+    }
+  );
 
   it('does not render the script warning before dismissal state hydrates', () => {
     const props = createViewProps(0);

@@ -19,7 +19,7 @@ import { SessionlessSetupFailure } from './sessionless-setup-failure';
 import type { useSessionManagement, useWorkspaceData } from './use-workspace-detail';
 import type { useWorkspaceInitStatus } from './use-workspace-init-status';
 import { getVisibleInitBanner } from './workspace-detail-container.utils';
-import { ArchivingOverlay, ScriptFailedBanner } from './workspace-overlays';
+import { ArchivingOverlay, ScriptFailedBanner, SetupProgressBanner } from './workspace-overlays';
 import { WorkspaceSidePanel } from './workspace-side-panel';
 
 const TAKE_SCREENSHOTS_PROMPT =
@@ -78,6 +78,7 @@ export interface WorkspaceDetailViewProps {
   workspaceState: WorkspaceStateProps;
   header: HeaderProps;
   sessionTabs: SessionTabsProps;
+  chatTabActive: boolean;
   /** The selected session's chat, shown in the chat tab. */
   chat: ReactNode;
   resumeQueuedMessages: () => void;
@@ -131,6 +132,7 @@ export function WorkspaceDetailView({
   workspaceState,
   header,
   sessionTabs,
+  chatTabActive,
   chat,
   resumeQueuedMessages,
   rightPanelVisible,
@@ -184,7 +186,12 @@ export function WorkspaceDetailView({
     ]
   );
 
-  const { workspaceError } = workspaceState;
+  const { workspaceError, workspaceInitStatus } = workspaceState;
+  const setupProgress =
+    workspaceInitStatus?.phase === 'RUNNING_INIT_SCRIPT' &&
+    (!chatTabActive || sessionTabs.sessions?.length === 0)
+      ? workspaceInitStatus.chatBanner
+      : null;
   const retryWorkspace = () => {
     void workspaceState.refetchWorkspace();
   };
@@ -296,6 +303,8 @@ export function WorkspaceDetailView({
         dismissSetupWarning={workspaceState.dismissSetupWarning}
         resumeQueuedMessages={resumeQueuedMessages}
       />
+
+      {setupProgress && <SetupProgressBanner message={setupProgress.message} />}
 
       {isMobile ? (
         <>
