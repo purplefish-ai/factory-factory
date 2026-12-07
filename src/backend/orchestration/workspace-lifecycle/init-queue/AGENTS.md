@@ -46,7 +46,7 @@ waiting positions and the pending check. It does not own:
   scripts finish, and both on every failure. `../workspace-init-queue.test.ts`,
   `src/backend/trpc/workspace/init.router.test.ts`.
 - A READY-with-warning retry responds when provisioning starts. The workspace
-  tail owns the setup and dispatch through completion, and init status polling
+  tail serializes setup and dispatch through completion, and init status polling
   reports progress. `src/backend/trpc/workspace/init.router.test.ts`.
 - A position is reported only for a workspace waiting in the pool, or queued in
   its tail and not yet asking (at the end of its priority's line, or behind its
