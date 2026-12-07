@@ -10,8 +10,7 @@ this and begin the "Driven in the sandbox" section with `Does not apply:`.
 
 1. Start the sandbox in the background, from the repository root. It runs the
    real application with its own data, ports and scripted stand-ins for the
-   agent; it contacts no real provider, GitHub or Slack. The output goes to a
-   file.
+   agent; it contacts no real provider, GitHub or Slack.
 
    ```sh
    mkdir -p .context/verify && pnpm dev:sandbox --ttl-minutes 60 > .context/verify/sandbox.log 2>&1 &
@@ -34,7 +33,8 @@ this and begin the "Driven in the sandbox" section with `Does not apply:`.
    hyphenated (`src/shared/workspace-words.ts`); a Claude workspace is renamed
    `<first word> title` about 10 s after its first reply. Find the card by its
    `/workspaces/<id>` link, not by your prompt's text. The scripted agent
-   (scenario `echo`) repeats every message back. While the fake Claude CLI is
+   (scenario `echo`) repeats every message back, and `ff-scenario:subagent-run`
+   in a Claude prompt runs a provider subagent. While the fake Claude CLI is
    installed, an event run's stop is reported unconfirmed. More selectors: the
    specs in `e2e/sandbox/` (ones that kill the backend need `--restartable`, as
    in `pnpm test:e2e:sandbox`). With no browser tool, use a Playwright script.
