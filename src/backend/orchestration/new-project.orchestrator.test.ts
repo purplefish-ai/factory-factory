@@ -171,6 +171,40 @@ describe('createNewProject', () => {
   });
 });
 
+describe('the clone folder rule at creation time', () => {
+  it.each([
+    ['an explicit parent that is the clone folder', { parentDir: '/data/repos' }],
+    ['an explicit parent inside the clone folder', { parentDir: '/data/repos/octocat' }],
+  ])('rejects %s', async (_label, extra) => {
+    const { ports } = createPorts();
+
+    await expect(createNewProject({ name: 'x', ...extra }, ports)).rejects.toThrow(
+      'outside the one used for cloned repositories'
+    );
+    await expect(describeNewProject({ name: 'x', ...extra }, ports)).rejects.toThrow(
+      'cloned repositories'
+    );
+    expect(ports.createRepository).not.toHaveBeenCalled();
+  });
+
+  it('rejects a saved directory that is now inside the clone folder, such as one restored from a backup', async () => {
+    const { ports } = createPorts({
+      getSavedDirectory: vi.fn().mockResolvedValue('/data/repos/old'),
+    });
+
+    await expect(createNewProject({ name: 'x' }, ports)).rejects.toThrow('cloned repositories');
+    expect(ports.createRepository).not.toHaveBeenCalled();
+  });
+
+  it('compares whole path segments, so a sibling such as repos-extra is fine', async () => {
+    const { ports } = createPorts();
+
+    await createNewProject({ name: 'x', parentDir: '/data/repos-extra' }, ports);
+
+    expect(ports.createRepository).toHaveBeenCalledWith('/data/repos-extra', 'x');
+  });
+});
+
 describe('describeNewProject', () => {
   it('previews the destination and whether it can be used', async () => {
     const { ports } = createPorts({
@@ -255,7 +289,7 @@ describe('publishProjectToGithub', () => {
 
     await expect(
       publishProjectToGithub({ projectId: 'p1', visibility: 'private' }, ports)
-    ).rejects.toThrow('already points at octocat/my-app');
+    ).rejects.toThrow('git push -u origin main');
     expect(ports.github.createRepository).not.toHaveBeenCalled();
   });
 

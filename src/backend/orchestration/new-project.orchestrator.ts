@@ -70,6 +70,26 @@ function expandHome(value: string, home: string): string {
 }
 
 /**
+ * Cloned repositories live at `<reposDir>/<owner>/<repo>` and the clone code
+ * treats any directory it finds there as an existing clone, so a new project
+ * placed in or beside that tree could swallow a later clone. Checked for the
+ * saved default when it is stored and again whenever a project is created, since
+ * the setting can predate a changed `REPOS_DIR` or come from another machine's
+ * backup.
+ */
+function assertOutsideReposDir(directory: string, ports: Pick<NewProjectPorts, 'reposDir'>): void {
+  const fromRepos = path.relative(path.resolve(ports.reposDir()), directory);
+  // Compare whole segments: a folder named `..x` is inside, `..` is outside.
+  const outside = path.isAbsolute(fromRepos) || fromRepos.split(path.sep)[0] === '..';
+  if (!outside) {
+    throw new ApplicationError(
+      'INVALID_INPUT',
+      'Choose a folder outside the one used for cloned repositories.'
+    );
+  }
+}
+
+/**
  * The absolute directory to store as the default for new projects, or an
  * `ApplicationError`. It need not exist yet; it is created on first use.
  */
@@ -82,14 +102,7 @@ export function normalizeNewProjectDirectory(
     throw new ApplicationError('INVALID_INPUT', 'Enter an absolute path, such as ~/code.');
   }
   const directory = path.resolve(expanded);
-
-  const fromRepos = path.relative(path.resolve(ports.reposDir()), directory);
-  if (!(fromRepos.startsWith('..') || path.isAbsolute(fromRepos))) {
-    throw new ApplicationError(
-      'INVALID_INPUT',
-      'Choose a folder outside the one used for cloned repositories.'
-    );
-  }
+  assertOutsideReposDir(directory, ports);
 
   // A project goes inside this folder, so test a child of it: the project root
   // itself is not a valid project location, but it is a valid parent.
@@ -111,7 +124,9 @@ async function resolveParentDirectory(
   if (!path.isAbsolute(expanded)) {
     throw new ApplicationError('INVALID_INPUT', 'The folder for new projects must be absolute.');
   }
-  return path.resolve(expanded);
+  const directory = path.resolve(expanded);
+  assertOutsideReposDir(directory, ports);
+  return directory;
 }
 
 export type NewProjectPreview = NewRepositoryDestination & {
@@ -230,7 +245,8 @@ export async function publishProjectToGithub(
   if (project.githubOwner && project.githubRepo) {
     throw new ApplicationError(
       'PRECONDITION_FAILED',
-      `This project already points at ${project.githubOwner}/${project.githubRepo}.`
+      `This project already points at ${project.githubOwner}/${project.githubRepo}. ` +
+        'If its first push failed, run `git push -u origin main` in the project folder.'
     );
   }
   const name = ports.slugFromName(path.basename(project.repoPath));

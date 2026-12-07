@@ -514,4 +514,13 @@ Phase 1 is implemented. The differences from the proposal above:
   and the preview shows it first.
 - **Publish to GitHub** (`project.publishToGithub`) exists as the retry action
   but has no button on the project page yet; the toast is its only entry point.
+- **Clone-folder rule.** The rule that a parent directory is not inside
+  `REPOS_DIR` applies to the saved default when it is stored and to every parent
+  used at creation, including one typed under Advanced and one restored from a
+  backup.
+- **Known limit.** `gh repo create --push` can create the repository and add
+  `origin`, then fail to push. The project is still created with `origin` set,
+  so **Publish to GitHub** refuses it; its message says to run
+  `git push -u origin main`. A failure like this is not detected as a partial
+  create, so if registration also fails, no banner names the repository.
 - **Not done.** Windows reserved folder names are not checked.

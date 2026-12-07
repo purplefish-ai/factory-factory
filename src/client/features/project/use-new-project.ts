@@ -60,13 +60,13 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
   );
 
   const create = trpc.project.createNew.useMutation({
-    onSuccess: (result) => {
+    onSuccess: (result, variables) => {
       if (result.status === 'registration_failed') {
         setOrphaned({ url: result.orphanedGithubRepository.url, message: result.error });
         return;
       }
       runInBackground(invalidateProjectLists(utils));
-      notifyAfterCreate(result, utils.client);
+      notifyAfterCreate(result, variables.github?.visibility ?? 'private', utils.client);
       void navigate(`/projects/${result.project.slug}`);
     },
     onError: (err) => setError(err.message),
@@ -84,6 +84,10 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
   }
   const previewReady =
     trimmedName.length > 0 && settled && preview.data !== undefined && !preview.isFetching;
+  // A taken GitHub name is only known once the check answers; a failed check allows creation.
+  const nameCheckPending =
+    createRepository &&
+    (nameCheck.isFetching || (nameCheck.data === undefined && !nameCheck.error));
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -121,7 +125,7 @@ export function useNewProject({ githubUser }: { githubUser: string | null }) {
     previewPath: previewReady ? (preview.data?.path ?? null) : null,
     usesDefaultDirectory: trimmedParent === '',
     blockReason,
-    canSubmit: previewReady && blockReason === null && !create.isPending,
+    canSubmit: previewReady && !nameCheckPending && blockReason === null && !create.isPending,
     isSubmitting: create.isPending,
     onSubmit: submit,
   };
@@ -135,6 +139,7 @@ type CreateResult = Extract<
 /** Notices that outlive the form: a failed GitHub step, and a placeholder git author. */
 function notifyAfterCreate(
   result: CreateResult,
+  visibility: GithubVisibility,
   client: ReturnType<typeof trpc.useUtils>['client']
 ): void {
   if (result.github.status === 'failed') {
@@ -146,7 +151,7 @@ function notifyAfterCreate(
         closeButton: true,
         action: {
           label: 'Publish to GitHub',
-          onClick: () => runInBackground(publishToGithub(client, projectId)),
+          onClick: () => runInBackground(publishToGithub(client, projectId, visibility)),
         },
       }
     );
@@ -160,13 +165,11 @@ function notifyAfterCreate(
 
 async function publishToGithub(
   client: ReturnType<typeof trpc.useUtils>['client'],
-  projectId: string
+  projectId: string,
+  visibility: GithubVisibility
 ): Promise<void> {
   try {
-    const { url } = await client.project.publishToGithub.mutate({
-      projectId,
-      visibility: 'private',
-    });
+    const { url } = await client.project.publishToGithub.mutate({ projectId, visibility });
     toast.success(url ? `Published to GitHub: ${url}` : 'Published to GitHub');
   } catch (err) {
     toast.error(`Couldn't publish to GitHub. ${err instanceof Error ? err.message : 'Try again.'}`);

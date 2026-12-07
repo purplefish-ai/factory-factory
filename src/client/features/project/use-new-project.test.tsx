@@ -18,7 +18,10 @@ const mocks = vi.hoisted(() => ({
   createMutate: vi.fn(),
   createOptions: undefined as
     | undefined
-    | { onSuccess: (result: unknown) => void; onError: (error: { message: string }) => void },
+    | {
+        onSuccess: (result: unknown, variables?: unknown) => void;
+        onError: (error: { message: string }) => void;
+      },
   publish: vi.fn(),
 }));
 
@@ -34,8 +37,13 @@ vi.mock('@/client/data/trpc', () => ({
       suggestNewLocation: { useQuery: (...args: unknown[]) => mocks.suggest(...args) },
       checkGithubRepoName: { useQuery: (...args: unknown[]) => mocks.nameCheck(...args) },
       createNew: {
-        useMutation: (options: typeof mocks.createOptions) => {
-          mocks.createOptions = options;
+        useMutation: (options: NonNullable<typeof mocks.createOptions>) => {
+          // Real mutations always pass the variables; default them for brevity.
+          mocks.createOptions = {
+            onSuccess: (result, variables = { name: 'My App' }) =>
+              options.onSuccess(result, variables),
+            onError: options.onError,
+          };
           return { mutate: mocks.createMutate, isPending: false };
         },
       },
@@ -146,6 +154,17 @@ describe('useNewProject', () => {
     expect(current.canSubmit).toBe(true);
   });
 
+  it('waits for the GitHub name check before it allows creating the repository', async () => {
+    mocks.nameCheck.mockReturnValue({ data: undefined, isFetching: true });
+    await render();
+    await enterName('My App');
+    expect(current.canSubmit).toBe(false);
+
+    mocks.nameCheck.mockReturnValue({ data: undefined, error: { message: 'offline' } });
+    await render();
+    expect(current.canSubmit).toBe(true);
+  });
+
   it('does not ask GitHub about the name when gh is signed out, and turns repository creation off', async () => {
     await render(null);
     await enterName('My App');
@@ -248,6 +267,29 @@ describe('useNewProject', () => {
     expect(mocks.toast.success).toHaveBeenCalledWith(
       'Published to GitHub: https://github.com/octocat/my-app'
     );
+  });
+
+  it('retries publishing with the visibility the user chose', async () => {
+    mocks.publish.mockResolvedValue({ url: null });
+    await render();
+    await act(async () =>
+      mocks.createOptions?.onSuccess(
+        {
+          status: 'created',
+          project: { id: 'p1', slug: 'my-app' },
+          github: { status: 'failed', reason: 'x' },
+          usedFallbackIdentity: false,
+        },
+        { name: 'My App', github: { visibility: 'public' } }
+      )
+    );
+    const options = mocks.toast.warning.mock.calls[0]?.[1] as {
+      action: { onClick: () => void };
+    };
+
+    await act(async () => options.action.onClick());
+
+    expect(mocks.publish).toHaveBeenCalledWith({ projectId: 'p1', visibility: 'public' });
   });
 
   it('reports a failed publish retry', async () => {
