@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   chooseOption,
@@ -15,7 +15,10 @@ import { waitForCheck } from '@/test-utils/react-act';
 import { ChatProviderDefaultsSection } from './chat-provider-defaults-section';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() }, Toaster: () => null }));
-vi.mock('@/client/components/provider-cli-warning', () => ({ ProviderCliWarning: () => null }));
+vi.mock('@/client/components/provider-cli-warning', () => ({
+  ProviderCliWarning: ({ provider }: { provider: string }) =>
+    createElement('p', { 'data-testid': 'provider-cli-warning' }, provider),
+}));
 
 const providerOptions = {
   CLAUDE: {
@@ -74,6 +77,20 @@ describe('ChatProviderDefaultsSection', () => {
     await waitForCheck(() =>
       expect(updates()).toEqual([{ defaultClaudeModel: 'claude-fable-5[1m]' }])
     );
+  });
+
+  it('checks the CLI of the chosen provider as soon as it is picked', async () => {
+    const container = await render({ hold: ['userSettings.update'] });
+    const warning = () =>
+      container.querySelector('[data-testid="provider-cli-warning"]')?.textContent;
+    expect(warning()).toBe('CLAUDE');
+
+    await chooseOption(container, 'chat-default-provider', 'Codex');
+
+    expect(warning()).toBe('CODEX');
+    expect(updates()).toEqual([{ defaultSessionProvider: 'CODEX' }]);
+    await act(async () => server.held[0]?.reject('Save rejected'));
+    await waitForCheck(() => expect(warning()).toBe('CLAUDE'));
   });
 
   it('shows the raw saved model while the catalog loads', async () => {

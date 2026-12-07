@@ -1,6 +1,7 @@
 import { PaletteIcon } from '@phosphor-icons/react/dist/csr/Palette';
 import { useEffect, useState } from 'react';
 import { FieldError } from '@/client/components/field-error';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import {
   SETTING_FIELD_WIDTH,
   SettingField,
@@ -26,6 +27,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import {
+  type AppearanceUserSettingsFields,
   appearanceFromUserSettings,
   COLOR_SCHEME_OPTIONS,
   CUSTOM_FONT_OPTION_ID,
@@ -325,22 +327,37 @@ const RESET_ALL = {
   appearanceFontMono: null,
 } satisfies UserSettingsPatch;
 
-export function AppearanceSettingsSection() {
-  const settingsQuery = useUserSettings();
-  const updateSettings = useUpdateUserSettings();
-  const { theme, setTheme, resolvedTheme } = useTheme();
-  const schemeColors = useRenderedSchemeColors(resolvedTheme === 'dark');
-  const update = (patch: UserSettingsPatch) => updateSettings.mutate(patch);
-  const saving = (field: keyof UserSettingsPatch) => updateSettings.isSaving(field);
-  // A saved Reset appearance also discards font choices and drafts that were never saved.
-  const [resets, setResets] = useState(0);
+interface AppearanceSettingsViewProps {
+  query: QueryStateQuery<AppearanceUserSettingsFields>;
+  /** The saved light/dark mode; undefined shows System. */
+  theme: ThemePreference | undefined;
+  onThemeChange: (theme: ThemePreference) => void;
+  /** What the active scheme paints, shown by a color picker without an override. */
+  schemeColors: RenderedThemeColors;
+  isSaving: (field: keyof UserSettingsPatch) => boolean;
+  onUpdate: (patch: UserSettingsPatch) => void;
+  /** Saves every appearance preference back to its default. */
+  onResetAll: () => void;
+  /** Changes once a reset is saved, so the font fields drop unsaved choices and drafts. */
+  resetCount: number;
+}
 
+export function AppearanceSettingsView({
+  query,
+  theme,
+  onThemeChange,
+  schemeColors,
+  isSaving,
+  onUpdate,
+  onResetAll,
+  resetCount,
+}: AppearanceSettingsViewProps) {
   return (
     <SettingsSection
       title="Appearance"
       icon={<PaletteIcon className="size-5" />}
       description="Choose a color scheme, adjust text size, and pick the fonts used across the app."
-      query={settingsQuery}
+      query={query}
       errorTitle="Couldn't load appearance settings"
       contentClassName="space-y-6"
     >
@@ -356,10 +373,10 @@ export function AppearanceSettingsSection() {
                   COLOR_SCHEME_OPTIONS.find((option) => option.id === appearance.colorScheme)
                     ?.description
                 }
-                saving={saving('appearanceColorScheme')}
+                saving={isSaving('appearanceColorScheme')}
                 value={appearance.colorScheme}
                 options={COLOR_SCHEMES}
-                onValueChange={(colorScheme) => update({ appearanceColorScheme: colorScheme })}
+                onValueChange={(colorScheme) => onUpdate({ appearanceColorScheme: colorScheme })}
                 triggerClassName={SETTING_FIELD_WIDTH}
               />
               <SettingSelect
@@ -368,7 +385,7 @@ export function AppearanceSettingsSection() {
                 description="Every color scheme has a light and a dark variant."
                 value={theme ?? 'system'}
                 options={THEME_MODES}
-                onValueChange={setTheme}
+                onValueChange={onThemeChange}
                 triggerClassName={SETTING_FIELD_WIDTH}
               />
             </div>
@@ -380,8 +397,8 @@ export function AppearanceSettingsSection() {
                 helpText="Replaces the color scheme’s page background in both light and dark mode."
                 value={appearance.backgroundColor}
                 placeholderColor={schemeColors.background}
-                saving={saving('appearanceBackgroundColor')}
-                onCommit={(color) => update({ appearanceBackgroundColor: color })}
+                saving={isSaving('appearanceBackgroundColor')}
+                onCommit={(color) => onUpdate({ appearanceBackgroundColor: color })}
               />
               <ColorOverrideField
                 id="appearance-foreground-color"
@@ -389,37 +406,37 @@ export function AppearanceSettingsSection() {
                 helpText="Replaces the primary text color; secondary text is blended from it."
                 value={appearance.foregroundColor}
                 placeholderColor={schemeColors.foreground}
-                saving={saving('appearanceForegroundColor')}
-                onCommit={(color) => update({ appearanceForegroundColor: color })}
+                saving={isSaving('appearanceForegroundColor')}
+                onCommit={(color) => onUpdate({ appearanceForegroundColor: color })}
               />
             </div>
 
             <div className="space-y-4 border-t pt-4">
               <FontScaleField
                 value={appearance.fontScale}
-                saving={saving('appearanceFontScale')}
-                onCommit={(fontScale) => update({ appearanceFontScale: fontScale })}
+                saving={isSaving('appearanceFontScale')}
+                onCommit={(fontScale) => onUpdate({ appearanceFontScale: fontScale })}
               />
               <div className="grid gap-4 sm:grid-cols-2">
                 <FontFamilyField
-                  key={`sans-${resets}`}
+                  key={`sans-${resetCount}`}
                   id="appearance-font-sans"
                   label="Interface font"
                   helpText="Used for navigation, chat, and settings."
                   options={SANS_FONT_OPTIONS}
                   value={appearance.fontSans}
-                  saving={saving('appearanceFontSans')}
-                  onCommit={(fontSans) => update({ appearanceFontSans: fontSans })}
+                  saving={isSaving('appearanceFontSans')}
+                  onCommit={(fontSans) => onUpdate({ appearanceFontSans: fontSans })}
                 />
                 <FontFamilyField
-                  key={`mono-${resets}`}
+                  key={`mono-${resetCount}`}
                   id="appearance-font-mono"
                   label="Monospace font"
                   helpText="Used for code, diffs, and terminals."
                   options={MONO_FONT_OPTIONS}
                   value={appearance.fontMono}
-                  saving={saving('appearanceFontMono')}
-                  onCommit={(fontMono) => update({ appearanceFontMono: fontMono })}
+                  saving={isSaving('appearanceFontMono')}
+                  onCommit={(fontMono) => onUpdate({ appearanceFontMono: fontMono })}
                 />
               </div>
             </div>
@@ -428,13 +445,7 @@ export function AppearanceSettingsSection() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() =>
-                  // Remount once the reset is saved, so the fonts' drafts start
-                  // from the reset values.
-                  updateSettings.mutate(RESET_ALL, {
-                    onSuccess: () => setResets((count) => count + 1),
-                  })
-                }
+                onClick={onResetAll}
                 disabled={isDefaultAppearance(appearance)}
               >
                 Reset appearance
@@ -444,5 +455,33 @@ export function AppearanceSettingsSection() {
         );
       }}
     </SettingsSection>
+  );
+}
+
+export function AppearanceSettingsSection() {
+  const settingsQuery = useUserSettings();
+  const updateSettings = useUpdateUserSettings();
+  const { theme, setTheme, resolvedTheme } = useTheme();
+  const schemeColors = useRenderedSchemeColors(resolvedTheme === 'dark');
+  // A saved Reset appearance also discards font choices and drafts that were never saved.
+  const [resetCount, setResetCount] = useState(0);
+
+  return (
+    <AppearanceSettingsView
+      query={settingsQuery}
+      theme={theme}
+      onThemeChange={setTheme}
+      schemeColors={schemeColors}
+      isSaving={updateSettings.isSaving}
+      onUpdate={(patch) => updateSettings.mutate(patch)}
+      onResetAll={() =>
+        // Remount once the reset is saved, so the fonts' drafts start from the
+        // reset values.
+        updateSettings.mutate(RESET_ALL, {
+          onSuccess: () => setResetCount((count) => count + 1),
+        })
+      }
+      resetCount={resetCount}
+    />
   );
 }

@@ -1,6 +1,11 @@
+import type { ReactNode } from 'react';
 import { ProviderCliWarning } from '@/client/components/provider-cli-warning';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingSelect, SettingsSection } from '@/client/components/settings-section';
 import {
+  type ProviderOptions,
+  type UserSettings,
+  type UserSettingsPatch,
   useProviderOptions,
   useUpdateUserSettings,
   useUserSettings,
@@ -14,16 +19,40 @@ import {
   withSavedOption,
 } from './provider-model-options';
 
-export function ChatProviderDefaultsSection() {
-  const settingsQuery = useUserSettings();
-  const { data: providerOptions } = useProviderOptions();
-  const updateSettings = useUpdateUserSettings();
+interface ChatProviderDefaultsViewProps {
+  query: QueryStateQuery<
+    Pick<
+      UserSettings,
+      | 'defaultSessionProvider'
+      | 'turnLimitMinutes'
+      | 'defaultClaudeModel'
+      | 'defaultCodexModel'
+      | 'defaultClaudeReasoningEffort'
+      | 'defaultCodexReasoningEffort'
+      | 'defaultWorkspacePermissions'
+      | 'automationPermissions'
+    >
+  >;
+  /** The model and effort catalog; undefined while it loads, when only saved values are listed. */
+  providerOptions: ProviderOptions | undefined;
+  /** Shown under the provider select, e.g. when the default provider's CLI is not signed in. */
+  providerWarning: ReactNode;
+  isSaving: (field: keyof UserSettingsPatch) => boolean;
+  onUpdate: (patch: UserSettingsPatch) => void;
+}
 
+export function ChatProviderDefaultsView({
+  query,
+  providerOptions,
+  providerWarning,
+  isSaving,
+  onUpdate,
+}: ChatProviderDefaultsViewProps) {
   return (
     <SettingsSection
       title="Chat defaults"
       description="Default provider used when a workspace defers provider selection"
-      query={settingsQuery}
+      query={query}
       errorTitle="Couldn't load chat defaults"
     >
       {(settings) => (
@@ -32,18 +61,18 @@ export function ChatProviderDefaultsSection() {
             <SettingSelect
               id="chat-default-provider"
               label="Default chat provider"
-              saving={updateSettings.isSaving('defaultSessionProvider')}
+              saving={isSaving('defaultSessionProvider')}
               value={settings.defaultSessionProvider}
               options={PROVIDER_OPTIONS}
-              onValueChange={(value) => updateSettings.mutate({ defaultSessionProvider: value })}
+              onValueChange={(value) => onUpdate({ defaultSessionProvider: value })}
             />
-            <ProviderCliWarning provider={settings.defaultSessionProvider} />
+            {providerWarning}
           </div>
           <SettingSelect
             id="turn-limit"
             label="Turn limit"
             description="Maximum duration of a Claude or Codex turn. Unlimited by default. Changes apply to new turns and future automation runs."
-            saving={updateSettings.isSaving('turnLimitMinutes')}
+            saving={isSaving('turnLimitMinutes')}
             value={
               settings.turnLimitMinutes == null ? 'unlimited' : String(settings.turnLimitMinutes)
             }
@@ -62,7 +91,7 @@ export function ChatProviderDefaultsSection() {
               settings.turnLimitMinutes === 1 ? '1 minute' : `${settings.turnLimitMinutes} minutes`
             )}
             onValueChange={(value) =>
-              updateSettings.mutate({
+              onUpdate({
                 turnLimitMinutes: value === 'unlimited' ? null : Number(value),
               })
             }
@@ -77,73 +106,86 @@ export function ChatProviderDefaultsSection() {
                   <code className="rounded-md bg-muted px-1">opus</code> are supported.
                 </>
               }
-              saving={updateSettings.isSaving('defaultClaudeModel')}
+              saving={isSaving('defaultClaudeModel')}
               value={settings.defaultClaudeModel}
               options={withSavedOption(
                 providerOptions?.CLAUDE.models,
                 settings.defaultClaudeModel,
                 `Saved model — ${settings.defaultClaudeModel} (not in current catalog)`
               )}
-              onValueChange={(value) => updateSettings.mutate({ defaultClaudeModel: value })}
+              onValueChange={(value) => onUpdate({ defaultClaudeModel: value })}
             />
             <SettingSelect
               id="default-codex-model"
               label="Default Codex model"
               description="Codex options are loaded from the CLI when available."
-              saving={updateSettings.isSaving('defaultCodexModel')}
+              saving={isSaving('defaultCodexModel')}
               value={settings.defaultCodexModel}
               options={withSavedOption(providerOptions?.CODEX.models, settings.defaultCodexModel)}
-              onValueChange={(value) => updateSettings.mutate({ defaultCodexModel: value })}
+              onValueChange={(value) => onUpdate({ defaultCodexModel: value })}
             />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <SettingSelect
               id="default-claude-effort"
               label="Default Claude effort"
-              saving={updateSettings.isSaving('defaultClaudeReasoningEffort')}
+              saving={isSaving('defaultClaudeReasoningEffort')}
               value={settings.defaultClaudeReasoningEffort ?? PROVIDER_DEFAULT_EFFORT}
               options={effortOptions(
                 providerOptions?.CLAUDE.efforts,
                 settings.defaultClaudeReasoningEffort
               )}
-              onValueChange={(value) =>
-                updateSettings.mutate({ defaultClaudeReasoningEffort: toEffort(value) })
-              }
+              onValueChange={(value) => onUpdate({ defaultClaudeReasoningEffort: toEffort(value) })}
             />
             <SettingSelect
               id="default-codex-effort"
               label="Default Codex effort"
-              saving={updateSettings.isSaving('defaultCodexReasoningEffort')}
+              saving={isSaving('defaultCodexReasoningEffort')}
               value={settings.defaultCodexReasoningEffort ?? PROVIDER_DEFAULT_EFFORT}
               options={effortOptions(
                 providerOptions?.CODEX.efforts,
                 settings.defaultCodexReasoningEffort
               )}
-              onValueChange={(value) =>
-                updateSettings.mutate({ defaultCodexReasoningEffort: toEffort(value) })
-              }
+              onValueChange={(value) => onUpdate({ defaultCodexReasoningEffort: toEffort(value) })}
             />
           </div>
           <SettingSelect
             id="workspace-permissions"
             label="Default permissions for new workspaces"
             description={NATIVE_PERMISSION_DESCRIPTION}
-            saving={updateSettings.isSaving('defaultWorkspacePermissions')}
+            saving={isSaving('defaultWorkspacePermissions')}
             value={settings.defaultWorkspacePermissions}
             options={NATIVE_PERMISSION_OPTIONS}
-            onValueChange={(value) => updateSettings.mutate({ defaultWorkspacePermissions: value })}
+            onValueChange={(value) => onUpdate({ defaultWorkspacePermissions: value })}
           />
           <SettingSelect
             id="automation-permissions"
             label="Automation permissions"
             description="Scheduled and event automations use these permissions for future runs. Auto review is the default."
-            saving={updateSettings.isSaving('automationPermissions')}
+            saving={isSaving('automationPermissions')}
             value={settings.automationPermissions}
             options={NATIVE_PERMISSION_OPTIONS}
-            onValueChange={(value) => updateSettings.mutate({ automationPermissions: value })}
+            onValueChange={(value) => onUpdate({ automationPermissions: value })}
           />
         </>
       )}
     </SettingsSection>
+  );
+}
+
+export function ChatProviderDefaultsSection() {
+  const settingsQuery = useUserSettings();
+  const { data: providerOptions } = useProviderOptions();
+  const updateSettings = useUpdateUserSettings();
+  const provider = settingsQuery.data?.defaultSessionProvider;
+
+  return (
+    <ChatProviderDefaultsView
+      query={settingsQuery}
+      providerOptions={providerOptions}
+      providerWarning={provider && <ProviderCliWarning provider={provider} />}
+      isSaving={updateSettings.isSaving}
+      onUpdate={(patch) => updateSettings.mutate(patch)}
+    />
   );
 }
