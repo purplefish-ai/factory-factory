@@ -1,7 +1,6 @@
 import { DesktopIcon } from '@phosphor-icons/react/dist/csr/Desktop';
 import { MoonIcon } from '@phosphor-icons/react/dist/csr/Moon';
 import { SunIcon } from '@phosphor-icons/react/dist/csr/Sun';
-import { useEffect, useState } from 'react';
 import { useTheme } from '@/client/components/theme-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,23 +10,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
+/**
+ * The icon follows the `.dark` class on <html>, which index.html sets before
+ * React mounts, so the first render already shows the current mode.
+ */
 export function ThemeToggle() {
   const { setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  // Prevent hydration mismatch by only rendering after mount
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return (
-      <Button variant="ghost" size="icon" disabled>
-        <SunIcon />
-        <span className="sr-only">Toggle theme</span>
-      </Button>
-    );
-  }
 
   return (
     <DropdownMenu>

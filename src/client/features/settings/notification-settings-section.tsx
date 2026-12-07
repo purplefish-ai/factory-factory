@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { FieldError } from '@/client/components/field-error';
-import { QueryState } from '@/client/components/query-state';
+import { QueryState, type QueryStateQuery } from '@/client/components/query-state';
 import { SettingRow, SettingsSection } from '@/client/components/settings-section';
-import { useUpdateUserSettings, useUserSettings } from '@/client/data/user-settings-queries';
+import {
+  type UserSettings,
+  type UserSettingsPatch,
+  useUpdateUserSettings,
+  useUserSettings,
+} from '@/client/data/user-settings-queries';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import {
   BROWSER_NOTIFICATIONS_KEY,
@@ -13,8 +18,10 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 
+type NotificationPermissionState = ReturnType<typeof readNotificationPermission>;
+
 function notificationDescription(
-  permission: ReturnType<typeof readNotificationPermission>,
+  permission: NotificationPermissionState,
   requesting: boolean,
   enabled: boolean
 ): string {
@@ -31,6 +38,79 @@ function notificationDescription(
     return 'On for this browser. Select a notification to open its workspace.';
   }
   return 'Off for this browser. Turn on to receive workspace completion notifications.';
+}
+
+interface NotificationSettingsViewProps {
+  query: QueryStateQuery<Pick<UserSettings, 'playSoundOnComplete'>>;
+  /** This browser's notification permission. */
+  permission: NotificationPermissionState;
+  /** True while the browser's permission prompt is open. */
+  requesting: boolean;
+  /** This browser's saved opt-in; the switch shows on only once permission is also granted. */
+  desktopEnabled: boolean;
+  desktopError: string | null;
+  /** Called from the switch's gesture, so a permission prompt can open synchronously. */
+  onDesktopChange: (enabled: boolean) => void;
+  isSaving: (field: keyof UserSettingsPatch) => boolean;
+  onUpdate: (patch: UserSettingsPatch) => void;
+}
+
+export function NotificationSettingsView({
+  query,
+  permission,
+  requesting,
+  desktopEnabled,
+  desktopError,
+  onDesktopChange,
+  isSaving,
+  onUpdate,
+}: NotificationSettingsViewProps) {
+  const description = notificationDescription(permission, requesting, desktopEnabled);
+
+  return (
+    <SettingsSection
+      title="Notifications"
+      description="Choose how to hear about workspace completions."
+    >
+      <SettingRow
+        label="Desktop notifications"
+        htmlFor="desktop-notifications-toggle"
+        description={<span role="status">{description}</span>}
+        descriptionId="desktop-notifications-description"
+        message={desktopError ? <FieldError>{desktopError}</FieldError> : null}
+      >
+        <Switch
+          id="desktop-notifications-toggle"
+          aria-describedby="desktop-notifications-description"
+          checked={desktopEnabled && permission === 'granted'}
+          onCheckedChange={onDesktopChange}
+          disabled={requesting || permission === 'unsupported' || permission === 'denied'}
+        />
+      </SettingRow>
+      <QueryState
+        query={query}
+        errorTitle="Couldn't load notification settings"
+        loading={<Skeleton className="h-10 w-full" />}
+      >
+        {(settings) => (
+          <SettingRow
+            label="Play completion sound"
+            htmlFor="sound-toggle"
+            description="Play a sound when a workspace finishes."
+            descriptionId="sound-toggle-description"
+            saving={isSaving('playSoundOnComplete')}
+          >
+            <Switch
+              id="sound-toggle"
+              aria-describedby="sound-toggle-description"
+              checked={settings.playSoundOnComplete}
+              onCheckedChange={(checked) => onUpdate({ playSoundOnComplete: checked })}
+            />
+          </SettingRow>
+        )}
+      </QueryState>
+    </SettingsSection>
+  );
 }
 
 export function NotificationSettingsSection() {
@@ -87,50 +167,17 @@ export function NotificationSettingsSection() {
       setError("Couldn't turn off notifications. Try again.");
     }
   };
-  const description = notificationDescription(permission, requesting, enabled);
 
   return (
-    <SettingsSection
-      title="Notifications"
-      description="Choose how to hear about workspace completions."
-    >
-      <SettingRow
-        label="Desktop notifications"
-        htmlFor="desktop-notifications-toggle"
-        description={<span role="status">{description}</span>}
-        descriptionId="desktop-notifications-description"
-        message={error ? <FieldError>{error}</FieldError> : null}
-      >
-        <Switch
-          id="desktop-notifications-toggle"
-          aria-describedby="desktop-notifications-description"
-          checked={enabled && permission === 'granted'}
-          onCheckedChange={toggleDesktop}
-          disabled={requesting || permission === 'unsupported' || permission === 'denied'}
-        />
-      </SettingRow>
-      <QueryState
-        query={settingsQuery}
-        errorTitle="Couldn't load notification settings"
-        loading={<Skeleton className="h-10 w-full" />}
-      >
-        {(settings) => (
-          <SettingRow
-            label="Play completion sound"
-            htmlFor="sound-toggle"
-            description="Play a sound when a workspace finishes."
-            descriptionId="sound-toggle-description"
-            saving={updateSettings.isSaving('playSoundOnComplete')}
-          >
-            <Switch
-              id="sound-toggle"
-              aria-describedby="sound-toggle-description"
-              checked={settings.playSoundOnComplete}
-              onCheckedChange={(checked) => updateSettings.mutate({ playSoundOnComplete: checked })}
-            />
-          </SettingRow>
-        )}
-      </QueryState>
-    </SettingsSection>
+    <NotificationSettingsView
+      query={settingsQuery}
+      permission={permission}
+      requesting={requesting}
+      desktopEnabled={enabled}
+      desktopError={error}
+      onDesktopChange={toggleDesktop}
+      isSaving={updateSettings.isSaving}
+      onUpdate={(patch) => updateSettings.mutate(patch)}
+    />
   );
 }
