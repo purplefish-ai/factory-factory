@@ -66,6 +66,7 @@ export interface CreateAgentSessionInput {
   model: string;
   provider: SessionProvider;
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   providerProjectPath?: string | null;
   providerMetadata?: Prisma.InputJsonValue;
 }
@@ -85,8 +86,8 @@ export interface UpdateAgentSessionInput {
 const toAgentSessionUpdateData = (
   data: UpdateAgentSessionInput
 ): Prisma.AgentSessionUpdateManyMutationInput => {
-  if ('codexAccountId' in data) {
-    throw new Error('A conversation Codex account binding is immutable');
+  if ('codexAccountId' in data || 'claudeAccountId' in data) {
+    throw new Error('A conversation account binding is immutable');
   }
   return {
     name: data.name,
@@ -151,7 +152,10 @@ export interface AgentSessionAccessor {
   ): Promise<LimitedAgentSessionCreation>;
   findWorkspaceMetadataContext(
     id: string
-  ): Promise<Pick<AgentSession, 'workspaceId' | 'provider' | 'codexAccountId'> | null>;
+  ): Promise<Pick<
+    AgentSession,
+    'workspaceId' | 'provider' | 'codexAccountId' | 'claudeAccountId'
+  > | null>;
   findConfigSnapshotState(
     id: string
   ): Promise<(ProviderIdentityExpectation & { model: string }) | null>;
@@ -218,6 +222,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         model: data.model,
         provider: data.provider,
         ...(data.codexAccountId !== undefined ? { codexAccountId: data.codexAccountId } : {}),
+        ...(data.claudeAccountId !== undefined ? { claudeAccountId: data.claudeAccountId } : {}),
         providerProjectPath: data.providerProjectPath ?? null,
         ...(data.providerMetadata !== undefined ? { providerMetadata: data.providerMetadata } : {}),
       },
@@ -235,7 +240,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   findWorkspaceMetadataContext(id: string) {
     return prisma.agentSession.findUnique({
       where: { id },
-      select: { workspaceId: true, provider: true, codexAccountId: true },
+      select: { workspaceId: true, provider: true, codexAccountId: true, claudeAccountId: true },
     });
   }
 

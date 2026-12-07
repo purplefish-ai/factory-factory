@@ -37,6 +37,14 @@ describe('launch discovery cache refresh', () => {
     expect(f.fetchOptions).toHaveBeenCalledTimes(1);
   });
 
+  it('discovers independent launch options for different Claude profiles', async () => {
+    const f = fixture();
+    await f.service.getOptions({ ...input, claudeAccountId: 'work' });
+    await f.service.getOptions({ ...input, claudeAccountId: 'personal' });
+    await f.service.getOptions({ ...input, claudeAccountId: 'work' });
+    expect(f.fetchOptions).toHaveBeenCalledTimes(2);
+  });
+
   it('returns stale clones immediately and coalesces background refreshes', async () => {
     const f = fixture();
     await f.service.getOptions(input);

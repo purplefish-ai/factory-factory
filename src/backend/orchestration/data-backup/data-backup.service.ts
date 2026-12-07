@@ -15,6 +15,11 @@ import {
   restoreAutomationDefinitionsRecovery,
 } from '@/backend/services/agent-definition';
 import {
+  exportClaudeAccountMetadata,
+  resolveRestoredClaudeAccountId,
+  restoreClaudeAccountMetadata,
+} from '@/backend/services/claude-accounts';
+import {
   exportCodexAccountMetadata,
   restoreCodexAccountMetadata,
   resolveRestoredCodexAccountId as restoredAccountId,
@@ -424,6 +429,7 @@ async function importAgentSessions(
   report: InertImportReport,
   importedWorkspaceIds: ReadonlySet<string>,
   accountIds: ReadonlyMap<string, string>,
+  claudeAccountIds: ReadonlyMap<string, string>,
   jsonNullIds: JsonNullIds
 ) {
   const counter: ImportCounter = { imported: 0, skipped: 0 };
@@ -463,6 +469,9 @@ async function importAgentSessions(
         status: s.status === 'RUNNING' ? 'IDLE' : s.status,
         provider: s.provider,
         codexAccountId: restoredAccountId(s.codexAccountId, accountIds),
+        ...(s.claudeAccountId
+          ? { claudeAccountId: resolveRestoredClaudeAccountId(s.claudeAccountId, claudeAccountIds) }
+          : {}),
         providerSessionId: s.providerSessionId,
         providerProjectPath: s.providerProjectPath,
         providerProcessPid: null,
@@ -603,6 +612,7 @@ class DataBackupService {
       terminalSessions,
       userSettings,
       codexAccounts,
+      claudeAccounts,
       jsonStorage,
       periodicConfig,
       periodicHistory,
@@ -612,6 +622,7 @@ class DataBackupService {
     } = await dataBackupAccessor.withExportSnapshot(async (tx) => ({
       ...(await dataBackupAccessor.getSnapshotForExport(tx)),
       codexAccounts: await exportCodexAccountMetadata(tx),
+      claudeAccounts: await exportClaudeAccountMetadata(tx),
       jsonStorage: await dataBackupAccessor.getBaseJsonStorageForExport(tx),
       periodicConfig: await exportPeriodicConfigRecovery(tx),
       periodicHistory: await exportPeriodicHistoryRecovery(tx),
@@ -704,6 +715,7 @@ class DataBackupService {
           updatedAt: w.updatedAt.toISOString(),
         })),
         codexAccounts,
+        ...(claudeAccounts.length ? { claudeAccounts } : {}),
         agentSessions: agentSessions.map((s) => ({
           id: s.id,
           workspaceId: s.workspaceId,
@@ -714,6 +726,7 @@ class DataBackupService {
           status: s.status,
           provider: s.provider,
           codexAccountId: s.codexAccountId,
+          ...(s.claudeAccountId ? { claudeAccountId: s.claudeAccountId } : {}),
           providerSessionId: s.providerSessionId,
           providerProjectPath: s.providerProjectPath,
           providerProcessPid: s.providerProcessPid,
@@ -902,12 +915,17 @@ class DataBackupService {
           )
         : undefined;
       const accountIds = await restoreCodexAccountMetadata(tx, input.data.codexAccounts);
+      const claudeAccountIds = await restoreClaudeAccountMetadata(
+        tx,
+        input.data.claudeAccounts ?? []
+      );
       const { counter: agentSessions, createdSessionIds } = await importAgentSessions(
         input.data.agentSessions,
         tx,
         inertTransforms,
         createdWorkspaceIds,
         accountIds,
+        claudeAccountIds,
         jsonNullIds
       );
       await restoreQuestionResponses(tx, recoverySections?.questionResponses, createdSessionIds);

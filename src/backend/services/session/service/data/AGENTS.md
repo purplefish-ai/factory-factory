@@ -34,10 +34,15 @@ only lines that contain its marker.
 ## Invariants
 
 - Concurrent callers for the same session, provider, provider session ID,
-  worktree and Codex account share one read and projection, and a caller never
-  joins a read that already has a stale caller.
+  worktree and account share one read and projection, and a caller never joins a
+  read that already has a stale caller.
   `provider-history-transcript-loader.test.ts`,
   `../lifecycle/session-startup.history.test.ts`.
+- New interactive Claude sessions persist a profile through the account
+  reservation before provider startup. History searches only that profile's
+  directory, including when it scans other projects. Existing rows without a
+  Claude account ID use the Native default. `session-data.construction.test.ts`,
+  `session-history-loader.service.test.ts`.
 - A shared read stops only when every caller is stale, and a stopped read is
   never cached. `provider-history-transcript-loader.test.ts`.
 - A cached projection is served only for the exact file identity (path, size,

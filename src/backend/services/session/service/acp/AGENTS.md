@@ -33,14 +33,17 @@ The module owns adapter processes and their protocol. Other owners include:
 `index.ts` exports `AcpRuntimeManager` and its singleton `acpRuntimeManager`,
 `AcpProcessHandle`, the permission bridge, the runtime event types, and the
 loaders `fetchClaudeModelCatalogFromAcp`, `fetchCodexModelCatalogFromAppServer`
-and `fetchSessionLaunchOptionsFromAcp`. Sibling modules also import internal
-files.
+and `fetchSessionLaunchOptionsFromAcp`.
 
 ## Invariants
 
 - A session runtime's adapter is spawned only after its working directory is
   confirmed to exist and to be a directory.
   `acp-runtime-manager.working-dir.test.ts`, `acp-working-directory.test.ts`.
+- A saved Claude profile scopes startup. Adapter auth must confirm subscription
+  use after workspace settings apply and before any prompt.
+  `acp-client-factory.test.ts`, `fake-claude-scenarios.integration.test.ts`,
+  `../lifecycle/session-startup.coordinator.test.ts`.
 - If a model is requested, active startup fails when the provider cannot confirm
   it or when it is neither advertised nor current. Claude family aliases need
   one advertised match. Codex's `default` uses its native model. Codex passes
@@ -63,9 +66,8 @@ files.
 - A prompt or a background task other than a shell keeps a session working, but
   only the prompt holds its prompt slot; a browse-only runtime is never working.
   `acp-runtime-supervisor.status.test.ts`.
-- Elicitation requires explicit acceptance and valid form answers. Inverted
-  bounds or unsupported patterns cancel a form before it is shown. Stopping the
-  session cancels pending elicitation (`acp-elicitation.ts`).
+- Elicitation requires acceptance and valid answers. Inverted bounds and
+  unsupported patterns cancel the form, as does stopping the session.
   `acp-elicitation.test.ts`.
 - The model catalog loaders and the launch options probe never start a turn:
   Claude's loader opens a session with no tools and closes it, Codex's only
@@ -87,9 +89,8 @@ files.
 
 ## Map
 
-- `acp-connection.ts`: registers the client handlers with the SDK and wraps each
-  request to the agent, for runtimes and probes alike. It uses the SDK's
-  `/unstable` entrypoint, which keeps elicitation and native subagents.
+- `acp-connection.ts`: registers handlers and wraps requests via the SDK's
+  `/unstable` entrypoint for elicitation and native subagents.
 - `acp-sdk-values.ts` and `src/shared/acp-protocol/sdk-types.ts`: the only files
   that import the SDK, the first for runtime values and the second for types (no
   runtime, so the browser can load it). Re-export a name there, by name, when
@@ -109,8 +110,7 @@ files.
   process-creation boundary. `acp-mcp-output.ts`: credential redaction.
 - `acp-session-config-options.ts`: normalizes the provider's configuration
   options, deriving them from the older model and mode fields when absent.
-- `acp-runtime-errors.ts`: runtime errors, including the resume error that keeps
-  the provider's message, code, details and cause.
+- `acp-runtime-errors.ts`: runtime errors and lossless resume error wrapping.
 - `claude-model-catalog-loader.ts`, `codex-model-catalog-loader.ts`,
   `session-launch-options-probe.ts`, `claude-plan-usage-loader.ts`,
   `codex-plan-usage-loader.ts`: disposable discovery processes.

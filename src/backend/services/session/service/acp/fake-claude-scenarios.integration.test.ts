@@ -63,6 +63,7 @@ const textSchema = z.object({ type: z.literal('text'), text: z.string() });
 const callSchema = z.object({
   argv: z.array(z.string()).optional(),
   control: z.string().optional(),
+  configDir: z.string().optional(),
 });
 
 const never = {
@@ -78,7 +79,8 @@ const never = {
 async function startClient(
   optionId = 'allow-once',
   mcpServers?: AcpMcpServerConfig[],
-  env: Record<string, string> = {}
+  env: Record<string, string> = {},
+  profile?: string
 ) {
   const home = await fakeHome();
   const updates: SessionUpdate[] = [];
@@ -86,19 +88,20 @@ async function startClient(
   const permissions: RequestPermissionRequest[] = [];
   const bridge = new AcpPermissionBridge();
   const factory = new AcpClientFactory();
+  const nativeEnv = {
+    PATH: process.env.PATH,
+    TMPDIR: tmpdir(),
+    TEMP: tmpdir(),
+    TMP: tmpdir(),
+    HOME: home.home,
+    CLAUDE_CONFIG_DIR: join(home.dir, 'claude-config'),
+    CLAUDE_CODE_EXECUTABLE: home.fake,
+    FF_SANDBOX_CLAUDE_LOG: home.log,
+    FF_SANDBOX_SCENARIO: 'echo',
+    ...env,
+  };
   factory.configureEnvironment({
-    childProcessEnvProvider: () => ({
-      PATH: process.env.PATH,
-      TMPDIR: tmpdir(),
-      TEMP: tmpdir(),
-      TMP: tmpdir(),
-      HOME: home.home,
-      CLAUDE_CONFIG_DIR: join(home.dir, 'claude-config'),
-      CLAUDE_CODE_EXECUTABLE: home.fake,
-      FF_SANDBOX_CLAUDE_LOG: home.log,
-      FF_SANDBOX_SCENARIO: 'echo',
-      ...env,
-    }),
+    childProcessEnvProvider: () => nativeEnv,
   });
   const handle = await factory.createClient({
     sessionId: 'claude-scenario',
@@ -107,6 +110,13 @@ async function startClient(
       workingDir: home.workingDir,
       sessionId: 'claude-scenario',
       ...(mcpServers ? { mcpServers } : {}),
+      ...(profile
+        ? {
+            claudeAccountContext: {
+              env: { ...nativeEnv, CLAUDE_CONFIG_DIR: join(home.dir, profile) },
+            },
+          }
+        : {}),
     },
     handlers: {
       permissionBridge: bridge,
@@ -157,6 +167,31 @@ it('echoes a prompt through the released adapter', async () => {
   const argvs = played.calls.flatMap((call) => (call.argv ? [call.argv.join(' ')] : []));
   expect(argvs).toContainEqual(expect.stringContaining('--input-format stream-json'));
   expect(argvs).toContain('auth status --json');
+}, 30_000);
+
+it('starts concurrent saved profiles through the released adapter', async () => {
+  const profiles = ['ff-profile-low', 'ff-profile-high'];
+  const started = await Promise.all(
+    profiles.map((profile) => startClient('allow-once', undefined, {}, profile))
+  );
+  await Promise.all(
+    started.map(async ({ home, handle }, index) => {
+      await expect(
+        handle.connection.prompt({
+          sessionId: handle.providerSessionId,
+          prompt: [{ type: 'text', text: 'Profile-bound prompt' }],
+        })
+      ).resolves.toMatchObject({ stopReason: 'end_turn' });
+      const calls = readFileSync(home.log, 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => callSchema.parse(JSON.parse(line)));
+      expect(calls.length).toBeGreaterThan(0);
+      expect(new Set(calls.map((call) => call.configDir))).toEqual(
+        new Set([join(home.dir, profiles[index]!)])
+      );
+    })
+  );
 }, 30_000);
 
 it('asks before running a command, runs it when allowed and says so', async () => {

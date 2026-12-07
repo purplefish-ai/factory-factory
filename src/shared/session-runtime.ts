@@ -35,6 +35,7 @@ export interface SessionSummary {
   model: string | null;
   provider?: 'CLAUDE' | 'CODEX';
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   persistedStatus: SessionStatus;
   runtimePhase: SessionRuntimePhase;
   processState: SessionRuntimeProcessState;

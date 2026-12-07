@@ -32,6 +32,7 @@ export async function findPRDeliveryReceipt(
 type ReceiptSession = NonNullable<
   Awaited<ReturnType<typeof sessionDataService.findAgentSessionById>>
 >;
+type ReceiptProfile = { codexAccountId?: string | null; claudeAccountId?: string | null };
 
 async function findLiveReceipt(session: ReceiptSession, deliveryId: string) {
   if (!(session.providerSessionId && session.workspace.worktreePath)) {
@@ -42,7 +43,7 @@ async function findLiveReceipt(session: ReceiptSession, deliveryId: string) {
     session.providerSessionId,
     session.workspace.worktreePath,
     deliveryId,
-    session.codexAccountId
+    session
   );
 }
 
@@ -70,7 +71,7 @@ async function findRolloverReceipt(
       rollover.previousProviderSessionId,
       session.workspace.worktreePath,
       deliveryId,
-      session.codexAccountId
+      session
     );
     if (receipt === 'delivered') {
       return receipt;
@@ -90,11 +91,7 @@ async function findArchivedReceipt(
   for (const archive of archives) {
     try {
       const identity = await sessionDataService.readClosedSessionProviderIdentity(archive.id);
-      if (
-        identity.provider === 'CODEX' &&
-        session?.provider === 'CODEX' &&
-        identity.codexAccountId !== session.codexAccountId
-      ) {
+      if (session && !matchesArchivedProfile(session, identity)) {
         unavailable = true;
         continue;
       }
@@ -103,7 +100,7 @@ async function findArchivedReceipt(
         identity.providerSessionId,
         identity.workingDir,
         deliveryId,
-        identity.codexAccountId
+        identity
       );
       if (receipt === 'delivered') {
         return receipt;
@@ -115,12 +112,24 @@ async function findArchivedReceipt(
   }
   return unavailable ? 'unavailable' : 'absent';
 }
+function matchesArchivedProfile(
+  session: ReceiptSession,
+  identity: ReceiptProfile & { provider: 'CLAUDE' | 'CODEX' }
+): boolean {
+  if (identity.provider !== session.provider) {
+    return true;
+  }
+  return identity.provider === 'CODEX'
+    ? identity.codexAccountId === session.codexAccountId
+    : (identity.claudeAccountId ?? null) === (session.claudeAccountId ?? null);
+}
+
 async function loadReceipt(
   provider: 'CLAUDE' | 'CODEX',
   providerSessionId: string,
   workingDir: string,
   deliveryId: string,
-  codexAccountId?: string | null
+  profile: ReceiptProfile
 ): Promise<'delivered' | 'absent' | 'unavailable'> {
   try {
     const marker = prEventMarker(deliveryId);
@@ -128,10 +137,13 @@ async function loadReceipt(
     const input = { providerSessionId, workingDir, onlyLinesContaining: marker };
     const result =
       provider === 'CLAUDE'
-        ? await claudeSessionHistoryLoaderService.loadSessionHistory(input)
+        ? await claudeSessionHistoryLoaderService.loadSessionHistory({
+            ...input,
+            ...(profile.claudeAccountId ? { accountId: profile.claudeAccountId } : {}),
+          })
         : await codexSessionHistoryLoaderService.loadSessionHistory({
             ...input,
-            ...(codexAccountId ? { codexAccountId } : {}),
+            ...(profile.codexAccountId ? { codexAccountId: profile.codexAccountId } : {}),
           });
     if (result.status !== 'loaded') {
       return 'unavailable';

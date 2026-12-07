@@ -409,6 +409,7 @@ export const ModelName = {
   WorkspacePRDiscovery: 'WorkspacePRDiscovery',
   WorkspaceRunScript: 'WorkspaceRunScript',
   CodexAccount: 'CodexAccount',
+  ClaudeAccount: 'ClaudeAccount',
   AgentSession: 'AgentSession',
   SessionQuestionResponse: 'SessionQuestionResponse',
   SessionLifecycleEvent: 'SessionLifecycleEvent',
@@ -454,7 +455,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1343,6 +1344,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.CodexAccountCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.CodexAccountCountAggregateOutputType> | number
+        }
+      }
+    }
+    ClaudeAccount: {
+      payload: Prisma.$ClaudeAccountPayload<ExtArgs>
+      fields: Prisma.ClaudeAccountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ClaudeAccountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ClaudeAccountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        findFirst: {
+          args: Prisma.ClaudeAccountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ClaudeAccountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        findMany: {
+          args: Prisma.ClaudeAccountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>[]
+        }
+        create: {
+          args: Prisma.ClaudeAccountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        createMany: {
+          args: Prisma.ClaudeAccountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ClaudeAccountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>[]
+        }
+        delete: {
+          args: Prisma.ClaudeAccountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        update: {
+          args: Prisma.ClaudeAccountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        deleteMany: {
+          args: Prisma.ClaudeAccountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ClaudeAccountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ClaudeAccountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>[]
+        }
+        upsert: {
+          args: Prisma.ClaudeAccountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ClaudeAccountPayload>
+        }
+        aggregate: {
+          args: Prisma.ClaudeAccountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateClaudeAccount>
+        }
+        groupBy: {
+          args: Prisma.ClaudeAccountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClaudeAccountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ClaudeAccountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ClaudeAccountCountAggregateOutputType> | number
         }
       }
     }
@@ -3817,6 +3892,19 @@ export const CodexAccountScalarFieldEnum = {
 export type CodexAccountScalarFieldEnum = (typeof CodexAccountScalarFieldEnum)[keyof typeof CodexAccountScalarFieldEnum]
 
 
+export const ClaudeAccountScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  configDir: 'configDir',
+  identityKey: 'identityKey',
+  enabled: 'enabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ClaudeAccountScalarFieldEnum = (typeof ClaudeAccountScalarFieldEnum)[keyof typeof ClaudeAccountScalarFieldEnum]
+
+
 export const AgentSessionScalarFieldEnum = {
   id: 'id',
   workspaceId: 'workspaceId',
@@ -3827,6 +3915,7 @@ export const AgentSessionScalarFieldEnum = {
   status: 'status',
   provider: 'provider',
   codexAccountId: 'codexAccountId',
+  claudeAccountId: 'claudeAccountId',
   providerSessionId: 'providerSessionId',
   providerProjectPath: 'providerProjectPath',
   providerProcessPid: 'providerProcessPid',
@@ -4812,6 +4901,7 @@ export type GlobalOmitConfig = {
   workspacePRDiscovery?: Prisma.WorkspacePRDiscoveryOmit
   workspaceRunScript?: Prisma.WorkspaceRunScriptOmit
   codexAccount?: Prisma.CodexAccountOmit
+  claudeAccount?: Prisma.ClaudeAccountOmit
   agentSession?: Prisma.AgentSessionOmit
   sessionQuestionResponse?: Prisma.SessionQuestionResponseOmit
   sessionLifecycleEvent?: Prisma.SessionLifecycleEventOmit

@@ -454,6 +454,7 @@ export function createLifecycleTestSession(
     status: SessionStatus.IDLE,
     provider: 'CLAUDE',
     codexAccountId: null,
+    claudeAccountId: null,
     providerSessionId: null,
     providerProjectPath: null,
     providerProcessPid: 4242,

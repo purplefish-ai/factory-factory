@@ -82,6 +82,7 @@ export class SessionConfigReader {
     provider: SessionProvider;
     model?: string;
     codexAccountId?: string;
+    claudeAccountId?: string;
   }): Promise<SessionLaunchOptions> {
     return this.launchOptionsService.getOptions(input);
   }

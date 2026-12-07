@@ -158,7 +158,7 @@ it.each([
 
 it('passes an explicit account only for a human-created Codex chat, keeping quick actions on Auto', () => {
   const commands = renderCommands('workspace', [{ provider: 'CODEX', model: 'sol' }]);
-  commands.createChat('work-account');
+  commands.createChat({ codexAccountId: 'work-account' });
   expect(mutate.mock.calls[0]?.[0]).toMatchObject({
     codexAccountId: 'work-account',
     provider: 'CODEX',
@@ -167,14 +167,16 @@ it('passes an explicit account only for a human-created Codex chat, keeping quic
   expect(mutate.mock.calls[1]?.[0]).not.toHaveProperty('codexAccountId');
 });
 it('does not send a Codex account when creating a Claude chat', () => {
-  renderCommands('workspace', [{ provider: 'CLAUDE' }]).createChat('work-account');
+  renderCommands('workspace', [{ provider: 'CLAUDE' }]).createChat({
+    codexAccountId: 'work-account',
+  });
   expect(mutate.mock.calls[0]?.[0]).not.toHaveProperty('codexAccountId');
 });
 
 it('uses the workspace provider without inheriting an unowned legacy model, preserving the account choice', async () => {
   mutateAsync.mockResolvedValue({ id: 'created' });
   const commands = renderCommands('workspace', [{ provider: undefined, model: 'sonnet' }], 'CODEX');
-  commands.createChat('work-account');
+  commands.createChat({ codexAccountId: 'work-account' });
   expect(mutate.mock.calls[0]?.[0]).toMatchObject({
     provider: 'CODEX',
     codexAccountId: 'work-account',
@@ -187,4 +189,15 @@ it('uses the workspace provider without inheriting an unowned legacy model, pres
   await commands.createQuickActionAsync('Review', 'Review prompt');
   expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ provider: 'CODEX' });
   expect(mutateAsync.mock.calls[0]?.[0]).not.toHaveProperty('model');
+});
+
+it('uses the explicit Claude account only when the new chat launches with Claude', () => {
+  const commands = renderCommands('workspace', [{ provider: 'CLAUDE', model: 'sonnet' }]);
+  commands.createChat({ claudeAccountId: 'claude-work' });
+  expect(mutate.mock.calls[0]?.[0]).toMatchObject({
+    provider: 'CLAUDE',
+    claudeAccountId: 'claude-work',
+  });
+  commands.createQuickAction('Review', 'Review this');
+  expect(mutate.mock.calls[1]?.[0]).not.toHaveProperty('claudeAccountId');
 });

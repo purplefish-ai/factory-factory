@@ -17,6 +17,7 @@ interface SessionLike {
   model: string | null;
   provider?: 'CLAUDE' | 'CODEX';
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   status: DbSessionStatus;
 }
 
@@ -40,6 +41,7 @@ export function buildWorkspaceSessionSummaries(
       model: session.model,
       provider: session.provider,
       ...(session.codexAccountId !== undefined ? { codexAccountId: session.codexAccountId } : {}),
+      ...(session.claudeAccountId ? { claudeAccountId: session.claudeAccountId } : {}),
       persistedStatus: session.status,
       runtimePhase: runtime.phase,
       processState: runtime.processState,

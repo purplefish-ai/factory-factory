@@ -134,6 +134,7 @@ export async function launchWorkspace(
 /** One line of the fake Claude CLI's call log: an invocation's arguments or a control request. */
 const claudeCallSchema = z.object({
   pid: z.number(),
+  configDir: z.string().optional(),
   argv: z.array(z.string()).optional(),
   control: z.string().optional(),
 });

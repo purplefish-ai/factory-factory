@@ -118,6 +118,7 @@ async function triggerAdversarialReviewLocked(
     workspacePrId: prState.prId,
     name: `Adversarial Review (${providerLabel})`,
     workflow: ADVERSARIAL_REVIEW_WORKFLOW,
+    selectClaudeAccount: false,
     provider,
     model,
     maxSessions: configService.getMaxSessionsPerWorkspace(),

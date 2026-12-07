@@ -63,6 +63,7 @@ export const ModelName = {
   WorkspacePRDiscovery: 'WorkspacePRDiscovery',
   WorkspaceRunScript: 'WorkspaceRunScript',
   CodexAccount: 'CodexAccount',
+  ClaudeAccount: 'ClaudeAccount',
   AgentSession: 'AgentSession',
   SessionQuestionResponse: 'SessionQuestionResponse',
   SessionLifecycleEvent: 'SessionLifecycleEvent',
@@ -323,6 +324,19 @@ export const CodexAccountScalarFieldEnum = {
 export type CodexAccountScalarFieldEnum = (typeof CodexAccountScalarFieldEnum)[keyof typeof CodexAccountScalarFieldEnum]
 
 
+export const ClaudeAccountScalarFieldEnum = {
+  id: 'id',
+  label: 'label',
+  configDir: 'configDir',
+  identityKey: 'identityKey',
+  enabled: 'enabled',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ClaudeAccountScalarFieldEnum = (typeof ClaudeAccountScalarFieldEnum)[keyof typeof ClaudeAccountScalarFieldEnum]
+
+
 export const AgentSessionScalarFieldEnum = {
   id: 'id',
   workspaceId: 'workspaceId',
@@ -333,6 +347,7 @@ export const AgentSessionScalarFieldEnum = {
   status: 'status',
   provider: 'provider',
   codexAccountId: 'codexAccountId',
+  claudeAccountId: 'claudeAccountId',
   providerSessionId: 'providerSessionId',
   providerProjectPath: 'providerProjectPath',
   providerProcessPid: 'providerProcessPid',

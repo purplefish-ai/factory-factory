@@ -9,6 +9,8 @@ import type { SessionDomainService } from '@/backend/services/session/service/st
 import { isLocalTranscriptMessage } from '@/backend/services/session/service/store/session-local-transcript';
 import type { SessionContext } from './session-context.service';
 
+type HistoryProfile = { codexAccountContext?: CodexRuntimeContext; claudeConfigDir?: string };
+
 export type SessionStartupHistoryDependencies = {
   hydrateProviderHistory: (
     sessionId: string,
@@ -32,7 +34,7 @@ export function prepareSessionHistoryForResume(
   sessionId: string,
   context: SessionContext,
   dependencies: SessionStartupHistoryDependencies,
-  codexAccountContext?: CodexRuntimeContext,
+  profile?: HistoryProfile,
   isCurrent?: () => boolean
 ): Promise<boolean | undefined> {
   const preparations =
@@ -43,7 +45,11 @@ export function prepareSessionHistoryForResume(
     ...context.session,
     workspace: { worktreePath: context.workingDir },
   });
-  const key = JSON.stringify([sessionId, providerSessionId]);
+  const key = JSON.stringify([
+    sessionId,
+    providerSessionId,
+    context.session.claudeAccountId ?? null,
+  ]);
   const existing = preparations.get(key);
   if (existing?.isCurrent()) {
     return existing.promise;
@@ -66,7 +72,7 @@ export function prepareSessionHistoryForResume(
     sessionId,
     context,
     dependencies,
-    codexAccountContext,
+    profile,
     preparationIsCurrent
   ).finally(() => {
     if (preparations.get(key)?.promise === preparation) {
@@ -81,7 +87,7 @@ async function hydrateSessionHistory(
   sessionId: string,
   context: SessionContext,
   dependencies: SessionStartupHistoryDependencies,
-  codexAccountContext?: CodexRuntimeContext,
+  profile?: HistoryProfile,
   isCurrent?: () => boolean
 ): Promise<boolean> {
   const hadProviderTranscript = dependencies.sessionDomainService
@@ -91,7 +97,7 @@ async function hydrateSessionHistory(
     sessionId,
     {
       ...context.session,
-      ...(codexAccountContext ? { codexAccountContext } : {}),
+      ...profile,
       workspace: { worktreePath: context.workingDir },
     },
     isCurrent
@@ -114,7 +120,7 @@ export function createSessionHistoryBarrier(
     acpEventProcessor: Pick<AcpEventProcessor, 'setReplaySuppression'>;
   },
   assertCurrent: () => Promise<void>,
-  codexAccountContext?: CodexRuntimeContext,
+  profile?: HistoryProfile,
   isCurrent?: () => boolean
 ): () => Promise<void> {
   const providerSessionId = getProviderHistorySessionId({
@@ -129,7 +135,7 @@ export function createSessionHistoryBarrier(
     sessionId,
     context,
     dependencies,
-    codexAccountContext,
+    profile,
     isCurrent
   );
   // Adapter initialization can fail before it consumes the barrier. Own that

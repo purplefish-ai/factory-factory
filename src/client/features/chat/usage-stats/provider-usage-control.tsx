@@ -265,18 +265,24 @@ interface ProviderUsageControlProps extends Omit<
   'planUsage' | 'refreshing' | 'error' | 'onRefresh' | 'onOpenChange'
 > {
   provider: UsageProvider;
+  claudeAccountId?: string | null;
   codexAccountId?: string | null;
 }
 
 /** Read account limits once, on completion, and only poll while details are open. */
 export function ProviderUsageControl({
   provider,
+  claudeAccountId,
   codexAccountId,
   ...props
 }: ProviderUsageControlProps) {
   const [open, setOpen] = useState(false);
   const query = trpc.session.getProviderUsage.useQuery(
-    { provider, ...(provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}) },
+    {
+      provider,
+      ...(provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}),
+      ...(provider === 'CLAUDE' && claudeAccountId ? { claudeAccountId } : {}),
+    },
     {
       staleTime: STALE_TIME_MS.background,
       refetchInterval: open ? POLL_INTERVAL_MS.background : false,

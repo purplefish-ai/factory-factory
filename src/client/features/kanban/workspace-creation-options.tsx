@@ -4,10 +4,10 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import type { ReactNode } from 'react';
 import { getConfigPresentation } from '@/client/components/acp-config-presentation';
 import { IconButton } from '@/client/components/icon-button';
-import { CodexAccountPicker } from '@/client/features/codex-accounts';
 import { PasteImageButton } from '@/client/features/composer';
 import {
   AccessModeSelector,
+  LaunchAccountPicker,
   PlanningSelector,
   SessionLaunchControls,
   type SessionLaunchControlsProps,
@@ -130,9 +130,9 @@ function WorkspaceSettings({
         onKeyDown={(event) => event.stopPropagation()}
       >
         <p className="text-xs font-medium">Workspace settings</p>
-        {selection.provider === 'CODEX' && account && (
+        {selection.provider && account && (
           <SettingRow label="Account">
-            <CodexAccountPicker {...account} disabled={disabled} />
+            <LaunchAccountPicker {...account} provider={selection.provider} disabled={disabled} />
           </SettingRow>
         )}
         {accessMode && (

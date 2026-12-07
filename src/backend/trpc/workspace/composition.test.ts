@@ -73,6 +73,7 @@ describe('workspace router composition', () => {
     const createAgentSession = vi.fn().mockResolvedValue({ id: 'session-1' });
     const initializeWorkspaceWorktree = vi.fn().mockResolvedValue(undefined);
     const resolveProviderForWorkspaceCreation = vi.fn().mockResolvedValue('CLAUDE');
+    const validateLaunch = vi.fn().mockResolvedValue(undefined);
     const checkHealth = vi
       .fn()
       .mockResolvedValue({ claude: { isInstalled: true }, codex: { isInstalled: true } });
@@ -86,6 +87,9 @@ describe('workspace router composition', () => {
     );
     services.cliHealthService = Object.assign({}, fakeGraph.services.cliHealthService, {
       checkHealth,
+    });
+    services.claudeAccountService = Object.assign({}, services.claudeAccountService, {
+      validateLaunch,
     });
     services.createWorkspaceCreationService = () => ({ create: createWorkspace });
     services.sessionDataService = Object.assign({}, fakeGraph.services.sessionDataService, {
@@ -101,6 +105,7 @@ describe('workspace router composition', () => {
     ).resolves.toEqual(workspace);
     expect(resolveProviderForWorkspaceCreation).toHaveBeenCalledWith(undefined);
     expect(checkHealth).toHaveBeenCalledOnce();
+    expect(validateLaunch).toHaveBeenCalledOnce();
     expect(createWorkspace).toHaveBeenCalledWith({
       type: 'RESUME_BRANCH',
       projectId: 'project-1',

@@ -641,3 +641,34 @@ it.each(['xhigh', null] as const)(
     expect(ports.createWorkspace).not.toHaveBeenCalled();
   }
 );
+
+it('passes a selected Claude profile through preflight and default session creation', async () => {
+  const { ports } = createPorts();
+  const validateClaudeAccount = vi.fn().mockResolvedValue(undefined);
+  const source = {
+    type: 'MANUAL',
+    name: 'Claude workspace',
+    projectId: 'p1',
+    provider: 'CLAUDE',
+    claudeAccountId: 'claude-work',
+    model: 'sonnet',
+    accessMode: 'agent',
+  } as const;
+  await launchWorkspace(source, {
+    ...ports,
+    resolveProvider: vi.fn().mockResolvedValue('CLAUDE'),
+    validateClaudeAccount,
+  });
+  expect(validateClaudeAccount).toHaveBeenCalledExactlyOnceWith({
+    accountId: 'claude-work',
+    model: 'sonnet',
+  });
+  expect(ports.getLaunchOptions).toHaveBeenCalledExactlyOnceWith({
+    provider: 'CLAUDE',
+    claudeAccountId: 'claude-work',
+    model: 'sonnet',
+  });
+  expect(ports.createDefaultSession).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: 'CLAUDE', claudeAccountId: 'claude-work' })
+  );
+});

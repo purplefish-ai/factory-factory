@@ -126,3 +126,39 @@ it.each([6, 7])(
     expect(await db.prisma.codexAccount.count()).toBe(2);
   }
 );
+
+it('restores Claude bindings as unresolved profiles and exports only account metadata', async () => {
+  const configDir = '/private/claude-work-profile';
+  const identityKey = 'b'.repeat(64);
+  await db.prisma.claudeAccount.create({
+    data: { id: 'claude-work', label: 'Claude Work', identityKey, configDir },
+  });
+  await db.prisma.agentSession.create({
+    data: {
+      id: 'claude-work-chat',
+      workspaceId: 'w',
+      workflow: 'followup',
+      provider: 'CLAUDE',
+      model: 'sonnet',
+      claudeAccountId: 'claude-work',
+    },
+  });
+  const exported = exportDataSchema.parse(await dataBackupService.exportData('test'));
+  expect(JSON.stringify(exported)).not.toContain(configDir);
+  expect(exported.data.claudeAccounts).toEqual([
+    { id: 'claude-work', label: 'Claude Work', identityKey, enabled: true },
+  ]);
+  expect(exported.data.agentSessions.find((row) => row.id === 'claude-work-chat')).toMatchObject({
+    claudeAccountId: 'claude-work',
+  });
+
+  await clearIntegrationDatabase(db.prisma);
+  await dataBackupService.importData(exported);
+  expect(await db.prisma.claudeAccount.findUnique({ where: { id: 'claude-work' } })).toMatchObject({
+    configDir: null,
+    identityKey,
+  });
+  expect(
+    await db.prisma.agentSession.findUnique({ where: { id: 'claude-work-chat' } })
+  ).toMatchObject({ claudeAccountId: 'claude-work' });
+});

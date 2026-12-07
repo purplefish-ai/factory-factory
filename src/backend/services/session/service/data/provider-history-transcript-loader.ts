@@ -13,6 +13,8 @@ export type ProviderHistorySession = {
   provider: 'CLAUDE' | 'CODEX';
   codexAccountId?: string | null;
   codexAccountContext?: CodexRuntimeContext;
+  claudeAccountId?: string | null;
+  claudeConfigDir?: string;
   providerSessionId: string | null;
   providerMetadata: unknown;
   workspace: { worktreePath: string | null };
@@ -61,7 +63,7 @@ export async function loadProviderHistoryTranscript(
     dbSession.provider,
     providerSessionId,
     dbSession.workspace.worktreePath ?? '',
-    dbSession.codexAccountId ?? null,
+    dbSession.codexAccountId ?? dbSession.claudeAccountId ?? null,
   ]);
   for (;;) {
     const consumer: Consumer = { isCurrent };
@@ -144,7 +146,11 @@ async function readProviderHistoryTranscript(
   };
   const loaded =
     dbSession.provider === 'CLAUDE'
-      ? await claudeSessionHistoryLoaderService.loadSessionHistory(input)
+      ? await claudeSessionHistoryLoaderService.loadSessionHistory({
+          ...input,
+          ...(dbSession.claudeAccountId ? { accountId: dbSession.claudeAccountId } : {}),
+          ...(dbSession.claudeConfigDir ? { configDir: dbSession.claudeConfigDir } : {}),
+        })
       : await codexSessionHistoryLoaderService.loadSessionHistory({
           ...input,
           ...(dbSession.codexAccountId ? { codexAccountId: dbSession.codexAccountId } : {}),

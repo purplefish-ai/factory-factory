@@ -4,6 +4,7 @@ import type { SessionProviderResolverService } from '@/backend/services/session'
 import { agentNativeIntentSchema, type AgentNativeIntent } from '@/shared/agent-management';
 import type { AgentExecutionConfig } from '@/shared/agent-runtime';
 import { agentNativeValidationSchema } from '@/shared/agent-validation';
+import { NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID } from '@/shared/claude-accounts';
 import type { SessionLaunchOptions } from '@/shared/session-launch';
 
 const nativeOptions = z.object({
@@ -23,6 +24,7 @@ export type AgentNativeValidationServices = {
     getLaunchOptions(input: {
       provider: 'CLAUDE' | 'CODEX';
       model: string;
+      claudeAccountId?: string;
     }): Promise<SessionLaunchOptions>;
   };
   userSettingsQueryService: {
@@ -56,7 +58,12 @@ export async function resolveNativeExecution(
       ? settings.defaultClaudeReasoningEffort
       : settings.defaultCodexReasoningEffort;
   const options = nativeOptions.parse(
-    await services.sessionConfigService.getLaunchOptions(resolved)
+    await services.sessionConfigService.getLaunchOptions({
+      ...resolved,
+      ...(resolved.provider === 'CLAUDE'
+        ? { claudeAccountId: NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID }
+        : {}),
+    })
   );
   if (options.provider !== resolved.provider) {
     throw new ApplicationError(

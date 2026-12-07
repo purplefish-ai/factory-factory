@@ -2,6 +2,7 @@ import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockw
 import { StatusCallout } from '@/client/components/status-callout';
 import { useCLIHealth } from '@/client/data/cli-health-queries';
 import { trpc } from '@/client/data/trpc';
+import { useClaudeAccounts } from '@/client/features/claude-accounts';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { runInBackground } from '@/client/lib/background-task';
 import { Button } from '@/components/ui/button';
@@ -26,7 +27,7 @@ function getWarning(
       isOutdated?: boolean;
     };
   },
-  hasUsableCodexAccount = false
+  hasUsableAccount: boolean
 ): {
   title: string;
   description: string;
@@ -38,7 +39,7 @@ function getWarning(
         description: 'Update or reinstall Factory Factory to restore its bundled Claude runtime.',
       };
     }
-    if (health.claude.isAuthenticated === false) {
+    if (health.claude.isAuthenticated === false && !hasUsableAccount) {
       return {
         title: 'Claude is not authenticated',
         description:
@@ -56,7 +57,7 @@ function getWarning(
         'Update or reinstall Factory Factory to restore its bundled Codex runtime.',
     };
   }
-  if (health.codex.isAuthenticated === false && !hasUsableCodexAccount) {
+  if (health.codex.isAuthenticated === false && !hasUsableAccount) {
     return {
       title: 'Codex is not authenticated',
       description:
@@ -90,9 +91,11 @@ function getAccountWarning(
 export function ProviderCliWarning({
   provider,
   codexAccountId,
+  allowManagedClaude = false,
 }: {
   provider: 'CLAUDE' | 'CODEX';
   codexAccountId?: string;
+  allowManagedClaude?: boolean;
 }) {
   const utils = trpc.useUtils();
   const { data: health, isRefetching } = useCLIHealth();
@@ -100,6 +103,13 @@ export function ProviderCliWarning({
   const { data: accounts } = useCodexAccounts({
     enabled: provider === 'CODEX' && (!!codexAccountId || health?.codex.isAuthenticated === false),
   });
+  const { data: claudeAccounts } = useClaudeAccounts({
+    enabled:
+      provider === 'CLAUDE' && allowManagedClaude && health?.claude.isAuthenticated === false,
+  });
+  const hasUsableClaudeAccount =
+    allowManagedClaude &&
+    claudeAccounts?.some((account) => account.authenticated && account.enabled);
   const hasUsableCodexAccount =
     accounts?.some(
       (account) =>
@@ -113,8 +123,13 @@ export function ProviderCliWarning({
     ? accounts?.find((account) => account.id === codexAccountId)
     : undefined;
   const warning =
-    getWarning(provider, health, hasUsableCodexAccount || !!selectedAccount) ??
-    getAccountWarning(provider, selectedAccount);
+    getWarning(
+      provider,
+      health,
+      provider === 'CLAUDE'
+        ? Boolean(hasUsableClaudeAccount)
+        : hasUsableCodexAccount || !!selectedAccount
+    ) ?? getAccountWarning(provider, selectedAccount);
 
   if (!warning) {
     return null;

@@ -22,6 +22,7 @@ export interface WorkspaceChatProps {
   workspace: ChatWorkspaceView;
   sessionId: string | null;
   sessionName?: string | null;
+  claudeAccountId?: string | null;
   codexAccountId?: string | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The workspace was created from a GitHub issue, whose first prompt starts the agent. */
@@ -38,7 +39,7 @@ export interface WorkspaceChatProps {
 
 function useSessionView(
   session: UseChatWebSocketReturn,
-  { sessionId, sessionName, codexAccountId, issueAutoStart }: WorkspaceChatProps
+  { sessionId, sessionName, claudeAccountId, codexAccountId, issueAutoStart }: WorkspaceChatProps
 ): ChatSessionView {
   const phase = session.sessionStatus.phase;
   const autoStartPending =
@@ -60,6 +61,7 @@ function useSessionView(
     () => ({
       sessionId,
       name: sessionName,
+      claudeAccountId,
       codexAccountId,
       status: sessionStatus,
       runtime: sessionRuntime,
@@ -73,6 +75,7 @@ function useSessionView(
     [
       sessionId,
       sessionName,
+      claudeAccountId,
       codexAccountId,
       sessionStatus,
       sessionRuntime,

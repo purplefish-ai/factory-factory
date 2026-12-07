@@ -3,11 +3,11 @@ import { z } from 'zod';
 import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { useProviderOptions, useUserSettings } from '@/client/data/user-settings-queries';
+import { useClaudeAccounts } from '@/client/features/claude-accounts';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import { resolveEffectiveSessionProvider } from '@/lib/session-provider-selection';
 import type { ChatModelOption, ChatProvider } from '@/shared/chat-capabilities';
-import type { CodexAccountSummary } from '@/shared/codex-accounts';
 import type { SessionPermissionPreset } from '@/shared/core';
 import type { SessionLaunchSettings } from '@/shared/session-launch';
 import { getEffectiveLaunchOptions } from './launch-options-state';
@@ -27,6 +27,7 @@ export interface SessionLaunchDefaults {
 interface ProviderDraft {
   accessMode?: string;
   model?: string;
+  claudeAccountId?: string;
   codexAccountId?: string;
   reasoningEffort?: string | null;
   planModeEnabled?: boolean;
@@ -121,6 +122,9 @@ export function useSessionLaunchSelectionState(
     } satisfies SessionLaunchSelectionSnapshot,
     provider,
     model,
+    claudeAccountId: provider === 'CLAUDE' ? draft?.claudeAccountId : undefined,
+    onClaudeAccountChange: (claudeAccountId: string | undefined) =>
+      updateDraft({ claudeAccountId }),
     codexAccountId: provider === 'CODEX' ? draft?.codexAccountId : undefined,
     onCodexAccountChange: (codexAccountId: string | undefined) => updateDraft({ codexAccountId }),
     savedReasoningEffort,
@@ -158,6 +162,7 @@ export interface SessionLaunchSelection {
   creationDefaults: SessionLaunchSettings & {
     provider?: ChatProvider;
     model?: string;
+    claudeAccountId?: string;
     codexAccountId?: string;
   };
   snapshot: SessionLaunchSelectionSnapshot;
@@ -240,36 +245,44 @@ function getLaunchSettings(
 // tRPC query keys are [path, { input, type }].
 const launchQueryKeySchema = z.tuple([
   z.unknown(),
-  z.object({ input: z.object({ codexAccountId: z.string().optional() }) }),
+  z.object({
+    input: z.object({
+      claudeAccountId: z.string().optional(),
+      codexAccountId: z.string().optional(),
+    }),
+  }),
 ]);
-/** The Codex account a launch-options query asked for; null when unrecognized. */
-function launchQueryAccount(queryKey: unknown): string | undefined | null {
+type AccountInput = Pick<ProviderDraft, 'claudeAccountId' | 'codexAccountId'>;
+
+function matchesLaunchAccount(queryKey: unknown, account: AccountInput | undefined): boolean {
   const parsed = launchQueryKeySchema.safeParse(queryKey);
-  return parsed.success ? parsed.data[1].input.codexAccountId : null;
+  if (!parsed.success) {
+    return false;
+  }
+  const { claudeAccountId, codexAccountId } = parsed.data[1].input;
+  return claudeAccountId === account?.claudeAccountId && codexAccountId === account?.codexAccountId;
 }
 
 function useNativeLaunchOptions(
   provider: ChatProvider | null,
   model: string | undefined,
   enabled: boolean,
-  codexAccountId?: string
+  account?: AccountInput
 ) {
   const query = trpc.session.getLaunchOptions.useQuery(
     {
       provider: provider ?? 'CLAUDE',
       model,
-      ...(provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}),
+      ...account,
     },
     {
       enabled: enabled && provider !== null,
       staleTime: STALE_TIME_MS.background,
       retry: QUERY_RETRY.costlyRead,
       // Keep showing the last options while another model's cached options
-      // load, but never another Codex account's: access and Plan can differ.
+      // load within the same profile. Access and Plan can differ between accounts.
       placeholderData: (previous, previousQuery) =>
-        previous?.provider === provider &&
-        (provider !== 'CODEX' ||
-          launchQueryAccount(previousQuery?.queryKey) === (codexAccountId || undefined))
+        previous?.provider === provider && matchesLaunchAccount(previousQuery?.queryKey, account)
           ? previous
           : undefined,
     }
@@ -289,35 +302,36 @@ function useNativeLaunchOptions(
   };
 }
 
-function getCodexAccountControl(
-  provider: ChatProvider | null,
-  accounts: readonly CodexAccountSummary[] | undefined,
-  value: string | undefined,
-  onChange: (id: string | undefined) => void
-): SessionLaunchControlsProps['account'] {
-  if (provider !== 'CODEX' || !accounts || (accounts.length <= 1 && !value)) {
-    return undefined;
-  }
-  return { accounts, value, onChange };
-}
-function useCodexAccountControl(
+function useAccountControl(
   scopeKey: string | null,
-  selection: Pick<
-    ReturnType<typeof useSessionLaunchSelectionState>,
-    'provider' | 'codexAccountId' | 'onCodexAccountChange'
-  >
-) {
-  const { data: accounts } = useCodexAccounts({
+  selection: ReturnType<typeof useSessionLaunchSelectionState>
+): SessionLaunchControlsProps['account'] {
+  const codex = useCodexAccounts({
     enabled: selection.provider === 'CODEX' && scopeKey !== null,
   });
-  return getCodexAccountControl(
-    selection.provider,
+  const claude = useClaudeAccounts({
+    enabled: selection.provider === 'CLAUDE' && scopeKey !== null,
+  });
+  const isClaude = selection.provider === 'CLAUDE';
+  const accounts = isClaude ? claude.data : codex.data;
+  const value = isClaude ? selection.claudeAccountId : selection.codexAccountId;
+  if (!selection.provider || !accounts || (accounts.length <= 1 && !value)) {
+    return undefined;
+  }
+  return {
     accounts,
-    selection.codexAccountId,
-    selection.onCodexAccountChange
-  );
+    value,
+    onChange: isClaude ? selection.onClaudeAccountChange : selection.onCodexAccountChange,
+  };
 }
-function getAccountInput(codexAccountId: string | undefined) {
+
+function getAccountInput({
+  claudeAccountId,
+  codexAccountId,
+}: AccountInput): AccountInput | undefined {
+  if (claudeAccountId) {
+    return { claudeAccountId };
+  }
   return codexAccountId ? { codexAccountId } : undefined;
 }
 export function useSessionLaunchSelection(
@@ -345,15 +359,19 @@ export function useSessionLaunchSelection(
       : undefined,
     options
   );
+  const accountInput = getAccountInput(selection);
   const {
     data: catalog,
     isLoading: modelsLoading,
     error: catalogError,
     refetch: refetchCatalog,
-  } = useProviderOptions(getAccountInput(selection.codexAccountId), {
-    enabled: scopeKey !== null,
-  });
-  const account = useCodexAccountControl(scopeKey, selection);
+  } = useProviderOptions(
+    selection.provider === 'CLAUDE' && !selection.claudeAccountId
+      ? { claudeAuto: true }
+      : accountInput,
+    { enabled: scopeKey !== null }
+  );
+  const account = useAccountControl(scopeKey, selection);
   const error =
     options.error ?? (!settings && settingsError ? "Couldn't load chat defaults" : undefined);
   const loading = selection.loading && !error;
@@ -367,7 +385,7 @@ export function useSessionLaunchSelection(
     selection.provider,
     selection.model,
     scopeKey !== null && !selection.loading && !error,
-    selection.codexAccountId
+    accountInput
   );
   const effective = getEffectiveLaunchOptions(selection, discovery.native);
   const confirmed = discovery.confirmed ? effective : undefined;
@@ -431,7 +449,7 @@ export function useSessionLaunchSelection(
     creationDefaults: {
       provider: selection.provider ?? undefined,
       model: selection.model,
-      ...getAccountInput(selection.codexAccountId),
+      ...accountInput,
       ...getLaunchSettings(selection, confirmed),
     },
     reset: selection.reset,

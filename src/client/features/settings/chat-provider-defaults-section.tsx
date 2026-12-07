@@ -183,7 +183,7 @@ export function ChatProviderDefaultsSection() {
     <ChatProviderDefaultsView
       query={settingsQuery}
       providerOptions={providerOptions}
-      providerWarning={provider && <ProviderCliWarning provider={provider} />}
+      providerWarning={provider && <ProviderCliWarning provider={provider} allowManagedClaude />}
       isSaving={updateSettings.isSaving}
       onUpdate={(patch) => updateSettings.mutate(patch)}
     />

@@ -8,6 +8,8 @@ const mockGetWorkspaceOrder = vi.hoisted(() => vi.fn());
 const mockUpdateWorkspaceOrder = vi.hoisted(() => vi.fn());
 const mockExecCommand = vi.hoisted(() => vi.fn());
 const mockGetClaudeModels = vi.hoisted(() => vi.fn());
+const mockGetEnabledClaudeProfiles = vi.hoisted(() => vi.fn());
+const mockVerifyClaudeProfile = vi.hoisted(() => vi.fn());
 const mockGetCodexModels = vi.hoisted(() => vi.fn());
 
 vi.mock('@/backend/lib/shell', () => ({
@@ -23,6 +25,10 @@ function createCaller(requestTrust?: RequestTrustInfo) {
       services: {
         configService: {
           getCorsConfig: () => ({ allowedOrigins: ['http://localhost:3000'] }),
+        },
+        claudeAccountService: {
+          getEnabledProfileIds: mockGetEnabledClaudeProfiles,
+          getRuntimeContext: mockVerifyClaudeProfile,
         },
         claudeModelCatalogService: {
           getModels: (...args: unknown[]) => mockGetClaudeModels(...args),
@@ -57,6 +63,28 @@ describe('userSettingsRouter', () => {
         supportedReasoningEfforts: [],
       },
     ]);
+  });
+
+  it('offers models from verified Auto profiles without a native login', async () => {
+    mockGetEnabledClaudeProfiles.mockResolvedValue(['work', 'personal', 'signed-out']);
+    mockVerifyClaudeProfile.mockImplementation(async (id) => {
+      if (id === 'signed-out') {
+        throw new Error('Signed out');
+      }
+    });
+    mockGetClaudeModels.mockImplementation(async (id) => {
+      if (!id) {
+        throw new Error('Native profile signed out');
+      }
+      const model = id === 'work' ? 'opus' : 'sonnet';
+      return [{ id: model, displayName: model, description: null }];
+    });
+    const { CLAUDE } = await createCaller({
+      isLocal: true,
+      remoteAddress: '127.0.0.1',
+    }).getProviderOptions({ claudeAuto: true });
+    expect(CLAUDE.models.map((model) => model.value)).toEqual(['opus', 'sonnet']);
+    expect(mockGetClaudeModels).not.toHaveBeenCalledWith('signed-out');
   });
 
   it.each([null, 1, 30, 240, 10_080])('saves turn limit %s', async (turnLimitMinutes) => {

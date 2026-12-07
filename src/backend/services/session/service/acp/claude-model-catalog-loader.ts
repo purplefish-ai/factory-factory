@@ -43,7 +43,8 @@ function createCatalogClient(): AcpClientCallbacks {
 
 export async function fetchClaudeModelCatalogFromAcp(
   signal?: AbortSignal,
-  retainLifetime?: (drained: Promise<void>) => void
+  retainLifetime?: (drained: Promise<void>) => void,
+  env?: NodeJS.ProcessEnv
 ): Promise<ClaudeModelCatalogEntry[]> {
   signal?.throwIfAborted();
   const cwd = tmpdir();
@@ -53,7 +54,7 @@ export async function fetchClaudeModelCatalogFromAcp(
     ...(signal ? { signal } : {}),
     stdio: ['pipe', 'pipe', 'pipe'],
     env: {
-      ...getCurrentProcessEnv(),
+      ...(env ?? getCurrentProcessEnv()),
       BROWSER: 'none',
       ELECTRON_RUN_AS_NODE: '1',
     },

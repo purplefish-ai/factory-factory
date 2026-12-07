@@ -226,3 +226,15 @@ describe('CLIHealthBannerContent', () => {
     expect(renderToStaticMarkup(<CLIHealthBannerContent {...callbacks} issues={[]} />)).toBe('');
   });
 });
+
+it('omits the native Claude sign-in issue when a managed profile is available', () => {
+  const issues = collectIssues(
+    {
+      claude: { isInstalled: true, isAuthenticated: false },
+      codex: { isInstalled: true, isAuthenticated: true },
+      github: { isInstalled: false, isAuthenticated: false },
+    },
+    true
+  );
+  expect(issues.map((issue) => issue.title)).toEqual(['GitHub CLI not installed']);
+});

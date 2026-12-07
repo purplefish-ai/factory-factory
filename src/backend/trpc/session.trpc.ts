@@ -28,6 +28,7 @@ const createSessionInputSchema = sessionLaunchSettingsSchema.extend({
   provider: z.nativeEnum(SessionProvider).optional(),
   initialMessage: z.string().optional(),
   codexAccountId: z.string().trim().min(1).optional(),
+  claudeAccountId: z.string().trim().min(1).optional(),
 });
 
 const SUBAGENT_APPLICATION_ERROR_CODES = [
@@ -69,7 +70,7 @@ async function createAdmittedAgentSession(
   ctx: Context,
   input: z.infer<typeof createSessionInputSchema>
 ) {
-  if (input.codexAccountId !== undefined) {
+  if (input.codexAccountId !== undefined || input.claudeAccountId !== undefined) {
     assertTrustedLocalContext(ctx);
   }
   const {
@@ -84,6 +85,10 @@ async function createAdmittedAgentSession(
     workspaceId: input.workspaceId,
     explicitProvider: input.provider,
   });
+
+  if (input.claudeAccountId !== undefined && provider !== 'CLAUDE') {
+    throw new ApplicationError('INVALID_INPUT', 'A Claude account requires a Claude conversation');
+  }
 
   const cliHealth = await ctx.appContext.services.cliHealthService.checkHealth();
   const providerUnavailableMessage = getProviderUnavailableMessage(provider, cliHealth, {
@@ -105,6 +110,7 @@ async function createAdmittedAgentSession(
     ...(input.planModeEnabled !== undefined ? { planModeEnabled: input.planModeEnabled } : {}),
     provider,
     ...(input.codexAccountId !== undefined ? { codexAccountId: input.codexAccountId } : {}),
+    ...(input.claudeAccountId !== undefined ? { claudeAccountId: input.claudeAccountId } : {}),
     maxSessions,
   });
   if (creation.outcome === 'limit_reached') {
@@ -152,6 +158,7 @@ export const sessionRouter = router({
         provider: z.nativeEnum(SessionProvider),
         model: z.string().trim().min(1).optional(),
         codexAccountId: z.string().trim().min(1).optional(),
+        claudeAccountId: z.string().trim().min(1).optional(),
       })
     )
     .query(({ ctx, input }) =>
@@ -163,21 +170,25 @@ export const sessionRouter = router({
         .object({
           provider: usageProviderSchema,
           codexAccountId: z.string().trim().min(1).optional(),
+          claudeAccountId: z.string().trim().min(1).optional(),
         })
         .refine(
           (input) => input.provider === 'CODEX' || input.codexAccountId === undefined,
-          'Account selection is available for Codex only'
+          'A Codex account requires Codex'
+        )
+        .refine(
+          (input) => input.provider === 'CLAUDE' || input.claudeAccountId === undefined,
+          'A Claude account requires Claude'
         )
     )
     .output(providerPlanUsageSchema)
-    .query(({ ctx, input }) =>
-      input.codexAccountId === undefined
-        ? ctx.appContext.services.providerUsageService.getUsage(input.provider)
-        : ctx.appContext.services.providerUsageService.getUsage(
-            input.provider,
-            input.codexAccountId
-          )
-    ),
+    .query(({ ctx, input }) => {
+      const accountId = input.provider === 'CLAUDE' ? input.claudeAccountId : input.codexAccountId;
+      const usage = ctx.appContext.services.providerUsageService;
+      return accountId === undefined
+        ? usage.getUsage(input.provider)
+        : usage.getUsage(input.provider, accountId);
+    }),
 
   // Session limits
 

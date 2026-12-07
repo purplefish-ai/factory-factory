@@ -84,6 +84,8 @@ export class AcpEventProcessor {
   readonly sessionToWorkingDir = new Map<string, string>();
   /** Maps sessionId → provider for slash command caching */
   private readonly sessionToProvider = new Map<string, 'CLAUDE' | 'CODEX'>();
+  // Managed profiles have their own user commands. Keep them out of the native cache.
+  private readonly managedClaudeSessions = new Set<string>();
   private readonly sessionToWorkflow = new Map<string, string>();
   private readonly hooks: AcpHookActivity;
   private readonly providerNotices: AcpProviderNotices;
@@ -255,11 +257,17 @@ export class AcpEventProcessor {
       workingDir: string;
       provider: 'CLAUDE' | 'CODEX';
       workflow?: string;
+      claudeAccountId?: string;
     }
   ): void {
     this.sessionToWorkspace.set(sessionId, context.workspaceId);
     this.sessionToWorkingDir.set(sessionId, context.workingDir);
     this.sessionToProvider.set(sessionId, context.provider);
+    if (context.claudeAccountId) {
+      this.managedClaudeSessions.add(sessionId);
+    } else {
+      this.managedClaudeSessions.delete(sessionId);
+    }
     if (context.workflow) {
       this.sessionToWorkflow.set(sessionId, context.workflow);
     }
@@ -287,6 +295,7 @@ export class AcpEventProcessor {
     this.sessionToWorkspace.delete(sessionId);
     this.sessionToWorkingDir.delete(sessionId);
     this.sessionToProvider.delete(sessionId);
+    this.managedClaudeSessions.delete(sessionId);
     this.sessionToWorkflow.delete(sessionId);
   }
 
@@ -535,7 +544,7 @@ export class AcpEventProcessor {
   private cacheSlashCommandsFromDelta(sid: string, delta: SessionDeltaEvent): void {
     const commands = (delta as { slashCommands?: CommandInfo[] }).slashCommands;
     const provider = this.sessionToProvider.get(sid);
-    if (provider !== 'CLAUDE' || !commands) {
+    if (provider !== 'CLAUDE' || !commands || this.managedClaudeSessions.has(sid)) {
       return;
     }
 

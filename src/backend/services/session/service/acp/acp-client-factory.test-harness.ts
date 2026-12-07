@@ -12,6 +12,7 @@ const hoistedMocks = vi.hoisted(() => ({
   initialize: vi.fn(),
   loadSession: vi.fn(),
   newSession: vi.fn(),
+  extMethod: vi.fn(),
   setSessionConfigOption: vi.fn(),
   ndJsonStream: vi.fn(),
   stopAdapterProcessGroup: vi.fn<(...args: unknown[]) => Promise<void>>(async () => undefined),
@@ -32,6 +33,7 @@ export const mocks: {
   initialize: Mock;
   loadSession: Mock;
   newSession: Mock;
+  extMethod: Mock;
   setSessionConfigOption: Mock;
   ndJsonStream: Mock;
   stopAdapterProcessGroup: Mock;
@@ -60,6 +62,7 @@ vi.mock('./acp-connection', () => ({
       initialize: hoistedMocks.initialize,
       loadSession: hoistedMocks.loadSession,
       newSession: hoistedMocks.newSession,
+      extMethod: hoistedMocks.extMethod,
       setSessionConfigOption: hoistedMocks.setSessionConfigOption,
     };
   },
@@ -205,6 +208,10 @@ export function setupSuccessfulSpawn(
     configOptions: CONFIG_OPTIONS,
   });
   hoistedMocks.loadSession.mockResolvedValue({ configOptions: CONFIG_OPTIONS });
+  hoistedMocks.extMethod.mockResolvedValue({
+    state: 'authenticated',
+    accounts: [{ active: true, _meta: { claudeCode: { kind: 'account' } } }],
+  });
   return child;
 }
 

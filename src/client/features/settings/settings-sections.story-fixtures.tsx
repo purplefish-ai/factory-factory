@@ -85,6 +85,7 @@ export function SettingsStoryProvider({
   const [handlers] = useState(() => {
     let settings = { ...defaultSettings, ...initialSettings };
     const responses: StoryTrpcHandlers = {
+      'claudeAccounts.list': () => [],
       'codexAccounts.list': () => [],
       'userSettings.get': () =>
         refreshDelayMs > 0

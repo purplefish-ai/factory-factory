@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
     authenticated: boolean;
     kind?: 'MANAGED' | 'NATIVE_DEFAULT';
   }>,
+  claudeAccounts: [] as { id: string; enabled: boolean; authenticated: boolean }[],
   accountQuery: vi.fn(),
   health: {
     claude: { isInstalled: true, isAuthenticated: true, isOutdated: false },
@@ -23,6 +24,13 @@ const state = vi.hoisted(() => ({
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ admin: { checkCLIHealth: { invalidate: vi.fn(), setData: vi.fn() } } }),
+    claudeAccounts: {
+      list: {
+        useQuery: (_input: unknown, options: { enabled: boolean }) => ({
+          data: options.enabled ? state.claudeAccounts : undefined,
+        }),
+      },
+    },
     codexAccounts: {
       list: {
         useQuery: (_input: unknown, options: { enabled: boolean }) => {
@@ -40,6 +48,7 @@ vi.mock('@/client/data/trpc', () => ({
 
 beforeEach(() => {
   state.accounts = [];
+  state.claudeAccounts = [];
   state.health.claude = { isInstalled: true, isAuthenticated: true, isOutdated: false };
   state.health.codex = {
     isInstalled: true,
@@ -147,4 +156,15 @@ it('shows server retry guidance instead of repair advice when a runtime check fa
   const markup = renderToStaticMarkup(<ProviderCliWarning provider="CODEX" />);
   expect(markup).toContain('Please try again in a few moments');
   expect(markup).not.toContain('reinstall');
+});
+
+it('accepts an available managed Claude profile when the default chat uses Auto', () => {
+  state.health.claude.isAuthenticated = false;
+  state.claudeAccounts = [{ id: 'work', enabled: true, authenticated: true }];
+  expect(renderToStaticMarkup(<ProviderCliWarning provider="CLAUDE" allowManagedClaude />)).toBe(
+    ''
+  );
+  expect(renderToStaticMarkup(<ProviderCliWarning provider="CLAUDE" />)).toContain(
+    'ff claude auth login'
+  );
 });

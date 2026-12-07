@@ -133,6 +133,15 @@ const exportColumns: Record<string, ModelColumns> = {
     createdAt: excluded('Gap: account metadata export omits timestamps; import sets new ones.'),
     updatedAt: excluded('Gap: account metadata export omits timestamps; import sets new ones.'),
   }),
+  ClaudeAccount: model(Prisma.ClaudeAccountScalarFieldEnum, ['data', 'claudeAccounts'], {
+    id: exported(),
+    label: exported(),
+    enabled: exported(),
+    identityKey: exported(),
+    configDir: excluded('The registered directory is local to this machine.'),
+    createdAt: excluded('Import sets new account metadata timestamps.'),
+    updatedAt: excluded('Import sets new account metadata timestamps.'),
+  }),
   AgentSession: model(Prisma.AgentSessionScalarFieldEnum, ['data', 'agentSessions'], {
     id: exported(),
     workspaceId: exported(),
@@ -143,6 +152,7 @@ const exportColumns: Record<string, ModelColumns> = {
     status: exported(),
     provider: exported(),
     codexAccountId: exported(),
+    claudeAccountId: exported(),
     providerSessionId: exported(),
     providerProjectPath: exported(),
     providerProcessPid: exported(),

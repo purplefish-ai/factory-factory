@@ -17,6 +17,7 @@ export interface ClosedSessionTranscript {
     workflow: string;
     provider: SessionProvider;
     codexAccountId?: string | null;
+    claudeAccountId?: string | null;
     providerSessionId?: string;
     model: string;
     startedAt: string; // ISO timestamp
@@ -33,6 +34,7 @@ export interface PersistClosedSessionInput {
   workflow: string;
   provider: SessionProvider;
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   providerSessionId?: string;
   model: string;
   startedAt: Date;
@@ -90,6 +92,7 @@ class ClosedSessionPersistenceService {
           workflow,
           provider,
           ...(input.codexAccountId ? { codexAccountId: input.codexAccountId } : {}),
+          ...(input.claudeAccountId ? { claudeAccountId: input.claudeAccountId } : {}),
           ...(input.providerSessionId ? { providerSessionId: input.providerSessionId } : {}),
           model,
           startedAt: startedAt.toISOString(),

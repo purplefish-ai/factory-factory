@@ -540,6 +540,17 @@ model CodexAccount {
   sessions AgentSession[]
 }
 
+model ClaudeAccount {
+  id String @id @default(cuid())
+  label String
+  configDir String? @unique
+  identityKey String @unique
+  enabled Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions AgentSession[]
+}
+
 model AgentSession {
   questionResponses   SessionQuestionResponse[]
   dedicatedPRBinding WorkspacePRDedicatedSession?
@@ -555,6 +566,8 @@ model AgentSession {
   provider            SessionProvider
   codexAccountId      String?
   codexAccount        CodexAccount? @relation(fields: [codexAccountId], references: [id], onDelete: Restrict)
+  claudeAccountId     String?
+  claudeAccount       ClaudeAccount? @relation(fields: [claudeAccountId], references: [id], onDelete: Restrict)
   providerSessionId   String?
   providerProjectPath String?
   providerProcessPid  Int?
@@ -566,6 +579,7 @@ model AgentSession {
   @@index([status])
   @@index([provider])
   @@index([codexAccountId])
+  @@index([claudeAccountId])
   @@index([workspaceId, provider])
   @@index([workspaceId, status])
   @@index([workspaceId, createdAt])

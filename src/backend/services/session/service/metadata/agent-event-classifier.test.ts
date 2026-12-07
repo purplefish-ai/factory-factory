@@ -19,6 +19,9 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: mocks.query }));
+vi.mock('@/backend/services/session/service/accounts/claude-account-composition', () => ({
+  claudeAccountService: {},
+}));
 vi.mock('@/backend/lib/owned-codex-command', () => ({
   getOwnedCodexCommand: (args: string[]) => ({ command: 'codex', args }),
 }));

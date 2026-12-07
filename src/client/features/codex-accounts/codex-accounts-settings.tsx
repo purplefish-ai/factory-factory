@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { AccountPlanUsage } from '@/client/components/account-plan-usage';
 import { Loading } from '@/client/components/loading';
 import { SettingsSection } from '@/client/components/settings-section';
 import { StatusCallout } from '@/client/components/status-callout';
-import { Timestamp } from '@/client/components/timestamp';
 import { POLL_INTERVAL_MS, QUERY_RETRY } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import type { CodexAccountSummary, CodexLoginState } from '@/shared/codex-accounts';
@@ -27,35 +26,6 @@ interface AccountsViewProps {
   onLogin: (id: string) => void;
   onUpdate: (id: string, enabled: boolean) => void;
 }
-function AccountUsage({ usage }: { usage: CodexAccountSummary['usage'] }) {
-  return usage.status === 'available' && usage.windows.length ? (
-    usage.windows.map((window) => (
-      <div key={window.id} className="space-y-1 text-xs">
-        <div className="flex justify-between gap-2">
-          <span>{window.label}</span>
-          <span>{Math.round(window.usedPercent)}% used</span>
-        </div>
-        <Progress
-          value={Math.max(0, Math.min(100, window.usedPercent))}
-          aria-label={`${window.label} used`}
-          className="h-1"
-        />
-        <p className="text-muted-foreground">
-          {window.resetsAt === null ? (
-            'Reset time unavailable'
-          ) : (
-            <>
-              Resets <Timestamp value={window.resetsAt * 1000} format="datetime" />
-            </>
-          )}
-        </p>
-      </div>
-    ))
-  ) : (
-    <p className="text-xs text-muted-foreground">{usage.message ?? 'Usage unavailable'}</p>
-  );
-}
-
 export function CodexAccountsView({
   accounts,
   loading,
@@ -117,7 +87,7 @@ export function CodexAccountsView({
               <code className="rounded-md bg-muted px-1">ff codex login</code> in your terminal.
             </p>
           )}
-          <AccountUsage usage={account.usage} />
+          <AccountPlanUsage usage={account.usage} />
           <label className="flex items-center justify-between gap-2 text-xs">
             <span className="flex items-center gap-1.5">
               Use for Auto

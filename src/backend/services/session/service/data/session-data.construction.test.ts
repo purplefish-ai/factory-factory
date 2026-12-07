@@ -70,6 +70,42 @@ describe('constructed session data service', () => {
     }
   );
 
+  it.each(['ordinary', 'limited'] as const)(
+    'binds the selected Claude profile before %s persistence',
+    async (kind) => {
+      const observeReservation = vi.fn();
+      const service = createSessionDataService({
+        providerResolver: {
+          resolveSessionDefaults: vi
+            .fn()
+            .mockResolvedValue({ provider: 'CLAUDE', model: 'sonnet' }),
+        },
+        claudeAccounts: {
+          withAccountReservation(selection, create) {
+            observeReservation(selection);
+            return create('work');
+          },
+        },
+      });
+      const supplied = { ...input, reasoningEffort: 'high' };
+      if (kind === 'ordinary') {
+        await service.createAgentSession(supplied);
+      } else {
+        await service.createAgentSessionWithinWorkspaceLimit({ ...supplied, maxSessions: 3 });
+      }
+      const write =
+        kind === 'ordinary'
+          ? agentSessionAccessor.create
+          : agentSessionAccessor.createWithinWorkspaceLimit;
+      expect(observeReservation).toHaveBeenCalledWith({
+        accountId: undefined,
+        model: 'sonnet',
+        reasoningEffort: 'high',
+      });
+      expect(write).toHaveBeenCalledWith(expect.objectContaining({ claudeAccountId: 'work' }));
+    }
+  );
+
   it.each([{}, { reasoningEffort: 'high', planModeEnabled: true }])(
     'keeps omitted or explicitly selected launch intent: %j',
     async (settings) => {

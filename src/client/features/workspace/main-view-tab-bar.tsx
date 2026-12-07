@@ -8,7 +8,11 @@ import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { SessionStatusIcon } from '@/client/components/session-status-icon';
 import { SubagentIcon } from '@/client/components/subagent-icon';
 import { TabButton, TabList } from '@/client/components/tab-button';
-import { NewSessionAccountAction } from '@/client/features/session-selection';
+import { ClaudeAccountLabel } from '@/client/features/claude-accounts';
+import {
+  NewSessionAccountAction,
+  type SessionAccountChoice,
+} from '@/client/features/session-selection';
 import { useShortcut } from '@/client/features/shortcuts';
 import type { SubagentSelection } from '@/client/features/subagents';
 import { useTablistFocus } from '@/client/hooks/use-tablist-focus';
@@ -46,6 +50,7 @@ interface Session {
   workflow?: string | null;
   status: DbSessionStatus;
   provider?: 'CLAUDE' | 'CODEX';
+  claudeAccountId?: string | null;
 }
 
 // =============================================================================
@@ -268,12 +273,13 @@ interface MainViewTabBarProps {
   className?: string;
   workspaceId: string;
   sessions?: Session[];
+  workspaceProvider?: Session['provider'];
   currentSessionId?: string | null;
   /** Queued (unsent) messages and their session; closing that session discards them. */
   queuedMessageCount?: SessionQueuedMessageCount | null;
   sessionSummariesById?: ReadonlyMap<string, WorkspaceSessionRuntimeSummary>;
   onSelectSession?: (sessionId: string) => void;
-  onCreateSession?: (codexAccountId?: string) => void;
+  onCreateSession?: (account?: SessionAccountChoice) => void;
   onCloseSession?: (sessionId: string) => void;
   onSelectClosedSession?: (sessionId: string) => void;
   onRestartSession?: () => void;
@@ -290,6 +296,7 @@ export function MainViewTabBar({
   className,
   workspaceId,
   sessions,
+  workspaceProvider,
   currentSessionId,
   queuedMessageCount,
   sessionSummariesById,
@@ -362,6 +369,9 @@ export function MainViewTabBar({
   // New sessions inherit the first session's provider/model, so wait for the list.
   const isButtonDisabled = disabled || isAtLimit || sessions === undefined;
   const currentSessionLabel = selectedChatLabel(sessions, currentSessionId);
+  const selectedSession = sessions?.find(
+    (session) => session.id === currentSessionId && activeTabId === 'chat'
+  );
 
   return (
     <div ref={tabBarRef} className={cn('flex items-center bg-shell py-0.5', className)}>
@@ -453,6 +463,8 @@ export function MainViewTabBar({
           />
         ))}
 
+      <ClaudeAccountLabel accountId={selectedSession?.claudeAccountId} />
+
       {/* New session button: inherits the workspace's provider and model */}
       {onCreateSession && (
         <div className="mx-1 flex shrink-0 items-center">
@@ -461,7 +473,7 @@ export function MainViewTabBar({
               <span>
                 <NewSessionAccountAction
                   size="icon-xs"
-                  provider={sessions?.[0]?.provider}
+                  provider={sessions?.[0]?.provider ?? workspaceProvider}
                   onCreate={onCreateSession}
                   disabled={isButtonDisabled}
                   pending={isCreatingSession}

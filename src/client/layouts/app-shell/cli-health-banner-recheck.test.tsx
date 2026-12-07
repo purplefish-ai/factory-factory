@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
+    claudeAccounts: { list: { useQuery: () => ({ data: [] }) } },
     useUtils: () => ({ admin: { checkCLIHealth: { setData: vi.fn(), cancel: vi.fn() } } }),
     admin: {
       upgradeProviderCLI: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },

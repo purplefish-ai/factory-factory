@@ -8,16 +8,15 @@ paths that start with `src/` are from the repository root.
 ## Owns, and does not own
 
 The module owns when a model catalog is discovered again, sharing one discovery
-among callers, keeping the last good catalog, a separate Codex catalog per
-account, stopping discovery at shutdown, and reusing a Claude plan usage
-reading. It does not own:
+among callers, keeping the last good catalog per account, and stopping discovery
+at shutdown. It does not own:
 
 - Discovery itself, in disposable provider processes:
   `fetchClaudeModelCatalogFromAcp` and `fetchCodexModelCatalogFromAppServer` in
   `../acp/`. They report when a child has drained through the `retainLifetime`
   callback they are given. The Claude plan usage reader is
-  `../acp/claude-plan-usage-loader.ts`; Codex quota comes from
-  `src/backend/services/codex-accounts/`.
+  `../acp/claude-plan-usage-loader.ts`. The account capsules own plan quota
+  caching used for account selection.
 - Who may read plan usage: `getProviderUsage` in
   `src/backend/trpc/session.trpc.ts`, open to trusted local clients only.
 - Who reads the catalogs: the configuration projection (`../config/`), the
@@ -57,6 +56,9 @@ for good.
 - Codex catalogs are cached per account; Auto merges the catalogs of the enabled
   accounts and fails only when none is available.
   `codex-model-catalog.service.test.ts`.
+- Claude catalogs and launch options are scoped to the requested profile.
+  `claude-model-catalog.service.test.ts`,
+  `../config/launch-options/session-launch-options-cache.test.ts`.
 - A successful Claude plan usage reading is reused for 30 seconds and concurrent
   callers share one read; a failed read returns an error reading, is not reused
   and hides the error. Codex usage is read from the account service per account.
@@ -74,7 +76,9 @@ experimental, so an SDK release may change its response.
 
 - `model-catalog-cache.ts`: `ModelCatalogCache`, the freshness, sharing,
   drain-admission and shutdown rules above.
-- `claude-model-catalog.service.ts`: the Claude cache, a `ModelCatalogCache`.
+- `claude-model-catalog.service.ts`: one `ModelCatalogCache` per Claude profile.
+- `session-provider-account.ts`: resolves the saved provider account at runtime
+  startup and checks its binding before process creation.
 - `codex-model-catalog.service.ts`: one cache per Codex account and the Auto
   merge.
 - `provider-usage.service.ts`: `ProviderUsageService`, plan usage.

@@ -15,6 +15,7 @@ export {
   AgentEventClassificationError,
   classifyAgentEvent,
 } from './service/metadata/agent-event-classifier';
+export { fetchClaudePlanUsage } from './service/acp/claude-plan-usage-loader';
 export type { ClosedSessionTranscript } from './service/archive/closed-session-persistence.service';
 export type { ArchivedProviderIdentity } from './service/archive/closed-session-reader';
 
@@ -161,3 +162,5 @@ export type {
   AgentSessionRecord,
   PRDedicatedSessionAcquisition,
 } from './types';
+
+export { claudeAccountService } from './service/accounts/claude-account-composition';

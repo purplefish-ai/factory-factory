@@ -35,6 +35,7 @@ export type WorkspaceCreationSource =
       model?: string;
       accessMode?: string;
       codexAccountId?: string;
+      claudeAccountId?: string;
       reasoningEffort?: string | null;
       planModeEnabled?: boolean;
     }

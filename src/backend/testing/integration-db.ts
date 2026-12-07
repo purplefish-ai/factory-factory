@@ -99,6 +99,7 @@ export async function createIntegrationDatabase(
 export async function clearIntegrationDatabase(prisma: PrismaClient): Promise<void> {
   await prisma.terminalSession.deleteMany();
   await prisma.agentSession.deleteMany();
+  await prisma.claudeAccount.deleteMany();
   await prisma.codexAccount.deleteMany();
   await prisma.codexAccount.create({
     data: { id: 'codex-native-default', label: 'Native default', kind: 'NATIVE_DEFAULT' },

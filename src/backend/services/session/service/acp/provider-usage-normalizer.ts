@@ -58,12 +58,18 @@ export function normalizeClaudePlanUsage(value: unknown): PlanUsageReading {
   append('five_hour', '5-hour window', limits.five_hour);
   append('seven_day', 'Weekly', limits.seven_day);
   append('seven_day_oauth_apps', 'Weekly · OAuth apps', limits.seven_day_oauth_apps);
-  if (limits.model_scoped?.length) {
-    limits.model_scoped.forEach((window, index) =>
-      append(`model_${index}`, `Weekly · ${window.display_name}`, window)
+  const scoped = limits.model_scoped ?? [];
+  scoped.forEach((window, index) =>
+    append(`model_${index}`, `Weekly · ${window.display_name}`, window)
+  );
+  const replacesFamily = (family: string) =>
+    scoped.some(
+      (window) => window.utilization !== null && window.display_name.trim().toLowerCase() === family
     );
-  } else {
+  if (!replacesFamily('opus')) {
     append('seven_day_opus', 'Weekly · Opus', limits.seven_day_opus);
+  }
+  if (!replacesFamily('sonnet')) {
     append('seven_day_sonnet', 'Weekly · Sonnet', limits.seven_day_sonnet);
   }
   return reading(windows);

@@ -77,6 +77,30 @@ describe('claudeSessionHistoryLoaderService', () => {
     expect(result).toEqual({ status: 'skipped', reason: 'invalid_provider_session_id' });
   });
 
+  it('looks up a conversation only within its selected Claude profile', async () => {
+    const providerSessionId = 'same-conversation-id';
+    const workingDir = '/work';
+    const configDir = join(tempDir, 'work-profile');
+    for (const [dir, content] of [
+      [tempDir, 'Native'],
+      [configDir, 'Work'],
+    ] as const) {
+      writeSessionFile({
+        claudeConfigDir: dir,
+        cwd: workingDir,
+        providerSessionId,
+        entries: [{ type: 'user', message: { role: 'user', content } }],
+      });
+    }
+    expect(
+      await claudeSessionHistoryLoaderService.loadSessionHistory({
+        providerSessionId,
+        workingDir,
+        configDir,
+      })
+    ).toMatchObject({ status: 'loaded', history: [{ content: 'Work' }] });
+  });
+
   it('parses only lines containing onlyLinesContaining, keeping line-based timestamps', async () => {
     const providerSessionId = 'session-marker-scan';
     const marker = '<!-- factory-factory-pr-event:delivery-1 -->';

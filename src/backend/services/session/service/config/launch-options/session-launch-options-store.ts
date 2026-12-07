@@ -12,6 +12,7 @@ const inputSchema = z.object({
   provider: z.enum(['CLAUDE', 'CODEX']),
   model: z.string().optional(),
   codexAccountId: z.string().optional(),
+  claudeAccountId: z.string().optional(),
 });
 const entrySchema = z
   .object({

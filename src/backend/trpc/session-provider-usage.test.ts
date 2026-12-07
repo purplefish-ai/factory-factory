@@ -58,3 +58,23 @@ it('forwards a saved Codex account to the quota service', async () => {
   ).resolves.toEqual(snapshot);
   expect(getUsage).toHaveBeenCalledExactlyOnceWith('CODEX', 'account-b');
 });
+
+it('forwards a saved Claude profile to the quota service', async () => {
+  const { caller, getUsage } = createCaller({
+    isLocal: true,
+    remoteAddress: '127.0.0.1',
+  });
+  await caller.getProviderUsage({ provider: 'CLAUDE', claudeAccountId: 'claude-work' });
+  expect(getUsage).toHaveBeenCalledExactlyOnceWith('CLAUDE', 'claude-work');
+});
+
+it('rejects a Claude profile on Codex quota requests', async () => {
+  const { caller, getUsage } = createCaller({
+    isLocal: true,
+    remoteAddress: '127.0.0.1',
+  });
+  await expect(
+    caller.getProviderUsage({ provider: 'CODEX', claudeAccountId: 'claude-work' })
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  expect(getUsage).not.toHaveBeenCalled();
+});

@@ -19,7 +19,7 @@ import {
   SessionPermissionPreset,
   SessionProvider,
 } from '@prisma-gen/client';
-import { publicProcedure, router, trustedLocalProcedure } from './trpc';
+import { assertTrustedLocalContext, publicProcedure, router, trustedLocalProcedure } from './trpc';
 
 const providerModelOptionSchema = z.object({
   value: z.string(),
@@ -64,10 +64,13 @@ function formatEffortLabel(value: string): string {
 }
 
 async function getClaudeProviderOptions(
-  claudeModelCatalogService: ApplicationServices['claudeModelCatalogService']
+  claudeModelCatalogService: ApplicationServices['claudeModelCatalogService'],
+  accountId?: string
 ): Promise<ProviderOptions> {
   try {
-    const catalog = await claudeModelCatalogService.getModels();
+    const catalog = await (accountId === undefined
+      ? claudeModelCatalogService.getModels()
+      : claudeModelCatalogService.getModels(accountId));
     return {
       source: 'cli',
       models: catalog.map((model) => ({
@@ -80,9 +83,36 @@ async function getClaudeProviderOptions(
   } catch (error) {
     return {
       ...CLAUDE_FALLBACK_OPTIONS,
+      ...(accountId === undefined ? {} : { models: [], efforts: [] }),
       error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+async function getClaudeAutoProviderOptions(
+  services: ApplicationServices
+): Promise<ProviderOptions> {
+  const ids = await services.claudeAccountService.getEnabledProfileIds();
+  if (!ids.length) {
+    return getClaudeProviderOptions(services.claudeModelCatalogService);
+  }
+  const observations = await Promise.allSettled(
+    ids.map(async (id) => {
+      await services.claudeAccountService.getRuntimeContext(id);
+      return getClaudeProviderOptions(services.claudeModelCatalogService, id);
+    })
+  );
+  const models = new Map<string, ProviderOptions['models'][number]>();
+  for (const observation of observations) {
+    if (observation.status === 'fulfilled') {
+      for (const model of observation.value.models) {
+        models.set(model.value, model);
+      }
+    }
+  }
+  return models.size
+    ? { source: 'cli', models: [...models.values()], efforts: CLAUDE_FALLBACK_OPTIONS.efforts }
+    : { ...CLAUDE_FALLBACK_OPTIONS, error: 'Could not discover models from Claude profiles.' };
 }
 
 async function getCodexProviderOptions(
@@ -155,10 +185,26 @@ export const userSettingsRouter = router({
   }),
 
   getProviderOptions: publicProcedure
-    .input(z.object({ codexAccountId: z.string().trim().min(1).optional() }).optional())
+    .input(
+      z
+        .object({
+          codexAccountId: z.string().trim().min(1).optional(),
+          claudeAccountId: z.string().trim().min(1).optional(),
+          claudeAuto: z.literal(true).optional(),
+        })
+        .optional()
+    )
     .query(async ({ ctx, input }) => {
+      if (input?.claudeAccountId !== undefined || input?.claudeAuto) {
+        assertTrustedLocalContext(ctx);
+      }
       const [claude, codex] = await Promise.all([
-        getClaudeProviderOptions(ctx.appContext.services.claudeModelCatalogService),
+        input?.claudeAuto && input.claudeAccountId === undefined
+          ? getClaudeAutoProviderOptions(ctx.appContext.services)
+          : getClaudeProviderOptions(
+              ctx.appContext.services.claudeModelCatalogService,
+              input?.claudeAccountId
+            ),
         getCodexProviderOptions(
           ctx.appContext.services.codexModelCatalogService,
           input?.codexAccountId

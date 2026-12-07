@@ -1,3 +1,4 @@
+import { type AccountCandidate, preferredAccountId } from '@/backend/lib/account-ranking';
 import type { AccountObservation } from './types';
 
 function effectiveModel(observation: AccountObservation, requestedModel?: string) {
@@ -21,10 +22,7 @@ export function supportsReasoningEffort(
       false)
   );
 }
-export interface AccountCandidate {
-  id: string;
-  pressure: number;
-}
+export type { AccountCandidate } from '@/backend/lib/account-ranking';
 export function accountPressure(
   observation: AccountObservation,
   requestedModel?: string,
@@ -61,13 +59,7 @@ export function chooseAccount(
   reservation: (id: string) => number,
   recency: (id: string) => number
 ): string {
-  const sorted = [...candidates].sort(
-    (a, b) =>
-      Math.floor(a.pressure / 10) - Math.floor(b.pressure / 10) ||
-      reservation(a.id) - reservation(b.id) ||
-      recency(a.id) - recency(b.id)
-  );
-  const id = sorted[0]?.id;
+  const id = preferredAccountId(candidates, reservation, recency);
   if (!id) {
     throw new Error('No usable Codex account has remaining capacity');
   }

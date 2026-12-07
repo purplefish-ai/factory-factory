@@ -2,6 +2,7 @@ import { FolderIcon } from '@phosphor-icons/react/dist/csr/Folder';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { SettingsSection } from '@/client/components/settings-section';
 import { useProjectList } from '@/client/data/project-queries';
+import { ClaudeAccountsSettings } from '@/client/features/claude-accounts';
 import { CodexAccountsSettings } from '@/client/features/codex-accounts';
 import { SlackSettings } from '@/client/features/slack';
 import { AdversarialReviewSection } from './adversarial-review-section';
@@ -93,6 +94,7 @@ function SettingsContent({ section }: { section: string }) {
     case 'integrations':
       return (
         <>
+          <ClaudeAccountsSettings />
           <CodexAccountsSettings />
           <CliAuthSection />
           <SlackSettings />

@@ -33,7 +33,8 @@
 // the temporary directory), receives one JSON line per invocation (`argv`) and one per control
 // request the fake answers (`control`), so a sandbox run can show that every Claude launch reached
 // the fake. The widget spike also writes prose in the Claude history format.
-// This standalone fixture still refuses CLI resume requests.
+// Directories named ff-profile-low and ff-profile-high simulate two accounts with distinct
+// quotas and persistent history. A signed-out marker simulates revoking a profile login.
 //
 // Guesses. The recording scrubs these values, so the fake uses plausible ones:
 // - `--version` prints `2.1.312 (Claude Code)` (the recorded CLI version, the CLI's format).
@@ -124,13 +125,15 @@ const configDir = process.env.CLAUDE_CONFIG_DIR?.trim() || null;
 if (!(configDir && isAbsolute(configDir) && insideTempDir(configDir))) {
   refuse('CLAUDE_CONFIG_DIR must be set to a directory inside the OS temporary directory.');
 }
+const profile = /^(?:ff-profile)-(low|high)$/.exec(basename(configDir))?.[1];
+const signedOut = profile && existsSync(join(configDir, 'signed-out'));
 const callLog = process.env.FF_SANDBOX_CLAUDE_LOG?.trim() || null;
 if (callLog && !(isAbsolute(callLog) && insideTempDir(callLog))) {
   refuse('FF_SANDBOX_CLAUDE_LOG must be inside the OS temporary directory.');
 }
 function logCall(entry) {
   if (callLog) {
-    appendFileSync(callLog, `${JSON.stringify({ pid: process.pid, ...entry })}\n`);
+    appendFileSync(callLog, `${JSON.stringify({ pid: process.pid, configDir, ...entry })}\n`);
   }
 }
 
@@ -170,7 +173,7 @@ function parseOptions(list) {
 const options = parseOptions(args);
 
 const account = {
-  email: 'sandbox@factory-factory.invalid',
+  email: `${profile ?? 'sandbox'}@factory-factory.invalid`,
   organization: 'Sandbox organisation',
   subscriptionType: 'max',
   apiProvider: 'firstParty',
@@ -187,8 +190,8 @@ function answerCommandLine() {
     // A scripted stand-in with no account reports a signed-in state so that the health check and
     // the adapter's identity probe pass. It holds and reads no credential.
     const status = {
-      loggedIn: true,
-      authMethod: 'claude.ai',
+      loggedIn: !signedOut,
+      authMethod: signedOut ? 'none' : 'claude.ai',
       apiProvider: account.apiProvider,
       analyticsDisabled: true,
       projectsDirectory: join(configDir, 'projects'),
@@ -198,7 +201,11 @@ function answerCommandLine() {
       orgName: account.organization,
       subscriptionType: account.subscriptionType,
     };
-    return { stream: process.stdout, text: `${JSON.stringify(status, null, 2)}\n`, code: 0 };
+    return {
+      stream: process.stdout,
+      text: `${JSON.stringify(status, null, 2)}\n`,
+      code: signedOut ? 1 : 0,
+    };
   }
   if (
     options.get('input-format') === 'stream-json' &&
@@ -297,8 +304,9 @@ function resolveModel(value) {
   return listed?.resolvedModel ?? (typeof value === 'string' && value ? value : 'claude-opus-5-5');
 }
 
+const requestedSessionId = options.get('resume') ?? options.get('session-id');
 const session = {
-  id: (typeof options.get('session-id') === 'string' && options.get('session-id')) || randomUUID(),
+  id: typeof requestedSessionId === 'string' ? requestedSessionId : randomUUID(),
   cwd: process.cwd(),
   model: resolveModel(options.get('model')),
   permissionMode:
@@ -333,8 +341,8 @@ function parseTools(value) {
 const encodedCwd = session.cwd.replace(/[^A-Za-z0-9]/g, '-');
 const transcriptPath = join(configDir, 'projects', encodedCwd, `${session.id}.jsonl`);
 
-function recordWidgetHistory(type, message, uuid, timestamp) {
-  if (!a2uiEnabled || session.jsonSchema) {
+function recordHistory(type, message, uuid, timestamp) {
+  if (!(a2uiEnabled || profile) || session.jsonSchema || options.has('no-session-persistence')) {
     return;
   }
   if (!/^[a-z0-9_-]+$/i.test(session.id) || !insideTempDir(transcriptPath)) {
@@ -454,7 +462,7 @@ async function streamMessage(turn, blocks, stopReason) {
   }
   const timestamp = new Date().toISOString();
   const message = shape(sent);
-  recordWidgetHistory('assistant', message, messageId, timestamp);
+  recordHistory('assistant', message, messageId, timestamp);
   emit({
     type: 'assistant',
     message,
@@ -736,12 +744,7 @@ async function playTurn(message) {
       : (content ?? []).flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n');
   const turn = createTurn(message, text);
   if (text) {
-    recordWidgetHistory(
-      'user',
-      { role: 'user', content: text },
-      turn.userUuid,
-      new Date().toISOString()
-    );
+    recordHistory('user', { role: 'user', content: text }, turn.userUuid, new Date().toISOString());
   }
   currentTurn = turn;
   const lifecycle = (state) =>
@@ -878,7 +881,7 @@ function answerControl(request) {
       return { title: words.join(' ') || 'Sandbox conversation' };
     }
     case 'get_usage':
-      return planUsage();
+      return planUsage(profile === 'low' ? [3, 6] : profile === 'high' ? [83, 86] : undefined);
     case 'interrupt':
       if (currentTurn) {
         currentTurn.interrupted = true;
@@ -891,8 +894,9 @@ function answerControl(request) {
 }
 
 function startSession() {
-  if (typeof options.get('resume') === 'string' || options.has('continue')) {
-    // Factory Factory can read the opt-in history file without resuming the fake CLI.
+  const canResume =
+    profile && !signedOut && insideTempDir(transcriptPath) && existsSync(transcriptPath);
+  if ((options.has('resume') && !canResume) || options.has('continue')) {
     process.stderr.write(
       `No conversation found with session ID: ${options.get('resume') || '(latest)'}\n`
     );

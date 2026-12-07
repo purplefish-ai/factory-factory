@@ -54,6 +54,7 @@ export class SessionProviderIdentityService {
           workflow: session.workflow,
           provider: session.provider,
           codexAccountId: session.codexAccountId,
+          ...(session.claudeAccountId ? { claudeAccountId: session.claudeAccountId } : {}),
           ...(session.providerSessionId ? { providerSessionId: session.providerSessionId } : {}),
           model: session.model,
           startedAt: session.createdAt,

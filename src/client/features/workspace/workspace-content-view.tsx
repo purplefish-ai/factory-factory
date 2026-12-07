@@ -3,6 +3,7 @@ import { memo } from 'react';
 import type { ReactNode } from 'react';
 import { StatusCallout } from '@/client/components/status-callout';
 import type { AppRouter } from '@/client/data/trpc';
+import type { SessionAccountChoice } from '@/client/features/session-selection';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
 import { MainViewContent } from './main-view-content';
 import { MainViewTabBar } from './main-view-tab-bar';
@@ -19,6 +20,7 @@ type Session = RouterOutputs['session']['listSessions'][number];
 export interface WorkspaceContentViewProps {
   workspaceId: string;
   sessions: Session[] | undefined;
+  workspaceProvider?: Session['provider'];
   selectedSessionId: string | null;
   sessionSummariesById: ReadonlyMap<string, WorkspaceSessionRuntimeSummary>;
   /** Unsent queued messages and their session; closing that tab discards them. */
@@ -26,7 +28,7 @@ export interface WorkspaceContentViewProps {
   isCreatingSession: boolean;
   isDeletingSession: boolean;
   onSelectSession: (sessionId: string) => void;
-  onCreateSession: (codexAccountId?: string) => void;
+  onCreateSession: (account?: SessionAccountChoice) => void;
   onCloseSession: (sessionId: string) => void;
   onRestartSession?: () => void;
   /** A restart of the selected chat is in flight. */
@@ -54,6 +56,7 @@ export interface WorkspaceContentViewProps {
 export const WorkspaceContentView = memo(function WorkspaceContentView({
   workspaceId,
   sessions,
+  workspaceProvider,
   selectedSessionId,
   sessionSummariesById,
   queuedMessageCount,
@@ -80,6 +83,7 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
         <MainViewTabBar
           workspaceId={workspaceId}
           sessions={sessions}
+          workspaceProvider={workspaceProvider}
           currentSessionId={selectedSessionId}
           queuedMessageCount={queuedMessageCount}
           sessionSummariesById={sessionSummariesById}

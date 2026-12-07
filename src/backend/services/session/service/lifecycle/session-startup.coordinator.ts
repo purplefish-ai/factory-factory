@@ -41,14 +41,15 @@ import {
 } from '@/backend/services/session/service/event-agent/event-session-startup';
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { getAcpWorkState } from '@/backend/services/session/service/events/session-work-state';
+import {
+  assertSessionAccountBinding,
+  resolveSessionProviderAccount,
+  type SessionClaudeAccountPort,
+  type SessionCodexAccountPort,
+} from '@/backend/services/session/service/providers/session-provider-account';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { SessionStatus } from '@/shared/core';
-import {
-  assertSessionAccountBinding,
-  resolveSessionCodexContext,
-  type SessionCodexAccountPort,
-} from './session-codex-account';
 import type { SessionContextService } from './session-context.service';
 import { type SessionLifecycleGate, SessionStartupCancelledError } from './session-lifecycle-gate';
 import type { SessionAcpEnvironmentPort } from './session-lifecycle.types';
@@ -71,6 +72,7 @@ const logger = createLogger('session');
 export type SessionStartupCoordinatorDependencies = {
   eventAuthority?: EventSessionAuthority;
   accounts?: SessionCodexAccountPort;
+  claudeAccounts?: SessionClaudeAccountPort;
   hydrateProviderHistory: SessionStartupHistoryDependencies['hydrateProviderHistory'];
   repository: Pick<
     SessionRepository,
@@ -435,9 +437,11 @@ export class SessionStartupCoordinator {
     }
     await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
 
-    const codexAccountContext = await resolveSessionCodexContext(
+    const { codexAccountContext, claudeAccountContext } = await resolveSessionProviderAccount(
       session,
-      this.dependencies.accounts
+      sessionContext.workingDir,
+      this.dependencies.accounts,
+      this.dependencies.claudeAccounts
     );
     await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
     const browseOnly = options.purpose === 'browse';
@@ -450,6 +454,7 @@ export class SessionStartupCoordinator {
       workingDir: sessionContext.workingDir,
       provider: session.provider,
       workflow: session.workflow,
+      ...(session.claudeAccountId ? { claudeAccountId: session.claudeAccountId } : {}),
     });
 
     const handlers = this.createStartupHandlers(
@@ -465,7 +470,7 @@ export class SessionStartupCoordinator {
       sessionContext,
       this.dependencies,
       () => this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent),
-      codexAccountContext,
+      { codexAccountContext, claudeConfigDir: claudeAccountContext?.configDir },
       () =>
         this.dependencies.lifecycleGate.isGenerationCurrent(sessionId, stopGeneration) &&
         !this.dependencies.lifecycleGate.isSessionStopping(sessionId)
@@ -478,6 +483,7 @@ export class SessionStartupCoordinator {
       eventLifecycleGeneration: stopGeneration,
       provider: session.provider,
       codexAccountContext,
+      ...(claudeAccountContext ? { claudeAccountContext } : {}),
       purpose: options.purpose,
       deferPromptReadiness: !browseOnly,
       workingDir: sessionContext.workingDir,

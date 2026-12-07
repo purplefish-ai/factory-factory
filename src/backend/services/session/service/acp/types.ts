@@ -36,6 +36,8 @@ export interface AcpClientOptions {
   eventLifecycleGeneration?: number;
   /** Server-resolved immutable profile; never accepted directly from clients. */
   codexAccountContext?: AcpCodexAccountContext;
+  /** Server-resolved Claude profile environment. */
+  claudeAccountContext?: { env: NodeJS.ProcessEnv; email?: string | null };
   /** Whether the adapter is serving an active turn or read-only history browsing. */
   purpose?: 'active' | 'browse';
   /** Lifecycle setup must finish before this incarnation accepts prompts. */

@@ -154,6 +154,21 @@ Project (a local git repository)
     └── Terminal, files, changes, and pull request state
 ```
 
+### Local Claude accounts
+
+To use a second Claude subscription, sign in to Claude Code with its own
+configuration directory. In a POSIX shell:
+
+```bash
+CLAUDE_CONFIG_DIR="$HOME/.claude-work" ff claude auth login
+```
+
+In **Settings → Claude accounts**, register the absolute path to that directory
+and give it a label. In a new Claude chat or workspace, choose the profile by
+name or use **Auto**. Auto prefers eligible subscription profiles with more
+remaining plan quota. The chat keeps its selected profile when it resumes.
+**Native default** uses the active login in your default Claude Code setup.
+
 ## Install and run
 
 For regular use, install the CLI globally:

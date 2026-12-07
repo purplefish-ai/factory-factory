@@ -145,6 +145,14 @@ const ACCESSOR_POLICIES = {
     module:
       'src/backend/services/agent-definition/resources/slack/slack-verification-target.accessor',
   },
+  claudeAccountBackupAccessor: {
+    owner: 'claude-accounts',
+    module: 'src/backend/services/claude-accounts/resources/claude-account-backup.accessor',
+  },
+  claudeAccountAccessor: {
+    owner: 'claude-accounts',
+    module: 'src/backend/services/claude-accounts/resources/claude-account.accessor',
+  },
   codexAccountBackupAccessor: {
     owner: 'codex-accounts',
     module: 'src/backend/services/codex-accounts/resources/codex-account-backup.accessor',

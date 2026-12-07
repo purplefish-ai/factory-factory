@@ -19,6 +19,7 @@ export interface AgentSessionRecord {
   status: SessionStatus;
   provider: SessionProvider;
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   providerSessionId: string | null;
   providerProjectPath: string | null;
   providerProcessPid: number | null;

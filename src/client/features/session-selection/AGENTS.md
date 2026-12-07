@@ -1,9 +1,9 @@
 # Session selection feature
 
 The launcher's choices for a new workspace's first session: provider and model,
-thinking level, access, planning and Codex account, the draft that holds them,
-and the launch settings they produce. Its model picker also serves the chat
-composer and its Codex account choice the tab bars' new chat button. The
+thinking level, access, planning and provider account, the draft that holds
+them, and the launch settings they produce. Its model picker also serves the
+chat composer and its account choice the tab bars' new chat button. The
 [features guide](../AGENTS.md) covers barrels and shared code. Bare file names
 below are in this directory; paths that start with `src/` are from the
 repository root.
@@ -20,7 +20,7 @@ provider switches, settings refetches and restoration. It does not own:
   `src/backend/orchestration/workspace-lifecycle/workspace-launch.orchestrator.ts`.
 - The creation form and its stored drafts: `../kanban/`.
 - Starting another conversation in an existing workspace, which offers no model,
-  thinking, access or Plan choice, only a Codex account through
+  thinking, access or Plan choice, only a provider account through
   `NewSessionAccountAction`: `../chat/use-session-collection-commands.ts`.
 - Mapping a saved permission preset to a native access mode:
   `src/shared/session-launch.ts`.
@@ -29,15 +29,17 @@ provider switches, settings refetches and restoration. It does not own:
 
 `index.ts` exports `useSessionLaunchSelection`, `SessionLaunchControls` with
 `AccessModeSelector` and `PlanningSelector`, `ProviderModelPicker` (also the
-composer's model picker), `NewSessionAccountAction` (the tab bars' new chat
-button), and the draft snapshot schema the Kanban draft storage validates.
+composer's model picker), `LaunchAccountPicker`, `NewSessionAccountAction` (the
+tab bars' new chat button), and the draft snapshot schema the Kanban draft
+storage validates.
 
 ## Invariants
 
 - Validation and the creation payload use only options discovered for the
   selected model; while they load, earlier options from the same provider and
   account stay on screen, and creation sends only explicit choices.
-  `use-session-launch-selection.test.tsx`.
+  `use-session-launch-selection.test.tsx`. Each provider draft stores its own
+  account choice. Auto omits the account ID in the launch input.
 - Once options are confirmed for the selected model, a saved permission preset
   with no matching native access blocks launch until the user picks one from
   Access, and launch never substitutes the provider's native default, which may
@@ -57,4 +59,4 @@ button), and the draft snapshot schema the Kanban draft storage validates.
   invalid; `launch-selection-snapshot.ts` is the draft's restorable form.
 - `session-launch-controls.tsx`: the thinking, Access and Plan controls.
 - `provider-model-picker.tsx`, `provider-model-submenu.tsx`: provider and model.
-- `new-session-account-action.tsx`: the Codex account choice for a new chat.
+- `new-session-account-action.tsx`: the provider account choice for a new chat.

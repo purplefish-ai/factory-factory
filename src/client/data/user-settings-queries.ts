@@ -49,7 +49,7 @@ interface ProviderOptionsQueryOptions {
 }
 
 /**
- * The provider model catalog, optionally for one Codex account. Each attempt
+ * The provider model catalog, optionally for one provider account. Each attempt
  * runs discovery, so a failure is not retried automatically; readers retry
  * from their UI or their next poll.
  */

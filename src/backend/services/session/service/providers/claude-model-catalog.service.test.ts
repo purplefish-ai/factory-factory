@@ -23,6 +23,31 @@ describe('ClaudeModelCatalogService', () => {
     expect(fetchModels).toHaveBeenCalledOnce();
   });
 
+  it('caches and coalesces model discovery within each Claude profile', async () => {
+    const fetchModels = vi.fn(
+      async (
+        _signal?: AbortSignal,
+        _retain?: (drained: Promise<void>) => void,
+        accountId?: string
+      ) => [{ ...catalog()[0]!, id: accountId ?? 'native' }]
+    );
+    const service = new ClaudeModelCatalogService({ fetchModels });
+    await expect(
+      Promise.all([
+        service.getModels('work'),
+        service.getModels('personal'),
+        service.getModels('work'),
+        service.getModels(),
+      ])
+    ).resolves.toMatchObject([
+      [{ id: 'work' }],
+      [{ id: 'personal' }],
+      [{ id: 'work' }],
+      [{ id: 'native' }],
+    ]);
+    expect(fetchModels).toHaveBeenCalledTimes(3);
+  });
+
   it('serves successful discovery while refreshing after five minutes', async () => {
     vi.useFakeTimers();
     const pending = createDeferred<ReturnType<typeof catalog>>();

@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   settings: undefined as SessionLaunchDefaults | undefined,
   launchQuery: vi.fn(),
   catalogQuery: vi.fn(),
+  claudeAccounts: [
+    { id: 'claude-native-default', label: 'Native default', authenticated: true, enabled: true },
+    { id: 'claude-work', label: 'Claude work', authenticated: true, enabled: true },
+  ],
   accounts: [
     { id: 'native', label: 'Personal', authenticated: true, enabled: true },
     { id: 'work', label: 'Work', authenticated: true, enabled: true },
@@ -42,6 +46,13 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
+    claudeAccounts: {
+      list: {
+        useQuery: (_input: undefined, options: { enabled: boolean }) => ({
+          data: options.enabled ? mocks.claudeAccounts : undefined,
+        }),
+      },
+    },
     codexAccounts: { list: { useQuery: () => ({ data: mocks.accounts }) } },
     session: {
       getLaunchOptions: {
@@ -50,12 +61,13 @@ vi.mock('@/client/data/trpc', () => ({
             provider: 'CLAUDE' | 'CODEX';
             model?: string;
             codexAccountId?: string;
+            claudeAccountId?: string;
           },
           options: typeof mocks.launchQueryOptions
         ) => {
           mocks.launchQuery(input);
           mocks.launchQueryOptions = options;
-          const key = `${input.provider}:${input.model}:${input.codexAccountId ?? 'auto'}`;
+          const key = `${input.provider}:${input.model}:${input.codexAccountId ?? input.claudeAccountId ?? 'auto'}`;
           const placeholder = mocks.launchPlaceholders.get(key);
           if (placeholder) {
             return { data: placeholder, isPlaceholderData: true, refetch: mocks.refetchLaunch };
@@ -84,9 +96,11 @@ vi.mock('@/client/data/trpc', () => ({
         }),
       },
       getProviderOptions: {
-        useQuery: (input?: { codexAccountId?: string }) => {
+        useQuery: (input?: { codexAccountId?: string; claudeAccountId?: string }) => {
           mocks.catalogQuery(input);
-          const catalog = mocks.catalogs.get(input?.codexAccountId ?? 'auto');
+          const catalog = mocks.catalogs.get(
+            input?.codexAccountId ?? input?.claudeAccountId ?? 'auto'
+          );
           return { data: catalog, isLoading: !catalog };
         },
       },
@@ -618,8 +632,8 @@ it('uses the manual account for creation, launch options and model discovery, an
   expect(mounted.current.controlsProps.reasoning?.error).toContain("Couldn't load");
   flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
   expect(mounted.current.creationDefaults).not.toHaveProperty('codexAccountId');
-  expect(mounted.current.controlsProps.account).toBeUndefined();
-  expect(mocks.catalogQuery).toHaveBeenLastCalledWith(undefined);
+  expect(mounted.current.controlsProps.account?.value).toBeUndefined();
+  expect(mocks.catalogQuery).toHaveBeenLastCalledWith({ claudeAuto: true });
 });
 
 describe('serializable launch selection restoration', () => {
@@ -729,4 +743,29 @@ describe('serializable launch selection restoration', () => {
     expect(selection?.model).toBe('project-b-model');
     expect(selection?.reasoningEffort).toBeUndefined();
   });
+});
+
+it('keeps the Claude account bound to launch, model discovery and its provider draft', () => {
+  mocks.settings = { ...defaults, defaultSessionProvider: 'CLAUDE' };
+  const mounted = mountConnected();
+  expect(mounted.current.controlsProps.account?.accounts.map(({ id }) => id)).toEqual([
+    'claude-native-default',
+    'claude-work',
+  ]);
+  expect(mounted.current.creationDefaults).not.toHaveProperty('claudeAccountId');
+  flushSync(() => mounted.current.controlsProps.account?.onChange('claude-work'));
+  expect(mounted.current.creationDefaults).toMatchObject({
+    provider: 'CLAUDE',
+    claudeAccountId: 'claude-work',
+  });
+  expect(mocks.launchQuery).toHaveBeenLastCalledWith(
+    expect.objectContaining({ provider: 'CLAUDE', claudeAccountId: 'claude-work' })
+  );
+  expect(mocks.catalogQuery).toHaveBeenLastCalledWith({ claudeAccountId: 'claude-work' });
+  expect(mounted.current.snapshot.drafts.CLAUDE?.claudeAccountId).toBe('claude-work');
+  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CODEX'));
+  expect(mounted.current.creationDefaults).not.toHaveProperty('claudeAccountId');
+  expect(mocks.catalogQuery).toHaveBeenLastCalledWith(undefined);
+  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
+  expect(mounted.current.creationDefaults.claudeAccountId).toBe('claude-work');
 });

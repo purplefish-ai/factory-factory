@@ -34,6 +34,7 @@ export interface PreparedSessionLoad {
   loadRequestId?: string;
   provider: 'CLAUDE' | 'CODEX';
   worktreePath: string | null;
+  claudeAccountId?: string;
 }
 export type SessionLoadResult =
   | PreparedSessionLoad
@@ -90,6 +91,7 @@ export class SessionLoadService {
       loadRequestId,
       provider: session.provider,
       worktreePath: session.workspace.worktreePath,
+      ...(session.claudeAccountId ? { claudeAccountId: session.claudeAccountId } : {}),
     };
   }
 
@@ -167,12 +169,13 @@ export class SessionLoadService {
     if (configOptions.length > 0) {
       this.deps.domain.emitDelta(sessionId, { type: 'config_options_update', configOptions });
     }
-    const cached = provider === 'CLAUDE' ? await this.deps.getCachedCommands(provider) : null;
+    const nativeClaude = provider === 'CLAUDE' && !prepared.claudeAccountId;
+    const cached = nativeClaude ? await this.deps.getCachedCommands(provider) : null;
     const slashCommands =
       provider === 'CLAUDE'
-        ? buildClaudeSlashCommandsForLoad(cached, worktreePath)
+        ? buildClaudeSlashCommandsForLoad(cached, worktreePath, nativeClaude)
         : (cached ?? []);
-    if (provider === 'CLAUDE' || this.deps.getRuntimeSnapshot(sessionId).processState !== 'alive') {
+    if (nativeClaude || this.deps.getRuntimeSnapshot(sessionId).processState !== 'alive') {
       this.deps.domain.emitDelta(sessionId, { type: 'slash_commands', slashCommands });
     }
     const text = this.deps.domain.consumeInitialMessage(sessionId);
@@ -195,7 +198,8 @@ export class SessionLoadService {
 
 function buildClaudeSlashCommandsForLoad(
   cached: CommandInfo[] | null,
-  worktreePath: string | null
+  worktreePath: string | null,
+  includeNativeGlobal: boolean
 ): CommandInfo[] {
   const seen = new Set<string>();
   const commands = workspaceCommandScanCache.scan(worktreePath, seen);
@@ -213,6 +217,8 @@ function buildClaudeSlashCommandsForLoad(
     }
     return commands;
   }
-  commands.push(...scanClaudeGlobalCommandsFromDisk(seen));
+  if (includeNativeGlobal) {
+    commands.push(...scanClaudeGlobalCommandsFromDisk(seen));
+  }
   return commands;
 }

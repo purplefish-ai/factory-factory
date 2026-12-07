@@ -16,6 +16,7 @@ export const prismaModelNames = [
   'WorkspaceNotification',
   'WorkspaceMailState',
   'CodexAccount',
+  'ClaudeAccount',
   'AgentSession',
   'AgentSessionLaunchOrigin',
   'SessionLifecycleEvent',
@@ -107,6 +108,7 @@ export type InfrastructureServiceName = keyof typeof infrastructureServiceRegist
 export const serviceNames = [
   'application-update',
   'codex-accounts',
+  'claude-accounts',
   'session',
   'workspace',
   'terminal',
@@ -176,6 +178,7 @@ export const serviceRegistry = {
     ],
   },
   'codex-accounts': { dependsOn: [], ownsModels: ['CodexAccount'] },
+  'claude-accounts': { dependsOn: [], ownsModels: ['ClaudeAccount'] },
   search: {
     dependsOn: [],
     dataDependsOn: {
@@ -186,7 +189,7 @@ export const serviceRegistry = {
     ownsModels: [],
   },
   session: {
-    dependsOn: ['workspace', 'settings', 'codex-accounts'],
+    dependsOn: ['workspace', 'settings', 'codex-accounts', 'claude-accounts'],
     bridgedDependsOn: ['agent-definition'],
     ownsModels: [
       'AgentSession',

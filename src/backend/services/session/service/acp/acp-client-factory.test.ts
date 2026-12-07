@@ -410,6 +410,57 @@ describe('AcpClientFactory', () => {
     expect(mocks.spawn.mock.calls[0]?.[2].env).toMatchObject({ CODEX_HOME: '/managed' });
     expect(mocks.spawn.mock.calls[0]?.[2].env).not.toHaveProperty('OPENAI_API_KEY');
   });
+
+  it('spawns a saved Claude profile without inheriting default credentials', async () => {
+    setupSuccessfulSpawn();
+    const factory = new AcpClientFactory();
+    factory.configureEnvironment({
+      childProcessEnvProvider: () => ({
+        ANTHROPIC_API_KEY: 'wrong',
+        CLAUDE_CONFIG_DIR: '/default',
+      }),
+    });
+    await factory.createClient(
+      createParams({
+        options: defaultOptions({
+          provider: 'CLAUDE',
+          claudeAccountContext: { env: { CLAUDE_CONFIG_DIR: '/work-profile' } },
+        }),
+      })
+    );
+    expect(mocks.spawn.mock.calls[0]?.[2].env).toMatchObject({
+      CLAUDE_CONFIG_DIR: '/work-profile',
+    });
+    expect(mocks.spawn.mock.calls[0]?.[2].env).not.toHaveProperty('ANTHROPIC_API_KEY');
+  });
+  it.each([
+    { email: 'work@example.test', kind: 'api_key' },
+    { email: 'other@example.test', kind: 'account' },
+  ])(
+    'rejects managed Claude startup with a different adapter identity (%j)',
+    async ({ email, kind }) => {
+      const child = setupSuccessfulSpawn(createMockChildProcess({ exitAfterSigterm: true }));
+      mocks.extMethod.mockResolvedValue({
+        state: 'authenticated',
+        accounts: [{ active: true, email, _meta: { claudeCode: { kind } } }],
+      });
+      await expect(
+        new AcpClientFactory().createClient(
+          createParams({
+            options: defaultOptions({
+              provider: 'CLAUDE',
+              claudeAccountContext: {
+                env: { CLAUDE_CONFIG_DIR: '/work-profile' },
+                email: 'work@example.test',
+              },
+            }),
+          })
+        )
+      ).rejects.toThrow('Claude Code could not verify the selected profile for this workspace');
+      expect(mocks.extMethod).toHaveBeenCalledExactlyOnceWith('auth/status', {});
+      expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+    }
+  );
   it('never replaces a failed modern Codex resume on its saved account', async () => {
     setupSuccessfulSpawn(createMockChildProcess({ exitAfterSigterm: true }), { loadSession: true });
     mocks.loadSession.mockRejectedValue(new Error('account does not own this rollout'));

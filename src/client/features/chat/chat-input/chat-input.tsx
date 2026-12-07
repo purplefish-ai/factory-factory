@@ -65,6 +65,7 @@ export interface ChatInputProps {
   tokenStats?: TokenStats;
   // Workspace ID for file mentions
   workspaceId?: string;
+  claudeAccountId?: string | null;
   codexAccountId?: string | null;
   // ACP config options from agent
   acpConfigOptions?: AcpConfigOption[] | null;
@@ -113,6 +114,7 @@ export const ChatInput = memo(function ChatInput({
   slashCommandsLoaded = false,
   tokenStats,
   workspaceId,
+  claudeAccountId,
   codexAccountId,
   acpConfigOptions,
   onSetConfigOption,
@@ -271,8 +273,9 @@ export const ChatInput = memo(function ChatInput({
     () =>
       usageProvider && (
         <ProviderUsageControl
-          key={`${usageProvider}:${codexAccountId ?? 'native'}`}
+          key={`${usageProvider}:${claudeAccountId ?? codexAccountId ?? 'native'}`}
           provider={usageProvider}
+          claudeAccountId={claudeAccountId}
           codexAccountId={codexAccountId}
           tokenStats={tokenStats}
           busy={usageBusy}
@@ -281,7 +284,16 @@ export const ChatInput = memo(function ChatInput({
           onCompact={onCompact}
         />
       ),
-    [usageProvider, codexAccountId, tokenStats, usageBusy, isCompacting, isDisabled, onCompact]
+    [
+      usageProvider,
+      claudeAccountId,
+      codexAccountId,
+      tokenStats,
+      usageBusy,
+      isCompacting,
+      isDisabled,
+      onCompact,
+    ]
   );
 
   return (
