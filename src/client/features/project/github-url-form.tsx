@@ -4,6 +4,7 @@ import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { StatusCallout } from '@/client/components/status-callout';
 import { type ScriptType, StartupScriptForm } from '@/client/features/project/startup-script-form';
+import { useInitialFocus } from '@/client/features/project/use-initial-focus';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -145,6 +146,7 @@ export function GithubUrlForm({
   footerActions,
   submitFullWidth = false,
 }: GithubUrlFormProps) {
+  const urlInputRef = useInitialFocus<HTMLInputElement>();
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {error && (
@@ -162,7 +164,7 @@ export function GithubUrlForm({
           onChange={(e) => setGithubUrl(e.target.value)}
           className="font-mono"
           placeholder="https://github.com/owner/repo or git@github.com:owner/repo"
-          autoFocus
+          ref={urlInputRef}
         />
         {parsedRepo && githubUrl.trim() && (
           <p className="text-xs text-muted-foreground">
