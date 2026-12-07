@@ -27,7 +27,10 @@ function options(model: string): SessionConfigOption[] {
       name: 'Mode',
       type: 'select',
       currentValue: 'workspace-write',
-      options: [{ value: 'workspace-write', name: 'Workspace write' }],
+      options: [
+        { value: 'workspace-write', name: 'Workspace write' },
+        { value: 'agent', name: 'Auto review' },
+      ],
     },
   ];
 }
@@ -36,7 +39,7 @@ function fixture() {
   const handle = createTestProcessHandle({
     provider: 'CODEX',
     providerSessionId: 'thread',
-    connection: { setSessionConfigOption: rpc },
+    connection: { setSessionConfigOption: rpc, setSessionMode: vi.fn(async () => ({})) },
   });
   handle.configOptions = options('first');
   const handles = new Map([['session', handle]]);
@@ -49,6 +52,9 @@ function fixture() {
     ),
     setConfigOption: vi.fn((id: string, configId: string, value: string) =>
       controller.setConfigOption(handles.get(id) ?? handle, configId, value, id)
+    ),
+    setSessionMode: vi.fn((id: string, value: string) =>
+      controller.setSessionMode(handles.get(id) ?? handle, value, id)
     ),
   };
   const session = {
@@ -101,6 +107,30 @@ function fixture() {
 }
 
 describe('configuration transaction ordering', () => {
+  it('persists and publishes an access edit during the active prompt', async () => {
+    const f = fixture();
+    f.handle.isPromptInFlight = true;
+    const edit = f.service.setSessionConfigOption('session', 'mode', 'agent');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    try {
+      expect(f.runtime.setSessionMode).toHaveBeenCalledWith('session', 'agent');
+      expect(f.repository.reconcileConfigSnapshot).toHaveBeenCalledOnce();
+      expect(f.domain.emitDelta).toHaveBeenCalledWith(
+        'session',
+        expect.objectContaining({
+          type: 'config_options_update',
+          configOptions: expect.arrayContaining([
+            expect.objectContaining({ id: 'mode', currentValue: 'agent' }),
+          ]),
+        })
+      );
+    } finally {
+      f.handle.isPromptInFlight = false;
+      await edit;
+    }
+  });
+
   it('gives newer native edits precedence over an already queued message', async () => {
     const f = fixture();
     const queued = {
@@ -117,9 +147,15 @@ describe('configuration transaction ordering', () => {
     const edit = f.service.setSessionConfigOption('session', 'model', 'second');
     const resolved = f.service.configureQueuedMessage('session', queued);
     await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(f.rpc).not.toHaveBeenCalled();
-    f.handle.isPromptInFlight = false;
-    await edit;
+    try {
+      expect(f.rpc).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ configId: 'model', value: 'second' })
+      );
+      expect(f.persisted).toEqual(['second']);
+    } finally {
+      f.handle.isPromptInFlight = false;
+      await edit;
+    }
     expect((await resolved).selectedModel).toBe('second');
     const newer = { ...queued, timestamp: new Date(Date.now() + 1000).toISOString() };
     expect((await f.service.configureQueuedMessage('session', newer)).selectedModel).toBe('first');

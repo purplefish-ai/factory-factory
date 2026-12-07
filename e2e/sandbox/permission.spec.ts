@@ -52,3 +52,36 @@ test('a user denies a command the agent asked to run, and the agent goes on with
   await expect(chat.getByRole('tab', { name: /^Idle\b/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
 });
+
+test('a new permission mode survives refresh while the agent is waiting for approval', async ({
+  page,
+}) => {
+  let applied = 0;
+  page.on('websocket', (socket) => {
+    socket.on('framereceived', ({ payload }) => {
+      if (payload.toString().includes('"type":"config_option_applied"')) {
+        applied += 1;
+      }
+    });
+  });
+  await openBoard(page, readSandbox());
+  const conversation = await launchWorkspace(page, 'Permswitch changes reviewer', /permswitch/);
+  const access = page.getByRole('button', { name: /^Access:/ });
+  await expect(access).toHaveAccessibleName('Access: Workspace access');
+
+  await sendMessage(page, 'Permswitch ff-scenario:permission-request');
+  const request = page.getByRole('alertdialog');
+  await expect(request).toContainText('Permission request for Run command');
+
+  // Wait for the server acknowledgment so the reload tests the saved selection.
+  await access.click();
+  await page.getByRole('menuitemradio', { name: /^Auto review\b/ }).click();
+  await expect.poll(() => applied).toBe(1);
+
+  await page.reload();
+  await expect(access).toHaveAccessibleName('Access: Auto review');
+  await expect(request).toContainText('Permission request for Run command');
+
+  await request.getByRole('button', { name: 'No, continue without running it' }).click();
+  await expect(reply(conversation, 'You declined the command, so I did not run it.')).toBeVisible();
+});

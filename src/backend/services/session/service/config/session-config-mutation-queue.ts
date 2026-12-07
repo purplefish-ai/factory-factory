@@ -16,8 +16,9 @@ export class SessionConfigMutationQueue {
   async run<T>(
     sessionId: string,
     operation: () => Promise<T>,
-    guard?: SessionCallerGuard
+    options?: { guard?: SessionCallerGuard; waitForPrompt: true }
   ): Promise<T> {
+    const guard = options?.guard;
     const handle = this.runtime.getClient(sessionId);
     if (guard && !handle) {
       throw new Error('Retry runtime is unavailable');
@@ -32,8 +33,10 @@ export class SessionConfigMutationQueue {
             throw new Error('Session runtime changed before configuration update');
           }
           if (handle) {
-            await handle.promptComplete;
-            await this.assertAllowed?.(sessionId);
+            if (options?.waitForPrompt) {
+              await handle.promptComplete;
+              await this.assertAllowed?.(sessionId);
+            }
             return await withConfiguredAcpHandle(this.runtime, sessionId, handle, operation, guard);
           } else {
             if (guard) {

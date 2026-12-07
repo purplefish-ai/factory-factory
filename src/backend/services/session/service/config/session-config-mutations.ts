@@ -108,7 +108,7 @@ export class SessionConfigMutations {
           reasoning: (effort) =>
             this.setSessionReasoningEffortUnserialized(sessionId, effort, guard),
         }),
-      guard
+      { guard, waitForPrompt: true }
     );
   }
 

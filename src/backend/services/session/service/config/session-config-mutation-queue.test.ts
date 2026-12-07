@@ -36,11 +36,15 @@ it.each(['resolve', 'reject'] as const)(
       });
     const current = manager.sendPrompt('session', []).catch(() => undefined);
     const queue = new SessionConfigMutationQueue(manager, vi.fn());
-    const edit = queue.run('session', async () => {
-      model = 'second';
-      editing.resolve();
-      await writing.promise;
-    });
+    const edit = queue.run(
+      'session',
+      async () => {
+        model = 'second';
+        editing.resolve();
+        await writing.promise;
+      },
+      { waitForPrompt: true }
+    );
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(model).toBe('first');
     const next = manager.sendPrompt('session', []);
@@ -73,10 +77,14 @@ it('rejects deferred edits when the runtime exits without waiting for its prompt
   let applied = false;
   const queue = new SessionConfigMutationQueue(manager, vi.fn());
   const edit = queue
-    .run('session', () => {
-      applied = true;
-      return Promise.resolve();
-    })
+    .run(
+      'session',
+      () => {
+        applied = true;
+        return Promise.resolve();
+      },
+      { waitForPrompt: true }
+    )
     .catch((error: unknown) => error);
   await new Promise<void>((resolve) => setImmediate(resolve));
   expect(applied).toBe(false);
@@ -120,7 +128,9 @@ it.each([false, true])(
     const correction = vi.fn();
     const operation = vi.fn(async () => undefined);
     const queue = new SessionConfigMutationQueue(manager, correction, allowed);
-    const pending = expect(queue.run('session', operation)).rejects.toThrow('fenced');
+    const pending = expect(
+      queue.run('session', operation, wait ? { waitForPrompt: true } : undefined)
+    ).rejects.toThrow('fenced');
     await checkingFence.promise;
     expect(allowed).toHaveBeenCalledOnce();
     fenced = true;
