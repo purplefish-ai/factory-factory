@@ -1,7 +1,12 @@
 import { ShieldWarningIcon } from '@phosphor-icons/react/dist/csr/ShieldWarning';
+import type { ReactNode } from 'react';
 import { ProviderCliWarning } from '@/client/components/provider-cli-warning';
+import type { QueryStateQuery } from '@/client/components/query-state';
 import { SettingRow, SettingSelect, SettingsSection } from '@/client/components/settings-section';
 import {
+  type ProviderOptions,
+  type UserSettings,
+  type UserSettingsPatch,
   useProviderOptions,
   useUpdateUserSettings,
   useUserSettings,
@@ -9,17 +14,41 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { PROVIDER_OPTIONS, withSavedOption } from './provider-model-options';
 
-export function AdversarialReviewSection() {
-  const settingsQuery = useUserSettings();
-  const { data: providerOptions } = useProviderOptions();
-  const updateSettings = useUpdateUserSettings();
+type ModelOptions = ProviderOptions['CLAUDE']['models'];
 
+interface AdversarialReviewViewProps {
+  query: QueryStateQuery<
+    Pick<
+      UserSettings,
+      | 'reviewerSessionProvider'
+      | 'reviewerClaudeModel'
+      | 'reviewerCodexModel'
+      | 'postReviewToGitHub'
+    >
+  >;
+  /** Model catalogs; `undefined` while loading or failed, so only saved models are listed. */
+  claudeModels: ModelOptions | undefined;
+  codexModels: ModelOptions | undefined;
+  /** Shown below the provider select, e.g. `ProviderCliWarning`, which reads CLI health itself. */
+  renderProviderWarning: (provider: UserSettings['reviewerSessionProvider']) => ReactNode;
+  isSaving: (field: keyof UserSettingsPatch) => boolean;
+  onUpdate: (patch: UserSettingsPatch) => void;
+}
+
+export function AdversarialReviewView({
+  query,
+  claudeModels,
+  codexModels,
+  renderProviderWarning,
+  isSaving,
+  onUpdate,
+}: AdversarialReviewViewProps) {
   return (
     <SettingsSection
       title="Adversarial review"
       icon={<ShieldWarningIcon className="size-5" />}
       description="Review an open PR with a different provider/model than the one that built it — e.g. build with Claude, review with Codex."
-      query={settingsQuery}
+      query={query}
       errorTitle="Couldn't load adversarial review settings"
     >
       {(settings) => {
@@ -31,30 +60,30 @@ export function AdversarialReviewSection() {
               <SettingSelect
                 id="reviewer-provider"
                 label="Reviewer provider"
-                saving={updateSettings.isSaving('reviewerSessionProvider')}
+                saving={isSaving('reviewerSessionProvider')}
                 value={settings.reviewerSessionProvider}
                 options={PROVIDER_OPTIONS}
-                onValueChange={(value) => updateSettings.mutate({ reviewerSessionProvider: value })}
+                onValueChange={(value) => onUpdate({ reviewerSessionProvider: value })}
               />
-              <ProviderCliWarning provider={settings.reviewerSessionProvider} />
+              {renderProviderWarning(settings.reviewerSessionProvider)}
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <SettingSelect
                 id="reviewer-claude-model"
                 label="Claude reviewer model"
-                saving={updateSettings.isSaving('reviewerClaudeModel')}
+                saving={isSaving('reviewerClaudeModel')}
                 value={claudeModel}
-                options={withSavedOption(providerOptions?.CLAUDE.models, claudeModel)}
-                onValueChange={(value) => updateSettings.mutate({ reviewerClaudeModel: value })}
+                options={withSavedOption(claudeModels, claudeModel)}
+                onValueChange={(value) => onUpdate({ reviewerClaudeModel: value })}
               />
               <SettingSelect
                 id="reviewer-codex-model"
                 label="Codex reviewer model"
-                saving={updateSettings.isSaving('reviewerCodexModel')}
+                saving={isSaving('reviewerCodexModel')}
                 value={codexModel}
-                options={withSavedOption(providerOptions?.CODEX.models, codexModel)}
-                onValueChange={(value) => updateSettings.mutate({ reviewerCodexModel: value })}
+                options={withSavedOption(codexModels, codexModel)}
+                onValueChange={(value) => onUpdate({ reviewerCodexModel: value })}
               />
             </div>
 
@@ -62,19 +91,33 @@ export function AdversarialReviewSection() {
               label="Post reviews to GitHub"
               htmlFor="post-review-to-github"
               description="Post the review as a summary plus inline comments on the PR. Off runs the review in-app only."
-              saving={updateSettings.isSaving('postReviewToGitHub')}
+              saving={isSaving('postReviewToGitHub')}
             >
               <Switch
                 id="post-review-to-github"
                 checked={settings.postReviewToGitHub}
-                onCheckedChange={(checked) =>
-                  updateSettings.mutate({ postReviewToGitHub: checked })
-                }
+                onCheckedChange={(checked) => onUpdate({ postReviewToGitHub: checked })}
               />
             </SettingRow>
           </>
         );
       }}
     </SettingsSection>
+  );
+}
+
+export function AdversarialReviewSection() {
+  const settingsQuery = useUserSettings();
+  const { data: providerOptions } = useProviderOptions();
+  const updateSettings = useUpdateUserSettings();
+  return (
+    <AdversarialReviewView
+      query={settingsQuery}
+      claudeModels={providerOptions?.CLAUDE.models}
+      codexModels={providerOptions?.CODEX.models}
+      renderProviderWarning={(provider) => <ProviderCliWarning provider={provider} />}
+      isSaving={updateSettings.isSaving}
+      onUpdate={(patch) => updateSettings.mutate(patch)}
+    />
   );
 }
