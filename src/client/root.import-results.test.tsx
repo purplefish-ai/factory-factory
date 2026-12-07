@@ -204,6 +204,15 @@ describe('Root import results', () => {
     await click('Dismiss');
     await focusRestored.promise;
     expect(document.activeElement).toBe(appContent);
+    // Focusable only while it holds focus, so a later click on the page does not land on it.
+    act(() => appContent.blur());
+    expect(appContent.hasAttribute('tabindex')).toBe(false);
+  });
+  it('keeps the app content out of click focus, so keyboard scrolling reaches the page', async () => {
+    await mount();
+    // A focusable ancestor of the page's scroller would take focus from every
+    // click on the page background, and Page Down would then scroll nothing.
+    expect(document.getElementById('app-content')!.hasAttribute('tabindex')).toBe(false);
   });
   it('publishes before a stalled refresh and keeps the result after refresh rejects without import failure', async () => {
     let rejectRefresh: (reason: Error) => void = () => undefined;
