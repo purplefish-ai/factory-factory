@@ -1,10 +1,11 @@
 # ACP module
 
-ACP processes and provider discovery. See the [capsule guide](../../AGENTS.md)
-and [steering rules](../dispatch/AGENTS.md). Bare paths are module-local. Paths
-starting with `src/` are relative to the repository root.
+See the [capsule](../../AGENTS.md) and [steering guide](../dispatch/AGENTS.md).
+Bare paths are module-local. Paths starting with `src/` are repo-relative.
 
 ## Owns, and does not own
+
+The module owns adapter processes, their protocol, and provider discovery.
 
 - Which model, access and planning a session should have, live edits and their
   persistence: `../config/`. The module applies only the startup model it is
