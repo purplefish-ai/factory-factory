@@ -230,4 +230,14 @@ test('phone fixed-shape controls keep their shape under the touch-target minimum
     return { width: after.width, height: after.height };
   });
   expect(target).toEqual({ width: '36px', height: '36px' });
+
+  // A standalone checkbox without a label extends its own target to the minimum.
+  const suite = page.getByRole('checkbox', { name: 'Select Transcript replay', exact: true });
+  await expect(suite).toHaveCSS('width', '16px');
+  expect(
+    await suite.evaluate((element) => {
+      const after = getComputedStyle(element, '::after');
+      return { width: after.width, height: after.height };
+    })
+  ).toEqual({ width: '36px', height: '36px' });
 });

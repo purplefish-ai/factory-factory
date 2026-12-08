@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import { PageShell } from '@/client/components/page-shell';
 import { ChatInput } from '@/client/features/chat';
+import { TestRunReviewCard } from '@/client/features/chat/agent-activity/message-renderers/test-run-review-card';
 import { ProjectRepoForm } from '@/client/features/project/project-repo-form';
 import { type PRDetailTab, PRDetailPanel } from '@/client/features/reviews/pr-detail-panel';
 import { PRInboxItem } from '@/client/features/reviews/pr-inbox-item';
@@ -33,6 +34,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ChatSettings, TokenStats } from '@/lib/chat-protocol';
+import type { TestRunReview } from '@/shared/acp-protocol/protocol/widget-surface';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { PRWithFullDetails } from '@/shared/github-types';
 import { HoverActionsFixture } from './hover-actions-fixture';
@@ -157,6 +159,24 @@ export default function MobileBaselinePage() {
   );
 }
 
+const choiceControlsTestRun: TestRunReview = {
+  id: 'root',
+  component: 'TestRunReview',
+  title: 'Fixture test results',
+  command: 'pnpm test',
+  durationMs: 4000,
+  suites: [
+    {
+      id: 'replay',
+      name: 'Transcript replay',
+      passed: 3,
+      failed: 1,
+      durationMs: 4000,
+      failure: { test: 'restores a streamed message', detail: 'Found two rows.' },
+    },
+  ],
+};
+
 function ChoiceControlsFixture() {
   return (
     <div className="space-y-4 p-3">
@@ -172,7 +192,7 @@ function ChoiceControlsFixture() {
         <Checkbox id="fixture-checkbox" />
         <Label htmlFor="fixture-checkbox">Checkbox</Label>
       </div>
-      <RadioGroup defaultValue="first">
+      <RadioGroup defaultValue="first" aria-label="Radio options">
         <div className="flex items-center gap-2">
           <RadioGroupItem id="fixture-radio" value="first" />
           <Label htmlFor="fixture-radio">Radio</Label>
@@ -188,6 +208,7 @@ function ChoiceControlsFixture() {
         Show error toast
       </Button>
       <Toaster />
+      <TestRunReviewCard report={choiceControlsTestRun} onDraftFollowup={() => undefined} />
     </div>
   );
 }
