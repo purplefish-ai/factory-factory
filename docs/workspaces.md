@@ -251,18 +251,18 @@ server and agent shells do not change the reason, so they cannot mask it.
 
 The reason is the first non-null result of these functions, tried in order:
 
-| Order | Function                     | Produces                                                                                                                                     |
-| ----- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `deriveArchiveReason`        | `ARCHIVING`/`ARCHIVED` (column `null`, off the board)                                                                                        |
-| 2     | `derivePendingRequestReason` | `NEEDS_PERMISSION`/`NEEDS_PLAN_APPROVAL`/`NEEDS_ANSWER` (`WAITING`)                                                                          |
-| 3     | `deriveTerminalPrReason`     | `MERGED` (`DONE`), `PR_CLOSED` (`DONE`), or `BACKGROUND_PROCESSES_RUNNING` (`WAITING`)                                                       |
-| 4     | `deriveSessionErrorReason`   | `SESSION_ERROR` (`WAITING`)                                                                                                                  |
-| 5     | `deriveLifecycleReason`      | `WAITING_FOR_SETUP`/`SETTING_UP` (`WORKING`) or `SETUP_FAILED` (`WAITING`)                                                                   |
-| 6     | `deriveActiveReason`         | `AGENT_WORKING`/`STARTING_SESSION` (`WORKING`)                                                                                               |
-| 7     | `deriveMonitoringReason`     | `PR_RECIPIENT_REQUIRED`/`PR_DELIVERY_ERROR`/`PR_UPDATES_PAUSED`/`PR_UPDATE_QUEUED` (`WAITING`)                                               |
-| 8     | `deriveRatchetTroubleReason` | `PR_DELIVERY_ERROR`/`MERGE_CONFLICT` (`WAITING`)                                                                                             |
-| 9     | `derivePrFlowReason`         | `WAITING_FOR_CI`/`FIXING_CI_FAILURES`/`FIXING_REVIEW_COMMENTS`/`CHECKING_PR` (`WORKING`), or `READY_TO_MERGE`/`READY_FOR_REVIEW` (`WAITING`) |
-| 10    | `deriveIdleReason`           | `NO_SESSION_STARTED`/`READY_FOR_NEXT_PROMPT` (`WAITING`, exhaustive fallback)                                                                |
+| Order | Function                     | Produces                                                                                                            |
+| ----- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1     | `deriveArchiveReason`        | `ARCHIVING`/`ARCHIVED` (column `null`, off the board)                                                               |
+| 2     | `derivePendingRequestReason` | `NEEDS_PERMISSION`/`NEEDS_PLAN_APPROVAL`/`NEEDS_ANSWER` (`WAITING`)                                                 |
+| 3     | `deriveTerminalPrReason`     | `MERGED` (`DONE`), `PR_CLOSED` (`DONE`), or `BACKGROUND_PROCESSES_RUNNING` (`WAITING`)                              |
+| 4     | `deriveSessionErrorReason`   | `SESSION_ERROR` (`WAITING`)                                                                                         |
+| 5     | `deriveLifecycleReason`      | `WAITING_FOR_SETUP`/`SETTING_UP` (`WORKING`) or `SETUP_FAILED` (`WAITING`)                                          |
+| 6     | `deriveActiveReason`         | `AGENT_WORKING`/`STARTING_SESSION` (`WORKING`)                                                                      |
+| 7     | `deriveMonitoringReason`     | `PR_RECIPIENT_REQUIRED`/`PR_DELIVERY_ERROR`/`PR_UPDATES_PAUSED`/`PR_UPDATE_QUEUED` (`WAITING`)                      |
+| 8     | `deriveRatchetTroubleReason` | `PR_DELIVERY_ERROR`/`MERGE_CONFLICT` (`WAITING`)                                                                    |
+| 9     | `derivePrFlowReason`         | `WAITING_FOR_CI` (`WORKING`), or `PR_NEEDS_ATTENTION`/`CHECKING_PR`/`READY_TO_MERGE`/`READY_FOR_REVIEW` (`WAITING`) |
+| 10    | `deriveIdleReason`           | `NO_SESSION_STARTED`/`READY_FOR_NEXT_PROMPT` (`WAITING`, exhaustive fallback)                                       |
 
 A pending request (2) outranks a terminal PR (3): an agent still waiting on the
 user keeps the card in Waiting instead of Done. While no session is working or
