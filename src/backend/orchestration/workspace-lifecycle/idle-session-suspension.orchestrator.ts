@@ -189,10 +189,19 @@ export class IdleSessionSuspension {
     }
   }
 
-  /** The check again, just before the stop: still eligible, still past its threshold. */
+  /**
+   * The check again, just before the stop: still eligible, and still past the
+   * threshold the current setting and workspace give, so turning the setting
+   * off or reopening a PR takes effect even for a candidate already found.
+   */
   private async stillIdle(candidate: IdleSuspensionCandidate): Promise<boolean> {
+    const minutes = await this.dependencies.getSuspendMinutes();
     const check = await this.dependencies.checkSession(candidate.sessionId);
-    if (!check.eligible || check.idleMs < candidate.thresholdMs) {
+    if (minutes === null || !check.eligible) {
+      return false;
+    }
+    const workspace = this.dependencies.findWorkspace(candidate.sessionId);
+    if (check.idleMs < idleThresholdMs(check, workspace, minutes * 60_000)) {
       return false;
     }
     const processes = await this.readProcessesOrNull();

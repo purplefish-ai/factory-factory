@@ -180,7 +180,6 @@ export class SessionDispatchService {
     return this.retry.stop();
   }
 
-  /** Keep messages queued during preparation so refresh cannot lose them. */
   /**
    * Dispatch work a stop would cut short: a run holding the claim, a steer, or
    * a scheduled retry (busy turn or workspace mail wake).
@@ -193,6 +192,7 @@ export class SessionDispatchService {
     );
   }
 
+  /** Keep messages queued during preparation so refresh cannot lose them. */
   tryDispatchNextMessage(dbSessionId: string, options: DispatchOptions = {}): Promise<void> {
     return applicationUpdateAdmission.run(() => this.dispatchAdmitted(dbSessionId, options));
   }

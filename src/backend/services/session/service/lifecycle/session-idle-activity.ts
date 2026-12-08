@@ -90,13 +90,17 @@ export class SessionIdleActivity {
    * reservation: nothing can start between this and the reservation, and work
    * that started earlier shows here (the prompt slot, the queue including a
    * batch being dispatched, a dispatch claim, steer or retry, a request, a
-   * background task). The reservation fences anything later.
+   * background task, a chat runtime not idle). Event ownership is fixed when
+   * a session is created, so the async check covers it. The reservation
+   * fences anything later.
    */
   isQuiescentNow(sessionId: string): boolean {
     const { runtimeManager, domain } = this.dependencies;
     const handle = runtimeManager.getBrowseClient(sessionId);
+    const browseOnly = runtimeManager.isBrowseOnlySession(sessionId);
     return (
       handle !== undefined &&
+      (browseOnly || this.dependencies.getRuntimeSnapshot(sessionId).phase === 'idle') &&
       !runtimeManager.isStopInProgress(sessionId) &&
       !runtimeManager.hasClientCreationOperation(sessionId) &&
       !runtimeManager.isSessionPromptInFlight(sessionId) &&

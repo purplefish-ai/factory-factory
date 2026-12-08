@@ -150,7 +150,7 @@ describe('ChatProviderDefaultsSection', () => {
     expect(updates()).toEqual([{ turnLimitMinutes: null }]);
   });
 
-  it('defaults idle suspension to 30 minutes and saves Never as null', async () => {
+  it('shows a saved 30-minute idle suspension and saves Never as null', async () => {
     const container = await render();
     expect(container.querySelector('#idle-session-suspend')?.textContent).toBe('After 30 minutes');
     await chooseOption(container, 'idle-session-suspend', 'Never');

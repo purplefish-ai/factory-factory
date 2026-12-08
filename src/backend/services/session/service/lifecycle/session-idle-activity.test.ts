@@ -25,6 +25,7 @@ function harness(
     eventOwned?: boolean;
     handle?: boolean;
     dispatchWork?: boolean;
+    unbound?: boolean;
   } = {}
 ) {
   let now = 1_000_000;
@@ -84,7 +85,9 @@ function harness(
   };
   const activity = new SessionIdleActivity(dependencies);
   activity.attach();
-  activity.configureDispatch(() => overrides.dispatchWork ?? false);
+  if (!overrides.unbound) {
+    activity.configureDispatch(() => overrides.dispatchWork ?? false);
+  }
   return {
     activity,
     domain,
@@ -189,31 +192,22 @@ describe('SessionIdleActivity', () => {
     [{ stopping: true }, false],
     [{ creating: true }, false],
     [{ handle: false }, false],
+    [{ phase: 'error' as const }, false],
+    [{ phase: 'starting' as const }, false],
+    [{ phase: 'stopping' as const }, false],
+    [{ browseOnly: true, phase: 'starting' as const }, true],
   ] as const)('reports %j as quiescent right now: %s', (overrides, expected) => {
     const { activity } = harness(overrides);
     expect(activity.isQuiescentNow('s-1')).toBe(expected);
   });
 
-  it('treats every session as busy until dispatch is bound', () => {
-    const activity = new SessionIdleActivity({
-      runtimeManager: {
-        getAllActiveProcesses: () => [],
-        getBrowseClient: () => undefined,
-        isBrowseOnlySession: () => false,
-        isStopInProgress: () => false,
-        hasClientCreationOperation: () => false,
-        isSessionPromptInFlight: () => false,
-      },
-      domain: unsafeCoerce<SessionIdleActivityDependencies['domain']>(new EventEmitter()),
-      getRuntimeSnapshot: () => ({
-        phase: 'idle',
-        processState: 'alive',
-        activity: 'IDLE',
-        updatedAt: '2026-12-08T00:00:00.000Z',
-      }),
-      isEventOwned: async () => false,
-    });
+  it('treats every session as busy until dispatch is bound', async () => {
+    const { activity } = harness({ unbound: true });
+
     expect(activity.isQuiescentNow('s-1')).toBe(false);
+    await expect(activity.checkSession('s-1')).resolves.toMatchObject({
+      reason: 'dispatch_pending',
+    });
   });
 
   it('stops scanning once its run is aborted', async () => {

@@ -792,6 +792,7 @@ export function createIdleSessionSuspension(
   services: Pick<
     ApplicationServices,
     | 'sessionIdleActivity'
+    | 'sessionDomainService'
     | 'sessionLifecycleService'
     | 'sessionDispatchService'
     | 'userSettingsQueryService'
@@ -809,7 +810,10 @@ export function createIdleSessionSuspension(
       suspend: (sessionId, checks) =>
         services.sessionLifecycleService.suspendIdleSession(sessionId, checks),
       dispatchQueued: async (sessionId) => {
-        if (sessionDomainService.getQueueLength(sessionId, { includeDispatching: false }) > 0) {
+        const queued = services.sessionDomainService.getQueueLength(sessionId, {
+          includeDispatching: false,
+        });
+        if (queued > 0) {
           await services.sessionDispatchService.tryDispatchNextMessage(sessionId);
         }
       },

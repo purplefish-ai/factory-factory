@@ -189,9 +189,9 @@ export class SessionLifecycleService {
   }
 
   /** See `SessionTerminationCoordinator.suspendIdleSession`. */
-  suspendIdleSession(sessionId: string, checks: IdleSuspendChecks): Promise<boolean> {
+  async suspendIdleSession(sessionId: string, checks: IdleSuspendChecks): Promise<boolean> {
     this.assertConfigured();
-    return this.dependencies.terminationCoordinator.suspendIdleSession(sessionId, checks);
+    return await this.dependencies.terminationCoordinator.suspendIdleSession(sessionId, checks);
   }
 
   async stopAllClients(timeoutMs = 5000): Promise<void> {

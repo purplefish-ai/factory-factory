@@ -119,11 +119,20 @@ describe('SessionTerminationCoordinator.suspendIdleSession', () => {
   });
 
   it('still settles the session when the runtime fails to stop cleanly', async () => {
-    const { coordinator, runtimeManager, repository, sessionDomainService } =
+    const { coordinator, runtimeManager, repository, sessionDomainService, scope, lifecycleGate } =
       createTerminationHarness();
+    const settle = vi.spyOn(scope, 'settle');
+    const completeStop = vi.spyOn(scope, 'completeStop');
     runtimeManager.stopAndQuiesce.mockRejectedValueOnce(new Error('group did not exit'));
 
     await expect(coordinator.suspendIdleSession('session-1', idle)).resolves.toBe(true);
+
+    expect(settle).toHaveBeenCalledWith('session-1', 'stop');
+    expect(completeStop).toHaveBeenCalledWith('session-1');
+    // The reservation was released, so later work is not fenced.
+    const next = lifecycleGate.reserveStop('session-1');
+    expect(next).not.toBeNull();
+    next?.release();
 
     expect(repository.updateSessionIfStatus).toHaveBeenCalled();
     expect(sessionDomainService.setRuntimeSnapshot).toHaveBeenLastCalledWith(

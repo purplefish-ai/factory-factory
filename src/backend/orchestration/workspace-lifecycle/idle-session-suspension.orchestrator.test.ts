@@ -66,6 +66,7 @@ function suspension(
       }
   );
   const isQuiescentNow = vi.fn((_sessionId: string) => quiescent);
+  const getSuspendMinutes = vi.fn(async (): Promise<number | null> => minutes);
   const suspend = vi.fn(
     async (_sessionId: string, checks: IdleSuspendChecks) =>
       (await checks.stillIdle()) && checks.quiescentNow()
@@ -73,7 +74,7 @@ function suspension(
   const dispatchQueued = vi.fn(async (_sessionId: string) => undefined);
   const job = new IdleSessionSuspension(
     {
-      getSuspendMinutes: async () => minutes,
+      getSuspendMinutes,
       checkSessions,
       checkSession,
       isQuiescentNow,
@@ -86,6 +87,7 @@ function suspension(
   );
   return {
     job,
+    getSuspendMinutes,
     readProcesses,
     checkSessions,
     checkSession,
@@ -243,6 +245,30 @@ describe('IdleSessionSuspension', () => {
   it('declines when the session was active again since it was found idle', async () => {
     const { job, suspend } = suspension([eligible('chatty', 45 * MINUTE)], {
       recheck: (sessionId) => eligible(sessionId, 0),
+    });
+
+    await job.run(signal);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+  });
+
+  it('declines when the setting was turned off after the session was found', async () => {
+    const { job, suspend, getSuspendMinutes } = suspension([eligible('quiet', 45 * MINUTE)]);
+    getSuspendMinutes.mockResolvedValueOnce(30).mockResolvedValue(null);
+
+    await job.run(signal);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+  });
+
+  it('declines when the workspace PR reopened after the session was found', async () => {
+    const workspaces: Record<string, IdleSessionWorkspace> = {
+      merged: { workspaceId: 'ws', prState: 'MERGED' },
+    };
+    const { job, suspend } = suspension([eligible('merged', 15 * MINUTE)], { workspaces });
+    suspend.mockImplementationOnce(async (_id, checks) => {
+      workspaces.merged = { workspaceId: 'ws', prState: 'OPEN' };
+      return (await checks.stillIdle()) && checks.quiescentNow();
     });
 
     await job.run(signal);

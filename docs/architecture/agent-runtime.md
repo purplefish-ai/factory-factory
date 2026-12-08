@@ -136,13 +136,15 @@ including after a browsing runtime is promoted to active use.
 
 An idle session is suspended rather than stopped
 (`SessionTerminationCoordinator.suspendIdleSession`, driven by the
-`idle-session-suspension` job and `sessionIdleActivity`): it rechecks that
-nothing is running (no prompt, request, queued message, dispatch claim, steer or
-retry, background task of any kind, or shell under the adapter), the last check
-in the same tick as the stop reservation so a declined suspend never fences work
-in flight, then stops the runtime and persists `IDLE`, but writes no lifecycle
-row and keeps the queue, PR delivery and ratchet sessions. The next dispatch
-starts the runtime and loads the stored conversation, as after a restart
+`idle-session-suspension` job and `sessionIdleActivity`, whose idle clock any
+runtime change, hook, pending request or committed message restarts): it
+rechecks that nothing is running (no prompt, request, queued message, dispatch
+claim, steer or retry, background task of any kind, or shell under the adapter),
+the last check in the same tick as the stop reservation so a declined suspend
+never fences work in flight, then stops the runtime and persists `IDLE`, but
+writes no lifecycle row and keeps the queue, PR delivery and ratchet sessions.
+The next dispatch starts the runtime and loads the stored conversation, as after
+a restart
 ([why](../decisions/2026-12-08-idle-sessions-are-suspended-not-stopped.md)).
 
 Graceful server shutdown persists active sessions as `IDLE`, matching explicit
