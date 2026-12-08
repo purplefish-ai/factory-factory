@@ -3,7 +3,7 @@ import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
 } from '@/shared/acp-protocol/sdk-types';
-import { isExitPlanModeRequest, isUserQuestionRequest } from '@/shared/pending-request-types';
+import { conversationKind } from './audit-conversation';
 
 type Decision = 'allowed' | 'denied' | 'cancelled';
 
@@ -25,20 +25,12 @@ function inputOf(request: RequestPermissionRequest): Record<string, unknown> | u
     typeof raw === 'object' && raw !== null && !Array.isArray(raw)
       ? (raw as Record<string, unknown>)
       : {};
-  const toolName = request.toolCall.title ?? '';
-  // Questions and elicitations (a form, a URL to authorize) are conversation, not
-  // tool calls. Their text can hold secrets or a token in a URL, so none is kept.
-  if (
-    typeof input.type === 'string' &&
-    ['AskUserQuestion', 'FormElicitation', 'UrlElicitation'].includes(input.type)
-  ) {
+  // The same rule as the intent and the outcome, so a call is treated alike at all three.
+  const conversation = conversationKind(request.toolCall.title ?? undefined, input);
+  if (conversation === 'question') {
     return undefined;
   }
-  if (isUserQuestionRequest({ toolName, input })) {
-    return undefined;
-  }
-  // A plan is prose for the person, not an action; the decision is what matters.
-  return isExitPlanModeRequest({ toolName, input }) ? {} : input;
+  return conversation === 'plan' ? {} : input;
 }
 
 /** The observer's own copy, so nothing it does can reach the request's object or another observer's event. */
