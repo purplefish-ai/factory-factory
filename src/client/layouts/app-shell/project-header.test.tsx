@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ProjectHeaderNavigation } from './project-header';
 
 vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
@@ -40,15 +41,20 @@ it('shows the explicit archived project alongside active project choices without
     await act(() =>
       root.render(
         <MemoryRouter initialEntries={['/projects/archived/agents/task?old=1']}>
-          <ProjectHeaderNavigation
-            project={{ id: 'archived-id', slug: 'archived', name: 'Archived owner' }}
-          />
+          <TooltipProvider>
+            <ProjectHeaderNavigation
+              project={{ id: 'archived-id', slug: 'archived', name: 'Archived owner' }}
+            />
+          </TooltipProvider>
         </MemoryRouter>
       )
     );
     expect(container.querySelector('button[aria-label^="Open project menu"]')).not.toBeNull();
     expect(container.querySelector('nav')).toBeNull();
-    expect(container.querySelector('a')).toBeNull();
+    // The project name's board link is the only link; there are no section tabs.
+    expect([...container.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      '/projects/archived/workspaces',
+    ]);
     await act(() =>
       container
         .querySelector('[aria-label^="Open project menu"]')

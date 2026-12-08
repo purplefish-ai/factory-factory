@@ -5,6 +5,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
 import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
+import { stubRadixLayout } from '@/client/testing/user-settings-queries.test-harness';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { settle, waitForCheck } from '@/test-utils/react-act';
 import { ReviewDashboard } from './review-dashboard';
 
@@ -41,7 +43,8 @@ const reviewRequests = {
   error: null,
 };
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Tooltips reopen when focus returns to their trigger after a menu closes.
+  stubRadixLayout();
   vi.clearAllMocks();
   vi.spyOn(window, 'open').mockImplementation(mocks.open);
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
@@ -71,7 +74,9 @@ async function render() {
         }}
       >
         <MemoryRouter initialEntries={['/projects/beta/reviews']}>
-          <ProjectHeaderNavigation project={{ id: 'b', slug: 'beta', name: 'Beta' }} />
+          <TooltipProvider>
+            <ProjectHeaderNavigation project={{ id: 'b', slug: 'beta', name: 'Beta' }} />
+          </TooltipProvider>
           <ReviewDashboard project={{ id: 'b', githubOwner: 'o', githubRepo: 'r' }} />
         </MemoryRouter>
       </StoryTrpcProvider>

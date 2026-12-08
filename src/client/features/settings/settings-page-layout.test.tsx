@@ -3,6 +3,8 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { stubRadixLayout } from '@/client/testing/user-settings-queries.test-harness';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { SettingsPageLayout } from './settings-page-layout';
 
 const mocks = vi.hoisted(() => ({
@@ -39,13 +41,16 @@ vi.mock('@/client/data/trpc', () => ({
 function Page() {
   const { pathname } = useLocation();
   return (
-    <SettingsPageLayout>
-      <output>{pathname}</output>
-    </SettingsPageLayout>
+    <TooltipProvider>
+      <SettingsPageLayout>
+        <output>{pathname}</output>
+      </SettingsPageLayout>
+    </TooltipProvider>
   );
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Tooltips reopen when focus returns to their trigger after a menu closes.
+  stubRadixLayout();
   mocks.isMobile = false;
   mocks.selectedProjectSlug = 'alpha';
   mocks.projectsError = null;
@@ -93,6 +98,24 @@ it.each(['/admin', '/admin/appearance', '/admin/system', '/admin/logs'])(
     }
   }
 );
+
+it('opens the selected project board from the desktop project name', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    await act(() =>
+      root.render(
+        <MemoryRouter initialEntries={['/admin']}>
+          <Page />
+        </MemoryRouter>
+      )
+    );
+    await act(() => container.querySelector<HTMLAnchorElement>('header a[title="Alpha"]')?.click());
+    expect(container.querySelector('output')?.textContent).toBe('/projects/alpha/workspaces');
+  } finally {
+    await act(() => root.unmount());
+  }
+});
 
 it('keeps the project menu enabled when there is no selection', async () => {
   mocks.selectedProjectSlug = '';

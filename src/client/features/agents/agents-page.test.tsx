@@ -11,6 +11,8 @@ import { z } from 'zod';
 import { createAppQueryClient } from '@/client/data/query-client';
 import { trpc } from '@/client/data/trpc';
 import { ProjectHeaderNavigation } from '@/client/layouts/app-shell/project-header';
+import { stubRadixLayout } from '@/client/testing/user-settings-queries.test-harness';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import {
   applyAgentPhoneLayout,
@@ -269,23 +271,25 @@ function render(path = '/projects/owner-slug/agents/agent') {
     root.render(
       <trpc.Provider client={client} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={[path]}>
-            <SummaryProbe />
-            <Routes>
-              <Route
-                path="/projects/:slug/agents/:id?"
-                element={
-                  <>
-                    <ScopedPage />
-                    <Location />
-                    <HeaderProjectSwitch />
-                    <ReturnToOwner />
-                    <OpenCurrentIndex />
-                  </>
-                }
-              />
-            </Routes>
-          </MemoryRouter>
+          <TooltipProvider>
+            <MemoryRouter initialEntries={[path]}>
+              <SummaryProbe />
+              <Routes>
+                <Route
+                  path="/projects/:slug/agents/:id?"
+                  element={
+                    <>
+                      <ScopedPage />
+                      <Location />
+                      <HeaderProjectSwitch />
+                      <ReturnToOwner />
+                      <OpenCurrentIndex />
+                    </>
+                  }
+                />
+              </Routes>
+            </MemoryRouter>
+          </TooltipProvider>
         </QueryClientProvider>
       </trpc.Provider>
     )
@@ -304,7 +308,9 @@ function button(text: string, scope: ParentNode = document): HTMLButtonElement {
   return found;
 }
 beforeEach(() => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  // Also sets IS_REACT_ACT_ENVIRONMENT. Tooltips reopen when focus returns to
+  // their trigger after a menu closes, and Radix measures them.
+  stubRadixLayout();
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -329,6 +335,7 @@ afterEach(() => {
   actFlushSync(() => root.unmount());
   queryClient.clear();
   container.remove();
+  vi.unstubAllGlobals();
 });
 describe('AgentsPage coordination', () => {
   it('resolves a deep link independently from stale project selection and links to its owner', async () => {

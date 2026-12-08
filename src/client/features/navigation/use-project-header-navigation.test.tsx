@@ -4,6 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectSelectorDropdown } from '@/client/components/project-selector';
+import { stubRadixLayout } from '@/client/testing/user-settings-queries.test-harness';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { useProjectHeaderNavigation } from './use-project-header-navigation';
 
 const selectProjectSlug = vi.hoisted(() => vi.fn());
@@ -61,7 +63,8 @@ function HeaderSwitch() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Tooltips reopen when focus returns to their trigger after a menu closes.
+  stubRadixLayout();
 });
 afterEach(() => {
   document.body.innerHTML = '';
@@ -116,7 +119,7 @@ function HeaderMenuSwitch() {
   const navigation = useProjectHeaderNavigation();
   const location = useLocation();
   return (
-    <>
+    <TooltipProvider>
       <ProjectSelectorDropdown
         selectedProjectSlug="alpha"
         onProjectChange={navigation.handleProjectChange}
@@ -130,7 +133,7 @@ function HeaderMenuSwitch() {
         {location.pathname}
         {location.search}
       </output>
-    </>
+    </TooltipProvider>
   );
 }
 it.each(['primary', 'modified'])(

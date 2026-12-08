@@ -5,6 +5,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppHeaderProvider, useAppHeaderSetters } from '@/client/components/app-header-context';
 import { setPendingWorkspace } from '@/client/data/pending-workspace';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import WorkspaceDetailPage from './detail';
 
 vi.mock('@/client/features/navigation/navigation-context', async (importOriginal) => ({
@@ -71,7 +72,13 @@ async function fixture(id: string, loadCreatedWorkspace?: () => Promise<null>) {
   );
   const container = document.createElement('div');
   const root = createRoot(container);
-  await act(async () => root.render(<RouterProvider router={router} />));
+  await act(async () =>
+    root.render(
+      <TooltipProvider>
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    )
+  );
   return { router, container, root };
 }
 

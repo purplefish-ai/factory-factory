@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { SettingsPage } from './settings-page';
 
 const mocks = vi.hoisted(() => ({
@@ -217,6 +218,21 @@ function createStorageStub(): Storage {
 }
 
 beforeEach(() => {
+  // Tooltips reopen when focus returns to their trigger after a menu closes.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {
+        // jsdom does no layout.
+      }
+      unobserve() {
+        // jsdom does no layout.
+      }
+      disconnect() {
+        // jsdom does no layout.
+      }
+    }
+  );
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     writable: true,
@@ -226,6 +242,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   document.body.innerHTML = '';
   localStorage.clear();
   mocks.statsError = null;
@@ -257,16 +274,20 @@ function renderAdmin(path = '/admin', initialEntries = [path]) {
   flushSync(() => {
     root.render(
       createElement(
-        MemoryRouter,
-        { initialEntries },
-        createElement(BackButton),
+        TooltipProvider,
+        null,
         createElement(
-          Routes,
-          null,
-          createElement(Route, {
-            path: '/admin/:section?',
-            element: createElement(SettingsRoute),
-          })
+          MemoryRouter,
+          { initialEntries },
+          createElement(BackButton),
+          createElement(
+            Routes,
+            null,
+            createElement(Route, {
+              path: '/admin/:section?',
+              element: createElement(SettingsRoute),
+            })
+          )
         )
       )
     );

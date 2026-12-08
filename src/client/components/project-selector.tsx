@@ -2,6 +2,7 @@ import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { IconButton } from '@/client/components/icon-button';
 import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -93,6 +94,11 @@ export function ProjectSelectorDropdown({
     observer.observe(name);
     return () => observer.disconnect();
   }, [isMobile, selectedProjectId, selectedProjectName]);
+  // On desktop the name links to the board and only the caret opens the menu;
+  // phones keep the whole name as the menu trigger.
+  const openBoard = isMobile || !selectedProject ? undefined : onCurrentProjectSelect;
+  const nameLinkRef = useRef<HTMLAnchorElement>(null);
+  const [menuAlignOffset, setMenuAlignOffset] = useState(0);
   const { pathname, search } = useLocation();
 
   // Keep browser link behavior for new tabs/windows and middle clicks. Only
@@ -125,40 +131,71 @@ export function ProjectSelectorDropdown({
         onOpenChange={(value) => {
           setOpen(value);
           if (value) {
+            // Start the menu under the name link rather than the caret.
+            setMenuAlignOffset(-(nameLinkRef.current?.offsetWidth ?? 0));
             onMenuOpen?.();
           }
         }}
       >
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            id={triggerId}
-            aria-label={`Open project menu: ${selectedProjectName}`}
-            title={selectedProjectName}
-            className={cn(
-              'flex min-w-0 items-center gap-1 hover:text-foreground focus-ring',
-              DEFAULT_PROJECT_BUTTON_CLASS,
-              projectButtonClassName,
-              triggerClassName
-            )}
-          >
-            <span className="relative grid min-w-[3em] text-left">
-              <span
-                ref={nameRef}
-                className={cn('col-start-1 row-start-1 truncate', compact && 'invisible')}
+        {openBoard ? (
+          // The name truncates first; the caret gives way only once the name is
+          // gone, as in a crowded installed-app title bar.
+          <div className="flex min-w-0 max-w-[18rem] items-center">
+            <Link
+              ref={nameLinkRef}
+              to={getProjectSectionPath(selectedProjectSlug, 'workspaces')}
+              title={selectedProjectName}
+              onClick={(event) => activateLink(event, openBoard)}
+              className={cn(
+                'flex h-7 min-w-0 shrink-[9999] items-center pl-1 text-sm font-semibold text-foreground hover:underline focus-ring',
+                projectButtonClassName
+              )}
+            >
+              <span className="truncate">{selectedProjectName}</span>
+            </Link>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                id={triggerId}
+                label={`Open project menu: ${selectedProjectName}`}
+                size="icon-xs"
+                className={cn('min-w-0 shrink text-foreground', triggerClassName)}
               >
-                {selectedProjectName}
-              </span>
-              {compact ? (
-                <span className="absolute inset-0 truncate">
-                  {getProjectInitials(selectedProjectName)}
+                <CaretUpDownIcon aria-hidden className="size-3.5 opacity-70" />
+              </IconButton>
+            </DropdownMenuTrigger>
+          </div>
+        ) : (
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              id={triggerId}
+              aria-label={`Open project menu: ${selectedProjectName}`}
+              title={selectedProjectName}
+              className={cn(
+                'flex min-w-0 items-center gap-1 hover:text-foreground focus-ring',
+                DEFAULT_PROJECT_BUTTON_CLASS,
+                projectButtonClassName,
+                triggerClassName
+              )}
+            >
+              <span className="relative grid min-w-[3em] text-left">
+                <span
+                  ref={nameRef}
+                  className={cn('col-start-1 row-start-1 truncate', compact && 'invisible')}
+                >
+                  {selectedProjectName}
                 </span>
-              ) : null}
-            </span>
-            <CaretUpDownIcon aria-hidden className="size-3 shrink-0 opacity-70 md:size-3.5" />
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+                {compact ? (
+                  <span className="absolute inset-0 truncate">
+                    {getProjectInitials(selectedProjectName)}
+                  </span>
+                ) : null}
+              </span>
+              <CaretUpDownIcon aria-hidden className="size-3 shrink-0 opacity-70 md:size-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+        )}
+        <DropdownMenuContent align="start" alignOffset={menuAlignOffset}>
           {projects?.map((project) => {
             const isCurrent = project.slug === selectedProjectSlug;
             const openCurrent = isCurrent && onCurrentProjectSelect;

@@ -230,6 +230,14 @@ for (const width of [375, 768, 810, 1024, 1280]) {
       })
     ).toBeVisible();
     await page.keyboard.press('Escape');
+    if (width >= 768) {
+      // Desktop returns focus to the menu caret, which shows its tooltip. While
+      // any tooltip shows the next opens at once, so the Pull requests tooltip
+      // would open over its menu below and take that menu's Escape.
+      await expect(page.getByRole('tooltip', { name: /Open project menu/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    }
     await page.getByRole('combobox', { name: /Open workspace menu/ }).click();
     await expect(page.getByText('Waiting · 0')).toBeVisible();
     await page.keyboard.press('Escape');
