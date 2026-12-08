@@ -22,6 +22,7 @@ function makeInput(
     ratchetEnabled: false,
     hasMergeConflict: false,
     dispatchStalled: false,
+    hasBackgroundProcesses: false,
     flowState: {
       phase: 'NO_PR',
       ciObservation: 'CHECKS_UNKNOWN',

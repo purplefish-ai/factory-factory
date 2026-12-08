@@ -34,6 +34,7 @@ export function buildWorkspaceSessionSummaries(
   return sessions.map((session) => {
     const runtime = getRuntimeSnapshot(session.id);
     const pendingRequest = pendingRequests.get(session.id);
+    const backgroundTaskCount = runtime.work?.backgroundTasks.length ?? 0;
     return {
       sessionId: session.id,
       name: session.name,
@@ -50,6 +51,7 @@ export function buildWorkspaceSessionSummaries(
       lastExit: runtime.lastExit ?? null,
       errorMessage: runtime.errorMessage ?? null,
       pendingRequestType: pendingRequest ? getPendingRequestType(pendingRequest) : null,
+      ...(backgroundTaskCount > 0 ? { backgroundTaskCount } : {}),
     };
   });
 }

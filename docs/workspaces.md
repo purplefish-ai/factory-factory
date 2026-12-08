@@ -239,10 +239,14 @@ silent `WAITING`.
 - `pendingRequestType`, `hasSessionRuntimeError`;
 - `flowPhase`, `ciObservation`, `prState`, `prCiStatus`, `ratchetState`;
 - `ratchetEnabled`, `hasMergeConflict`, `dispatchStalled`;
-- `mode`, `autoIterationStatus`.
+- `mode`, `autoIterationStatus`;
+- `hasBackgroundProcesses`: a session summary's `backgroundTaskCount` (agent
+  background tasks, shells included) or a `STARTING`/`RUNNING` `runScriptStatus`
+  (`hasWorkspaceBackgroundProcesses`).
 
-`runScriptStatus` is not an input — the dev server has no status-reason code —
-and `ratchetDispatchOutcome`/`ratchetDispatchRetryCount` are not read directly;
+Only a merged or closed PR reads `hasBackgroundProcesses`; before that the dev
+server and agent shells do not change the reason, so they cannot mask it.
+`ratchetDispatchOutcome`/`ratchetDispatchRetryCount` are not read directly;
 `dispatchStalled` subsumes the retry-exhaustion check below.
 
 The reason is the first non-null result of these functions, tried in order:
@@ -250,20 +254,23 @@ The reason is the first non-null result of these functions, tried in order:
 | Order | Function                     | Produces                                                                                                                                     |
 | ----- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1     | `deriveArchiveReason`        | `ARCHIVING`/`ARCHIVED` (column `null`, off the board)                                                                                        |
-| 2     | `deriveTerminalPrReason`     | `MERGED` (`DONE`) or `PR_CLOSED` (`DONE`)                                                                                                    |
-| 3     | `deriveBlockingReason`       | `NEEDS_PERMISSION`/`NEEDS_PLAN_APPROVAL`/`NEEDS_ANSWER`/`SESSION_ERROR` (`WAITING`)                                                          |
+| 2     | `derivePendingRequestReason` | `NEEDS_PERMISSION`/`NEEDS_PLAN_APPROVAL`/`NEEDS_ANSWER` (`WAITING`)                                                                          |
+| 3     | `deriveTerminalPrReason`     | `MERGED` (`DONE`), `PR_CLOSED` (`DONE`), or `BACKGROUND_PROCESSES_RUNNING` (`WAITING`)                                                       |
+| 3a    | `deriveSessionErrorReason`   | `SESSION_ERROR` (`WAITING`)                                                                                                                  |
 | 4     | `deriveLifecycleReason`      | `SETTING_UP` (`WORKING`) or `SETUP_FAILED` (`WAITING`)                                                                                       |
 | 5     | `deriveActiveReason`         | `AGENT_WORKING`/`STARTING_SESSION`/`AUTO_ITERATING` (`WORKING`)                                                                              |
 | 6     | `deriveRatchetTroubleReason` | `RATCHET_STALLED`/`FIXING_MERGE_CONFLICT`/`MERGE_CONFLICT`                                                                                   |
 | 7     | `derivePrFlowReason`         | `WAITING_FOR_CI`/`FIXING_CI_FAILURES`/`FIXING_REVIEW_COMMENTS`/`CHECKING_PR` (`WORKING`), or `READY_TO_MERGE`/`READY_FOR_REVIEW` (`WAITING`) |
 | 8     | `deriveIdleReason`           | `NO_SESSION_STARTED`/`READY_FOR_NEXT_PROMPT` (`WAITING`, exhaustive fallback)                                                                |
 
-Terminal PR state (2) deliberately outranks a pending request or session error
-(3): a merged or closed PR is reported as such even when a permission request or
-runtime error would otherwise win. That precedence is preserved from the
-derivation this one replaced. Archive state (1) outranks everything, including a
-terminal PR — an archiving workspace with a merged PR still reads as
-`ARCHIVING`, not `MERGED`.
+A pending request (2) outranks a terminal PR (3): an agent still waiting on the
+user keeps the card in Waiting instead of Done. Terminal PR state (3) outranks a
+session error (3a), a FAILED lifecycle and everything below it. A merged or
+closed PR whose workspace still runs agent background tasks or a dev server
+reads `BACKGROUND_PROCESSES_RUNNING` in Waiting, because the user still owns
+stopping them; it reads `MERGED` or `PR_CLOSED` once they end. Archive state (1)
+outranks everything, including a terminal PR — an archiving workspace with a
+merged PR still reads as `ARCHIVING`, not `MERGED`.
 
 `deriveRatchetTroubleReason` (6) is where the old per-read exhausted-retry rule
 now lives, as persisted state rather than a recomputation: `dispatchStalled` on
@@ -497,7 +504,10 @@ the current model.
 1. Archive state is handled before every visible Kanban column, including a
    terminal PR: an archiving workspace with a merged PR still reads as
    `ARCHIVING`, not `MERGED`.
-2. Terminal PR state wins over human-attention and automation-owned states.
+2. A pending request wins over terminal PR state. Terminal PR state wins over a
+   session error and automation-owned states, and reads
+   `BACKGROUND_PROCESSES_RUNNING` (Waiting) while agent background tasks or a
+   dev server still run.
 3. Human-attention state (a pending request or a session runtime error) wins
    over active session, Ratchet-stalled, and flow state.
    Ratchet-stalled/merge-conflict state is checked after active session and

@@ -47,6 +47,7 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'CHECKING_PR',
   'MERGED',
   'PR_CLOSED',
+  'BACKGROUND_PROCESSES_RUNNING',
   'READY_TO_MERGE',
   'READY_FOR_REVIEW',
   'NO_SESSION_STARTED',
@@ -84,6 +85,12 @@ export interface WorkspaceStatusReasonInput {
   hasMergeConflict: boolean;
   dispatchStalled: boolean;
   prMonitoring?: PRMonitoringProjection;
+  /**
+   * Agent background tasks (shells included) or the workspace dev server are
+   * still running. Only a merged or closed PR reads this: it keeps the card out
+   * of Done while something the workspace started is still alive.
+   */
+  hasBackgroundProcesses: boolean;
 }
 
 type OptionalWorkspaceStatusReason = WorkspaceStatusReason | null;
@@ -102,8 +109,9 @@ export function deriveWorkspaceStatusReason(
 ): WorkspaceStatusReason {
   return (
     deriveArchiveReason(input) ??
+    derivePendingRequestReason(input) ??
     deriveTerminalPrReason(input) ??
-    deriveBlockingReason(input) ??
+    deriveSessionErrorReason(input) ??
     deriveLifecycleReason(input) ??
     deriveActiveReason(input) ??
     deriveMonitoringReason(input) ??
@@ -113,7 +121,13 @@ export function deriveWorkspaceStatusReason(
   );
 }
 
-function deriveBlockingReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
+/**
+ * A request the agent is blocked on. It outranks a merged or closed PR: the
+ * agent is still waiting on the user, so the card must not sit in Done.
+ */
+function derivePendingRequestReason(
+  input: WorkspaceStatusReasonInput
+): OptionalWorkspaceStatusReason {
   switch (input.pendingRequestType) {
     case 'permission_request':
       return reason('NEEDS_PERMISSION', 'Needs permission', 'attention', true);
@@ -123,6 +137,12 @@ function deriveBlockingReason(input: WorkspaceStatusReasonInput): OptionalWorksp
       return reason('NEEDS_ANSWER', 'Needs your answer', 'attention', true);
   }
 
+  return null;
+}
+
+function deriveSessionErrorReason(
+  input: WorkspaceStatusReasonInput
+): OptionalWorkspaceStatusReason {
   if (input.hasSessionRuntimeError) {
     return reason('SESSION_ERROR', 'Session error', 'danger', true);
   }
@@ -254,10 +274,12 @@ function deriveRatchetTroubleReason(
 /**
  * Terminal PRs describe an idle workspace, but a new chat can still do work.
  *
- * Split out of `derivePrFlowReason`, and run ahead of the whole rest of the
- * chain, so an idle merged or closed PR is reported as such even when a stale
- * pending request, session error, or FAILED lifecycle would otherwise win.
- * Starting or active sessions use the normal blocking/lifecycle/activity rules.
+ * Split out of `derivePrFlowReason`, and run ahead of the rest of the chain
+ * except archive state and pending requests, so an idle merged or closed PR is
+ * reported as such even when a session error or FAILED lifecycle would
+ * otherwise win. Starting or active sessions use the normal
+ * lifecycle/activity rules. Background processes keep a terminal PR in
+ * Waiting, because the user still owns stopping them.
  */
 function deriveTerminalPrReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
   if (input.isWorking || input.isSessionStarting) {
@@ -269,10 +291,25 @@ function deriveTerminalPrReason(input: WorkspaceStatusReasonInput): OptionalWork
     input.prState === 'MERGED' ||
     input.ratchetState === 'MERGED'
   ) {
-    return reason('MERGED', 'Merged', 'merged');
+    return input.hasBackgroundProcesses
+      ? reason(
+          'BACKGROUND_PROCESSES_RUNNING',
+          'Merged · background processes running',
+          'waiting',
+          true
+        )
+      : reason('MERGED', 'Merged', 'merged');
   }
 
   if (input.prState === 'CLOSED') {
+    if (input.hasBackgroundProcesses) {
+      return reason(
+        'BACKGROUND_PROCESSES_RUNNING',
+        'PR closed · background processes running',
+        'waiting',
+        true
+      );
+    }
     // Closed (unmerged) PRs read as red, matching GitHub and the PR state chips.
     return reason('PR_CLOSED', 'PR closed', 'danger');
   }

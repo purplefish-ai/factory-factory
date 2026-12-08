@@ -193,6 +193,42 @@ describe('workspace snapshot cache projections', () => {
     expect(projectSnapshotToWorkspace(entry).statusReason.code).toBe('SETUP_FAILED');
   });
 
+  it.each([
+    { label: 'a running dev server', overrides: { runScriptStatus: 'RUNNING' as const } },
+    {
+      label: 'an agent background shell',
+      overrides: {
+        sessionSummaries: [
+          {
+            sessionId: 's-1',
+            name: null,
+            workflow: null,
+            model: null,
+            persistedStatus: 'RUNNING' as const,
+            runtimePhase: 'idle' as const,
+            processState: 'alive' as const,
+            activity: 'IDLE' as const,
+            updatedAt: '2026-01-01T00:00:00.000Z',
+            lastExit: null,
+            backgroundTaskCount: 1,
+          },
+        ],
+      },
+    },
+  ])('keeps a legacy merged PR with $label in Waiting when re-deriving', ({ overrides }) => {
+    const entry = makeEntry({
+      prs: [],
+      prState: 'MERGED',
+      isWorking: false,
+      pendingRequestType: null,
+      ...overrides,
+    });
+    expect(projectSnapshotToWorkspace(entry)).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING' },
+    });
+  });
+
   it('synthesizes a legacy PR association for both cache projections', () => {
     const entry = makeEntry({
       prs: [],

@@ -1,4 +1,4 @@
-import type { SessionStatus } from '@/shared/core';
+import type { RunScriptStatus, SessionStatus } from '@/shared/core';
 import type { SessionHookActivity } from './acp-protocol/runtime-observation';
 import type { AcpBackgroundTask } from './acp-protocol/subagents';
 import type { PendingRequestType } from './pending-request-types';
@@ -45,6 +45,12 @@ export interface SessionSummary {
   errorMessage?: string | null;
   /** The interactive request blocking this session on the user, if any. */
   pendingRequestType?: PendingRequestType | null;
+  /**
+   * Background tasks the agent started that are still running, shells
+   * included. Shells never make a session working, but they are still
+   * processes the workspace owns.
+   */
+  backgroundTaskCount?: number;
 }
 
 export interface SessionWorkState {
@@ -207,6 +213,25 @@ export function hasStartingSessionSummary(
 ): boolean {
   return summaries.some(
     (summary) => summary.runtimePhase === 'starting' || summary.runtimePhase === 'loading'
+  );
+}
+
+/** A session still running background tasks it started, shells included. */
+export function hasBackgroundWorkSessionSummary(
+  summaries: Pick<SessionSummary, 'backgroundTaskCount'>[]
+): boolean {
+  return summaries.some((summary) => (summary.backgroundTaskCount ?? 0) > 0);
+}
+
+/** Background tasks any session started, or a dev server starting or running. */
+export function hasWorkspaceBackgroundProcesses(input: {
+  sessionSummaries: Pick<SessionSummary, 'backgroundTaskCount'>[];
+  runScriptStatus: RunScriptStatus | null | undefined;
+}): boolean {
+  return (
+    hasBackgroundWorkSessionSummary(input.sessionSummaries) ||
+    input.runScriptStatus === 'STARTING' ||
+    input.runScriptStatus === 'RUNNING'
   );
 }
 

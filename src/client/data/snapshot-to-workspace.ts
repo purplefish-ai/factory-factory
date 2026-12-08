@@ -5,6 +5,7 @@ import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import {
   findWorkspaceSessionRuntimeError,
   hasStartingSessionSummary,
+  hasWorkspaceBackgroundProcesses,
 } from '@/shared/session-runtime';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSelection, type WorkspacePullRequest } from '@/shared/workspace-pr';
@@ -125,6 +126,10 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
           hasMergeConflict: prSummary.hasMergeConflict,
           dispatchStalled: false,
           prMonitoring: entry.prMonitoring,
+          hasBackgroundProcesses: hasWorkspaceBackgroundProcesses({
+            sessionSummaries: entry.sessionSummaries,
+            runScriptStatus: entry.runScriptStatus,
+          }),
         });
   return {
     prSummary,

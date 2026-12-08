@@ -19,6 +19,7 @@ const base: WorkspaceStatusReasonInput = {
   ratchetEnabled: true,
   hasMergeConflict: false,
   dispatchStalled: false,
+  hasBackgroundProcesses: false,
 };
 it('reports a queued update as waiting until the recipient is actually working', () => {
   expect(

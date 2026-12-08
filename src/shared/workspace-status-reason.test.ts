@@ -21,6 +21,7 @@ function makeInput(
     hasMergeConflict: false,
     ratchetEnabled: false,
     dispatchStalled: false,
+    hasBackgroundProcesses: false,
     ...overrides,
   };
 }
@@ -293,12 +294,63 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'PR_DELIVERY_ERROR', tone: 'attention', needsUser: true });
   });
 
-  it('lets a merged PR outrank a pending permission request', () => {
+  // A merged PR used to outrank a pending request, which put a card in Done
+  // while its agent was still waiting on the user.
+  it.each(['permission_request', 'plan_approval', 'user_question'] as const)(
+    'lets a pending %s outrank a merged or closed PR',
+    (pendingRequestType) => {
+      for (const prState of ['MERGED', 'CLOSED'] as const) {
+        expect(
+          deriveWorkspaceStatusReason(makeInput({ prState, pendingRequestType }))
+        ).toMatchObject({ needsUser: true, tone: 'attention' });
+      }
+    }
+  );
+
+  it('keeps a merged or closed PR with background processes out of Done', () => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ prState: 'MERGED', hasBackgroundProcesses: true }))
+    ).toEqual({
+      code: 'BACKGROUND_PROCESSES_RUNNING',
+      label: 'Merged · background processes running',
+      tone: 'waiting',
+      needsUser: true,
+    });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ flowPhase: 'MERGED', hasBackgroundProcesses: true }))
+    ).toMatchObject({ code: 'BACKGROUND_PROCESSES_RUNNING' });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ prState: 'CLOSED', hasBackgroundProcesses: true }))
+    ).toEqual({
+      code: 'BACKGROUND_PROCESSES_RUNNING',
+      label: 'PR closed · background processes running',
+      tone: 'waiting',
+      needsUser: true,
+    });
+  });
+
+  it('ignores background processes before a PR is merged or closed', () => {
+    expect(deriveWorkspaceStatusReason(makeInput({ hasBackgroundProcesses: true }))).toMatchObject({
+      code: 'READY_FOR_NEXT_PROMPT',
+    });
     expect(
       deriveWorkspaceStatusReason(
-        makeInput({ prState: 'MERGED', pendingRequestType: 'permission_request' })
+        makeInput({
+          prState: 'OPEN',
+          flowPhase: 'READY',
+          ciObservation: 'CHECKS_PASSED',
+          hasBackgroundProcesses: true,
+        })
       )
-    ).toMatchObject({ code: 'MERGED' });
+    ).toMatchObject({ code: 'READY_TO_MERGE' });
+  });
+
+  it('lets a working agent outrank background processes on a merged PR', () => {
+    expect(
+      deriveWorkspaceStatusReason(
+        makeInput({ prState: 'MERGED', isWorking: true, hasBackgroundProcesses: true })
+      )
+    ).toMatchObject({ code: 'AGENT_WORKING' });
   });
 
   it('lets a merged PR outrank a FAILED lifecycle', () => {
