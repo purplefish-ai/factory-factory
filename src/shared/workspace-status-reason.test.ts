@@ -300,9 +300,13 @@ describe('deriveWorkspaceStatusReason', () => {
     'lets a pending %s outrank a merged or closed PR',
     (pendingRequestType) => {
       for (const prState of ['MERGED', 'CLOSED'] as const) {
-        expect(
-          deriveWorkspaceStatusReason(makeInput({ prState, pendingRequestType }))
-        ).toMatchObject({ needsUser: true, tone: 'attention' });
+        for (const hasBackgroundProcesses of [false, true]) {
+          expect(
+            deriveWorkspaceStatusReason(
+              makeInput({ prState, pendingRequestType, hasBackgroundProcesses })
+            )
+          ).toMatchObject({ needsUser: true, tone: 'attention' });
+        }
       }
     }
   );
@@ -327,6 +331,16 @@ describe('deriveWorkspaceStatusReason', () => {
       tone: 'waiting',
       needsUser: true,
     });
+  });
+
+  it('keeps background processes ahead of a stale session error on a terminal PR', () => {
+    for (const prState of ['MERGED', 'CLOSED'] as const) {
+      expect(
+        deriveWorkspaceStatusReason(
+          makeInput({ prState, hasSessionRuntimeError: true, hasBackgroundProcesses: true })
+        )
+      ).toMatchObject({ code: 'BACKGROUND_PROCESSES_RUNNING', tone: 'waiting' });
+    }
   });
 
   it('ignores background processes before a PR is merged or closed', () => {

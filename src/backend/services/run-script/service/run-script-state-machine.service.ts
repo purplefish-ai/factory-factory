@@ -277,11 +277,30 @@ class RunScriptStateMachineService extends EventEmitter {
 
     for (const workspaceId of await workspaceRunScriptService.findRunningWorkspaceIds()) {
       try {
-        await this.verifyRunning(workspaceId);
+        await this.recoverRunning(workspaceId);
       } catch (error) {
         logger.warn('Failed to verify a running run script on startup', { workspaceId, error });
       }
     }
+  }
+
+  /**
+   * A RUNNING row from before this start: probe its pid, and fail one with no
+   * pid, which names no process this backend or any other can reach.
+   */
+  private async recoverRunning(workspaceId: string): Promise<void> {
+    const state = await workspaceRunScriptService.findExecutionState(workspaceId);
+    if (state?.runScriptStatus !== 'RUNNING') {
+      return;
+    }
+    if (state.runScriptPid) {
+      await this.verifyRunning(workspaceId);
+      return;
+    }
+    logger.warn('Detected a running run script without a pid on startup, marking as failed', {
+      workspaceId,
+    });
+    await this.markFailed(workspaceId);
   }
 
   /**

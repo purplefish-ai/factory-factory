@@ -834,19 +834,35 @@ describe('RunScriptStateMachineService', () => {
       ]);
     });
 
-    it('keeps recovering the rest when one RUNNING row cannot be verified', async () => {
+    it('keeps recovering the rest when one RUNNING row cannot be read', async () => {
       mockFindMany
         .mockResolvedValueOnce([])
-        .mockResolvedValueOnce([{ workspaceId: 'ws-gone' }, { workspaceId: 'ws-dead' }]);
-      mockFindUnique
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce({ workspaceId: 'ws-dead', status: 'RUNNING', pid: 999_999 });
+        .mockResolvedValueOnce([{ workspaceId: 'ws-broken' }, { workspaceId: 'ws-dead' }]);
+      mockFindUnique.mockImplementation(({ where }: { where: { workspaceId: string } }) =>
+        where.workspaceId === 'ws-broken'
+          ? Promise.reject(new Error('database is locked'))
+          : Promise.resolve({ workspaceId: 'ws-dead', status: 'RUNNING', pid: 999_999 })
+      );
       mockUpdateMany.mockResolvedValue({ count: 1 });
       mockFindUniqueOrThrow.mockResolvedValue({ workspaceId: 'ws-dead', status: 'FAILED' });
 
       await expect(runScriptStateMachine.recoverStaleStates()).resolves.toBeUndefined();
       expect(mockUpdateMany).toHaveBeenCalledWith({
         where: { workspaceId: 'ws-dead', status: 'RUNNING' },
+        data: expect.objectContaining({ status: 'FAILED' }),
+      });
+    });
+
+    it('fails a RUNNING row without a pid, which names no reachable process', async () => {
+      mockFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ workspaceId: 'ws-nopid' }]);
+      mockFindUnique.mockResolvedValue({ workspaceId: 'ws-nopid', status: 'RUNNING', pid: null });
+      mockUpdateMany.mockResolvedValue({ count: 1 });
+      mockFindUniqueOrThrow.mockResolvedValue({ workspaceId: 'ws-nopid', status: 'FAILED' });
+
+      await runScriptStateMachine.recoverStaleStates();
+
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-nopid', status: 'RUNNING' },
         data: expect.objectContaining({ status: 'FAILED' }),
       });
     });

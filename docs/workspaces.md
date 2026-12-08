@@ -256,33 +256,35 @@ The reason is the first non-null result of these functions, tried in order:
 | 1     | `deriveArchiveReason`        | `ARCHIVING`/`ARCHIVED` (column `null`, off the board)                                                                                        |
 | 2     | `derivePendingRequestReason` | `NEEDS_PERMISSION`/`NEEDS_PLAN_APPROVAL`/`NEEDS_ANSWER` (`WAITING`)                                                                          |
 | 3     | `deriveTerminalPrReason`     | `MERGED` (`DONE`), `PR_CLOSED` (`DONE`), or `BACKGROUND_PROCESSES_RUNNING` (`WAITING`)                                                       |
-| 3a    | `deriveSessionErrorReason`   | `SESSION_ERROR` (`WAITING`)                                                                                                                  |
-| 4     | `deriveLifecycleReason`      | `SETTING_UP` (`WORKING`) or `SETUP_FAILED` (`WAITING`)                                                                                       |
-| 5     | `deriveActiveReason`         | `AGENT_WORKING`/`STARTING_SESSION`/`AUTO_ITERATING` (`WORKING`)                                                                              |
-| 6     | `deriveRatchetTroubleReason` | `RATCHET_STALLED`/`FIXING_MERGE_CONFLICT`/`MERGE_CONFLICT`                                                                                   |
-| 7     | `derivePrFlowReason`         | `WAITING_FOR_CI`/`FIXING_CI_FAILURES`/`FIXING_REVIEW_COMMENTS`/`CHECKING_PR` (`WORKING`), or `READY_TO_MERGE`/`READY_FOR_REVIEW` (`WAITING`) |
-| 8     | `deriveIdleReason`           | `NO_SESSION_STARTED`/`READY_FOR_NEXT_PROMPT` (`WAITING`, exhaustive fallback)                                                                |
+| 4     | `deriveSessionErrorReason`   | `SESSION_ERROR` (`WAITING`)                                                                                                                  |
+| 5     | `deriveLifecycleReason`      | `WAITING_FOR_SETUP`/`SETTING_UP` (`WORKING`) or `SETUP_FAILED` (`WAITING`)                                                                   |
+| 6     | `deriveActiveReason`         | `AGENT_WORKING`/`STARTING_SESSION` (`WORKING`)                                                                                               |
+| 7     | `deriveMonitoringReason`     | `PR_RECIPIENT_REQUIRED`/`PR_DELIVERY_ERROR`/`PR_UPDATES_PAUSED`/`PR_UPDATE_QUEUED` (`WAITING`)                                               |
+| 8     | `deriveRatchetTroubleReason` | `PR_DELIVERY_ERROR`/`MERGE_CONFLICT` (`WAITING`)                                                                                             |
+| 9     | `derivePrFlowReason`         | `WAITING_FOR_CI`/`FIXING_CI_FAILURES`/`FIXING_REVIEW_COMMENTS`/`CHECKING_PR` (`WORKING`), or `READY_TO_MERGE`/`READY_FOR_REVIEW` (`WAITING`) |
+| 10    | `deriveIdleReason`           | `NO_SESSION_STARTED`/`READY_FOR_NEXT_PROMPT` (`WAITING`, exhaustive fallback)                                                                |
 
 A pending request (2) outranks a terminal PR (3): an agent still waiting on the
-user keeps the card in Waiting instead of Done. Terminal PR state (3) outranks a
-session error (3a), a FAILED lifecycle and everything below it. A merged or
-closed PR whose workspace still runs agent background tasks or a dev server
-reads `BACKGROUND_PROCESSES_RUNNING` in Waiting, because the user still owns
-stopping them; it reads `MERGED` or `PR_CLOSED` once they end
+user keeps the card in Waiting instead of Done. While no session is working or
+starting, terminal PR state (3) outranks a session error (4), a FAILED lifecycle
+and everything below it; a working or starting session skips (3) and reads its
+own reason from (4) onward. An idle merged or closed PR whose workspace still
+runs agent background tasks or a dev server reads `BACKGROUND_PROCESSES_RUNNING`
+in Waiting, because the user still owns stopping them; it reads `MERGED` or
+`PR_CLOSED` once they end
 ([why](decisions/2026-12-08-merged-workspaces-with-live-work-stay-in-waiting.md)).
 Archive state (1) outranks everything, including a terminal PR — an archiving
 workspace with a merged PR still reads as `ARCHIVING`, not `MERGED`.
 
-`deriveRatchetTroubleReason` (6) is where the old per-read exhausted-retry rule
+`deriveRatchetTroubleReason` (8) is where the old per-read exhausted-retry rule
 now lives, as persisted state rather than a recomputation: `dispatchStalled` on
 the PR's `WorkspacePRRatchet` row is set when a settled dispatch achieved
 nothing for an unchanged snapshot key, or when a `DIED` fixer exhausts its
 retries, and cleared by `resetSettledDispatch` (a PR aggregate change) or
-`disable`. While it is set, Ratchet-enabled workspaces report `RATCHET_STALLED`
-(`WAITING`) instead of whatever the CI/review flow would otherwise select. A
-live merge conflict reports through the same function ahead of the flow check:
-`FIXING_MERGE_CONFLICT` (`WORKING`) while Ratchet is enabled and working it,
-`MERGE_CONFLICT` (`WAITING`) when Ratchet cannot act on its own.
+`disable`. While it is set, Ratchet-enabled workspaces report
+`PR_DELIVERY_ERROR` (`WAITING`) instead of whatever the CI/review flow would
+otherwise select. A live merge conflict reports `MERGE_CONFLICT` (`WAITING`)
+through the same function ahead of the flow check. Neither applies without a PR.
 
 Archiving and archived workspaces derive a `null` column, which keeps them off
 the active board. The column is never persisted: `kanbanColumnForStatusReason`
