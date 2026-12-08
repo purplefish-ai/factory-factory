@@ -399,6 +399,17 @@ presets; the settings API and backup format also accept custom limits from 1 to
 10,080 whole minutes (one week), or `null` for Unlimited. Saved custom limits
 remain visible in the menu.
 
+**Suspend idle sessions** stops an agent session's processes (the adapter, the
+provider CLI and its MCP servers, 400-800 MB together) once it has been idle
+this long, 30 minutes by default; **Never** turns it off. The session's next
+message, workspace mail or PR update starts it again and reloads the
+conversation. A session is never suspended while a turn, permission request or
+question is open, messages are queued, or any background task, subagent or shell
+it started is still running. Once every PR of the workspace is merged or closed
+the limit is 10 minutes at most, and a runtime opened only to browse subagents
+stops after 5\. The API and backup format accept 5 to 1,440 whole minutes, or
+`null`.
+
 An app-wide warning appears when a saved default Claude or Codex model is
 missing from its live catalog. **Review chat defaults** opens Settings so you
 can choose a current model. The warning clears after the default changes or the

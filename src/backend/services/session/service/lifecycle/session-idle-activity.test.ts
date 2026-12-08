@@ -24,6 +24,8 @@ function harness(
     work?: Partial<Work>;
     eventOwned?: boolean;
     handle?: boolean;
+    dispatchWork?: boolean;
+    unbound?: boolean;
   } = {}
 ) {
   let now = 1_000_000;
@@ -83,6 +85,9 @@ function harness(
   };
   const activity = new SessionIdleActivity(dependencies);
   activity.attach();
+  if (!overrides.unbound) {
+    activity.configureDispatch(() => overrides.dispatchWork ?? false);
+  }
   return {
     activity,
     domain,
@@ -141,6 +146,7 @@ describe('SessionIdleActivity', () => {
     ['prompt_in_flight', { promptInFlight: true }],
     ['pending_request', { pending: true }],
     ['queued_messages', { queueLength: 1 }],
+    ['dispatch_pending', { dispatchWork: true }],
     ['background_work', { work: { backgroundTasks: [{ kind: 'shell' }] } }],
     ['background_work', { work: { runningSubagents: 1 } }],
     ['background_work', { work: { activeGoals: 1 } }],
@@ -159,6 +165,49 @@ describe('SessionIdleActivity', () => {
     await expect(activity.checkLiveSessions()).resolves.toMatchObject([
       { sessionId: 's-1', eligible: true, browseOnly: true },
     ]);
+  });
+
+  it('checks one session again, and reports one that is gone as not running', async () => {
+    const { activity } = harness({ queueLength: 1 });
+
+    await expect(activity.checkSession('s-1')).resolves.toEqual({
+      sessionId: 's-1',
+      eligible: false,
+      reason: 'queued_messages',
+    });
+    await expect(activity.checkSession('exited')).resolves.toEqual({
+      sessionId: 'exited',
+      eligible: false,
+      reason: 'not_running',
+    });
+  });
+
+  it.each([
+    [{}, true],
+    [{ promptInFlight: true }, false],
+    [{ pending: true }, false],
+    [{ queueLength: 1 }, false],
+    [{ dispatchWork: true }, false],
+    [{ work: { backgroundTasks: [{ kind: 'shell' }] } }, false],
+    [{ stopping: true }, false],
+    [{ creating: true }, false],
+    [{ handle: false }, false],
+    [{ phase: 'error' as const }, false],
+    [{ phase: 'starting' as const }, false],
+    [{ phase: 'stopping' as const }, false],
+    [{ browseOnly: true, phase: 'starting' as const }, true],
+  ] as const)('reports %j as quiescent right now: %s', (overrides, expected) => {
+    const { activity } = harness(overrides);
+    expect(activity.isQuiescentNow('s-1')).toBe(expected);
+  });
+
+  it('treats every session as busy until dispatch is bound', async () => {
+    const { activity } = harness({ unbound: true });
+
+    expect(activity.isQuiescentNow('s-1')).toBe(false);
+    await expect(activity.checkSession('s-1')).resolves.toMatchObject({
+      reason: 'dispatch_pending',
+    });
   });
 
   it('stops scanning once its run is aborted', async () => {

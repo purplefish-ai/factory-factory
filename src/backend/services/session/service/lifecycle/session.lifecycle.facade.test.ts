@@ -95,6 +95,9 @@ describe('SessionLifecycleFacade', () => {
         async () => undefined
       ),
       stopAllClients: vi.fn<SessionTerminationCoordinator['stopAllClients']>(async () => undefined),
+      suspendIdleSession: vi.fn<SessionTerminationCoordinator['suspendIdleSession']>(
+        async () => true
+      ),
     } satisfies SessionLifecycleServiceDependencies['terminationCoordinator'];
     const workflowFinalizer = {
       configure: vi.fn<SessionWorkflowFinalizer['configure']>(),
@@ -160,6 +163,14 @@ describe('SessionLifecycleFacade', () => {
       ],
       [() => service.stopAllClients(), terminationCoordinator.stopAllClients],
       [
+        () =>
+          service.suspendIdleSession('unconfigured-suspend', {
+            stillIdle: async () => true,
+            quiescentNow: () => true,
+          }),
+        terminationCoordinator.suspendIdleSession,
+      ],
+      [
         () => service.getOrCreateSessionClient('unconfigured-client'),
         startupCoordinator.getOrCreateSessionClient,
       ],
@@ -194,6 +205,12 @@ describe('SessionLifecycleFacade', () => {
     );
     await expect(service.ensureSubagentBrowseSession('browse-session')).resolves.toBe(true);
     await expect(service.stopSession('stop-session', stopOptions)).resolves.toBeUndefined();
+    const suspendChecks = { stillIdle: async () => true, quiescentNow: () => true };
+    await expect(service.suspendIdleSession('suspend-session', suspendChecks)).resolves.toBe(true);
+    expect(terminationCoordinator.suspendIdleSession).toHaveBeenCalledExactlyOnceWith(
+      'suspend-session',
+      suspendChecks
+    );
     await expect(
       service.stopWorkspaceSessions('workspace-session', stopOptions)
     ).resolves.toBeUndefined();

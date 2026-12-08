@@ -5,6 +5,7 @@ import type { SessionRuntimeState } from '@/shared/session-runtime';
 
 /** Why a live session may not be suspended now; checked again under the stop reservation. */
 export type IdleSuspensionBlocker =
+  | 'not_running'
   | 'no_pid'
   | 'starting'
   | 'stopping'
@@ -12,6 +13,7 @@ export type IdleSuspensionBlocker =
   | 'prompt_in_flight'
   | 'pending_request'
   | 'queued_messages'
+  | 'dispatch_pending'
   | 'background_work'
   | 'event_owned';
 
@@ -27,6 +29,13 @@ export type IdleSuspensionCheck =
       pid: number;
     }
   | { sessionId: string; eligible: false; reason: IdleSuspensionBlocker };
+
+function hasBackgroundWork(handle: Parameters<typeof getAcpWorkState>[0]): boolean {
+  const work = getAcpWorkState(handle).work;
+  return Boolean(
+    work && (work.backgroundTasks.length > 0 || work.runningSubagents > 0 || work.activeGoals > 0)
+  );
+}
 
 type DomainEvents = Pick<SessionDomainService, 'on' | 'getAllPendingRequests' | 'getQueueLength'>;
 
@@ -56,6 +65,8 @@ export interface SessionIdleActivityDependencies {
 export class SessionIdleActivity {
   private readonly lastActiveAt = new Map<string, number>();
   private readonly now: () => number;
+  /** Bound after dispatch is built; until then nothing is quiet enough to suspend. */
+  private hasDispatchWork: (sessionId: string) => boolean = () => true;
 
   constructor(private readonly dependencies: SessionIdleActivityDependencies) {
     this.now = dependencies.now ?? Date.now;
@@ -68,6 +79,36 @@ export class SessionIdleActivity {
     this.dependencies.domain.on('pending_request_changed', touch);
     this.dependencies.domain.on('user_message_committed', touch);
     this.dependencies.domain.on('hook_activity_changed', touch);
+  }
+
+  configureDispatch(hasDispatchWork: (sessionId: string) => boolean): void {
+    this.hasDispatchWork = hasDispatchWork;
+  }
+
+  /**
+   * The synchronous part of the check, for the same tick as the stop
+   * reservation: nothing can start between this and the reservation, and work
+   * that started earlier shows here (the prompt slot, the queue including a
+   * batch being dispatched, a dispatch claim, steer or retry, a request, a
+   * background task, a chat runtime not idle). Event ownership is fixed when
+   * a session is created, so the async check covers it. The reservation
+   * fences anything later.
+   */
+  isQuiescentNow(sessionId: string): boolean {
+    const { runtimeManager, domain } = this.dependencies;
+    const handle = runtimeManager.getBrowseClient(sessionId);
+    const browseOnly = runtimeManager.isBrowseOnlySession(sessionId);
+    return (
+      handle !== undefined &&
+      (browseOnly || this.dependencies.getRuntimeSnapshot(sessionId).phase === 'idle') &&
+      !runtimeManager.isStopInProgress(sessionId) &&
+      !runtimeManager.hasClientCreationOperation(sessionId) &&
+      !runtimeManager.isSessionPromptInFlight(sessionId) &&
+      !domain.getAllPendingRequests().has(sessionId) &&
+      domain.getQueueLength(sessionId, { includeDispatching: true }) === 0 &&
+      !this.hasDispatchWork(sessionId) &&
+      !hasBackgroundWork(handle)
+    );
   }
 
   touch(sessionId: string): void {
@@ -92,6 +133,17 @@ export class SessionIdleActivity {
       checks.push(await this.check(sessionId, pid, pending));
     }
     return checks;
+  }
+
+  /** The same check for one session, to repeat under the stop reservation. */
+  checkSession(sessionId: string): Promise<IdleSuspensionCheck> {
+    const process = this.dependencies.runtimeManager
+      .getAllActiveProcesses()
+      .find((candidate) => candidate.sessionId === sessionId && candidate.isRunning);
+    if (!process) {
+      return Promise.resolve({ sessionId, eligible: false, reason: 'not_running' });
+    }
+    return this.check(sessionId, process.pid, this.dependencies.domain.getAllPendingRequests());
   }
 
   private async check(
@@ -137,11 +189,10 @@ export class SessionIdleActivity {
     if (domain.getQueueLength(sessionId, { includeDispatching: true }) > 0) {
       return blocked('queued_messages');
     }
-    const work = getAcpWorkState(handle).work;
-    if (
-      work &&
-      (work.backgroundTasks.length > 0 || work.runningSubagents > 0 || work.activeGoals > 0)
-    ) {
+    if (this.hasDispatchWork(sessionId)) {
+      return blocked('dispatch_pending');
+    }
+    if (hasBackgroundWork(handle)) {
       return blocked('background_work');
     }
     if (await this.dependencies.isEventOwned(sessionId)) {

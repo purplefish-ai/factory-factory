@@ -25,6 +25,7 @@ interface ChatProviderDefaultsViewProps {
       UserSettings,
       | 'defaultSessionProvider'
       | 'turnLimitMinutes'
+      | 'idleSessionSuspendMinutes'
       | 'defaultClaudeModel'
       | 'defaultCodexModel'
       | 'defaultClaudeReasoningEffort'
@@ -93,6 +94,38 @@ export function ChatProviderDefaultsView({
             onValueChange={(value) =>
               onUpdate({
                 turnLimitMinutes: value === 'unlimited' ? null : Number(value),
+              })
+            }
+          />
+          <SettingSelect
+            id="idle-session-suspend"
+            label="Suspend idle sessions"
+            description="Stop an idle agent's processes to free memory; the next message restarts it with the conversation intact. Sessions running background tasks are never suspended. Merged workspaces are suspended after 10 minutes at most."
+            saving={isSaving('idleSessionSuspendMinutes')}
+            value={
+              settings.idleSessionSuspendMinutes == null
+                ? 'off'
+                : String(settings.idleSessionSuspendMinutes)
+            }
+            options={withSavedOption(
+              [
+                { value: 'off', label: 'Never' },
+                ...[15, 30, 60, 120].map((minutes) => ({
+                  value: String(minutes),
+                  label:
+                    minutes < 60
+                      ? `After ${minutes} minutes`
+                      : `After ${minutes / 60} ${minutes === 60 ? 'hour' : 'hours'}`,
+                })),
+              ],
+              settings.idleSessionSuspendMinutes == null
+                ? 'off'
+                : String(settings.idleSessionSuspendMinutes),
+              `After ${settings.idleSessionSuspendMinutes} minutes`
+            )}
+            onValueChange={(value) =>
+              onUpdate({
+                idleSessionSuspendMinutes: value === 'off' ? null : Number(value),
               })
             }
           />

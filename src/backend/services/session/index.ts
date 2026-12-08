@@ -127,6 +127,7 @@ export type {
 export { SessionStartupCancelledError } from './service/lifecycle/session-lifecycle-gate';
 export {
   type GetOrCreateSessionClientOptions,
+  type IdleSuspendChecks,
   type LifecycleBridges,
   SessionLifecycleService,
   type SessionStopReason,

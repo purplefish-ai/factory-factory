@@ -513,6 +513,7 @@ describe('DataBackupService', () => {
           defaultCodexModel: 'gpt-5-codex',
           defaultWorkspacePermissions: 'STRICT',
           turnLimitMinutes: 120,
+          idleSessionSuspendMinutes: 45,
           automationPermissions: 'YOLO',
           reviewerSessionProvider: SessionProvider.CLAUDE,
           reviewerClaudeModel: 'opus',
@@ -557,6 +558,8 @@ describe('DataBackupService', () => {
       expect(exportedData.data.userSettings?.ratchetReviewTriggerMode).toBe('CHANGES_REQUESTED');
       expect(exportedData.data.userSettings?.childWorkspacesEnabled).toBe(true);
       expect(exportedData.data.userSettings?.turnLimitMinutes).toBeNull();
+      // Backups from before the setting existed get its default, not "Never".
+      expect(exportedData.data.userSettings?.idleSessionSuspendMinutes).toBe(30);
     });
 
     it('exports null user settings when absent', async () => {
@@ -726,11 +729,13 @@ describe('DataBackupService', () => {
       const exported = await dataBackupService.exportData('test');
       expect(exported.meta.schemaVersion).toBe(8);
       expect(exported.data.userSettings?.turnLimitMinutes).toBe(120);
+      expect(exported.data.userSettings?.idleSessionSuspendMinutes).toBe(45);
       expect(exported.data.userSettings?.newProjectDirectory).toBe('/projects/new');
       await dataBackupService.importData(exported);
       expect(mockTx.userSettings.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           turnLimitMinutes: 120,
+          idleSessionSuspendMinutes: 45,
           newProjectDirectory: '/projects/new',
           ticketDispatchPrompt: mockUserSettings.ticketDispatchPrompt,
           automationPermissions: 'YOLO',

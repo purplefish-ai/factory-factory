@@ -763,6 +763,7 @@ class DataBackupService {
               defaultCodexReasoningEffort: userSettings.defaultCodexReasoningEffort,
               defaultWorkspacePermissions: userSettings.defaultWorkspacePermissions,
               turnLimitMinutes: userSettings.turnLimitMinutes,
+              idleSessionSuspendMinutes: userSettings.idleSessionSuspendMinutes,
               automationPermissions: userSettings.automationPermissions,
               // Adversarial review settings
               reviewerSessionProvider: userSettings.reviewerSessionProvider,

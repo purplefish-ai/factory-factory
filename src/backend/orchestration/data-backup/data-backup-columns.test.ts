@@ -202,6 +202,7 @@ const exportColumns: Record<string, ModelColumns> = {
     defaultCodexReasoningEffort: exported(),
     defaultWorkspacePermissions: exported(),
     turnLimitMinutes: exported(),
+    idleSessionSuspendMinutes: exported(),
     automationPermissions: exported(),
     reviewerSessionProvider: exported(),
     reviewerClaudeModel: exported(),

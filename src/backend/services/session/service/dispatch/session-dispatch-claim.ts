@@ -12,6 +12,10 @@ export class SessionDispatchClaim {
     return true;
   }
 
+  isHeld(sessionId: string): boolean {
+    return this.claims.has(sessionId);
+  }
+
   reserve(sessionId: string): number {
     const token = this.nextToken++;
     this.claims.set(sessionId, { token, requested: false });

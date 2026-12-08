@@ -64,6 +64,7 @@ describe('sessionProviderResolverService', () => {
       id: 'settings-1',
       userId: 'default',
       turnLimitMinutes: null,
+      idleSessionSuspendMinutes: 30,
       preferredIde: 'cursor',
       customIdeCommand: null,
       newProjectDirectory: null,

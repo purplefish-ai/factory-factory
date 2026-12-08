@@ -3,16 +3,17 @@ import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import type { HostProcess } from '@/backend/services/host-metrics';
 import { type JobRunner, jobRunner } from '@/backend/services/job-runner.service';
 import { createLogger } from '@/backend/services/logger.service';
-import type { IdleSuspensionCheck } from '@/backend/services/session';
+import type { IdleSuspendChecks, IdleSuspensionCheck } from '@/backend/services/session';
 import type { PRState } from '@/shared/core';
 
 const JOB = 'idle-session-suspension';
 const logger = createLogger(JOB);
 
-/** How long a session must be idle before it may be suspended. */
+/**
+ * How long a session must be idle before it is suspended, each at most the
+ * user's setting (`idleSessionSuspendMinutes`, 30 by default).
+ */
 export const IDLE_SUSPENSION_THRESHOLDS_MS = Object.freeze({
-  /** Any session. */
-  idle: 30 * 60_000,
   /** Every PR of the workspace is merged or closed. */
   terminalPr: 10 * 60_000,
   /** A runtime started only to browse subagents. */
@@ -32,7 +33,16 @@ export type IdleSuspensionCandidate = Extract<IdleSuspensionCheck, { eligible: t
 };
 
 interface Dependencies {
+  /** The user's setting in minutes; null turns suspension off. */
+  getSuspendMinutes: () => Promise<number | null>;
   checkSessions: (signal: AbortSignal) => Promise<IdleSuspensionCheck[]>;
+  checkSession: (sessionId: string) => Promise<IdleSuspensionCheck>;
+  /** The synchronous check run in the same tick as the stop reservation. */
+  isQuiescentNow: (sessionId: string) => boolean;
+  /** Stops the runtime if both checks pass just before the stop is reserved. */
+  suspend: (sessionId: string, checks: IdleSuspendChecks) => Promise<boolean>;
+  /** Sends anything queued meanwhile; the reservation fenced dispatch. */
+  dispatchQueued: (sessionId: string) => Promise<void>;
   /** The workspace a session belongs to, from the in-memory snapshot. */
   findWorkspace: (sessionId: string) => IdleSessionWorkspace | undefined;
   /** Every process on the machine; rejects where it cannot be read. */
@@ -41,15 +51,16 @@ interface Dependencies {
 
 export function idleThresholdMs(
   check: Extract<IdleSuspensionCheck, { eligible: true }>,
-  workspace: IdleSessionWorkspace | undefined
+  workspace: IdleSessionWorkspace | undefined,
+  settingMs: number
 ): number {
   if (check.browseOnly) {
-    return IDLE_SUSPENSION_THRESHOLDS_MS.browseOnly;
+    return Math.min(IDLE_SUSPENSION_THRESHOLDS_MS.browseOnly, settingMs);
   }
   if (workspace?.prState === 'MERGED' || workspace?.prState === 'CLOSED') {
-    return IDLE_SUSPENSION_THRESHOLDS_MS.terminalPr;
+    return Math.min(IDLE_SUSPENSION_THRESHOLDS_MS.terminalPr, settingMs);
   }
-  return IDLE_SUSPENSION_THRESHOLDS_MS.idle;
+  return settingMs;
 }
 
 function isShell(process: HostProcess): boolean {
@@ -85,15 +96,13 @@ export function hasShellDescendant(rootPid: number, processes: readonly HostProc
 }
 
 /**
- * Finds agent sessions idle long enough to suspend: every
+ * Suspends agent sessions idle long enough: every
  * `SERVICE_INTERVAL_MS.idleSessionSuspension` it checks each live runtime,
- * applies the threshold for its workspace, and confirms no shell runs under
- * its adapter. It only reports candidates; it stops nothing.
+ * applies the threshold for its workspace, confirms no shell runs under its
+ * adapter, and stops the runtime, repeating both checks under the stop
+ * reservation. The next message starts the session again.
  */
 export class IdleSessionSuspension {
-  /** Sessions already reported, so a session idle for hours is logged once. */
-  private readonly reported = new Set<string>();
-
   constructor(
     private readonly dependencies: Dependencies,
     private readonly runner: JobRunner = jobRunner
@@ -114,33 +123,17 @@ export class IdleSessionSuspension {
   }
 
   async run(signal: AbortSignal): Promise<void> {
-    const candidates = await this.findCandidates(signal);
-    if (signal.aborted) {
-      return;
-    }
-    const due = new Set(candidates.map((candidate) => candidate.sessionId));
-    for (const sessionId of this.reported) {
-      if (!due.has(sessionId)) {
-        this.reported.delete(sessionId);
+    for (const candidate of await this.findCandidates(signal)) {
+      if (signal.aborted) {
+        return;
       }
-    }
-    for (const candidate of candidates) {
-      if (this.reported.has(candidate.sessionId)) {
-        continue;
-      }
-      this.reported.add(candidate.sessionId);
-      logger.info('Idle session could be suspended', {
-        sessionId: candidate.sessionId,
-        workspaceId: candidate.workspaceId,
-        idleMinutes: Math.floor(candidate.idleMs / 60_000),
-        thresholdMinutes: candidate.thresholdMs / 60_000,
-        browseOnly: candidate.browseOnly,
-      });
+      await this.suspendCandidate(candidate, signal);
     }
   }
 
   async findCandidates(signal: AbortSignal): Promise<IdleSuspensionCandidate[]> {
-    if (signal.aborted) {
+    const minutes = await this.dependencies.getSuspendMinutes();
+    if (minutes === null || signal.aborted) {
       return [];
     }
     const due: IdleSuspensionCandidate[] = [];
@@ -149,7 +142,7 @@ export class IdleSessionSuspension {
         continue;
       }
       const workspace = this.dependencies.findWorkspace(check.sessionId);
-      const thresholdMs = idleThresholdMs(check, workspace);
+      const thresholdMs = idleThresholdMs(check, workspace, minutes * 60_000);
       if (check.idleMs >= thresholdMs) {
         due.push({ ...check, workspaceId: workspace?.workspaceId ?? null, thresholdMs });
       }
@@ -157,14 +150,71 @@ export class IdleSessionSuspension {
     if (due.length === 0 || signal.aborted) {
       return [];
     }
-    let processes: HostProcess[];
+    const processes = await this.readProcessesOrNull();
+    return processes
+      ? due.filter((candidate) => !hasShellDescendant(candidate.pid, processes))
+      : [];
+  }
+
+  private async suspendCandidate(
+    candidate: IdleSuspensionCandidate,
+    signal: AbortSignal
+  ): Promise<void> {
+    const { sessionId } = candidate;
     try {
-      processes = await this.dependencies.readProcesses();
+      const suspended = await this.dependencies.suspend(sessionId, {
+        stillIdle: () => this.stillIdle(candidate),
+        quiescentNow: () => this.dependencies.isQuiescentNow(sessionId),
+      });
+      if (suspended) {
+        logger.info('Suspended an idle agent session', {
+          sessionId,
+          workspaceId: candidate.workspaceId,
+          idleMinutes: Math.floor(candidate.idleMs / 60_000),
+          thresholdMinutes: candidate.thresholdMs / 60_000,
+          browseOnly: candidate.browseOnly,
+        });
+      }
+    } catch (error) {
+      logger.warn('Failed to suspend an idle agent session', { sessionId, error });
+    }
+    if (signal.aborted) {
+      // Shutdown stops every runtime next; do not start one for the queue.
+      return;
+    }
+    try {
+      await this.dependencies.dispatchQueued(sessionId);
+    } catch (error) {
+      logger.warn('Failed to dispatch after an idle suspension', { sessionId, error });
+    }
+  }
+
+  /**
+   * The check again, just before the stop: still eligible, and still past the
+   * threshold the current setting and workspace give, so turning the setting
+   * off or reopening a PR takes effect even for a candidate already found.
+   */
+  private async stillIdle(candidate: IdleSuspensionCandidate): Promise<boolean> {
+    const minutes = await this.dependencies.getSuspendMinutes();
+    const check = await this.dependencies.checkSession(candidate.sessionId);
+    if (minutes === null || !check.eligible) {
+      return false;
+    }
+    const workspace = this.dependencies.findWorkspace(candidate.sessionId);
+    if (check.idleMs < idleThresholdMs(check, workspace, minutes * 60_000)) {
+      return false;
+    }
+    const processes = await this.readProcessesOrNull();
+    return processes !== null && !hasShellDescendant(check.pid, processes);
+  }
+
+  private async readProcessesOrNull(): Promise<HostProcess[] | null> {
+    try {
+      return await this.dependencies.readProcesses();
     } catch (error) {
       // Without the process table nothing can be shown to be quiet.
       logger.debug('Cannot read processes; suspending nothing', { error });
-      return [];
+      return null;
     }
-    return due.filter((candidate) => !hasShellDescendant(candidate.pid, processes));
   }
 }

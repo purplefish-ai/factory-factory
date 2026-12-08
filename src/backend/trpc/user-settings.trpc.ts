@@ -14,6 +14,7 @@ import {
   fontScaleSchema,
   hexColorSchema,
 } from '@/shared/appearance';
+import { idleSessionSuspendMinutesSchema } from '@/shared/idle-session-suspension';
 import { turnLimitMinutesSchema } from '@/shared/turn-limit';
 import {
   RatchetReviewTriggerMode,
@@ -234,6 +235,7 @@ export const userSettingsRouter = router({
     .input(
       z.object({
         turnLimitMinutes: turnLimitMinutesSchema.optional(),
+        idleSessionSuspendMinutes: idleSessionSuspendMinutesSchema.optional(),
         preferredIde: z.enum(['cursor', 'vscode', 'custom']).optional(),
         customIdeCommand: z
           .string()

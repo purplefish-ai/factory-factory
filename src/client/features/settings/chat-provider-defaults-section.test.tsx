@@ -150,6 +150,20 @@ describe('ChatProviderDefaultsSection', () => {
     expect(updates()).toEqual([{ turnLimitMinutes: null }]);
   });
 
+  it('shows a saved 30-minute idle suspension and saves Never as null', async () => {
+    const container = await render();
+    expect(container.querySelector('#idle-session-suspend')?.textContent).toBe('After 30 minutes');
+    await chooseOption(container, 'idle-session-suspend', 'Never');
+    await waitForCheck(() => expect(updates()).toEqual([{ idleSessionSuspendMinutes: null }]));
+    await chooseOption(container, 'idle-session-suspend', 'After 2 hours');
+    await waitForCheck(() =>
+      expect(updates()).toEqual([
+        { idleSessionSuspendMinutes: null },
+        { idleSessionSuspendMinutes: 120 },
+      ])
+    );
+  });
+
   it('defaults automation permissions to Auto review and saves them separately', async () => {
     const container = await render();
     expect(container.querySelector('#automation-permissions')?.textContent).toBe('Auto review');
