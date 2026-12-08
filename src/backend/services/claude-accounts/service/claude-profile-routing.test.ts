@@ -50,17 +50,22 @@ describe('Claude profile routing settings', () => {
     );
   });
 
-  it.each(['SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS', '{"env":"invalid"}'])(
-    'rejects malformed settings and preserves a safe diagnostic cause',
-    async (settings) => {
-      await writeFile(join(configDir, 'settings.json'), settings);
-      await expect(assertClaudeProfileRouting(configDir, workingDir)).rejects.toMatchObject({
-        code: 'PRECONDITION_FAILED',
-        message: 'Claude profile authentication settings could not be verified.',
-        cause: expect.objectContaining({
-          message: expect.not.stringContaining('SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS'),
-        }),
-      });
-    }
-  );
+  it.each([
+    ['malformed JSON', 'SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS'],
+    ['invalid environment', '{"env":"invalid"}'],
+  ])('rejects %s and preserves a safe diagnostic cause', async (_case, settings) => {
+    await writeFile(join(configDir, 'settings.json'), settings);
+    await expect(assertClaudeProfileRouting(configDir, workingDir)).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: 'Claude profile authentication settings could not be verified.',
+      cause: expect.objectContaining({
+        message: expect.stringContaining(join(configDir, 'settings.json')),
+      }),
+    });
+    await expect(assertClaudeProfileRouting(configDir, workingDir)).rejects.not.toMatchObject({
+      cause: expect.objectContaining({
+        message: expect.stringContaining('SECRET_THAT_MUST_NOT_APPEAR_IN_ERRORS'),
+      }),
+    });
+  });
 });

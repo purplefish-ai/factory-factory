@@ -23,9 +23,9 @@ async function hasRoutingOverride(path: string): Promise<boolean> {
     // JSON parser diagnostics can quote settings values, including credentials.
     const cause =
       error instanceof SyntaxError
-        ? new SyntaxError('Invalid JSON in Claude settings')
+        ? new SyntaxError(`Invalid JSON in Claude settings: ${path}`)
         : error instanceof z.ZodError
-          ? new Error('Invalid authentication or environment settings')
+          ? new Error(`Invalid authentication or environment settings: ${path}`)
           : error;
     throw new ApplicationError(
       'PRECONDITION_FAILED',

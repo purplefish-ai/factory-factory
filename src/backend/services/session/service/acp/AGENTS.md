@@ -1,7 +1,8 @@
 # ACP module
 
 ACP processes and provider discovery. See the [capsule guide](../../AGENTS.md)
-and [steering rules](../dispatch/AGENTS.md).
+and [steering rules](../dispatch/AGENTS.md). Bare paths are module-local. Paths
+starting with `src/` are relative to the repository root.
 
 ## Owns, and does not own
 
@@ -114,7 +115,5 @@ and `fetchSessionLaunchOptionsFromAcp`.
 - `claude-model-catalog-loader.ts`, `codex-model-catalog-loader.ts`,
   `session-launch-options-probe.ts`, `claude-plan-usage-loader.ts`,
   `codex-plan-usage-loader.ts`: disposable discovery processes.
-
-## Decisions
 
 - [ACP session creation has its own deadline](../../../../../../docs/decisions/2026-11-13-acp-session-creation-has-its-own-deadline.md)

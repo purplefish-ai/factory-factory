@@ -116,7 +116,7 @@ describe('Claude accounts', () => {
     await expect(service.validateLaunch({})).rejects.toThrow(/link an enabled Claude account/i);
   });
 
-  it('rejects UUID-only sign-ins that cannot be verified by ACP', async () => {
+  it('rejects a sign-in without an email even when an account UUID is present', async () => {
     const { service, readIdentity } = setup();
     readIdentity.mockResolvedValue({
       loggedIn: true,

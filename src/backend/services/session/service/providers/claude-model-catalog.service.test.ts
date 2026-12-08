@@ -7,6 +7,11 @@ function catalog() {
   return [{ id: 'claude-test', displayName: 'Claude Test', description: 'Test model' }];
 }
 
+const probe = vi.hoisted(() => vi.fn());
+vi.mock('@/backend/services/session/service/acp', () => ({
+  fetchClaudeModelCatalogFromAcp: probe,
+}));
+
 describe('ClaudeModelCatalogService', () => {
   afterEach(() => vi.useRealTimers());
 
@@ -100,6 +105,31 @@ describe('ClaudeModelCatalogService', () => {
     drain.resolve();
     await stopping;
     expect(stopped).toHaveBeenCalledOnce();
+  });
+
+  it('aborts the Auto probe and waits for its retained process lifetime', async () => {
+    const drain = createDeferred<void>();
+    const env = { CLAUDE_CONFIG_DIR: '/profiles/work' };
+    probe.mockImplementationOnce((signal: AbortSignal, retain: (closed: Promise<void>) => void) => {
+      retain(drain.promise);
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    const fetchModels = vi.fn(async () => catalog());
+    const service = new ClaudeModelCatalogService({ fetchModels });
+    const result = expect(service.probeModels(env)).rejects.toThrow(
+      'Model catalog discovery stopped'
+    );
+    expect(probe).toHaveBeenCalledWith(expect.any(AbortSignal), expect.any(Function), env);
+    expect(fetchModels).not.toHaveBeenCalled();
+    const stopped = vi.fn();
+    const stopping = service.stop().then(stopped);
+    expect(stopped).not.toHaveBeenCalled();
+    drain.resolve();
+    await result;
+    await stopping;
+    await expect(service.probeModels(env)).rejects.toThrow('Model catalog discovery stopped');
   });
 
   it('shares discovery failures and retries on the next request', async () => {

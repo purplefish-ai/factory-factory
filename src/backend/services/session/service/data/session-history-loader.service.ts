@@ -1,6 +1,7 @@
 import { access, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { ApplicationError } from '@/backend/lib/application-error';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
@@ -505,7 +506,13 @@ class ClaudeSessionHistoryLoaderService {
       (params.accountId
         ? await claudeAccountService.getHistoryContext(params.accountId).then(
             (profile) => profile.configDir,
-            () => null
+            (error: unknown) => {
+              logger.warn('Claude history profile unavailable', {
+                accountId: params.accountId,
+                code: error instanceof ApplicationError ? error.code : 'UNKNOWN',
+              });
+              return null;
+            }
           )
         : configService.getClaudeConfigDir());
     if (configDir === null) {

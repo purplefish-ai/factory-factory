@@ -242,13 +242,15 @@ it('omits the native Claude sign-in issue when a managed profile is available', 
 
 const accountState = vi.hoisted(() => ({
   pending: true,
+  nativeAuthenticated: false,
+  useAccounts: vi.fn(),
   data: undefined as { authenticated: boolean; enabled: boolean }[] | undefined,
 }));
 
 vi.mock('@/client/data/cli-health-queries', () => ({
   useCLIHealth: () => ({
     data: {
-      claude: { isInstalled: true, isAuthenticated: false },
+      claude: { isInstalled: true, isAuthenticated: accountState.nativeAuthenticated },
       codex: { isInstalled: true, isAuthenticated: true },
       github: { isInstalled: false, isAuthenticated: false },
     },
@@ -260,7 +262,10 @@ vi.mock('@/client/data/use-cli-health-refresh', () => ({
   useCLIHealthRefresh: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('@/client/features/claude-accounts', () => ({
-  useClaudeAccounts: () => ({ data: accountState.data, isPending: accountState.pending }),
+  useClaudeAccounts: (options: unknown) => {
+    accountState.useAccounts(options);
+    return { data: accountState.data, isPending: accountState.pending };
+  },
 }));
 
 it('waits for the Claude profile lookup while still showing unrelated health issues', () => {
@@ -275,4 +280,23 @@ it('waits for the Claude profile lookup while still showing unrelated health iss
   const settled = renderToStaticMarkup(<CLIHealthBanner />);
   expect(settled).toContain('GitHub CLI not installed');
   expect(settled).toContain('Claude sign-in required');
+});
+
+it('suppresses the sign-in issue when a registered profile is signed in and enabled', () => {
+  accountState.pending = false;
+  accountState.data = [{ authenticated: true, enabled: true }];
+  const markup = renderToStaticMarkup(<CLIHealthBanner />);
+  expect(markup).toContain('GitHub CLI not installed');
+  expect(markup).not.toContain('Claude sign-in required');
+  expect(accountState.useAccounts).toHaveBeenLastCalledWith({ enabled: true });
+});
+
+it('skips the profile query when Native Claude is signed in', () => {
+  accountState.nativeAuthenticated = true;
+  try {
+    renderToStaticMarkup(<CLIHealthBanner />);
+    expect(accountState.useAccounts).toHaveBeenLastCalledWith({ enabled: false });
+  } finally {
+    accountState.nativeAuthenticated = false;
+  }
 });
