@@ -67,6 +67,7 @@ export class SessionIdleActivity {
     this.dependencies.domain.on('runtime_changed', touch);
     this.dependencies.domain.on('pending_request_changed', touch);
     this.dependencies.domain.on('user_message_committed', touch);
+    this.dependencies.domain.on('hook_activity_changed', touch);
   }
 
   touch(sessionId: string): void {
@@ -78,13 +79,16 @@ export class SessionIdleActivity {
   }
 
   /** One result per installed runtime whose process is running. */
-  async checkLiveSessions(): Promise<IdleSuspensionCheck[]> {
+  async checkLiveSessions(signal?: AbortSignal): Promise<IdleSuspensionCheck[]> {
     const live = this.dependencies.runtimeManager
       .getAllActiveProcesses()
       .filter((process) => process.isRunning);
     const pending = this.dependencies.domain.getAllPendingRequests();
     const checks: IdleSuspensionCheck[] = [];
     for (const { sessionId, pid } of live) {
+      if (signal?.aborted) {
+        break;
+      }
       checks.push(await this.check(sessionId, pid, pending));
     }
     return checks;

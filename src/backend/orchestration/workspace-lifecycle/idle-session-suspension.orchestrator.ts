@@ -32,7 +32,7 @@ export type IdleSuspensionCandidate = Extract<IdleSuspensionCheck, { eligible: t
 };
 
 interface Dependencies {
-  checkSessions: () => Promise<IdleSuspensionCheck[]>;
+  checkSessions: (signal: AbortSignal) => Promise<IdleSuspensionCheck[]>;
   /** The workspace a session belongs to, from the in-memory snapshot. */
   findWorkspace: (sessionId: string) => IdleSessionWorkspace | undefined;
   /** Every process on the machine; rejects where it cannot be read. */
@@ -91,6 +91,9 @@ export function hasShellDescendant(rootPid: number, processes: readonly HostProc
  * its adapter. It only reports candidates; it stops nothing.
  */
 export class IdleSessionSuspension {
+  /** Sessions already reported, so a session idle for hours is logged once. */
+  private readonly reported = new Set<string>();
+
   constructor(
     private readonly dependencies: Dependencies,
     private readonly runner: JobRunner = jobRunner
@@ -111,7 +114,21 @@ export class IdleSessionSuspension {
   }
 
   async run(signal: AbortSignal): Promise<void> {
-    for (const candidate of await this.findCandidates(signal)) {
+    const candidates = await this.findCandidates(signal);
+    if (signal.aborted) {
+      return;
+    }
+    const due = new Set(candidates.map((candidate) => candidate.sessionId));
+    for (const sessionId of this.reported) {
+      if (!due.has(sessionId)) {
+        this.reported.delete(sessionId);
+      }
+    }
+    for (const candidate of candidates) {
+      if (this.reported.has(candidate.sessionId)) {
+        continue;
+      }
+      this.reported.add(candidate.sessionId);
       logger.info('Idle session could be suspended', {
         sessionId: candidate.sessionId,
         workspaceId: candidate.workspaceId,
@@ -123,8 +140,11 @@ export class IdleSessionSuspension {
   }
 
   async findCandidates(signal: AbortSignal): Promise<IdleSuspensionCandidate[]> {
+    if (signal.aborted) {
+      return [];
+    }
     const due: IdleSuspensionCandidate[] = [];
-    for (const check of await this.dependencies.checkSessions()) {
+    for (const check of await this.dependencies.checkSessions(signal)) {
       if (!check.eligible) {
         continue;
       }

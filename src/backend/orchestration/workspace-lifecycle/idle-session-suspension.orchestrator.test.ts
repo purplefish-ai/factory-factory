@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const logger = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
+vi.mock('@/backend/services/logger.service', () => ({ createLogger: () => logger }));
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import type { HostProcess } from '@/backend/services/host-metrics';
 import { JobRunner } from '@/backend/services/job-runner.service';
@@ -49,7 +52,7 @@ function suspension(
     }
     return processes;
   });
-  const checkSessions = vi.fn(async () => checks);
+  const checkSessions = vi.fn(async (_signal: AbortSignal) => checks);
   const job = new IdleSessionSuspension(
     { checkSessions, findWorkspace: (id) => workspaces[id], readProcesses },
     runner
@@ -124,6 +127,34 @@ describe('IdleSessionSuspension', () => {
       ['closed', 'ws-closed', 10 * MINUTE],
       ['browse', null, 5 * MINUTE],
     ]);
+  });
+
+  it('logs a session once per idle stretch, and again after it was active', async () => {
+    const checks = [eligible('quiet', 45 * MINUTE)];
+    const { job } = suspension(checks);
+    logger.info.mockClear();
+
+    await job.run(signal);
+    await job.run(signal);
+    expect(logger.info).toHaveBeenCalledTimes(1);
+
+    checks[0] = eligible('quiet', MINUTE);
+    await job.run(signal);
+    checks[0] = eligible('quiet', 45 * MINUTE);
+    await job.run(signal);
+    expect(logger.info).toHaveBeenCalledTimes(2);
+  });
+
+  it('hands its abort signal to the session scan and skips it once aborted', async () => {
+    const controller = new AbortController();
+    const { job, checkSessions } = suspension([eligible('quiet', 45 * MINUTE)]);
+
+    await job.findCandidates(controller.signal);
+    expect(checkSessions).toHaveBeenCalledWith(controller.signal);
+
+    controller.abort();
+    await expect(job.findCandidates(controller.signal)).resolves.toEqual([]);
+    expect(checkSessions).toHaveBeenCalledTimes(1);
   });
 
   it('skips sessions the session capsule found busy', async () => {

@@ -105,18 +105,20 @@ describe('SessionIdleActivity', () => {
     ]);
   });
 
-  it.each(['runtime_changed', 'pending_request_changed', 'user_message_committed'])(
-    'restarts the clock on %s',
-    async (event) => {
-      const { activity, domain, advance } = harness();
-      activity.touch('s-1');
-      advance(20 * 60_000);
-      domain.emit(event, { sessionId: 's-1' });
-      advance(60_000);
+  it.each([
+    'runtime_changed',
+    'pending_request_changed',
+    'user_message_committed',
+    'hook_activity_changed',
+  ])('restarts the clock on %s', async (event) => {
+    const { activity, domain, advance } = harness();
+    activity.touch('s-1');
+    advance(20 * 60_000);
+    domain.emit(event, { sessionId: 's-1' });
+    advance(60_000);
 
-      await expect(activity.checkLiveSessions()).resolves.toMatchObject([{ idleMs: 60_000 }]);
-    }
-  );
+    await expect(activity.checkLiveSessions()).resolves.toMatchObject([{ idleMs: 60_000 }]);
+  });
 
   it('forgets a session so its clock starts again when it is next seen', async () => {
     const { activity, advance } = harness();
@@ -157,5 +159,13 @@ describe('SessionIdleActivity', () => {
     await expect(activity.checkLiveSessions()).resolves.toMatchObject([
       { sessionId: 's-1', eligible: true, browseOnly: true },
     ]);
+  });
+
+  it('stops scanning once its run is aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { activity } = harness();
+
+    await expect(activity.checkLiveSessions(controller.signal)).resolves.toEqual([]);
   });
 });

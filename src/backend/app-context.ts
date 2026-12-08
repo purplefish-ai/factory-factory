@@ -794,7 +794,7 @@ export function createIdleSessionSuspension(
 ): IdleSessionSuspension {
   return new IdleSessionSuspension(
     {
-      checkSessions: () => services.sessionIdleActivity.checkLiveSessions(),
+      checkSessions: (signal) => services.sessionIdleActivity.checkLiveSessions(signal),
       findWorkspace: (sessionId) => {
         for (const workspaceId of services.workspaceSnapshotStore.getAllWorkspaceIds()) {
           const entry = services.workspaceSnapshotStore.getByWorkspaceId(workspaceId);
