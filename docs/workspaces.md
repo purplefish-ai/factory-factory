@@ -59,9 +59,11 @@ ignored artifacts inside new directories stay out of Changes.
 The project menu in the header lists projects and includes **Create project**
 and **Manage projects**. Switching projects keeps the current Board, Automations
 or Reviews section, including the event-triggered automation view. Menu links
-support opening a project in another tab. Clicking the project name or chevron
-opens the menu; selecting the current project opens its board. The opened menu
-shows Working and Waiting counts beside every active project, including zeros,
+support opening a project in another tab. On desktop, clicking the project name
+opens its board and the chevron opens the menu; until a project is selected, the
+name opens the menu instead. On phones, the name or chevron opens the menu.
+Selecting the current project in the menu opens its board. The opened menu shows
+Working and Waiting counts beside every active project, including zeros,
 matching the sidebar. Counts appear once project data loads and refresh when the
 menu opens; breadcrumbs show only the project name. On phones, names stay
 expanded when they fit and use initials when space is limited. The following

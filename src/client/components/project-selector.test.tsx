@@ -3,8 +3,11 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { stubRadixLayout } from '@/client/testing/user-settings-queries.test-harness';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ProjectSelectorDropdown } from './project-selector';
-vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
+const viewport = vi.hoisted(() => ({ isMobile: false }));
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => viewport.isMobile }));
 vi.mock('@/hooks/use-overlay-positioning', () => ({ useOverlayPositioning: () => ({}) }));
 const change = vi.fn();
 const current = vi.fn();
@@ -12,8 +15,10 @@ const retry = vi.fn();
 const menuOpen = vi.fn();
 let cleanup: (() => Promise<void>) | undefined;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Tooltips reopen when focus returns to their trigger after a menu closes.
+  stubRadixLayout();
   vi.clearAllMocks();
+  viewport.isMobile = false;
   Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
     configurable: true,
     value: vi.fn(),
@@ -30,17 +35,19 @@ async function render(path = '/projects/alpha/reviews', open = true) {
   await act(() =>
     root.render(
       <MemoryRouter initialEntries={[path]}>
-        <ProjectSelectorDropdown
-          selectedProjectSlug="alpha"
-          projects={[
-            { id: 'a', slug: 'alpha', name: 'Alpha', boardCounts: { working: 3, waiting: 2 } },
-            { id: 'b', slug: 'beta', name: 'Beta', boardCounts: { working: 0, waiting: 0 } },
-          ]}
-          onMenuOpen={menuOpen}
-          onProjectChange={change}
-          onCurrentProjectSelect={current}
-          onRetryProjects={retry}
-        />
+        <TooltipProvider>
+          <ProjectSelectorDropdown
+            selectedProjectSlug="alpha"
+            projects={[
+              { id: 'a', slug: 'alpha', name: 'Alpha', boardCounts: { working: 3, waiting: 2 } },
+              { id: 'b', slug: 'beta', name: 'Beta', boardCounts: { working: 0, waiting: 0 } },
+            ]}
+            onMenuOpen={menuOpen}
+            onProjectChange={change}
+            onCurrentProjectSelect={current}
+            onRetryProjects={retry}
+          />
+        </TooltipProvider>
       </MemoryRouter>
     )
   );
@@ -110,16 +117,53 @@ it('retries project loading without switching projects', async () => {
   expect(change).not.toHaveBeenCalled();
 });
 
-it('opens the menu from the project name without navigating to the board', async () => {
+function menuItems() {
+  return document.querySelectorAll('[role="menuitem"]');
+}
+async function pointerOpen(trigger: Element | null | undefined) {
+  await act(() => {
+    trigger?.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }));
+    (trigger as HTMLElement | null | undefined)?.click();
+  });
+}
+
+it('opens the board from the desktop project name and the menu only from the caret', async () => {
   const container = await render('/projects/alpha/reviews', false);
-  const name = [...container!.querySelectorAll('button')].find((button) =>
+  const name = container.querySelector<HTMLAnchorElement>('a[title="Alpha"]');
+  expect(name?.textContent).toBe('Alpha');
+  expect(name?.getAttribute('href')).toBe('/projects/alpha/workspaces');
+  await act(() => name?.click());
+  expect(current).toHaveBeenCalledOnce();
+  expect(menuItems()).toHaveLength(0);
+  expect(menuOpen).not.toHaveBeenCalled();
+  const caret = container.querySelector('button[aria-label="Open project menu: Alpha"]');
+  expect(caret?.textContent).toBe('');
+  await pointerOpen(caret);
+  expect(item('Beta')).toBeDefined();
+  expect(current).toHaveBeenCalledOnce();
+});
+
+it('preserves native modified clicks on the desktop project name', async () => {
+  const container = await render('/projects/alpha/reviews', false);
+  const preventNavigation = (event: Event) => event.preventDefault();
+  document.addEventListener('click', preventNavigation, { once: true });
+  await act(() =>
+    container
+      .querySelector('a[title="Alpha"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, metaKey: true }))
+  );
+  expect(current).not.toHaveBeenCalled();
+});
+
+it('opens the menu from the project name on phones without navigating to the board', async () => {
+  viewport.isMobile = true;
+  const container = await render('/projects/alpha/reviews', false);
+  expect(container.querySelector('a')).toBeNull();
+  const name = [...container.querySelectorAll('button')].find((button) =>
     button.textContent?.includes('Alpha')
   );
-  expect(name?.getAttribute('aria-label')).toContain('Alpha');
-  await act(() => {
-    name?.dispatchEvent(new MouseEvent('pointerdown', { button: 0, bubbles: true }));
-    name?.click();
-  });
+  expect(name?.getAttribute('aria-label')).toBe('Open project menu: Alpha');
+  await pointerOpen(name);
   expect(item('Beta')).toBeDefined();
   expect(current).not.toHaveBeenCalled();
 });

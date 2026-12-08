@@ -3,6 +3,7 @@ import { act, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ProjectHeader } from './project-header';
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
 vi.mock('@/client/components/app-header-context', () => ({
@@ -28,7 +29,9 @@ it.each([
   await act(() =>
     root.render(
       <MemoryRouter initialEntries={[`/projects/alpha/${section}`]}>
-        <ProjectHeader project={{ id: 'a', slug: 'alpha', name: 'Alpha' }} />
+        <TooltipProvider>
+          <ProjectHeader project={{ id: 'a', slug: 'alpha', name: 'Alpha' }} />
+        </TooltipProvider>
       </MemoryRouter>
     )
   );

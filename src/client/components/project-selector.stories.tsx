@@ -136,10 +136,36 @@ export const BoardCounts: Story = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByLabelText('Working 4 Waiting 2')).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByText('Alpha', { exact: true }));
+    await openMenu(canvasElement);
     await expect(within(document.body).getByRole('menuitem', { name: /Beta/ })).toBeVisible();
     await expect(within(document.body).getByLabelText('Working 4 Waiting 2')).toBeVisible();
     await expect(within(document.body).getByLabelText('Working 0 Waiting 0')).toBeVisible();
+    await expect(args.onCurrentProjectSelect).not.toHaveBeenCalled();
+  },
+};
+/** On desktop the name opens the board; only the caret opens the menu, under the name. */
+export const DesktopNameOpensBoard: Story = {
+  globals: { viewport: { value: 'desktop', isRotated: false } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const name = canvas.getByRole('link', { name: 'Alpha' });
+    await expect(name).toHaveAttribute('href', '/projects/alpha/workspaces');
+    await userEvent.click(name);
+    await expect(args.onCurrentProjectSelect).toHaveBeenCalledOnce();
+    await expect(within(document.body).queryByRole('menu')).not.toBeInTheDocument();
+    const screen = await openMenu(canvasElement);
+    await expect(screen.getByRole('menuitem', { name: 'Beta' })).toBeVisible();
+    const menuLeft = screen.getByRole('menu').getBoundingClientRect().left;
+    await expect(Math.abs(menuLeft - name.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+  },
+};
+export const PhoneNameOpensMenu: Story = {
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByText('Alpha', { exact: true }));
+    await expect(within(document.body).getByRole('menuitem', { name: 'Beta' })).toBeVisible();
     await expect(args.onCurrentProjectSelect).not.toHaveBeenCalled();
   },
 };
