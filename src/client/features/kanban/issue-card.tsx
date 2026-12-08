@@ -41,7 +41,7 @@ export function IssueCard({ issue, projectId }: IssueCardProps) {
               type="button"
               variant="link"
               size="inline"
-              className="justify-start whitespace-normal text-left text-sm text-foreground"
+              className="cursor-pointer justify-start whitespace-normal text-left text-sm text-foreground hover:no-underline"
               onClick={handleCardClick}
               aria-label={`Start ${issue.title}`}
             >

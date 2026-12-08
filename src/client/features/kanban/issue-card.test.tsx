@@ -79,15 +79,6 @@ vi.mock('@/client/data/trpc', () => ({
   },
 }));
 
-vi.mock('@/components/ui/button', () => ({
-  Button: ({
-    children,
-    asChild: _asChild,
-    ...props
-  }: import('react').ButtonHTMLAttributes<HTMLButtonElement> & { asChild?: boolean }) =>
-    createElement('button', props, children),
-}));
-
 vi.mock('@/components/ui/card', () => ({
   Card: ({ children, ...props }: import('react').HTMLAttributes<HTMLDivElement>) =>
     createElement('div', props, children),
@@ -191,6 +182,16 @@ afterEach(() => {
 });
 
 describe('IssueCard', () => {
+  it('keeps the title clickable without a link underline on hover', () => {
+    const { container, root } = renderCard();
+    const title = container.querySelector('button[aria-label="Start Fix login redirect"]');
+
+    expect(title?.classList.contains('hover:underline')).toBe(false);
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
   it.each(['github', 'linear'] as const)(
     'shows only the %s icon in the external link',
     (provider) => {
