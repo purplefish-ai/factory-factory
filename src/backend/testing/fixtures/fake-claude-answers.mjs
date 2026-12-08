@@ -92,13 +92,13 @@ export const contextUsage = ({ model, commandCount }) => ({
 });
 
 /** get_usage: the shape the application's provider-usage-normalizer.ts reads, 12% and 34% used. */
-export const planUsage = () => {
+export const planUsage = ([fiveHour, weekly] = [12, 34]) => {
   const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
   return {
     rate_limits_available: true,
     rate_limits: {
-      five_hour: { utilization: 12, resets_at: inDays(0.2) },
-      seven_day: { utilization: 34, resets_at: inDays(3) },
+      five_hour: { utilization: fiveHour, resets_at: inDays(0.2) },
+      seven_day: { utilization: weekly, resets_at: inDays(3) },
     },
   };
 };

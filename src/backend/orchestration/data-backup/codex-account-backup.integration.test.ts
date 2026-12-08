@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
   createIntegrationDatabase,
@@ -126,3 +127,93 @@ it.each([6, 7])(
     expect(await db.prisma.codexAccount.count()).toBe(2);
   }
 );
+
+it('restores Claude bindings as unresolved profiles and exports only account metadata', async () => {
+  const configDir = '/private/claude-work-profile';
+  const identityKey = 'b'.repeat(64);
+  await db.prisma.claudeAccount.create({
+    data: { id: 'claude-work', label: 'Claude Work', identityKey, configDir, enabled: false },
+  });
+  await db.prisma.agentSession.create({
+    data: {
+      id: 'claude-work-chat',
+      workspaceId: 'w',
+      workflow: 'followup',
+      provider: 'CLAUDE',
+      model: 'sonnet',
+      claudeAccountId: 'claude-work',
+    },
+  });
+  const exported = exportDataSchema.parse(await dataBackupService.exportData('test'));
+  expect(JSON.stringify(exported)).not.toContain(configDir);
+  expect(exported.data.claudeAccounts).toEqual([
+    { id: 'claude-work', label: 'Claude Work', identityKey, enabled: false },
+  ]);
+  expect(exported.data.agentSessions.find((row) => row.id === 'claude-work-chat')).toMatchObject({
+    claudeAccountId: 'claude-work',
+  });
+
+  await clearIntegrationDatabase(db.prisma);
+  await dataBackupService.importData(exported);
+  expect(await db.prisma.claudeAccount.findUnique({ where: { id: 'claude-work' } })).toMatchObject({
+    configDir: null,
+    identityKey,
+    label: 'Claude Work',
+    enabled: false,
+  });
+  expect(
+    await db.prisma.agentSession.findUnique({ where: { id: 'claude-work-chat' } })
+  ).toMatchObject({ claudeAccountId: 'claude-work' });
+});
+
+it('restores profiles when both the backed-up ID and its derived remap are occupied', async () => {
+  const id = 'claude-work';
+  const identityKey = 'b'.repeat(64);
+  const oldRemap = `imported-claude-${createHash('sha256').update(identityKey).digest('hex')}`;
+  await db.prisma.claudeAccount.createMany({
+    data: [
+      { id, label: 'Existing profile', identityKey: 'c'.repeat(64) },
+      { id: oldRemap, label: 'Existing imported profile', identityKey: 'd'.repeat(64) },
+    ],
+  });
+  const exported = exportDataSchema.parse(await dataBackupService.exportData('test'));
+  await dataBackupService.importData(
+    exportDataSchema.parse({
+      ...exported,
+      data: {
+        ...exported.data,
+        claudeAccounts: [{ id, label: ' Restored profile ', identityKey, enabled: false }],
+      },
+    })
+  );
+  const restored = await db.prisma.claudeAccount.findUniqueOrThrow({ where: { identityKey } });
+  expect(restored.id).not.toBe(id);
+  expect(restored.id).not.toBe(oldRemap);
+  expect(restored).toMatchObject({ enabled: false, label: 'Restored profile', configDir: null });
+});
+
+it('requires Claude account coverage in an account-bearing recovery envelope', async () => {
+  await db.prisma.claudeAccount.create({
+    data: { id: 'claude-work', label: 'Work', identityKey: 'b'.repeat(64) },
+  });
+  const exported = await dataBackupService.exportData('test');
+  if (!('recovery' in exported.meta)) {
+    throw new Error('Expected a recovery envelope');
+  }
+  const recovery = exported.meta.recovery;
+  const withoutClaudeCoverage = {
+    ...exported,
+    meta: {
+      ...exported.meta,
+      recovery: {
+        ...recovery,
+        coverage: recovery.coverage.filter(({ model }) => model !== 'ClaudeAccount'),
+      },
+    },
+  };
+  expect(() => exportDataSchema.parse(withoutClaudeCoverage)).toThrow(/Claude account coverage/i);
+  const { claudeAccounts: _accounts, ...legacyData } = withoutClaudeCoverage.data;
+  expect(exportDataSchema.safeParse({ ...withoutClaudeCoverage, data: legacyData }).success).toBe(
+    true
+  );
+});

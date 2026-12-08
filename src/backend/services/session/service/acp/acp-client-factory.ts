@@ -6,6 +6,7 @@ import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.se
 import type { ShellRepositoryContext } from '@/shared/acp-protocol/runtime-observation';
 import type { LoadSessionResponse, SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { stopAdapter } from './acp-adapter-stop';
+import { verifyClaudeSessionAccount } from './acp-claude-account';
 import { AcpClientHandler } from './acp-client-handler';
 import { createAcpConnection, type AcpConnection } from './acp-connection';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
@@ -181,10 +182,8 @@ export class AcpClientFactory {
       workingDir: options.workingDir,
     });
 
-    const runtimeEnv =
-      isCodex && options.codexAccountContext
-        ? options.codexAccountContext.env
-        : this.childProcessEnvProvider();
+    const accountContext = isCodex ? options.codexAccountContext : options.claudeAccountContext;
+    const runtimeEnv = accountContext?.env ?? this.childProcessEnvProvider();
     const leadsGroup = process.platform !== 'win32';
     const ownsGroup = options.ownedProcessGroup === true && leadsGroup;
     options.assertCurrentSync?.();
@@ -366,7 +365,14 @@ export class AcpClientFactory {
               nativeSessionTracker.resetSession();
               params.discardFailedResumeReplay?.();
             }
-          ),
+          ).then(async (sessionInfo) => {
+            const profile = options.claudeAccountContext;
+            if (profile && profile.accountId !== null) {
+              await verifyClaudeSessionAccount(connection, profile.email);
+              await profile.recheckIdentity();
+            }
+            return sessionInfo;
+          }),
           timeoutMs: sessionCreationTimeoutMs,
           description: 'session creation',
           cancelOn: startupCancelOn,

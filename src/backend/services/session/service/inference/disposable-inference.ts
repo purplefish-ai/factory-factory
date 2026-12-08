@@ -11,6 +11,7 @@ import {
   getMetadataCredentialsStore,
 } from '@/backend/services/codex-accounts';
 import { configService } from '@/backend/services/config.service';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import {
   claudeCodeExecutableOption,
   spawnClaudeCodeProcess,
@@ -21,6 +22,7 @@ export interface DisposableInferenceRequest<T> {
   label: string;
   provider: 'CODEX' | 'CLAUDE';
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   model: string;
   instructions: string;
   prompt: string;
@@ -122,6 +124,13 @@ async function runClaude<T>(
   directory: string,
   controller: AbortController
 ) {
+  const context = request.claudeAccountId
+    ? await untilAborted(
+        claudeAccountService.getRuntimeContext(request.claudeAccountId),
+        controller.signal
+      )
+    : undefined;
+  controller.signal.throwIfAborted();
   const session = query({
     prompt: request.prompt,
     options: {
@@ -139,7 +148,7 @@ async function runClaude<T>(
       abortController: controller,
       outputFormat: { type: 'json_schema', schema },
       env: {
-        ...configService.getChildProcessEnv(),
+        ...(context?.env ?? configService.getChildProcessEnv()),
         ELECTRON_RUN_AS_NODE: '1',
         CLAUDE_CODE_SAFE_MODE: '1',
       },

@@ -38,6 +38,7 @@ import {
 } from '@prisma-gen/client';
 
 const mockTx = vi.hoisted(() => ({
+  claudeAccount: { findMany: vi.fn().mockResolvedValue([]) },
   agentConnection: { findMany: vi.fn().mockResolvedValue([]) },
   agentDefinition: { findMany: vi.fn().mockResolvedValue([]) },
   periodicTaskExecution: { findMany: vi.fn().mockResolvedValue([]) },
@@ -82,6 +83,7 @@ const mockTx = vi.hoisted(() => ({
 
 vi.mock('@/backend/db', () => ({
   prisma: {
+    claudeAccount: mockTx.claudeAccount,
     agentConnection: { findMany: vi.fn().mockResolvedValue([]) },
     agentDefinition: { findMany: vi.fn().mockResolvedValue([]) },
     periodicTask: { findMany: vi.fn().mockResolvedValue([]) },
@@ -238,6 +240,7 @@ const mockWorkspace: WorkspaceForExport = {
 };
 
 const mockAgentSession: AgentSession = {
+  claudeAccountId: null,
   codexAccountId: 'account-b',
   workspacePrId: null,
   id: 'session-1',

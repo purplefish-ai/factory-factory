@@ -67,6 +67,7 @@ describe('explicit native execution preview', () => {
     expect(services.sessionConfigService.getLaunchOptions).toHaveBeenCalledWith({
       provider: 'CLAUDE',
       model: 'sonnet',
+      claudeAccountId: 'claude-native-default',
     });
   });
   it('rejects unsupported explicit effort rather than substituting selected', async () => {

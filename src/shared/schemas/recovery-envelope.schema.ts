@@ -229,6 +229,9 @@ export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,
   ...slackFollowupModelCoverage,
   ...slackConnectionsModelCoverage,
+  ClaudeAccount: partial(
+    'identity and label metadata; local profile directory, credentials and timestamps excluded.'
+  ),
   SessionQuestionResponse: partial(
     'local answer summaries retain session, provider session and tool identities; restored for newly imported sessions; raw tool content and secret answer values excluded.'
   ),
@@ -371,6 +374,13 @@ export const recoveryMetadataSchema = z
     // Older envelopes never carried this inbox or its dispatch authority.
     if (metadata.profile === questionResponsesRecoveryProfile && !includesFollowup) {
       slackFollowupModels.forEach((model) => expected.delete(model));
+    }
+    // Earlier envelopes of this profile predate registered Claude accounts.
+    if (
+      metadata.profile === questionResponsesRecoveryProfile &&
+      !metadata.coverage.some(({ model }) => model === 'ClaudeAccount')
+    ) {
+      expected.delete('ClaudeAccount');
     }
     for (const entry of metadata.coverage) {
       const canonical = expected.get(entry.model);

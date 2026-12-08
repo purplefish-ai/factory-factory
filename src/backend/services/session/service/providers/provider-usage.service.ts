@@ -19,12 +19,15 @@ export class ProviderUsageService {
     private readonly dependencies: {
       fetchUsage(provider: UsageProvider): Promise<PlanUsageReading>;
       accounts?: { getUsage(accountId?: string): Promise<ProviderPlanUsage> };
+      claudeAccounts?: { getUsage(accountId?: string): Promise<ProviderPlanUsage> };
     }
   ) {}
 
-  async getUsage(provider: UsageProvider, codexAccountId?: string): Promise<ProviderPlanUsage> {
-    if (provider === 'CODEX' && this.dependencies.accounts) {
-      return structuredClone(await this.dependencies.accounts.getUsage(codexAccountId));
+  async getUsage(provider: UsageProvider, accountId?: string): Promise<ProviderPlanUsage> {
+    const accounts =
+      provider === 'CODEX' ? this.dependencies.accounts : this.dependencies.claudeAccounts;
+    if (accounts && (provider === 'CODEX' || accountId !== undefined)) {
+      return structuredClone(await accounts.getUsage(accountId));
     }
     const cached = this.cache.get(provider);
     if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {

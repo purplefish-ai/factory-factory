@@ -61,6 +61,15 @@ describe('fetchClaudePlanUsage', () => {
     expect(invocation.options.abortController.signal.aborted).toBe(true);
   });
 
+  it('probes with exactly the selected profile environment', async () => {
+    const env = { CLAUDE_CONFIG_DIR: '/profiles/work', PATH: '/bin' };
+    await fetchClaudePlanUsage({ env });
+    expect(mocks.query.mock.calls[0]?.[0].options.env).toEqual({
+      ...env,
+      ELECTRON_RUN_AS_NODE: '1',
+    });
+  });
+
   it('terminates its ephemeral query when the experimental response is incompatible', async () => {
     mocks.usage.mockResolvedValue({ unexpected: true });
     await expect(fetchClaudePlanUsage()).rejects.toThrow();

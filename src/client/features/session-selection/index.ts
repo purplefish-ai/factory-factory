@@ -5,11 +5,12 @@ export {
 } from './use-session-launch-selection';
 export {
   AccessModeSelector,
+  LaunchAccountPicker,
   PlanningSelector,
   SessionLaunchControls,
   type SessionLaunchControlsProps,
 } from './session-launch-controls';
-export { NewSessionAccountAction } from './new-session-account-action';
+export { NewSessionAccountAction, type SessionAccountChoice } from './new-session-account-action';
 export {
   sessionLaunchSelectionSnapshotSchema,
   type SessionLaunchSelectionSnapshot,

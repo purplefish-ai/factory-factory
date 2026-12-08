@@ -120,6 +120,11 @@ export type WorkspaceRunScript = Prisma.WorkspaceRunScriptModel
  */
 export type CodexAccount = Prisma.CodexAccountModel
 /**
+ * Model ClaudeAccount
+ * 
+ */
+export type ClaudeAccount = Prisma.ClaudeAccountModel
+/**
  * Model AgentSession
  * 
  */

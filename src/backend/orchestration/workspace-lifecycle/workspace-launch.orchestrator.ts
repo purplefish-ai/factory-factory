@@ -43,12 +43,10 @@ export interface WorkspaceLaunchPorts {
     provider: 'CLAUDE' | 'CODEX';
     model?: string;
     codexAccountId?: string;
+    claudeAccountId?: string;
   }): Promise<SessionLaunchOptions>;
-  validateCodexAccount?(input: {
-    accountId?: string;
-    model?: string;
-    reasoningEffort?: string | null;
-  }): Promise<unknown>;
+  validateCodexAccount?(input: AccountSelection): Promise<unknown>;
+  validateClaudeAccount?(input: AccountSelection): Promise<unknown>;
   createWorkspace: WorkspaceCreation;
   createDefaultSession(
     input: Parameters<typeof sessionDataService.createAgentSession>[0]
@@ -56,6 +54,12 @@ export interface WorkspaceLaunchPorts {
   initializeWorktree: typeof initializeWorkspaceWorktree;
   logger: Pick<ReturnType<typeof createLogger>, 'warn' | 'error'>;
 }
+
+type AccountSelection = {
+  accountId?: string;
+  model?: string;
+  reasoningEffort?: string | null;
+};
 
 /** Select the source policy; persistence and runtime remain with their capsule owners. */
 export function launchWorkspace(
@@ -133,7 +137,7 @@ async function launchPeriodicTask(
 
 function explicitSessionModel(
   source: InteractiveLaunchSource
-): SessionLaunchSettings & { model?: string; codexAccountId?: string } {
+): SessionLaunchSettings & { model?: string; codexAccountId?: string; claudeAccountId?: string } {
   if (source.type !== 'MANUAL') {
     return {};
   }
@@ -141,6 +145,7 @@ function explicitSessionModel(
     ...(source.model !== undefined ? { model: source.model } : {}),
     ...(source.accessMode !== undefined ? { accessMode: source.accessMode } : {}),
     ...(source.codexAccountId !== undefined ? { codexAccountId: source.codexAccountId } : {}),
+    ...(source.claudeAccountId !== undefined ? { claudeAccountId: source.claudeAccountId } : {}),
     ...(source.reasoningEffort !== undefined ? { reasoningEffort: source.reasoningEffort } : {}),
     ...(source.planModeEnabled !== undefined ? { planModeEnabled: source.planModeEnabled } : {}),
   };
@@ -151,12 +156,14 @@ async function preflightInteractiveLaunch(
   capacity: number,
   ports: WorkspaceLaunchPorts
 ): Promise<Awaited<ReturnType<WorkspaceLaunchPorts['resolveProvider']>> | undefined> {
-  const { model, accessMode, codexAccountId, reasoningEffort } = explicitSessionModel(source);
+  const { model, accessMode, codexAccountId, claudeAccountId, reasoningEffort } =
+    explicitSessionModel(source);
   if (
     capacity <= 0 &&
     model === undefined &&
     accessMode === undefined &&
     codexAccountId === undefined &&
+    claudeAccountId === undefined &&
     reasoningEffort === undefined
   ) {
     return undefined;
@@ -169,6 +176,12 @@ async function preflightInteractiveLaunch(
     throw new ApplicationError(
       'INVALID_INPUT',
       'A Codex account can only be selected for a Codex conversation'
+    );
+  }
+  if (claudeAccountId !== undefined && provider !== 'CLAUDE') {
+    throw new ApplicationError(
+      'INVALID_INPUT',
+      'A Claude account can only be selected for a Claude conversation'
     );
   }
   if (capacity > 0) {
@@ -184,10 +197,18 @@ async function preflightInteractiveLaunch(
     }
   }
   await validateLaunchAccount(
-    { provider, accountId: codexAccountId, model, reasoningEffort },
+    {
+      provider,
+      accountId: provider === 'CLAUDE' ? claudeAccountId : codexAccountId,
+      model,
+      reasoningEffort,
+    },
     ports
   );
-  await validateLaunchAccess({ provider, model, accessMode, codexAccountId }, ports);
+  await validateLaunchAccess(
+    { provider, model, accessMode, codexAccountId, claudeAccountId },
+    ports
+  );
   return provider;
 }
 
@@ -198,13 +219,12 @@ async function validateLaunchAccount(
     model?: string;
     reasoningEffort?: string | null;
   },
-  ports: Pick<WorkspaceLaunchPorts, 'validateCodexAccount'>
+  ports: Pick<WorkspaceLaunchPorts, 'validateCodexAccount' | 'validateClaudeAccount'>
 ): Promise<void> {
-  if (input.provider !== 'CODEX') {
-    return;
-  }
+  const validate =
+    input.provider === 'CLAUDE' ? ports.validateClaudeAccount : ports.validateCodexAccount;
   try {
-    await ports.validateCodexAccount?.({
+    await validate?.({
       accountId: input.accountId,
       model: input.model,
       ...(input.reasoningEffort !== undefined ? { reasoningEffort: input.reasoningEffort } : {}),
@@ -215,7 +235,9 @@ async function validateLaunchAccount(
     }
     throw new ApplicationError(
       'PRECONDITION_FAILED',
-      error instanceof Error ? error.message : 'Codex account is unavailable',
+      error instanceof Error
+        ? error.message
+        : `${input.provider === 'CLAUDE' ? 'Claude' : 'Codex'} account is unavailable`,
       { cause: error }
     );
   }
@@ -226,15 +248,17 @@ async function validateLaunchAccess(
     provider: 'CLAUDE' | 'CODEX';
     model?: string;
     codexAccountId?: string;
+    claudeAccountId?: string;
   },
   ports: Pick<WorkspaceLaunchPorts, 'getLaunchOptions'>
 ): Promise<void> {
-  const { provider, model, accessMode, codexAccountId } = input;
+  const { provider, model, accessMode, codexAccountId, claudeAccountId } = input;
   if (accessMode !== undefined) {
     const options = await ports.getLaunchOptions({
       provider,
       model,
       ...(provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}),
+      ...(provider === 'CLAUDE' && claudeAccountId ? { claudeAccountId } : {}),
     });
     if (
       accessMode === 'plan' ||

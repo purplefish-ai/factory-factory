@@ -1,8 +1,10 @@
 import { access, readdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { ApplicationError } from '@/backend/lib/application-error';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import { summarizeZodIssues } from '@/backend/services/session/service/errors/zod-issue-summary';
 import type { HistoryMessage, ToolResultContentValue } from '@/shared/acp-protocol';
 import {
@@ -62,10 +64,6 @@ const SAFE_PROVIDER_SESSION_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export type ClaudeSessionHistoryLoadResult = HistoryLoadResult;
 
-function getClaudeConfigDir(): string {
-  return configService.getClaudeConfigDir();
-}
-
 function encodeProjectPath(cwd: string): string {
   const windowsPathMatch = cwd.match(/^([A-Za-z]):[\\/]/);
   if (windowsPathMatch) {
@@ -75,15 +73,6 @@ function encodeProjectPath(cwd: string): string {
   }
 
   return cwd.replace(/\//g, '-');
-}
-
-function sessionFilePath(cwd: string, providerSessionId: string): string {
-  return join(
-    getClaudeConfigDir(),
-    'projects',
-    encodeProjectPath(cwd),
-    `${providerSessionId}.jsonl`
-  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -428,13 +417,15 @@ function isSafeProviderSessionId(providerSessionId: string): boolean {
 async function resolveSessionFilePath(
   workingDir: string,
   providerSessionId: string,
+  configDir: string,
   isCurrent: () => boolean = () => true
 ): Promise<string | null> {
   if (!isCurrent()) {
     return null;
   }
   const fileName = `${providerSessionId}.jsonl`;
-  const expectedPath = sessionFilePath(workingDir, providerSessionId);
+  const projectsDir = join(configDir, 'projects');
+  const expectedPath = join(projectsDir, encodeProjectPath(workingDir), fileName);
 
   try {
     await access(expectedPath);
@@ -446,7 +437,6 @@ async function resolveSessionFilePath(
   if (!isCurrent()) {
     return null;
   }
-  const projectsDir = join(getClaudeConfigDir(), 'projects');
   let projectDirs: string[];
   try {
     projectDirs = await readdir(projectsDir);
@@ -494,6 +484,8 @@ class ClaudeSessionHistoryLoaderService {
   async loadSessionHistory<T = never>(params: {
     providerSessionId: string | null | undefined;
     workingDir: string;
+    configDir?: string;
+    accountId?: string;
     /** Parse only transcript lines containing this text, found by a byte search. */
     onlyLinesContaining?: string;
     isCurrent?: () => boolean;
@@ -509,9 +501,27 @@ class ClaudeSessionHistoryLoaderService {
       return { status: 'skipped', reason: 'invalid_provider_session_id' };
     }
 
+    const configDir =
+      params.configDir ??
+      (params.accountId
+        ? await claudeAccountService.getHistoryContext(params.accountId).then(
+            (profile) => profile.configDir,
+            (error: unknown) => {
+              logger.warn('Claude history profile unavailable', {
+                accountId: params.accountId,
+                code: error instanceof ApplicationError ? error.code : 'UNKNOWN',
+              });
+              return null;
+            }
+          )
+        : configService.getClaudeConfigDir());
+    if (configDir === null) {
+      return { status: 'not_found' };
+    }
     const filePath = await resolveSessionFilePath(
       params.workingDir,
       params.providerSessionId,
+      configDir,
       params.isCurrent
     );
     if (!filePath) {

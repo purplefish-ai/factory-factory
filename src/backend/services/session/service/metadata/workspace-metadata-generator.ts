@@ -6,6 +6,7 @@ import { WorkspaceMetadataResultSchema } from '@/shared/workspace-conversation-s
 export interface WorkspaceMetadataGenerationInput {
   provider: 'CODEX' | 'CLAUDE';
   codexAccountId?: string | null;
+  claudeAccountId?: string | null;
   input: unknown;
 }
 
@@ -20,6 +21,7 @@ export function generateWorkspaceMetadata(
       label: 'Workspace metadata',
       provider: input.provider,
       codexAccountId: input.codexAccountId,
+      ...(input.claudeAccountId ? { claudeAccountId: input.claudeAccountId } : {}),
       model: input.provider === 'CLAUDE' ? settings.claudeModel : settings.codexModel,
       instructions: WORKSPACE_METADATA_INSTRUCTIONS,
       prompt: JSON.stringify(input.input),

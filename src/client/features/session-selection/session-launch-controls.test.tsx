@@ -253,7 +253,7 @@ it('offers real access choices without a fabricated unavailable selection when t
   expect(onChange).toHaveBeenCalledWith('read-only');
 });
 
-it('selects Auto or a named Codex account with the keyboard and hides account controls for Claude', () => {
+it('selects Auto or a named Codex account with the keyboard and shows the Claude account control', () => {
   const onChange = vi.fn();
   const account = { id: 'work', label: 'Work', authenticated: true, enabled: false };
   const mounted = mount({ account: { accounts: [account], onChange } });
@@ -264,5 +264,6 @@ it('selects Auto or a named Codex account with the keyboard and hides account co
   keyboardSelect('Auto');
   expect(onChange).toHaveBeenCalledWith(undefined);
   const claude = mount({ provider: 'CLAUDE', account: { accounts: [account], onChange } });
+  expect(claude.container.querySelector('[aria-label="Claude account: Auto"]')).not.toBeNull();
   expect(claude.container.querySelector('[aria-label^="Codex account:"]')).toBeNull();
 });

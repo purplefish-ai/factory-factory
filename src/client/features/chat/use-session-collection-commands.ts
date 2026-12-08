@@ -2,12 +2,12 @@ import type { inferRouterInputs } from '@trpc/server';
 import { useCallback } from 'react';
 import { toast } from 'sonner';
 import { type AppRouter, trpc } from '@/client/data/trpc';
+import type { SessionAccountChoice } from '@/client/features/session-selection';
 import { runInBackground } from '@/client/lib/background-task';
 
 type CreateSessionInput = inferRouterInputs<AppRouter>['session']['createAndStartSession'];
 interface CreatedSession {
   id: string;
-  codexAccountId?: string | null;
 }
 
 type CreationKind = 'chat' | 'quick-action';
@@ -57,7 +57,7 @@ interface CollectionMutation<TInput, TOutput = unknown> {
 interface SessionCollectionCommands {
   createSession: CollectionMutation<CreateSessionInput, CreatedSession>;
   deleteSession: CollectionMutation<{ id: string }>;
-  createChat: (codexAccountId?: string) => void;
+  createChat: (account?: SessionAccountChoice) => void;
   createQuickAction: (name: string, prompt: string) => void;
   createQuickActionAsync: (name: string, prompt: string) => Promise<void>;
 }
@@ -110,7 +110,7 @@ export function useSessionCollectionCommands({
   });
 
   const createChat = useCallback(
-    (codexAccountId?: string) => {
+    (account?: SessionAccountChoice) => {
       if (!workspaceId) {
         return;
       }
@@ -125,14 +125,15 @@ export function useSessionCollectionCommands({
         })
         .filter((number) => number > 0);
       const nextNumber = existingNumbers.length > 0 ? Math.max(...existingNumbers) + 1 : 1;
+      const defaults = getWorkspaceCreationDefaults(sessions, workspaceProvider);
+      const { claudeAccountId, codexAccountId } = account ?? {};
       createSession.mutate(
         {
           workspaceId,
           workflow: 'followup',
-          ...getWorkspaceCreationDefaults(sessions, workspaceProvider),
-          ...((sessions[0]?.provider ?? workspaceProvider) === 'CODEX' && codexAccountId
-            ? { codexAccountId }
-            : {}),
+          ...defaults,
+          ...(defaults.provider === 'CODEX' && codexAccountId ? { codexAccountId } : {}),
+          ...(defaults.provider === 'CLAUDE' && claudeAccountId ? { claudeAccountId } : {}),
           name: `Chat ${nextNumber}`,
           initialPrompt: '',
         },

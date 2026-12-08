@@ -1,4 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { useClaudeAccounts } from '@/client/features/claude-accounts';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
 import { Button } from '@/components/ui/button';
 import {
@@ -8,20 +9,29 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { CodexAccountSummary } from '@/shared/codex-accounts';
+import type { ChatProvider } from '@/shared/chat-capabilities';
+
+export interface SessionAccountChoice {
+  claudeAccountId?: string;
+  codexAccountId?: string;
+}
 
 interface ActionProps {
-  onCreate: (codexAccountId?: string) => void;
+  onCreate: (accountId?: string) => void;
   size?: 'icon-xs' | 'icon-compact';
   disabled?: boolean;
   /** A new session is being created: the button shows a spinner. */
   pending?: boolean;
 }
+
 interface ActionViewProps extends ActionProps {
-  accounts?: readonly Pick<CodexAccountSummary, 'id' | 'label' | 'authenticated'>[];
+  provider?: ChatProvider;
+  accounts?: readonly { id: string; label: string; authenticated: boolean }[];
 }
+
 export function NewSessionAccountActionView({
   accounts,
+  provider,
   onCreate,
   size = 'icon-compact',
   disabled,
@@ -49,7 +59,7 @@ export function NewSessionAccountActionView({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-60">
-        <DropdownMenuLabel>New Codex chat</DropdownMenuLabel>
+        <DropdownMenuLabel>New {provider === 'CLAUDE' ? 'Claude' : 'Codex'} chat</DropdownMenuLabel>
         <DropdownMenuItem onSelect={() => onCreate(undefined)}>Auto</DropdownMenuItem>
         {accounts.map((account) => (
           <DropdownMenuItem
@@ -66,15 +76,36 @@ export function NewSessionAccountActionView({
 }
 function CodexNewSessionAction(props: ActionProps) {
   const accounts = useCodexAccounts();
-  return <NewSessionAccountActionView {...props} accounts={accounts.data} />;
+  return <NewSessionAccountActionView {...props} provider="CODEX" accounts={accounts.data} />;
 }
+function ClaudeNewSessionAction(props: ActionProps) {
+  const accounts = useClaudeAccounts();
+  return <NewSessionAccountActionView {...props} provider="CLAUDE" accounts={accounts.data} />;
+}
+
 export function NewSessionAccountAction({
   provider,
+  onCreate,
   ...props
-}: ActionProps & { provider?: 'CLAUDE' | 'CODEX' }) {
-  return provider === 'CODEX' ? (
-    <CodexNewSessionAction {...props} />
-  ) : (
-    <NewSessionAccountActionView {...props} />
-  );
+}: Omit<ActionProps, 'onCreate'> & {
+  provider?: ChatProvider;
+  onCreate: (account?: SessionAccountChoice) => void;
+}) {
+  if (provider === 'CODEX') {
+    return (
+      <CodexNewSessionAction
+        {...props}
+        onCreate={(id) => onCreate(id ? { codexAccountId: id } : undefined)}
+      />
+    );
+  }
+  if (provider === 'CLAUDE') {
+    return (
+      <ClaudeNewSessionAction
+        {...props}
+        onCreate={(id) => onCreate(id ? { claudeAccountId: id } : undefined)}
+      />
+    );
+  }
+  return <NewSessionAccountActionView {...props} onCreate={() => onCreate(undefined)} />;
 }

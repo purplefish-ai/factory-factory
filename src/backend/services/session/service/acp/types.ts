@@ -10,6 +10,15 @@ export interface AcpCodexAccountContext {
   env: NodeJS.ProcessEnv;
 }
 
+type AcpClaudeAccountContext = { env: NodeJS.ProcessEnv } & (
+  | { accountId: null }
+  | {
+      accountId: string;
+      email?: string | null;
+      recheckIdentity: () => Promise<void>;
+    }
+);
+
 export interface AcpMcpServerConfig {
   /** Human-readable name for the MCP server (required by ACP SDK) */
   name: string;
@@ -36,6 +45,8 @@ export interface AcpClientOptions {
   eventLifecycleGeneration?: number;
   /** Server-resolved immutable profile; never accepted directly from clients. */
   codexAccountContext?: AcpCodexAccountContext;
+  /** Server-resolved Claude profile environment. */
+  claudeAccountContext?: AcpClaudeAccountContext;
   /** Whether the adapter is serving an active turn or read-only history browsing. */
   purpose?: 'active' | 'browse';
   /** Lifecycle setup must finish before this incarnation accepts prompts. */

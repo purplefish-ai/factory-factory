@@ -5,6 +5,7 @@ import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle'
 import type { ReactNode } from 'react';
 import { AcpConfigSelector } from '@/client/components/acp-config-selector';
 import { ComposerMenuTrigger } from '@/client/components/composer-menu-trigger';
+import { ProviderAccountPicker } from '@/client/components/provider-account-picker';
 import { CodexAccountPicker, type CodexAccountPickerProps } from '@/client/features/codex-accounts';
 import {
   DropdownMenu,
@@ -18,7 +19,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import type { ChatReasoningOption } from '@/shared/chat-capabilities';
+import type { ChatProvider, ChatReasoningOption } from '@/shared/chat-capabilities';
 import { ProviderModelPicker, type ProviderModelPickerProps } from './provider-model-picker';
 
 export interface LaunchReasoningControl {
@@ -275,8 +276,8 @@ export function SessionLaunchControls({
   return (
     <div className={cn('flex min-w-0 flex-wrap items-center gap-1', className)}>
       <ProviderModelPicker {...picker} />
-      {picker.provider === 'CODEX' && account && (
-        <CodexAccountPicker {...account} disabled={picker.disabled} />
+      {picker.provider && account && (
+        <LaunchAccountPicker {...account} provider={picker.provider} disabled={picker.disabled} />
       )}
       {reasoning && (
         <ThinkingLevelSelector
@@ -295,5 +296,20 @@ export function SessionLaunchControls({
       )}
       {children}
     </div>
+  );
+}
+
+export function LaunchAccountPicker({
+  provider,
+  ...props
+}: CodexAccountPickerProps & { provider: ChatProvider }) {
+  return provider === 'CODEX' ? (
+    <CodexAccountPicker {...props} />
+  ) : (
+    <ProviderAccountPicker
+      {...props}
+      providerLabel="Claude"
+      signInHint="Sign in to this profile in Claude Code"
+    />
   );
 }

@@ -13,6 +13,11 @@ export const sessionModules: Record<
   string,
   { dependsOn: readonly string[]; description: string; sealed?: boolean }
 > = {
+  accounts: {
+    dependsOn: [],
+    description:
+      'Constructs the Claude account service for session launch, loading, and inference.',
+  },
   acp: {
     dependsOn: [],
     description:
@@ -52,6 +57,7 @@ export const sessionModules: Record<
   },
   composition: {
     dependsOn: [
+      'accounts',
       'acp',
       'archive',
       'chat',
@@ -71,12 +77,12 @@ export const sessionModules: Record<
       'Constructs and cross-wires the services that need each other (config, model catalogs, permission, lifecycle coordinators, prompt, dispatch, notification delivery), registers session-scope participants and sets the tool-timeout prompt cancel; other singletons are built in their own modules; also exposes the session capabilities backend interceptors use (interceptor bridge).',
   },
   config: {
-    dependsOn: ['acp', 'bridges', 'data', 'providers', 'store'],
+    dependsOn: ['accounts', 'acp', 'bridges', 'data', 'providers', 'store'],
     description:
       "Owns a session's provider configuration (model, mode, reasoning, access): applies it at startup, serializes live edits, persists snapshots and serves launch options.",
   },
   data: {
-    dependsOn: ['acp', 'archive', 'errors', 'store'],
+    dependsOn: ['accounts', 'acp', 'archive', 'errors', 'store'],
     description:
       'Reads and writes session records through the capsule accessors, resolves session providers and launch settings, and loads Claude and Codex history files into transcripts.',
   },
@@ -123,7 +129,7 @@ export const sessionModules: Record<
       "Applies ACP session updates to the transcript and runtime state (tool timeouts, thought chunks, subagent updates), and creates each session's ACP permission bridge, queues its permission requests and routes the replies.",
   },
   inference: {
-    dependsOn: ['acp'],
+    dependsOn: ['accounts', 'acp'],
     description:
       'Runs one structured inference call in a disposable provider process, with no session, tools or repository.',
   },
@@ -139,10 +145,11 @@ export const sessionModules: Record<
       'event-agent',
       'events',
       'logging',
+      'providers',
       'store',
     ],
     description:
-      'Starts, stops, retries and tears down session runtimes (lifecycle gate and scope, runtime exit, workflow finalization, provider identity, lifecycle event record) and loads the session context with its permission preset and Codex account binding; also tracks event-owned work for event automations.',
+      'Starts, stops, retries and tears down session runtimes (lifecycle gate and scope, runtime exit, workflow finalization, provider identity, lifecycle event record) and loads the session context with its permission preset and provider account binding; also tracks event-owned work for event automations.',
   },
   logging: {
     dependsOn: [],
@@ -169,7 +176,7 @@ export const sessionModules: Record<
       "Sends and steers prompt turns on a session's running ACP runtime under the turn limit, records turn completion and schedules PR discovery after a completed turn; separately, builds the child-workspace context text.",
   },
   providers: {
-    dependsOn: ['acp'],
+    dependsOn: ['accounts', 'acp'],
     description:
       'Caches provider model catalogs and plan usage behind services whose fetchers are injected.',
   },

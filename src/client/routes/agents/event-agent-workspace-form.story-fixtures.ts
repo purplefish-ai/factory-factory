@@ -38,6 +38,7 @@ export const eventWorkspaceHandlers: StoryTrpcHandlers = {
     CODEX: { models: [{ value: 'six-sol', label: 'GPT-6.1-Sol' }] },
   }),
   'session.getLaunchOptions': launchOptions,
+  'claudeAccounts.list': () => [],
   'codexAccounts.list': () => [],
   'project.listSlashCommands': () => ({ commands: [] }),
   'project.listAllFiles': () => ({ files: [] }),

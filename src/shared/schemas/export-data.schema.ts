@@ -16,6 +16,7 @@ import {
   hexColorSchema,
   normalizeColorScheme,
 } from '@/shared/appearance';
+import { claudeAccountMetadataSchema } from '@/shared/claude-account-backup';
 import { codexAccountMetadataSchema } from '@/shared/codex-account-backup';
 import {
   CIStatus as CoreCIStatus,
@@ -176,6 +177,7 @@ const exportedAgentSessionSchema = z.object({
   status: SessionStatus,
   provider: SessionProvider,
   codexAccountId: z.string().nullable().optional().default(null),
+  claudeAccountId: z.string().nullable().optional(),
   providerSessionId: z.string().nullable(),
   providerProjectPath: z.string().nullable(),
   providerProcessPid: z.number().nullable(),
@@ -278,6 +280,7 @@ const legacyAndCurrentSchema = z.object({
     workspaces: z.array(exportedWorkspaceSchema),
     agentSessions: z.array(exportedAgentSessionSchema),
     codexAccounts: z.array(codexAccountMetadataSchema).optional().default([]),
+    claudeAccounts: z.array(claudeAccountMetadataSchema).optional(),
     terminalSessions: z.array(exportedTerminalSessionSchema),
     userSettings: exportedUserSettingsSchema.nullable(),
   }),
@@ -459,7 +462,26 @@ function validateAccountReferences(
   ctx: z.RefinementCtx
 ) {
   const ids = new Set(backup.data.codexAccounts.map((account) => account.id));
+  const claudeIds = new Set(backup.data.claudeAccounts?.map((account) => account.id));
+  if (claudeIds.size !== (backup.data.claudeAccounts?.length ?? 0)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['data', 'claudeAccounts'],
+      message: 'Duplicate Claude account ID',
+    });
+  }
   backup.data.agentSessions.forEach((session, index) => {
+    if (
+      session.claudeAccountId != null &&
+      (session.provider !== CoreSessionProvider.CLAUDE || !claudeIds.has(session.claudeAccountId))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['data', 'agentSessions', index, 'claudeAccountId'],
+        message:
+          'Claude account binding requires a Claude session with saved Claude account metadata',
+      });
+    }
     if (session.codexAccountId !== null && !ids.has(session.codexAccountId)) {
       ctx.addIssue({
         code: 'custom',
@@ -482,6 +504,16 @@ const version8Schema = z
     }),
   })
   .superRefine((backup, ctx) => {
+    if (
+      backup.data.claudeAccounts?.length &&
+      !backup.meta.recovery.coverage.some(({ model }) => model === 'ClaudeAccount')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['meta', 'recovery', 'coverage'],
+        message: 'Claude account coverage is required when the backup contains Claude accounts',
+      });
+    }
     const slack = backup.meta.recovery.capabilities.slackConnections === 1;
     if (
       slack !== Object.hasOwn(backup.data.recovery, 'slackConnections') ||

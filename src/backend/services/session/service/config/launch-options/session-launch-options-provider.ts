@@ -1,4 +1,5 @@
 import { codexAccountService } from '@/backend/services/codex-accounts';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import { timeLaunchDiscovery } from '@/backend/services/session/service/acp/launch-discovery-timing';
 import { fetchSessionLaunchOptionsFromAcp } from '@/backend/services/session/service/acp/session-launch-options-probe';
 
@@ -8,26 +9,30 @@ export async function fetchAccountSessionLaunchOptions(
     provider: 'CLAUDE' | 'CODEX';
     model?: string;
     codexAccountId?: string;
+    claudeAccountId?: string;
   },
   signal?: AbortSignal,
   selectAdditionalModels?: (models: readonly string[]) => readonly string[]
 ) {
   signal?.throwIfAborted();
-  const context =
-    input.provider === 'CODEX'
-      ? await timeLaunchDiscovery('account resolution', input, () =>
-          codexAccountService.getPreviewRuntimeContext({
-            accountId: input.codexAccountId,
-            model: input.model,
-          })
-        )
-      : undefined;
+  const isCodex = input.provider === 'CODEX';
+  const accountId = isCodex ? input.codexAccountId : input.claudeAccountId;
+  const accounts = isCodex ? codexAccountService : claudeAccountService;
+  const context = await timeLaunchDiscovery(
+    'account resolution',
+    input,
+    async () => await accounts.getPreviewRuntimeContext({ accountId, model: input.model })
+  );
   signal?.throwIfAborted();
   return fetchSessionLaunchOptionsFromAcp({
     ...(signal ? { signal } : {}),
     provider: input.provider,
     model: input.model,
-    ...(context ? { env: context.env } : {}),
-    ...(selectAdditionalModels ? { selectAdditionalModels } : {}),
+    env: context.env,
+    // A different model can select a different Auto profile.
+    ...(selectAdditionalModels &&
+    (input.provider === 'CODEX' || input.claudeAccountId || !context.accountId)
+      ? { selectAdditionalModels }
+      : {}),
   });
 }

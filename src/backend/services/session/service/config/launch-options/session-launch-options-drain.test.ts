@@ -9,6 +9,12 @@ import { SessionConfigService } from '@/backend/services/session/service/config/
 import { createSessionProviderResolverService } from '@/backend/services/session/service/data/session-provider-resolver.service';
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn(), preview: vi.fn() }));
+vi.mock('@/backend/services/session/service/accounts/claude-account-composition', () => ({
+  claudeAccountService: {
+    getPreviewRuntimeContext: async () => ({ accountId: null, env: {} }),
+    configureProbes: vi.fn(),
+  },
+}));
 vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
   spawn: mocks.spawn,

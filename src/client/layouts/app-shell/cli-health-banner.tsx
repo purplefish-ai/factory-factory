@@ -7,6 +7,7 @@ import { StatusIcon } from '@/client/components/status-indicators';
 import { useCLIHealth } from '@/client/data/cli-health-queries';
 import { useCLIHealthRefresh } from '@/client/data/use-cli-health-refresh';
 import { ErrorBoundary } from '@/client/error-boundary';
+import { useClaudeAccounts } from '@/client/features/claude-accounts';
 import { runInBackground } from '@/client/lib/background-task';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { Button } from '@/components/ui/button';
@@ -46,7 +47,10 @@ interface CliHealthForBanner {
   github: { isInstalled: boolean; isAuthenticated: boolean };
 }
 
-export function collectIssues(health: CliHealthForBanner): HealthIssue[] {
+export function collectIssues(
+  health: CliHealthForBanner,
+  suppressClaudeSignIn = false
+): HealthIssue[] {
   const issues: HealthIssue[] = [];
 
   if (!health.claude.isInstalled) {
@@ -54,7 +58,7 @@ export function collectIssues(health: CliHealthForBanner): HealthIssue[] {
       title: 'Claude runtime unavailable',
       description: 'Update or reinstall Factory Factory to restore its bundled Claude runtime.',
     });
-  } else if (health.claude.isAuthenticated === false) {
+  } else if (health.claude.isAuthenticated === false && !suppressClaudeSignIn) {
     issues.push({
       title: 'Claude sign-in required',
       signInProvider: 'CLAUDE',
@@ -210,17 +214,26 @@ export function CLIHealthBanner() {
   // A passive warning: with no health result (loading or failed) there is nothing to warn about.
   const { data: health, refetch, isRefetching } = useCLIHealth();
 
-  const issues = health ? collectIssues(health) : [];
+  const checkClaudeProfiles =
+    health?.claude.isInstalled === true && health.claude.isAuthenticated === false;
+  const { data: claudeAccounts, isPending: claudeProfilesPending } = useClaudeAccounts({
+    enabled: checkClaudeProfiles,
+  });
+  const waitingForClaudeProfiles = checkClaudeProfiles && claudeProfilesPending;
+  const hasClaudeProfile = claudeAccounts?.some(
+    (account) => account.authenticated && account.enabled
+  );
+  const issues = health ? collectIssues(health, waitingForClaudeProfiles || hasClaudeProfile) : [];
   const warningFingerprint = issues.length > 0 ? getCLIHealthWarningFingerprint(issues) : null;
 
   useEffect(() => {
-    if (health && issues.length === 0) {
+    if (health && issues.length === 0 && !waitingForClaudeProfiles) {
       forgetDismissedCLIHealthWarning();
       if (dismissedFingerprint !== null) {
         setDismissedFingerprint(null);
       }
     }
-  }, [dismissedFingerprint, health, issues.length]);
+  }, [dismissedFingerprint, health, issues.length, waitingForClaudeProfiles]);
 
   if (!health) {
     return null;

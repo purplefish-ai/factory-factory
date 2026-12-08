@@ -142,6 +142,7 @@ export class SessionWorkflowFinalizer {
       workflow: session.workflow,
       provider: session.provider,
       codexAccountId: session.codexAccountId,
+      ...(session.claudeAccountId ? { claudeAccountId: session.claudeAccountId } : {}),
       ...(providerSessionId ? { providerSessionId } : {}),
       model: session.model,
       startedAt: session.createdAt,

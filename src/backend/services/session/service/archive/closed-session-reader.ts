@@ -11,6 +11,7 @@ const providerIdentitySchema = z.object({
   providerSessionId: z.string().min(1),
   // Absence is unknown; null explicitly identifies the legacy default account.
   codexAccountId: z.string().min(1).nullish(),
+  claudeAccountId: z.string().min(1).nullish(),
 });
 
 export type ArchivedProviderIdentity = z.infer<typeof providerIdentitySchema> & {

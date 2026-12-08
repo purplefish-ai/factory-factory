@@ -38,6 +38,24 @@ describe('provider plan usage normalization', () => {
     ).toEqual({ status: 'unavailable', windows: [] });
   });
 
+  it('keeps a Sonnet limit when the scoped windows cover other models', () => {
+    expect(
+      normalizeClaudePlanUsage({
+        rate_limits_available: true,
+        rate_limits: {
+          seven_day_sonnet: { utilization: 100, resets_at: null },
+          model_scoped: [{ display_name: 'Fable', utilization: 10, resets_at: null }],
+        },
+      })
+    ).toEqual({
+      status: 'available',
+      windows: [
+        { id: 'model_0', label: 'Weekly · Fable', usedPercent: 10, resetsAt: null },
+        { id: 'seven_day_sonnet', label: 'Weekly · Sonnet', usedPercent: 100, resetsAt: null },
+      ],
+    });
+  });
+
   it('retains all Codex buckets and derives labels from actual window durations', () => {
     expect(
       normalizeCodexPlanUsage({

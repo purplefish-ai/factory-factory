@@ -15,7 +15,8 @@ offered. It does not own:
 - Plan limit reads: the `getProviderUsage` procedure in
   `src/backend/trpc/session.trpc.ts`, open to trusted local clients only, over
   the session capsule's `providerUsageService` and, for Codex, the account
-  service in `src/backend/services/codex-accounts/`.
+  services in `src/backend/services/codex-accounts/` and
+  `src/backend/services/claude-accounts/`.
 - What Compact sends: `/compact` through the session queue with the composer's
   draft and attachments kept, from `handleCompact` in
   `src/client/routes/projects/workspaces/workspace-detail-chat-content.tsx`

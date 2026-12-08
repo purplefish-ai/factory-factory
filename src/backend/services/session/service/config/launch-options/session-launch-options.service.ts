@@ -7,7 +7,12 @@ import type {
   StoredLaunchOptions,
 } from '@/backend/services/session/service/config/launch-options/session-launch-options-store';
 import type { SessionLaunchOptions } from '@/shared/session-launch';
-type Input = { provider: 'CLAUDE' | 'CODEX'; model?: string; codexAccountId?: string };
+type Input = {
+  provider: 'CLAUDE' | 'CODEX';
+  model?: string;
+  codexAccountId?: string;
+  claudeAccountId?: string;
+};
 type Defaults = {
   defaultClaudeModel?: string;
   defaultCodexModel?: string;
@@ -90,7 +95,9 @@ export class SessionLaunchOptionsService {
     return JSON.stringify([
       input.provider,
       input.model,
-      input.provider === 'CODEX' ? (input.codexAccountId ?? 'auto') : null,
+      input.provider === 'CODEX'
+        ? (input.codexAccountId ?? 'auto')
+        : (input.claudeAccountId ?? null),
     ]);
   }
   private persist(): void {

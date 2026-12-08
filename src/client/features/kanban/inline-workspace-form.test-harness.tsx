@@ -75,6 +75,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
+    claudeAccounts: { list: { useQuery: () => ({ data: undefined }) } },
     codexAccounts: {
       list: {
         useQuery: () => ({

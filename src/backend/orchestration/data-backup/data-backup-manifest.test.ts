@@ -5,7 +5,7 @@ import { recoveryMetadataSchema } from '@/shared/schemas/recovery-envelope.schem
 import fixed from '@/shared/testing/recovery-slack-connections-v8.fixture.json';
 import { assertRecoveryModelCoverage, createBaseRecoveryManifest } from './data-backup-manifest';
 
-it('declares question response recovery in the current manifest', () => {
+it('declares question response and Claude profile recovery in the current manifest', () => {
   const manifest = createBaseRecoveryManifest();
   expect(manifest).toEqual({
     ...fixed.meta.recovery,
@@ -33,6 +33,12 @@ it('declares question response recovery in the current manifest', () => {
         limitation: 'Slack thread reply inbox and dispatch authority absent.',
       },
       ...fixed.meta.recovery.coverage,
+      {
+        model: 'ClaudeAccount',
+        status: 'PARTIAL',
+        limitation:
+          'identity and label metadata; local profile directory, credentials and timestamps excluded.',
+      },
       {
         model: 'SessionQuestionResponse',
         status: 'PARTIAL',
@@ -75,6 +81,7 @@ it('accepts the earlier question-response profile and rejects partial reaction m
     'AgentSlackDelivery',
     'AgentSlackVerificationTarget',
     'AgentSlackFollowup',
+    'ClaudeAccount',
   ]);
   const legacy = {
     ...manifest,

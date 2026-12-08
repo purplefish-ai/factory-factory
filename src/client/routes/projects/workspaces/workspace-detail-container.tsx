@@ -50,6 +50,7 @@ export function WorkspaceDetailContainer() {
     isFetchingWorkspace,
     refetchWorkspace,
     sessions,
+    workspaceProvider,
     initialDbSessionId,
     maxSessions,
   } = useWorkspaceData({ workspaceId: workspaceId });
@@ -157,6 +158,7 @@ export function WorkspaceDetailContainer() {
     workspaceId: workspaceId,
     slug: slug,
     sessions,
+    workspaceProvider,
     requestComposerFocus: composerFocus.requestFocus,
     selectedDbSessionId,
     setSelectedDbSessionId,
@@ -303,6 +305,7 @@ export function WorkspaceDetailContainer() {
           }}
           sessionTabs={{
             sessions,
+            workspaceProvider,
             selectedDbSessionId,
             selectedSessionReady: isProviderSubagentSessionReady(selectedDbSessionId),
             selectedSessionControlId,
@@ -328,6 +331,7 @@ export function WorkspaceDetailContainer() {
               workspace={chatWorkspace}
               sessionId={selectedDbSessionId}
               sessionName={selectedSession?.name}
+              claudeAccountId={selectedSession?.claudeAccountId}
               codexAccountId={selectedSession?.codexAccountId}
               inputRef={inputRef}
               issueAutoStart={workspace?.creationSource === 'GITHUB_ISSUE'}

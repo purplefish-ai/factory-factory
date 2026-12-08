@@ -139,6 +139,7 @@ import {
   sessionConfigService,
   sessionPermissionService,
   sessionDispatchService,
+  claudeAccountService,
   claudeModelCatalogService,
   codexModelCatalogService,
   providerUsageService,
@@ -234,6 +235,7 @@ export type ApplicationServices = BridgeServices & {
   cliHealthService: typeof cliHealthService;
   configService: typeof configService;
   codexAccountService: typeof codexAccountService;
+  claudeAccountService: typeof claudeAccountService;
   cryptoService: typeof cryptoService;
   slackConnectionService: typeof slackConnectionService;
   slackDeliveryService: typeof slackDeliveryService;
@@ -468,6 +470,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     cliHealthService,
     configService,
     codexAccountService,
+    claudeAccountService,
     computePendingRequestType,
     triggerAdversarialReview,
     cryptoService,
@@ -591,6 +594,10 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         withAccountReservation: (input, operation) =>
           services.codexAccountService.withAccountReservation(input, operation),
       },
+      claudeAccounts: {
+        withAccountReservation: (input, operation) =>
+          services.claudeAccountService.withAccountReservation(input, operation),
+      },
       providerResolver: {
         resolveSessionDefaults: (input) =>
           services.sessionProviderResolverService.resolveSessionDefaults(input),
@@ -676,6 +683,13 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           services.sessionProviderResolverService.resolveProviderForWorkspaceCreation(...args),
         checkCliHealth: () => services.cliHealthService.checkHealth(),
         getLaunchOptions: (input) => services.sessionConfigService.getLaunchOptions(input),
+        validateClaudeAccount: async (input) => {
+          const settings = await services.userSettingsQueryService.get();
+          return services.claudeAccountService.validateLaunch({
+            ...input,
+            model: input.model ?? settings.defaultClaudeModel,
+          });
+        },
         validateCodexAccount: async (input) => {
           const settings = await services.userSettingsQueryService.get();
           return services.codexAccountService.getPreviewRuntimeContext({
@@ -687,7 +701,13 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           source.type === 'PERIODIC_TASK'
             ? services.workspaceCreationService.create(input)
             : services.createWorkspaceCreationService({ logger }).create(input),
-        createDefaultSession: (input) => services.sessionDataService.createAgentSession(input),
+        createDefaultSession: (input) =>
+          services.sessionDataService.createAgentSession({
+            ...input,
+            ...(source.type === 'CHILD_WORKSPACE' || source.type === 'PERIODIC_TASK'
+              ? { selectClaudeAccount: false }
+              : {}),
+          }),
         initializeWorktree: (workspaceId, options) =>
           services.initializeWorkspaceWorktree(workspaceId, options),
         logger,

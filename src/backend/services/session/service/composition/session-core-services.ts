@@ -2,11 +2,13 @@ import { codexAccountService } from '@/backend/services/codex-accounts';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
 import { sessionLifecycleEventAccessor } from '@/backend/services/session/resources/session-lifecycle-event.accessor';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import {
   acpRuntimeManager,
   type AcpProcessHandle,
   fetchClaudeModelCatalogFromAcp,
   fetchCodexModelCatalogFromAppServer,
+  fetchSessionLaunchOptionsFromAcp,
 } from '@/backend/services/session/service/acp';
 import { fetchClaudePlanUsage } from '@/backend/services/session/service/acp/claude-plan-usage-loader';
 import { closedSessionPersistenceService } from '@/backend/services/session/service/archive/closed-session-persistence.service';
@@ -133,7 +135,34 @@ export const codexModelCatalogService = new CodexModelCatalogService({
 });
 
 export const claudeModelCatalogService = new ClaudeModelCatalogService({
-  fetchModels: fetchClaudeModelCatalogFromAcp,
+  fetchProfileModels: fetchClaudeModelCatalogFromAcp,
+  fetchModels: async (signal, retainLifetime, accountId) => {
+    const context = await claudeAccountService.getRuntimeContext(accountId);
+    return fetchClaudeModelCatalogFromAcp(signal, retainLifetime, context.env);
+  },
+});
+
+claudeAccountService.configureProbes({
+  readModels: async (context) =>
+    (await claudeModelCatalogService.probeModels(context.env)).map((model) => ({
+      id: model.id,
+      model: model.displayName,
+      isDefault: model.id === 'default',
+    })),
+  supportsEffort: async (context, model, effort) => {
+    const probe = fetchSessionLaunchOptionsFromAcp({ provider: 'CLAUDE', model, env: context.env });
+    try {
+      const options = await probe.result;
+      return options.reasoning.options.some(({ value }) => value === effort);
+    } finally {
+      await probe.drained;
+    }
+  },
+  readUsage: (context) =>
+    fetchClaudePlanUsage({
+      env: context.env,
+      claudeCodeExecutable: configService.getSandboxClaudeCodeExecutable() ?? undefined,
+    }),
 });
 
 export const providerUsageService = new ProviderUsageService({
@@ -142,6 +171,7 @@ export const providerUsageService = new ProviderUsageService({
       claudeCodeExecutable: configService.getSandboxClaudeCodeExecutable() ?? undefined,
     }),
   accounts: codexAccountService,
+  claudeAccounts: claudeAccountService,
 });
 
 export const sessionConfigService = new SessionConfigService({

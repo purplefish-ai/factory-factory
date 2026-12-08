@@ -3,6 +3,7 @@ import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
 
 const providerDraftSchema = sessionLaunchSettingsSchema.extend({
   model: z.string().optional(),
+  claudeAccountId: z.string().optional(),
   codexAccountId: z.string().optional(),
 });
 export const sessionLaunchSelectionSnapshotSchema = z.object({

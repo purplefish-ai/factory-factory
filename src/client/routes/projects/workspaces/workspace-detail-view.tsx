@@ -48,6 +48,7 @@ interface HeaderProps {
 
 interface SessionTabsProps {
   sessions: ReturnType<typeof useWorkspaceData>['sessions'];
+  workspaceProvider?: ReturnType<typeof useWorkspaceData>['workspaceProvider'];
   selectedDbSessionId: string | null;
   selectedSessionReady: boolean;
   selectedSessionControlId?: string;
@@ -232,6 +233,7 @@ export function WorkspaceDetailView({
       <WorkspaceContentView
         workspaceId={workspaceState.workspaceId}
         sessions={sessionTabs.sessions}
+        workspaceProvider={sessionTabs.workspaceProvider}
         selectedSessionId={sessionTabs.selectedDbSessionId}
         sessionSummariesById={sessionTabs.sessionSummariesById}
         queuedMessageCount={sessionTabs.queuedMessageCount}

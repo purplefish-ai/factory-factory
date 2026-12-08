@@ -101,6 +101,7 @@ export const WorkspaceProviderSettings = memo(function WorkspaceProviderSettings
               </SelectContent>
             </Select>
             <ProviderCliWarning
+              allowManagedClaude
               provider={resolveEffectiveSessionProvider(defaultProvider, userDefaultProvider)}
             />
           </div>

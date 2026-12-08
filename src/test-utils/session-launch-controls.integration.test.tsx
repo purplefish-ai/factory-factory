@@ -189,6 +189,32 @@ function renderLaunch(inline = false) {
             }
             const responses: Record<string, unknown> = {
               'userSettings.get': settings,
+              'claudeAccounts.list': [
+                {
+                  id: 'claude-native-default',
+                  label: 'Native default',
+                  authenticated: false,
+                  enabled: false,
+                  kind: 'NATIVE_DEFAULT',
+                  email: null,
+                },
+                {
+                  id: 'claude-work',
+                  label: 'Claude work',
+                  authenticated: true,
+                  enabled: true,
+                  kind: 'MANAGED',
+                  email: 'work@example.test',
+                },
+              ].map((account) => ({
+                ...account,
+                usage: {
+                  provider: 'CLAUDE',
+                  status: 'unavailable',
+                  updatedAt: '2026-12-07T12:00:00Z',
+                  windows: [],
+                },
+              })),
               'codexAccounts.list': ['personal', 'work'].map((id) => ({
                 id,
                 label: id === 'work' ? 'Work account' : 'Personal',
@@ -598,5 +624,42 @@ it('sends a manual account through the real picker, catalog, launch options and 
     expect(
       view.requests.find((request) => request.path === 'workspace.create')?.input
     ).toMatchObject({ provider: 'CODEX', codexAccountId: 'work' })
+  );
+});
+
+it('probes Claude Auto and sends an explicit Claude profile selected in workspace settings', async () => {
+  const view = renderLaunch(true);
+  view.settings.defaultSessionProvider = 'CLAUDE';
+  await view.render();
+  await ready('Launch');
+  expect(view.requests).toContainEqual({
+    path: 'session.getLaunchOptions',
+    input: { provider: 'CLAUDE', model: 'sonnet' },
+  });
+  await act(() => button('Workspace settings')?.click());
+  await waitForReact(() => expect(button('Claude account: Auto')).toBeDefined());
+  await open('Claude account: Auto');
+  expect(document.querySelector('[role="menuitemradio"][data-disabled]')?.textContent).toBe(
+    'Native default'
+  );
+  await choose('Claude work');
+  await ready('Launch');
+  expect(view.requests).toContainEqual({
+    path: 'userSettings.getProviderOptions',
+    input: { claudeAccountId: 'claude-work' },
+  });
+  expect(view.requests).toContainEqual({
+    path: 'session.getLaunchOptions',
+    input: { provider: 'CLAUDE', model: 'sonnet', claudeAccountId: 'claude-work' },
+  });
+  await act(() => button('Workspace settings')?.click());
+  await act(() => button('Launch')?.click());
+  await waitForReact(() =>
+    expect(
+      view.requests.find((request) => request.path === 'workspace.create')?.input
+    ).toMatchObject({
+      provider: 'CLAUDE',
+      claudeAccountId: 'claude-work',
+    })
   );
 });

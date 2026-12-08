@@ -14,6 +14,7 @@ import {
   closedSessionAccessor,
 } from '@/backend/services/session/resources/closed-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
@@ -49,6 +50,7 @@ function toAgentSessionSummaryRecord(
     status: session.status,
     provider: session.provider,
     codexAccountId: session.codexAccountId,
+    claudeAccountId: session.claudeAccountId,
     providerSessionId: session.providerSessionId,
     providerProjectPath: session.providerProjectPath,
     providerProcessPid: session.providerProcessPid,
@@ -78,6 +80,7 @@ function toAgentSessionRecordWithWorkspace(
 export interface SessionDataDependencies {
   providerResolver: Pick<SessionProviderResolverService, 'resolveSessionDefaults'>;
   accounts?: Pick<typeof codexAccountService, 'withAccountReservation'>;
+  claudeAccounts?: Pick<typeof claudeAccountService, 'withAccountReservation'>;
   eventAccounts?: Pick<typeof codexAccountService, 'getRuntimeContext' | 'getEnabledAccountIds'>;
 }
 
@@ -155,6 +158,8 @@ class SessionDataImplementation {
     planModeEnabled?: boolean;
     provider?: SessionProvider;
     codexAccountId?: string;
+    claudeAccountId?: string;
+    selectClaudeAccount?: boolean;
     providerProjectPath?: string | null;
   }): Promise<AgentSessionRecord> {
     const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
@@ -163,12 +168,12 @@ class SessionDataImplementation {
       explicitModel: data.model,
     });
     const launchMetadata = createSessionLaunchMetadata(data);
-    return this.withAccountBinding(defaults, data, async (codexAccountId) =>
+    return this.withAccountBinding(defaults, data, async (accounts) =>
       toAgentSessionRecord(
         await agentSessionAccessor.create({
           ...data,
           ...defaults,
-          codexAccountId,
+          ...accounts,
           ...(launchMetadata ? { providerMetadata: launchMetadata } : {}),
         })
       )
@@ -186,6 +191,8 @@ class SessionDataImplementation {
     planModeEnabled?: boolean;
     provider?: SessionProvider;
     codexAccountId?: string;
+    claudeAccountId?: string;
+    selectClaudeAccount?: boolean;
     providerProjectPath?: string | null;
     maxSessions: number;
   }) {
@@ -195,11 +202,11 @@ class SessionDataImplementation {
       explicitModel: data.model,
     });
     const launchMetadata = createSessionLaunchMetadata(data);
-    const result = await this.withAccountBinding(defaults, data, (codexAccountId) =>
+    const result = await this.withAccountBinding(defaults, data, (accounts) =>
       agentSessionAccessor.createWithinWorkspaceLimit({
         ...data,
         ...defaults,
-        codexAccountId,
+        ...accounts,
         ...(launchMetadata ? { providerMetadata: launchMetadata } : {}),
       })
     );
@@ -239,8 +246,10 @@ class SessionDataImplementation {
         ? { ...reused, session: toAgentSessionRecord(reused.session) }
         : reused;
     }
-    const result = await this.withAccountBinding(defaults, input, (codexAccountId) =>
-      prDedicatedSessionAccessor.acquire({ ...input, ...defaults, codexAccountId })
+    const result = await this.withAccountBinding(
+      defaults,
+      { ...input, selectClaudeAccount: false },
+      (accounts) => prDedicatedSessionAccessor.acquire({ ...input, ...defaults, ...accounts })
     );
     if (result.outcome === 'missing') {
       throw new Error('Dedicated session acquisition unexpectedly skipped creation');
@@ -251,23 +260,46 @@ class SessionDataImplementation {
   }
   private withAccountBinding<T>(
     defaults: { provider: SessionProvider; model: string },
-    selection: { codexAccountId?: string; reasoningEffort?: string | null },
-    create: (accountId: string | null) => Promise<T>
+    selection: {
+      codexAccountId?: string;
+      claudeAccountId?: string;
+      selectClaudeAccount?: boolean;
+      reasoningEffort?: string | null;
+    },
+    create: (accounts: {
+      codexAccountId: string | null;
+      claudeAccountId?: string | null;
+    }) => Promise<T>
   ): Promise<T> {
-    return defaults.provider === 'CODEX'
-      ? (this.dependencies.accounts ?? codexAccountService).withAccountReservation(
-          {
-            accountId: selection.codexAccountId,
-            model: defaults.model,
-            ...(selection.reasoningEffort !== undefined
-              ? { reasoningEffort: selection.reasoningEffort }
-              : {}),
-          },
-          create
-        )
-      : selection.codexAccountId
-        ? Promise.reject(new Error('A Codex account can only be selected for a Codex conversation'))
-        : create(null);
+    const settings = {
+      model: defaults.model,
+      ...(selection.reasoningEffort !== undefined
+        ? { reasoningEffort: selection.reasoningEffort }
+        : {}),
+    };
+    if (defaults.provider === 'CODEX') {
+      if (selection.claudeAccountId !== undefined) {
+        return Promise.reject(
+          new Error('A Claude account can only be selected for a Claude conversation')
+        );
+      }
+      return (this.dependencies.accounts ?? codexAccountService).withAccountReservation(
+        { ...settings, accountId: selection.codexAccountId },
+        (codexAccountId) => create({ codexAccountId })
+      );
+    }
+    if (selection.codexAccountId !== undefined) {
+      return Promise.reject(
+        new Error('A Codex account can only be selected for a Codex conversation')
+      );
+    }
+    if (selection.selectClaudeAccount === false && selection.claudeAccountId === undefined) {
+      return create({ codexAccountId: null });
+    }
+    return (this.dependencies.claudeAccounts ?? claudeAccountService).withAccountReservation(
+      { ...settings, accountId: selection.claudeAccountId },
+      (claudeAccountId) => create({ codexAccountId: null, claudeAccountId })
+    );
   }
 
   async findPRDedicatedSession(target: PRTarget): Promise<AgentSessionRecord | null> {

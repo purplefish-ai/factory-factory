@@ -5,8 +5,13 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { NewSessionAccountAction, NewSessionAccountActionView } from './new-session-account-action';
 
+const { claudeProfiles } = vi.hoisted(() => ({
+  claudeProfiles: [] as { id: string; label: string; authenticated: boolean }[],
+}));
+
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
+    claudeAccounts: { list: { useQuery: () => ({ data: claudeProfiles }) } },
     codexAccounts: {
       list: { useQuery: () => ({ data: undefined, error: new Error('Local only') }) },
     },
@@ -96,5 +101,39 @@ it('keeps Claude launches as one click with Auto', () => {
     expect(container.querySelector('[aria-haspopup]')).toBeNull();
   } finally {
     flushSync(() => root.unmount());
+  }
+});
+
+it('offers named Claude profiles and passes a Claude-only selection', () => {
+  claudeProfiles.push(
+    { id: 'claude-native-default', label: 'Native default', authenticated: true },
+    { id: 'work', label: 'Claude work', authenticated: true }
+  );
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  const onCreate = vi.fn();
+  try {
+    flushSync(() =>
+      root.render(createElement(NewSessionAccountAction, { provider: 'CLAUDE', onCreate }))
+    );
+    flushSync(() =>
+      container
+        .querySelector('button')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }))
+    );
+    expect(document.body.textContent).toContain('New Claude chat');
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Auto',
+      'Native default',
+      'Claude work',
+    ]);
+    flushSync(() => items.find((item) => item.textContent === 'Claude work')?.click());
+    expect(onCreate).toHaveBeenCalledWith({ claudeAccountId: 'work' });
+  } finally {
+    flushSync(() => root.unmount());
+    container.remove();
+    claudeProfiles.length = 0;
   }
 });

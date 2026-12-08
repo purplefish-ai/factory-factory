@@ -38,7 +38,10 @@ vi.mock('@/backend/services/workspace', () => ({
   },
 }));
 
-function createStartupCoordinator(harness: LifecycleHarness): SessionStartupCoordinator {
+function createStartupCoordinator(
+  harness: LifecycleHarness,
+  overrides: Partial<SessionStartupCoordinatorDependencies> = {}
+): SessionStartupCoordinator {
   const dependencies = {
     hydrateProviderHistory: async () => undefined,
     repository: harness.repository,
@@ -53,6 +56,7 @@ function createStartupCoordinator(harness: LifecycleHarness): SessionStartupCoor
     notificationDelivery: harness.notificationDeliveryService,
     sendSessionMessage: harness.sendSessionMessage,
     stopSession: (sessionId, options) => harness.service.stopSession(sessionId, options),
+    ...overrides,
   } satisfies SessionStartupCoordinatorDependencies;
   const coordinator = new SessionStartupCoordinator(dependencies);
   coordinator.configure({ messageQueue: harness.messageQueueBridge });
@@ -81,6 +85,53 @@ describe('SessionStartupCoordinator', () => {
     vi.spyOn(userSettingsService, 'getTurnLimitMinutes').mockResolvedValue(null);
     vi.mocked(workspaceNotificationService.claimWake).mockResolvedValue(null);
     vi.mocked(workspaceNotificationService.markDelivered).mockResolvedValue();
+  });
+
+  it('uses the saved Claude profile for both adapter startup and history hydration', async () => {
+    const h = createLifecycleHarness({
+      session: { provider: 'CLAUDE', claudeAccountId: 'work', providerSessionId: 'previous' },
+    });
+    const context = {
+      accountId: 'work',
+      configDir: '/profiles/work',
+      env: { CLAUDE_CONFIG_DIR: '/profiles/work' },
+    };
+    const getRuntimeContext = vi.fn().mockResolvedValue(context);
+    const hydrateProviderHistory = vi.fn().mockResolvedValue(undefined);
+    const coordinator = createStartupCoordinator(h, {
+      claudeAccounts: { getRuntimeContext },
+      hydrateProviderHistory,
+    });
+    await coordinator.getOrCreateSessionClient('session-1');
+    expect(getRuntimeContext).toHaveBeenCalledExactlyOnceWith('work', '/tmp/workspace');
+    expect(h.runtimeManager.getOrCreateClient.mock.calls[0]?.[1]).toMatchObject({
+      claudeAccountContext: context,
+      resumeProviderSessionId: 'previous',
+    });
+    expect(hydrateProviderHistory.mock.calls[0]?.[1]).toMatchObject({
+      claudeAccountId: 'work',
+      claudeConfigDir: '/profiles/work',
+    });
+    const profile = h.runtimeManager.getOrCreateClient.mock.calls[0]?.[1].claudeAccountContext;
+    expect(profile?.accountId).toBe('work');
+    if (profile?.accountId) {
+      getRuntimeContext.mockRejectedValueOnce(new Error('Pinned identity changed'));
+      await expect(profile.recheckIdentity()).rejects.toThrow('Pinned identity changed');
+      expect(getRuntimeContext).toHaveBeenNthCalledWith(2, 'work', '/tmp/workspace');
+    }
+  });
+
+  it('fails startup when the saved Claude profile no longer verifies', async () => {
+    const h = createLifecycleHarness({
+      session: { provider: 'CLAUDE', claudeAccountId: 'work', providerSessionId: 'previous' },
+    });
+    const getRuntimeContext = vi.fn().mockRejectedValue(new Error('Claude profile needs sign-in'));
+    const coordinator = createStartupCoordinator(h, { claudeAccounts: { getRuntimeContext } });
+    await expect(coordinator.getOrCreateSessionClient('session-1')).rejects.toThrow(
+      'Claude profile needs sign-in'
+    );
+    expect(getRuntimeContext).toHaveBeenCalledExactlyOnceWith('work', '/tmp/workspace');
+    expect(h.runtimeManager.getOrCreateClient).not.toHaveBeenCalled();
   });
 
   it('keeps the default harness finalizer authority check immediately before completion', async () => {

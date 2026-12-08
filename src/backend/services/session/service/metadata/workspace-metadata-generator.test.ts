@@ -9,11 +9,15 @@ const mocks = vi.hoisted(() => ({
   spawn: vi.fn(),
   query: vi.fn(),
   context: vi.fn(),
+  claudeContext: vi.fn(),
   cleanup: vi.fn(),
   claudeExecutable: vi.fn<() => string | null>(),
 }));
 vi.mock('node:child_process', () => ({ spawn: mocks.spawn }));
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: mocks.query }));
+vi.mock('@/backend/services/session/service/accounts/claude-account-composition', () => ({
+  claudeAccountService: { getRuntimeContext: mocks.claudeContext },
+}));
 vi.mock('@/backend/lib/owned-codex-command', () => ({
   getOwnedCodexCommand: (args: string[]) => ({ command: 'codex', args }),
 }));
@@ -166,6 +170,30 @@ describe('disposable metadata inference', () => {
     expect(await run()).toMatchObject({ pathToClaudeCodeExecutable: '/sandbox/bin/claude' });
     mocks.claudeExecutable.mockReturnValue(null);
     expect(await run()).not.toHaveProperty('pathToClaudeCodeExecutable');
+  });
+
+  it('runs metadata inference under the selected Claude profile', async () => {
+    const env = { CLAUDE_CONFIG_DIR: '/profiles/work' };
+    mocks.claudeContext.mockResolvedValue({ accountId: 'work', env });
+    mocks.query.mockReturnValue({
+      async *[Symbol.asyncIterator]() {
+        await Promise.resolve();
+        yield { type: 'result', subtype: 'success', structured_output: result };
+      },
+      close: vi.fn(),
+    });
+    await expect(
+      generateWorkspaceMetadata(
+        { provider: 'CLAUDE', claudeAccountId: 'work', input: {} },
+        new AbortController().signal
+      )
+    ).resolves.toEqual(result);
+    expect(mocks.claudeContext).toHaveBeenCalledExactlyOnceWith('work');
+    expect(mocks.query.mock.calls[0]?.[0].options.env).toEqual({
+      ...env,
+      ELECTRON_RUN_AS_NODE: '1',
+      CLAUDE_CODE_SAFE_MODE: '1',
+    });
   });
 
   it('rejects malformed provider output instead of publishing it', async () => {

@@ -54,6 +54,7 @@ export interface ChatSessionView {
   sessionId: string | null;
   /** The session's name, given to sub-agent tabs opened from it. */
   name?: string | null;
+  claudeAccountId?: string | null;
   codexAccountId?: string | null;
   status: SessionStatus;
   runtime: SessionRuntimeState;

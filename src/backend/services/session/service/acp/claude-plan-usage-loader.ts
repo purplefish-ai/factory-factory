@@ -11,7 +11,7 @@ import { normalizeClaudePlanUsage, type PlanUsageReading } from './provider-usag
  * is CLAUDE_CODE_EXECUTABLE: the CLI to run instead of the bundled one.
  */
 export async function fetchClaudePlanUsage(
-  options: { claudeCodeExecutable?: string } = {}
+  options: { claudeCodeExecutable?: string; env?: NodeJS.ProcessEnv } = {}
 ): Promise<PlanUsageReading> {
   const abortController = new AbortController();
   let finishInput!: () => void;
@@ -37,7 +37,7 @@ export async function fetchClaudePlanUsage(
       tools: [],
       strictMcpConfig: true,
       mcpServers: {},
-      env: { ...getCurrentProcessEnv(), ELECTRON_RUN_AS_NODE: '1' },
+      env: { ...(options.env ?? getCurrentProcessEnv()), ELECTRON_RUN_AS_NODE: '1' },
       spawnClaudeCodeProcess: (options) => {
         const providerProcess = spawnClaudeCodeProcess(options);
         child = providerProcess;

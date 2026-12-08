@@ -138,6 +138,11 @@ it('reads current dispatch policy in one query without reading session metadata'
 it('schedules workspace metadata with only the workspace, provider and account', async () => {
   await expect(
     expectSingleNarrowRead(() => agentSessionAccessor.findWorkspaceMetadataContext('s'))
-  ).resolves.toEqual({ workspaceId: 'w', provider: 'CLAUDE', codexAccountId: null });
+  ).resolves.toEqual({
+    workspaceId: 'w',
+    provider: 'CLAUDE',
+    codexAccountId: null,
+    claudeAccountId: null,
+  });
   await expect(agentSessionAccessor.findWorkspaceMetadataContext('missing')).resolves.toBeNull();
 });

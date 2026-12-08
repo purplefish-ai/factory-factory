@@ -202,3 +202,21 @@ it('reads the saved Codex account usage instead of the current default', () => {
     expect.anything()
   );
 });
+
+it('reads the saved Claude account usage instead of the native profile', () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  flushSync(() =>
+    root?.render(
+      createElement(ProviderUsageControl, {
+        provider: 'CLAUDE',
+        claudeAccountId: 'claude-work',
+      })
+    )
+  );
+  expect(queryMocks.useQuery).toHaveBeenLastCalledWith(
+    { provider: 'CLAUDE', claudeAccountId: 'claude-work' },
+    expect.anything()
+  );
+});

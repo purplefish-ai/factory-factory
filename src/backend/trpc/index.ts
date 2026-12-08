@@ -1,6 +1,7 @@
 import { adminRouter } from './admin.trpc';
 import { adversarialReviewRouter } from './adversarial-review.trpc';
 import { agentRouter } from './agent.trpc';
+import { claudeAccountsRouter } from './claude-accounts.trpc';
 import { closedSessionsRouter } from './closed-sessions.trpc';
 import { codexAccountsRouter } from './codex-accounts.trpc';
 import { decisionLogRouter } from './decision-log.trpc';
@@ -29,6 +30,7 @@ export const appRouter = router({
   workspace: workspaceRouter,
   session: sessionRouter,
   codexAccounts: codexAccountsRouter,
+  claudeAccounts: claudeAccountsRouter,
   search: searchRouter,
   closedSessions: closedSessionsRouter,
   prReview: prReviewRouter,

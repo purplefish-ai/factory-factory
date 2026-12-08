@@ -390,6 +390,7 @@ export const ChatContent = memo(function ChatContent({
             slashCommandsLoaded={composer.slashCommandsLoaded}
             tokenStats={composer.tokenStats}
             workspaceId={workspace.workspaceId}
+            claudeAccountId={session.claudeAccountId}
             codexAccountId={session.codexAccountId}
             acpConfigOptions={composer.acpConfigOptions}
             onSetConfigOption={composer.setConfigOption}

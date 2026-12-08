@@ -28,6 +28,30 @@ beforeEach(() => {
   mocks.archives.mockResolvedValue([]);
 });
 
+it('reads Claude receipt evidence only under the saved profile', async () => {
+  mocks.session.mockResolvedValue({
+    provider: 'CLAUDE',
+    claudeAccountId: 'work',
+    providerSessionId: 'existing',
+    workspace: { worktreePath: '/tmp/repo' },
+  });
+  mocks.history.mockResolvedValue({ status: 'loaded', history: [] });
+  mocks.archives.mockResolvedValue([{ id: 'closed-claude' }]);
+  mocks.identity.mockResolvedValue({
+    provider: 'CLAUDE',
+    claudeAccountId: 'personal',
+    providerSessionId: 'original',
+    workingDir: '/tmp/repo',
+  });
+  expect(await findPRDeliveryReceipt('main', 'delivery')).toBe('unavailable');
+  expect(mocks.history).toHaveBeenCalledExactlyOnceWith({
+    accountId: 'work',
+    providerSessionId: 'existing',
+    workingDir: '/tmp/repo',
+    onlyLinesContaining: '<!-- factory-factory-pr-event:delivery -->',
+  });
+});
+
 it.each(['CLAUDE', 'CODEX'])(
   'does not acknowledge an optimistic local message for %s',
   async (provider) => {

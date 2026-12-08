@@ -15,6 +15,7 @@ import {
   type CreateAgentSessionInput,
 } from '@/backend/services/session/resources/agent-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
+import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
 import { userSettingsService } from '@/backend/services/settings';
 import { workspaceDataService } from '@/backend/services/workspace';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
@@ -34,6 +35,7 @@ function persisted(input: CreateAgentSessionInput): AgentSession {
     model: input.model,
     provider: input.provider,
     codexAccountId: input.codexAccountId ?? null,
+    claudeAccountId: input.claudeAccountId ?? null,
     status: 'IDLE',
     providerSessionId: null,
     providerProjectPath: input.providerProjectPath ?? null,
@@ -65,6 +67,9 @@ function guardGlobals() {
 }
 
 beforeEach(() => {
+  vi.spyOn(claudeAccountService, 'withAccountReservation').mockImplementation((_input, create) =>
+    create(null)
+  );
   vi.spyOn(agentSessionAccessor, 'create').mockImplementation(async (input) => persisted(input));
   vi.spyOn(agentSessionAccessor, 'createWithinWorkspaceLimit').mockImplementation(
     async (input) => ({ outcome: 'created', session: persisted(input) })

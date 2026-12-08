@@ -37,14 +37,17 @@ vi.mock('@/client/data/trpc', () => ({
 
 function SessionManagementHarness({
   onResult,
+  workspaceProvider,
 }: {
   onResult: (result: ReturnType<typeof useSessionManagement>) => void;
+  workspaceProvider?: 'CLAUDE' | 'CODEX';
 }) {
   onResult(
     useSessionManagement({
       workspaceId: 'workspace',
       slug: 'project',
       sessions: [],
+      workspaceProvider,
       requestComposerFocus: mocks.requestComposerFocus,
       selectedDbSessionId: 'active-codex',
       setSelectedDbSessionId: mocks.setSelected,
@@ -55,6 +58,38 @@ function SessionManagementHarness({
 }
 
 describe('new session provider boundary', () => {
+  it('preserves an explicit Claude profile for the first chat in a Claude workspace', () => {
+    mocks.mutate.mockClear();
+    let result: ReturnType<typeof useSessionManagement> | undefined;
+    const queryClient = new QueryClient();
+    const root = createRoot(document.createElement('div'));
+    try {
+      flushSync(() =>
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(SessionManagementHarness, {
+              workspaceProvider: 'CLAUDE',
+              onResult: (next) => {
+                result = next;
+              },
+            })
+          )
+        )
+      );
+      result?.handleNewChat({ claudeAccountId: 'work' });
+      expect(mocks.mutate).toHaveBeenCalledOnce();
+      expect(mocks.mutate.mock.calls[0]?.[0]).toMatchObject({
+        provider: 'CLAUDE',
+        claudeAccountId: 'work',
+      });
+    } finally {
+      flushSync(() => root.unmount());
+      queryClient.clear();
+    }
+  });
+
   it.each(['chat', 'quick action'])(
     'leaves provider and model to the workspace for a new %s without sessions',
     async (kind) => {

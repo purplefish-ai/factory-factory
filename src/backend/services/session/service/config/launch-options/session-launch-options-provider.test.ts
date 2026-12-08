@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchAccountSessionLaunchOptions } from '@/backend/services/session/service/config/launch-options/session-launch-options-provider';
 import { deferred } from '@/test-utils/deferred';
-const mocks = vi.hoisted(() => ({ preview: vi.fn(), probe: vi.fn() }));
+const mocks = vi.hoisted(() => ({ preview: vi.fn(), claudePreview: vi.fn(), probe: vi.fn() }));
+vi.mock('@/backend/services/session/service/accounts/claude-account-composition', () => ({
+  claudeAccountService: { getPreviewRuntimeContext: mocks.claudePreview },
+}));
 vi.mock('@/backend/services/codex-accounts', () => ({
   codexAccountService: { getPreviewRuntimeContext: mocks.preview },
 }));
@@ -37,12 +40,26 @@ describe('account-aware launch probe boundary', () => {
   });
 
   it('keeps Claude discovery independent of Codex accounts', async () => {
+    const env = { CLAUDE_CONFIG_DIR: '/profiles/work' };
+    mocks.claudePreview.mockResolvedValue({ accountId: 'work', env });
     mocks.probe.mockReturnValue({
       result: Promise.resolve({ provider: 'CLAUDE', model: 'sonnet' }),
       drained: Promise.resolve(),
     });
-    await fetchAccountSessionLaunchOptions({ provider: 'CLAUDE', model: 'sonnet' });
+    await fetchAccountSessionLaunchOptions({
+      provider: 'CLAUDE',
+      model: 'sonnet',
+      claudeAccountId: 'work',
+    });
+    expect(mocks.claudePreview).toHaveBeenCalledExactlyOnceWith({
+      accountId: 'work',
+      model: 'sonnet',
+    });
     expect(mocks.preview).not.toHaveBeenCalled();
-    expect(mocks.probe).toHaveBeenCalledExactlyOnceWith({ provider: 'CLAUDE', model: 'sonnet' });
+    expect(mocks.probe).toHaveBeenCalledExactlyOnceWith({
+      provider: 'CLAUDE',
+      model: 'sonnet',
+      env,
+    });
   });
 });

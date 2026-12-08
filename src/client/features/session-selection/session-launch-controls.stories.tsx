@@ -16,6 +16,7 @@ interface PreviewProps {
   fullAccess?: boolean;
   unavailableAccess?: boolean;
   multipleAccounts?: boolean;
+  startingProvider?: ChatProvider;
 }
 function LaunchControlsPreview({
   state = 'ready',
@@ -24,12 +25,13 @@ function LaunchControlsPreview({
   fullAccess = false,
   unavailableAccess = false,
   multipleAccounts = false,
+  startingProvider = 'CODEX',
 }: PreviewProps) {
   const unavailableEffort = longLabels
     ? 'Maximum advertised thinking level no longer supported'
     : 'ultra';
   const [codexAccountId, setCodexAccountId] = useState<string>();
-  const [provider, setProvider] = useState<ChatProvider>('CODEX');
+  const [provider, setProvider] = useState<ChatProvider>(startingProvider);
   const [drafts, setDrafts] = useState<Record<ChatProvider, Draft>>({
     CODEX: {
       model: state === 'invalid' ? 'luna' : 'sol',
@@ -198,3 +200,7 @@ function getPreviewAccessOptions(provider: ChatProvider, state: PreviewProps['st
       ];
 }
 export const MultipleCodexAccounts: Story = { args: { multipleAccounts: true } };
+
+export const ClaudeAccounts: Story = {
+  args: { multipleAccounts: true, startingProvider: 'CLAUDE' },
+};

@@ -44,6 +44,7 @@ export type AgentSessionMinAggregateOutputType = {
   status: $Enums.SessionStatus | null
   provider: $Enums.SessionProvider | null
   codexAccountId: string | null
+  claudeAccountId: string | null
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
@@ -61,6 +62,7 @@ export type AgentSessionMaxAggregateOutputType = {
   status: $Enums.SessionStatus | null
   provider: $Enums.SessionProvider | null
   codexAccountId: string | null
+  claudeAccountId: string | null
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
@@ -78,6 +80,7 @@ export type AgentSessionCountAggregateOutputType = {
   status: number
   provider: number
   codexAccountId: number
+  claudeAccountId: number
   providerSessionId: number
   providerProjectPath: number
   providerProcessPid: number
@@ -106,6 +109,7 @@ export type AgentSessionMinAggregateInputType = {
   status?: true
   provider?: true
   codexAccountId?: true
+  claudeAccountId?: true
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
@@ -123,6 +127,7 @@ export type AgentSessionMaxAggregateInputType = {
   status?: true
   provider?: true
   codexAccountId?: true
+  claudeAccountId?: true
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
@@ -140,6 +145,7 @@ export type AgentSessionCountAggregateInputType = {
   status?: true
   provider?: true
   codexAccountId?: true
+  claudeAccountId?: true
   providerSessionId?: true
   providerProjectPath?: true
   providerProcessPid?: true
@@ -245,6 +251,7 @@ export type AgentSessionGroupByOutputType = {
   status: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId: string | null
+  claudeAccountId: string | null
   providerSessionId: string | null
   providerProjectPath: string | null
   providerProcessPid: number | null
@@ -286,6 +293,7 @@ export type AgentSessionWhereInput = {
   status?: Prisma.EnumSessionStatusFilter<"AgentSession"> | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFilter<"AgentSession"> | $Enums.SessionProvider
   codexAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  claudeAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
@@ -297,6 +305,7 @@ export type AgentSessionWhereInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringListRelationFilter
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
   codexAccount?: Prisma.XOR<Prisma.CodexAccountNullableScalarRelationFilter, Prisma.CodexAccountWhereInput> | null
+  claudeAccount?: Prisma.XOR<Prisma.ClaudeAccountNullableScalarRelationFilter, Prisma.ClaudeAccountWhereInput> | null
 }
 
 export type AgentSessionOrderByWithRelationInput = {
@@ -309,6 +318,7 @@ export type AgentSessionOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   codexAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  claudeAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -320,6 +330,7 @@ export type AgentSessionOrderByWithRelationInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringOrderByRelationAggregateInput
   workspace?: Prisma.WorkspaceOrderByWithRelationInput
   codexAccount?: Prisma.CodexAccountOrderByWithRelationInput
+  claudeAccount?: Prisma.ClaudeAccountOrderByWithRelationInput
 }
 
 export type AgentSessionWhereUniqueInput = Prisma.AtLeast<{
@@ -335,6 +346,7 @@ export type AgentSessionWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumSessionStatusFilter<"AgentSession"> | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFilter<"AgentSession"> | $Enums.SessionProvider
   codexAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  claudeAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
@@ -346,6 +358,7 @@ export type AgentSessionWhereUniqueInput = Prisma.AtLeast<{
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringListRelationFilter
   workspace?: Prisma.XOR<Prisma.WorkspaceScalarRelationFilter, Prisma.WorkspaceWhereInput>
   codexAccount?: Prisma.XOR<Prisma.CodexAccountNullableScalarRelationFilter, Prisma.CodexAccountWhereInput> | null
+  claudeAccount?: Prisma.XOR<Prisma.ClaudeAccountNullableScalarRelationFilter, Prisma.ClaudeAccountWhereInput> | null
 }, "id">
 
 export type AgentSessionOrderByWithAggregationInput = {
@@ -358,6 +371,7 @@ export type AgentSessionOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   codexAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
+  claudeAccountId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerSessionId?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrderInput | Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -384,6 +398,7 @@ export type AgentSessionScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumSessionStatusWithAggregatesFilter<"AgentSession"> | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderWithAggregatesFilter<"AgentSession"> | $Enums.SessionProvider
   codexAccountId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
+  claudeAccountId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerSessionId?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableWithAggregatesFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableWithAggregatesFilter<"AgentSession"> | number | null
@@ -411,6 +426,7 @@ export type AgentSessionCreateInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
   codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateInput = {
@@ -423,6 +439,7 @@ export type AgentSessionUncheckedCreateInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -453,6 +470,7 @@ export type AgentSessionUpdateInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
   codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateInput = {
@@ -465,6 +483,7 @@ export type AgentSessionUncheckedUpdateInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -486,6 +505,7 @@ export type AgentSessionCreateManyInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -520,6 +540,7 @@ export type AgentSessionUncheckedUpdateManyInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -553,6 +574,7 @@ export type AgentSessionCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   codexAccountId?: Prisma.SortOrder
+  claudeAccountId?: Prisma.SortOrder
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
@@ -575,6 +597,7 @@ export type AgentSessionMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   codexAccountId?: Prisma.SortOrder
+  claudeAccountId?: Prisma.SortOrder
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
@@ -592,6 +615,7 @@ export type AgentSessionMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   provider?: Prisma.SortOrder
   codexAccountId?: Prisma.SortOrder
+  claudeAccountId?: Prisma.SortOrder
   providerSessionId?: Prisma.SortOrder
   providerProjectPath?: Prisma.SortOrder
   providerProcessPid?: Prisma.SortOrder
@@ -724,6 +748,48 @@ export type AgentSessionUncheckedUpdateManyWithoutCodexAccountNestedInput = {
   deleteMany?: Prisma.AgentSessionScalarWhereInput | Prisma.AgentSessionScalarWhereInput[]
 }
 
+export type AgentSessionCreateNestedManyWithoutClaudeAccountInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput> | Prisma.AgentSessionCreateWithoutClaudeAccountInput[] | Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput[]
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput | Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput[]
+  createMany?: Prisma.AgentSessionCreateManyClaudeAccountInputEnvelope
+  connect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+}
+
+export type AgentSessionUncheckedCreateNestedManyWithoutClaudeAccountInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput> | Prisma.AgentSessionCreateWithoutClaudeAccountInput[] | Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput[]
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput | Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput[]
+  createMany?: Prisma.AgentSessionCreateManyClaudeAccountInputEnvelope
+  connect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+}
+
+export type AgentSessionUpdateManyWithoutClaudeAccountNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput> | Prisma.AgentSessionCreateWithoutClaudeAccountInput[] | Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput[]
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput | Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput[]
+  upsert?: Prisma.AgentSessionUpsertWithWhereUniqueWithoutClaudeAccountInput | Prisma.AgentSessionUpsertWithWhereUniqueWithoutClaudeAccountInput[]
+  createMany?: Prisma.AgentSessionCreateManyClaudeAccountInputEnvelope
+  set?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  disconnect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  delete?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  connect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  update?: Prisma.AgentSessionUpdateWithWhereUniqueWithoutClaudeAccountInput | Prisma.AgentSessionUpdateWithWhereUniqueWithoutClaudeAccountInput[]
+  updateMany?: Prisma.AgentSessionUpdateManyWithWhereWithoutClaudeAccountInput | Prisma.AgentSessionUpdateManyWithWhereWithoutClaudeAccountInput[]
+  deleteMany?: Prisma.AgentSessionScalarWhereInput | Prisma.AgentSessionScalarWhereInput[]
+}
+
+export type AgentSessionUncheckedUpdateManyWithoutClaudeAccountNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput> | Prisma.AgentSessionCreateWithoutClaudeAccountInput[] | Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput[]
+  connectOrCreate?: Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput | Prisma.AgentSessionCreateOrConnectWithoutClaudeAccountInput[]
+  upsert?: Prisma.AgentSessionUpsertWithWhereUniqueWithoutClaudeAccountInput | Prisma.AgentSessionUpsertWithWhereUniqueWithoutClaudeAccountInput[]
+  createMany?: Prisma.AgentSessionCreateManyClaudeAccountInputEnvelope
+  set?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  disconnect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  delete?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  connect?: Prisma.AgentSessionWhereUniqueInput | Prisma.AgentSessionWhereUniqueInput[]
+  update?: Prisma.AgentSessionUpdateWithWhereUniqueWithoutClaudeAccountInput | Prisma.AgentSessionUpdateWithWhereUniqueWithoutClaudeAccountInput[]
+  updateMany?: Prisma.AgentSessionUpdateManyWithWhereWithoutClaudeAccountInput | Prisma.AgentSessionUpdateManyWithWhereWithoutClaudeAccountInput[]
+  deleteMany?: Prisma.AgentSessionScalarWhereInput | Prisma.AgentSessionScalarWhereInput[]
+}
+
 export type EnumSessionStatusFieldUpdateOperationsInput = {
   set?: $Enums.SessionStatus
 }
@@ -764,6 +830,7 @@ export type AgentSessionCreateWithoutWorkspaceInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateWithoutWorkspaceInput = {
@@ -775,6 +842,7 @@ export type AgentSessionUncheckedCreateWithoutWorkspaceInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -824,6 +892,7 @@ export type AgentSessionScalarWhereInput = {
   status?: Prisma.EnumSessionStatusFilter<"AgentSession"> | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFilter<"AgentSession"> | $Enums.SessionProvider
   codexAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
+  claudeAccountId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerSessionId?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProjectPath?: Prisma.StringNullableFilter<"AgentSession"> | string | null
   providerProcessPid?: Prisma.IntNullableFilter<"AgentSession"> | number | null
@@ -850,6 +919,7 @@ export type AgentSessionCreateWithoutPrMonitoringBindingsInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
   codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateWithoutPrMonitoringBindingsInput = {
@@ -862,6 +932,7 @@ export type AgentSessionUncheckedCreateWithoutPrMonitoringBindingsInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -906,6 +977,7 @@ export type AgentSessionUpdateWithoutPrMonitoringBindingsInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
   codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateWithoutPrMonitoringBindingsInput = {
@@ -918,6 +990,7 @@ export type AgentSessionUncheckedUpdateWithoutPrMonitoringBindingsInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -946,6 +1019,7 @@ export type AgentSessionCreateWithoutDedicatedPRBindingInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
   codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateWithoutDedicatedPRBindingInput = {
@@ -958,6 +1032,7 @@ export type AgentSessionUncheckedCreateWithoutDedicatedPRBindingInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -1002,6 +1077,7 @@ export type AgentSessionUpdateWithoutDedicatedPRBindingInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
   codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateWithoutDedicatedPRBindingInput = {
@@ -1014,6 +1090,7 @@ export type AgentSessionUncheckedUpdateWithoutDedicatedPRBindingInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1042,6 +1119,7 @@ export type AgentSessionCreateWithoutCodexAccountInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateWithoutCodexAccountInput = {
@@ -1053,6 +1131,7 @@ export type AgentSessionUncheckedCreateWithoutCodexAccountInput = {
   model?: string
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -1089,6 +1168,73 @@ export type AgentSessionUpdateManyWithWhereWithoutCodexAccountInput = {
   data: Prisma.XOR<Prisma.AgentSessionUpdateManyMutationInput, Prisma.AgentSessionUncheckedUpdateManyWithoutCodexAccountInput>
 }
 
+export type AgentSessionCreateWithoutClaudeAccountInput = {
+  id?: string
+  name?: string | null
+  workspacePrId?: string | null
+  workflow: string
+  model?: string
+  status?: $Enums.SessionStatus
+  provider: $Enums.SessionProvider
+  providerSessionId?: string | null
+  providerProjectPath?: string | null
+  providerProcessPid?: number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  questionResponses?: Prisma.SessionQuestionResponseCreateNestedManyWithoutSessionInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionCreateNestedOneWithoutSessionInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
+  workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
+  codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+}
+
+export type AgentSessionUncheckedCreateWithoutClaudeAccountInput = {
+  id?: string
+  workspaceId: string
+  name?: string | null
+  workspacePrId?: string | null
+  workflow: string
+  model?: string
+  status?: $Enums.SessionStatus
+  provider: $Enums.SessionProvider
+  codexAccountId?: string | null
+  providerSessionId?: string | null
+  providerProjectPath?: string | null
+  providerProcessPid?: number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUncheckedCreateNestedManyWithoutSessionInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedCreateNestedOneWithoutSessionInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedCreateNestedManyWithoutRecipientInput
+}
+
+export type AgentSessionCreateOrConnectWithoutClaudeAccountInput = {
+  where: Prisma.AgentSessionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput>
+}
+
+export type AgentSessionCreateManyClaudeAccountInputEnvelope = {
+  data: Prisma.AgentSessionCreateManyClaudeAccountInput | Prisma.AgentSessionCreateManyClaudeAccountInput[]
+}
+
+export type AgentSessionUpsertWithWhereUniqueWithoutClaudeAccountInput = {
+  where: Prisma.AgentSessionWhereUniqueInput
+  update: Prisma.XOR<Prisma.AgentSessionUpdateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedUpdateWithoutClaudeAccountInput>
+  create: Prisma.XOR<Prisma.AgentSessionCreateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedCreateWithoutClaudeAccountInput>
+}
+
+export type AgentSessionUpdateWithWhereUniqueWithoutClaudeAccountInput = {
+  where: Prisma.AgentSessionWhereUniqueInput
+  data: Prisma.XOR<Prisma.AgentSessionUpdateWithoutClaudeAccountInput, Prisma.AgentSessionUncheckedUpdateWithoutClaudeAccountInput>
+}
+
+export type AgentSessionUpdateManyWithWhereWithoutClaudeAccountInput = {
+  where: Prisma.AgentSessionScalarWhereInput
+  data: Prisma.XOR<Prisma.AgentSessionUpdateManyMutationInput, Prisma.AgentSessionUncheckedUpdateManyWithoutClaudeAccountInput>
+}
+
 export type AgentSessionCreateWithoutQuestionResponsesInput = {
   id?: string
   name?: string | null
@@ -1107,6 +1253,7 @@ export type AgentSessionCreateWithoutQuestionResponsesInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringCreateNestedManyWithoutRecipientInput
   workspace: Prisma.WorkspaceCreateNestedOneWithoutAgentSessionsInput
   codexAccount?: Prisma.CodexAccountCreateNestedOneWithoutSessionsInput
+  claudeAccount?: Prisma.ClaudeAccountCreateNestedOneWithoutSessionsInput
 }
 
 export type AgentSessionUncheckedCreateWithoutQuestionResponsesInput = {
@@ -1119,6 +1266,7 @@ export type AgentSessionUncheckedCreateWithoutQuestionResponsesInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -1163,6 +1311,7 @@ export type AgentSessionUpdateWithoutQuestionResponsesInput = {
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
   codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateWithoutQuestionResponsesInput = {
@@ -1175,6 +1324,7 @@ export type AgentSessionUncheckedUpdateWithoutQuestionResponsesInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1194,6 +1344,7 @@ export type AgentSessionCreateManyWorkspaceInput = {
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
   codexAccountId?: string | null
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -1220,6 +1371,7 @@ export type AgentSessionUpdateWithoutWorkspaceInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateWithoutWorkspaceInput = {
@@ -1231,6 +1383,7 @@ export type AgentSessionUncheckedUpdateWithoutWorkspaceInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1251,6 +1404,7 @@ export type AgentSessionUncheckedUpdateManyWithoutWorkspaceInput = {
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
   codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1268,6 +1422,7 @@ export type AgentSessionCreateManyCodexAccountInput = {
   model?: string
   status?: $Enums.SessionStatus
   provider: $Enums.SessionProvider
+  claudeAccountId?: string | null
   providerSessionId?: string | null
   providerProjectPath?: string | null
   providerProcessPid?: number | null
@@ -1294,6 +1449,7 @@ export type AgentSessionUpdateWithoutCodexAccountInput = {
   dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
   prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
   workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
+  claudeAccount?: Prisma.ClaudeAccountUpdateOneWithoutSessionsNestedInput
 }
 
 export type AgentSessionUncheckedUpdateWithoutCodexAccountInput = {
@@ -1305,6 +1461,7 @@ export type AgentSessionUncheckedUpdateWithoutCodexAccountInput = {
   model?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1325,6 +1482,85 @@ export type AgentSessionUncheckedUpdateManyWithoutCodexAccountInput = {
   model?: Prisma.StringFieldUpdateOperationsInput | string
   status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
   provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  claudeAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type AgentSessionCreateManyClaudeAccountInput = {
+  id?: string
+  workspaceId: string
+  name?: string | null
+  workspacePrId?: string | null
+  workflow: string
+  model?: string
+  status?: $Enums.SessionStatus
+  provider: $Enums.SessionProvider
+  codexAccountId?: string | null
+  providerSessionId?: string | null
+  providerProjectPath?: string | null
+  providerProcessPid?: number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type AgentSessionUpdateWithoutClaudeAccountInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspacePrId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workflow?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUpdateManyWithoutSessionNestedInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUpdateOneWithoutSessionNestedInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUpdateManyWithoutRecipientNestedInput
+  workspace?: Prisma.WorkspaceUpdateOneRequiredWithoutAgentSessionsNestedInput
+  codexAccount?: Prisma.CodexAccountUpdateOneWithoutSessionsNestedInput
+}
+
+export type AgentSessionUncheckedUpdateWithoutClaudeAccountInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspacePrId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workflow?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  providerMetadata?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  questionResponses?: Prisma.SessionQuestionResponseUncheckedUpdateManyWithoutSessionNestedInput
+  dedicatedPRBinding?: Prisma.WorkspacePRDedicatedSessionUncheckedUpdateOneWithoutSessionNestedInput
+  prMonitoringBindings?: Prisma.WorkspacePRMonitoringUncheckedUpdateManyWithoutRecipientNestedInput
+}
+
+export type AgentSessionUncheckedUpdateManyWithoutClaudeAccountInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  workspaceId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workspacePrId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  workflow?: Prisma.StringFieldUpdateOperationsInput | string
+  model?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumSessionStatusFieldUpdateOperationsInput | $Enums.SessionStatus
+  provider?: Prisma.EnumSessionProviderFieldUpdateOperationsInput | $Enums.SessionProvider
+  codexAccountId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerSessionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProjectPath?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   providerProcessPid?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
@@ -1383,6 +1619,7 @@ export type AgentSessionSelect<ExtArgs extends runtime.Types.Extensions.Internal
   status?: boolean
   provider?: boolean
   codexAccountId?: boolean
+  claudeAccountId?: boolean
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
@@ -1394,6 +1631,7 @@ export type AgentSessionSelect<ExtArgs extends runtime.Types.Extensions.Internal
   prMonitoringBindings?: boolean | Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
   _count?: boolean | Prisma.AgentSessionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentSession"]>
 
@@ -1407,6 +1645,7 @@ export type AgentSessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   status?: boolean
   provider?: boolean
   codexAccountId?: boolean
+  claudeAccountId?: boolean
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
@@ -1415,6 +1654,7 @@ export type AgentSessionSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
 }, ExtArgs["result"]["agentSession"]>
 
 export type AgentSessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -1427,6 +1667,7 @@ export type AgentSessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   status?: boolean
   provider?: boolean
   codexAccountId?: boolean
+  claudeAccountId?: boolean
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
@@ -1435,6 +1676,7 @@ export type AgentSessionSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   updatedAt?: boolean
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
 }, ExtArgs["result"]["agentSession"]>
 
 export type AgentSessionSelectScalar = {
@@ -1447,6 +1689,7 @@ export type AgentSessionSelectScalar = {
   status?: boolean
   provider?: boolean
   codexAccountId?: boolean
+  claudeAccountId?: boolean
   providerSessionId?: boolean
   providerProjectPath?: boolean
   providerProcessPid?: boolean
@@ -1455,22 +1698,25 @@ export type AgentSessionSelectScalar = {
   updatedAt?: boolean
 }
 
-export type AgentSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "workspaceId" | "name" | "workspacePrId" | "workflow" | "model" | "status" | "provider" | "codexAccountId" | "providerSessionId" | "providerProjectPath" | "providerProcessPid" | "providerMetadata" | "createdAt" | "updatedAt", ExtArgs["result"]["agentSession"]>
+export type AgentSessionOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "workspaceId" | "name" | "workspacePrId" | "workflow" | "model" | "status" | "provider" | "codexAccountId" | "claudeAccountId" | "providerSessionId" | "providerProjectPath" | "providerProcessPid" | "providerMetadata" | "createdAt" | "updatedAt", ExtArgs["result"]["agentSession"]>
 export type AgentSessionInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   questionResponses?: boolean | Prisma.AgentSession$questionResponsesArgs<ExtArgs>
   dedicatedPRBinding?: boolean | Prisma.AgentSession$dedicatedPRBindingArgs<ExtArgs>
   prMonitoringBindings?: boolean | Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
   _count?: boolean | Prisma.AgentSessionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentSessionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
 }
 export type AgentSessionIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   workspace?: boolean | Prisma.WorkspaceDefaultArgs<ExtArgs>
   codexAccount?: boolean | Prisma.AgentSession$codexAccountArgs<ExtArgs>
+  claudeAccount?: boolean | Prisma.AgentSession$claudeAccountArgs<ExtArgs>
 }
 
 export type $AgentSessionPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1481,6 +1727,7 @@ export type $AgentSessionPayload<ExtArgs extends runtime.Types.Extensions.Intern
     prMonitoringBindings: Prisma.$WorkspacePRMonitoringPayload<ExtArgs>[]
     workspace: Prisma.$WorkspacePayload<ExtArgs>
     codexAccount: Prisma.$CodexAccountPayload<ExtArgs> | null
+    claudeAccount: Prisma.$ClaudeAccountPayload<ExtArgs> | null
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1492,6 +1739,7 @@ export type $AgentSessionPayload<ExtArgs extends runtime.Types.Extensions.Intern
     status: $Enums.SessionStatus
     provider: $Enums.SessionProvider
     codexAccountId: string | null
+    claudeAccountId: string | null
     providerSessionId: string | null
     providerProjectPath: string | null
     providerProcessPid: number | null
@@ -1897,6 +2145,7 @@ export interface Prisma__AgentSessionClient<T, Null = never, ExtArgs extends run
   prMonitoringBindings<T extends Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$prMonitoringBindingsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$WorkspacePRMonitoringPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   workspace<T extends Prisma.WorkspaceDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.WorkspaceDefaultArgs<ExtArgs>>): Prisma.Prisma__WorkspaceClient<runtime.Types.Result.GetResult<Prisma.$WorkspacePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   codexAccount<T extends Prisma.AgentSession$codexAccountArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$codexAccountArgs<ExtArgs>>): Prisma.Prisma__CodexAccountClient<runtime.Types.Result.GetResult<Prisma.$CodexAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  claudeAccount<T extends Prisma.AgentSession$claudeAccountArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentSession$claudeAccountArgs<ExtArgs>>): Prisma.Prisma__ClaudeAccountClient<runtime.Types.Result.GetResult<Prisma.$ClaudeAccountPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1935,6 +2184,7 @@ export interface AgentSessionFieldRefs {
   readonly status: Prisma.FieldRef<"AgentSession", 'SessionStatus'>
   readonly provider: Prisma.FieldRef<"AgentSession", 'SessionProvider'>
   readonly codexAccountId: Prisma.FieldRef<"AgentSession", 'String'>
+  readonly claudeAccountId: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerSessionId: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerProjectPath: Prisma.FieldRef<"AgentSession", 'String'>
   readonly providerProcessPid: Prisma.FieldRef<"AgentSession", 'Int'>
@@ -2423,6 +2673,25 @@ export type AgentSession$codexAccountArgs<ExtArgs extends runtime.Types.Extensio
    */
   include?: Prisma.CodexAccountInclude<ExtArgs> | null
   where?: Prisma.CodexAccountWhereInput
+}
+
+/**
+ * AgentSession.claudeAccount
+ */
+export type AgentSession$claudeAccountArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ClaudeAccount
+   */
+  select?: Prisma.ClaudeAccountSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ClaudeAccount
+   */
+  omit?: Prisma.ClaudeAccountOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ClaudeAccountInclude<ExtArgs> | null
+  where?: Prisma.ClaudeAccountWhereInput
 }
 
 /**

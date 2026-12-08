@@ -33,6 +33,7 @@ interface Dependencies {
     workspaceId: string;
     provider: 'CLAUDE' | 'CODEX';
     codexAccountId: string | null;
+    claudeAccountId?: string | null;
   } | null>;
   history(sessionId: string): HistoryMessage[];
   findWorkspace(id: string): Promise<MetadataWorkspace | null>;
@@ -51,6 +52,7 @@ type Pending = {
   sessionId: string;
   provider: 'CLAUDE' | 'CODEX';
   codexAccountId: string | null;
+  claudeAccountId?: string | null;
   history: HistoryMessage[];
   dueAt: number;
   failures: number;
@@ -170,6 +172,7 @@ export class WorkspaceMetadataOrchestrator {
         sessionId,
         provider: session.provider,
         codexAccountId: session.codexAccountId,
+        claudeAccountId: session.claudeAccountId,
         history,
         failures: 0,
         initialOnly,
@@ -278,6 +281,7 @@ export class WorkspaceMetadataOrchestrator {
         {
           provider: entry.provider,
           codexAccountId: entry.codexAccountId,
+          ...(entry.claudeAccountId ? { claudeAccountId: entry.claudeAccountId } : {}),
           input: { ...input, currentName: workspace.name },
         },
         signal

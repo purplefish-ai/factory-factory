@@ -410,6 +410,7 @@ describe('AcpClientFactory', () => {
     expect(mocks.spawn.mock.calls[0]?.[2].env).toMatchObject({ CODEX_HOME: '/managed' });
     expect(mocks.spawn.mock.calls[0]?.[2].env).not.toHaveProperty('OPENAI_API_KEY');
   });
+
   it('never replaces a failed modern Codex resume on its saved account', async () => {
     setupSuccessfulSpawn(createMockChildProcess({ exitAfterSigterm: true }), { loadSession: true });
     mocks.loadSession.mockRejectedValue(new Error('account does not own this rollout'));

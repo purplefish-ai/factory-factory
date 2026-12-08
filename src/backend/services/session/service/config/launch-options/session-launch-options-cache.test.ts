@@ -14,10 +14,12 @@ const value: SessionLaunchOptions = {
   planMode: { supported: true, selected: false },
 };
 function fixture() {
-  const fetchOptions = vi.fn(async () => ({
-    result: Promise.resolve(structuredClone(value)),
-    drained: Promise.resolve(),
-  }));
+  const fetchOptions = vi.fn(
+    async (_input: Parameters<SessionLaunchOptionsService['getOptions']>[0]) => ({
+      result: Promise.resolve(structuredClone(value)),
+      drained: Promise.resolve(),
+    })
+  );
   const service = new SessionLaunchOptionsService({
     fetchOptions,
     getSettings: async () => ({}),
@@ -35,6 +37,18 @@ describe('launch discovery cache refresh', () => {
     await vi.advanceTimersByTimeAsync(5 * 60_000 - 1);
     expect(await f.service.getOptions(input)).toEqual(value);
     expect(f.fetchOptions).toHaveBeenCalledTimes(1);
+  });
+
+  it('discovers independent launch options for different Claude profiles', async () => {
+    const f = fixture();
+    await f.service.getOptions({ ...input, claudeAccountId: 'work' });
+    await f.service.getOptions({ ...input, claudeAccountId: 'personal' });
+    await f.service.getOptions({ ...input, claudeAccountId: 'work' });
+    expect(f.fetchOptions).toHaveBeenCalledTimes(2);
+    expect(f.fetchOptions.mock.calls.map(([options]) => options.claudeAccountId)).toEqual([
+      'work',
+      'personal',
+    ]);
   });
 
   it('returns stale clones immediately and coalesces background refreshes', async () => {
@@ -89,10 +103,12 @@ describe('launch discovery cache refresh', () => {
 
   it('does not resolve the account again when serving a cached preview', async () => {
     const resolveAccountId = vi.fn().mockResolvedValue('saved-account');
-    const fetchOptions = vi.fn(async () => ({
-      result: Promise.resolve({ ...value, provider: 'CODEX' as const }),
-      drained: Promise.resolve(),
-    }));
+    const fetchOptions = vi.fn(
+      async (_input: Parameters<SessionLaunchOptionsService['getOptions']>[0]) => ({
+        result: Promise.resolve({ ...value, provider: 'CODEX' as const }),
+        drained: Promise.resolve(),
+      })
+    );
     const service = new SessionLaunchOptionsService({
       fetchOptions,
       resolveAccountId,
@@ -109,10 +125,12 @@ describe('launch discovery cache refresh', () => {
     const load = vi.fn(async () => [{ input, value, capturedAt: Date.now() }]);
     const refresh = createDeferred<SessionLaunchOptions>();
     const save = vi.fn(async () => undefined);
-    const fetchOptions = vi.fn(async () => ({
-      result: refresh.promise,
-      drained: refresh.promise.then(() => undefined),
-    }));
+    const fetchOptions = vi.fn(
+      async (_input: Parameters<SessionLaunchOptionsService['getOptions']>[0]) => ({
+        result: refresh.promise,
+        drained: refresh.promise.then(() => undefined),
+      })
+    );
     const service = new SessionLaunchOptionsService({
       fetchOptions,
       getSettings: async () => ({}),
@@ -133,10 +151,12 @@ describe('launch discovery cache refresh', () => {
 
   it('keeps serving options and stops cleanly when saving the snapshot fails', async () => {
     const save = vi.fn(() => Promise.reject(new Error('disk full')));
-    const fetchOptions = vi.fn(async () => ({
-      result: Promise.resolve(structuredClone(value)),
-      drained: Promise.resolve(),
-    }));
+    const fetchOptions = vi.fn(
+      async (_input: Parameters<SessionLaunchOptionsService['getOptions']>[0]) => ({
+        result: Promise.resolve(structuredClone(value)),
+        drained: Promise.resolve(),
+      })
+    );
     const service = new SessionLaunchOptionsService({
       fetchOptions,
       getSettings: async () => ({}),
@@ -230,10 +250,12 @@ describe('launch discovery cache refresh', () => {
   });
 
   it('stops waiting for an undrained child after seven seconds', async () => {
-    const fetchOptions = vi.fn(async () => ({
-      result: Promise.resolve(structuredClone(value)),
-      drained: new Promise<void>(() => undefined),
-    }));
+    const fetchOptions = vi.fn(
+      async (_input: Parameters<SessionLaunchOptionsService['getOptions']>[0]) => ({
+        result: Promise.resolve(structuredClone(value)),
+        drained: new Promise<void>(() => undefined),
+      })
+    );
     const service = new SessionLaunchOptionsService({
       fetchOptions,
       getSettings: async () => ({}),

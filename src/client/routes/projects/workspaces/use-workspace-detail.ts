@@ -4,15 +4,21 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { trpc } from '@/client/data/trpc';
 import { useWorkspaceDetailQuery } from '@/client/data/use-workspace-detail-query';
+import { useUserSettings } from '@/client/data/user-settings-queries';
 import { getLiveWorkspaceSnapshot } from '@/client/data/workspace-queries';
 import { useSessionCollectionCommands } from '@/client/features/chat';
+import type { SessionAccountChoice } from '@/client/features/session-selection';
 import { useWorkspaceArchiveCommand } from '@/client/features/workspace';
 import { useLatestRef, useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
 import { isArchiveGitIndexLockedError } from '@/client/lib/workspace-archive';
 import { useWorkspaceIdeActions } from '@/client/routes/projects/workspaces/use-workspace-ide-actions';
 import { useWorkspaceSessions } from '@/client/routes/projects/workspaces/use-workspace-sessions';
-import type { SessionProviderValue } from '@/lib/session-provider-selection';
+import {
+  resolveExplicitSessionProvider,
+  resolveProviderSelection,
+  type SessionProviderValue,
+} from '@/lib/session-provider-selection';
 
 function showArchiveError(error: unknown, onGitLocked: () => void) {
   if (isArchiveGitIndexLockedError(error)) {
@@ -87,6 +93,11 @@ export function useWorkspaceData({ workspaceId }: UseWorkspaceDataOptions) {
 
   const { data: maxSessions } = trpc.session.getMaxSessionsPerWorkspace.useQuery();
 
+  const workspaceDefault = resolveExplicitSessionProvider(
+    resolveProviderSelection(workspace?.defaultSessionProvider)
+  );
+  const { data: settings } = useUserSettings({ enabled: workspaceDefault === undefined });
+  const workspaceProvider = workspaceDefault ?? settings?.defaultSessionProvider;
   const firstSession = sessions?.[0];
   // Database record ID for the first session
   const initialDbSessionId = firstSession?.id;
@@ -98,6 +109,7 @@ export function useWorkspaceData({ workspaceId }: UseWorkspaceDataOptions) {
     isFetchingWorkspace,
     refetchWorkspace,
     sessions,
+    workspaceProvider,
     initialDbSessionId,
     maxSessions,
     invalidateWorkspace,
@@ -112,6 +124,7 @@ interface UseSessionManagementOptions {
   workspaceId: string;
   slug: string;
   sessions: ReturnType<typeof useWorkspaceData>['sessions'];
+  workspaceProvider?: SessionProviderValue;
   /** Focuses the composer once the chat the user opened or created can take input. */
   requestComposerFocus: () => void;
   selectedDbSessionId: string | null;
@@ -140,6 +153,7 @@ export interface UseSessionManagementReturn {
       workspaceId: string;
       workflow: string;
       model?: string;
+      claudeAccountId?: string;
       codexAccountId?: string;
       reasoningEffort?: string | null;
       planModeEnabled?: boolean;
@@ -157,7 +171,7 @@ export interface UseSessionManagementReturn {
   preferredIde: string;
   handleSelectSession: (dbSessionId: string) => void;
   handleCloseSession: (dbSessionId: string) => void;
-  handleNewChat: (codexAccountId?: string) => void;
+  handleNewChat: (account?: SessionAccountChoice) => void;
   handleQuickAction: (name: string, prompt: string) => Promise<void>;
 }
 
@@ -165,6 +179,7 @@ export function useSessionManagement({
   workspaceId,
   slug,
   sessions,
+  workspaceProvider,
   requestComposerFocus,
   selectedDbSessionId,
   setSelectedDbSessionId,
@@ -183,6 +198,7 @@ export function useSessionManagement({
   } = useSessionCollectionCommands({
     workspaceId,
     sessions,
+    workspaceProvider,
     onCreated: (session, originatingWorkspaceId, kind) => {
       if (activeWorkspaceRef.current !== originatingWorkspaceId) {
         return;

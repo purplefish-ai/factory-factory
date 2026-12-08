@@ -10,6 +10,7 @@ vi.mock('@/client/data/use-cli-health-refresh', () => ({
 }));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
+    claudeAccounts: { list: { useQuery: () => ({ data: [] }) } },
     admin: {
       checkCLIHealth: {
         useQuery: () => ({
