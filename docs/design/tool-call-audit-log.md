@@ -234,8 +234,8 @@ audit observers**, fed by the ACP event processor through `acp-tool-audit.ts`:
   when the provider reported them. The shared translator drops the exit status,
   so the processor reads `_meta.terminal_exit` from the raw update, and only
   while an observer is registered. `errorText` is set only when the call failed
-  and is bounded to 1,000 characters; the output of a successful call never
-  leaves the processor.
+  and is bounded to 1,000 characters here (the capsule keeps at most 256 as
+  `failure.reason`); the output of a successful call never leaves the processor.
 - Replayed history is not reported.
 - Observers run synchronously and must only enqueue. An error in one is logged
   and does not reach the others or the processor.
@@ -243,8 +243,9 @@ audit observers**, fed by the ACP event processor through `acp-tool-audit.ts`:
   processor returns on it, so the off state does no audit work. Removing the
   last observer returns the processor to that state.
 
-This is step 1a of the [rollout](#rollout). Permission decisions still need
-their own capture points (see [Failures and denials](#failures-and-denials)).
+This is step 1a of the [rollout](#rollout), implemented. Permission decisions
+still need their own capture points (see
+[Failures and denials](#failures-and-denials)).
 
 The audit capsule registers one observer, and records up to four phases per tool
 call:
@@ -669,8 +670,30 @@ as stronger than it is.
   match the hash against a known-good script, but cannot read what the script
   did from the log alone. A script written inside a command (a heredoc) is
   visible in the command text.
+- **A call can outlive the prompt turn that was running it.** The processor
+  stops tracking a call that was already running when a turn began once that
+  turn ends. The audit retains its name, kind and input, so a result that
+  arrives later is still reported as `completed` with them. If no result ever
+  arrives, the call has only its `intent`. Analyzers join `intent`, `permission`
+  and `completed` records on `toolUseId` and treat an `intent` with no outcome
+  as unfinished, not as succeeded.
+- **A failed call's error text can hold the command's output.** For a terminal
+  command the tool's error message is its captured output. The processor hands
+  observers at most 1,000 characters of it; the audit capsule redacts it and
+  keeps at most 256 as `failure.reason`, the limit in the decisions. It is never
+  present on a successful call.
+- **Sub-agent calls carry no exit code**, because exit status is read from the
+  parent session's updates.
 - **Sub-agents are recorded at completion only**, so a long-running sub-agent
-  command is invisible until it finishes. Accepted by the owner.
+  command is invisible until it finishes. Accepted by the owner. One that is
+  still running when its session is cleared (a stop, a runtime exit, a provider
+  rollover) or when the bounded tracking memory evicts it is recorded as
+  `orphaned`, with its input and no outcome. A sub-agent call that ends after
+  that is not recorded again.
+- **Questions and plans are conversation, not tool calls.** A question
+  (`AskUserQuestion`, an elicitation) is not recorded. A plan (`ExitPlanMode`)
+  is recorded with an empty input and no error text, so neither the plan nor the
+  feedback on it leaves the computer.
 - **Same-user tamper risk.** The agent runs as the same OS user as FF. Spool
   encryption does not change this: the key sits in the same user's home. A
   deliberately hostile agent could delete the spool, kill FF, call the local API
@@ -773,10 +796,10 @@ Each step is independently shippable and leaves the app unchanged while the
 setting is off.
 
 1. **Capture plumbing.**
-   - 1a: the audit observer list and `AcpToolAudit` in the event processor
-     (intent, completed, orphaned, sub-agent, exit status, no output). No
-     behaviour change for existing interceptors, and no work until an observer
-     registers.
+   - 1a, implemented: the audit observer list and `AcpToolAudit` in the event
+     processor (intent, completed, orphaned, sub-agent, exit status, no output).
+     No behaviour change for existing interceptors, and no work until an
+     observer registers.
    - 1b: permission-decision capture points in `session.permission.service.ts`
      and `acp-permission-bridge.ts`, opt-in in the same way.
 2. **`tool-audit` capsule.** Record schema, recorder, spool, supervisor,

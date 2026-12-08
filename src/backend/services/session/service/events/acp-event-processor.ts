@@ -23,6 +23,7 @@ import { AcpMessageStream } from './acp-message-stream';
 import { AcpProviderNotices } from './acp-provider-notices';
 import { isReplayExemptSessionUpdate, isTranscriptReplayEvent } from './acp-replay-policy';
 import { AcpThoughtBuffer } from './acp-thought-buffer';
+import { AcpToolAudit } from './acp-tool-audit';
 import { getAcpWorkState } from './session-work-state';
 import type { SessionPermissionService } from './session.permission.service';
 import { SubagentChangeCoalescer } from './subagent-change-coalescer';
@@ -36,6 +37,12 @@ type PendingAcpToolCall = {
   toolInput?: Record<string, unknown>;
   acpKind?: string;
   acpLocations?: Array<{ path: string; line?: number | null }>;
+  /** Last ACP status reported, kept so an audit can say a call failed. */
+  acpStatus?: string;
+  /** The tool's input was handed to audit observers; set once per call. */
+  auditIntentSent?: boolean;
+  /** Set when the call was ended locally without a terminal ACP update. */
+  orphanReason?: string;
 };
 
 const DEFAULT_TOOL_CALL_TIMEOUT_MS = 3_600_000; // 60 minutes
@@ -58,7 +65,14 @@ export class AcpEventProcessor {
   private readonly sessionPermissionService: SessionPermissionService;
   private readonly sessionConfigService: SessionConfigService;
   private readonly acpEventTranslator = new AcpEventTranslator(logger);
-  private readonly subagentToolEvents = new SubagentToolEventCollector();
+  private readonly subagentToolEvents = new SubagentToolEventCollector(
+    (sessionId, subagentId, tool) => this.toolAudit.subagentOrphaned(sessionId, subagentId, tool)
+  );
+  private readonly toolAudit = new AcpToolAudit({
+    workspaceId: (sessionId) => this.sessionToWorkspace.get(sessionId),
+    workingDir: (sessionId) => this.sessionToWorkingDir.get(sessionId),
+    provider: (sessionId) => this.sessionToProvider.get(sessionId),
+  });
   private readonly subagentChanges: SubagentChangeCoalescer;
   private readonly thoughts: AcpThoughtBuffer;
   private readonly onToolCallTimeout: (
@@ -161,6 +175,7 @@ export class AcpEventProcessor {
           return;
         }
         this.providerNotices.observeUpdate(sid, update);
+        this.toolAudit.observeUpdate(sid, update, event.isHistoryReplay);
         const deltas = this.acpEventTranslator.translateSessionUpdate(update, sid);
         if (deltas.length === 0) {
           acpTraceLogger.log(sid, 'translated_delta', {
@@ -296,6 +311,7 @@ export class AcpEventProcessor {
     this.pendingAcpToolCalls.delete(sessionId);
     this.toolCallsBeforePromptTurn.delete(sessionId);
     this.clearAllToolCallTimers(sessionId);
+    this.toolAudit.clearSession(sessionId);
   }
 
   clearSessionState(sessionId: string): void {
@@ -326,6 +342,10 @@ export class AcpEventProcessor {
     this.clearStreamingState(sessionId, stopReason === 'end_turn' ? 'recovered' : 'ended');
     this.activePromptAttemptKeys.delete(sessionId);
     for (const toolUseId of this.toolCallsBeforePromptTurn.get(sessionId) ?? []) {
+      const pending = this.getPendingToolCall(sessionId, toolUseId);
+      if (pending) {
+        this.toolAudit.retain(sessionId, pending);
+      }
       this.removePendingToolCall(sessionId, toolUseId);
     }
     this.toolCallsBeforePromptTurn.delete(sessionId);
@@ -476,6 +496,17 @@ export class AcpEventProcessor {
     });
 
     for (const pending of pendingById.values()) {
+      pending.orphanReason = reason;
+      pending.acpStatus = 'failed';
+      // Reported here, not only through the deltas below: replay suppression
+      // drops those, and a call whose input was reported needs an outcome.
+      this.toolAudit.completed(
+        sid,
+        pending.toolUseId,
+        true,
+        () => `Tool call did not receive a terminal ACP update (${reason}).`,
+        pending
+      );
       const syntheticProgress = {
         type: 'tool_progress',
         tool_use_id: pending.toolUseId,
@@ -674,6 +705,7 @@ export class AcpEventProcessor {
       toolName: progress.tool_name,
       acpKind: progress.acpKind,
       acpLocations: progress.acpLocations,
+      acpStatus: progress.acpStatus,
     });
     if (!existing) {
       this.notifyInterceptorToolStart(sid, {
@@ -688,18 +720,24 @@ export class AcpEventProcessor {
   private upsertPendingToolCall(
     sid: string,
     toolUseId: string,
-    update: Partial<Pick<PendingAcpToolCall, 'toolName' | 'toolInput' | 'acpKind' | 'acpLocations'>>
+    update: Partial<
+      Pick<PendingAcpToolCall, 'toolName' | 'toolInput' | 'acpKind' | 'acpLocations' | 'acpStatus'>
+    >
   ): void {
     const pendingById = this.pendingAcpToolCalls.get(sid) ?? new Map<string, PendingAcpToolCall>();
     const existing = pendingById.get(toolUseId);
-    pendingById.set(toolUseId, {
+    const merged: PendingAcpToolCall = {
+      ...existing,
       toolUseId,
       toolName: update.toolName || existing?.toolName || 'ACP Tool',
       toolInput: update.toolInput ?? existing?.toolInput,
       acpKind: update.acpKind ?? existing?.acpKind,
       acpLocations: update.acpLocations ?? existing?.acpLocations,
-    });
+      acpStatus: update.acpStatus ?? existing?.acpStatus,
+    };
+    pendingById.set(toolUseId, merged);
     this.pendingAcpToolCalls.set(sid, pendingById);
+    this.toolAudit.intent(sid, merged);
   }
 
   private handleSubagentToolUpdate(
@@ -712,6 +750,7 @@ export class AcpEventProcessor {
     if (!toolEvent) {
       return;
     }
+    this.toolAudit.subagentCompleted(sid, event.subagentId, toolEvent);
     const context = this.getInterceptorContext(sid);
     acpTraceLogger.log(sid, 'translated_delta', {
       subagentId: event.subagentId,
@@ -862,6 +901,13 @@ export class AcpEventProcessor {
     pending: PendingAcpToolCall | undefined
   ): void {
     this.clearToolCallTimer(sessionId, toolUseId);
+    this.toolAudit.completed(
+      sessionId,
+      toolUseId,
+      isError,
+      () => this.extractToolResultText(content),
+      pending
+    );
 
     const context = this.getInterceptorContext(sessionId);
     if (!context) {

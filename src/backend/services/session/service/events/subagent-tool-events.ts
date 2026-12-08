@@ -11,6 +11,8 @@ const MAX_PENDING_TOOL_CALLS = 1000;
 
 type PendingSubagentToolCall = {
   sessionId: string;
+  subagentId: string;
+  toolUseId: string;
   metaToolName?: string;
   title?: string;
   input: Record<string, unknown>;
@@ -62,6 +64,18 @@ function toolResult(
  * terminal-output buffers and does not start parent tool timeouts.
  */
 export class SubagentToolEventCollector {
+  /**
+   * `onAbandoned` hears of a call that was still running when it was dropped, whether
+   * its session was cleared or the bounded memory evicted it, so it is not lost silently.
+   */
+  constructor(
+    private readonly onAbandoned?: (
+      sessionId: string,
+      subagentId: string,
+      tool: { toolUseId: string; toolName: string; input: Record<string, unknown> }
+    ) => void
+  ) {}
+
   private readonly translator = new AcpEventTranslator(logger);
   private readonly pending = new Map<string, PendingSubagentToolCall>();
   private readonly childKeysBySession = new Map<string, Set<string>>();
@@ -74,7 +88,12 @@ export class SubagentToolEventCollector {
     childKeys.add(childKey);
     this.childKeysBySession.set(sessionId, childKeys);
 
-    const entry = this.pending.get(key) ?? { sessionId, input: {} };
+    const entry = this.pending.get(key) ?? {
+      sessionId,
+      subagentId,
+      toolUseId: update.toolCallId,
+      input: {},
+    };
     entry.prCreateStart ??= rawToolStart(event);
     entry.metaToolName = claudeToolName(update._meta) ?? entry.metaToolName;
     entry.title = update.title || entry.title;
@@ -84,12 +103,7 @@ export class SubagentToolEventCollector {
     }
     this.pending.delete(key);
     this.pending.set(key, entry);
-    if (this.pending.size > MAX_PENDING_TOOL_CALLS) {
-      const oldest = this.pending.keys().next().value;
-      if (oldest) {
-        this.pending.delete(oldest);
-      }
-    }
+    this.evictOldest();
 
     const output = toolResult(this.translator.translateSessionUpdate(update, childKey));
     if (!output) {
@@ -115,7 +129,30 @@ export class SubagentToolEventCollector {
     for (const [key, entry] of this.pending) {
       if (entry.sessionId === sessionId) {
         this.pending.delete(key);
+        this.abandoned(entry);
       }
     }
+  }
+
+  private evictOldest(): void {
+    if (this.pending.size <= MAX_PENDING_TOOL_CALLS) {
+      return;
+    }
+    const oldest = this.pending.keys().next().value;
+    const evicted = oldest ? this.pending.get(oldest) : undefined;
+    if (oldest) {
+      this.pending.delete(oldest);
+    }
+    if (evicted) {
+      this.abandoned(evicted);
+    }
+  }
+
+  private abandoned(entry: PendingSubagentToolCall): void {
+    this.onAbandoned?.(entry.sessionId, entry.subagentId, {
+      toolUseId: entry.toolUseId,
+      toolName: entry.metaToolName ?? entry.title ?? 'ACP Tool',
+      input: entry.input,
+    });
   }
 }
