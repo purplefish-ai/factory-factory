@@ -82,7 +82,8 @@ export function createServer(application: Application, requestedPort?: number): 
     sessionFileLogger,
     sessionLifecycleService,
   } = services;
-  const { archiveRecovery, interceptors, snapshotReconciliation } = lifecycle;
+  const { archiveRecovery, idleSessionSuspension, interceptors, snapshotReconciliation } =
+    lifecycle;
 
   const logger = createLogger('server');
   const REQUESTED_PORT = requestedPort ?? configService.getBackendPort();
@@ -559,6 +560,7 @@ export function createServer(application: Application, requestedPort?: number): 
 
         snapshotReconciliation.start();
         services.workspaceMetadata?.start();
+        idleSessionSuspension.start();
 
         logger.info('Backend server started', {
           port: actualPort,

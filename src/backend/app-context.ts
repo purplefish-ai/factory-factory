@@ -20,6 +20,7 @@ import {
   type EventCollectorOrchestrator,
 } from '@/backend/orchestration/snapshots/event-collector.orchestrator';
 import { SnapshotReconciliationService } from '@/backend/orchestration/snapshots/snapshot-reconciliation.orchestrator';
+import { IdleSessionSuspension } from '@/backend/orchestration/workspace-lifecycle/idle-session-suspension.orchestrator';
 import { reconciliationService } from '@/backend/orchestration/workspace-lifecycle/reconciliation.service';
 import { WorkspaceArchiveRecovery } from '@/backend/orchestration/workspace-lifecycle/workspace-archive-recovery.orchestrator';
 import {
@@ -150,6 +151,8 @@ import {
   sessionDomainService,
   sessionEventBus,
   sessionFileLogger,
+  type SessionIdleActivity,
+  sessionIdleActivity,
   sessionLifecycleEventService,
   sessionLifecycleService,
   sessionPromptTurnCompletionService,
@@ -300,6 +303,7 @@ export type ApplicationServices = BridgeServices & {
   serverInstanceService: ServerInstanceService;
   sessionEventBus: typeof sessionEventBus;
   sessionFileLogger: SessionFileLogger;
+  sessionIdleActivity: Pick<SessionIdleActivity, 'checkLiveSessions'>;
   sessionLifecycleEventService: typeof sessionLifecycleEventService;
   sessionLifecycleService: typeof sessionLifecycleService;
   sessionProviderResolverService: typeof sessionProviderResolverService;
@@ -356,6 +360,7 @@ export type ApplicationLifecycle = {
   eventCollector: EventCollectorOrchestrator;
   snapshotReconciliation: SnapshotReconciliationService;
   archiveRecovery: Pick<WorkspaceArchiveRecovery, 'start' | 'stop'>;
+  idleSessionSuspension: Pick<IdleSessionSuspension, 'start' | 'stop'>;
 };
 
 export type ApplicationDependencies = {
@@ -608,6 +613,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     sessionDomainService,
     sessionEventBus,
     sessionFileLogger,
+    sessionIdleActivity,
     sessionLifecycleEventService,
     sessionLifecycleService,
     sessionProviderResolverService: createSessionProviderResolverService({
@@ -773,8 +779,35 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         workspaceSnapshotStore: services.workspaceSnapshotStore,
       }),
       archiveRecovery: new WorkspaceArchiveRecovery({ archive: services }),
+      idleSessionSuspension: createIdleSessionSuspension(services),
     },
   };
+}
+
+/** The idle-session job over the application's live sessions, snapshot and process table. */
+export function createIdleSessionSuspension(
+  services: Pick<
+    ApplicationServices,
+    'sessionIdleActivity' | 'workspaceSnapshotStore' | 'hostMetricsService'
+  >,
+  runner?: ConstructorParameters<typeof IdleSessionSuspension>[1]
+): IdleSessionSuspension {
+  return new IdleSessionSuspension(
+    {
+      checkSessions: (signal) => services.sessionIdleActivity.checkLiveSessions(signal),
+      findWorkspace: (sessionId) => {
+        for (const workspaceId of services.workspaceSnapshotStore.getAllWorkspaceIds()) {
+          const entry = services.workspaceSnapshotStore.getByWorkspaceId(workspaceId);
+          if (entry?.sessionSummaries.some((summary) => summary.sessionId === sessionId)) {
+            return { workspaceId, prState: entry.prState };
+          }
+        }
+        return undefined;
+      },
+      readProcesses: () => services.hostMetricsService.listProcesses(),
+    },
+    runner
+  );
 }
 
 export function createApplication(

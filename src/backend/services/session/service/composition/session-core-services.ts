@@ -30,6 +30,7 @@ import { sessionEventBus } from '@/backend/services/session/service/event-bus/se
 import { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { SessionPermissionService } from '@/backend/services/session/service/events/session.permission.service';
 import { EventOwnedWork } from '@/backend/services/session/service/lifecycle/event-owned-work';
+import { SessionIdleActivity } from '@/backend/services/session/service/lifecycle/session-idle-activity';
 import { SessionLifecycleEventService } from '@/backend/services/session/service/lifecycle/session-lifecycle-event.service';
 import {
   sessionAcpEnvironment,
@@ -343,6 +344,16 @@ sessionLifecycleServiceInstance = new SessionLifecycleService({
 });
 
 export { sessionLifecycleServiceInstance as sessionLifecycleService };
+
+/** When live sessions were last active, and whether one could be suspended. */
+export const sessionIdleActivity = new SessionIdleActivity({
+  runtimeManager: acpRuntimeManager,
+  domain: sessionDomainService,
+  getRuntimeSnapshot: (id) => sessionLifecycleServiceInstance.getRuntimeSnapshot(id),
+  isEventOwned: (id) => eventSessionAuthority.isOwned(id),
+});
+sessionIdleActivity.attach();
+sessionScope.register('idle-activity', { forget: (id) => sessionIdleActivity.forget(id) });
 
 const initialDispatcher = new EventInitialDispatcher({
   interrupt: (id, cause, assertInitialCurrent) =>

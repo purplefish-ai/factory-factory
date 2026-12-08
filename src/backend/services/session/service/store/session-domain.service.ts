@@ -337,6 +337,8 @@ export class SessionDomainService extends EventEmitter {
       type: 'session_runtime_updated',
       sessionRuntime: store.runtime,
     });
+    // Not `runtime_changed`: a hook is session activity, not workspace activity.
+    this.emit('hook_activity_changed', { sessionId });
   }
 
   getRuntimeSnapshot(sessionId: string): SessionRuntimeState {

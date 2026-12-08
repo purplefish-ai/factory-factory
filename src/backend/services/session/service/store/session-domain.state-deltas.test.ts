@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
 import type { QueuedMessage, SessionDeltaEvent, WebSocketMessage } from '@/shared/acp-protocol';
+import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { sessionDomainService } from './session-domain.service';
 
 function queued(id: string, overrides: Partial<QueuedMessage> = {}): QueuedMessage {
@@ -223,5 +224,28 @@ describe('targeted session-state deltas', () => {
     for (const size of sizes.slice(0, -1)) {
       expect(size).toBeLessThan(1000);
     }
+  });
+});
+
+describe('hook activity', () => {
+  it('announces a hook starting or ending as session activity, not a runtime change', () => {
+    const hooks: unknown[] = [];
+    const runtimeChanges: unknown[] = [];
+    const onHook = (event: unknown) => hooks.push(event);
+    const onRuntime = (event: unknown) => runtimeChanges.push(event);
+    sessionDomainService.on('hook_activity_changed', onHook);
+    sessionDomainService.on('runtime_changed', onRuntime);
+    try {
+      const hook = { name: 'PreToolUse', startedAt: '2026-12-08T00:00:00.000Z' };
+      sessionDomainService.setActiveHook('s-hook', unsafeCoerce(hook));
+      sessionDomainService.setActiveHook('s-hook', unsafeCoerce(hook));
+      sessionDomainService.setActiveHook('s-hook', undefined);
+    } finally {
+      sessionDomainService.off('hook_activity_changed', onHook);
+      sessionDomainService.off('runtime_changed', onRuntime);
+    }
+
+    expect(hooks).toEqual([{ sessionId: 's-hook' }, { sessionId: 's-hook' }]);
+    expect(runtimeChanges).toEqual([]);
   });
 });
