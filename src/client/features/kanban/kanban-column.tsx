@@ -87,6 +87,7 @@ export function KanbanColumn({
           !isEmpty && (
             <Checkbox
               aria-label={`Select all in ${column.label}`}
+              className="relative [@media(any-pointer:coarse)]:after:absolute [@media(any-pointer:coarse)]:after:-inset-[11px]"
               checked={
                 selection.state === 'all' ? true : selection.state === 'some' && 'indeterminate'
               }
