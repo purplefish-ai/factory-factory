@@ -44,6 +44,8 @@ and this project adheres to
 
 ### Fixed
 
+- Preserve the shape of switches and other fixed-shape controls on touch screens
+  (#3514).
 - Keep workspace setup retries responsive and show setup output for
   `factory-factory.json` (#3510, #3445).
 - Stabilize the initial chat frame, refresh closed sessions, archive their
