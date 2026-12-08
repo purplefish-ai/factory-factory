@@ -7,18 +7,18 @@ function catalog() {
   return [{ id: 'claude-test', displayName: 'Claude Test', description: 'Test model' }];
 }
 
-const probe = vi.hoisted(() => vi.fn());
-vi.mock('@/backend/services/session/service/acp', () => ({
-  fetchClaudeModelCatalogFromAcp: probe,
-}));
+const probe = vi.fn();
 
 describe('ClaudeModelCatalogService', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    probe.mockReset();
+  });
 
   it('shares discovery across concurrent consumers', async () => {
     const pending = createDeferred<ReturnType<typeof catalog>>();
     const fetchModels = vi.fn(() => pending.promise);
-    const service = new ClaudeModelCatalogService({ fetchModels });
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
 
     const first = service.getModels();
     const second = service.getModels(NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID);
@@ -37,7 +37,7 @@ describe('ClaudeModelCatalogService', () => {
         accountId?: string
       ) => [{ ...catalog()[0]!, id: accountId ?? 'native' }]
     );
-    const service = new ClaudeModelCatalogService({ fetchModels });
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
     await expect(
       Promise.all([
         service.getModels('work'),
@@ -58,7 +58,7 @@ describe('ClaudeModelCatalogService', () => {
     vi.useFakeTimers();
     const pending = createDeferred<ReturnType<typeof catalog>>();
     const fetchModels = vi.fn(() => pending.promise);
-    const service = new ClaudeModelCatalogService({ fetchModels });
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
     const first = service.getModels();
     await vi.advanceTimersByTimeAsync(5000);
     pending.resolve(catalog());
@@ -80,6 +80,7 @@ describe('ClaudeModelCatalogService', () => {
     const drain = createDeferred<void>();
     const signals: AbortSignal[] = [];
     const service = new ClaudeModelCatalogService({
+      fetchProfileModels: probe,
       fetchModels: (signal, retain) => {
         if (!signal) {
           throw new Error('Expected cancellation signal');
@@ -107,6 +108,20 @@ describe('ClaudeModelCatalogService', () => {
     expect(stopped).toHaveBeenCalledOnce();
   });
 
+  it('returns the models from the verified profile probe', async () => {
+    const env = { CLAUDE_CONFIG_DIR: '/profiles/work' };
+    const fetchModels = vi.fn();
+    probe.mockResolvedValueOnce(catalog());
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
+    await expect(service.probeModels(env)).resolves.toEqual(catalog());
+    expect(probe).toHaveBeenCalledExactlyOnceWith(
+      expect.any(AbortSignal),
+      expect.any(Function),
+      env
+    );
+    expect(fetchModels).not.toHaveBeenCalled();
+  });
+
   it('aborts the Auto probe and waits for its retained process lifetime', async () => {
     const drain = createDeferred<void>();
     const env = { CLAUDE_CONFIG_DIR: '/profiles/work' };
@@ -117,7 +132,7 @@ describe('ClaudeModelCatalogService', () => {
       });
     });
     const fetchModels = vi.fn(async () => catalog());
-    const service = new ClaudeModelCatalogService({ fetchModels });
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
     const result = expect(service.probeModels(env)).rejects.toThrow(
       'Model catalog discovery stopped'
     );
@@ -135,7 +150,7 @@ describe('ClaudeModelCatalogService', () => {
   it('shares discovery failures and retries on the next request', async () => {
     const pending = createDeferred<ReturnType<typeof catalog>>();
     const fetchModels = vi.fn(() => pending.promise);
-    const service = new ClaudeModelCatalogService({ fetchModels });
+    const service = new ClaudeModelCatalogService({ fetchModels, fetchProfileModels: probe });
     const first = service.getModels();
     const second = service.getModels();
     const error = new Error('Claude ACP unavailable');

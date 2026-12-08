@@ -135,6 +135,7 @@ export const codexModelCatalogService = new CodexModelCatalogService({
 });
 
 export const claudeModelCatalogService = new ClaudeModelCatalogService({
+  fetchProfileModels: fetchClaudeModelCatalogFromAcp,
   fetchModels: async (signal, retainLifetime, accountId) => {
     const context = await claudeAccountService.getRuntimeContext(accountId);
     return fetchClaudeModelCatalogFromAcp(signal, retainLifetime, context.env);

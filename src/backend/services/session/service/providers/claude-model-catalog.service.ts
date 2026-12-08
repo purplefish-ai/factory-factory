@@ -1,4 +1,4 @@
-import { fetchClaudeModelCatalogFromAcp } from '@/backend/services/session/service/acp';
+import type { fetchClaudeModelCatalogFromAcp } from '@/backend/services/session/service/acp';
 import { withTimeout } from '@/backend/services/session/service/acp/acp-runtime-spawn';
 import { NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID } from '@/shared/claude-accounts';
 import { ModelCatalogCache } from './model-catalog-cache';
@@ -12,6 +12,7 @@ export class ClaudeModelCatalogService {
 
   constructor(
     private readonly dependencies: {
+      fetchProfileModels: typeof fetchClaudeModelCatalogFromAcp;
       fetchModels(
         signal?: AbortSignal,
         retainLifetime?: (drained: Promise<void>) => void,
@@ -40,7 +41,11 @@ export class ClaudeModelCatalogService {
     const { signal } = this.cancellation;
     signal.throwIfAborted();
     const drains: Promise<void>[] = [];
-    const operation = fetchClaudeModelCatalogFromAcp(signal, (drain) => drains.push(drain), env);
+    const operation = this.dependencies.fetchProfileModels(
+      signal,
+      (drain) => drains.push(drain),
+      env
+    );
     const lifetime = (async () => {
       try {
         return await operation;

@@ -6,8 +6,6 @@ starting with `src/` are relative to the repository root.
 
 ## Owns, and does not own
 
-The module owns adapter processes and their protocol. Other owners include:
-
 - Which model, access and planning a session should have, live edits and their
   persistence: `../config/`. The module applies only the startup model it is
   given.
@@ -115,5 +113,7 @@ and `fetchSessionLaunchOptionsFromAcp`.
 - `claude-model-catalog-loader.ts`, `codex-model-catalog-loader.ts`,
   `session-launch-options-probe.ts`, `claude-plan-usage-loader.ts`,
   `codex-plan-usage-loader.ts`: disposable discovery processes.
+
+## Decisions
 
 - [ACP session creation has its own deadline](../../../../../../docs/decisions/2026-11-13-acp-session-creation-has-its-own-deadline.md)
