@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter, Route, Routes, useNavigate, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
+import { StubResizeObserver } from '@/client/testing/stub-resize-observer';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { SettingsPage } from './settings-page';
 
@@ -219,20 +220,7 @@ function createStorageStub(): Storage {
 
 beforeEach(() => {
   // Tooltips reopen when focus returns to their trigger after a menu closes.
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {
-        // jsdom does no layout.
-      }
-      unobserve() {
-        // jsdom does no layout.
-      }
-      disconnect() {
-        // jsdom does no layout.
-      }
-    }
-  );
+  vi.stubGlobal('ResizeObserver', StubResizeObserver);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     writable: true,

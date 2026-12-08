@@ -7,13 +7,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { vi } from 'vitest';
 import { createAppQueryClient } from '@/client/data/query-client';
 import { trpc } from '@/client/data/trpc';
+import { StubResizeObserver } from '@/client/testing/stub-resize-observer';
 import { settle } from '@/test-utils/react-act';
-
-class StubResizeObserver {
-  observe = vi.fn();
-  unobserve = vi.fn();
-  disconnect = vi.fn();
-}
 
 /**
  * jsdom lacks the layout APIs Radix Select and Slider call. `vi.unstubAllGlobals`
