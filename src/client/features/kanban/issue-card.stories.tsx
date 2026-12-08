@@ -26,7 +26,11 @@ const meta: Meta<typeof IssueCard> = {
     },
   },
   play: async ({ canvasElement, args }) => {
-    const link = within(canvasElement).getByRole('link', {
+    const canvas = within(canvasElement);
+    const title = canvas.getByRole('button', { name: `Start ${args.issue.title}` });
+    await expect(getComputedStyle(title).cursor).toBe('pointer');
+
+    const link = canvas.getByRole('link', {
       name: `Open ${args.issue.displayId} externally`,
     });
     await expect(link).toHaveAttribute('href', args.issue.url);
