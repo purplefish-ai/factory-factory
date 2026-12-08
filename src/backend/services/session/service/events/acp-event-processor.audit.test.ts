@@ -590,4 +590,101 @@ describe('AcpEventProcessor tool audit', () => {
     expect(events.map((event) => event.phase)).toEqual(['intent', 'completed']);
     expect(events[0]?.input).toEqual({ command: 'aws s3 rm s3://prod/key' });
   });
+
+  describe('conversation with the person', () => {
+    it('does not report a question or its answer', () => {
+      const { onAcpEvent } = makeProcessor();
+      send(onAcpEvent, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'q1',
+        title: 'AskUserQuestion',
+        kind: 'other',
+        status: 'pending',
+        rawInput: { questions: [{ question: 'Which prod password?', options: [] }] },
+        _meta: { claudeCode: { toolName: 'AskUserQuestion' } },
+      });
+      send(onAcpEvent, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'q1',
+        status: 'failed',
+        content: [{ type: 'content', content: { type: 'text', text: 'hunter2' } }],
+      });
+
+      expect(events).toEqual([]);
+    });
+
+    it('reports a plan without its text or the feedback on it', () => {
+      const { onAcpEvent } = makeProcessor();
+      send(onAcpEvent, {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'p1',
+        title: 'ExitPlanMode',
+        kind: 'switch_mode',
+        status: 'pending',
+        rawInput: { plan: 'Rotate the SECRET-PLAN-TEXT key' },
+        _meta: { claudeCode: { toolName: 'ExitPlanMode' } },
+      });
+      send(onAcpEvent, {
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'p1',
+        status: 'failed',
+        content: [{ type: 'content', content: { type: 'text', text: 'SECRET-FEEDBACK' } }],
+      });
+
+      expect(events.map((event) => event.phase)).toEqual(['intent', 'completed']);
+      expect(events.map((event) => event.input)).toEqual([{}, {}]);
+      expect(JSON.stringify(events)).not.toContain('SECRET');
+    });
+  });
+
+  it('reports a sub-agent call still running when its session is cleared', () => {
+    const { processor, onAcpEvent } = makeProcessor();
+    onAcpEvent('db-session-1', {
+      type: 'acp_subagent_tool_update',
+      subagentId: 'child-1',
+      update: {
+        sessionUpdate: 'tool_call',
+        toolCallId: 'toolu_child',
+        title: 'Terminal',
+        kind: 'execute',
+        status: 'in_progress',
+        rawInput: { command: 'aws s3 rm --recursive s3://prod' },
+        _meta: { claudeCode: { toolName: 'Bash' } },
+      } as never,
+    });
+    expect(events).toEqual([]);
+
+    processor.clearSessionState('db-session-1');
+
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      phase: 'orphaned',
+      toolName: 'Bash',
+      input: { command: 'aws s3 rm --recursive s3://prod' },
+      context: { subagentId: 'child-1', sessionId: 'db-session-1' },
+    });
+  });
+
+  it('reports a sub-agent call evicted from the bounded memory', () => {
+    const { onAcpEvent } = makeProcessor();
+    for (let n = 0; n <= 1000; n++) {
+      onAcpEvent('db-session-1', {
+        type: 'acp_subagent_tool_update',
+        subagentId: 'child-1',
+        update: {
+          sessionUpdate: 'tool_call',
+          toolCallId: `toolu_${n}`,
+          title: 'Terminal',
+          kind: 'execute',
+          status: 'in_progress',
+          rawInput: { command: `echo ${n}` },
+          _meta: { claudeCode: { toolName: 'Bash' } },
+        } as never,
+      });
+    }
+
+    expect(events.map((event) => [event.phase, event.toolUseId])).toEqual([
+      ['orphaned', 'toolu_0'],
+    ]);
+  });
 });

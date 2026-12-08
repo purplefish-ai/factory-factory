@@ -5,6 +5,7 @@ import {
   toolAuditObservers,
 } from '@/backend/interceptors/tool-audit-observers';
 import type { AcpRuntimeEvent } from '@/backend/services/session/service/acp';
+import { conversationKind } from './audit-conversation';
 
 /** What the audit needs of a tool call the processor is tracking. */
 export interface AuditedToolCall {
@@ -167,12 +168,16 @@ export class AcpToolAudit {
       return;
     }
     call.auditIntentSent = true;
+    const conversation = conversationKind(call.toolName, input);
+    if (conversation === 'question') {
+      return;
+    }
     toolAuditObservers.emit({
       phase: 'intent',
       toolUseId: call.toolUseId,
       toolName: call.toolName,
       ...(call.acpKind ? { kind: call.acpKind } : {}),
-      input: copyInput(input),
+      input: conversation === 'plan' ? {} : copyInput(input),
       context: this.context(sessionId),
     });
   }
@@ -224,18 +229,23 @@ export class AcpToolAudit {
     if (!(toolAuditObservers.has() && this.markFinished(exitKey))) {
       return;
     }
+    const conversation = conversationKind(call?.toolName, call?.toolInput);
+    if (conversation === 'question') {
+      return;
+    }
     const phase: ToolAuditPhase = call?.orphanReason ? 'orphaned' : 'completed';
     toolAuditObservers.emit({
       phase,
       toolUseId,
       toolName: call?.toolName ?? 'ACP Tool',
       ...(call?.acpKind ? { kind: call.acpKind } : {}),
-      input: copyInput(call?.toolInput),
+      input: conversation === 'plan' ? {} : copyInput(call?.toolInput),
       result: {
         isError,
         ...(call?.acpStatus ? { status: call.acpStatus } : {}),
         ...(exit ?? {}),
-        ...(isError ? { errorText: this.bounded(errorText()) } : {}),
+        // A rejected plan's feedback is the person's own words.
+        ...(isError && conversation !== 'plan' ? { errorText: this.bounded(errorText()) } : {}),
       },
       context: this.context(sessionId),
     });
@@ -252,19 +262,51 @@ export class AcpToolAudit {
       output?: { content: string; isError: boolean };
     }
   ): void {
+    this.subagentEnded('completed', sessionId, subagentId, tool);
+  }
+
+  /**
+   * A sub-agent's tool that was still running when its tracking was dropped (the
+   * session stopped, or the bounded memory evicted it). Its outcome is unknown.
+   */
+  subagentOrphaned(
+    sessionId: string,
+    subagentId: string,
+    tool: { toolUseId: string; toolName: string; input: Record<string, unknown> }
+  ): void {
+    this.subagentEnded('orphaned', sessionId, subagentId, tool);
+  }
+
+  private subagentEnded(
+    phase: 'completed' | 'orphaned',
+    sessionId: string,
+    subagentId: string,
+    tool: {
+      toolUseId: string;
+      toolName: string;
+      input: Record<string, unknown>;
+      output?: { content: string; isError: boolean };
+    }
+  ): void {
     const finishedKey = JSON.stringify([sessionId, subagentId, tool.toolUseId]);
     if (!(toolAuditObservers.has() && this.markFinished(finishedKey))) {
       return;
     }
+    const conversation = conversationKind(tool.toolName, tool.input);
+    if (conversation === 'question') {
+      return;
+    }
     const isError = tool.output?.isError === true;
     toolAuditObservers.emit({
-      phase: 'completed',
+      phase,
       toolUseId: tool.toolUseId,
       toolName: tool.toolName,
-      input: copyInput(tool.input),
+      input: conversation === 'plan' ? {} : copyInput(tool.input),
       result: {
         isError,
-        ...(isError ? { errorText: this.bounded(tool.output?.content ?? '') } : {}),
+        ...(isError && conversation !== 'plan'
+          ? { errorText: this.bounded(tool.output?.content ?? '') }
+          : {}),
       },
       context: { ...this.context(sessionId), subagentId },
     });

@@ -685,7 +685,15 @@ as stronger than it is.
 - **Sub-agent calls carry no exit code**, because exit status is read from the
   parent session's updates.
 - **Sub-agents are recorded at completion only**, so a long-running sub-agent
-  command is invisible until it finishes. Accepted by the owner.
+  command is invisible until it finishes. Accepted by the owner. One that is
+  still running when its session is cleared (a stop, a runtime exit, a provider
+  rollover) or when the bounded tracking memory evicts it is recorded as
+  `orphaned`, with its input and no outcome. A sub-agent call that ends after
+  that is not recorded again.
+- **Questions and plans are conversation, not tool calls.** A question
+  (`AskUserQuestion`, an elicitation) is not recorded. A plan (`ExitPlanMode`)
+  is recorded with an empty input and no error text, so neither the plan nor the
+  feedback on it leaves the computer.
 - **Same-user tamper risk.** The agent runs as the same OS user as FF. Spool
   encryption does not change this: the key sits in the same user's home. A
   deliberately hostile agent could delete the spool, kill FF, call the local API

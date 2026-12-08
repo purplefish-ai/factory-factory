@@ -65,7 +65,9 @@ export class AcpEventProcessor {
   private readonly sessionPermissionService: SessionPermissionService;
   private readonly sessionConfigService: SessionConfigService;
   private readonly acpEventTranslator = new AcpEventTranslator(logger);
-  private readonly subagentToolEvents = new SubagentToolEventCollector();
+  private readonly subagentToolEvents = new SubagentToolEventCollector(
+    (sessionId, subagentId, tool) => this.toolAudit.subagentOrphaned(sessionId, subagentId, tool)
+  );
   private readonly toolAudit = new AcpToolAudit({
     workspaceId: (sessionId) => this.sessionToWorkspace.get(sessionId),
     workingDir: (sessionId) => this.sessionToWorkingDir.get(sessionId),
