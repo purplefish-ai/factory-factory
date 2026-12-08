@@ -30,9 +30,6 @@ interface AnswerTextProps {
   inputRef?: Ref<HTMLTextAreaElement>;
 }
 
-// The enclosing label provides the touch target for each choice.
-const choiceControlClassName = 'mt-0.5 [--touch-target-size:0px]';
-
 function AnswerText({ value, onChange, error, label, labelledBy, inputRef }: AnswerTextProps) {
   const errorId = useId();
   return (
@@ -91,7 +88,7 @@ function QuestionOptions({
             <Checkbox
               id={controlId}
               checked={checked}
-              className={choiceControlClassName}
+              className="mt-0.5"
               onCheckedChange={(next) => {
                 if (next === true) {
                   onChange([...selected, optionValue]);
@@ -104,7 +101,7 @@ function QuestionOptions({
               }}
             />
           ) : (
-            <RadioGroupItem id={controlId} value={optionValue} className={choiceControlClassName} />
+            <RadioGroupItem id={controlId} value={optionValue} className="mt-0.5" />
           )}
           <div className="min-w-0 flex-1">
             <span className="block break-words text-sm leading-5">{option.label}</span>

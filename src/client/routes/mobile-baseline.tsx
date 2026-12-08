@@ -3,6 +3,7 @@ import { ListIcon } from '@phosphor-icons/react/dist/csr/List';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import { PageShell } from '@/client/components/page-shell';
 import { ChatInput } from '@/client/features/chat';
 import { ProjectRepoForm } from '@/client/features/project/project-repo-form';
@@ -10,6 +11,9 @@ import { type PRDetailTab, PRDetailPanel } from '@/client/features/reviews/pr-de
 import { PRInboxItem } from '@/client/features/reviews/pr-inbox-item';
 import { SettingsTabsList } from '@/client/features/settings';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import {
   Select,
   SelectContent,
@@ -24,6 +28,9 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { Toaster } from '@/components/ui/sonner';
+import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { ChatSettings, TokenStats } from '@/lib/chat-protocol';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
@@ -150,6 +157,41 @@ export default function MobileBaselinePage() {
   );
 }
 
+function ChoiceControlsFixture() {
+  return (
+    <div className="space-y-4 p-3">
+      <div className="flex items-center gap-2">
+        <Switch id="fixture-switch" />
+        <Label htmlFor="fixture-switch">Default switch</Label>
+      </div>
+      <div className="flex items-center gap-2">
+        <Switch id="fixture-small-switch" size="sm" defaultChecked />
+        <Label htmlFor="fixture-small-switch">Small switch</Label>
+      </div>
+      <div className="flex items-center gap-2">
+        <Checkbox id="fixture-checkbox" />
+        <Label htmlFor="fixture-checkbox">Checkbox</Label>
+      </div>
+      <RadioGroup defaultValue="first">
+        <div className="flex items-center gap-2">
+          <RadioGroupItem id="fixture-radio" value="first" />
+          <Label htmlFor="fixture-radio">Radio</Label>
+        </div>
+      </RadioGroup>
+      <Tabs defaultValue="info">
+        <TabsList className="h-8" aria-label="Compact tabs">
+          <TabsTrigger value="info">Info</TabsTrigger>
+          <TabsTrigger value="diff">Diff</TabsTrigger>
+        </TabsList>
+      </Tabs>
+      <Button type="button" onClick={() => toast.error('Fixture failure')}>
+        Show error toast
+      </Button>
+      <Toaster />
+    </div>
+  );
+}
+
 function MobileBaselineSurface() {
   const [searchParams] = useSearchParams();
   if (searchParams.get('surface') === 'tools') {
@@ -164,6 +206,9 @@ function MobileBaselineSurface() {
         </div>
       </div>
     );
+  }
+  if (searchParams.get('surface') === 'choice-controls') {
+    return <ChoiceControlsFixture />;
   }
   if (searchParams.get('surface') === 'hover-actions') {
     return <HoverActionsFixture />;
