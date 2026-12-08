@@ -34,10 +34,10 @@ The design:
    with one synchronous, allocation-light call. Nothing on the agent's path
    awaits disk or network.
 3. A background drain serialises, redacts and truncates records in small slices
-   and appends them, encrypted, to spool segments. A separate **uploader worker
-   process**, started only while the feature is on, sends sealed segments to S3
-   as gzip objects with unique keys. The spool survives restarts and S3 outages,
-   and the AWS SDK loads only in the worker.
+   and appends them, encrypted, to spool segments. An **upload job**, registered
+   only while the feature is on, sends sealed segments to S3 as gzip objects
+   with unique keys through the person's own AWS CLI login. The spool survives
+   restarts and S3 outages, and no AWS package is added to the app.
 4. An **Audit log** section in Settings holds the on/off switch, bucket
    configuration, a connection test and live status. While the feature is on, an
    app-wide banner appears whenever delivery is failing or the AWS login is
@@ -186,15 +186,15 @@ has one phase. That is acceptable. Its limit is noted under
 A new capsule `src/backend/services/tool-audit/`, following
 [add-service-capsule](../recipes/add-service-capsule.md):
 
-| Part                  | Owns                                                                                    |
-| --------------------- | --------------------------------------------------------------------------------------- |
-| `resources/`          | The `ToolAuditConfig` singleton table (one writer)                                      |
-| `service/config`      | Reading, validating and caching the config; change notifications                        |
-| `service/recorder`    | `record()`: the only function the hot path calls; the bounded queue                     |
-| `service/serialize`   | Record schema (Zod), redaction, truncation                                              |
-| `service/spool`       | NDJSON segment files under `{baseDir}/tool-audit/spool/`, rotation, recovery            |
-| `service/supervisor`  | Starts, stops and restarts the uploader worker; reads its status file                   |
-| `worker/uploader.mjs` | Separate process: AWS SDK, S3 client, retry, backoff, circuit breaker, credential check |
+| Part                               | Owns                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------ |
+| `resources/`                       | The `ToolAuditConfig` singleton table (one writer)                                   |
+| `service/tool-audit`               | Enable, disable, change, status, shutdown; registers the observer and the upload job |
+| `service/recorder`                 | `observe()`: the only function the hot path calls; the bounded queue and its drain   |
+| `service/record-builder`, `redact` | Record schema (Zod, in `src/shared/tool-audit.ts`), redaction, truncation            |
+| `service/spool`                    | Encrypted segment files under `{baseDir}/tool-audit/spool/`, rotation, recovery      |
+| `service/uploader`                 | The upload job: identity check, heartbeat, upload, retry, backoff, status            |
+| `service/aws-cli`                  | `aws sts get-caller-identity` and `aws s3api put-object` through `execFile`          |
 
 Orchestration is not needed for the capsule itself. The capsule registers its
 observer with `toolAuditObservers`
@@ -433,18 +433,20 @@ The system is **fail-open**: a stalled bucket, a full disk or a bad credential
 never delays a tool call, and agents are never paused. The failure is shown to
 the person instead (see [Warnings](#warnings-when-delivery-fails)).
 
-Startup: the repository bans `await import()`, so a static import of the AWS SDK
-in the backend would load it for every user, enabled or not. The design avoids
-this by running the uploader as a **separate Node process** that the backend
-spawns only while the feature is on, as it already ships `codex-hook-relay.mjs`
-as a standalone asset. The main process never imports the SDK. The worker owns
-the S3 client, credential resolution and retries. The main process and the
-worker share only the spool directory, and the worker writes a small status file
-(rewritten atomically) that the main process reads for the UI. There is no IPC
-protocol to maintain. A side benefit for people who use the feature is that
-gzip, TLS and SDK work never touch the backend's event loop. The packaged
-install still downloads the SDK files, which costs disk but not runtime; measure
-the install size before merge.
+Startup and dependencies: the repository bans `await import()`, so a static
+import of the AWS SDK in the backend would load it for every user, enabled or
+not, and bundling it would add roughly a hundred packages to every install. The
+design avoids both by **delivering through the AWS CLI**. The person already
+signs in with the AWS CLI (decision 3), so the uploader runs
+`aws sts get-caller-identity` and `aws s3api put-object` with `execFile`. No AWS
+package is added, nothing is loaded for a user who never enables the log, and
+SSO, profiles and role chains work because the CLI resolves them. Each call is
+asynchronous: gzip runs on the thread pool through Node's `zlib`, and the TLS
+and credential work happen in the AWS CLI's child process, so none of it blocks
+the backend's event loop. The cost is that the AWS CLI v2 must be installed (a
+missing CLI is its own status, `cli_missing`, with a setting for its path). The
+upload job is a `jobRunner` job registered only when the log is enabled, so
+there is no separate worker process and no status file.
 
 ### Delivery to S3
 
@@ -455,14 +457,15 @@ the install size before merge.
   record format later.
 - **Object key**, partitioned so Athena, Glue or any analyzer can prune by time
   without FF-specific code:
-  `{prefix}/v1/account={accountId}/dt=YYYY-MM-DD/hr=HH/installation={installationId}/{firstSeq}-{bootId}-{uuid}.ndjson.gz`.
+  `{prefix}/v1/account={accountId}/dt=YYYY-MM-DD/hr=HH/installation={installationId}/{firstSeq}-{bootId}-{segmentId}.ndjson.gz`.
   A segment never spans an hour or an account: the drain seals it when the next
   record's UTC hour, or its `awsIdentity.account`, differs, and the key's `dt`,
   `hr` and `account` come from the records in it, so every row in an object
   matches its partition. A record with no identity yet goes under
-  `account=unknown`. Keys are unique, so no overwrite and no read-modify-write.
-  A retry that succeeded server-side but timed out client-side produces a
-  duplicate object with the same `eventId`s, which is harmless.
+  `account=unknown`. A segment's key is derived from its name, which never
+  changes, so a retry that was accepted server-side but cancelled or timed out
+  client-side writes the same key again, not a second object. There is no
+  read-modify-write.
 - **Spool first, upload second.** The drain only ever writes the spool; the
   uploader only ever reads sealed segments and deletes a segment after a
   successful `PutObject`. On startup the spool is scanned and leftover segments
@@ -477,34 +480,36 @@ the install size before merge.
   a dedicated 32-byte file, `{baseDir}/tool-audit/spool.key`, mode 0600, created
   the first time the feature is enabled, never at boot, so the off state creates
   nothing. It is separate from `encryption.key` so it can be rotated or deleted
-  on its own, and a leftover segment is unreadable without it. The worker
-  receives the key path on its command line, reads the file itself and never
-  puts the key in its environment. It decrypts frames only while preparing an
-  upload, then gzips and sends over TLS with S3 server-side encryption. If the
-  key is lost, the spooled records cannot be recovered; the status shows the
-  loss and the worker discards the unreadable segments. This protects against a
-  copied disk, backups and other local users. It does not protect against the
-  same OS user (see [Limits](#limits-what-this-log-cannot-prove)).
+  on its own, and a leftover segment is unreadable without it. The uploader
+  decrypts frames only while preparing an upload, then gzips to a 0600 temporary
+  file, hands that file to the AWS CLI (TLS for the default and any `https://`
+  endpoint; an `http://` override for a local S3-compatible store is plaintext)
+  with S3 server-side encryption, and deletes it. If the key is lost, the
+  spooled records cannot be recovered; the status shows the loss and the
+  uploader discards the unreadable segments. This protects against a copied
+  disk, backups and other local users. It does not protect against the same OS
+  user (see [Limits](#limits-what-this-log-cannot-prove)).
 - **Authentication.** The AWS default credential chain: environment variables,
   shared config, SSO and instance or task roles. A person signs in with the AWS
   CLI (`aws sso login`, or `aws configure`) and FF uses that login, with an
-  optional named profile in the settings. FF stores no AWS keys. The SDK
-  resolves credentials on each upload attempt, so a refreshed login is picked up
-  without a restart.
-- **Identity from the credentials.** The worker calls `sts:GetCallerIdentity`
-  (no IAM permission needed) with the same chain and writes the account, ARN and
-  user ID to the status file. The backend caches it and stamps it on every
-  record as `awsIdentity` when the record is **captured**, not when it is
+  optional named profile in the settings. FF stores no AWS keys. The CLI
+  resolves credentials on each call, so a refreshed login is picked up without a
+  restart.
+- **Identity from the credentials.** The uploader runs
+  `aws sts get-caller-identity` (no IAM permission needed) with the same chain
+  and keeps the account, ARN and user ID in memory. The backend stamps it on
+  every record as `awsIdentity` when the record is **captured**, not when it is
   uploaded, so a record keeps the identity that was signed in when the agent
   acted. With AWS IAM Identity Center the ARN ends in the user's session name,
   usually their email, which attributes the stream to a person with no FF
-  accounts. The worker refreshes the identity at each credential check and after
-  a login change, so attribution can lag a re-login by up to one check interval;
-  until the first check succeeds the field is null. The object key also gets an
-  `account={accountId}` partition, and the Audit log section shows the identity
-  ("Signed in as …") so a person can confirm it is the intended account. The
-  identity is the _uploader's_: it equals the account an agent's `aws` commands
-  hit only if both use the same login, which is common but not guaranteed.
+  accounts. The uploader refreshes the identity at each credential check and
+  after a login change, so attribution can lag a re-login by up to one check
+  interval; until the first check succeeds the field is null. The object key
+  also gets an `account={accountId}` partition, and the Audit log section shows
+  the identity ("Signed in as …") so a person can confirm it is the intended
+  account. The identity is the _uploader's_: it equals the account an agent's
+  `aws` commands hit only if both use the same login, which is common but not
+  guaranteed.
 - **Options.** Bucket, region, key prefix, optional profile, optional endpoint
   override (for S3-compatible stores and local testing), optional SSE-KMS key
   ID. Server-side encryption is requested on every upload.
@@ -528,7 +533,7 @@ uploader does not wait for a failed upload to notice. While the feature is on, a
 light credential check (resolving the chain, with no S3 call) runs every few
 minutes and again on a failed upload, so the warning appears before records
 start to pile up, and clears within one check after the person signs in. The
-check runs in the uploader worker, so it exists only while the feature is on.
+check runs in the upload job, so it exists only while the feature is on.
 
 The warning is shown in two places:
 
@@ -561,8 +566,8 @@ switch in `settings-page.tsx`, built from the existing `SettingsSection`,
   `ConfirmDialog` (no native `confirm`) because it affects compliance.
 - **Destination**: bucket, region, prefix, profile, endpoint, KMS key and upload
   interval. Text fields use explicit Save and keep their text on failure.
-- **Test connection**: runs the worker once in test mode (the backend has no AWS
-  SDK), which uploads a tiny `_connection-test` object with the saved settings,
+- **Test connection**: runs the uploader once in test mode, which reads the
+  identity and uploads a tiny `_connection-test` object with the saved settings,
   and reports the failure using the status table above, including the
   stale-login message.
 - **Status** (polled while the section is open): the signed-in AWS identity, the
@@ -602,7 +607,7 @@ The setting must not be changeable by an agent. Two things follow:
      [Lifecycle](#lifecycle-and-shutdown)). The attempt is bounded: when it
      fails, for example offline or with a stale AWS login, the change still
      proceeds, so the `config` record is not guaranteed to arrive. The backstop
-     is the `heartbeat` record the worker uploads every few minutes while the
+     is the `heartbeat` record the upload job queues every few minutes while the
      feature is on. An analyzer treats a missing heartbeat, or a
      `config: disabled` record the person did not expect, as a finding. Killing
      FF, deleting its files or disabling it while offline stops the heartbeat,
@@ -616,16 +621,15 @@ are bounded.
 
 ### Lifecycle and shutdown
 
-The worker, not the backend, runs the upload loop and the credential check, so
-the backend registers no recurring job for the feature. The supervisor starts
-the worker when the feature is enabled (at boot if it was already on, or when
-the admin turns it on) and restarts it with backoff if it exits.
-`application-shutdown.ts` gets a `tool-audit` step that stops accepting records,
-flushes the queue to the spool, then signals the worker to make one bounded
-final upload attempt (about 5 seconds) and exit. Anything left stays in the
-spool for the next start. The step is named in the `after` of steps that tear
-down what it uses, runs before the database step, and does nothing when the
-feature is off.
+The upload loop and the credential check are one `jobRunner` job,
+`tool-audit-upload`, registered when the feature is enabled (at boot if it was
+already on, or when the admin turns it on) and stopped when it is disabled. It
+is not registered for a user who never enables the log.
+`application-shutdown.ts` lists the job so its in-flight upload drains with the
+others, and gets a `tool-audit` step after the sessions stop that closes the
+recorder, flushes the queue to the spool, and makes one bounded final upload
+attempt (about 5 seconds). Anything left stays in the spool for the next start.
+The step does nothing when the feature is off and runs before the database step.
 
 ## Zero cost when off
 
@@ -640,27 +644,26 @@ is enabled, not by checking a flag inside it.
 | Existing interceptors        | Untouched. They keep their own registry, types and context rules; `branch-naming` and `pr-detection` still skip events with no workspace context                  |
 | Permission capture points    | Call an observer that is absent while off, so a permission request does the same work as today                                                                    |
 | Recorder, queue, drain       | Not constructed. No timers, no allocations                                                                                                                        |
-| AWS SDK and uploader         | Never loaded in the backend. The worker process is not spawned                                                                                                    |
+| AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                        |
 | Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                              |
 | Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                             |
-| Background jobs and shutdown | None registered. The shutdown step returns immediately                                                                                                            |
+| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner      |
 | Client                       | The banner's status query is not issued. The Audit log section loads data only while open                                                                         |
 | Network                      | No calls to AWS                                                                                                                                                   |
 
 The costs that remain for everyone are a few kilobytes of added code in the
-bundle, one extra table in the database, one read of its config row at boot, and
-the AWS SDK files in the packaged install. The SDK costs disk, not runtime, and
-its size is not yet measured; measuring it is part of the capsule PR.
+bundle, one extra table in the database and one read of its config row at boot.
+No package is added to the install.
 
 Switching is live in both directions. Enabling needs no restart: it validates
-the configuration, registers the interceptor and starts the worker. Disabling
+the configuration, registers the observer and starts the upload job. Disabling
 **purges immediately**: it removes the interceptor, writes a single
 `config: disabled` record and makes one bounded attempt (about 5 seconds) to
-upload only that record, then stops the worker and deletes the spool segments,
-the status file and the spool key. Records still unsent are discarded, not
-uploaded later, so nothing sensitive lingers on disk once the feature is off.
-The process returns to the off state above. Only the install ID, kept in the
-configuration row, survives, so a later enable continues the same installation.
+upload only that record, then stops the job and deletes the spool segments and
+the spool key. Records still unsent are discarded, not uploaded later, so
+nothing sensitive lingers on disk once the feature is off. The process returns
+to the off state above. Only the install ID, kept in the configuration row,
+survives, so a later enable continues the same installation.
 
 ### Limits: what this log cannot prove
 
@@ -723,17 +726,17 @@ as stronger than it is.
 
 ## Alternatives considered
 
-| Option                                               | Why not                                                                                                                              |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Tail each provider's own history files               | Two formats, written late, not guaranteed to record denied or in-flight calls, no FF identity, and the same files the agent can edit |
-| Persist records through Prisma/SQLite as an outbox   | A write per tool call on the one SQLite writer, contention with transcripts and polling, database growth, and it ends up in backups  |
-| Record in each provider with its own hooks           | Claude and Codex hooks differ and need per-provider install and trust. FF's ACP stream is already normalised and in one place        |
-| Upload each record as its own S3 object              | One `PutObject` per tool call: cost, request rate and a small-files problem for analyzers                                            |
-| Stream through Kinesis Firehose                      | True streaming, but a second AWS service to provision when the requirement is a pre-configured S3 bucket                             |
-| Fail-closed delivery                                 | Pauses agents whenever S3 is slow or credentials expire. Rejected by the owner; a visible warning replaces it                        |
-| Store tool output behind an admin option             | Rejected by the owner: output is the likeliest carrier of secrets and the command is enough to judge a call                          |
-| Import the AWS SDK in the backend, or load it lazily | Static import costs every user at startup; `await import()` is banned by the repository guide. A worker process avoids both          |
-| Interceptor `onToolComplete` alone                   | Misses the command of a call that never completes ([gap 1](#gaps-in-todays-path))                                                    |
+| Option                                               | Why not                                                                                                                                   |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Tail each provider's own history files               | Two formats, written late, not guaranteed to record denied or in-flight calls, no FF identity, and the same files the agent can edit      |
+| Persist records through Prisma/SQLite as an outbox   | A write per tool call on the one SQLite writer, contention with transcripts and polling, database growth, and it ends up in backups       |
+| Record in each provider with its own hooks           | Claude and Codex hooks differ and need per-provider install and trust. FF's ACP stream is already normalised and in one place             |
+| Upload each record as its own S3 object              | One `PutObject` per tool call: cost, request rate and a small-files problem for analyzers                                                 |
+| Stream through Kinesis Firehose                      | True streaming, but a second AWS service to provision when the requirement is a pre-configured S3 bucket                                  |
+| Fail-closed delivery                                 | Pauses agents whenever S3 is slow or credentials expire. Rejected by the owner; a visible warning replaces it                             |
+| Store tool output behind an admin option             | Rejected by the owner: output is the likeliest carrier of secrets and the command is enough to judge a call                               |
+| Import the AWS SDK in the backend, or load it lazily | Static import costs every user at startup; `await import()` is banned by the repository guide. Delivering through the AWS CLI avoids both |
+| Interceptor `onToolComplete` alone                   | Misses the command of a call that never completes ([gap 1](#gaps-in-todays-path))                                                         |
 
 ## Testing
 
@@ -763,7 +766,7 @@ as stronger than it is.
   adversarial review) proves its tool calls reach the recorder.
 - **No output**: assert that no record, spool file or uploaded body contains
   tool output text, for both providers.
-- **Warnings**: table tests that map AWS SDK errors (`ExpiredToken`, expired SSO
+- **Warnings**: table tests that map AWS CLI errors (`ExpiredToken`, expired SSO
   token, missing credentials, `AccessDenied`, `NoSuchBucket`, timeouts) to
   status codes; the banner appears when the feature is on and delivery is
   unhealthy, is absent when it is off, and clears after a successful check.
@@ -771,24 +774,23 @@ as stronger than it is.
   survives; truncation at the byte limit on a multi-byte boundary.
 - **Queue and spool**: overflow produces a `gap` record with the right count;
   crash recovery uploads leftover segments; spool cap behaves as specified.
-- **Uploader**: against a fake S3 client, cover success, timeout, throttling,
-  access denied, circuit open and recovery, duplicate-safe retry.
+- **Uploader**: against a fake `aws` executable (an injected `exec`), cover
+  success, timeout, access denied, circuit open and recovery, a retry that never
+  uploads one segment twice at once, and the body that reaches the CLI.
 - **Zero cost when off**: with the feature off, assert that no audit observer is
   registered, no timer, job or child process exists, no spool directory is
-  created, and the processor emits no audit event. A dependency check fails if
-  any backend module outside `worker/` imports the AWS SDK. A benchmark runs the
-  tool event path with the feature never enabled and compares it to `main`
-  within noise, and startup time is measured before and after the change.
+  created, and the processor emits no audit event. `pnpm deps:check` and
+  `package.json` show no AWS package. A benchmark runs the tool event path with
+  the feature never enabled and compares it to `main` within noise.
 - **Switching**: enable then disable returns the process to the off state (no
-  registered interceptor, worker exited, no timers, spool and key deleted);
-  enabling twice or disabling twice is harmless; the worker restarts after a
-  crash with backoff; disabling attempts to upload the `config: disabled` record
-  and then purges even if that upload fails.
+  registered observer, upload job stopped, no timers, spool and key deleted);
+  enabling twice or disabling twice is harmless; disabling attempts to upload
+  the `config: disabled` record and then purges even if that upload fails.
 - **Who can change it**: no MCP tool or agent-facing procedure exposes the
   setting; with `TOOL_AUDIT_LOCKED=1` every mutation is refused and the UI is
   read-only; a mutation without an allowed `Origin` is rejected; a change writes
-  its `config` record before taking effect; the worker emits heartbeats while
-  on.
+  its `config` record before taking effect; the upload job queues heartbeats
+  while on.
 - **Existing interceptors**: `branch-naming` and `pr-detection` receive exactly
   the events and contexts they do today.
 - **Non-blocking**: with an S3 stub that never responds, a burst of 10,000 tool
@@ -802,8 +804,8 @@ as stronger than it is.
   LocalStack through the endpoint override) with scripted agents, following
   [verify-in-app](../recipes/README.md); run one Claude and one Codex session
   and read the objects back.
-- Add the capsule to `registry.ts` and `pnpm check:service-registry`, run
-  `pnpm deps:check`, and measure startup before and after the SDK dependency.
+- Add the capsule to `registry.ts` and `pnpm check:service-registry`, and run
+  `pnpm deps:check`.
 
 ## Rollout
 
@@ -817,17 +819,19 @@ setting is off.
      observer registers.
    - 1b, implemented: one permission capture point in the permission bridge,
      opt-in in the same way.
-2. **`tool-audit` capsule.** Record schema, recorder, spool, supervisor,
-   uploader worker and shutdown step, against a fake S3 client. Config defaults
-   to disabled, and the zero-cost tests land with this step.
+2. **`tool-audit` capsule, implemented.** Record schema, recorder, encrypted
+   spool, AWS CLI adapter, upload job and shutdown step, tested against an
+   injected `aws` executable. Config defaults to disabled, and the zero-cost
+   tests land with this step. Not in this step: the session lookup that fills
+   model, preset and origin on a record (the fields are null until orchestration
+   supplies it), the `scope.env` hints of decision 22, and the
+   `TOOL_AUDIT_LOCKED` lock, which arrive with the router in step 3.
 3. **Admin panel, banner and router**, `docs/admin-settings.md`, the capsule's
    `AGENTS.md` and `CLAUDE.md` pair, and the `docs/design/README.md` status.
 4. **Hardening**: hash chain across segments, alerting beyond the in-app banner.
 
-Dependency additions (`@aws-sdk/client-s3`, `@aws-sdk/credential-providers`)
-belong in `dependencies` because the worker uses them at runtime
-([npm package security](../npm-package-security.md)); run the audit in
-[dependency security](../dependency-security.md) on the new tree.
+No dependency is added: delivery uses the AWS CLI the person already signs in
+with ([npm package security](../npm-package-security.md)).
 
 ## Decisions
 
@@ -875,9 +879,15 @@ Made by the owner after the first draft:
     notification.
 26. **The spool key is a file with mode 0600.** No Keychain.
 27. **Heartbeat every five minutes** while the feature is on.
+28. **Delivery goes through the AWS CLI, not the AWS SDK.** Chosen during
+    implementation. It adds no package for users who never enable the log, needs
+    no worker process, and uses the login the owner already relies on (decision
+    3). The cost is that AWS CLI v2 must be installed. If that proves too
+    strict, an SDK worker remains possible behind the same uploader interface.
 
 ## Open questions
 
 None at the time of writing. Implementation may surface questions, such as the
-exact AWS SDK error codes behind each status or the Codex and Claude tool names
-that map to file edits; resolve those from the fixtures and record them here.
+exact AWS CLI error messages behind each status or the Codex and Claude tool
+names that map to file edits; resolve those from the fixtures and record them
+here.

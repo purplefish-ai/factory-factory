@@ -398,6 +398,7 @@ type FieldRefInputType<Model, FieldType> = Model extends never ? never : FieldRe
 
 export const ModelName = {
   Project: 'Project',
+  ToolAuditConfig: 'ToolAuditConfig',
   DecisionLog: 'DecisionLog',
   Workspace: 'Workspace',
   WorkspaceMetadata: 'WorkspaceMetadata',
@@ -454,7 +455,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "toolAuditConfig" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -529,6 +530,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.ProjectCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.ProjectCountAggregateOutputType> | number
+        }
+      }
+    }
+    ToolAuditConfig: {
+      payload: Prisma.$ToolAuditConfigPayload<ExtArgs>
+      fields: Prisma.ToolAuditConfigFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ToolAuditConfigFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ToolAuditConfigFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        findFirst: {
+          args: Prisma.ToolAuditConfigFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ToolAuditConfigFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        findMany: {
+          args: Prisma.ToolAuditConfigFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>[]
+        }
+        create: {
+          args: Prisma.ToolAuditConfigCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        createMany: {
+          args: Prisma.ToolAuditConfigCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ToolAuditConfigCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>[]
+        }
+        delete: {
+          args: Prisma.ToolAuditConfigDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        update: {
+          args: Prisma.ToolAuditConfigUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        deleteMany: {
+          args: Prisma.ToolAuditConfigDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ToolAuditConfigUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ToolAuditConfigUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>[]
+        }
+        upsert: {
+          args: Prisma.ToolAuditConfigUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ToolAuditConfigPayload>
+        }
+        aggregate: {
+          args: Prisma.ToolAuditConfigAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateToolAuditConfig>
+        }
+        groupBy: {
+          args: Prisma.ToolAuditConfigGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ToolAuditConfigGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ToolAuditConfigCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ToolAuditConfigCountAggregateOutputType> | number
         }
       }
     }
@@ -3624,6 +3699,24 @@ export const ProjectScalarFieldEnum = {
 export type ProjectScalarFieldEnum = (typeof ProjectScalarFieldEnum)[keyof typeof ProjectScalarFieldEnum]
 
 
+export const ToolAuditConfigScalarFieldEnum = {
+  id: 'id',
+  enabled: 'enabled',
+  bucket: 'bucket',
+  region: 'region',
+  prefix: 'prefix',
+  profile: 'profile',
+  endpointUrl: 'endpointUrl',
+  kmsKeyId: 'kmsKeyId',
+  awsCliPath: 'awsCliPath',
+  uploadIntervalSec: 'uploadIntervalSec',
+  installationId: 'installationId',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ToolAuditConfigScalarFieldEnum = (typeof ToolAuditConfigScalarFieldEnum)[keyof typeof ToolAuditConfigScalarFieldEnum]
+
+
 export const DecisionLogScalarFieldEnum = {
   id: 'id',
   agentId: 'agentId',
@@ -4800,6 +4893,7 @@ export interface PrismaClientOptionsWithAdapter extends PrismaClientBaseOptions 
 export type PrismaClientOptions = PrismaClientOptionsWithAccelerateUrl | PrismaClientOptionsWithAdapter
 export type GlobalOmitConfig = {
   project?: Prisma.ProjectOmit
+  toolAuditConfig?: Prisma.ToolAuditConfigOmit
   decisionLog?: Prisma.DecisionLogOmit
   workspace?: Prisma.WorkspaceOmit
   workspaceMetadata?: Prisma.WorkspaceMetadataOmit

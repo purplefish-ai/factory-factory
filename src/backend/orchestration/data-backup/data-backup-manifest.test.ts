@@ -13,6 +13,11 @@ it('declares question response recovery in the current manifest', () => {
     capabilities: { ...fixed.meta.recovery.capabilities, questionResponses: 1 },
     coverage: [
       {
+        model: 'ToolAuditConfig',
+        status: 'EXCLUDED',
+        limitation: 'machine-specific audit destination; not restored from a backup.',
+      },
+      {
         model: 'AgentSlackThreadBinding',
         status: 'EXCLUDED',
         limitation: 'linked Slack thread provenance and tool authority absent.',

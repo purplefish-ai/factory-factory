@@ -20,6 +20,7 @@ export type ShutdownGraph = {
     readonly ratchetService: { stop(): Promise<void> };
     readonly periodicTaskService: { stop(): Promise<void> };
     readonly worktreeTrashReclaimer: { stop(): Promise<void> };
+    readonly toolAuditService?: { stopUploads(): Promise<void>; shutdown(): Promise<void> };
     readonly agentRuntime?: { stop(): Promise<void> };
     readonly workspaceMetadata?: { stop(): Promise<void> };
     readonly claudeModelCatalogService?: { stop(): Promise<void> };
@@ -91,6 +92,8 @@ export function createShutdownPlan(
     { name: 'periodic-task-poll', stop: () => services.periodicTaskService.stop() },
     // Aborting kills the deletion in flight; the next start resumes it.
     { name: 'worktree-trash-reclaim', stop: () => services.worktreeTrashReclaimer.stop() },
+    // An upload in flight finishes or fails; the audit queue itself is flushed later.
+    { name: 'tool-audit-upload', stop: () => services.toolAuditService?.stopUploads() },
     // A resume in flight is not cut short: it finishes or settles its row.
     { name: 'archive-recovery', stop: () => lifecycle.archiveRecovery.stop() },
     {
@@ -118,6 +121,13 @@ export function createShutdownPlan(
     // Stopping every client skips per-session stops, which own queue retries;
     // cancel the retries the teardown itself armed before the database closes.
     { name: 'session-dispatch', stop: () => services.sessionDispatchService.shutdown() },
+    // Sessions are stopped, so no more tool calls arrive: flush the audit queue to
+    // the spool and make one bounded final upload. Does nothing when the log is off.
+    {
+      name: 'tool-audit',
+      after: ['tool-audit-upload'],
+      stop: () => services.toolAuditService?.shutdown(),
+    },
     // Let canceled Slack turns settle before closing SQLite. Waiting before
     // session shutdown would hold teardown behind provider turns.
     { name: 'slack-followup-dispatch', stop: () => services.slackFollowupDispatch?.drain() },

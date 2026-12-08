@@ -53,6 +53,11 @@ export function createTestHarness(options: TestHarnessOptions = {}) {
       start: vi.fn<(...args: unknown[]) => void>(),
       stop: vi.fn(async () => undefined),
     },
+    toolAuditService: {
+      start: vi.fn(async () => undefined),
+      stopUploads: vi.fn(async () => undefined),
+      shutdown: vi.fn(async () => undefined),
+    },
     worktreeTrashReclaimer: {
       start: vi.fn<(...args: unknown[]) => void>(),
       stop: vi.fn(async () => undefined),
