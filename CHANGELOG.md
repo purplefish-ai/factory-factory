@@ -8,6 +8,66 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.5.17] - 2026-12-08
+
+### Added
+
+- Configure multiple Claude profiles and use quota-aware Auto selection for
+  sessions (#3512).
+- Create projects from a name, with an optional GitHub repository (#3503).
+- Create reaction automations directly from Slack setup and follow the new Slack
+  setup guide (#3430).
+- Paste clipboard images into chat composers using compact suggestions (#3493).
+
+### Changed
+
+- Apply session configuration changes during active turns and color the usage
+  indicator based on the plan limit closest to being reached (#3511, #3509).
+- Remove Quick Chat from the Kanban board and use more compact question choices
+  on mobile (#3492, #3491).
+- Standardize page and panel headers, timestamps, focus styling, and shared
+  controls across the app (#3431, #3432, #3435, #3438, #3439, #3442, #3443,
+  #3446, #3454, #3482).
+- Render Markdown through Streamdown, render agent widgets locally, and use
+  native date inputs and relative time formatting (#3437, #3464, #3466, #3469,
+  #3481).
+- Remove the bundled Prisma Studio command (`ff db:studio`) and move the Prisma
+  CLI to development dependencies (#3458).
+- Update Claude ACP to 0.114.0 and the Claude Agent SDK to 0.3.333. Add sandbox
+  coverage for Claude provider subagents (#3465, #3496, #3508).
+- Consolidate JavaScript and TypeScript linting in Oxlint, expand rule coverage,
+  and enforce client layering (#3426, #3451, #3479, #3484, #3487, #3488, #3489,
+  #3490).
+- Update Storybook, Vite's React plugin, resizable panels, lint-staged and
+  SuperJSON, and reduce runtime dependencies (#3423, #3459, #3470, #3471, #3473,
+  #3475, #3476, #3477, #3480, #3497).
+
+### Fixed
+
+- Keep workspace setup retries responsive and show setup output for
+  `factory-factory.json` (#3510, #3445).
+- Stabilize the initial chat frame, refresh closed sessions, archive their
+  widgets, and clear stale Codex hook activity (#3424, #3445, #3495, #3501).
+- Recover PR links from Claude subagent commands, show consistent issue and PR
+  links in the sidebar and board, and wait for the ACP process group to exit
+  when stopping a session (#3429, #3444, #3456).
+- Restore keyboard scrolling after clicks, fix a React 19 theme error, keep
+  internal props off rendered code, and delay the reconnect banner when
+  returning to the app (#3452, #3462, #3494, #3506).
+- Count idle chats in workspace session badges, name the busiest workspace, size
+  the Kanban loading skeleton, and preserve prompt focus while saving settings
+  (#3453, #3504, #3507).
+- Start terminals on macOS when install scripts are disabled and allow
+  `node-pty` to build during Linux in-app updates (#3468, #3483).
+
+### Security
+
+- Audit the dependency graph installed by npm users before publishing. Reduce
+  install-script approvals and route shared Git hooks through the current
+  worktree (#3463, #3467, #3478).
+- Update cross-spawn, DOMPurify and minimatch to address dependency advisories
+  (#3460, #3461, #3472).
+
 ## [0.5.16] - 2026-12-02
 
 ### Added
