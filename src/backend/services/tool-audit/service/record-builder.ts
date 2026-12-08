@@ -24,7 +24,6 @@ export interface RecordEnv {
   installationId: string;
   bootId: string;
   host: { hostname: string; osUser: string; ffVersion: string };
-  resolveSession?: (sessionId: string) => SessionFacts | undefined;
 }
 
 export type CapturedItem =
@@ -139,8 +138,12 @@ function outcome(
   });
 }
 
-/** Build the record for one captured item. Pure apart from the session lookup. */
-export function buildRecord(item: CapturedItem, env: RecordEnv): ToolAuditRecord {
+/** Build the record for one captured item. Pure: session facts are looked up by the caller. */
+export function buildRecord(
+  item: CapturedItem,
+  env: RecordEnv,
+  facts?: SessionFacts
+): ToolAuditRecord {
   if (item.kind === 'system') {
     return {
       ...base(item, item.at, env),
@@ -150,7 +153,6 @@ export function buildRecord(item: CapturedItem, env: RecordEnv): ToolAuditRecord
     };
   }
   const { event } = item;
-  const facts = env.resolveSession?.(event.context.sessionId);
   const reduced = reduceInput(event.kind, event.input);
   const record: ToolAuditRecord = {
     ...base(item, event.context.timestamp, env),

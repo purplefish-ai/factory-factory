@@ -14,6 +14,7 @@ import { searchRouter } from './search.trpc';
 import { sessionRouter } from './session.trpc';
 import { slackThreadRouter } from './slack-thread.trpc';
 import { slackRouter } from './slack.trpc';
+import { toolAuditRouter } from './tool-audit.trpc';
 import { router } from './trpc';
 import { userSettingsRouter } from './user-settings.trpc';
 import { voiceRouter } from './voice.trpc';
@@ -38,6 +39,7 @@ export const appRouter = router({
   periodicTask: periodicTaskRouter,
   portShare: portShareRouter,
   voice: voiceRouter,
+  toolAudit: toolAuditRouter,
   slack: slackRouter,
   slackThread: slackThreadRouter,
   widget: widgetRouter,

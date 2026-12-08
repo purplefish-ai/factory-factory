@@ -7,6 +7,7 @@ export const SETTINGS_SECTIONS = [
   { path: '/admin/integrations', label: 'Integrations' },
   { path: '/admin/appearance', label: 'Appearance' },
   { path: '/admin/voice', label: 'Voice' },
+  { path: '/admin/audit', label: 'Audit log' },
   { path: '/admin/system', label: 'System' },
   { path: '/admin/logs', label: 'Server logs' },
   { path: '/admin/project', label: 'Project settings' },

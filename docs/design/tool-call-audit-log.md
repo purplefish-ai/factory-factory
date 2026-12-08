@@ -1,16 +1,18 @@
 # Design Note: Tool-Call Audit Log Streamed to S3
 
-> **Status:** Proposed. Nothing here is implemented. Written 2026-12-04 as the
-> starting point for a later implementer. It lays out the problem, what the code
-> does today, a recommended design and the open questions; it does not schedule
-> work. The owner has decided that tool output is never stored, delivery is
-> fail-open with a visible warning, AWS access uses the default credential chain
-> with a stale-login warning, and user-driven terminal activity is out of scope
-> (see [Decisions](#decisions)); failed and denied attempts are recorded with
-> the reason; file edits record path and hash only; identity comes from the AWS
-> credentials; the local spool is encrypted; macOS is the supported platform. A
-> further requirement is that the feature costs nothing when it is off (see
-> [Zero cost when off](#zero-cost-when-off)).
+> **Status:** Implemented through step 3 of the [rollout](#rollout) (capture,
+> the `tool-audit` capsule and the admin panel); step 4 (hardening) is open.
+> Written 2026-12-04 as the starting point for the implementation, and since
+> updated where the implementation differs (see decisions 22 and 28). It lays
+> out the problem, what the code does today, a recommended design and the open
+> questions; it does not schedule work. The owner has decided that tool output
+> is never stored, delivery is fail-open with a visible warning, AWS access uses
+> the default credential chain with a stale-login warning, and user-driven
+> terminal activity is out of scope (see [Decisions](#decisions)); failed and
+> denied attempts are recorded with the reason; file edits record path and hash
+> only; identity comes from the AWS credentials; the local spool is encrypted;
+> macOS is the supported platform. A further requirement is that the feature
+> costs nothing when it is off (see [Zero cost when off](#zero-cost-when-off)).
 
 ## Summary
 
@@ -546,9 +548,11 @@ The warning is shown in two places:
 - The status block of the **Audit log** section, with the last error and last
   successful upload time.
 
-Status reaches the client through the same tRPC query that backs the section,
-polled at a low rate by the banner component while the feature is on. When the
-feature is off, the banner's query is not issued.
+Status reaches the client through one tRPC query, `toolAudit.getStatus`. The
+banner reads it once at load and polls it (every five seconds) only while the
+response says the log is on; the server answers it from memory, touching
+nothing, when the log is off. That one read per page load is the whole client
+cost to a user who never enables the log.
 
 - **Bucket policy (recommended in the admin copy).** Grant FF's identity
   `s3:PutObject` on the prefix only: no list, read or delete. Enable versioning
@@ -593,12 +597,12 @@ The setting must not be changeable by an agent. Two things follow:
   can therefore `curl` the local API. Rather than rely on that check, the design
   adds three layers, none of which a same-user agent can fully defeat but which
   make tampering deliberate and visible:
-  1. **Managed lock.** If the server starts with `TOOL_AUDIT_LOCKED=1` (read
-     through `configService`), every mutation of the configuration is refused
-     with an explanatory error, and the UI shows the settings read-only. A
-     running agent cannot change the server's launch environment. Combine this
-     with `TOOL_AUDIT_*` startup values to pre-fill the bucket for a managed
-     install.
+  1. **Managed lock.** If the server starts with `TOOL_AUDIT_LOCKED=1` or `true`
+     (read through `configService`, which treats any other value as unlocked),
+     every mutation of the configuration is refused with an explanatory error,
+     and the UI shows the settings read-only. A running agent cannot change the
+     server's launch environment. Combine this with `TOOL_AUDIT_*` startup
+     values to pre-fill the bucket for a managed install.
   2. **Browser-only mutations.** Audit mutations require a present, allowed
      `Origin`, so the plain `curl` that omits it is rejected. A header is
      forgeable, so this only raises the bar.
@@ -637,19 +641,19 @@ Disabled must mean the app behaves as if the feature did not exist. The design
 enforces that by keeping every part of the feature out of the process until it
 is enabled, not by checking a flag inside it.
 
-| Part                         | When the feature is off                                                                                                                                           |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Observer                     | Not registered. Enabling registers it and disabling removes it, and `toolAuditObservers.has()` is false in between, so the processor's audit paths return at once |
-| Processor changes            | Every audit path in `AcpToolAudit` starts with `has()`; the exit-status read, intent and result events are built only when an observer exists                     |
-| Existing interceptors        | Untouched. They keep their own registry, types and context rules; `branch-naming` and `pr-detection` still skip events with no workspace context                  |
-| Permission capture points    | Call an observer that is absent while off, so a permission request does the same work as today                                                                    |
-| Recorder, queue, drain       | Not constructed. No timers, no allocations                                                                                                                        |
-| AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                        |
-| Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                              |
-| Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                             |
-| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner      |
-| Client                       | The banner's status query is not issued. The Audit log section loads data only while open                                                                         |
-| Network                      | No calls to AWS                                                                                                                                                   |
+| Part                         | When the feature is off                                                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Observer                     | Not registered. Enabling registers it and disabling removes it, and `toolAuditObservers.has()` is false in between, so the processor's audit paths return at once         |
+| Processor changes            | Every audit path in `AcpToolAudit` starts with `has()`; the exit-status read, intent and result events are built only when an observer exists                             |
+| Existing interceptors        | Untouched. They keep their own registry, types and context rules; `branch-naming` and `pr-detection` still skip events with no workspace context                          |
+| Permission capture points    | Call an observer that is absent while off, so a permission request does the same work as today                                                                            |
+| Recorder, queue, drain       | Not constructed. No timers, no allocations                                                                                                                                |
+| AWS CLI and uploader         | No dependency is added. The upload job is not registered and the `aws` binary is never run                                                                                |
+| Disk                         | The spool, status directory and spool key are created on first enable, never at boot                                                                                      |
+| Database                     | One small table from a migration, with its row created lazily. Boot reads the config once; there is no per-event read                                                     |
+| Background jobs and shutdown | None registered while the log has never been enabled. The shutdown step returns immediately. After a disable the job is stopped, not removed from the runner              |
+| Client                       | The banner reads the status once per page load (answered from memory, touching nothing) and never polls while the log is off. The Audit log section loads only while open |
+| Network                      | No calls to AWS                                                                                                                                                           |
 
 The costs that remain for everyone are a few kilobytes of added code in the
 bundle, one extra table in the database and one read of its config row at boot.
@@ -826,8 +830,11 @@ setting is off.
    model, preset and origin on a record (the fields are null until orchestration
    supplies it), the `scope.env` hints of decision 22, and the
    `TOOL_AUDIT_LOCKED` lock, which arrive with the router in step 3.
-3. **Admin panel, banner and router**, `docs/admin-settings.md`, the capsule's
-   `AGENTS.md` and `CLAUDE.md` pair, and the `docs/design/README.md` status.
+3. **Admin panel, banner and router, implemented**: the `toolAudit` router, the
+   Audit log tab, the app-wide banner, `TOOL_AUDIT_LOCKED` with environment-set
+   destinations, the session lookup (model and workflow only), and
+   `docs/admin-settings.md`. Not implemented: the permission preset, project and
+   branch on a record, and the `scope.env` hints of decision 22 (see decisions).
 4. **Hardening**: hash chain across segments, alerting beyond the in-app banner.
 
 No dependency is added: delivery uses the AWS CLI the person already signs in
@@ -869,8 +876,12 @@ Made by the owner after the first draft:
 20. **Failure reasons stay**: at most 256 characters, redacted, failures only.
 21. **Command text is recorded as is**, including heredocs and inline data, with
     best-effort redaction of known secret shapes.
-22. **Environment hints:** `scope` records `AWS_PROFILE`, `AWS_REGION` and
-    `AWS_DEFAULT_PROFILE` from the agent's environment, and no other variables.
+22. **Environment hints: not implemented.** The intent was to record
+    `AWS_PROFILE`, `AWS_REGION` and `AWS_DEFAULT_PROFILE` from the agent's
+    environment. The audit sees a tool call, not the environment its shell runs
+    in, so the hint would be Factory Factory's own, which the agent need not
+    share. The command text still shows an inline `AWS_PROFILE=prod`. Revisit if
+    the provider runtime exposes the agent's environment.
 23. **Backups:** bucket configuration is not restored from a backup; each
     machine is configured again. The spool key is never backed up.
 24. **Retention** belongs to the bucket owner. FF writes records and never

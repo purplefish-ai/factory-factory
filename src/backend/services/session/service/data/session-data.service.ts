@@ -97,6 +97,10 @@ class SessionDataImplementation {
     return agentSessionAccessor.findDispatchWorkspace(id);
   }
 
+  findAgentSessionModelAndWorkflow(id: string) {
+    return agentSessionAccessor.findModelAndWorkflow(id);
+  }
+
   async findAgentSessionById(id: string): Promise<AgentSessionRecordWithWorkspace | null> {
     const session = await agentSessionAccessor.findById(id);
     return session ? toAgentSessionRecordWithWorkspace(session) : null;
