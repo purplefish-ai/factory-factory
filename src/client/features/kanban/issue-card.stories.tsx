@@ -28,6 +28,7 @@ const meta: Meta<typeof IssueCard> = {
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     const title = canvas.getByRole('button', { name: `Start ${args.issue.title}` });
+    await expect(title).toHaveTextContent(args.issue.title);
     await expect(getComputedStyle(title).cursor).toBe('pointer');
 
     const link = canvas.getByRole('link', {
