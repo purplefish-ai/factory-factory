@@ -44,6 +44,7 @@ export type ShutdownGraph = {
     readonly eventCollector: { stop(): void };
     readonly snapshotReconciliation: { stop(): Promise<void> };
     readonly archiveRecovery: { stop(): Promise<void> };
+    readonly idleSessionSuspension: { stop(): Promise<void> };
     readonly jobs: { stopAll(): Promise<void> };
     readonly database: { $disconnect(): Promise<void> };
   };
@@ -93,6 +94,8 @@ export function createShutdownPlan(
     { name: 'worktree-trash-reclaim', stop: () => services.worktreeTrashReclaimer.stop() },
     // A resume in flight is not cut short: it finishes or settles its row.
     { name: 'archive-recovery', stop: () => lifecycle.archiveRecovery.stop() },
+    // Reads live sessions and the process table; it must settle before sessions stop.
+    { name: 'idle-session-suspension', stop: () => lifecycle.idleSessionSuspension.stop() },
     {
       name: 'session-launch-options',
       stop: () => services.sessionConfigService?.stopLaunchOptions(),
@@ -105,7 +108,7 @@ export function createShutdownPlan(
     // Archive recovery still uses sessions, run scripts, caches and the database.
     {
       name: 'server-work',
-      after: ['archive-recovery'],
+      after: ['archive-recovery', 'idle-session-suspension'],
       stop: () => hooks.settleServerWork?.(),
     },
     { name: 'interceptors', stop: () => lifecycle.interceptors.stop() },

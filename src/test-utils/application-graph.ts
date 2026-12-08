@@ -584,6 +584,8 @@ export function createFakeApplicationGraph(label = 'test'): FakeApplicationGraph
       jobRunner: new JobRunner(),
     }),
     archiveRecovery: new WorkspaceArchiveRecovery({ archive: services }),
+    // It reads the machine's process table, which a graph built for a test must not drive.
+    idleSessionSuspension: { start: vi.fn(), stop: vi.fn(async () => undefined) },
   } satisfies ApplicationLifecycle;
 
   return { services, lifecycle, config: graphSystemConfig };

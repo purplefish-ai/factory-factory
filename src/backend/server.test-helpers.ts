@@ -146,6 +146,10 @@ export function createTestHarness(options: TestHarnessOptions = {}) {
       start: vi.fn<() => void>(),
       stop: vi.fn(async () => undefined),
     },
+    idleSessionSuspension: {
+      start: vi.fn<() => void>(),
+      stop: vi.fn(async () => undefined),
+    },
   };
 
   const application = unsafeCoerce<Application>({ services, lifecycle, config: {} });

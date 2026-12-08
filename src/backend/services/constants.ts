@@ -40,6 +40,7 @@ export const SERVICE_INTERVAL_MS = Object.freeze({
   archivedWorkspaceBlobRetention: 10 * 60_000, // Bounded release of archived attachments/logs
   worktreeTrashReclaim: 30 * 60_000, // Fallback; a worktree moved to the trash wakes it at once
   archiveRecovery: 2 * 60_000, // Resume ARCHIVING rows whose archive lease went stale
+  idleSessionSuspension: 60_000, // Find agent sessions idle long enough to suspend
 } as const);
 
 export const SERVICE_CACHE_TTL_MS = Object.freeze({

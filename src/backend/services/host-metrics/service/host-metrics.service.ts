@@ -184,6 +184,11 @@ export class HostMetricsService {
     };
   }
 
+  /** Every process on the machine (one `ps`), for walking a process tree. */
+  listProcesses(): Promise<HostProcess[]> {
+    return this.readProcesses();
+  }
+
   /** Recent samples, oldest first, taking a new one if the last is due. */
   getHistory(): Promise<HostMetricsSample[]> {
     const last = this.samples.at(-1);

@@ -106,6 +106,7 @@ collector is given `fireLifecycleNotification` (typed from
   archive, its takeover and deletion capture (the sweep itself is
   `src/backend/lib/worktree-process-sweep.ts`);
   `workspace-archive-recovery.orchestrator.ts`, the `archive-recovery` job.
+- `idle-session-suspension.orchestrator.ts`: the `idle-session-suspension` job.
 - `reconciliation.service.ts`: startup and periodic recovery of workspaces that
   still need a worktree and of orphaned terminal sessions, and the archived-blob
   retention job.

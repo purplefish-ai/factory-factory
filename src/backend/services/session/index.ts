@@ -63,6 +63,7 @@ export {
   providerUsageService,
   sessionConfigService,
   sessionDispatchService,
+  sessionIdleActivity,
   sessionLifecycleEventService,
   sessionLifecycleService,
   sessionNotificationDeliveryService,
@@ -118,6 +119,11 @@ export {
 } from './service/composition/interceptor.bridge';
 
 // Lifecycle
+export type {
+  IdleSuspensionBlocker,
+  IdleSuspensionCheck,
+  SessionIdleActivity,
+} from './service/lifecycle/session-idle-activity';
 export { SessionStartupCancelledError } from './service/lifecycle/session-lifecycle-gate';
 export {
   type GetOrCreateSessionClientOptions,
