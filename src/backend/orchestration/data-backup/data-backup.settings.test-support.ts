@@ -4,6 +4,7 @@ export const mockUserSettings: UserSettings = {
   id: 'settings-1',
   userId: 'default',
   turnLimitMinutes: 120,
+  idleSessionSuspendMinutes: 45,
   preferredIde: 'cursor',
   customIdeCommand: null,
   newProjectDirectory: '/projects/new',

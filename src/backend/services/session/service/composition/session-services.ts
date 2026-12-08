@@ -54,6 +54,7 @@ export const sessionDispatchService = new SessionDispatchService({
   promptService: sessionService,
   backgroundDelivery: sessionBackgroundDeliveryService,
 });
+sessionIdleActivity.configureDispatch((id) => sessionDispatchService.hasPendingWork(id));
 const dispatchLifecycle = {
   gate: sessionLifecycleGate,
   notificationDelivery: sessionNotificationDeliveryService,

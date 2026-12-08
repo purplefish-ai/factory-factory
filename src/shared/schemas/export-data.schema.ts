@@ -38,6 +38,10 @@ import {
   normalizeDeepgramTtsSpeed,
   normalizeDeepgramVoiceModel,
 } from '@/shared/deepgram-voices';
+import {
+  DEFAULT_IDLE_SESSION_SUSPEND_MINUTES,
+  idleSessionSuspendMinutesSchema,
+} from '@/shared/idle-session-suspension';
 import { turnLimitMinutesSchema } from '@/shared/turn-limit';
 import {
   DEFAULT_VOICE_BARGE_IN_SUSTAINED_MS,
@@ -198,6 +202,9 @@ const exportedTerminalSessionSchema = z.object({
 
 const exportedUserSettingsSchema = z.object({
   turnLimitMinutes: turnLimitMinutesSchema.optional().default(null),
+  idleSessionSuspendMinutes: idleSessionSuspendMinutesSchema
+    .optional()
+    .default(DEFAULT_IDLE_SESSION_SUSPEND_MINUTES),
   preferredIde: z.string(),
   customIdeCommand: z.string().nullable(),
   newProjectDirectory: z.string().nullable().optional().default(null),

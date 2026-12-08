@@ -651,6 +651,7 @@ model ClosedSession {
 
 model UserSettings {
   turnLimitMinutes      Int?     // null means unlimited; applies to new turns
+  idleSessionSuspendMinutes Int? @default(30) // Suspend an idle agent session after this long; null turns it off
   id                    String   @id @default(cuid())
   userId                String   @default("default") @unique  // Single user for now, expandable later
 

@@ -12,6 +12,7 @@ import { Prisma } from '@prisma-gen/client';
 
 interface UpdateUserSettingsInput {
   turnLimitMinutes?: number | null;
+  idleSessionSuspendMinutes?: number | null;
   preferredIde?: string;
   customIdeCommand?: string | null;
   newProjectDirectory?: string | null;
@@ -373,6 +374,14 @@ class UserSettingsAccessor {
       select: { turnLimitMinutes: true },
     });
     return (settings ?? (await this.createDefaultSettings())).turnLimitMinutes;
+  }
+
+  async getIdleSessionSuspendMinutes(): Promise<number | null> {
+    const settings = await prisma.userSettings.findUnique({
+      where: { userId: 'default' },
+      select: { idleSessionSuspendMinutes: true },
+    });
+    return (settings ?? (await this.createDefaultSettings())).idleSessionSuspendMinutes;
   }
 
   async getDefaultSessionProvider(): Promise<SessionProvider> {

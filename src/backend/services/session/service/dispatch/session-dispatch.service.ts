@@ -181,6 +181,18 @@ export class SessionDispatchService {
   }
 
   /** Keep messages queued during preparation so refresh cannot lose them. */
+  /**
+   * Dispatch work a stop would cut short: a run holding the claim, a steer, or
+   * a scheduled retry (busy turn or workspace mail wake).
+   */
+  hasPendingWork(sessionId: string): boolean {
+    return (
+      this.dispatchClaim.isHeld(sessionId) ||
+      this.steering.isPending(sessionId) ||
+      this.retry.has(sessionId)
+    );
+  }
+
   tryDispatchNextMessage(dbSessionId: string, options: DispatchOptions = {}): Promise<void> {
     return applicationUpdateAdmission.run(() => this.dispatchAdmitted(dbSessionId, options));
   }

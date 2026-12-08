@@ -38,6 +38,12 @@ export type SessionStopReason =
   | 'WORKSPACE_ARCHIVED'
   | 'SYSTEM_STOP';
 
+/** What `suspendIdleSession` checks before it reserves the stop. */
+export type IdleSuspendChecks = {
+  stillIdle: () => Promise<boolean>;
+  quiescentNow: () => boolean;
+};
+
 export type StopSessionOptions = {
   cleanupTransientRatchetSession?: boolean;
   recordLifecycleEvent?: boolean;
@@ -137,6 +143,67 @@ export class SessionTerminationCoordinator {
       // never-settling turn cannot strand dispatch claims or retry timers.
       this.dependencies.scope.completeStop(sessionId);
       stopReservation.release();
+    }
+  }
+
+  /**
+   * Stop an idle session's runtime so its processes free their memory, keeping
+   * what a user's stop discards or announces: the message queue, PR delivery,
+   * a ratchet session and the transcript stay, and no lifecycle row is
+   * written. The next message starts the runtime again and reloads the
+   * conversation. Returns whether it stopped.
+   *
+   * Every check runs before the stop reservation, because reserving advances
+   * the stop generation and ends with `completeStop`, which would cut short
+   * work already in flight even if the suspend then declined: `stillIdle` (it
+   * may await) first, then `quiescentNow` in the same tick as the reservation,
+   * so nothing starts between them and the reservation fences anything later.
+   * The caller dispatches anything queued while the reservation was held.
+   */
+  async suspendIdleSession(sessionId: string, checks: IdleSuspendChecks): Promise<boolean> {
+    if (!(await checks.stillIdle()) || !checks.quiescentNow()) {
+      return false;
+    }
+    const reservation = this.dependencies.lifecycleGate.reserveStop(sessionId);
+    if (!reservation) {
+      return false;
+    }
+    try {
+      const workspaceId =
+        this.dependencies.acpEventProcessor.getWorkspaceId(sessionId) ??
+        (await this.loadSessionForStop(sessionId))?.workspaceId;
+      this.dependencies.scope.beginTeardown(sessionId, 'stop');
+      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
+        ...this.dependencies.getRuntimeSnapshot(sessionId),
+        phase: 'stopping',
+        activity: 'IDLE',
+        updatedAt: new Date().toISOString(),
+      });
+      this.dependencies.scope.quiesce(sessionId);
+      try {
+        await this.dependencies.runtimeManager.stopAndQuiesce(sessionId);
+      } catch (error) {
+        logger.warn('Error stopping an idle ACP session runtime; continuing cleanup', {
+          sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      } finally {
+        this.finalizeOrphanedToolCalls(sessionId, 'idle_suspend');
+        await this.updateStoppedSessionState(sessionId);
+        this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
+          phase: 'idle',
+          processState: 'stopped',
+          activity: 'IDLE',
+          updatedAt: new Date().toISOString(),
+        });
+        this.markWorkspaceSessionIdleOnStop(workspaceId, sessionId);
+        this.dependencies.scope.settle(sessionId, 'stop');
+      }
+      logger.info('Idle ACP session suspended', { sessionId });
+      return true;
+    } finally {
+      this.dependencies.scope.completeStop(sessionId);
+      reservation.release();
     }
   }
 

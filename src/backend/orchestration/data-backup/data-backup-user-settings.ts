@@ -49,6 +49,7 @@ export async function importUserSettings(
       defaultCodexReasoningEffort: settings.defaultCodexReasoningEffort,
       defaultWorkspacePermissions: settings.defaultWorkspacePermissions,
       turnLimitMinutes: settings.turnLimitMinutes,
+      idleSessionSuspendMinutes: settings.idleSessionSuspendMinutes,
       automationPermissions: settings.automationPermissions,
       // Adversarial review settings
       reviewerSessionProvider: settings.reviewerSessionProvider,

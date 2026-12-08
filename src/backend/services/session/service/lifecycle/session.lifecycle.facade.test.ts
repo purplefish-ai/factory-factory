@@ -95,6 +95,9 @@ describe('SessionLifecycleFacade', () => {
         async () => undefined
       ),
       stopAllClients: vi.fn<SessionTerminationCoordinator['stopAllClients']>(async () => undefined),
+      suspendIdleSession: vi.fn<SessionTerminationCoordinator['suspendIdleSession']>(
+        async () => true
+      ),
     } satisfies SessionLifecycleServiceDependencies['terminationCoordinator'];
     const workflowFinalizer = {
       configure: vi.fn<SessionWorkflowFinalizer['configure']>(),

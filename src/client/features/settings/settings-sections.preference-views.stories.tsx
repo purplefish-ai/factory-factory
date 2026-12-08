@@ -240,6 +240,7 @@ export const FailedNotificationSettingsView: Story = {
 const CHAT_DEFAULTS = {
   defaultSessionProvider: 'CLAUDE',
   turnLimitMinutes: null,
+  idleSessionSuspendMinutes: 30,
   defaultClaudeModel: 'sonnet',
   defaultCodexModel: 'default',
   defaultClaudeReasoningEffort: null,

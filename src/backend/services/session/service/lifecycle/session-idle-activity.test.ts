@@ -24,6 +24,7 @@ function harness(
     work?: Partial<Work>;
     eventOwned?: boolean;
     handle?: boolean;
+    dispatchWork?: boolean;
   } = {}
 ) {
   let now = 1_000_000;
@@ -83,6 +84,7 @@ function harness(
   };
   const activity = new SessionIdleActivity(dependencies);
   activity.attach();
+  activity.configureDispatch(() => overrides.dispatchWork ?? false);
   return {
     activity,
     domain,
@@ -141,6 +143,7 @@ describe('SessionIdleActivity', () => {
     ['prompt_in_flight', { promptInFlight: true }],
     ['pending_request', { pending: true }],
     ['queued_messages', { queueLength: 1 }],
+    ['dispatch_pending', { dispatchWork: true }],
     ['background_work', { work: { backgroundTasks: [{ kind: 'shell' }] } }],
     ['background_work', { work: { runningSubagents: 1 } }],
     ['background_work', { work: { activeGoals: 1 } }],
@@ -159,6 +162,58 @@ describe('SessionIdleActivity', () => {
     await expect(activity.checkLiveSessions()).resolves.toMatchObject([
       { sessionId: 's-1', eligible: true, browseOnly: true },
     ]);
+  });
+
+  it('checks one session again, and reports one that is gone as not running', async () => {
+    const { activity } = harness({ queueLength: 1 });
+
+    await expect(activity.checkSession('s-1')).resolves.toEqual({
+      sessionId: 's-1',
+      eligible: false,
+      reason: 'queued_messages',
+    });
+    await expect(activity.checkSession('exited')).resolves.toEqual({
+      sessionId: 'exited',
+      eligible: false,
+      reason: 'not_running',
+    });
+  });
+
+  it.each([
+    [{}, true],
+    [{ promptInFlight: true }, false],
+    [{ pending: true }, false],
+    [{ queueLength: 1 }, false],
+    [{ dispatchWork: true }, false],
+    [{ work: { backgroundTasks: [{ kind: 'shell' }] } }, false],
+    [{ stopping: true }, false],
+    [{ creating: true }, false],
+    [{ handle: false }, false],
+  ] as const)('reports %j as quiescent right now: %s', (overrides, expected) => {
+    const { activity } = harness(overrides);
+    expect(activity.isQuiescentNow('s-1')).toBe(expected);
+  });
+
+  it('treats every session as busy until dispatch is bound', () => {
+    const activity = new SessionIdleActivity({
+      runtimeManager: {
+        getAllActiveProcesses: () => [],
+        getBrowseClient: () => undefined,
+        isBrowseOnlySession: () => false,
+        isStopInProgress: () => false,
+        hasClientCreationOperation: () => false,
+        isSessionPromptInFlight: () => false,
+      },
+      domain: unsafeCoerce<SessionIdleActivityDependencies['domain']>(new EventEmitter()),
+      getRuntimeSnapshot: () => ({
+        phase: 'idle',
+        processState: 'alive',
+        activity: 'IDLE',
+        updatedAt: '2026-12-08T00:00:00.000Z',
+      }),
+      isEventOwned: async () => false,
+    });
+    expect(activity.isQuiescentNow('s-1')).toBe(false);
   });
 
   it('stops scanning once its run is aborted', async () => {

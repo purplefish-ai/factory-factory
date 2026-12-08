@@ -1,3 +1,6 @@
+import type { IdleSuspendChecks } from './session-termination.coordinator';
+
+export type { IdleSuspendChecks };
 import type { AcpProcessHandle, AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import type {
   SessionArchiveTranscriptBridge,
@@ -43,7 +46,7 @@ export type SessionLifecycleServiceDependencies = {
   >;
   terminationCoordinator: Pick<
     import('./session-termination.coordinator').SessionTerminationCoordinator,
-    'configure' | 'stopSession' | 'stopWorkspaceSessions' | 'stopAllClients'
+    'configure' | 'stopSession' | 'stopWorkspaceSessions' | 'stopAllClients' | 'suspendIdleSession'
   >;
   workflowFinalizer: Pick<
     import('./session-workflow-finalizer').SessionWorkflowFinalizer,
@@ -183,6 +186,12 @@ export class SessionLifecycleService {
     workspaceStatus: WorkspaceStatus;
   } | null> {
     return this.dependencies.contextService.getOptions(sessionId);
+  }
+
+  /** See `SessionTerminationCoordinator.suspendIdleSession`. */
+  suspendIdleSession(sessionId: string, checks: IdleSuspendChecks): Promise<boolean> {
+    this.assertConfigured();
+    return this.dependencies.terminationCoordinator.suspendIdleSession(sessionId, checks);
   }
 
   async stopAllClients(timeoutMs = 5000): Promise<void> {

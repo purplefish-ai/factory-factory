@@ -1,11 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-const logger = vi.hoisted(() => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }));
-vi.mock('@/backend/services/logger.service', () => ({ createLogger: () => logger }));
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import type { HostProcess } from '@/backend/services/host-metrics';
 import { JobRunner } from '@/backend/services/job-runner.service';
-import type { IdleSuspensionCheck } from '@/backend/services/session';
+import type { IdleSuspendChecks, IdleSuspensionCheck } from '@/backend/services/session';
 import {
   hasShellDescendant,
   IDLE_SUSPENSION_THRESHOLDS_MS,
@@ -40,10 +37,16 @@ function suspension(
     workspaces = {},
     processes = quietTree,
     runner = new JobRunner(),
+    minutes = 30,
+    recheck,
+    quiescent = true,
   }: {
     workspaces?: Record<string, IdleSessionWorkspace>;
     processes?: HostProcess[] | Error;
     runner?: JobRunner;
+    minutes?: number | null;
+    recheck?: (sessionId: string) => IdleSuspensionCheck;
+    quiescent?: boolean;
   } = {}
 ) {
   const readProcesses = vi.fn(async () => {
@@ -53,11 +56,43 @@ function suspension(
     return processes;
   });
   const checkSessions = vi.fn(async (_signal: AbortSignal) => checks);
+  const checkSession = vi.fn(
+    async (sessionId: string) =>
+      recheck?.(sessionId) ??
+      checks.find((check) => check.sessionId === sessionId) ?? {
+        sessionId,
+        eligible: false as const,
+        reason: 'not_running' as const,
+      }
+  );
+  const isQuiescentNow = vi.fn((_sessionId: string) => quiescent);
+  const suspend = vi.fn(
+    async (_sessionId: string, checks: IdleSuspendChecks) =>
+      (await checks.stillIdle()) && checks.quiescentNow()
+  );
+  const dispatchQueued = vi.fn(async (_sessionId: string) => undefined);
   const job = new IdleSessionSuspension(
-    { checkSessions, findWorkspace: (id) => workspaces[id], readProcesses },
+    {
+      getSuspendMinutes: async () => minutes,
+      checkSessions,
+      checkSession,
+      isQuiescentNow,
+      suspend,
+      dispatchQueued,
+      findWorkspace: (id) => workspaces[id],
+      readProcesses,
+    },
     runner
   );
-  return { job, readProcesses, checkSessions };
+  return {
+    job,
+    readProcesses,
+    checkSessions,
+    checkSession,
+    isQuiescentNow,
+    suspend,
+    dispatchQueued,
+  };
 }
 
 const signal = new AbortController().signal;
@@ -95,8 +130,8 @@ describe('IdleSessionSuspension', () => {
   it('applies the general, terminal-PR and browse-only thresholds', async () => {
     const { job } = suspension(
       [
-        eligible('idle-long', IDLE_SUSPENSION_THRESHOLDS_MS.idle),
-        eligible('idle-short', IDLE_SUSPENSION_THRESHOLDS_MS.idle - 1),
+        eligible('idle-long', 30 * MINUTE),
+        eligible('idle-short', 30 * MINUTE - 1),
         eligible('merged', IDLE_SUSPENSION_THRESHOLDS_MS.terminalPr),
         eligible('closed', IDLE_SUSPENSION_THRESHOLDS_MS.terminalPr),
         eligible('open', IDLE_SUSPENSION_THRESHOLDS_MS.terminalPr),
@@ -129,20 +164,130 @@ describe('IdleSessionSuspension', () => {
     ]);
   });
 
-  it('logs a session once per idle stretch, and again after it was active', async () => {
-    const checks = [eligible('quiet', 45 * MINUTE)];
-    const { job } = suspension(checks);
-    logger.info.mockClear();
+  it('uses the setting as the general threshold and caps the shorter ones at it', async () => {
+    const checks = [
+      eligible('idle', 7 * MINUTE),
+      eligible('merged', 7 * MINUTE),
+      eligible('browse', 7 * MINUTE, { browseOnly: true }),
+    ];
+    const workspaces = { merged: { workspaceId: 'ws', prState: 'MERGED' as const } };
+
+    const tight = suspension(checks, { workspaces, minutes: 6 });
+    expect(
+      (await tight.job.findCandidates(signal)).map((c) => [c.sessionId, c.thresholdMs])
+    ).toEqual([
+      ['idle', 6 * MINUTE],
+      ['merged', 6 * MINUTE],
+      ['browse', 5 * MINUTE],
+    ]);
+
+    const loose = suspension(checks, { workspaces, minutes: 120 });
+    expect((await loose.job.findCandidates(signal)).map((c) => c.sessionId)).toEqual(['browse']);
+  });
+
+  it('suspends nothing when the setting is off', async () => {
+    const { job, checkSessions, suspend } = suspension([eligible('quiet', 600 * MINUTE)], {
+      minutes: null,
+    });
 
     await job.run(signal);
-    await job.run(signal);
-    expect(logger.info).toHaveBeenCalledTimes(1);
 
-    checks[0] = eligible('quiet', MINUTE);
+    expect(checkSessions).not.toHaveBeenCalled();
+    expect(suspend).not.toHaveBeenCalled();
+  });
+
+  it('suspends each candidate and dispatches anything queued meanwhile', async () => {
+    const { job, suspend, dispatchQueued, checkSession } = suspension([
+      eligible('quiet', 45 * MINUTE),
+      eligible('fresh', MINUTE),
+    ]);
+
     await job.run(signal);
-    checks[0] = eligible('quiet', 45 * MINUTE);
+
+    expect(suspend).toHaveBeenCalledTimes(1);
+    expect(suspend).toHaveBeenCalledWith('quiet', {
+      stillIdle: expect.any(Function),
+      quiescentNow: expect.any(Function),
+    });
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(true);
+    expect(checkSession).toHaveBeenCalledWith('quiet');
+    expect(dispatchQueued).toHaveBeenCalledWith('quiet');
+    expect(dispatchQueued).not.toHaveBeenCalledWith('fresh');
+  });
+
+  it('declines under the reservation when the session woke up, and still dispatches', async () => {
+    const { job, suspend, dispatchQueued } = suspension([eligible('woke', 45 * MINUTE)], {
+      recheck: (sessionId) => ({ sessionId, eligible: false, reason: 'queued_messages' }),
+    });
+
     await job.run(signal);
-    expect(logger.info).toHaveBeenCalledTimes(2);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+    expect(dispatchQueued).toHaveBeenCalledWith('woke');
+  });
+
+  it('declines under the reservation when a shell started under the adapter', async () => {
+    const processes = [...quietTree];
+    const { job, suspend } = suspension([eligible('started', 45 * MINUTE)], { processes });
+    // The first read finds the tree quiet; by the recheck a tool started.
+    suspend.mockImplementationOnce(async (_id, checks) => {
+      processes.push(proc(200, 101, '/bin/zsh'));
+      return checks.stillIdle();
+    });
+
+    await job.run(signal);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+  });
+
+  it('declines when the session was active again since it was found idle', async () => {
+    const { job, suspend } = suspension([eligible('chatty', 45 * MINUTE)], {
+      recheck: (sessionId) => eligible(sessionId, 0),
+    });
+
+    await job.run(signal);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+  });
+
+  it('passes the same-tick check through to the suspend', async () => {
+    const { job, suspend, isQuiescentNow, dispatchQueued } = suspension(
+      [eligible('busy', 45 * MINUTE)],
+      { quiescent: false }
+    );
+
+    await job.run(signal);
+
+    await expect(suspend.mock.results[0]?.value).resolves.toBe(false);
+    expect(isQuiescentNow).toHaveBeenCalledWith('busy');
+    expect(dispatchQueued).toHaveBeenCalledWith('busy');
+  });
+
+  it('does not dispatch once shutdown aborts the run', async () => {
+    const controller = new AbortController();
+    const { job, suspend, dispatchQueued } = suspension([eligible('quiet', 45 * MINUTE)]);
+    suspend.mockImplementationOnce(async () => {
+      controller.abort();
+      return true;
+    });
+
+    await job.run(controller.signal);
+
+    expect(dispatchQueued).not.toHaveBeenCalled();
+  });
+
+  it('keeps going after one suspension fails', async () => {
+    const { job, suspend, dispatchQueued } = suspension([
+      eligible('broken', 45 * MINUTE),
+      eligible('quiet', 45 * MINUTE),
+    ]);
+    suspend.mockRejectedValueOnce(new Error('database is locked'));
+
+    await job.run(signal);
+
+    expect(suspend).toHaveBeenCalledTimes(2);
+    expect(dispatchQueued).toHaveBeenCalledWith('broken');
+    expect(dispatchQueued).toHaveBeenCalledWith('quiet');
   });
 
   it('hands its abort signal to the session scan and skips it once aborted', async () => {

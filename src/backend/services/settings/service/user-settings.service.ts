@@ -8,6 +8,7 @@ import type { Prisma, SessionPermissionPreset, SessionProvider } from '@prisma-g
 
 export interface UpdateUserSettingsInput {
   turnLimitMinutes?: number | null;
+  idleSessionSuspendMinutes?: number | null;
   preferredIde?: string;
   customIdeCommand?: string | null;
   newProjectDirectory?: string | null;
@@ -57,6 +58,10 @@ class UserSettingsService {
 
   getTurnLimitMinutes(): Promise<number | null> {
     return userSettingsAccessor.getTurnLimitMinutes();
+  }
+
+  getIdleSessionSuspendMinutes(): Promise<number | null> {
+    return userSettingsAccessor.getIdleSessionSuspendMinutes();
   }
 
   getDefaultSessionProvider(): Promise<SessionProvider> {

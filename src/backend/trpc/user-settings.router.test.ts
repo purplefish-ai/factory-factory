@@ -115,6 +115,15 @@ describe('userSettingsRouter', () => {
     }
   );
 
+  it.each([null, 5, 30, 1440])('saves idle suspension %s', async (idleSessionSuspendMinutes) => {
+    await createCaller().update({ idleSessionSuspendMinutes });
+    expect(mockUpdate).toHaveBeenCalledWith({ idleSessionSuspendMinutes });
+  });
+  it.each([0, 4, 2.5, 1441])('rejects invalid idle suspension %s', async (minutes) => {
+    await expect(createCaller().update({ idleSessionSuspendMinutes: minutes })).rejects.toThrow();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it('accepts the child workspace toggle without dropping false', async () => {
     await createCaller().update({ childWorkspacesEnabled: false });
     expect(mockUpdate).toHaveBeenCalledWith({ childWorkspacesEnabled: false });

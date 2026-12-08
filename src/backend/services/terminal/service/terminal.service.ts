@@ -5,9 +5,10 @@
  * Each workspace can have multiple terminal sessions that persist across
  * WebSocket reconnections. Includes resource monitoring for CPU and memory usage.
  *
- * NOTE: Unlike Claude processes, terminals are NEVER auto-killed based on
- * resource usage or idle time. Terminals cannot be resumed once killed,
- * so cleanup only happens on explicit user action or server shutdown.
+ * NOTE: Unlike idle agent sessions, which resume after a suspend, terminals are
+ * NEVER auto-killed based on resource usage or idle time. Terminals cannot be
+ * resumed once killed, so cleanup only happens on explicit user action or
+ * server shutdown.
  * Resource monitoring here is purely informational for the admin dashboard.
  */
 

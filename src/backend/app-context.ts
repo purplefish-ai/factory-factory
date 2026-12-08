@@ -303,7 +303,10 @@ export type ApplicationServices = BridgeServices & {
   serverInstanceService: ServerInstanceService;
   sessionEventBus: typeof sessionEventBus;
   sessionFileLogger: SessionFileLogger;
-  sessionIdleActivity: Pick<SessionIdleActivity, 'checkLiveSessions'>;
+  sessionIdleActivity: Pick<
+    SessionIdleActivity,
+    'checkLiveSessions' | 'checkSession' | 'isQuiescentNow'
+  >;
   sessionLifecycleEventService: typeof sessionLifecycleEventService;
   sessionLifecycleService: typeof sessionLifecycleService;
   sessionProviderResolverService: typeof sessionProviderResolverService;
@@ -788,13 +791,28 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
 export function createIdleSessionSuspension(
   services: Pick<
     ApplicationServices,
-    'sessionIdleActivity' | 'workspaceSnapshotStore' | 'hostMetricsService'
+    | 'sessionIdleActivity'
+    | 'sessionLifecycleService'
+    | 'sessionDispatchService'
+    | 'userSettingsQueryService'
+    | 'workspaceSnapshotStore'
+    | 'hostMetricsService'
   >,
   runner?: ConstructorParameters<typeof IdleSessionSuspension>[1]
 ): IdleSessionSuspension {
   return new IdleSessionSuspension(
     {
+      getSuspendMinutes: () => services.userSettingsQueryService.getIdleSessionSuspendMinutes(),
       checkSessions: (signal) => services.sessionIdleActivity.checkLiveSessions(signal),
+      checkSession: (sessionId) => services.sessionIdleActivity.checkSession(sessionId),
+      isQuiescentNow: (sessionId) => services.sessionIdleActivity.isQuiescentNow(sessionId),
+      suspend: (sessionId, checks) =>
+        services.sessionLifecycleService.suspendIdleSession(sessionId, checks),
+      dispatchQueued: async (sessionId) => {
+        if (sessionDomainService.getQueueLength(sessionId, { includeDispatching: false }) > 0) {
+          await services.sessionDispatchService.tryDispatchNextMessage(sessionId);
+        }
+      },
       findWorkspace: (sessionId) => {
         for (const workspaceId of services.workspaceSnapshotStore.getAllWorkspaceIds()) {
           const entry = services.workspaceSnapshotStore.getByWorkspaceId(workspaceId);

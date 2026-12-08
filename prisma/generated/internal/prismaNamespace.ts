@@ -3983,6 +3983,7 @@ export type ClosedSessionScalarFieldEnum = (typeof ClosedSessionScalarFieldEnum)
 
 export const UserSettingsScalarFieldEnum = {
   turnLimitMinutes: 'turnLimitMinutes',
+  idleSessionSuspendMinutes: 'idleSessionSuspendMinutes',
   id: 'id',
   userId: 'userId',
   preferredIde: 'preferredIde',
