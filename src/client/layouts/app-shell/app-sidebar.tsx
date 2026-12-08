@@ -767,7 +767,7 @@ export const AppSidebar = memo(function AppSidebar() {
           <button
             type="button"
             aria-label="Resize sidebar"
-            className="absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none bg-transparent hover:bg-sidebar-border/40"
+            className="absolute inset-y-0 right-0 z-30 w-3 cursor-col-resize touch-none bg-transparent hover:bg-sidebar-border/40 [--touch-target-size:0px]"
             onPointerDown={onResizePointerDown}
           />
         )}

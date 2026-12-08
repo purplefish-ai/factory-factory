@@ -559,17 +559,29 @@
 
 /* Compact touch targets apply across the app, including hybrid devices.
  * Keep the minimum in layout flow so adjacent actions cannot overlap.
+ * Switches, checkboxes, radios and the toast close button render as buttons
+ * but have a fixed shape that a minimum distorts; they size themselves for
+ * touch instead.
  */
 @media (any-pointer: coarse) {
   html {
     --touch-target-size: 36px;
   }
 
-  button,
+  button:not([role='switch'], [role='checkbox'], [role='radio'], [data-close-button]),
   a[data-slot='button'],
   [role='tab'],
   [role='button'] {
     min-width: var(--touch-target-size);
     min-height: var(--touch-target-size);
+  }
+
+  /* Sonner's 20px close circle sits on the toast corner, so its touch target
+   * extends invisibly around it rather than stretching the circle. The inset
+   * is measured from its 18px padding box, inside a 1px border. */
+  [data-sonner-toast] [data-close-button]::after {
+    content: '';
+    position: absolute;
+    inset: calc((18px - var(--touch-target-size)) / 2);
   }
 }

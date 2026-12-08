@@ -70,7 +70,7 @@ function TestSuiteRow({
             <Checkbox
               checked={selected}
               aria-label={`Select ${label}`}
-              className="relative after:absolute after:-inset-2"
+              className="relative after:absolute after:-inset-2 [@media(any-pointer:coarse)]:after:-inset-[11px]"
               onCheckedChange={(checked) => onSelect(checked === true)}
             />
           )}

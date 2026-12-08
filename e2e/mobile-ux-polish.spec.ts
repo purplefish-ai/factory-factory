@@ -181,3 +181,63 @@ for (const width of [320, 360, 390, 434]) {
     await expect(controls.getByRole('button', { name: 'Send message' })).toBeVisible();
   });
 }
+
+test('phone fixed-shape controls keep their shape under the touch-target minimum', async ({
+  page,
+}) => {
+  await page.goto('/__mobile-baseline?surface=choice-controls');
+  const sizes = [
+    { role: 'switch', name: 'Default switch', width: 40, height: 24, thumb: 20 },
+    { role: 'switch', name: 'Small switch', width: 32, height: 20, thumb: 16 },
+    { role: 'checkbox', name: 'Checkbox', width: 16, height: 16 },
+    { role: 'radio', name: 'Radio', width: 16, height: 16 },
+  ] as const;
+  for (const { role, name, width, height, ...rest } of sizes) {
+    const control = page.getByRole(role, { name, exact: true });
+    await expect(control).toHaveCSS('width', `${width}px`);
+    await expect(control).toHaveCSS('height', `${height}px`);
+    if ('thumb' in rest) {
+      const thumb = control.locator('[data-slot="switch-thumb"]');
+      await expect(thumb).toHaveCSS('width', `${rest.thumb}px`);
+      await expect(thumb).toHaveCSS('height', `${rest.thumb}px`);
+    }
+  }
+  const toggle = page.getByRole('switch', { name: 'Default switch', exact: true });
+  await toggle.tap();
+  await expect(toggle).toBeChecked();
+  // The checked thumb rests against the far end of the track, inside its 1px border.
+  await expect
+    .poll(async () => {
+      const track = await toggle.boundingBox();
+      const thumb = await toggle.locator('[data-slot="switch-thumb"]').boundingBox();
+      return track && thumb ? Math.round(track.x + track.width - (thumb.x + thumb.width)) : null;
+    })
+    .toBe(1);
+
+  const tabs = page.getByRole('tablist', { name: 'Compact tabs', exact: true });
+  const activeTab = tabs.getByRole('tab', { name: 'Info', exact: true });
+  await expect(activeTab).toHaveCSS('height', '36px');
+  const list = await tabs.boundingBox();
+  const tab = await activeTab.boundingBox();
+  expect(list && tab && tab.y >= list.y && tab.y + tab.height <= list.y + list.height).toBe(true);
+
+  await page.getByRole('button', { name: 'Show error toast', exact: true }).tap();
+  const close = page.getByRole('button', { name: 'Close toast', exact: true });
+  await expect(close).toHaveCSS('width', '20px');
+  await expect(close).toHaveCSS('height', '20px');
+  const target = await close.evaluate((element) => {
+    const after = getComputedStyle(element, '::after');
+    return { width: after.width, height: after.height };
+  });
+  expect(target).toEqual({ width: '36px', height: '36px' });
+
+  // A standalone checkbox without a label extends its own target to the minimum.
+  const suite = page.getByRole('checkbox', { name: 'Select Transcript replay', exact: true });
+  await expect(suite).toHaveCSS('width', '16px');
+  expect(
+    await suite.evaluate((element) => {
+      const after = getComputedStyle(element, '::after');
+      return { width: after.width, height: after.height };
+    })
+  ).toEqual({ width: '36px', height: '36px' });
+});
