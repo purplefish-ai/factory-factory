@@ -96,7 +96,8 @@ used. Layout widths (`w-full`, `sm:w-auto`, `max-w-*`) stay in `className`;
 heights and widths do not. On coarse pointers `src/client/globals.css` raises
 buttons to a 36px minimum target; fixed-shape controls that render as buttons
 (switches, checkboxes, radios and the toast close circle) are exempt and keep
-their own size, sizing themselves for touch instead.
+their own size; their implementation must provide an appropriate touch
+affordance instead.
 
 An icon-only button with a tooltip is `IconButton` from
 `src/client/components/icon-button.tsx`: its `label` is both the accessible name
