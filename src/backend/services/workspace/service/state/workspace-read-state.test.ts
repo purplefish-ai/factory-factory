@@ -20,6 +20,7 @@ const raw: WorkspaceDerivedStateSource = {
   ratchetEnabled: false,
   hasHadSessions: true,
   hasMergeConflict: false,
+  runScriptStatus: 'IDLE',
 };
 const flowState = {
   phase: 'NO_PR',
@@ -309,4 +310,73 @@ describe('toWorkspaceDerivedStateInput', () => {
       expect(store.getByWorkspaceId('ws')).toMatchObject(http);
     }
   );
+
+  it.each([
+    {
+      label: 'an agent background shell',
+      summary: { ...idle, backgroundTaskCount: 1 },
+      runScriptStatus: 'IDLE' as const,
+    },
+    { label: 'a running dev server', summary: idle, runScriptStatus: 'RUNNING' as const },
+  ])('keeps a merged PR with $label in Waiting on both paths', ({ summary, runScriptStatus }) => {
+    const source: WorkspaceDerivedStateSource = {
+      ...raw,
+      prUrl: 'https://github.com/o/r/pull/1',
+      prState: 'MERGED',
+      runScriptStatus,
+    };
+    const mergedFlow = { ...flowState, phase: 'MERGED' } as const;
+    const http = assembleWorkspaceDerivedState(
+      toWorkspaceDerivedStateInput(source, {
+        sessionSummaries: [summary],
+        sessionIsWorking: false,
+        pendingRequestType: null,
+        flowState: mergedFlow,
+      }),
+      { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+    );
+    expect(http).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING', needsUser: true },
+    });
+
+    const store = new WorkspaceSnapshotStore();
+    stores.push(store);
+    store.configure({
+      deriveFlowState: (input) =>
+        deriveWorkspaceFlowState({
+          ...input,
+          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
+        }),
+      deriveSidebarStatus: deriveWorkspaceSidebarStatus,
+    });
+    store.upsert(
+      'ws',
+      {
+        ...source,
+        projectId: 'project',
+        isWorking: false,
+        sessionSummaries: [summary],
+        pendingRequestType: null,
+      },
+      'seed',
+      100
+    );
+    expect(store.getByWorkspaceId('ws')).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING' },
+    });
+
+    // Once the shell ends and the dev server stops, the card moves to Done.
+    store.upsert(
+      'ws',
+      { sessionSummaries: [idle], runScriptStatus: 'IDLE' },
+      'background work ended',
+      200
+    );
+    expect(store.getByWorkspaceId('ws')).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'MERGED' },
+    });
+  });
 });

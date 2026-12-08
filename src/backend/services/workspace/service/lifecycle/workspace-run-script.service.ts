@@ -84,6 +84,10 @@ class WorkspaceRunScriptService {
     return workspaceAccessor.resetStaleRunScriptStatuses();
   }
 
+  findRunningWorkspaceIds() {
+    return workspaceAccessor.findRunningRunScriptWorkspaceIds();
+  }
+
   clearInitOutput(workspaceId: string, guard?: WorkspaceInitGuard) {
     return workspaceAccessor.clearInitOutput(workspaceId, guard);
   }

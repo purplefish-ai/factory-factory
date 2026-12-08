@@ -5,6 +5,7 @@ import {
   getSessionSummaryErrorMessage,
   hasStartingSessionSummary,
   hasWorkingSessionSummary,
+  hasWorkspaceBackgroundProcesses,
   isSessionSummaryWorking,
   type SessionRuntimeLastExit,
   type SessionRuntimePhase,
@@ -228,5 +229,35 @@ describe('hasStartingSessionSummary', () => {
     expect(
       hasStartingSessionSummary([{ runtimePhase: 'idle' }, { runtimePhase: 'starting' }])
     ).toBe(true);
+  });
+});
+
+describe('hasWorkspaceBackgroundProcesses', () => {
+  it('counts background tasks of any session, shells included', () => {
+    expect(
+      hasWorkspaceBackgroundProcesses({
+        sessionSummaries: [{}, { backgroundTaskCount: 1 }],
+        runScriptStatus: 'IDLE',
+      })
+    ).toBe(true);
+    expect(
+      hasWorkspaceBackgroundProcesses({
+        sessionSummaries: [{}, { backgroundTaskCount: 0 }],
+        runScriptStatus: 'IDLE',
+      })
+    ).toBe(false);
+  });
+
+  it.each([
+    ['STARTING', true],
+    ['RUNNING', true],
+    ['STOPPING', true],
+    ['COMPLETED', false],
+    ['FAILED', false],
+    ['IDLE', false],
+  ] as const)('treats a %s dev server as running: %s', (runScriptStatus, expected) => {
+    expect(hasWorkspaceBackgroundProcesses({ sessionSummaries: [], runScriptStatus })).toBe(
+      expected
+    );
   });
 });

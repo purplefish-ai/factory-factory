@@ -60,8 +60,8 @@ Orchestration wires the bridges declared in `service/bridges.ts`.
   `workspace-pr-collection.accessor.integration.test.ts`.
 - An initialized worktree's columns and its cached run-script commands commit in
   one transaction. `workspace-initialized-worktree.integration.test.ts`.
-- Startup recovery resets only STARTING and STOPPING run-script rows; RUNNING
-  rows keep their pid. `workspace-run-script.accessor.test.ts`.
+- Startup recovery resets STARTING and STOPPING run-script rows; a RUNNING row
+  keeps its pid unless it is gone. `workspace-run-script.accessor.test.ts`.
 - An accepted branch reaches subscribers only after the branch update and the PR
   discovery reset commit together.
   `workspace-branch-acceptance.integration.test.ts`.

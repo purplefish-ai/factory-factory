@@ -252,19 +252,19 @@ class RunScriptStateMachineService extends EventEmitter {
   }
 
   /**
-   * Recover stale transient states left by a server crash or restart.
-   * Resets all STARTING and STOPPING workspaces to IDLE and emits status-changed
-   * events so the UI reflects the correct state.
-   * Should be called once at server startup.
+   * Recover run-script states left by a server crash or restart, once at
+   * startup. STARTING and STOPPING workspaces reset to IDLE. A RUNNING row
+   * whose pid no longer exists becomes FAILED through `verifyRunning`, so a
+   * dev server a crash already took down no longer counts as a background
+   * process; one still alive stays RUNNING with its pid, the only handle on it.
+   * Every change emits a status-changed event so the UI reflects it.
    */
   async recoverStaleStates(): Promise<void> {
     const recovered = await workspaceRunScriptService.recoverStaleStatuses();
 
-    if (recovered.length === 0) {
-      return;
+    if (recovered.length > 0) {
+      logger.info('Recovered stale run script states on startup', { count: recovered.length });
     }
-
-    logger.info('Recovered stale run script states on startup', { count: recovered.length });
 
     for (const { id, runScriptStatus: fromStatus } of recovered) {
       logger.info('Reset stale run script state to IDLE', { workspaceId: id, fromStatus });
@@ -274,6 +274,33 @@ class RunScriptStateMachineService extends EventEmitter {
         toStatus: 'IDLE',
       } satisfies RunScriptStatusChangedEvent);
     }
+
+    for (const workspaceId of await workspaceRunScriptService.findRunningWorkspaceIds()) {
+      try {
+        await this.recoverRunning(workspaceId);
+      } catch (error) {
+        logger.warn('Failed to verify a running run script on startup', { workspaceId, error });
+      }
+    }
+  }
+
+  /**
+   * A RUNNING row from before this start: probe its pid, and fail one with no
+   * pid, which names no process this backend or any other can reach.
+   */
+  private async recoverRunning(workspaceId: string): Promise<void> {
+    const state = await workspaceRunScriptService.findExecutionState(workspaceId);
+    if (state?.runScriptStatus !== 'RUNNING') {
+      return;
+    }
+    if (state.runScriptPid) {
+      await this.verifyRunning(workspaceId);
+      return;
+    }
+    logger.warn('Detected a running run script without a pid on startup, marking as failed', {
+      workspaceId,
+    });
+    await this.markFailed(workspaceId);
   }
 
   /**

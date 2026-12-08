@@ -44,6 +44,7 @@ describe('kanbanColumnForStatusReason', () => {
       'READY_FOR_REVIEW',
       'NO_SESSION_STARTED',
       'READY_FOR_NEXT_PROMPT',
+      'BACKGROUND_PROCESSES_RUNNING',
     ] as const) {
       expect(kanbanColumnForStatusReason(code)).toBe('WAITING');
     }

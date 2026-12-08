@@ -1,7 +1,9 @@
 import type { WorkspaceDerivedStateInput } from '@/backend/lib/workspace-derived-state';
+import type { RunScriptStatus } from '@/shared/core';
 import {
   findWorkspaceSessionRuntimeError,
   hasStartingSessionSummary,
+  hasWorkspaceBackgroundProcesses,
   type SessionSummary,
 } from '@/shared/session-runtime';
 
@@ -23,6 +25,8 @@ export interface WorkspaceDerivedStateSource extends Pick<
   archiveIncomplete?: boolean;
   /** Present only on snapshot entries; see `WorkspaceSummary.initQueuePosition`. */
   initQueuePosition?: number | null;
+  /** The dev server's state; a starting, running or stopping one is a background process. */
+  runScriptStatus: RunScriptStatus;
 }
 
 export interface WorkspaceDerivedRuntimeInput {
@@ -58,6 +62,10 @@ export function toWorkspaceDerivedStateInput(
     hasMergeConflict: source.hasMergeConflict,
     dispatchStalled: Boolean(source.prMonitoring?.pauseReason),
     prMonitoring: source.prMonitoring,
+    hasBackgroundProcesses: hasWorkspaceBackgroundProcesses({
+      sessionSummaries: runtime.sessionSummaries,
+      runScriptStatus: source.runScriptStatus,
+    }),
     flowState: runtime.flowState,
   };
 }

@@ -230,6 +230,26 @@ export const Merged: Story = {
   },
 };
 
+export const MergedWithBackgroundProcesses: Story = {
+  args: {
+    workspace: withPR({
+      name: 'Dev server still up after merge',
+      prUrl: 'https://github.com/example/repo/pull/48',
+      prNumber: 48,
+      prState: 'MERGED',
+      runScriptStatus: 'RUNNING',
+      kanbanColumn: 'WAITING',
+      statusReason: {
+        code: 'BACKGROUND_PROCESSES_RUNNING',
+        label: 'Merged · background processes running',
+        tone: 'waiting',
+        needsUser: true,
+      },
+    }),
+    projectSlug: 'my-project',
+  },
+};
+
 export const Closed: Story = {
   args: {
     workspace: withPR({

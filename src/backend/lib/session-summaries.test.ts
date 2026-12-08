@@ -56,4 +56,29 @@ describe('buildWorkspaceSessionSummaries', () => {
       pendingRequestType: 'plan_approval',
     });
   });
+
+  it('counts every running background task, shells included', () => {
+    const idleWithShell: SessionRuntimeState = {
+      ...runtime,
+      phase: 'idle',
+      activity: 'IDLE',
+      work: {
+        promptInFlight: false,
+        backgroundTasks: [
+          { id: 'shell', name: 'pnpm dev', kind: 'shell' },
+          { id: 'task', name: 'Explore', kind: 'task' },
+        ],
+        runningSubagents: 0,
+        activeGoals: 0,
+      },
+    };
+    const [withTasks, withoutTasks] = buildWorkspaceSessionSummaries(
+      [session('busy'), session('quiet')],
+      (id) => (id === 'busy' ? idleWithShell : runtime),
+      new Map()
+    );
+
+    expect(withTasks?.backgroundTaskCount).toBe(2);
+    expect(withoutTasks).not.toHaveProperty('backgroundTaskCount');
+  });
 });

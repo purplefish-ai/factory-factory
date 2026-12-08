@@ -773,7 +773,7 @@ describe('RunScriptStateMachineService', () => {
         { workspaceId: 'ws-1', status: 'STARTING' as const },
         { workspaceId: 'ws-2', status: 'STOPPING' as const },
       ];
-      mockFindMany.mockResolvedValue(stale);
+      mockFindMany.mockResolvedValueOnce(stale).mockResolvedValueOnce([]);
       mockUpdateMany.mockResolvedValue({ count: 2 });
 
       const events: unknown[] = [];
@@ -790,6 +790,81 @@ describe('RunScriptStateMachineService', () => {
       } finally {
         runScriptStateMachine.off(RUN_SCRIPT_STATUS_CHANGED, listener);
       }
+    });
+  });
+
+  describe('recoverStaleStates with RUNNING rows', () => {
+    it('marks a RUNNING row whose process is gone FAILED and keeps a live one', async () => {
+      // A crash that skipped graceful cleanup leaves RUNNING behind; only a
+      // dead pid is stale; a live one is an orphaned dev server still running.
+      const rows = {
+        'ws-dead': { workspaceId: 'ws-dead', status: 'RUNNING', pid: 999_999 },
+        'ws-live': { workspaceId: 'ws-live', status: 'RUNNING', pid: process.pid },
+      } as const;
+      mockFindMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ workspaceId: 'ws-dead' }, { workspaceId: 'ws-live' }]);
+      mockFindUnique.mockImplementation(
+        ({ where }: { where: { workspaceId: keyof typeof rows } }) =>
+          Promise.resolve(rows[where.workspaceId])
+      );
+      mockUpdateMany.mockResolvedValue({ count: 1 });
+      mockFindUniqueOrThrow.mockResolvedValue({ ...rows['ws-dead'], status: 'FAILED', pid: null });
+
+      const events: unknown[] = [];
+      const listener = (e: unknown) => events.push(e);
+      runScriptStateMachine.on(RUN_SCRIPT_STATUS_CHANGED, listener);
+      try {
+        await runScriptStateMachine.recoverStaleStates();
+      } finally {
+        runScriptStateMachine.off(RUN_SCRIPT_STATUS_CHANGED, listener);
+      }
+
+      expect(mockFindMany).toHaveBeenLastCalledWith({
+        where: { status: 'RUNNING' },
+        select: { workspaceId: true },
+      });
+      expect(mockUpdateMany).toHaveBeenCalledTimes(1);
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-dead', status: 'RUNNING' },
+        data: expect.objectContaining({ status: 'FAILED' }),
+      });
+      expect(events).toEqual([
+        { workspaceId: 'ws-dead', fromStatus: 'RUNNING', toStatus: 'FAILED' },
+      ]);
+    });
+
+    it('keeps recovering the rest when one RUNNING row cannot be read', async () => {
+      mockFindMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([{ workspaceId: 'ws-broken' }, { workspaceId: 'ws-dead' }]);
+      mockFindUnique.mockImplementation(({ where }: { where: { workspaceId: string } }) =>
+        where.workspaceId === 'ws-broken'
+          ? Promise.reject(new Error('database is locked'))
+          : Promise.resolve({ workspaceId: 'ws-dead', status: 'RUNNING', pid: 999_999 })
+      );
+      mockUpdateMany.mockResolvedValue({ count: 1 });
+      mockFindUniqueOrThrow.mockResolvedValue({ workspaceId: 'ws-dead', status: 'FAILED' });
+
+      await expect(runScriptStateMachine.recoverStaleStates()).resolves.toBeUndefined();
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-dead', status: 'RUNNING' },
+        data: expect.objectContaining({ status: 'FAILED' }),
+      });
+    });
+
+    it('fails a RUNNING row without a pid, which names no reachable process', async () => {
+      mockFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ workspaceId: 'ws-nopid' }]);
+      mockFindUnique.mockResolvedValue({ workspaceId: 'ws-nopid', status: 'RUNNING', pid: null });
+      mockUpdateMany.mockResolvedValue({ count: 1 });
+      mockFindUniqueOrThrow.mockResolvedValue({ workspaceId: 'ws-nopid', status: 'FAILED' });
+
+      await runScriptStateMachine.recoverStaleStates();
+
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-nopid', status: 'RUNNING' },
+        data: expect.objectContaining({ status: 'FAILED' }),
+      });
     });
   });
 

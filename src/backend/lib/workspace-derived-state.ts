@@ -42,6 +42,8 @@ export interface WorkspaceDerivedStateInput {
   hasMergeConflict: boolean;
   dispatchStalled: boolean;
   prMonitoring?: PRMonitoringProjection;
+  /** Agent background tasks or a live dev server; see `WorkspaceStatusReasonInput`. */
+  hasBackgroundProcesses: boolean;
   flowState: WorkspaceDerivedFlowState;
 }
 
@@ -92,6 +94,7 @@ export function assembleWorkspaceDerivedState(
     hasMergeConflict: input.hasMergeConflict,
     dispatchStalled: input.dispatchStalled,
     prMonitoring: input.prMonitoring,
+    hasBackgroundProcesses: input.hasBackgroundProcesses,
   });
 
   return {

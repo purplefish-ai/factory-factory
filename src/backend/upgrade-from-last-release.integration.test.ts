@@ -699,7 +699,7 @@ describe('upgrading from the last published release', () => {
       expect(await prisma.agentSession.findMany({ where: { status: 'RUNNING' } })).toEqual([]);
       expect(
         await prisma.workspaceRunScript.findMany({
-          where: { status: { in: ['STARTING', 'STOPPING'] } },
+          where: { status: { in: ['STARTING', 'STOPPING', 'RUNNING'] } },
         })
       ).toEqual([]);
       expect(
@@ -708,8 +708,8 @@ describe('upgrading from the last published release', () => {
         status: 'FAILED',
         initErrorMessage: expect.stringContaining('Provisioning timed out'),
       });
-      // The only process question recovery asks is a liveness probe of the seeded pid.
-      expect(signalAttempts).toEqual([{ pid: UNUSED_PID, signal: 0 }]);
+      // Recovery only probes the seeded pid: the terminal's, then the dev server's.
+      expect(signalAttempts).toEqual(Array(2).fill({ pid: UNUSED_PID, signal: 0 }));
     },
     SLOW_TEST_MS
   );

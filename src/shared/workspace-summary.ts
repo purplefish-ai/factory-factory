@@ -52,6 +52,7 @@ export const WorkspaceSessionSummarySchema = z.object({
   lastExit: SessionRuntimeLastExitSchema.nullable(),
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
+  backgroundTaskCount: z.number().int().nonnegative().optional(),
 });
 
 export const WorkspaceGitStatsSchema = z.object({

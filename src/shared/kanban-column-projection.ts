@@ -35,6 +35,8 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   PR_UPDATE_QUEUED: KanbanColumn.WAITING,
   PR_DELIVERY_ERROR: KanbanColumn.WAITING,
   PR_NEEDS_ATTENTION: KanbanColumn.WAITING,
+  // A merged or closed PR whose workspace still runs processes the user owns.
+  BACKGROUND_PROCESSES_RUNNING: KanbanColumn.WAITING,
 
   // Waiting for user action or another prompt.
   NEEDS_PERMISSION: KanbanColumn.WAITING,

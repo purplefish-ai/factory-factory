@@ -677,6 +677,10 @@ class WorkspaceAccessor {
     return workspaceRunScriptAccessor.resetStaleTransientStatuses();
   }
 
+  findRunningRunScriptWorkspaceIds(): Promise<string[]> {
+    return workspaceRunScriptAccessor.findRunningWorkspaceIds();
+  }
+
   /**
    * Conditional provisioning retry transition (FAILED -> PROVISIONING).
    * Returns count=1 when retry is allowed and transition was applied.
