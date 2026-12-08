@@ -25,7 +25,7 @@ export interface WorkspaceDerivedStateSource extends Pick<
   archiveIncomplete?: boolean;
   /** Present only on snapshot entries; see `WorkspaceSummary.initQueuePosition`. */
   initQueuePosition?: number | null;
-  /** The dev server's state; a starting or running one is a background process. */
+  /** The dev server's state; a starting, running or stopping one is a background process. */
   runScriptStatus: RunScriptStatus;
 }
 

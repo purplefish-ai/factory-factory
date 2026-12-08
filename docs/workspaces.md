@@ -241,8 +241,8 @@ silent `WAITING`.
 - `ratchetEnabled`, `hasMergeConflict`, `dispatchStalled`;
 - `mode`, `autoIterationStatus`;
 - `hasBackgroundProcesses`: a session summary's `backgroundTaskCount` (agent
-  background tasks, shells included) or a `STARTING`/`RUNNING` `runScriptStatus`
-  (`hasWorkspaceBackgroundProcesses`).
+  background tasks, shells included) or a `STARTING`/`RUNNING`/`STOPPING`
+  `runScriptStatus` (`hasWorkspaceBackgroundProcesses`).
 
 Only a merged or closed PR reads `hasBackgroundProcesses`; before that the dev
 server and agent shells do not change the reason, so they cannot mask it.
@@ -268,9 +268,10 @@ user keeps the card in Waiting instead of Done. Terminal PR state (3) outranks a
 session error (3a), a FAILED lifecycle and everything below it. A merged or
 closed PR whose workspace still runs agent background tasks or a dev server
 reads `BACKGROUND_PROCESSES_RUNNING` in Waiting, because the user still owns
-stopping them; it reads `MERGED` or `PR_CLOSED` once they end. Archive state (1)
-outranks everything, including a terminal PR — an archiving workspace with a
-merged PR still reads as `ARCHIVING`, not `MERGED`.
+stopping them; it reads `MERGED` or `PR_CLOSED` once they end
+([why](decisions/2026-12-08-merged-workspaces-with-live-work-stay-in-waiting.md)).
+Archive state (1) outranks everything, including a terminal PR — an archiving
+workspace with a merged PR still reads as `ARCHIVING`, not `MERGED`.
 
 `deriveRatchetTroubleReason` (6) is where the old per-read exhausted-retry rule
 now lives, as persisted state rather than a recomputation: `dispatchStalled` on

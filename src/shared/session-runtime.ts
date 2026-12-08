@@ -223,7 +223,7 @@ export function hasBackgroundWorkSessionSummary(
   return summaries.some((summary) => (summary.backgroundTaskCount ?? 0) > 0);
 }
 
-/** Background tasks any session started, or a dev server starting or running. */
+/** Background tasks any session started, or a dev server whose process is live. */
 export function hasWorkspaceBackgroundProcesses(input: {
   sessionSummaries: Pick<SessionSummary, 'backgroundTaskCount'>[];
   runScriptStatus: RunScriptStatus | null | undefined;
@@ -231,7 +231,8 @@ export function hasWorkspaceBackgroundProcesses(input: {
   return (
     hasBackgroundWorkSessionSummary(input.sessionSummaries) ||
     input.runScriptStatus === 'STARTING' ||
-    input.runScriptStatus === 'RUNNING'
+    input.runScriptStatus === 'RUNNING' ||
+    input.runScriptStatus === 'STOPPING'
   );
 }
 

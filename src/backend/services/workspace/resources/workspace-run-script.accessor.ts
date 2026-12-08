@@ -247,6 +247,15 @@ class WorkspaceRunScriptAccessor {
 
     return stale.map((row) => ({ id: row.workspaceId, runScriptStatus: row.status }));
   }
+
+  /** Workspaces whose dev server row says RUNNING; startup probes each pid. */
+  async findRunningWorkspaceIds(): Promise<string[]> {
+    const rows = await prisma.workspaceRunScript.findMany({
+      where: { status: 'RUNNING' },
+      select: { workspaceId: true },
+    });
+    return rows.map((row) => row.workspaceId);
+  }
 }
 
 export const workspaceRunScriptAccessor = new WorkspaceRunScriptAccessor();

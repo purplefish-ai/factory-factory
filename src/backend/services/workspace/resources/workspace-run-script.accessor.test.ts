@@ -254,4 +254,19 @@ describe('workspaceRunScriptAccessor', () => {
       expect(call[0].where.status.in).toEqual(['STARTING', 'STOPPING']);
     });
   });
+
+  describe('findRunningWorkspaceIds', () => {
+    it('lists the workspaces whose row says RUNNING', async () => {
+      mockFindMany.mockResolvedValue([{ workspaceId: 'ws-1' }, { workspaceId: 'ws-2' }]);
+
+      await expect(workspaceRunScriptAccessor.findRunningWorkspaceIds()).resolves.toEqual([
+        'ws-1',
+        'ws-2',
+      ]);
+      expect(mockFindMany).toHaveBeenCalledWith({
+        where: { status: 'RUNNING' },
+        select: { workspaceId: true },
+      });
+    });
+  });
 });

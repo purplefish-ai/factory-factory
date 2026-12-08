@@ -251,7 +251,7 @@ describe('hasWorkspaceBackgroundProcesses', () => {
   it.each([
     ['STARTING', true],
     ['RUNNING', true],
-    ['STOPPING', false],
+    ['STOPPING', true],
     ['COMPLETED', false],
     ['FAILED', false],
     ['IDLE', false],
