@@ -132,7 +132,8 @@ function characterWidths(element: Element): number[] {
   if (!(text instanceof Text)) {
     throw new Error('Expected a single text node');
   }
-  return [...text.data].map((_, index) => {
+  // Ranges take UTF-16 offsets, so step through code units.
+  return Array.from({ length: text.length }, (_, index) => {
     const range = document.createRange();
     range.setStart(text, index);
     range.setEnd(text, index + 1);
