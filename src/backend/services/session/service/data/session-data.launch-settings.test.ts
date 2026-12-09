@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { codexAccountService } from '@/backend/services/codex-accounts';
 import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
 import { createLifecycleTestSession } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
 import { sessionDataService } from './session-data.service';
 vi.mock('@/backend/services/session/resources/agent-session.accessor', () => ({
-  agentSessionAccessor: { create: vi.fn(), createWithinWorkspaceLimit: vi.fn() },
+  agentSessionAccessor: {
+    create: vi.fn(),
+    createWithinWorkspaceLimit: vi.fn(),
+    acquireProviderHistorySession: vi.fn(),
+  },
 }));
 vi.mock('./session-provider-resolver.service', () => ({
   sessionProviderResolverService: {
@@ -18,6 +23,32 @@ describe('durable session launch settings', () => {
       session: createLifecycleTestSession(),
     });
   });
+  it('checks a selected history account without checking the unrelated workspace default model', async () => {
+    vi.mocked(agentSessionAccessor.acquireProviderHistorySession).mockResolvedValueOnce({
+      outcome: 'created',
+      session: createLifecycleTestSession(),
+    });
+    await sessionDataService.acquireProviderHistorySession({
+      workspaceId: 'workspace',
+      provider: 'CODEX',
+      accountId: 'manual-account',
+      providerSessionId: 'original-conversation',
+      cwd: '/workspace',
+      title: null,
+      maxSessions: 3,
+    });
+    expect(codexAccountService.withAccountReservation).toHaveBeenLastCalledWith(
+      { accountId: 'manual-account' },
+      expect.any(Function)
+    );
+    expect(agentSessionAccessor.acquireProviderHistorySession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        codexAccountId: 'manual-account',
+        providerSessionId: 'original-conversation',
+      })
+    );
+  });
+
   it.each(['ordinary', 'limited'] as const)(
     'persists native-default and Plan-off intent atomically via %s creation',
     async (kind) => {

@@ -30,7 +30,9 @@ audit, and resetting provider history. It does not own:
   loaded. It sends no prompt or queued workspace notifications. A pending
   reservation stays hidden and cannot start through ordinary session entry
   points. A live backend owns its reservation. A retry of an abandoned or
-  released reservation gets a new row ID only after checking capacity.
+  released reservation gets a new row ID only after checking capacity. Failed
+  and abandoned reservations free their slots. PID liveness is conservative if
+  the operating system reuses a dead owner's PID.
   `src/backend/trpc/session.router.test.ts`,
   `../../resources/agent-session-slots.integration.test.ts`.
 - A replacement conversation is started only when an active Claude start cannot

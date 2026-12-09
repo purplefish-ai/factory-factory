@@ -243,3 +243,45 @@ it('replaces a released attachment only after reacquiring capacity without losin
     agentSessionAccessor.completeProviderHistorySession(retry.session, () => undefined)
   ).resolves.toBeUndefined();
 });
+
+it.each([undefined, 'invalid', 2_147_483_647] as const)(
+  'releases a stale reservation with owner %s when a different session needs its slot',
+  async (ownerPid) => {
+    const workspaceId = `abandoned-history-${ownerPid ?? 'legacy'}`;
+    await createWorkspace(workspaceId, 'READY');
+    const saved = await agentSessionAccessor.acquireProviderHistorySession({
+      workspaceId,
+      providerProjectPath: `/tmp/w/${workspaceId}`,
+      providerSessionId: 'abandoned-thread',
+      provider: 'CLAUDE',
+      model: 'sonnet',
+      workflow: 'followup',
+      maxSessions: 1,
+    });
+    if (saved.outcome !== 'created') {
+      throw new Error('Expected a fresh reservation');
+    }
+    await agentSessionAccessor.update(saved.session.id, {
+      providerProcessPid: 321,
+      providerMetadata: {
+        ...(ownerPid !== undefined ? { providerHistoryAttachOwnerPid: ownerPid } : {}),
+        retained: { model: 'opus' },
+      },
+    });
+    await expect(
+      agentSessionAccessor.createWithinWorkspaceLimit({
+        workspaceId,
+        provider: 'CLAUDE',
+        model: 'sonnet',
+        workflow: 'user',
+        maxSessions: 1,
+      })
+    ).resolves.toMatchObject({ outcome: 'created' });
+    expect(await agentSessionAccessor.findById(saved.session.id)).toMatchObject({
+      workflow: 'provider-history-pending',
+      status: 'FAILED',
+      providerProcessPid: 321,
+      providerMetadata: { retained: { model: 'opus' } },
+    });
+  }
+);

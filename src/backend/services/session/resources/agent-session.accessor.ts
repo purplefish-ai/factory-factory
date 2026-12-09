@@ -154,6 +154,15 @@ const historyAttachMetadata = z.object({
   providerHistoryAttachOwnerPid: z.number().int().positive(),
 });
 
+async function hasLiveHistoryAttachOwner(metadata: Prisma.JsonValue): Promise<boolean> {
+  const claim = historyAttachMetadata.safeParse(metadata);
+  if (!claim.success) {
+    return false;
+  }
+  const pid = claim.data.providerHistoryAttachOwnerPid;
+  return pid === process.pid || (await isProcessRunning(pid));
+}
+
 function withoutHistoryAttachOwner(metadata: Prisma.JsonValue): Prisma.JsonObject {
   const clean =
     metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? { ...metadata } : {};
@@ -331,18 +340,11 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
           if (existing.workflow !== PENDING_PROVIDER_HISTORY_WORKFLOW) {
             return { outcome: 'existing', session: existing };
           }
-          const claim = historyAttachMetadata.safeParse(existing.providerMetadata);
-          if (claim.success && (await isProcessRunning(claim.data.providerHistoryAttachOwnerPid))) {
+          if (await hasLiveHistoryAttachOwner(existing.providerMetadata)) {
             return { outcome: 'attachment_busy' };
           }
         }
-        const count = await tx.agentSession.count({
-          where: {
-            ...workspaceSessionSlotWhere(data.workspaceId),
-            ...(existing ? { id: { not: existing.id } } : {}),
-          },
-        });
-        if (count >= data.maxSessions) {
+        if (await this.isWorkspaceAtCapacity(data, tx, existing?.id)) {
           return { outcome: 'limit_reached' };
         }
         if (existing) {
@@ -658,14 +660,46 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     }
   }
 
+  private async isWorkspaceAtCapacity(
+    data: Pick<CreateLimitedAgentSessionInput, 'workspaceId' | 'maxSessions'>,
+    db: Prisma.TransactionClient,
+    replacing?: string
+  ): Promise<boolean> {
+    const where = {
+      ...workspaceSessionSlotWhere(data.workspaceId),
+      ...(replacing ? { id: { not: replacing } } : {}),
+    };
+    if ((await db.agentSession.count({ where })) < data.maxSessions) {
+      return false;
+    }
+    const reservations = await db.agentSession.findMany({
+      where: { ...where, workflow: PENDING_PROVIDER_HISTORY_WORKFLOW },
+      select: { id: true, providerMetadata: true, updatedAt: true },
+    });
+    let released = false;
+    for (const reservation of reservations) {
+      if (!(await hasLiveHistoryAttachOwner(reservation.providerMetadata))) {
+        const result = await db.agentSession.updateMany({
+          where: {
+            id: reservation.id,
+            workflow: PENDING_PROVIDER_HISTORY_WORKFLOW,
+            updatedAt: reservation.updatedAt,
+          },
+          data: {
+            status: SessionStatus.FAILED,
+            providerMetadata: withoutHistoryAttachOwner(reservation.providerMetadata),
+          },
+        });
+        released ||= result.count > 0;
+      }
+    }
+    return !released || (await db.agentSession.count({ where })) >= data.maxSessions;
+  }
+
   private async doCreateWithinWorkspaceLimit(
     data: CreateLimitedAgentSessionInput
   ): Promise<LimitedAgentSessionCreation> {
-    const activeSessionCount = await prisma.agentSession.count({
-      where: workspaceSessionSlotWhere(data.workspaceId),
-    });
-
-    if (activeSessionCount >= data.maxSessions) {
+    if (await this.isWorkspaceAtCapacity(data, prisma)) {
       return { outcome: 'limit_reached' };
     }
 
