@@ -6,7 +6,12 @@ import {
   type EventCollectorDependencies,
 } from '@/backend/orchestration/snapshots/event-collector.orchestrator';
 import { fireLifecycleNotification } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
-import { PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED, prSnapshotService } from '@/backend/services/github';
+import {
+  PR_SNAPSHOT_UPDATED,
+  PR_URL_ATTACHED,
+  prFetchCoordinator,
+  prSnapshotService,
+} from '@/backend/services/github';
 import {
   workspaceDataService,
   workspacePRMonitoringService,
@@ -23,7 +28,7 @@ import { createTestEventLog } from '@/test-utils/test-event-log';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import type { PrismaClient } from '@prisma-gen/client';
 import type { PRObservationPorts } from './pr-observation-ports';
-import { observeMonitoredPR } from './pr-observation.orchestrator';
+import { observePRWithOutcome } from './pr-observation.orchestrator';
 
 const testDatabase = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
@@ -57,7 +62,7 @@ beforeAll(async () => {
   db = await createIntegrationDatabase();
   testDatabase.prisma = db.prisma;
   prSnapshotService.configure({
-    observe: (target, options) => observeMonitoredPR(ports, target, options),
+    observe: (target, options) => observePRWithOutcome(ports, target, options),
     workspace: {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),
@@ -118,10 +123,15 @@ it('picks up newly running CI with PR monitoring off after the real observation 
           })),
         })
       );
-    expect(await prSnapshotService.attachAndRefreshPR(workspaceId, nextPrUrl)).toMatchObject({
+    const attached = await prSnapshotService.attachAndRefreshPR(workspaceId, nextPrUrl);
+    expect(attached).toMatchObject({
       success: true,
       snapshot: { prCiStatus: 'SUCCESS' },
     });
+    const { prId } = attached;
+    if (!prId) {
+      throw new Error('Missing attached PR ID');
+    }
     clock.mockReturnValue(start + 25_000);
     expect(await prSnapshotService.refreshWorkspace(workspaceId, { force: false })).toMatchObject({
       success: true,
@@ -138,6 +148,12 @@ it('picks up newly running CI with PR monitoring off after the real observation 
     expect(fetchObservation).toHaveBeenLastCalledWith(expect.anything(), undefined, {
       includeReviews: false,
     });
+    // A scheduler candidate selected before this refresh committed can skip its GitHub read.
+    const scheduledFetch = vi.fn(async () => true);
+    await expect(
+      prFetchCoordinator.coordinate({ workspaceId, prId }, scheduledFetch)
+    ).resolves.toMatchObject({ status: 'skipped' });
+    expect(scheduledFetch).not.toHaveBeenCalled();
     expect(await workspacePRMonitoringService.listPending(workspaceId)).toEqual([]);
   } finally {
     clock.mockRestore();

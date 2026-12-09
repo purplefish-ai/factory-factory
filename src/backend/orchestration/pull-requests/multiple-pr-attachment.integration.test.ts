@@ -15,7 +15,7 @@ import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { deferred } from '@/test-utils/deferred';
 import type { PrismaClient } from '@prisma-gen/client';
 import type { PRObservationPorts } from './pr-observation-ports';
-import { observeMonitoredPR } from './pr-observation.orchestrator';
+import { observePRWithOutcome } from './pr-observation.orchestrator';
 
 const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
@@ -65,7 +65,7 @@ beforeAll(async () => {
     },
   });
   prSnapshotService.configure({
-    observe: (target, options) => observeMonitoredPR(ports, target, options),
+    observe: (target, options) => observePRWithOutcome(ports, target, options),
     workspace: {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),

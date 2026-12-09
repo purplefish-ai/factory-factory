@@ -41,7 +41,7 @@ beforeEach(() => {
   bridge.findPR.mockResolvedValue(row);
   bridge.listPRs.mockResolvedValue([row]);
   bridge.attachPR.mockResolvedValue({ prId: 'p', created: true, reattached: false });
-  observe.mockResolvedValue(true);
+  observe.mockResolvedValue({ applied: true, fetched: true });
 });
 it('rejects attachment for a missing workspace', async () => {
   bridge.findPRContext.mockResolvedValue(null);
@@ -52,7 +52,7 @@ it('rejects attachment for a missing workspace', async () => {
   expect(bridge.attachPR).not.toHaveBeenCalled();
 });
 it('keeps an attachment visible when the subsequent observation fails', async () => {
-  observe.mockResolvedValue(false);
+  observe.mockResolvedValue({ applied: false, fetched: true });
   const listener = vi.fn();
   prSnapshotService.on(PR_URL_ATTACHED, listener);
   expect(await prSnapshotService.attachAndRefreshPR('w', url)).toMatchObject({
@@ -91,7 +91,7 @@ it('defers automatic refreshes to the shared PR fetch coordinator', async () => 
   expect(observe).not.toHaveBeenCalled();
 });
 it('keeps a rejected automatic observation eligible for the next attempt', async () => {
-  observe.mockResolvedValueOnce(false);
+  observe.mockResolvedValueOnce({ applied: false, fetched: true });
   expect(await prSnapshotService.refreshWorkspace('w', { force: false })).toEqual({
     success: false,
     reason: 'stale_observation',
@@ -153,7 +153,9 @@ it.each(['lookup', 'persistence', 'readback'])(
 );
 it('refreshes every explicit association and reports a sibling failure', async () => {
   bridge.listPRs.mockResolvedValue([row, { ...row, id: 'p2' }]);
-  observe.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  observe
+    .mockResolvedValueOnce({ applied: false, fetched: true })
+    .mockResolvedValueOnce({ applied: true, fetched: true });
   expect(await prSnapshotService.refreshWorkspace('w', { force: true })).toMatchObject({
     success: false,
   });

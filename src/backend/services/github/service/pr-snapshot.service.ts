@@ -18,7 +18,7 @@ type SnapshotData = {
 type ObservePR = (
   target: { workspaceId: string; prId: string },
   options?: { force?: boolean }
-) => Promise<boolean>;
+) => Promise<{ applied: boolean; fetched: boolean }>;
 
 /** `force` bypasses every automatic-refresh throttle; reserve it for explicit requests. */
 export type RefreshOptions = { force: boolean };
@@ -202,16 +202,15 @@ class PRSnapshotService extends EventEmitter {
     options: RefreshOptions
   ): Promise<boolean> {
     if (options.force) {
-      return await this.observe(target, { force: true });
+      return (await this.observe(target, { force: true })).applied;
     }
     const outcome = await prFetchCoordinator.coordinate(target, () => this.observe(target), {
-      // An unforced observation can succeed by reusing committed facts.
-      // The observer tracks freshness from actual GitHub reads.
-      countsAsFetched: () => false,
+      // Unforced observations can succeed by reusing committed facts.
+      countsAsFetched: ({ applied, fetched }) => applied && fetched,
     });
     // Another background fetch for this PR is running or just finished; the
     // committed facts are as fresh as the shared polling budget allows.
-    return outcome.status === 'skipped' || outcome.value;
+    return outcome.status === 'skipped' || outcome.value.applied;
   }
   async attachDiscoveredPRAndRefresh(
     workspaceId: string,

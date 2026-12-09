@@ -66,7 +66,7 @@ beforeEach(() => {
   );
   bridge.attachPR.mockResolvedValue({ prId: 'a', created: true, reattached: false });
   bridge.attachDiscoveredPRsIfClaimMatches.mockResolvedValue(['a', 'b']);
-  observe.mockResolvedValue(true);
+  observe.mockResolvedValue({ applied: true, fetched: true });
   prSnapshotService.configure({ workspace: bridge, observe });
 });
 afterEach(() => prSnapshotService.removeAllListeners());
@@ -89,7 +89,7 @@ describe('PRSnapshotService collection targets', () => {
     expect(bridge.attachPR).not.toHaveBeenCalled();
   });
   it('publishes the retained attachment before a rejected observation', async () => {
-    observe.mockResolvedValue(false);
+    observe.mockResolvedValue({ applied: false, fetched: true });
     const attached = vi.fn();
     prSnapshotService.on(PR_URL_ATTACHED, attached);
     expect(await prSnapshotService.attachAndRefreshPR('w', makePR('a').url)).toEqual({
@@ -125,7 +125,7 @@ describe('PRSnapshotService collection targets', () => {
     );
   });
   it('publishes nothing when a delayed refresh loses its revision guard', async () => {
-    observe.mockResolvedValue(false);
+    observe.mockResolvedValue({ applied: false, fetched: true });
     const listener = vi.fn();
     prSnapshotService.on(PR_SNAPSHOT_UPDATED, listener);
     expect(await prSnapshotService.refreshPR({ workspaceId: 'w', prId: 'a' })).toEqual({
@@ -167,7 +167,7 @@ describe('PRSnapshotService collection targets', () => {
     }
   );
   it('continues refreshing siblings after an observation failure', async () => {
-    observe.mockResolvedValueOnce(false);
+    observe.mockResolvedValueOnce({ applied: false, fetched: true });
     expect(await prSnapshotService.refreshWorkspace('w', { force: true })).toEqual({
       success: false,
       reason: 'stale_observation',
@@ -208,7 +208,7 @@ describe('PRSnapshotService collection targets', () => {
     expect(observe).not.toHaveBeenCalled();
   });
   it('counts retained discoveries even when snapshots fail', async () => {
-    observe.mockResolvedValue(false);
+    observe.mockResolvedValue({ applied: false, fetched: true });
     expect(
       await prSnapshotService.attachDiscoveredPRsAndRefresh(
         'w',

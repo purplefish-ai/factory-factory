@@ -6,7 +6,7 @@ import {
   type PRMonitoringServices,
 } from '@/backend/orchestration/pull-requests/pr-monitoring-dependencies';
 import {
-  observeMonitoredPR,
+  observePRWithOutcome,
   resetStablePRBackoff,
 } from '@/backend/orchestration/pull-requests/pr-observation.orchestrator';
 import { listVisibleReviewRequests } from '@/backend/orchestration/pull-requests/review-requests.orchestrator';
@@ -187,7 +187,7 @@ export function configureDomainBridges(services: BridgeServices): void {
 
   // === GitHub domain bridges ===
   prSnapshotService.configure({
-    observe: (target, options) => observeMonitoredPR(observationPorts, target, options),
+    observe: (target, options) => observePRWithOutcome(observationPorts, target, options),
     workspace: {
       listPRs: (id) => workspacePrSnapshotService.list(id),
       findPR: (target) => workspacePrSnapshotService.find(target),
