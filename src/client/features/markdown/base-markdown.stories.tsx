@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn } from 'storybook/test';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
 import { Button } from '@/components/ui/button';
 import { BaseMarkdownRenderer } from './base-markdown';
@@ -123,5 +123,41 @@ export const MermaidRecovery: Story = {
         />
       </>
     );
+  },
+};
+
+/** Width of each character in an element's text, measured as rendered. */
+function characterWidths(element: Element): number[] {
+  const text = element.firstChild;
+  if (!(text instanceof Text)) {
+    throw new Error('Expected a single text node');
+  }
+  // Ranges take UTF-16 offsets, so step through code units.
+  return Array.from({ length: text.length }, (_, index) => {
+    const range = document.createRange();
+    range.setStart(text, index);
+    range.setEnd(text, index + 1);
+    return range.getBoundingClientRect().width;
+  });
+}
+
+/** Code shows every character in its own cell: no ligature hides the space before `--`. */
+export const InlineCodeWithoutLigatures: Story = {
+  args: {
+    content: '`biome rage --linter` and `a -> b => c != d === e` keep every space.',
+  },
+  play: async ({ canvasElement }) => {
+    await document.fonts.ready;
+    const codes = canvasElement.querySelectorAll('code');
+    await expect(codes).toHaveLength(2);
+    for (const code of codes) {
+      await expect(getComputedStyle(code).fontFamily).toContain('Geist Mono');
+      // A ligature collapses two characters into one cell (3.6px each at 12px);
+      // subpixel layout alone varies widths by hundredths of a pixel.
+      const widths = characterWidths(code);
+      const cell = widths[0] ?? 0;
+      await expect(cell).toBeGreaterThan(0);
+      await expect(widths.filter((width) => Math.abs(width - cell) > 0.5)).toEqual([]);
+    }
   },
 };
