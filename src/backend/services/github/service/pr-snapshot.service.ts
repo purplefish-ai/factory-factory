@@ -205,8 +205,9 @@ class PRSnapshotService extends EventEmitter {
       return await this.observe(target, { force: true });
     }
     const outcome = await prFetchCoordinator.coordinate(target, () => this.observe(target), {
-      // A rejected observation must leave the PR eligible for the next attempt.
-      countsAsFetched: (applied) => applied,
+      // An unforced observation can succeed by reusing committed facts.
+      // The observer tracks freshness from actual GitHub reads.
+      countsAsFetched: () => false,
     });
     // Another background fetch for this PR is running or just finished; the
     // committed facts are as fresh as the shared polling budget allows.

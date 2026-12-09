@@ -89,6 +89,61 @@ afterAll(async () => {
   await destroyIntegrationDatabase(db);
 });
 
+it('picks up newly running CI with PR monitoring off after the real observation expires', async () => {
+  const workspaceId = 'pr-ci-monitoring-off';
+  await db.prisma.workspace.create({
+    data: {
+      id: workspaceId,
+      name: workspaceId,
+      projectId: 'pr-project',
+      status: 'READY',
+      branchName: 'workspace-branch',
+      prMonitoring: { create: { enabled: false } },
+    },
+  });
+  const clock = vi.spyOn(Date, 'now');
+  const start = new Date('2026-12-09T17:55:18Z').getTime();
+  clock.mockReturnValue(start);
+  try {
+    fetchObservation
+      .mockResolvedValueOnce(facts(nextPrUrl, { ciStatus: 'SUCCESS', checks: [] }))
+      .mockResolvedValueOnce(
+        facts(nextPrUrl, {
+          ciStatus: 'PENDING',
+          checks: redObservation.checks.map((check) => ({
+            ...check,
+            status: 'IN_PROGRESS',
+            conclusion: null,
+            completedAt: null,
+          })),
+        })
+      );
+    expect(await prSnapshotService.attachAndRefreshPR(workspaceId, nextPrUrl)).toMatchObject({
+      success: true,
+      snapshot: { prCiStatus: 'SUCCESS' },
+    });
+    clock.mockReturnValue(start + 25_000);
+    expect(await prSnapshotService.refreshWorkspace(workspaceId, { force: false })).toMatchObject({
+      success: true,
+      snapshot: { prCiStatus: 'SUCCESS' },
+    });
+    expect(fetchObservation).toHaveBeenCalledOnce();
+
+    clock.mockReturnValue(start + 92_000);
+    expect(await prSnapshotService.refreshWorkspace(workspaceId, { force: false })).toMatchObject({
+      success: true,
+      snapshot: { prCiStatus: 'PENDING' },
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(2);
+    expect(fetchObservation).toHaveBeenLastCalledWith(expect.anything(), undefined, {
+      includeReviews: false,
+    });
+    expect(await workspacePRMonitoringService.listPending(workspaceId)).toEqual([]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
 describe('normalized PR attachment recovery', () => {
   it.each(['OPEN', 'MERGED', 'CLOSED'] as const)(
     'preserves a previous %s PR and isolates normalized observations for a newly attached URL',
