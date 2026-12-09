@@ -1,3 +1,4 @@
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { codexAccountService } from '@/backend/services/codex-accounts';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
@@ -340,6 +341,7 @@ sessionLifecycleServiceInstance = new SessionLifecycleService({
   workflowFinalizer: sessionWorkflowFinalizer,
   contextService: sessionContextService,
   titleSynchronizer: new SessionTitleSynchronizer({
+    admission: applicationUpdateAdmission,
     context: sessionContextService,
     gate: sessionLifecycleGate,
     runtime: acpRuntimeManager,

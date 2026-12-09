@@ -1,3 +1,4 @@
+import type { ApplicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import { withTimeout } from '@/backend/services/session/service/acp/acp-runtime-spawn';
 import {
@@ -13,6 +14,7 @@ import type { SessionLifecycleGate } from './session-lifecycle-gate';
 type TitleSyncResult = 'synced' | 'unsupported' | 'skipped' | 'failed';
 
 type Dependencies = {
+  admission: Pick<ApplicationUpdateAdmission, 'run'>;
   context: Pick<SessionContextService, 'load'>;
   gate: Pick<SessionLifecycleGate, 'runStartup' | 'assertStartupAllowed'>;
   runtime: Pick<AcpRuntimeManager, 'getBrowseClient' | 'hasClientCreationOperation'>;
@@ -36,75 +38,91 @@ export class SessionTitleSynchronizer {
       return Promise.resolve('skipped');
     }
 
-    const { context, gate, runtime } = this.dependencies;
+    const { admission, context, gate, runtime } = this.dependencies;
     const resolveAccount = this.dependencies.resolveAccount ?? resolveSessionProviderAccount;
     const setInactiveTitle = this.dependencies.setInactiveTitle ?? setInactiveAcpSessionTitle;
     const previous = this.pending.get(id);
     let expired = false;
     const attempt = gate.runStartup(id, async (lease): Promise<TitleSyncResult> => {
-      const readCurrent = async () => {
-        const current = await context.load(id);
-        gate.assertStartupAllowed(lease);
-        if (
-          expired ||
-          !current ||
-          current.workspaceId !== session.workspaceId ||
-          current.session.name !== name ||
-          current.session.provider !== session.provider ||
-          current.session.providerSessionId !== providerSessionId ||
-          current.session.providerProjectPath !== session.providerProjectPath ||
-          current.session.codexAccountId !== session.codexAccountId ||
-          current.session.claudeAccountId !== session.claudeAccountId
-        ) {
-          throw new TitleSyncSuperseded();
-        }
-        return current;
-      };
-
       await previous;
-      const current = await readCurrent();
-      const handle = runtime.getBrowseClient(id);
-      const assertCurrent = async () => {
-        const latest = await readCurrent();
-        if (
-          latest.workingDir !== current.workingDir ||
-          runtime.getBrowseClient(id) !== handle ||
-          (!handle && runtime.hasClientCreationOperation(id))
-        ) {
-          throw new TitleSyncSuperseded();
+      if (expired) {
+        return 'skipped';
+      }
+      return admission.run(async () => {
+        const readCurrent = async () => {
+          const current = await context.load(id);
+          gate.assertStartupAllowed(lease);
+          if (
+            expired ||
+            !current ||
+            current.workspaceId !== session.workspaceId ||
+            current.session.name !== name ||
+            current.session.provider !== session.provider ||
+            current.session.providerSessionId !== providerSessionId ||
+            current.session.providerProjectPath !== session.providerProjectPath ||
+            current.session.codexAccountId !== session.codexAccountId ||
+            current.session.claudeAccountId !== session.claudeAccountId
+          ) {
+            throw new TitleSyncSuperseded();
+          }
+          return current;
+        };
+
+        const current = await readCurrent();
+        const handle = runtime.getBrowseClient(id);
+        const assertOwnership = () => {
+          gate.assertStartupAllowed(lease);
+          if (
+            expired ||
+            runtime.getBrowseClient(id) !== handle ||
+            (!handle && runtime.hasClientCreationOperation(id))
+          ) {
+            throw new TitleSyncSuperseded();
+          }
+        };
+        const assertCurrent = async () => {
+          const latest = await readCurrent();
+          if (latest.workingDir !== current.workingDir) {
+            throw new TitleSyncSuperseded();
+          }
+          assertOwnership();
+        };
+
+        if (handle && !supportsAcpSessionTitle(handle.agentCapabilities)) {
+          return 'unsupported';
         }
-      };
+        const accounts = await resolveAccount(current.session, current.workingDir);
+        await assertCurrent();
+        assertOwnership();
+        if (!handle) {
+          return setInactiveTitle({
+            ...accounts,
+            provider: session.provider,
+            providerSessionId,
+            title: name,
+            cwd: current.workingDir,
+            assertCurrent,
+            assertOwnership,
+          });
+        }
 
-      if (handle && !supportsAcpSessionTitle(handle.agentCapabilities)) {
-        return 'unsupported';
-      }
-      const accounts = await resolveAccount(current.session, current.workingDir);
-      await assertCurrent();
-      if (!handle) {
-        return setInactiveTitle({
-          ...accounts,
-          provider: session.provider,
-          providerSessionId,
-          title: name,
-          cwd: current.workingDir,
-          assertCurrent,
-        });
-      }
+        const accountId =
+          accounts.codexAccountContext?.accountId ??
+          accounts.claudeAccountContext?.accountId ??
+          null;
+        if (
+          handle.provider !== session.provider ||
+          handle.providerSessionId !== providerSessionId ||
+          handle.providerBinding?.accountId !== accountId ||
+          handle.providerBinding.workingDir !== current.workingDir
+        ) {
+          return 'failed';
+        }
 
-      const accountId =
-        accounts.codexAccountContext?.accountId ?? accounts.claudeAccountContext?.accountId ?? null;
-      if (
-        handle.provider !== session.provider ||
-        handle.providerSessionId !== providerSessionId ||
-        handle.providerBinding?.accountId !== accountId ||
-        handle.providerBinding.workingDir !== current.workingDir
-      ) {
-        return 'failed';
-      }
-
-      await setAcpSessionTitle(handle.connection, session.provider, providerSessionId, name);
-      await assertCurrent();
-      return 'synced';
+        await setAcpSessionTitle(handle.connection, session.provider, providerSessionId, name);
+        await assertCurrent();
+        return 'synced';
+      });
     });
 
     // A UI timeout does not end a sent write. Keep its place in the queue

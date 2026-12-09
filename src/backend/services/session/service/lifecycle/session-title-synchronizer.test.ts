@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { ApplicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp';
 import type { setInactiveAcpSessionTitle } from '@/backend/services/session/service/acp/acp-session-title';
 import { deferred } from '@/test-utils/deferred';
@@ -23,6 +24,7 @@ function harness() {
     },
   });
   const getBrowseClient = vi.fn<AcpRuntimeManager['getBrowseClient']>();
+  const admission = new ApplicationUpdateAdmission();
   const gate = new SessionLifecycleGate({ isRuntimeStopInProgress: () => false });
   const setInactiveTitle = vi.fn<typeof setInactiveAcpSessionTitle>(async ({ assertCurrent }) => {
     await assertCurrent();
@@ -37,6 +39,7 @@ function harness() {
     },
   }));
   const title = new SessionTitleSynchronizer({
+    admission,
     context: { load: async () => current },
     runtime: { getBrowseClient, hasClientCreationOperation: () => false },
     gate,
@@ -60,6 +63,8 @@ function harness() {
   };
   return {
     title,
+    admission,
+    getBrowseClient,
     setSessionTitle,
     setInactiveTitle,
     attachRuntime,
@@ -146,6 +151,25 @@ describe('SessionTitleSynchronizer', () => {
     expect(h.setSessionTitle).not.toHaveBeenCalled();
   });
 
+  it('rechecks a stop reserved just after the async live ownership check', async () => {
+    const h = harness();
+    h.attachRuntime();
+    const handle = h.getBrowseClient('app-session');
+    let reads = 0;
+    h.getBrowseClient.mockImplementation(() => {
+      if (++reads === 2) {
+        queueMicrotask(() => {
+          const stop = h.gate.reserveStop('app-session');
+          stop?.release();
+        });
+      }
+      return handle;
+    });
+
+    await expect(h.title.synchronize(h.row())).resolves.toBe('failed');
+    expect(h.setSessionTitle).not.toHaveBeenCalled();
+  });
+
   it('keeps a timed out native write serialized until it settles', async () => {
     vi.useFakeTimers();
     try {
@@ -157,6 +181,7 @@ describe('SessionTitleSynchronizer', () => {
       const first = h.title.synchronize(h.row());
       await vi.advanceTimersByTimeAsync(15_000);
       await expect(first).resolves.toBe('failed');
+      expect(h.admission.tryClose(() => false)).toBe(false);
 
       h.changeRow({ name: 'Latest name' });
       const second = h.title.synchronize(h.row());
@@ -165,6 +190,7 @@ describe('SessionTitleSynchronizer', () => {
 
       lateReply.resolve({ title: 'Verify API' });
       await expect(second).resolves.toBe('synced');
+      expect(h.admission.tryClose(() => false)).toBe(true);
       expect(h.setSessionTitle).toHaveBeenNthCalledWith(2, {
         sessionId: 'native-id',
         title: 'Latest name',

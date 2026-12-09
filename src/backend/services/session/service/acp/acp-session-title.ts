@@ -32,6 +32,7 @@ export async function setInactiveAcpSessionTitle(
     providerSessionId: string;
     title: string;
     assertCurrent(): Promise<void>;
+    assertOwnership(): void;
   }
 ): Promise<'synced' | 'unsupported'> {
   return withAcpDiscoveryConnection(input, async (connection, capabilities, run) => {
@@ -39,6 +40,7 @@ export async function setInactiveAcpSessionTitle(
     if (!supportsAcpSessionTitle(capabilities)) {
       return 'unsupported';
     }
+    input.assertOwnership();
     await run(
       setAcpSessionTitle(connection, input.provider, input.providerSessionId, input.title),
       'session title update'

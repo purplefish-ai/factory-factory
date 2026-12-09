@@ -10,6 +10,7 @@ import { SessionStatus } from '@/shared/core';
 import { deferred } from '@/test-utils/deferred';
 import { noisePng } from '@/test-utils/image-fixtures';
 import { SessionProvider } from '@prisma-gen/client';
+import type { RequestTrustInfo } from './trpc';
 
 const mockSessionDataService = vi.hoisted(() => ({
   listProviderHistory: vi.fn(),
@@ -50,6 +51,7 @@ type SubagentRuntimeManager = Pick<
 function createCaller(options?: {
   acpRuntimeManager?: SubagentRuntimeManager;
   transcriptPage?: unknown;
+  requestTrust?: RequestTrustInfo;
 }) {
   const acpRuntimeManager = {
     isSessionWorking: vi.fn((id: string) => id === 's-working'),
@@ -88,11 +90,17 @@ function createCaller(options?: {
 
   return {
     caller: sessionRouter.createCaller({
+      requestTrust: options?.requestTrust,
       appContext: {
         services: {
           applicationUpdateAdmission,
           configService: {
             getMaxSessionsPerWorkspace: () => 2,
+            getCorsConfig: () => ({
+              allowedOrigins: ['http://localhost:3000'],
+              trustedLocalCidrs: [],
+            }),
+            getBackendHost: () => '0.0.0.0',
           },
           acpRuntimeManager: options?.acpRuntimeManager ?? acpRuntimeManager,
           chatImageStore,
@@ -347,6 +355,20 @@ describe('sessionRouter', () => {
       name: 'Review API',
     });
     expect(sessionLifecycleService.synchronizeTitle).toHaveBeenCalledExactlyOnceWith(saved);
+  });
+
+  it('lets remote callers rename locally without contacting the provider', async () => {
+    const saved = { id: 's1', name: 'Review API', providerSessionId: 'provider-conversation' };
+    const { caller, sessionLifecycleService } = createCaller({
+      requestTrust: { remoteAddress: '203.0.113.42', isLocal: false },
+    });
+    mockSessionDataService.updateAgentSession.mockResolvedValueOnce(saved);
+
+    await expect(caller.updateSession({ id: 's1', name: 'Review API' })).resolves.toEqual(saved);
+    expect(mockSessionDataService.updateAgentSession).toHaveBeenCalledExactlyOnceWith('s1', {
+      name: 'Review API',
+    });
+    expect(sessionLifecycleService.synchronizeTitle).not.toHaveBeenCalled();
   });
 
   it('renames an unlinked chat without contacting its provider', async () => {
