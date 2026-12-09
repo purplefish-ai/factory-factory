@@ -35,7 +35,7 @@ There is no barrel. Production code elsewhere imports only these, by importer:
   and `listVisibleReviewRequests`. Other code uses the built `RatchetService`.
 - `src/backend/orchestration/domain-bridges.orchestrator.ts`: the delivery and
   observation ports (`pr-*-dependencies.ts`, `pr-event-delivery-port.ts`),
-  `wakePRDelivery`, `observeMonitoredPR`, `resetStablePRBackoff` and
+  `wakePRDelivery`, `observePRWithOutcome`, `resetStablePRBackoff` and
   `listVisibleReviewRequests`.
 - `src/backend/orchestration/snapshots/`: the `RATCHET_*` events and the
   `RatchetService` type, both defined in `ratchet.service.ts` here.

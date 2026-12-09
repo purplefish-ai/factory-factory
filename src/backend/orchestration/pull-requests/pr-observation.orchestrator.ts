@@ -83,6 +83,14 @@ export function resetStablePRBackoff(ports: PRObservationPorts, workspaceId: str
     }
   }
 }
+export async function observeMonitoredPR(
+  ports: PRObservationPorts,
+  target: PRTarget,
+  options?: { signal?: AbortSignal; force?: boolean }
+): Promise<boolean> {
+  return (await observePRWithOutcome(ports, target, options)).applied;
+}
+
 /**
  * Observe one attached PR. Unforced (automatic) observations are throttled: they
  * reuse an observation accepted in the last 90 seconds, apply the background
@@ -92,11 +100,11 @@ export function resetStablePRBackoff(ports: PRObservationPorts, workspaceId: str
  * delivery freshness checks, which must always read GitHub; a forced read also
  * returns the PR to the normal cadence.
  */
-export async function observeMonitoredPR(
+export async function observePRWithOutcome(
   ports: PRObservationPorts,
   target: PRTarget,
   options?: { signal?: AbortSignal; force?: boolean }
-): Promise<boolean> {
+): Promise<ObservationOutcome> {
   const force = options?.force ?? false;
   const { recent, observing } = observationState(ports);
   const key = `${target.workspaceId}:${target.prId}`;
@@ -104,7 +112,7 @@ export async function observeMonitoredPR(
   while (existing) {
     const outcome = await existing.promise;
     if (!force || existing.forced || outcome.fetched) {
-      return outcome.applied;
+      return outcome;
     }
     // The in-flight automatic observation kept committed facts without reading
     // GitHub; an explicit refresh must still fetch, so start (or join) a forced one.
@@ -117,7 +125,7 @@ export async function observeMonitoredPR(
   };
   observing.set(key, own);
   try {
-    return (await own.promise).applied;
+    return await own.promise;
   } finally {
     if (observing.get(key) === own) {
       observing.delete(key);

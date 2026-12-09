@@ -156,7 +156,7 @@ async function attachment(path: 'manual' | 'discovery' | 'agent') {
         workspace.attachDiscoveredPRsIfClaimMatches(id, claim, urls),
     },
     // Only provider observation is fake; attachment, claims and database commits are real.
-    observe: async () => false,
+    observe: async () => ({ applied: false, fetched: true }),
   });
   const id = h.claim.reservedWorkspaceId;
   const url = 'https://github.com/org/repo/pull/42';
