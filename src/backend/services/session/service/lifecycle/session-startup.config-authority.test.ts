@@ -241,6 +241,26 @@ describe('final startup configuration durability and access', () => {
     }
   );
 
+  it('attaches provider history with its native model and the workspace access preset', async () => {
+    const h = setupStartupConfig();
+    h.handle.configOptions = startupConfigOptions('second', 'agent-full-access');
+
+    await expect(
+      h.service.getOrCreateSessionClient(h.session.id, { attachProviderHistory: true })
+    ).resolves.toBe(h.handle);
+
+    expect(h.runtimeManager.getOrCreateClient).toHaveBeenCalledWith(
+      h.session.id,
+      expect.objectContaining({ model: undefined, resumePolicy: 'require_existing' }),
+      expect.any(Object),
+      expect.any(Object)
+    );
+    expect(h.sessionConfigService.applyStartupModel).not.toHaveBeenCalled();
+    expect(h.sessionConfigService.applyConfiguredPermissionPreset).toHaveBeenCalledOnce();
+    expect(h.row().model).toBe('second');
+    expect(h.sendSessionMessage).not.toHaveBeenCalled();
+  });
+
   it('retains saved access at final readiness when strict existing-conversation startup skips current defaults', async () => {
     const h = setupStartupConfig();
     h.setSession({

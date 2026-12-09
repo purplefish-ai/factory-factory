@@ -1,5 +1,8 @@
 import { ApplicationError } from '@/backend/lib/application-error';
-import { codexAccountService } from '@/backend/services/codex-accounts';
+import {
+  codexAccountService,
+  NATIVE_DEFAULT_CODEX_ACCOUNT_ID,
+} from '@/backend/services/codex-accounts';
 import { agentSessionLaunchOriginAccessor } from '@/backend/services/session/resources/agent-session-launch-origin.accessor';
 import {
   agentSessionAccessor,
@@ -15,11 +18,13 @@ import {
 } from '@/backend/services/session/resources/closed-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
+import { listAcpProviderHistory } from '@/backend/services/session/service/acp';
 import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
 } from '@/backend/services/session/service/archive/closed-session-reader';
 import { createSessionLaunchMetadata } from '@/backend/services/session/service/data/session-launch-settings';
+import { resolveSessionProviderAccount } from '@/backend/services/session/service/providers/session-provider-account';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type {
   AcquirePRDedicatedSessionInput,
@@ -86,6 +91,61 @@ export interface SessionDataDependencies {
 
 class SessionDataImplementation {
   constructor(private readonly dependencies: SessionDataDependencies) {}
+
+  async listProviderHistory(input: {
+    provider: SessionProvider;
+    accountId?: string;
+    cwd: string;
+    cursor?: string;
+  }) {
+    const account = await resolveSessionProviderAccount(
+      {
+        provider: input.provider,
+        codexAccountId:
+          input.provider === 'CODEX' ? (input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID) : null,
+        claudeAccountId: input.provider === 'CLAUDE' ? (input.accountId ?? null) : null,
+      },
+      input.cwd
+    );
+    return listAcpProviderHistory({ ...input, ...account });
+  }
+
+  async acquireProviderHistorySession(input: {
+    workspaceId: string;
+    provider: SessionProvider;
+    accountId?: string;
+    providerSessionId: string;
+    cwd: string;
+    title: string | null;
+    maxSessions: number;
+  }) {
+    const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
+      workspaceId: input.workspaceId,
+      explicitProvider: input.provider,
+    });
+    const result = await this.withAccountBinding(
+      defaults,
+      input.provider === 'CODEX'
+        ? { codexAccountId: input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID }
+        : { claudeAccountId: input.accountId, selectClaudeAccount: false },
+      (accounts) =>
+        agentSessionAccessor.acquireProviderHistorySession({
+          ...defaults,
+          ...accounts,
+          workspaceId: input.workspaceId,
+          providerSessionId: input.providerSessionId,
+          alternateProviderSessionIds:
+            input.provider === 'CODEX' ? [`sess_${input.providerSessionId}`] : undefined,
+          providerProjectPath: input.cwd,
+          name: input.title ?? undefined,
+          workflow: 'followup',
+          maxSessions: input.maxSessions,
+        })
+    );
+    return 'session' in result
+      ? { ...result, session: toAgentSessionRecord(result.session) }
+      : result;
+  }
 
   // Agent sessions
 

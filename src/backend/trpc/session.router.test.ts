@@ -9,6 +9,8 @@ import { noisePng } from '@/test-utils/image-fixtures';
 import { SessionProvider } from '@prisma-gen/client';
 
 const mockSessionDataService = vi.hoisted(() => ({
+  listProviderHistory: vi.fn(),
+  acquireProviderHistorySession: vi.fn(),
   findAgentSessionsByWorkspaceId: vi.fn(),
   findAgentSessionById: vi.fn(),
   createAgentSession: vi.fn(),
@@ -52,6 +54,7 @@ function createCaller(options?: {
   };
   const sessionLifecycleService = {
     startSession: vi.fn(async () => undefined),
+    getOrCreateSessionClient: vi.fn(async () => undefined),
     stopSession: vi.fn(async () => undefined),
     persistClosedSession: vi.fn(async () => undefined),
     ensureSubagentBrowseSession: vi.fn(async () => false),
@@ -87,6 +90,9 @@ function createCaller(options?: {
           sessionLifecycleService,
           sessionDomainService,
           sessionDataService: mockSessionDataService,
+          workspaceDataService: {
+            findById: async () => ({ status: 'READY', worktreePath: '/work/example' }),
+          },
           terminalSessionService: {
             findWorkspaceSessions: mockSessionDataService.findTerminalSessionsByWorkspaceId,
             findSession: mockSessionDataService.findTerminalSessionById,
@@ -138,6 +144,130 @@ describe('sessionRouter', () => {
     mockSessionDataService.createAgentSessionWithinWorkspaceLimit.mockResolvedValue({
       outcome: 'created',
       session: { id: 's-new', workspaceId: 'w1' },
+    });
+  });
+
+  describe('opening provider history', () => {
+    const selection = {
+      workspaceId: 'workspace-1',
+      provider: 'CLAUDE' as const,
+      accountId: 'claude-profile',
+      providerSessionId: 'provider-conversation',
+      cursor: 'second-page',
+    };
+
+    beforeEach(() => {
+      mockSessionDataService.listProviderHistory.mockResolvedValue({
+        supported: true,
+        sessions: [{ sessionId: selection.providerSessionId, title: 'Existing chat' }],
+        nextCursor: null,
+      });
+    });
+
+    it('revalidates the original account and page, then attaches the stored conversation', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      mockSessionDataService.acquireProviderHistorySession.mockResolvedValue({
+        outcome: 'created',
+        session: { id: 'session-1' },
+      });
+      await expect(caller.openProviderHistorySession(selection)).resolves.toEqual({
+        id: 'session-1',
+      });
+      expect(mockSessionDataService.listProviderHistory).toHaveBeenCalledWith({
+        provider: 'CLAUDE',
+        accountId: 'claude-profile',
+        cwd: '/work/example',
+        cursor: 'second-page',
+      });
+      expect(mockSessionDataService.acquireProviderHistorySession).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceId: 'workspace-1',
+          provider: 'CLAUDE',
+          accountId: 'claude-profile',
+          providerSessionId: 'provider-conversation',
+        })
+      );
+      expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledWith('session-1', {
+        attachProviderHistory: true,
+        assertCurrent: expect.any(Function),
+      });
+      expect(sessionLifecycleService.startSession).not.toHaveBeenCalled();
+    });
+
+    it('returns an existing tab without starting a competing writer', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      mockSessionDataService.acquireProviderHistorySession.mockResolvedValue({
+        outcome: 'existing',
+        session: { id: 'session-1' },
+      });
+      await expect(caller.openProviderHistorySession(selection)).resolves.toEqual({
+        id: 'session-1',
+      });
+      expect(sessionLifecycleService.getOrCreateSessionClient).not.toHaveBeenCalled();
+    });
+
+    it('coalesces concurrent opens and hides the new tab until startup finishes', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      const loading = deferred<void>();
+      const started = deferred<void>();
+      sessionLifecycleService.getOrCreateSessionClient.mockImplementationOnce(async () => {
+        started.resolve();
+        await loading.promise;
+      });
+      mockSessionDataService.acquireProviderHistorySession.mockResolvedValue({
+        outcome: 'created',
+        session: { id: 'session-opening' },
+      });
+      mockSessionDataService.findAgentSessionsByWorkspaceId.mockResolvedValue([
+        { id: 'session-opening' },
+      ]);
+
+      const first = caller.openProviderHistorySession(selection);
+      await started.promise;
+      const second = caller.openProviderHistorySession(selection);
+      try {
+        await expect(caller.listSessions({ workspaceId: selection.workspaceId })).resolves.toEqual(
+          []
+        );
+      } finally {
+        loading.resolve();
+      }
+      await expect(Promise.all([first, second])).resolves.toEqual([
+        { id: 'session-opening' },
+        { id: 'session-opening' },
+      ]);
+      expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledOnce();
+      await expect(
+        caller.listSessions({ workspaceId: selection.workspaceId })
+      ).resolves.toMatchObject([{ id: 'session-opening' }]);
+    });
+
+    it('rejects a selection missing from its account and worktree page', async () => {
+      const { caller } = createCaller();
+      mockSessionDataService.listProviderHistory.mockResolvedValue({
+        supported: true,
+        sessions: [],
+        nextCursor: null,
+      });
+      await expect(caller.openProviderHistorySession(selection)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+      expect(mockSessionDataService.acquireProviderHistorySession).not.toHaveBeenCalled();
+    });
+
+    it('rolls back a new tab when the provider refuses to load it', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      mockSessionDataService.acquireProviderHistorySession.mockResolvedValue({
+        outcome: 'created',
+        session: { id: 'session-held' },
+      });
+      sessionLifecycleService.getOrCreateSessionClient.mockRejectedValueOnce(
+        new Error('Thread is open in another client')
+      );
+      await expect(caller.openProviderHistorySession(selection)).rejects.toThrow(
+        'Thread is open in another client'
+      );
+      expect(mockSessionDataService.deleteAgentSession).toHaveBeenCalledWith('session-held');
     });
   });
 

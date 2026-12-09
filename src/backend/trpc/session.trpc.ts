@@ -13,6 +13,11 @@ import { providerPlanUsageSchema, usageProviderSchema } from '@/shared/provider-
 import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
 import { SessionProvider } from '@prisma-gen/client';
 import {
+  isPendingProviderHistoryTab,
+  providerHistoryProcedures,
+} from './provider-history.procedures';
+import { startFreshAgentSession } from './session-start-rollback';
+import {
   assertTrustedLocalContext,
   type Context,
   publicProcedure,
@@ -127,30 +132,6 @@ async function createAdmittedAgentSession(
   return session;
 }
 
-async function rollbackCreatedSession(
-  sessionId: string,
-  sessionDataService: Context['appContext']['services']['sessionDataService'],
-  sessionDomainService: Context['appContext']['services']['sessionDomainService']
-) {
-  sessionDomainService.clearSession(sessionId);
-
-  try {
-    await sessionDataService.deleteAgentSession(sessionId);
-  } catch {
-    try {
-      await sessionDataService.updateAgentSession(sessionId, {
-        status: SessionStatus.FAILED,
-        providerProcessPid: null,
-        providerMetadata: {
-          rollbackReason: 'startup_failed_after_create',
-        },
-      });
-    } catch {
-      // Preserve the startup error even if rollback cleanup cannot repair the row.
-    }
-  }
-}
-
 export const sessionRouter = router({
   getLaunchOptions: trustedLocalProcedure
     .input(
@@ -218,6 +199,8 @@ export const sessionRouter = router({
 
   // Sessions
 
+  ...providerHistoryProcedures,
+
   // List sessions for a workspace
   listSessions: publicProcedure
     .input(
@@ -235,10 +218,12 @@ export const sessionRouter = router({
         filters
       );
       // Augment sessions with real-time working status from in-memory process state
-      return sessions.map((session) => ({
-        ...session,
-        isWorking: acpRuntimeManager.isSessionWorking(session.id),
-      }));
+      return sessions
+        .filter((session) => !isPendingProviderHistoryTab(session.id))
+        .map((session) => ({
+          ...session,
+          isWorking: acpRuntimeManager.isSessionWorking(session.id),
+        }));
     }),
 
   // Get session by ID
@@ -321,28 +306,11 @@ export const sessionRouter = router({
       })
     )
     .mutation(async ({ ctx, input }) => {
-      const { sessionDataService, sessionLifecycleService, sessionDomainService } =
-        ctx.appContext.services;
+      const { sessionDataService, sessionLifecycleService } = ctx.appContext.services;
       const session = await createAgentSessionFromInput(ctx, input);
-
-      try {
-        await sessionLifecycleService.startSession(session.id, {
-          initialPrompt: input.initialPrompt,
-        });
-      } catch (error) {
-        try {
-          await sessionLifecycleService.stopSession(session.id, {
-            cleanupTransientRatchetSession: false,
-            recordLifecycleEvent: false,
-          });
-        } catch {
-          // Best-effort runtime cleanup; preserve the startup error.
-        }
-
-        await rollbackCreatedSession(session.id, sessionDataService, sessionDomainService);
-
-        throw error;
-      }
+      await startFreshAgentSession(ctx, session.id, () =>
+        sessionLifecycleService.startSession(session.id, { initialPrompt: input.initialPrompt })
+      );
 
       return (await sessionDataService.findAgentSessionById(session.id)) ?? session;
     }),

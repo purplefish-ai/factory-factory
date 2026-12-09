@@ -82,7 +82,7 @@ export const sessionModules: Record<
       "Owns a session's provider configuration (model, mode, reasoning, access): applies it at startup, serializes live edits, persists snapshots and serves launch options.",
   },
   data: {
-    dependsOn: ['accounts', 'acp', 'archive', 'errors', 'store'],
+    dependsOn: ['accounts', 'acp', 'archive', 'errors', 'providers', 'store'],
     description:
       'Reads and writes session records through the capsule accessors, resolves session providers and launch settings, and loads Claude and Codex history files into transcripts.',
   },

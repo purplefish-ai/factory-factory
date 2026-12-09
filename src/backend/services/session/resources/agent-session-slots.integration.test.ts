@@ -118,3 +118,36 @@ it('names the same busiest workspace on every read when two hold as many slots',
     slotCount: 7,
   });
 });
+
+it('reserves one history tab for concurrent openings and reuses it at capacity', async () => {
+  const workspace = await createWorkspace('provider-history', 'READY');
+  const input = {
+    workspaceId: workspace.id,
+    providerProjectPath: '/tmp/w/provider-history',
+    providerSessionId: 'native-thread',
+    provider: 'CLAUDE',
+    model: 'sonnet',
+    workflow: 'followup',
+    maxSessions: 1,
+  } as const;
+
+  const [first, second] = await Promise.all([
+    agentSessionAccessor.acquireProviderHistorySession(input),
+    agentSessionAccessor.acquireProviderHistorySession(input),
+  ]);
+
+  expect(first).toMatchObject({ outcome: 'created' });
+  expect(second).toMatchObject({
+    outcome: 'existing',
+    session: 'session' in first ? { id: first.session.id } : undefined,
+  });
+  await expect(
+    agentSessionAccessor.acquireProviderHistorySession({ ...input, providerSessionId: 'another' })
+  ).resolves.toEqual({ outcome: 'limit_reached' });
+  await expect(
+    agentSessionAccessor.acquireProviderHistorySession({
+      ...input,
+      providerProjectPath: '/tmp/elsewhere',
+    })
+  ).resolves.toEqual({ outcome: 'workspace_unavailable' });
+});
