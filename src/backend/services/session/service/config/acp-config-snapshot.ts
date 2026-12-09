@@ -1,51 +1,17 @@
 import { z } from 'zod';
 import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
-import { normalizeSessionConfigOptions } from '@/backend/services/session/service/acp/acp-session-config-options';
+import {
+  normalizeSessionConfigOptions,
+  strictAcpConfigOptionSchema,
+} from '@/backend/services/session/service/acp/acp-session-config-options';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
-
-const extensionMetadataSchema = z.record(z.string(), z.unknown()).nullish();
-const selectValueSchema = z.object({
-  value: z.string(),
-  name: z.string(),
-  description: z.string().nullish(),
-  _meta: extensionMetadataSchema,
-});
-const selectGroupSchema = z.object({
-  group: z.string(),
-  name: z.string(),
-  options: z.array(selectValueSchema),
-  _meta: extensionMetadataSchema,
-});
-const configOptionFields = {
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullish(),
-  category: z.string().nullish(),
-  _meta: extensionMetadataSchema,
-};
-
-// ACP select validators silently drop malformed group
-// entries internally. Persisted snapshots must reject the whole invalid value.
-const storedConfigOptionSchema = z.discriminatedUnion('type', [
-  z.object({
-    ...configOptionFields,
-    type: z.literal('select'),
-    currentValue: z.string(),
-    options: z.union([z.array(selectValueSchema), z.array(selectGroupSchema)]),
-  }),
-  z.object({
-    ...configOptionFields,
-    type: z.literal('boolean'),
-    currentValue: z.boolean(),
-  }),
-]) satisfies z.ZodType<SessionConfigOption>;
 
 const storedAcpConfigSnapshotSchema = z.object({
   provider: z.enum(['CLAUDE', 'CODEX']),
   providerSessionId: z.string().min(1),
   capturedAt: z.string().catch(new Date(0).toISOString()),
-  configOptions: z.array(storedConfigOptionSchema),
+  configOptions: z.array(strictAcpConfigOptionSchema),
   observedModelId: z.string().optional().catch(undefined),
 });
 

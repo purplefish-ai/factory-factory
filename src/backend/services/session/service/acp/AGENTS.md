@@ -74,6 +74,10 @@ and `fetchSessionLaunchOptionsFromAcp`.
   lists models from the app server, and the probe rejects permission and
   elicitation requests. `claude-model-catalog-loader.test.ts`,
   `codex-model-catalog-loader.test.ts`, `session-launch-options-probe.test.ts`.
+- Launch discovery uses `session/options` when advertised and sufficient for the
+  requested model. Missing or invalid options, model switches, and uncached
+  sweeps use a disposable session within the same creation budget. Report a
+  usable query result before opening a session for a background sweep.
 - The adapter runs `CLAUDE_CODE_EXECUTABLE` when set; the direct SDK queries
   (plan usage, `../inference/`) run it only in the dev sandbox, because the SDK
   and its bundled CLI are a version-locked pair a user's own CLI could break.

@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { createLogger } from '@/backend/services/logger.service';
 import type {
   SessionConfigOption,
@@ -10,6 +11,43 @@ import { formatClaudeModelOptionName } from './claude-model-options';
 
 const logger = createLogger('acp-session-config-options');
 const REQUIRED_CONFIG_CATEGORIES = ['model', 'mode'] as const;
+
+const extensionMetadataSchema = z.record(z.string(), z.unknown()).nullish();
+const selectValueSchema = z.object({
+  value: z.string(),
+  name: z.string(),
+  description: z.string().nullish(),
+  _meta: extensionMetadataSchema,
+});
+const selectGroupSchema = z.object({
+  group: z.string(),
+  name: z.string(),
+  options: z.array(selectValueSchema),
+  _meta: extensionMetadataSchema,
+});
+const configOptionFields = {
+  id: z.string(),
+  name: z.string(),
+  description: z.string().nullish(),
+  category: z.string().nullish(),
+  _meta: extensionMetadataSchema,
+};
+
+// ACP select validators can drop malformed group entries. Reject the entire
+// option when it is read from a saved snapshot or an options query.
+export const strictAcpConfigOptionSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...configOptionFields,
+    type: z.literal('select'),
+    currentValue: z.string(),
+    options: z.union([z.array(selectValueSchema), z.array(selectGroupSchema)]),
+  }),
+  z.object({
+    ...configOptionFields,
+    type: z.literal('boolean'),
+    currentValue: z.boolean(),
+  }),
+]) satisfies z.ZodType<SessionConfigOption>;
 
 // Older providers may still send the retired model-state response alongside modes.
 type LegacySessionModelState = {
@@ -189,7 +227,7 @@ function fallbackSessionConfigOptions(
 
 export function requireSessionConfigOptions(
   provider: string,
-  sessionSource: 'newSession' | 'loadSession' | 'setSessionConfigOption',
+  sessionSource: 'newSession' | 'loadSession' | 'setSessionConfigOption' | 'session/options',
   sessionResult: SessionResultWithFallbackState
 ): SessionConfigOption[] {
   let configOptions = Array.isArray(sessionResult.configOptions) ? sessionResult.configOptions : [];

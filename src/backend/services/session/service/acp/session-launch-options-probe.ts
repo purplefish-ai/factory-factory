@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { Readable, Writable } from 'node:stream';
+import { z } from 'zod';
 import { createLogger, getCurrentProcessEnv } from '@/backend/services/logger.service';
 import type {
   SessionConfigOption,
@@ -11,7 +12,7 @@ import {
   isReasoningConfigOption,
 } from './acp-config-option-identification';
 import { createAcpConnection } from './acp-connection';
-import { applyAcpStartupModel } from './acp-model-selection';
+import { applyAcpStartupModel, resolveAcpModelSelection } from './acp-model-selection';
 import {
   createAcpSpawnError,
   resolveProviderAcpSpawnCommand,
@@ -19,7 +20,10 @@ import {
   withTimeout,
 } from './acp-runtime-spawn';
 import { ndJsonStream, PROTOCOL_VERSION } from './acp-sdk-values';
-import { requireSessionConfigOptions } from './acp-session-config-options';
+import {
+  requireSessionConfigOptions,
+  strictAcpConfigOptionSchema,
+} from './acp-session-config-options';
 import { timeLaunchDiscovery } from './launch-discovery-timing';
 
 /** Native observations crossing the ACP boundary; application defaults are applied by lifecycle. */
@@ -48,6 +52,7 @@ const MAX_ADDITIONAL_MODELS = 64;
 // The whole sweep shares one budget so a slow provider cannot hold a
 // discovery slot for minutes; whatever was captured by then is kept.
 const SWEEP_BUDGET_MS = 60_000;
+const sessionOptionsSchema = z.object({ configOptions: z.array(strictAcpConfigOptionSchema) });
 function choices(option: SessionConfigOption | undefined): SessionConfigSelectOption[] {
   return option?.type === 'select'
     ? option.options.flatMap((entry) => ('group' in entry ? entry.options : [entry]))
@@ -143,6 +148,33 @@ function withoutThinkingDefaults(options: NativeSessionLaunchOptions): NativeSes
   return { ...options, reasoning: { options: options.reasoning.options } };
 }
 
+function additionalModels(
+  input: ProbeInput,
+  config: SessionConfigOption[],
+  requestedModel: string
+): readonly string[] {
+  return (
+    input.selectAdditionalModels?.(
+      choices(config.find((option) => option.category === 'model' || option.id === 'model'))
+        .map((choice) => choice.value)
+        .filter((model) => model !== requestedModel)
+    ) ?? []
+  ).slice(0, MAX_ADDITIONAL_MODELS);
+}
+
+function launchOptionsFromQuery(input: ProbeInput, response: unknown) {
+  const parsed = sessionOptionsSchema.parse(response);
+  const config = requireSessionConfigOptions(input.provider, 'session/options', parsed);
+  const requested = launchOptionsFromConfig(input.provider, config);
+  if (
+    input.model &&
+    resolveAcpModelSelection(input.provider, config, input.model).value !== requested.model
+  ) {
+    return undefined;
+  }
+  return { config, requested };
+}
+
 /** Disposable native configuration discovery. No prompt is submitted. */
 async function probeLaunchOptions(
   input: ProbeInput,
@@ -193,8 +225,10 @@ async function probeLaunchOptions(
   );
   const rejectCallback = (): Promise<never> =>
     Promise.reject(new Error('Launch discovery cannot service provider callbacks'));
+  const measure = <T>(description: string, operation: () => Promise<T>) =>
+    timeLaunchDiscovery(description, { provider: input.provider, model: input.model }, operation);
   const run = <T>(promise: Promise<T>, description: string, timeoutMs = TIMEOUT_MS) =>
-    timeLaunchDiscovery(description, { provider: input.provider, model: input.model }, () =>
+    measure(description, () =>
       Promise.race([withTimeout({ promise, timeoutMs, description }), failed])
     );
   let sessionId: string | undefined;
@@ -203,7 +237,7 @@ async function probeLaunchOptions(
     if (!(child.stdout && child.stdin)) {
       throw new Error('Launch discovery subprocess stdio unavailable');
     }
-    connection = createAcpConnection(
+    const activeConnection = createAcpConnection(
       {
         sessionUpdate: () => Promise.resolve(),
         requestPermission: rejectCallback,
@@ -215,10 +249,11 @@ async function probeLaunchOptions(
         Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
       )
     );
+    connection = activeConnection;
     // SDK.closed is logical closure; actual child close remains mandatory.
     retainLifetime(Promise.all([childClosed, connection.closed]).then(() => undefined));
 
-    await run(
+    const initialized = await run(
       connection.initialize({
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: {},
@@ -226,6 +261,38 @@ async function probeLaunchOptions(
       }),
       'launch discovery initialize'
     );
+    const creationDeadline = Date.now() + SESSION_CREATION_TIMEOUT_MS;
+    let deliveredFromQuery = false;
+    if (initialized.agentCapabilities?.sessionCapabilities?.options != null) {
+      input.signal?.throwIfAborted();
+      const request = new AbortController();
+      const signal = input.signal
+        ? AbortSignal.any([input.signal, request.signal])
+        : request.signal;
+      const description = 'launch discovery session options';
+      const optionsResponse = measure(description, () =>
+        withTimeout({
+          promise: activeConnection.sessionOptions({ cwd }, signal),
+          timeoutMs: TIMEOUT_MS,
+          description,
+        })
+      )
+        .then((response) => launchOptionsFromQuery(input, response))
+        .catch(() => undefined);
+      const queried = await Promise.race([optionsResponse, failed]).finally(() => request.abort());
+      input.signal?.throwIfAborted();
+      // The query describes the current model only. A requested model switch
+      // or an uncached model sweep still needs the existing disposable session.
+      if (queried) {
+        const models = additionalModels(input, queried.config, queried.requested.model);
+        deliver(queried.requested);
+        deliveredFromQuery = true;
+        if (models.length === 0) {
+          return [];
+        }
+      }
+    }
+    input.signal?.throwIfAborted();
     const session = await run(
       connection.newSession({
         cwd,
@@ -246,11 +313,10 @@ async function probeLaunchOptions(
           : {}),
       }),
       'launch discovery session creation',
-      SESSION_CREATION_TIMEOUT_MS
+      Math.max(1, creationDeadline - Date.now())
     );
     sessionId = session.sessionId;
     const providerSessionId = sessionId;
-    const activeConnection = connection;
     const config = await run(
       applyAcpStartupModel({
         connection,
@@ -262,14 +328,10 @@ async function probeLaunchOptions(
       'launch discovery model selection'
     );
     const requested = launchOptionsFromConfig(input.provider, config);
-    deliver(requested);
-    const models = (
-      input.selectAdditionalModels?.(
-        choices(config.find((option) => option.category === 'model' || option.id === 'model'))
-          .map((choice) => choice.value)
-          .filter((model) => model !== requested.model)
-      ) ?? []
-    ).slice(0, MAX_ADDITIONAL_MODELS);
+    if (!deliveredFromQuery) {
+      deliver(requested);
+    }
+    const models = additionalModels(input, config, requested.model);
     if (models.length === 0) {
       return [];
     }

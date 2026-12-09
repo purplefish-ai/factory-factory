@@ -29,6 +29,7 @@ export type {
   SessionConfigSelectOption,
   SessionModeState,
   SessionNotification,
+  SessionOptionsRequest,
   SessionUpdate,
   SetSessionConfigOptionRequest,
   SetSessionModeRequest,

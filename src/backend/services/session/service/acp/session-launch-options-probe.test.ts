@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   spawn: vi.fn(),
   initialize: vi.fn(),
   newSession: vi.fn(),
+  sessionOptions: vi.fn(),
   set: vi.fn(),
   ext: vi.fn(),
   close: vi.fn(),
@@ -46,6 +47,7 @@ vi.mock('./acp-connection', () => ({
     return {
       initialize: mocks.initialize,
       newSession: mocks.newSession,
+      sessionOptions: mocks.sessionOptions,
       setSessionConfigOption: mocks.set,
       extMethod: mocks.ext,
       close: mocks.close,
@@ -115,6 +117,154 @@ describe('native launch capability discovery', () => {
         defaultValue: 'default',
       },
       planMode: { supported: true, selected: true },
+    });
+  });
+  describe('session/options', () => {
+    beforeEach(() => {
+      const child = createMockChildProcess();
+      exitChildAfterSigterm(child);
+      mocks.spawn.mockReturnValue(child);
+      mocks.initialize.mockResolvedValue({
+        agentCapabilities: { sessionCapabilities: { options: {} } },
+      });
+      mocks.sessionOptions.mockResolvedValue({ configOptions: config() });
+    });
+
+    it('discovers the current model without creating or closing a provider session', async () => {
+      const selectAdditionalModels = vi.fn(() => []);
+      const probe = startProbe({ provider: 'CLAUDE', model: 'sonnet', selectAdditionalModels });
+
+      expect(await probe.result).toMatchObject({
+        model: 'sonnet',
+        reasoning: { defaultValue: 'default' },
+        planMode: { supported: true, selected: false },
+      });
+      expect(await probe.additional).toEqual([]);
+      await probe.drained;
+      expect(mocks.sessionOptions).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ cwd: expect.any(String) }),
+        expect.any(AbortSignal)
+      );
+      expect(selectAdditionalModels).toHaveBeenCalledExactlyOnceWith(['opus']);
+      expect(mocks.newSession).not.toHaveBeenCalled();
+      expect(mocks.ext).not.toHaveBeenCalled();
+    });
+
+    it('uses the disposable session when the adapter omits the capability', async () => {
+      mocks.initialize.mockResolvedValue({ agentCapabilities: { sessionCapabilities: {} } });
+      const probe = startProbe({ provider: 'CODEX' });
+
+      expect((await probe.result).model).toBe('sonnet');
+      await probe.drained;
+      expect(mocks.sessionOptions).not.toHaveBeenCalled();
+      expect(mocks.newSession).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      { configOptions: [] },
+      { configOptions: [...config(), { ...config()[0], options: [{ value: 1 }] }] },
+    ])('uses the disposable session for an unusable options response', async (response) => {
+      mocks.sessionOptions.mockResolvedValue(response);
+      const probe = startProbe({ provider: 'CLAUDE' });
+
+      expect((await probe.result).model).toBe('sonnet');
+      await probe.drained;
+      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
+      expect(mocks.newSession).toHaveBeenCalledOnce();
+    });
+
+    it('uses the disposable session when the query fails', async () => {
+      mocks.sessionOptions.mockRejectedValue(new Error('Method not found'));
+      const probe = startProbe({ provider: 'CLAUDE' });
+
+      expect((await probe.result).model).toBe('sonnet');
+      await probe.drained;
+      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
+      expect(mocks.newSession).toHaveBeenCalledOnce();
+    });
+
+    it('cancels a stalled options query before falling back within the session creation deadline', async () => {
+      vi.useFakeTimers();
+      try {
+        const query = deferred<AbortSignal>();
+        const creating = deferred<unknown>();
+        mocks.sessionOptions.mockImplementation((_params, signal: AbortSignal) => {
+          query.resolve(signal);
+          return new Promise(() => undefined);
+        });
+        mocks.newSession.mockReturnValue(creating.promise);
+        const probe = startProbe({ provider: 'CLAUDE' });
+        const result = expect(probe.result).rejects.toThrow('session creation timed out');
+
+        await vi.advanceTimersByTimeAsync(0);
+        const querySignal = await query.promise;
+        await vi.advanceTimersByTimeAsync(30_000);
+        expect(querySignal.aborted).toBe(true);
+        expect(mocks.newSession).toHaveBeenCalledOnce();
+        await vi.advanceTimersByTimeAsync(90_000);
+        await result;
+        await probe.drained;
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('propagates a subprocess failure without attempting session creation', async () => {
+      const child = createMockChildProcess();
+      exitChildAfterSigterm(child);
+      mocks.spawn.mockReturnValue(child);
+      mocks.sessionOptions.mockImplementation(async () => {
+        child.emit('error', new Error('Lost subprocess'));
+        return new Promise(() => undefined);
+      });
+
+      const probe = startProbe({ provider: 'CLAUDE' });
+      await expect(probe.result).rejects.toThrow('Lost subprocess');
+      await probe.drained;
+      expect(mocks.newSession).not.toHaveBeenCalled();
+    });
+
+    it('uses the disposable session to discover another model', async () => {
+      const probe = startProbe({ provider: 'CLAUDE', model: 'opus' });
+
+      expect((await probe.result).model).toBe('opus');
+      await probe.drained;
+      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
+      expect(mocks.newSession).toHaveBeenCalledOnce();
+    });
+
+    it('reports the queried options before creating a session for an uncached model sweep', async () => {
+      const creating = deferred<{ sessionId: string; configOptions: SessionConfigOption[] }>();
+      mocks.newSession.mockReturnValue(creating.promise);
+      const probe = startProbe({ provider: 'CLAUDE', selectAdditionalModels: (models) => models });
+
+      try {
+        const first = await Promise.race([
+          probe.result.then((result) => result.model),
+          new Promise((resolve) => setImmediate(() => resolve('still discovering'))),
+        ]);
+        expect(first).toBe('sonnet');
+      } finally {
+        creating.resolve({ sessionId: 'probe', configOptions: config() });
+        await probe.drained;
+      }
+      expect(await probe.additional).toEqual([expect.objectContaining({ model: 'opus' })]);
+      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
+      expect(mocks.newSession).toHaveBeenCalledOnce();
+    });
+
+    it('does not create a provider session after cancellation during the options query', async () => {
+      const controller = new AbortController();
+      mocks.sessionOptions.mockImplementation(async () => {
+        controller.abort(new Error('Discovery stopped'));
+        throw new Error('Request cancelled');
+      });
+      const probe = startProbe({ provider: 'CLAUDE', signal: controller.signal });
+
+      await expect(probe.result).rejects.toThrow('Discovery stopped');
+      await probe.drained;
+      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
+      expect(mocks.newSession).not.toHaveBeenCalled();
     });
   });
   it('uses the caller-resolved Codex environment without resolving account services in ACP', async () => {

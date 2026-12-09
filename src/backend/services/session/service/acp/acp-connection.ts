@@ -10,6 +10,7 @@ import type {
   RequestPermissionRequest,
   RequestPermissionResponse,
   SessionNotification,
+  SessionOptionsRequest,
   SetSessionConfigOptionRequest,
   SetSessionModeRequest,
   Stream,
@@ -58,6 +59,11 @@ export function createAcpConnection(handler: AcpClientCallbacks, stream: Stream)
   const peer = connection.agent;
   return {
     initialize: (params: InitializeRequest) => peer.request(methods.agent.initialize, params),
+    sessionOptions: (params: SessionOptionsRequest, signal: AbortSignal) =>
+      peer.request(methods.agent.session.options, params, {
+        cancellationSignal: signal,
+        stopWaitingOnCancel: true,
+      }),
     newSession: (params: NewSessionRequest) => peer.request(methods.agent.session.new, params),
     loadSession: (params: LoadSessionRequest) => peer.request(methods.agent.session.load, params),
     prompt: (params: PromptRequest) => peer.request(methods.agent.session.prompt, params),
