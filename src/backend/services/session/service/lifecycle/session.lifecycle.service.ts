@@ -9,6 +9,7 @@ import type {
 } from '@/backend/services/session/service/bridges';
 import { getAcpWorkState } from '@/backend/services/session/service/events/session-work-state';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import type { AgentSessionRecord } from '@/backend/services/session/types';
 import type { WorkspaceStatus } from '@/shared/core';
 import {
   createInitialSessionRuntimeState,
@@ -22,6 +23,7 @@ import type {
   StartSessionOptions,
 } from './session-startup.coordinator';
 import type { SessionStopReason, StopSessionOptions } from './session-termination.coordinator';
+import type { SessionTitleSynchronizer } from './session-title-synchronizer';
 
 export type {
   GetOrCreateSessionClientOptions,
@@ -53,6 +55,7 @@ export type SessionLifecycleServiceDependencies = {
     'configure' | 'persistClosedSession' | 'recoverStaleRunningSessions'
   >;
   contextService: Pick<SessionContextService, 'getOptions'>;
+  titleSynchronizer: Pick<SessionTitleSynchronizer, 'synchronize'>;
   runtimeManager: Pick<AcpRuntimeManager, 'getClient' | 'isSessionWorking' | 'isStopInProgress'>;
   sessionDomainService: Pick<SessionDomainService, 'getRuntimeSnapshot'>;
   lifecycleGate: Pick<
@@ -75,6 +78,11 @@ export class SessionLifecycleService {
     this.dependencies.terminationCoordinator.configure({ workspace: bridges.workspace });
     this.dependencies.startupCoordinator.configure({ messageQueue: bridges.messageQueue });
     this.configured = true;
+  }
+
+  synchronizeTitle(session: AgentSessionRecord) {
+    this.assertConfigured();
+    return this.dependencies.titleSynchronizer.synchronize(session);
   }
 
   async startSession(sessionId: string, options?: StartSessionOptions): Promise<void> {

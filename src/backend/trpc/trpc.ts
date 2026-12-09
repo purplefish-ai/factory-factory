@@ -122,7 +122,7 @@ export const publicProcedure = applicationErrorProcedure.use(({ ctx, next }) => 
   return next();
 });
 
-function isTrustedLocalContext(ctx: Context): boolean {
+export function isTrustedLocalContext(ctx: Context): boolean {
   // In-process callers, including tests and orchestration code using createCaller,
   // do not cross the HTTP trust boundary.
   if (!ctx.requestTrust) {

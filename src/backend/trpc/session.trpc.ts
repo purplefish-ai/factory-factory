@@ -17,6 +17,7 @@ import { startFreshAgentSession } from './session-start-rollback';
 import {
   assertTrustedLocalContext,
   type Context,
+  isTrustedLocalContext,
   publicProcedure,
   router,
   trustedLocalProcedure,
@@ -319,10 +320,20 @@ export const sessionRouter = router({
         model: z.string().optional(),
       })
     )
-    .mutation(({ ctx, input }) => {
-      const { sessionDataService } = ctx.appContext.services;
+    .mutation(async ({ ctx, input }) => {
+      const { sessionDataService, sessionLifecycleService } = ctx.appContext.services;
       const { id, ...updates } = input;
-      return sessionDataService.updateAgentSession(id, updates);
+      const session = await sessionDataService.updateAgentSession(id, updates);
+      if (!updates.name?.trim() || !session.providerSessionId || !isTrustedLocalContext(ctx)) {
+        return session;
+      }
+
+      try {
+        const providerTitleSync = await sessionLifecycleService.synchronizeTitle(session);
+        return { ...session, providerTitleSync };
+      } catch {
+        return { ...session, providerTitleSync: 'failed' as const };
+      }
     }),
 
   // Start a session

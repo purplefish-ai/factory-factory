@@ -1,3 +1,4 @@
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { codexAccountService } from '@/backend/services/codex-accounts';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
@@ -45,6 +46,7 @@ import {
 } from '@/backend/services/session/service/lifecycle/session-scope';
 import { SessionStartupCoordinator } from '@/backend/services/session/service/lifecycle/session-startup.coordinator';
 import { SessionTerminationCoordinator } from '@/backend/services/session/service/lifecycle/session-termination.coordinator';
+import { SessionTitleSynchronizer } from '@/backend/services/session/service/lifecycle/session-title-synchronizer';
 import { SessionWorkflowFinalizer } from '@/backend/services/session/service/lifecycle/session-workflow-finalizer';
 import { SessionLifecycleService } from '@/backend/services/session/service/lifecycle/session.lifecycle.service';
 import { SessionPromptTurnCompletionService } from '@/backend/services/session/service/lifecycle/session.prompt-turn-completion.service';
@@ -338,6 +340,12 @@ sessionLifecycleServiceInstance = new SessionLifecycleService({
   terminationCoordinator: sessionTerminationCoordinator,
   workflowFinalizer: sessionWorkflowFinalizer,
   contextService: sessionContextService,
+  titleSynchronizer: new SessionTitleSynchronizer({
+    admission: applicationUpdateAdmission,
+    context: sessionContextService,
+    gate: sessionLifecycleGate,
+    runtime: acpRuntimeManager,
+  }),
   runtimeManager: acpRuntimeManager,
   sessionDomainService,
   lifecycleGate: sessionLifecycleGate,

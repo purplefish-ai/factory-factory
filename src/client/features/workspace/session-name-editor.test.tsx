@@ -5,7 +5,13 @@ import { userEvent, within } from 'storybook/test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SessionNameEditor } from './session-name-editor';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), invalidate: vi.fn(), pending: false }));
+const mocks = vi.hoisted(() => ({
+  save: vi.fn(),
+  invalidate: vi.fn(),
+  warn: vi.fn(),
+  pending: false,
+}));
+vi.mock('sonner', () => ({ toast: { warning: mocks.warn } }));
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     useUtils: () => ({ session: { listSessions: { invalidate: mocks.invalidate } } }),
@@ -30,6 +36,7 @@ beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   mocks.save.mockReset().mockResolvedValue({});
   mocks.invalidate.mockReset().mockResolvedValue(undefined);
+  mocks.warn.mockClear();
   mocks.pending = false;
   container = document.createElement('div');
   document.body.append(container);
@@ -57,6 +64,21 @@ it('saves a trimmed name and refreshes the workspace sessions', async () => {
   expect(mocks.invalidate).toHaveBeenCalledWith({ workspaceId: 'w1' });
   expect(onDone).toHaveBeenCalledOnce();
 });
+it('closes the editor and reports a provider title failure after saving the local name', async () => {
+  mocks.save.mockResolvedValueOnce({ providerTitleSync: 'failed' });
+  const { input, onDone } = await renderEditor();
+  await act(async () => {
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Review API{Enter}');
+  });
+
+  expect(mocks.invalidate).toHaveBeenCalledWith({ workspaceId: 'w1' });
+  expect(onDone).toHaveBeenCalledOnce();
+  expect(mocks.warn).toHaveBeenCalledExactlyOnceWith(
+    "Chat renamed here. Couldn't sync the provider title."
+  );
+});
+
 it('shows a spinner and keeps the name read-only while saving', async () => {
   mocks.pending = true;
   const { input } = await renderEditor();

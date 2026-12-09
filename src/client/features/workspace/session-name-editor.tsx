@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { FieldError } from '@/client/components/field-error';
 import { trpc } from '@/client/data/trpc';
 import { useMounted } from '@/client/hooks/use-mounted';
@@ -52,7 +53,10 @@ export function SessionNameEditor({
     inFlight.current = true;
     setError(false);
     try {
-      await update.mutateAsync({ id: sessionId, name: trimmed });
+      const saved = await update.mutateAsync({ id: sessionId, name: trimmed });
+      if ('providerTitleSync' in saved && saved.providerTitleSync === 'failed') {
+        toast.warning("Chat renamed here. Couldn't sync the provider title.");
+      }
       if (mounted.current) {
         onDone();
       }

@@ -141,6 +141,7 @@ describe('SessionLifecycleFacade', () => {
       workflowFinalizer,
       lifecycleGate,
       contextService,
+      titleSynchronizer: { synchronize: async () => 'skipped' },
       runtimeManager,
       sessionDomainService,
     });

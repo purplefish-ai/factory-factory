@@ -52,3 +52,20 @@ export const SaveError: Story = {
     await expect(input).toHaveValue('Review API');
   },
 };
+
+export const ProviderSyncError: Story = {
+  parameters: {
+    trpc: { handlers: { 'session.updateSession': () => ({ providerTitleSync: 'failed' }) } },
+  },
+  play: async ({ canvasElement, args }) => {
+    const input = within(canvasElement).getByRole('textbox', { name: 'Chat name' });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Review API{Enter}');
+    await waitFor(() => expect(args.onDone).toHaveBeenCalled());
+    await expect(
+      await within(canvasElement.ownerDocument.body).findByText(
+        "Chat renamed here. Couldn't sync the provider title."
+      )
+    ).toBeVisible();
+  },
+};
