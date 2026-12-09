@@ -72,7 +72,7 @@ export function RatchetSettingsView({
           <SettingRow
             label="Default for new workspaces"
             htmlFor="ratchet-enabled"
-            description="Enable PR updates for workspaces created from GitHub issues"
+            description="Turn on PR updates for new workspaces. Event agent workspaces start with them off. You can still change it per workspace."
             saving={isSaving('ratchetEnabled')}
           >
             <Switch

@@ -677,7 +677,7 @@ model UserSettings {
   cachedSlashCommands   Json?
 
   // Ratchet Settings (unified PR progression)
-  ratchetEnabled            Boolean  @default(false)  // Default for new GitHub-issue-created workspaces
+  ratchetEnabled            Boolean  @default(true)   // PR updates default for new workspaces (event-agent workspaces stay off)
   ratchetReplyToPrComments  Boolean  @default(true)   // Whether Ratchet should post PR/review comment replies
   ratchetReviewTriggerMode  RatchetReviewTriggerMode @default(CHANGES_REQUESTED)
   defaultSessionProvider    SessionProvider @default(CLAUDE)
