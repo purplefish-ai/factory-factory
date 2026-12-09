@@ -192,6 +192,13 @@
    */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: calc(0.875 / 0.6875);
+  /*
+   * Monospace text shows its exact characters. Geist Mono's ligatures draw
+   * `--`, `->` or `===` over the neighbouring cell, so `rage --linter` reads as
+   * `rage--linter`. These feed preflight's code/kbd/samp/pre and `font-mono`.
+   */
+  --default-mono-font-feature-settings: 'liga' 0;
+  --font-mono--font-feature-settings: 'liga' 0;
   --color-background: var(--background);
   --color-shell: var(--shell);
   --color-foreground: var(--foreground);
