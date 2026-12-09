@@ -69,11 +69,11 @@ and `fetchSessionLaunchOptionsFromAcp`.
   bounds or unsupported patterns cancel a form before it is shown. Stopping the
   session cancels pending elicitation (`acp-elicitation.ts`,
   `acp-elicitation.test.ts`).
-- The model catalog loaders and the launch options probe never start a turn:
-  Claude's loader opens a session with no tools and closes it, Codex's only
-  lists models from the app server, and the probe rejects permission and
-  elicitation requests. `claude-model-catalog-loader.test.ts`,
-  `codex-model-catalog-loader.test.ts`, `session-launch-options-probe.test.ts`.
+- Discovery never prompts. Claude's model loader opens a tool-free session.
+  Codex's lists models from its app server. The launch probe uses
+  `session/options` when sufficient and rejects permission and elicitation.
+  `claude-model-catalog-loader.test.ts`, `codex-model-catalog-loader.test.ts`,
+  `session-launch-options-probe.test.ts`.
 - The adapter runs `CLAUDE_CODE_EXECUTABLE` when set; the direct SDK queries
   (plan usage, `../inference/`) run it only in the dev sandbox, because the SDK
   and its bundled CLI are a version-locked pair a user's own CLI could break.
