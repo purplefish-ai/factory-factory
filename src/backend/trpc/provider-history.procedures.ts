@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID } from '@/shared/claude-accounts';
 import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { WorkspaceStatus } from '@/shared/core';
 import { SessionProvider } from '@prisma-gen/client';
@@ -12,7 +13,10 @@ const providerHistoryInputSchema = z.object({
   accountId: z.string().min(1).optional(),
   cursor: z.string().min(1).max(16_384).optional(),
 });
-const NATIVE_ACCOUNT_IDS = { CLAUDE: null, CODEX: NATIVE_DEFAULT_CODEX_ACCOUNT_ID };
+const NATIVE_ACCOUNT_IDS = {
+  CLAUDE: NATIVE_DEFAULT_CLAUDE_ACCOUNT_ID,
+  CODEX: NATIVE_DEFAULT_CODEX_ACCOUNT_ID,
+};
 
 const providerHistorySelectionSchema = providerHistoryInputSchema.extend({
   providerSessionId: z.string().min(1).max(256),
@@ -44,12 +48,6 @@ async function listProviderHistory(
 
 // Coalesce duplicate opens while the first request owns startup and rollback.
 const openingProviderHistory = new Map<string, Promise<{ id: string }>>();
-const pendingProviderHistoryTabs = new Set<string>();
-
-export function isPendingProviderHistoryTab(sessionId: string) {
-  return pendingProviderHistoryTabs.has(sessionId);
-}
-
 async function openProviderHistorySession(
   ctx: Context,
   input: z.infer<typeof providerHistorySelectionSchema>
@@ -102,22 +100,21 @@ async function openProviderHistorySession(
       );
     }
     const id = result.session.id;
-    if (result.outcome === 'created') {
-      pendingProviderHistoryTabs.add(id);
-      try {
-        await startFreshAgentSession(ctx, id, () =>
-          services.sessionLifecycleService.getOrCreateSessionClient(id, {
-            attachProviderHistory: true,
-            assertCurrent: async () => {
-              if ((await getProviderHistoryWorktree(ctx, workspaceId)) !== cwd) {
-                throw new ApplicationError('PRECONDITION_FAILED', 'The workspace worktree changed');
-              }
-            },
-          })
-        );
-      } finally {
-        pendingProviderHistoryTabs.delete(id);
-      }
+    if (result.outcome !== 'existing') {
+      await startFreshAgentSession(ctx, id, () =>
+        services.sessionLifecycleService.getOrCreateSessionClient(id, {
+          attachProviderHistory: (assertCurrent) =>
+            services.sessionDataService.completeProviderHistorySession(
+              result.session,
+              assertCurrent
+            ),
+          assertCurrent: async () => {
+            if ((await getProviderHistoryWorktree(ctx, workspaceId)) !== cwd) {
+              throw new ApplicationError('PRECONDITION_FAILED', 'The workspace worktree changed');
+            }
+          },
+        })
+      );
     }
     return { id };
   });

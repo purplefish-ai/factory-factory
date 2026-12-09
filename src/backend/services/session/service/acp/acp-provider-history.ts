@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { withAcpDiscoveryConnection } from './acp-discovery-connection';
 
 const listCapability = z.object({
+  loadSession: z.literal(true),
   sessionCapabilities: z.object({ list: z.record(z.string(), z.unknown()) }),
 });
 const listResponse = z.object({

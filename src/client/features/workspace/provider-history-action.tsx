@@ -16,7 +16,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import type { ChatProvider } from '@/shared/chat-capabilities';
-import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 
 type ProviderHistoryRow = {
   sessionId: string;
@@ -228,7 +227,7 @@ function ProviderHistoryDialog({
           >
             <option value="">Native account</option>
             {accounts
-              ?.filter((account) => account.id !== NATIVE_DEFAULT_CODEX_ACCOUNT_ID)
+              ?.filter((account) => account.kind !== 'NATIVE_DEFAULT')
               .map((account) => (
                 <option
                   key={account.id}

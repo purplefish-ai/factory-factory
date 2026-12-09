@@ -44,6 +44,7 @@ export async function withAcpDiscoveryConnection<T>(
     },
   });
   child.stderr.resume();
+  const childClosed = new Promise<void>((resolve) => child.once('close', resolve));
   const failed = new Promise<never>((_resolve, reject) => {
     child.once('error', (error) => reject(createAcpSpawnError(command.commandLabel, error)));
     child.once('close', () => reject(new Error('ACP discovery process closed')));
@@ -86,6 +87,7 @@ export async function withAcpDiscoveryConnection<T>(
       await terminateCatalogProcess(child);
     } finally {
       connection?.close();
+      await Promise.all([childClosed, connection?.closed]);
     }
   }
 }

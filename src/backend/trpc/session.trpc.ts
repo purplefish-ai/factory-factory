@@ -12,10 +12,7 @@ import { SessionStatus } from '@/shared/core';
 import { providerPlanUsageSchema, usageProviderSchema } from '@/shared/provider-usage';
 import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
 import { SessionProvider } from '@prisma-gen/client';
-import {
-  isPendingProviderHistoryTab,
-  providerHistoryProcedures,
-} from './provider-history.procedures';
+import { providerHistoryProcedures } from './provider-history.procedures';
 import { startFreshAgentSession } from './session-start-rollback';
 import {
   assertTrustedLocalContext,
@@ -213,17 +210,14 @@ export const sessionRouter = router({
     .query(async ({ ctx, input }) => {
       const { acpRuntimeManager, sessionDataService } = ctx.appContext.services;
       const { workspaceId, ...filters } = input;
-      const sessions = await sessionDataService.findAgentSessionsByWorkspaceId(
-        workspaceId,
-        filters
-      );
-      // Augment sessions with real-time working status from in-memory process state
-      return sessions
-        .filter((session) => !isPendingProviderHistoryTab(session.id))
-        .map((session) => ({
-          ...session,
-          isWorking: acpRuntimeManager.isSessionWorking(session.id),
-        }));
+      const sessions = await sessionDataService.findAgentSessionsByWorkspaceId(workspaceId, {
+        ...filters,
+        hidePendingProviderHistory: true,
+      });
+      return sessions.map((session) => ({
+        ...session,
+        isWorking: acpRuntimeManager.isSessionWorking(session.id),
+      }));
     }),
 
   // Get session by ID

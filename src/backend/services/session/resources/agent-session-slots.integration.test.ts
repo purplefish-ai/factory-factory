@@ -138,9 +138,16 @@ it('reserves one history tab for concurrent openings and reuses it at capacity',
 
   expect(first).toMatchObject({ outcome: 'created' });
   expect(second).toMatchObject({
-    outcome: 'existing',
+    outcome: 'pending',
     session: 'session' in first ? { id: first.session.id } : undefined,
   });
+  if (!('session' in first)) {
+    throw new Error('Expected a durable session reservation');
+  }
+  await expect(
+    agentSessionAccessor.findByWorkspaceId(workspace.id, { hidePendingProviderHistory: true })
+  ).resolves.toEqual([]);
+  await agentSessionAccessor.update(first.session.id, { status: 'FAILED' });
   await expect(
     agentSessionAccessor.acquireProviderHistorySession({ ...input, providerSessionId: 'another' })
   ).resolves.toEqual({ outcome: 'limit_reached' });
@@ -150,4 +157,31 @@ it('reserves one history tab for concurrent openings and reuses it at capacity',
       providerProjectPath: '/tmp/elsewhere',
     })
   ).resolves.toEqual({ outcome: 'workspace_unavailable' });
+  await expect(
+    agentSessionAccessor.completeProviderHistorySession(
+      { ...first.session, providerSessionId: 'other-thread' },
+      () => undefined
+    )
+  ).rejects.toThrow('changed during startup');
+  let ownershipChecks = 0;
+  await expect(
+    agentSessionAccessor.completeProviderHistorySession(first.session, () => {
+      if (++ownershipChecks === 2) {
+        throw new Error('Startup was cancelled');
+      }
+    })
+  ).rejects.toThrow('Startup was cancelled');
+  await expect(
+    agentSessionAccessor.findByWorkspaceId(workspace.id, { hidePendingProviderHistory: true })
+  ).resolves.toEqual([]);
+  await expect(
+    agentSessionAccessor.completeProviderHistorySession(first.session, () => undefined)
+  ).resolves.toBeUndefined();
+  await expect(
+    agentSessionAccessor.findByWorkspaceId(workspace.id, { hidePendingProviderHistory: true })
+  ).resolves.toMatchObject([{ id: first.session.id, workflow: 'followup' }]);
+  await expect(agentSessionAccessor.acquireProviderHistorySession(input)).resolves.toMatchObject({
+    outcome: 'existing',
+    session: { id: first.session.id },
+  });
 });

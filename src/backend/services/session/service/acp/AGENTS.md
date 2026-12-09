@@ -1,7 +1,6 @@
 # ACP module
 
 See the [capsule](../../AGENTS.md) and [steering guide](../dispatch/AGENTS.md).
-Bare paths are module-local. Paths starting with `src/` are repo-relative.
 
 ## Owns, and does not own
 
@@ -98,12 +97,10 @@ and `fetchSessionLaunchOptionsFromAcp`.
   `.dependency-cruiser.cjs` (`pnpm deps:check`) rejects any other import, tests
   included. Tests that mock the SDK package still reach the code through
   `acp-sdk-values.ts`.
-- `acp-discovery-connection.ts`, `acp-provider-history.ts`: account-scoped,
-  disposable provider history discovery. The list probe never attaches to a
-  provider conversation and checks each result's working directory.
-- `acp-runtime-spawn.ts`: the adapter command (the package entrypoint run with
-  the host Node), working directory validation, deadlines and catalog process
-  termination.
+- `acp-provider-history.ts`: account- and worktree-scoped discovery without
+  attaching.
+- `acp-runtime-spawn.ts`: adapter command, working directory validation,
+  deadlines and catalog process termination.
 - `acp-client-factory.ts`: spawn, handshake, session creation, load or resume,
   and the startup model (`acp-model-selection.ts`).
 - `acp-runtime-manager.ts`, `acp-runtime-supervisor.ts`: the runtime per

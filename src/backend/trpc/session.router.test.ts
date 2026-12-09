@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatImageStore } from '@/backend/lib/chat-image-store';
 import type { CLIHealthStatus } from '@/backend/orchestration/cli-health.service';
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
-import type { AcpRuntimeManager } from '@/backend/services/session';
+import type {
+  AcpRuntimeManager,
+  GetOrCreateSessionClientOptions,
+} from '@/backend/services/session';
 import { SessionStatus } from '@/shared/core';
 import { deferred } from '@/test-utils/deferred';
 import { noisePng } from '@/test-utils/image-fixtures';
@@ -11,6 +14,7 @@ import { SessionProvider } from '@prisma-gen/client';
 const mockSessionDataService = vi.hoisted(() => ({
   listProviderHistory: vi.fn(),
   acquireProviderHistorySession: vi.fn(),
+  completeProviderHistorySession: vi.fn(),
   findAgentSessionsByWorkspaceId: vi.fn(),
   findAgentSessionById: vi.fn(),
   createAgentSession: vi.fn(),
@@ -54,7 +58,11 @@ function createCaller(options?: {
   };
   const sessionLifecycleService = {
     startSession: vi.fn(async () => undefined),
-    getOrCreateSessionClient: vi.fn(async () => undefined),
+    getOrCreateSessionClient: vi.fn(
+      async (_id: string, options?: GetOrCreateSessionClientOptions) => {
+        await options?.attachProviderHistory?.(() => undefined);
+      }
+    ),
     stopSession: vi.fn(async () => undefined),
     persistClosedSession: vi.fn(async () => undefined),
     ensureSubagentBrowseSession: vi.fn(async () => false),
@@ -188,7 +196,7 @@ describe('sessionRouter', () => {
         })
       );
       expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledWith('session-1', {
-        attachProviderHistory: true,
+        attachProviderHistory: expect.any(Function),
         assertCurrent: expect.any(Function),
       });
       expect(sessionLifecycleService.startSession).not.toHaveBeenCalled();
@@ -206,7 +214,7 @@ describe('sessionRouter', () => {
       expect(sessionLifecycleService.getOrCreateSessionClient).not.toHaveBeenCalled();
     });
 
-    it('coalesces concurrent opens and hides the new tab until startup finishes', async () => {
+    it('coalesces concurrent opens and excludes uncommitted attachment rows from chat lists', async () => {
       const { caller, sessionLifecycleService } = createCaller();
       const loading = deferred<void>();
       const started = deferred<void>();
@@ -218,9 +226,7 @@ describe('sessionRouter', () => {
         outcome: 'created',
         session: { id: 'session-opening' },
       });
-      mockSessionDataService.findAgentSessionsByWorkspaceId.mockResolvedValue([
-        { id: 'session-opening' },
-      ]);
+      mockSessionDataService.findAgentSessionsByWorkspaceId.mockResolvedValue([]);
 
       const first = caller.openProviderHistorySession(selection);
       await started.promise;
@@ -237,9 +243,31 @@ describe('sessionRouter', () => {
         { id: 'session-opening' },
       ]);
       expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledOnce();
-      await expect(
-        caller.listSessions({ workspaceId: selection.workspaceId })
-      ).resolves.toMatchObject([{ id: 'session-opening' }]);
+      expect(mockSessionDataService.findAgentSessionsByWorkspaceId).toHaveBeenCalledWith(
+        selection.workspaceId,
+        { hidePendingProviderHistory: true }
+      );
+    });
+
+    it('re-attaches a durable pending row left behind when rollback deletion failed', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      const reserved = { id: 'session-pending' };
+      mockSessionDataService.acquireProviderHistorySession
+        .mockResolvedValueOnce({ outcome: 'created', session: reserved })
+        .mockResolvedValueOnce({ outcome: 'pending', session: reserved });
+      mockSessionDataService.deleteAgentSession.mockRejectedValueOnce(new Error('DB unavailable'));
+      sessionLifecycleService.getOrCreateSessionClient.mockRejectedValueOnce(
+        new Error('Load failed')
+      );
+
+      await expect(caller.openProviderHistorySession(selection)).rejects.toThrow('Load failed');
+      expect(mockSessionDataService.completeProviderHistorySession).not.toHaveBeenCalled();
+      await expect(caller.openProviderHistorySession(selection)).resolves.toEqual(reserved);
+      expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledTimes(2);
+      expect(mockSessionDataService.completeProviderHistorySession).toHaveBeenCalledExactlyOnceWith(
+        reserved,
+        expect.any(Function)
+      );
     });
 
     it('rejects a selection missing from its account and worktree page', async () => {

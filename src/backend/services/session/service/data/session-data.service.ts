@@ -6,6 +6,7 @@ import {
 import { agentSessionLaunchOriginAccessor } from '@/backend/services/session/resources/agent-session-launch-origin.accessor';
 import {
   agentSessionAccessor,
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
   type AgentSessionRecord as PersistenceAgentSessionRecord,
   type AgentSessionRecordWithWorkspace as PersistenceAgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord as PersistenceAgentSessionSummaryRecord,
@@ -41,6 +42,12 @@ import {
   sessionProviderResolverService,
   type SessionProviderResolverService,
 } from './session-provider-resolver.service';
+
+function assertOrdinaryWorkflow(workflow: string | undefined): void {
+  if (workflow === PENDING_PROVIDER_HISTORY_WORKFLOW) {
+    throw new ApplicationError('INVALID_INPUT', 'The history attachment workflow is reserved');
+  }
+}
 
 function toAgentSessionSummaryRecord(
   session: PersistenceAgentSessionSummaryRecord
@@ -124,7 +131,7 @@ class SessionDataImplementation {
       explicitProvider: input.provider,
     });
     const result = await this.withAccountBinding(
-      defaults,
+      { provider: defaults.provider },
       input.provider === 'CODEX'
         ? { codexAccountId: input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID }
         : { claudeAccountId: input.accountId, selectClaudeAccount: false },
@@ -145,6 +152,20 @@ class SessionDataImplementation {
     return 'session' in result
       ? { ...result, session: toAgentSessionRecord(result.session) }
       : result;
+  }
+
+  completeProviderHistorySession(
+    session: AgentSessionRecord,
+    assertCurrent: () => void
+  ): Promise<void> {
+    return agentSessionAccessor.completeProviderHistorySession(
+      {
+        ...session,
+        codexAccountId: session.codexAccountId ?? null,
+        claudeAccountId: session.claudeAccountId ?? null,
+      },
+      assertCurrent
+    );
   }
 
   // Agent sessions
@@ -173,7 +194,12 @@ class SessionDataImplementation {
   /** The workspace's sessions without `providerMetadata`; `findAgentSessionById` reads it. */
   async findAgentSessionsByWorkspaceId(
     workspaceId: string,
-    filters?: { status?: SessionStatus; provider?: SessionProvider; limit?: number }
+    filters?: {
+      status?: SessionStatus;
+      provider?: SessionProvider;
+      limit?: number;
+      hidePendingProviderHistory?: boolean;
+    }
   ): Promise<AgentSessionSummaryRecord[]> {
     return (await agentSessionAccessor.findByWorkspaceId(workspaceId, filters)).map(
       toAgentSessionSummaryRecord
@@ -222,6 +248,7 @@ class SessionDataImplementation {
     selectClaudeAccount?: boolean;
     providerProjectPath?: string | null;
   }): Promise<AgentSessionRecord> {
+    assertOrdinaryWorkflow(data.workflow);
     const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
       workspaceId: data.workspaceId,
       explicitProvider: data.provider,
@@ -256,6 +283,7 @@ class SessionDataImplementation {
     providerProjectPath?: string | null;
     maxSessions: number;
   }) {
+    assertOrdinaryWorkflow(data.workflow);
     const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
       workspaceId: data.workspaceId,
       explicitProvider: data.provider,
@@ -319,7 +347,7 @@ class SessionDataImplementation {
       : result;
   }
   private withAccountBinding<T>(
-    defaults: { provider: SessionProvider; model: string },
+    defaults: { provider: SessionProvider; model?: string },
     selection: {
       codexAccountId?: string;
       claudeAccountId?: string;
@@ -390,6 +418,7 @@ class SessionDataImplementation {
       providerProcessPid?: number | null;
     }
   ): Promise<AgentSessionRecord> {
+    assertOrdinaryWorkflow(data.workflow);
     return agentSessionAccessor.update(id, data).then(toAgentSessionRecord);
   }
 

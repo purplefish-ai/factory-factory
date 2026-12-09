@@ -7,7 +7,7 @@ export type GetOrCreateSessionClientOptions = {
   assertCurrentSync?: () => void;
   resumePolicy?: 'allow_fallback' | 'require_existing';
   /** Initial attachment adopts the conversation's model and applies workspace access. */
-  attachProviderHistory?: true;
+  attachProviderHistory?: (assertCurrent: () => void) => Promise<void>;
   thinkingEnabled?: boolean;
   model?: string;
   reasoningEffort?: string | null;

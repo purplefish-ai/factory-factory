@@ -20,7 +20,7 @@ vi.mock('./acp-discovery-connection', () => ({
 describe('ACP provider history', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.capabilities = { sessionCapabilities: { list: {} } };
+    mocks.capabilities = { loadSession: true, sessionCapabilities: { list: {} } };
   });
 
   it('lists one scoped page and excludes other root and child directories', async () => {
@@ -45,8 +45,11 @@ describe('ACP provider history', () => {
     });
   });
 
-  it('reports unsupported without calling the provider', async () => {
-    mocks.capabilities = { sessionCapabilities: { list: null } };
+  it.each([
+    { loadSession: true, sessionCapabilities: { list: null } },
+    { loadSession: false, sessionCapabilities: { list: {} } },
+  ])('reports unsupported without calling the provider for %j', async (capabilities) => {
+    mocks.capabilities = capabilities;
     await expect(
       listAcpProviderHistory({ provider: 'CODEX', cwd: '/workspace/project' })
     ).resolves.toEqual({ supported: false, sessions: [], nextCursor: null });

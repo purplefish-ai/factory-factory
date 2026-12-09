@@ -129,7 +129,10 @@ describe('agentSessionAccessor', () => {
     expect(mockCount).toHaveBeenCalledWith({
       where: {
         workspaceId: 'workspace-1',
-        status: { in: [SessionStatus.RUNNING, SessionStatus.IDLE] },
+        OR: [
+          { status: { in: [SessionStatus.RUNNING, SessionStatus.IDLE] } },
+          { workflow: 'provider-history-pending' },
+        ],
         NOT: {
           AND: [
             { workflow: 'adversarial_review' },
@@ -188,7 +191,10 @@ describe('agentSessionAccessor', () => {
     expect(mockCount).toHaveBeenCalledWith({
       where: {
         workspaceId: 'workspace-1',
-        status: { in: [SessionStatus.RUNNING, SessionStatus.IDLE] },
+        OR: [
+          { status: { in: [SessionStatus.RUNNING, SessionStatus.IDLE] } },
+          { workflow: 'provider-history-pending' },
+        ],
         NOT: {
           AND: [
             { workflow: 'adversarial_review' },

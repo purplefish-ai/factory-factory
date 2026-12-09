@@ -9,7 +9,10 @@ export type {
   StartSessionOptions,
 } from './session-startup-options';
 import { createLogger } from '@/backend/services/logger.service';
-import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
+import {
+  type AgentSessionRecord,
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
+} from '@/backend/services/session/resources/agent-session.accessor';
 import type {
   AcpClientCreationOperation,
   AcpClientOptions,
@@ -27,7 +30,6 @@ import type {
   SessionConfigService,
 } from '@/backend/services/session/service/config/session.config.service';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
-import { createResumeFailedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import type { SessionNotificationDeliveryService } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { toErrorMessage } from '@/backend/services/session/service/errors/session.error-message';
 import type { EventSessionAuthority } from '@/backend/services/session/service/event-agent/event-session-authority';
@@ -61,7 +63,7 @@ import {
   type SessionStartupHistoryDependencies,
 } from './session-startup-history';
 import { dispatchStartupNotifications, startupCallerGuard } from './session-startup-notifications';
-import { prepareSessionStartup } from './session-startup-preparation';
+import { assertExistingConversation, prepareSessionStartup } from './session-startup-preparation';
 import { SessionStartupRequest } from './session-startup-request';
 import type { StopSessionOptions } from './session-termination.coordinator';
 
@@ -288,7 +290,10 @@ export class SessionStartupCoordinator {
         }
 
         const session = await this.dependencies.repository.getSessionById(sessionId);
-        if (!(session?.provider === 'CODEX' && session.providerSessionId)) {
+        if (
+          !(session?.provider === 'CODEX' && session.providerSessionId) ||
+          session.workflow === PENDING_PROVIDER_HISTORY_WORKFLOW
+        ) {
           return false;
         }
         this.assertStartupAllowed(sessionId, stopGeneration);
@@ -378,6 +383,16 @@ export class SessionStartupCoordinator {
     );
     this.dependencies.lifecycleGate.establishStartup(lease);
     this.assertStartupAllowed(session.id, lease.generation);
+    if (options.attachProviderHistory) {
+      await handle.configurationReady;
+      await this.assertCreationAllowed(session.id, lease.generation, options.assertCurrent);
+      await options.attachProviderHistory(() => {
+        this.assertStartupAllowed(session.id, lease.generation);
+        if (this.dependencies.runtimeManager.getClient(session.id) !== handle) {
+          throw new Error('Session runtime changed before the history attachment was committed');
+        }
+      });
+    }
     if (
       !hadClient &&
       options.resumePolicy !== 'require_existing' &&
@@ -519,7 +534,7 @@ export class SessionStartupCoordinator {
         return { handle, dispatchableNotificationCount: 0 };
       }
       if (options.resumePolicy === 'require_existing' || options.attachProviderHistory) {
-        this.assertExistingConversation(session, handle, true);
+        assertExistingConversation(session, handle, true);
       }
       const configuredHandle = handle;
       const assertConfiguredRuntime = () => {
@@ -686,12 +701,12 @@ export class SessionStartupCoordinator {
     dispatchableNotificationCount: number;
   }> {
     await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
-    this.assertWorkflowCanStart(session);
+    this.assertWorkflowCanStart(session, Boolean(options.attachProviderHistory));
     const existingAcp = this.dependencies.runtimeManager.getClient(sessionId);
     if (existingAcp) {
       this.markRuntimeShared(existingAcp, ownership);
       if (options.resumePolicy === 'require_existing' || options.attachProviderHistory) {
-        this.assertExistingConversation(session, existingAcp, false);
+        assertExistingConversation(session, existingAcp, false);
       }
       if (session.workflow === ADVERSARIAL_REVIEW_WORKFLOW || options.startupModePreset) {
         await this.configureExistingClient(
@@ -826,25 +841,12 @@ export class SessionStartupCoordinator {
     return !ownership.shared && (!current || current === ownership.handle);
   }
 
-  private assertWorkflowCanStart(session: AgentSessionRecord): void {
+  private assertWorkflowCanStart(session: AgentSessionRecord, attachingHistory = false): void {
+    if ((session.workflow === PENDING_PROVIDER_HISTORY_WORKFLOW) !== attachingHistory) {
+      throw new Error('The selected provider conversation is still waiting for attachment');
+    }
     if (session.workflow === 'ratchet') {
       throw new Error('Legacy ratchet sessions cannot be started');
-    }
-  }
-
-  private assertExistingConversation(
-    session: AgentSessionRecord,
-    handle: AcpProcessHandle,
-    cold: boolean
-  ): void {
-    if (
-      !session.providerSessionId ||
-      handle.provider !== session.provider ||
-      handle.providerSessionId !== session.providerSessionId ||
-      handle.sessionCreationOutcome.kind === 'resume_fallback' ||
-      (cold && handle.sessionCreationOutcome.kind !== 'resumed')
-    ) {
-      throw createResumeFailedError();
     }
   }
 
