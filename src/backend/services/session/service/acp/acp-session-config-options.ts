@@ -14,6 +14,8 @@ const REQUIRED_CONFIG_CATEGORIES = ['model', 'mode'] as const;
 
 const extensionMetadataSchema = z.record(z.string(), z.unknown()).nullish();
 const selectValueSchema = z.object({
+  // A group marker requires the grouped schema even when flat fields are present.
+  group: z.never().optional(),
   value: z.string(),
   name: z.string(),
   description: z.string().nullish(),

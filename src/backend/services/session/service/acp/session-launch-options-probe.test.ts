@@ -168,6 +168,32 @@ describe('native launch capability discovery', () => {
     it.each([
       { configOptions: [] },
       { configOptions: [...config(), { ...config()[0], options: [{ value: 1 }] }] },
+      {
+        configOptions: [
+          {
+            ...config()[0],
+            options: [{ group: 'models', name: 'Models', value: 'sonnet', options: null }],
+          },
+          ...config().slice(1),
+        ],
+      },
+      {
+        configOptions: [
+          {
+            ...config()[0],
+            options: [
+              { value: 'opus', name: 'Opus' },
+              {
+                group: 'models',
+                value: 'sonnet',
+                name: 'Models',
+                options: [{ value: 'sonnet', name: 'Sonnet' }],
+              },
+            ],
+          },
+          ...config().slice(1),
+        ],
+      },
     ])('uses the disposable session for an unusable options response', async (response) => {
       mocks.sessionOptions.mockResolvedValue(response);
       const probe = startProbe({ provider: 'CLAUDE' });
