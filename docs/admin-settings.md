@@ -7,15 +7,16 @@ bookmark it and use the browser's Back button:
   for new projects, and chat defaults.
 - **Workspace** (`/admin/workspace`): child workspaces, ticket dispatch prompts,
   and PR review defaults.
-- **Integrations** (`/admin/integrations`): Codex accounts, CLI authentication,
-  and Slack. Each connected Slack workspace shows whether an app-level token
-  (`xapp-`) is saved for Socket Mode event intake; add, replace or remove it
-  from the workspace row. It must come from the same Slack app as the bot token,
-  and the bot needs the `users:read` scope so the app can be confirmed. Saved
-  tokens are never shown or prefilled. Open **Slack setup guide** in the Slack
-  card for setup steps and links to Slack. Slack automations also need the
-  server started with `AGENT_SLACK_INTAKE_ENABLED=true`; it is off by default.
-  See [Slack automations](#slack-automations).
+- **Integrations** (`/admin/integrations`): Claude and Codex accounts, CLI
+  authentication, and Slack. Each connected Slack workspace shows whether an
+  app-level token (`xapp-`) is saved for Socket Mode event intake; add, replace
+  or remove it from the workspace row. It must come from the same Slack app as
+  the bot token, and the bot needs the `users:read` scope so the app can be
+  confirmed. Saved tokens are never shown or prefilled. Open **Slack setup
+  guide** in the Slack card for setup steps and links to Slack. Slack
+  automations also need the server started with
+  `AGENT_SLACK_INTAKE_ENABLED=true`; it is off by default. See
+  [Slack automations](#slack-automations).
 - **Appearance** (`/admin/appearance`): color scheme, text size, and fonts.
 - **Voice** (`/admin/voice`): voice mode and Deepgram credentials.
 - **System** (`/admin/system`): API usage, processes, app information, backups,
