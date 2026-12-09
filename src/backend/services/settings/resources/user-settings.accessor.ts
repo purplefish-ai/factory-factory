@@ -188,7 +188,7 @@ function buildRatchetDefaults(
   | 'automationPermissions'
 > {
   return {
-    ratchetEnabled: data.ratchetEnabled ?? false,
+    ratchetEnabled: data.ratchetEnabled ?? true,
     ratchetReplyToPrComments: data.ratchetReplyToPrComments ?? true,
     ratchetReviewTriggerMode: data.ratchetReviewTriggerMode ?? 'CHANGES_REQUESTED',
     defaultWorkspacePermissions: data.defaultWorkspacePermissions ?? 'STRICT',

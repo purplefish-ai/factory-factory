@@ -225,3 +225,10 @@ it('reads the winning turn limit if another caller creates settings after the mi
   expect(create).toHaveBeenCalledOnce();
   expect(read).toHaveBeenCalledTimes(2);
 });
+
+it('turns PR updates on for new workspaces by default', async () => {
+  expect((await caller.get()).ratchetEnabled).toBe(true);
+
+  await db.prisma.userSettings.deleteMany();
+  expect((await caller.update({ preferredIde: 'vscode' })).ratchetEnabled).toBe(true);
+});
