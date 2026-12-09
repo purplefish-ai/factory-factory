@@ -5,6 +5,7 @@ import {
 } from '@/backend/services/session/service/config/session-config-authority.test-helpers';
 import * as permissionPolicy from '@/backend/services/session/service/config/session-permission-policy';
 import * as savedModes from '@/backend/services/session/service/config/session-saved-native-modes';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { setupStartupConfig, startupConfigOptions } from './session-startup-config.test-helpers';
@@ -240,6 +241,34 @@ describe('final startup configuration durability and access', () => {
       }
     }
   );
+
+  it('attaches provider history with its native model and the workspace access preset', async () => {
+    const h = setupStartupConfig();
+    h.handle.configOptions = startupConfigOptions('second', 'agent-full-access');
+    h.setSession({ workflow: PENDING_PROVIDER_HISTORY_WORKFLOW });
+    const publish = vi.fn(async (assertCurrent: () => void) => assertCurrent());
+
+    await expect(h.service.getOrCreateSessionClient(h.session.id)).rejects.toThrow(
+      'still waiting for attachment'
+    );
+    expect(h.runtimeManager.getOrCreateClient).not.toHaveBeenCalled();
+
+    await expect(
+      h.service.getOrCreateSessionClient(h.session.id, { attachProviderHistory: publish })
+    ).resolves.toBe(h.handle);
+
+    expect(h.runtimeManager.getOrCreateClient).toHaveBeenCalledWith(
+      h.session.id,
+      expect.objectContaining({ model: undefined, resumePolicy: 'require_existing' }),
+      expect.any(Object),
+      expect.any(Object)
+    );
+    expect(h.sessionConfigService.applyStartupModel).not.toHaveBeenCalled();
+    expect(h.sessionConfigService.applyConfiguredPermissionPreset).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledOnce();
+    expect(h.row().model).toBe('second');
+    expect(h.sendSessionMessage).not.toHaveBeenCalled();
+  });
 
   it('retains saved access at final readiness when strict existing-conversation startup skips current defaults', async () => {
     const h = setupStartupConfig();

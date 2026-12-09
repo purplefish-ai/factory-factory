@@ -5,6 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkspaceContentView, type WorkspaceContentViewProps } from './workspace-content-view';
 
 vi.mock('./main-view-tab-bar', () => ({ MainViewTabBar: () => null }));
+vi.mock('./provider-history-action', () => ({
+  ProviderHistoryAction: ({ onOpened }: { onOpened: (id: string) => void }) => (
+    <button type="button" onClick={() => onOpened('opened-chat')}>
+      Open history
+    </button>
+  ),
+}));
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 });
@@ -16,6 +23,7 @@ const panel = vi.hoisted(() => ({
   tabs: [] as { id: string; type: string; path: string }[],
   activeTabId: 'chat',
   openTab: vi.fn(),
+  selectTab: vi.fn(),
 }));
 vi.mock('./use-chat-transcript-persistence', () => ({
   useTranscriptPositionPersistence: () => ({}),
@@ -72,6 +80,41 @@ describe('WorkspaceContentView sessionless recovery', () => {
       }
     }
   );
+
+  it('activates the chat panel when opening provider history from a file', () => {
+    panel.activeTabId = 'persisted';
+    panel.tabs = [{ id: 'persisted', type: 'file', path: 'README.md' }];
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const selectSession = vi.fn();
+    try {
+      act(() =>
+        root.render(
+          <WorkspaceContentView
+            workspaceId="ws-1"
+            sessions={[]}
+            selectedSessionId={null}
+            sessionSummariesById={new Map()}
+            isCreatingSession={false}
+            isDeletingSession={false}
+            onSelectSession={selectSession}
+            onCreateSession={vi.fn()}
+            onCloseSession={vi.fn()}
+            hasWorktreePath
+          >
+            <p>Chat</p>
+          </WorkspaceContentView>
+        )
+      );
+      act(() => container.querySelector('button')?.click());
+      expect(selectSession).toHaveBeenCalledExactlyOnceWith('opened-chat');
+      expect(panel.selectTab).toHaveBeenCalledExactlyOnceWith('chat');
+    } finally {
+      act(() => root.unmount());
+      panel.tabs = [];
+      panel.activeTabId = 'chat';
+    }
+  });
 
   it('renders supplied recovery without sessions and preserves chat while sessions load', () => {
     const container = document.createElement('div');

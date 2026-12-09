@@ -1,6 +1,9 @@
 import type { SessionProvider, SessionStatus, WorkspaceStatus } from '@/shared/core';
 import type { PRTarget } from '@/shared/pr-monitoring';
 
+/** A provider history reservation remains hidden until its first attach commits. */
+export const PENDING_PROVIDER_HISTORY_WORKFLOW = 'provider-history-pending';
+
 export interface SessionWorkspaceRecord {
   status: WorkspaceStatus;
   worktreePath: string | null;

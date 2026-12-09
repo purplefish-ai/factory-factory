@@ -11,7 +11,7 @@ export type SessionCodexAccountPort = Pick<typeof codexAccountService, 'getRunti
 export type SessionClaudeAccountPort = Pick<typeof claudeAccountService, 'getRuntimeContext'>;
 
 export async function resolveSessionProviderAccount(
-  session: AgentSessionRecord,
+  session: Pick<AgentSessionRecord, 'provider' | 'codexAccountId' | 'claudeAccountId'>,
   workingDir: string,
   codexAccounts: SessionCodexAccountPort = codexAccountService,
   claudeAccounts: SessionClaudeAccountPort = claudeAccountService

@@ -30,6 +30,7 @@ import { agentSessionAccessor } from './agent-session.accessor';
 describe('agentSessionAccessor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockFindMany.mockResolvedValue([]);
   });
 
   it('persists the account only at conversation creation and rejects account update attempts', async () => {

@@ -470,7 +470,7 @@ export class AcpClientFactory {
     }
 
     if (options.resumePolicy === 'require_existing') {
-      throw new Error('Cannot restore the existing provider conversation for PR monitoring');
+      throw new Error('Cannot restore the existing provider conversation');
     }
     if (browseOnly) {
       throw new AcpBrowseSessionUnavailableError(

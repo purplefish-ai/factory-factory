@@ -5,13 +5,16 @@ import { restorePRResumeConfig } from '@/backend/services/session/service/config
 import type { SessionConfigService } from '@/backend/services/session/service/config/session.config.service';
 import { captureSessionStartupIntent } from '@/backend/services/session/service/data/session-startup-intent';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
+import { createResumeFailedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import { pinEventExecution } from '@/backend/services/session/service/event-agent/event-session-startup';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import type { EventAgentExecution } from '@/shared/event-agent-launch';
+import type { GetOrCreateSessionClientOptions } from './session-startup-options';
 
 export type SessionStartupPreparationOptions = {
   eventExecution?: EventAgentExecution;
   resumePolicy?: 'allow_fallback' | 'require_existing';
+  attachProviderHistory?: GetOrCreateSessionClientOptions['attachProviderHistory'];
   model?: string;
   reasoningEffort?: string | null;
   planModeEnabled?: boolean;
@@ -49,12 +52,14 @@ export async function prepareSessionStartup(
     const current = requireCurrentStartupRecord(record, handle);
     const session = pinEventExecution(current, options.eventExecution);
     const desired = captureSessionStartupIntent(session);
-    await deps.config.applyStartupModel(sessionId, handle, options.model ?? session.model);
-    await deps.checkCurrent();
+    if (!options.attachProviderHistory) {
+      await deps.config.applyStartupModel(sessionId, handle, options.model ?? session.model);
+      await deps.checkCurrent();
+    }
     if (options.resumePolicy === 'require_existing') {
       deps.config.requireSavedStartupAccess(handle, session.providerMetadata);
       await restorePRResumeConfig(session, handle, deps.assertCurrent);
-    } else {
+    } else if (!options.attachProviderHistory) {
       await deps.config.applyConfiguredReasoningEffort(sessionId, handle, {
         persistSnapshot: false,
         emitUpdates: false,
@@ -133,4 +138,20 @@ function requireCurrentStartupRecord(
     throw new Error('Session runtime changed during startup intent preparation');
   }
   return session;
+}
+
+export function assertExistingConversation(
+  session: AgentSessionRecord,
+  handle: AcpProcessHandle,
+  cold: boolean
+): void {
+  if (
+    !session.providerSessionId ||
+    handle.provider !== session.provider ||
+    handle.providerSessionId !== session.providerSessionId ||
+    handle.sessionCreationOutcome.kind === 'resume_fallback' ||
+    (cold && handle.sessionCreationOutcome.kind !== 'resumed')
+  ) {
+    throw createResumeFailedError();
+  }
 }

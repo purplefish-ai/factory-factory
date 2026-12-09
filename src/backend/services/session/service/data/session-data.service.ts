@@ -1,5 +1,8 @@
 import { ApplicationError } from '@/backend/lib/application-error';
-import { codexAccountService } from '@/backend/services/codex-accounts';
+import {
+  codexAccountService,
+  NATIVE_DEFAULT_CODEX_ACCOUNT_ID,
+} from '@/backend/services/codex-accounts';
 import { agentSessionLaunchOriginAccessor } from '@/backend/services/session/resources/agent-session-launch-origin.accessor';
 import {
   agentSessionAccessor,
@@ -15,18 +18,21 @@ import {
 } from '@/backend/services/session/resources/closed-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
+import { listAcpProviderHistory } from '@/backend/services/session/service/acp/acp-provider-history';
 import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
 } from '@/backend/services/session/service/archive/closed-session-reader';
 import { createSessionLaunchMetadata } from '@/backend/services/session/service/data/session-launch-settings';
+import { resolveSessionProviderAccount } from '@/backend/services/session/service/providers/session-provider-account';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type {
-  AcquirePRDedicatedSessionInput,
-  PRDedicatedSessionAcquisition,
-  AgentSessionRecord,
-  AgentSessionRecordWithWorkspace,
-  AgentSessionSummaryRecord,
+import {
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
+  type AcquirePRDedicatedSessionInput,
+  type PRDedicatedSessionAcquisition,
+  type AgentSessionRecord,
+  type AgentSessionRecordWithWorkspace,
+  type AgentSessionSummaryRecord,
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
@@ -36,6 +42,12 @@ import {
   sessionProviderResolverService,
   type SessionProviderResolverService,
 } from './session-provider-resolver.service';
+
+function assertOrdinaryWorkflow(workflow: string | undefined): void {
+  if (workflow === PENDING_PROVIDER_HISTORY_WORKFLOW) {
+    throw new ApplicationError('INVALID_INPUT', 'The history attachment workflow is reserved');
+  }
+}
 
 function toAgentSessionSummaryRecord(
   session: PersistenceAgentSessionSummaryRecord
@@ -87,6 +99,84 @@ export interface SessionDataDependencies {
 class SessionDataImplementation {
   constructor(private readonly dependencies: SessionDataDependencies) {}
 
+  async listProviderHistory(input: {
+    provider: SessionProvider;
+    accountId?: string;
+    cwd: string;
+    cursor?: string;
+  }) {
+    const account = await resolveSessionProviderAccount(
+      {
+        provider: input.provider,
+        codexAccountId:
+          input.provider === 'CODEX' ? (input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID) : null,
+        claudeAccountId: input.provider === 'CLAUDE' ? (input.accountId ?? null) : null,
+      },
+      input.cwd
+    );
+    return listAcpProviderHistory({ ...input, ...account });
+  }
+
+  async acquireProviderHistorySession(input: {
+    workspaceId: string;
+    provider: SessionProvider;
+    accountId?: string;
+    providerSessionId: string;
+    cwd: string;
+    title: string | null;
+    maxSessions: number;
+  }) {
+    const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
+      workspaceId: input.workspaceId,
+      explicitProvider: input.provider,
+    });
+    const result = await this.withAccountBinding(
+      { provider: defaults.provider },
+      input.provider === 'CODEX'
+        ? { codexAccountId: input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID }
+        : { claudeAccountId: input.accountId, selectClaudeAccount: false },
+      (accounts) =>
+        agentSessionAccessor.acquireProviderHistorySession({
+          ...defaults,
+          ...accounts,
+          workspaceId: input.workspaceId,
+          providerSessionId: input.providerSessionId,
+          alternateProviderSessionIds:
+            input.provider === 'CODEX' ? [`sess_${input.providerSessionId}`] : undefined,
+          providerProjectPath: input.cwd,
+          name: input.title ?? undefined,
+          workflow: 'followup',
+          maxSessions: input.maxSessions,
+        })
+    );
+    if (result.outcome === 'created' && result.retiredSessionId) {
+      sessionDomainService.clearSession(result.retiredSessionId, { permanentlyDeleted: true });
+    }
+    return 'session' in result
+      ? { outcome: result.outcome, session: toAgentSessionRecord(result.session) }
+      : result;
+  }
+
+  completeProviderHistorySession(
+    session: AgentSessionRecord,
+    assertCurrent: () => void
+  ): Promise<void> {
+    return agentSessionAccessor.completeProviderHistorySession(
+      {
+        ...session,
+        codexAccountId: session.codexAccountId ?? null,
+        claudeAccountId: session.claudeAccountId ?? null,
+      },
+      assertCurrent
+    );
+  }
+
+  async rollbackProviderHistorySession(id: string): Promise<void> {
+    if (await agentSessionAccessor.rollbackProviderHistorySession(id)) {
+      sessionDomainService.forgetProviderHistoryIdentity(id);
+    }
+  }
+
   // Agent sessions
 
   findWorkspaceMetadataContext(id: string) {
@@ -113,7 +203,12 @@ class SessionDataImplementation {
   /** The workspace's sessions without `providerMetadata`; `findAgentSessionById` reads it. */
   async findAgentSessionsByWorkspaceId(
     workspaceId: string,
-    filters?: { status?: SessionStatus; provider?: SessionProvider; limit?: number }
+    filters?: {
+      status?: SessionStatus;
+      provider?: SessionProvider;
+      limit?: number;
+      hidePendingProviderHistory?: boolean;
+    }
   ): Promise<AgentSessionSummaryRecord[]> {
     return (await agentSessionAccessor.findByWorkspaceId(workspaceId, filters)).map(
       toAgentSessionSummaryRecord
@@ -162,6 +257,7 @@ class SessionDataImplementation {
     selectClaudeAccount?: boolean;
     providerProjectPath?: string | null;
   }): Promise<AgentSessionRecord> {
+    assertOrdinaryWorkflow(data.workflow);
     const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
       workspaceId: data.workspaceId,
       explicitProvider: data.provider,
@@ -196,6 +292,7 @@ class SessionDataImplementation {
     providerProjectPath?: string | null;
     maxSessions: number;
   }) {
+    assertOrdinaryWorkflow(data.workflow);
     const defaults = await this.dependencies.providerResolver.resolveSessionDefaults({
       workspaceId: data.workspaceId,
       explicitProvider: data.provider,
@@ -259,7 +356,7 @@ class SessionDataImplementation {
       : result;
   }
   private withAccountBinding<T>(
-    defaults: { provider: SessionProvider; model: string },
+    defaults: { provider: SessionProvider; model?: string },
     selection: {
       codexAccountId?: string;
       claudeAccountId?: string;
@@ -330,6 +427,7 @@ class SessionDataImplementation {
       providerProcessPid?: number | null;
     }
   ): Promise<AgentSessionRecord> {
+    assertOrdinaryWorkflow(data.workflow);
     return agentSessionAccessor.update(id, data).then(toAgentSessionRecord);
   }
 

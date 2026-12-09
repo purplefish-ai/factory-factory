@@ -7,6 +7,7 @@ import type { SessionAccountChoice } from '@/client/features/session-selection';
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
 import { MainViewContent } from './main-view-content';
 import { MainViewTabBar } from './main-view-tab-bar';
+import { ProviderHistoryAction } from './provider-history-action';
 import type { SessionQueuedMessageCount } from './session-close-guard';
 import { useWorkspacePanelActions } from './workspace-panel-context';
 
@@ -73,14 +74,15 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
   hasWorktreePath,
 }: WorkspaceContentViewProps) {
   const hasNoSessions = sessions?.length === 0;
-  const { openTab } = useWorkspacePanelActions();
+  const { openTab, selectTab } = useWorkspacePanelActions();
 
   // Always show tab bar (with "+" button), but render empty state content when no sessions exist
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* Tab bar - flex-shrink-0 ensures it stays visible */}
-      <div className="border-b flex-shrink-0">
+      <div className="flex shrink-0 items-center border-b">
         <MainViewTabBar
+          className="min-w-0 flex-1"
           workspaceId={workspaceId}
           sessions={sessions}
           workspaceProvider={workspaceProvider}
@@ -100,6 +102,17 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
           disabled={isCreatingSession || isDeletingSession || !hasWorktreePath}
           maxSessions={maxSessions}
         />
+        {hasWorktreePath && (
+          <ProviderHistoryAction
+            key={workspaceId}
+            workspaceId={workspaceId}
+            defaultProvider={sessions?.[0]?.provider ?? workspaceProvider}
+            onOpened={(sessionId) => {
+              onSelectSession(sessionId);
+              selectTab('chat');
+            }}
+          />
+        )}
       </div>
 
       {/* Setup recovery must remain visible even when a file or diff tab hides chat. */}

@@ -1,5 +1,9 @@
+import { z } from 'zod';
 import { prisma } from '@/backend/db';
+import { isProcessRunning } from '@/backend/lib/process-liveness';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
+import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
@@ -56,6 +60,7 @@ export interface AgentSessionFilters {
   status?: SessionStatus;
   provider?: SessionProvider;
   limit?: number;
+  hidePendingProviderHistory?: boolean;
 }
 
 export interface CreateAgentSessionInput {
@@ -68,6 +73,7 @@ export interface CreateAgentSessionInput {
   codexAccountId?: string | null;
   claudeAccountId?: string | null;
   providerProjectPath?: string | null;
+  providerSessionId?: string;
   providerMetadata?: Prisma.InputJsonValue;
 }
 
@@ -121,6 +127,50 @@ export type LimitedAgentSessionCreation =
   | { outcome: 'limit_reached' }
   | { outcome: 'created'; session: AgentSessionRecord };
 
+type ProviderHistorySessionInput = CreateLimitedAgentSessionInput & {
+  providerSessionId: string;
+  alternateProviderSessionIds?: string[];
+  providerProjectPath: string;
+};
+
+type ProviderHistorySessionAcquisition =
+  | { outcome: 'created'; session: AgentSessionRecord; retiredSessionId?: string }
+  | { outcome: 'limit_reached' }
+  | { outcome: 'existing'; session: AgentSessionRecord }
+  | { outcome: 'workspace_unavailable' }
+  | { outcome: 'attachment_busy' };
+
+type PendingProviderHistorySession = Pick<
+  AgentSessionRecord,
+  | 'id'
+  | 'workspaceId'
+  | 'provider'
+  | 'providerSessionId'
+  | 'providerProjectPath'
+  | 'codexAccountId'
+  | 'claudeAccountId'
+>;
+
+const historyAttachMetadata = z.object({
+  providerHistoryAttachOwnerPid: z.number().int().positive(),
+});
+
+async function hasLiveHistoryAttachOwner(metadata: Prisma.JsonValue): Promise<boolean> {
+  const claim = historyAttachMetadata.safeParse(metadata);
+  if (!claim.success) {
+    return false;
+  }
+  const pid = claim.data.providerHistoryAttachOwnerPid;
+  return pid === process.pid || (await isProcessRunning(pid));
+}
+
+function withoutHistoryAttachOwner(metadata: Prisma.JsonValue): Prisma.JsonObject {
+  const clean =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? { ...metadata } : {};
+  delete clean.providerHistoryAttachOwnerPid;
+  return clean;
+}
+
 export interface ProviderIdentityRolloverInput {
   previousProviderSessionId: string;
   providerSessionId: string;
@@ -150,6 +200,14 @@ export interface AgentSessionAccessor {
   createWithinWorkspaceLimit(
     data: CreateLimitedAgentSessionInput
   ): Promise<LimitedAgentSessionCreation>;
+  acquireProviderHistorySession(
+    data: ProviderHistorySessionInput
+  ): Promise<ProviderHistorySessionAcquisition>;
+  completeProviderHistorySession(
+    session: PendingProviderHistorySession,
+    assertCurrent: () => void
+  ): Promise<void>;
+  rollbackProviderHistorySession(id: string): Promise<boolean>;
   findWorkspaceMetadataContext(
     id: string
   ): Promise<Pick<
@@ -212,8 +270,11 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     });
   }
 
-  async create(data: CreateAgentSessionInput): Promise<AgentSessionRecord> {
-    return await prisma.agentSession.create({
+  async create(
+    data: CreateAgentSessionInput,
+    db: Prisma.TransactionClient = prisma
+  ): Promise<AgentSessionRecord> {
+    return await db.agentSession.create({
       data: {
         workspaceId: data.workspaceId,
         name: data.name,
@@ -224,6 +285,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         ...(data.codexAccountId !== undefined ? { codexAccountId: data.codexAccountId } : {}),
         ...(data.claudeAccountId !== undefined ? { claudeAccountId: data.claudeAccountId } : {}),
         providerProjectPath: data.providerProjectPath ?? null,
+        providerSessionId: data.providerSessionId,
         ...(data.providerMetadata !== undefined ? { providerMetadata: data.providerMetadata } : {}),
       },
     });
@@ -235,6 +297,144 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     return this.runWorkspaceAcquisition(data.workspaceId, () =>
       this.doCreateWithinWorkspaceLimit(data)
     );
+  }
+
+  acquireProviderHistorySession(
+    data: ProviderHistorySessionInput
+  ): Promise<ProviderHistorySessionAcquisition> {
+    return this.runWorkspaceAcquisition(data.workspaceId, () =>
+      prisma.$transaction(async (tx) => {
+        // Take the write lock before checking identity and capacity so another
+        // process sharing this database cannot insert between either read and create.
+        await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+        const workspace = await tx.workspace.findUnique({
+          where: { id: data.workspaceId },
+          select: { status: true, worktreePath: true },
+        });
+        if (
+          workspace?.status !== WorkspaceStatus.READY ||
+          workspace.worktreePath !== data.providerProjectPath
+        ) {
+          return { outcome: 'workspace_unavailable' };
+        }
+        const existing = await tx.agentSession.findFirst({
+          where: {
+            workspaceId: data.workspaceId,
+            provider: data.provider,
+            providerSessionId: {
+              in: [data.providerSessionId, ...(data.alternateProviderSessionIds ?? [])],
+            },
+            ...(data.codexAccountId === NATIVE_DEFAULT_CODEX_ACCOUNT_ID
+              ? { OR: [{ codexAccountId: null }, { codexAccountId: data.codexAccountId }] }
+              : { codexAccountId: data.codexAccountId ?? null }),
+            claudeAccountId: data.claudeAccountId ?? null,
+          },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (existing) {
+          if (
+            existing.providerProjectPath !== null &&
+            existing.providerProjectPath !== data.providerProjectPath
+          ) {
+            return { outcome: 'workspace_unavailable' };
+          }
+          if (existing.workflow !== PENDING_PROVIDER_HISTORY_WORKFLOW) {
+            return { outcome: 'existing', session: existing };
+          }
+          if (await hasLiveHistoryAttachOwner(existing.providerMetadata)) {
+            return { outcome: 'attachment_busy' };
+          }
+        }
+        if (await this.isWorkspaceAtCapacity(data, tx, existing?.id)) {
+          return { outcome: 'limit_reached' };
+        }
+        if (existing) {
+          // Replace abandoned claims with a fresh row ID, fencing callbacks from
+          // the previous startup attempt without conflating backend and adapter PIDs.
+          await tx.agentSession.delete({ where: { id: existing.id } });
+        }
+        return {
+          outcome: 'created',
+          retiredSessionId: existing?.id,
+          session: await this.create(
+            {
+              ...data,
+              workflow: PENDING_PROVIDER_HISTORY_WORKFLOW,
+              providerMetadata: { providerHistoryAttachOwnerPid: process.pid },
+            },
+            tx
+          ),
+        };
+      })
+    );
+  }
+
+  async completeProviderHistorySession(
+    session: PendingProviderHistorySession,
+    assertCurrent: () => void
+  ): Promise<void> {
+    await prisma.$transaction(async (tx) => {
+      assertCurrent();
+      await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+      const current = await tx.agentSession.findUnique({
+        where: { id: session.id },
+        select: { providerMetadata: true },
+      });
+      assertCurrent();
+      const result = await tx.agentSession.updateMany({
+        where: {
+          id: session.id,
+          workspaceId: session.workspaceId,
+          provider: session.provider,
+          providerSessionId: session.providerSessionId,
+          providerProjectPath: session.providerProjectPath,
+          codexAccountId: session.codexAccountId,
+          claudeAccountId: session.claudeAccountId,
+          workflow: PENDING_PROVIDER_HISTORY_WORKFLOW,
+          workspace: {
+            status: WorkspaceStatus.READY,
+            worktreePath: session.providerProjectPath,
+          },
+        },
+        data: {
+          workflow: 'followup',
+          providerMetadata: withoutHistoryAttachOwner(current?.providerMetadata ?? null),
+        },
+      });
+      assertCurrent();
+      if (result.count !== 1) {
+        throw new Error('The selected provider conversation or workspace changed during startup');
+      }
+    });
+  }
+
+  async rollbackProviderHistorySession(id: string): Promise<boolean> {
+    const where = { id, workflow: PENDING_PROVIDER_HISTORY_WORKFLOW };
+    try {
+      return (await prisma.agentSession.deleteMany({ where })).count === 1;
+    } catch {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+        const reservation = await tx.agentSession.findUnique({
+          where,
+          select: { providerMetadata: true },
+        });
+        if (reservation) {
+          await tx.agentSession.updateMany({
+            where,
+            data: {
+              status: SessionStatus.FAILED,
+              providerProcessPid: null,
+              providerMetadata: {
+                ...withoutHistoryAttachOwner(reservation.providerMetadata),
+                rollbackReason: 'startup_failed_after_create',
+              },
+            },
+          });
+        }
+      });
+      return false;
+    }
   }
 
   findWorkspaceMetadataContext(id: string) {
@@ -308,7 +508,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     workspaceId: string,
     filters?: AgentSessionFilters
   ): Promise<AgentSessionSummaryRecord[]> {
-    const where: Prisma.AgentSessionWhereInput = { workspaceId };
+    const where: Prisma.AgentSessionWhereInput = {
+      workspaceId,
+      ...(filters?.hidePendingProviderHistory
+        ? { workflow: { not: PENDING_PROVIDER_HISTORY_WORKFLOW } }
+        : {}),
+    };
 
     if (filters?.status) {
       where.status = filters.status;
@@ -328,7 +533,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
 
   update(id: string, data: UpdateAgentSessionInput): Promise<AgentSessionRecord> {
     return prisma.agentSession.update({
-      where: { id },
+      where: {
+        id,
+        ...(data.workflow !== undefined
+          ? { workflow: { not: PENDING_PROVIDER_HISTORY_WORKFLOW } }
+          : {}),
+      },
       data: toAgentSessionUpdateData(data),
     });
   }
@@ -452,14 +662,46 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     }
   }
 
+  private async isWorkspaceAtCapacity(
+    data: Pick<CreateLimitedAgentSessionInput, 'workspaceId' | 'maxSessions'>,
+    db: Prisma.TransactionClient,
+    replacing?: string
+  ): Promise<boolean> {
+    const where = {
+      ...workspaceSessionSlotWhere(data.workspaceId),
+      ...(replacing ? { id: { not: replacing } } : {}),
+    };
+    if ((await db.agentSession.count({ where })) < data.maxSessions) {
+      return false;
+    }
+    const reservations = await db.agentSession.findMany({
+      where: { ...where, workflow: PENDING_PROVIDER_HISTORY_WORKFLOW },
+      select: { id: true, providerMetadata: true, updatedAt: true },
+    });
+    let released = false;
+    for (const reservation of reservations) {
+      if (!(await hasLiveHistoryAttachOwner(reservation.providerMetadata))) {
+        const result = await db.agentSession.updateMany({
+          where: {
+            id: reservation.id,
+            workflow: PENDING_PROVIDER_HISTORY_WORKFLOW,
+            updatedAt: reservation.updatedAt,
+          },
+          data: {
+            status: SessionStatus.FAILED,
+            providerMetadata: withoutHistoryAttachOwner(reservation.providerMetadata),
+          },
+        });
+        released ||= result.count > 0;
+      }
+    }
+    return !released || (await db.agentSession.count({ where })) >= data.maxSessions;
+  }
+
   private async doCreateWithinWorkspaceLimit(
     data: CreateLimitedAgentSessionInput
   ): Promise<LimitedAgentSessionCreation> {
-    const activeSessionCount = await prisma.agentSession.count({
-      where: workspaceSessionSlotWhere(data.workspaceId),
-    });
-
-    if (activeSessionCount >= data.maxSessions) {
+    if (await this.isWorkspaceAtCapacity(data, prisma)) {
       return { outcome: 'limit_reached' };
     }
 

@@ -27,13 +27,9 @@ import type {
   SessionConfigService,
 } from '@/backend/services/session/service/config/session.config.service';
 import type { SessionRepository } from '@/backend/services/session/service/data/session.repository';
-import { createResumeFailedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import type { SessionNotificationDeliveryService } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { toErrorMessage } from '@/backend/services/session/service/errors/session.error-message';
-import type {
-  EventSessionAuthority,
-  EventInitialPermit,
-} from '@/backend/services/session/service/event-agent/event-session-authority';
+import type { EventSessionAuthority } from '@/backend/services/session/service/event-agent/event-session-authority';
 import {
   guardEventStartup,
   pinEventSession,
@@ -48,6 +44,7 @@ import {
   type SessionCodexAccountPort,
 } from '@/backend/services/session/service/providers/session-provider-account';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { SessionStatus } from '@/shared/core';
 import type { SessionContextService } from './session-context.service';
@@ -64,7 +61,7 @@ import {
   type SessionStartupHistoryDependencies,
 } from './session-startup-history';
 import { dispatchStartupNotifications, startupCallerGuard } from './session-startup-notifications';
-import { prepareSessionStartup } from './session-startup-preparation';
+import { assertExistingConversation, prepareSessionStartup } from './session-startup-preparation';
 import { SessionStartupRequest } from './session-startup-request';
 import type { StopSessionOptions } from './session-termination.coordinator';
 
@@ -291,7 +288,10 @@ export class SessionStartupCoordinator {
         }
 
         const session = await this.dependencies.repository.getSessionById(sessionId);
-        if (!(session?.provider === 'CODEX' && session.providerSessionId)) {
+        if (
+          !(session?.provider === 'CODEX' && session.providerSessionId) ||
+          session.workflow === PENDING_PROVIDER_HISTORY_WORKFLOW
+        ) {
           return false;
         }
         this.assertStartupAllowed(sessionId, stopGeneration);
@@ -381,7 +381,21 @@ export class SessionStartupCoordinator {
     );
     this.dependencies.lifecycleGate.establishStartup(lease);
     this.assertStartupAllowed(session.id, lease.generation);
-    if (!hadClient && options.resumePolicy !== 'require_existing') {
+    if (options.attachProviderHistory) {
+      await handle.configurationReady;
+      await this.assertCreationAllowed(session.id, lease.generation, options.assertCurrent);
+      await options.attachProviderHistory(() => {
+        this.assertStartupAllowed(session.id, lease.generation);
+        if (this.dependencies.runtimeManager.getClient(session.id) !== handle) {
+          throw new Error('Session runtime changed before the history attachment was committed');
+        }
+      });
+    }
+    if (
+      !hadClient &&
+      options.resumePolicy !== 'require_existing' &&
+      !options.attachProviderHistory
+    ) {
       await dispatchStartupNotifications(
         this.messageQueueBridge,
         session.id,
@@ -414,17 +428,7 @@ export class SessionStartupCoordinator {
 
   private async createAcpClient(
     sessionId: string,
-    options: {
-      eventInitial?: EventInitialPermit;
-      assertCurrent?: () => Promise<void>;
-      assertCurrentSync?: () => void;
-      model?: string;
-      purpose?: 'active' | 'browse';
-      resumePolicy?: 'allow_fallback' | 'require_existing';
-      startupModePreset?: SessionStartupModePreset;
-      reasoningEffort?: string | null;
-      planModeEnabled?: boolean;
-    },
+    options: GetOrCreateSessionClientOptions & { purpose?: 'active' | 'browse' },
     session: AgentSessionRecord,
     permissionPreset: PermissionPreset | undefined,
     stopGeneration: number,
@@ -487,11 +491,11 @@ export class SessionStartupCoordinator {
       purpose: options.purpose,
       deferPromptReadiness: !browseOnly,
       workingDir: sessionContext.workingDir,
-      model: options.model ?? sessionContext.model,
+      model: options.attachProviderHistory ? undefined : (options.model ?? sessionContext.model),
       permissionPreset,
       sessionId,
       resumeProviderSessionId: session.providerSessionId ?? undefined,
-      resumePolicy: options.resumePolicy,
+      resumePolicy: options.attachProviderHistory ? 'require_existing' : options.resumePolicy,
       mcpServers: this.dependencies.acpEnvironment.getMcpServers({
         workspaceId: sessionContext.workspaceId,
         parentWorkspaceId: sessionContext.parentWorkspaceId,
@@ -505,7 +509,9 @@ export class SessionStartupCoordinator {
       throw new Error(`Session not found: ${sessionId}`);
     }
     assertSessionAccountBinding(session, latest);
-    clientOptions.model = options.model ?? latest.model;
+    if (!options.attachProviderHistory) {
+      clientOptions.model = options.model ?? latest.model;
+    }
     options.assertCurrentSync?.();
     const creationPromise = this.dependencies.runtimeManager.getOrCreateClient(
       sessionId,
@@ -525,8 +531,8 @@ export class SessionStartupCoordinator {
         await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
         return { handle, dispatchableNotificationCount: 0 };
       }
-      if (options.resumePolicy === 'require_existing') {
-        this.assertExistingConversation(session, handle, true);
+      if (options.resumePolicy === 'require_existing' || options.attachProviderHistory) {
+        assertExistingConversation(session, handle, true);
       }
       const configuredHandle = handle;
       const assertConfiguredRuntime = () => {
@@ -602,7 +608,7 @@ export class SessionStartupCoordinator {
     });
 
     await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
-    if (options.resumePolicy === 'require_existing') {
+    if (options.resumePolicy === 'require_existing' || options.attachProviderHistory) {
       return { handle, dispatchableNotificationCount: 0 };
     }
     const { dispatchableCount } = await this.dependencies.notificationDelivery.recoverPending({
@@ -693,12 +699,12 @@ export class SessionStartupCoordinator {
     dispatchableNotificationCount: number;
   }> {
     await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
-    this.assertWorkflowCanStart(session);
+    this.assertWorkflowCanStart(session, Boolean(options.attachProviderHistory));
     const existingAcp = this.dependencies.runtimeManager.getClient(sessionId);
     if (existingAcp) {
       this.markRuntimeShared(existingAcp, ownership);
-      if (options.resumePolicy === 'require_existing') {
-        this.assertExistingConversation(session, existingAcp, false);
+      if (options.resumePolicy === 'require_existing' || options.attachProviderHistory) {
+        assertExistingConversation(session, existingAcp, false);
       }
       if (session.workflow === ADVERSARIAL_REVIEW_WORKFLOW || options.startupModePreset) {
         await this.configureExistingClient(
@@ -833,25 +839,12 @@ export class SessionStartupCoordinator {
     return !ownership.shared && (!current || current === ownership.handle);
   }
 
-  private assertWorkflowCanStart(session: AgentSessionRecord): void {
+  private assertWorkflowCanStart(session: AgentSessionRecord, attachingHistory = false): void {
+    if ((session.workflow === PENDING_PROVIDER_HISTORY_WORKFLOW) !== attachingHistory) {
+      throw new Error('The selected provider conversation is still waiting for attachment');
+    }
     if (session.workflow === 'ratchet') {
       throw new Error('Legacy ratchet sessions cannot be started');
-    }
-  }
-
-  private assertExistingConversation(
-    session: AgentSessionRecord,
-    handle: AcpProcessHandle,
-    cold: boolean
-  ): void {
-    if (
-      !session.providerSessionId ||
-      handle.provider !== session.provider ||
-      handle.providerSessionId !== session.providerSessionId ||
-      handle.sessionCreationOutcome.kind === 'resume_fallback' ||
-      (cold && handle.sessionCreationOutcome.kind !== 'resumed')
-    ) {
-      throw createResumeFailedError();
     }
   }
 

@@ -24,6 +24,17 @@ audit, and resetting provider history. It does not own:
 
 ## Invariants
 
+- Opening history from a provider attaches the selected conversation in the
+  workspace's current worktree. The first attach preserves the native model,
+  applies the workspace access preset, and fails if the conversation cannot be
+  loaded. It sends no prompt or queued workspace notifications. A pending
+  reservation stays hidden and cannot start through ordinary session entry
+  points. A live backend owns its reservation. A retry of an abandoned or
+  released reservation gets a new row ID only after checking capacity. Failed
+  and abandoned reservations free their slots. PID liveness is conservative if
+  the operating system reuses a dead owner's PID.
+  `src/backend/trpc/session.router.test.ts`,
+  `../../resources/agent-session-slots.integration.test.ts`.
 - A replacement conversation is started only when an active Claude start cannot
   load its stored conversation, and is reported as `resume_fallback` with
   `load_failed` or `load_unsupported`; a Codex session, a start that requires
