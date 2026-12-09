@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { codexAccountService } from '@/backend/services/codex-accounts';
 import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
 import { createLifecycleTestSession } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
+import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { deferred } from '@/test-utils/deferred';
 import { sessionDataService } from './session-data.service';
 vi.mock('@/backend/services/session/resources/agent-session.accessor', () => ({
   agentSessionAccessor: {
@@ -47,6 +49,38 @@ describe('durable session launch settings', () => {
         providerSessionId: 'original-conversation',
       })
     );
+  });
+
+  it('forgets a retired history reservation only after the replacement commits', async () => {
+    const committed =
+      deferred<Awaited<ReturnType<typeof agentSessionAccessor.acquireProviderHistorySession>>>();
+    vi.mocked(agentSessionAccessor.acquireProviderHistorySession).mockReturnValueOnce(
+      committed.promise
+    );
+    const clear = vi.spyOn(sessionDomainService, 'clearSession');
+    const opening = sessionDataService.acquireProviderHistorySession({
+      workspaceId: 'workspace',
+      provider: 'CODEX',
+      providerSessionId: 'original-conversation',
+      cwd: '/workspace',
+      title: null,
+      maxSessions: 3,
+    });
+    try {
+      expect(clear).not.toHaveBeenCalled();
+      committed.resolve({
+        outcome: 'created',
+        session: createLifecycleTestSession(),
+        retiredSessionId: 'retired-session',
+      });
+      const result = await opening;
+      expect(clear).toHaveBeenCalledExactlyOnceWith('retired-session', {
+        permanentlyDeleted: true,
+      });
+      expect(result).not.toHaveProperty('retiredSessionId');
+    } finally {
+      clear.mockRestore();
+    }
   });
 
   it.each(['ordinary', 'limited'] as const)(

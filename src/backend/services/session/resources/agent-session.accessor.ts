@@ -134,7 +134,8 @@ type ProviderHistorySessionInput = CreateLimitedAgentSessionInput & {
 };
 
 type ProviderHistorySessionAcquisition =
-  | LimitedAgentSessionCreation
+  | { outcome: 'created'; session: AgentSessionRecord; retiredSessionId?: string }
+  | { outcome: 'limit_reached' }
   | { outcome: 'existing'; session: AgentSessionRecord }
   | { outcome: 'workspace_unavailable' }
   | { outcome: 'attachment_busy' };
@@ -354,6 +355,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         }
         return {
           outcome: 'created',
+          retiredSessionId: existing?.id,
           session: await this.create(
             {
               ...data,

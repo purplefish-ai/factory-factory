@@ -149,8 +149,11 @@ class SessionDataImplementation {
           maxSessions: input.maxSessions,
         })
     );
+    if (result.outcome === 'created' && result.retiredSessionId) {
+      sessionDomainService.clearSession(result.retiredSessionId, { permanentlyDeleted: true });
+    }
     return 'session' in result
-      ? { ...result, session: toAgentSessionRecord(result.session) }
+      ? { outcome: result.outcome, session: toAgentSessionRecord(result.session) }
       : result;
   }
 

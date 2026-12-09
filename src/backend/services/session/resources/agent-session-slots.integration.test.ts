@@ -233,6 +233,7 @@ it('replaces a released attachment only after reacquiring capacity without losin
     throw new Error('Expected a new reservation after freeing the slot');
   }
   expect(retry.session.id).not.toBe(first.session.id);
+  expect(retry.retiredSessionId).toBe(first.session.id);
   await expect(agentSessionAccessor.rollbackProviderHistorySession(first.session.id)).resolves.toBe(
     false
   );
