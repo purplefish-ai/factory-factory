@@ -74,7 +74,7 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
   hasWorktreePath,
 }: WorkspaceContentViewProps) {
   const hasNoSessions = sessions?.length === 0;
-  const { openTab } = useWorkspacePanelActions();
+  const { openTab, selectTab } = useWorkspacePanelActions();
 
   // Always show tab bar (with "+" button), but render empty state content when no sessions exist
   return (
@@ -107,7 +107,10 @@ export const WorkspaceContentView = memo(function WorkspaceContentView({
             key={workspaceId}
             workspaceId={workspaceId}
             defaultProvider={sessions?.[0]?.provider ?? workspaceProvider}
-            onOpened={onSelectSession}
+            onOpened={(sessionId) => {
+              onSelectSession(sessionId);
+              selectTab('chat');
+            }}
           />
         )}
       </div>

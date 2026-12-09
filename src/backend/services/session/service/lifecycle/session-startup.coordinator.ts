@@ -9,10 +9,7 @@ export type {
   StartSessionOptions,
 } from './session-startup-options';
 import { createLogger } from '@/backend/services/logger.service';
-import {
-  type AgentSessionRecord,
-  PENDING_PROVIDER_HISTORY_WORKFLOW,
-} from '@/backend/services/session/resources/agent-session.accessor';
+import type { AgentSessionRecord } from '@/backend/services/session/resources/agent-session.accessor';
 import type {
   AcpClientCreationOperation,
   AcpClientOptions,
@@ -47,6 +44,7 @@ import {
   type SessionCodexAccountPort,
 } from '@/backend/services/session/service/providers/session-provider-account';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { SessionStatus } from '@/shared/core';
 import type { SessionContextService } from './session-context.service';

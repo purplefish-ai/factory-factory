@@ -1,4 +1,3 @@
-export { listAcpProviderHistory } from './acp-provider-history';
 export type { AcpEventCallback } from './acp-client-handler';
 export { AcpClientHandler } from './acp-client-handler';
 export { AcpEventTranslator } from './acp-event-translator';

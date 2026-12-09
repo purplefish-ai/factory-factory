@@ -6,7 +6,6 @@ import {
 import { agentSessionLaunchOriginAccessor } from '@/backend/services/session/resources/agent-session-launch-origin.accessor';
 import {
   agentSessionAccessor,
-  PENDING_PROVIDER_HISTORY_WORKFLOW,
   type AgentSessionRecord as PersistenceAgentSessionRecord,
   type AgentSessionRecordWithWorkspace as PersistenceAgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord as PersistenceAgentSessionSummaryRecord,
@@ -19,7 +18,7 @@ import {
 } from '@/backend/services/session/resources/closed-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
-import { listAcpProviderHistory } from '@/backend/services/session/service/acp';
+import { listAcpProviderHistory } from '@/backend/services/session/service/acp/acp-provider-history';
 import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
@@ -27,12 +26,13 @@ import {
 import { createSessionLaunchMetadata } from '@/backend/services/session/service/data/session-launch-settings';
 import { resolveSessionProviderAccount } from '@/backend/services/session/service/providers/session-provider-account';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type {
-  AcquirePRDedicatedSessionInput,
-  PRDedicatedSessionAcquisition,
-  AgentSessionRecord,
-  AgentSessionRecordWithWorkspace,
-  AgentSessionSummaryRecord,
+import {
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
+  type AcquirePRDedicatedSessionInput,
+  type PRDedicatedSessionAcquisition,
+  type AgentSessionRecord,
+  type AgentSessionRecordWithWorkspace,
+  type AgentSessionSummaryRecord,
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
@@ -166,6 +166,12 @@ class SessionDataImplementation {
       },
       assertCurrent
     );
+  }
+
+  async rollbackProviderHistorySession(id: string): Promise<void> {
+    if (await agentSessionAccessor.rollbackProviderHistorySession(id)) {
+      sessionDomainService.forgetProviderHistoryIdentity(id);
+    }
   }
 
   // Agent sessions

@@ -93,6 +93,12 @@ async function openProviderHistorySession(
         'The workspace worktree changed. Refresh history and try again.'
       );
     }
+    if (result.outcome === 'attachment_busy') {
+      throw new ApplicationError(
+        'CONFLICT',
+        'This conversation is already opening in another Factory Factory process'
+      );
+    }
     if (result.outcome === 'limit_reached') {
       throw new ApplicationError(
         'PRECONDITION_FAILED',
@@ -101,19 +107,23 @@ async function openProviderHistorySession(
     }
     const id = result.session.id;
     if (result.outcome !== 'existing') {
-      await startFreshAgentSession(ctx, id, () =>
-        services.sessionLifecycleService.getOrCreateSessionClient(id, {
-          attachProviderHistory: (assertCurrent) =>
-            services.sessionDataService.completeProviderHistorySession(
-              result.session,
-              assertCurrent
-            ),
-          assertCurrent: async () => {
-            if ((await getProviderHistoryWorktree(ctx, workspaceId)) !== cwd) {
-              throw new ApplicationError('PRECONDITION_FAILED', 'The workspace worktree changed');
-            }
-          },
-        })
+      await startFreshAgentSession(
+        ctx,
+        id,
+        () =>
+          services.sessionLifecycleService.getOrCreateSessionClient(id, {
+            attachProviderHistory: (assertCurrent) =>
+              services.sessionDataService.completeProviderHistorySession(
+                result.session,
+                assertCurrent
+              ),
+            assertCurrent: async () => {
+              if ((await getProviderHistoryWorktree(ctx, workspaceId)) !== cwd) {
+                throw new ApplicationError('PRECONDITION_FAILED', 'The workspace worktree changed');
+              }
+            },
+          }),
+        () => services.sessionDataService.rollbackProviderHistorySession(id)
       );
     }
     return { id };

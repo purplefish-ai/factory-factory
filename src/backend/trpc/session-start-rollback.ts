@@ -28,7 +28,8 @@ async function rollbackCreatedSession(
 export async function startFreshAgentSession(
   ctx: Context,
   sessionId: string,
-  start: () => Promise<unknown>
+  start: () => Promise<unknown>,
+  rollback?: () => Promise<void>
 ) {
   const { sessionDataService, sessionLifecycleService, sessionDomainService } =
     ctx.appContext.services;
@@ -43,7 +44,16 @@ export async function startFreshAgentSession(
     } catch {
       // Preserve the startup error even if best-effort stop also failed.
     }
-    await rollbackCreatedSession(sessionId, sessionDataService, sessionDomainService);
+    if (rollback) {
+      sessionDomainService.clearSession(sessionId);
+      try {
+        await rollback();
+      } catch {
+        // Preserve the startup error if rollback cannot repair the reservation.
+      }
+    } else {
+      await rollbackCreatedSession(sessionId, sessionDataService, sessionDomainService);
+    }
     throw error;
   }
 }

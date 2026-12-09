@@ -1,4 +1,7 @@
+import { z } from 'zod';
 import { prisma } from '@/backend/db';
+import { isProcessRunning } from '@/backend/lib/process-liveness';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
@@ -27,8 +30,6 @@ export type AgentSessionRecordWithWorkspace = Prisma.AgentSessionGetPayload<{
  */
 export type AgentSessionSummaryRecord = Omit<AgentSession, 'providerMetadata'>;
 
-export const PENDING_PROVIDER_HISTORY_WORKFLOW = 'provider-history-pending';
-
 const ACTIVE_AGENT_SESSION_STATUSES: SessionStatus[] = [SessionStatus.RUNNING, SessionStatus.IDLE];
 
 /**
@@ -43,10 +44,7 @@ export function workspaceSessionSlotWhere(workspaceId: string): Prisma.AgentSess
 
 function sessionSlotWhere(): Prisma.AgentSessionWhereInput {
   return {
-    OR: [
-      { status: { in: ACTIVE_AGENT_SESSION_STATUSES } },
-      { workflow: PENDING_PROVIDER_HISTORY_WORKFLOW },
-    ],
+    status: { in: ACTIVE_AGENT_SESSION_STATUSES },
     NOT: {
       AND: [
         { workflow: ADVERSARIAL_REVIEW_WORKFLOW },
@@ -137,8 +135,9 @@ type ProviderHistorySessionInput = CreateLimitedAgentSessionInput & {
 
 type ProviderHistorySessionAcquisition =
   | LimitedAgentSessionCreation
-  | { outcome: 'existing' | 'pending'; session: AgentSessionRecord }
-  | { outcome: 'workspace_unavailable' };
+  | { outcome: 'existing'; session: AgentSessionRecord }
+  | { outcome: 'workspace_unavailable' }
+  | { outcome: 'attachment_busy' };
 
 type PendingProviderHistorySession = Pick<
   AgentSessionRecord,
@@ -150,6 +149,17 @@ type PendingProviderHistorySession = Pick<
   | 'codexAccountId'
   | 'claudeAccountId'
 >;
+
+const historyAttachMetadata = z.object({
+  providerHistoryAttachOwnerPid: z.number().int().positive(),
+});
+
+function withoutHistoryAttachOwner(metadata: Prisma.JsonValue): Prisma.JsonObject {
+  const clean =
+    metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? { ...metadata } : {};
+  delete clean.providerHistoryAttachOwnerPid;
+  return clean;
+}
 
 export interface ProviderIdentityRolloverInput {
   previousProviderSessionId: string;
@@ -187,6 +197,7 @@ export interface AgentSessionAccessor {
     session: PendingProviderHistorySession,
     assertCurrent: () => void
   ): Promise<void>;
+  rollbackProviderHistorySession(id: string): Promise<boolean>;
   findWorkspaceMetadataContext(
     id: string
   ): Promise<Pick<
@@ -317,21 +328,38 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
           ) {
             return { outcome: 'workspace_unavailable' };
           }
-          return {
-            outcome:
-              existing.workflow === PENDING_PROVIDER_HISTORY_WORKFLOW ? 'pending' : 'existing',
-            session: existing,
-          };
+          if (existing.workflow !== PENDING_PROVIDER_HISTORY_WORKFLOW) {
+            return { outcome: 'existing', session: existing };
+          }
+          const claim = historyAttachMetadata.safeParse(existing.providerMetadata);
+          if (claim.success && (await isProcessRunning(claim.data.providerHistoryAttachOwnerPid))) {
+            return { outcome: 'attachment_busy' };
+          }
         }
         const count = await tx.agentSession.count({
-          where: workspaceSessionSlotWhere(data.workspaceId),
+          where: {
+            ...workspaceSessionSlotWhere(data.workspaceId),
+            ...(existing ? { id: { not: existing.id } } : {}),
+          },
         });
         if (count >= data.maxSessions) {
           return { outcome: 'limit_reached' };
         }
+        if (existing) {
+          // Replace abandoned claims with a fresh row ID, fencing callbacks from
+          // the previous startup attempt without conflating backend and adapter PIDs.
+          await tx.agentSession.delete({ where: { id: existing.id } });
+        }
         return {
           outcome: 'created',
-          session: await this.create({ ...data, workflow: PENDING_PROVIDER_HISTORY_WORKFLOW }, tx),
+          session: await this.create(
+            {
+              ...data,
+              workflow: PENDING_PROVIDER_HISTORY_WORKFLOW,
+              providerMetadata: { providerHistoryAttachOwnerPid: process.pid },
+            },
+            tx
+          ),
         };
       })
     );
@@ -342,6 +370,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     assertCurrent: () => void
   ): Promise<void> {
     await prisma.$transaction(async (tx) => {
+      assertCurrent();
+      await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+      const current = await tx.agentSession.findUnique({
+        where: { id: session.id },
+        select: { providerMetadata: true },
+      });
       assertCurrent();
       const result = await tx.agentSession.updateMany({
         where: {
@@ -358,13 +392,45 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
             worktreePath: session.providerProjectPath,
           },
         },
-        data: { workflow: 'followup' },
+        data: {
+          workflow: 'followup',
+          providerMetadata: withoutHistoryAttachOwner(current?.providerMetadata ?? null),
+        },
       });
       assertCurrent();
       if (result.count !== 1) {
         throw new Error('The selected provider conversation or workspace changed during startup');
       }
     });
+  }
+
+  async rollbackProviderHistorySession(id: string): Promise<boolean> {
+    const where = { id, workflow: PENDING_PROVIDER_HISTORY_WORKFLOW };
+    try {
+      return (await prisma.agentSession.deleteMany({ where })).count === 1;
+    } catch {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+        const reservation = await tx.agentSession.findUnique({
+          where,
+          select: { providerMetadata: true },
+        });
+        if (reservation) {
+          await tx.agentSession.updateMany({
+            where,
+            data: {
+              status: SessionStatus.FAILED,
+              providerProcessPid: null,
+              providerMetadata: {
+                ...withoutHistoryAttachOwner(reservation.providerMetadata),
+                rollbackReason: 'startup_failed_after_create',
+              },
+            },
+          });
+        }
+      });
+      return false;
+    }
   }
 
   findWorkspaceMetadataContext(id: string) {

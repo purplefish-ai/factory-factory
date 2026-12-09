@@ -55,7 +55,7 @@ it.each(['child', 'connection'] as const)(
       } else {
         sdkClosed.resolve();
       }
-      await Promise.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
       expect(settled).not.toHaveBeenCalled();
     } finally {
       child.emit('close');

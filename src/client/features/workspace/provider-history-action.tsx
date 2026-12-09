@@ -229,11 +229,7 @@ function ProviderHistoryDialog({
             {accounts
               ?.filter((account) => account.kind !== 'NATIVE_DEFAULT')
               .map((account) => (
-                <option
-                  key={account.id}
-                  value={account.id}
-                  disabled={!account.enabled || !account.authenticated}
-                >
+                <option key={account.id} value={account.id} disabled={!account.authenticated}>
                   {account.label}
                 </option>
               ))}

@@ -15,6 +15,7 @@ const mockSessionDataService = vi.hoisted(() => ({
   listProviderHistory: vi.fn(),
   acquireProviderHistorySession: vi.fn(),
   completeProviderHistorySession: vi.fn(),
+  rollbackProviderHistorySession: vi.fn(),
   findAgentSessionsByWorkspaceId: vi.fn(),
   findAgentSessionById: vi.fn(),
   createAgentSession: vi.fn(),
@@ -249,25 +250,17 @@ describe('sessionRouter', () => {
       );
     });
 
-    it('re-attaches a durable pending row left behind when rollback deletion failed', async () => {
+    it('does not start or roll back another opener’s reservation', async () => {
       const { caller, sessionLifecycleService } = createCaller();
-      const reserved = { id: 'session-pending' };
-      mockSessionDataService.acquireProviderHistorySession
-        .mockResolvedValueOnce({ outcome: 'created', session: reserved })
-        .mockResolvedValueOnce({ outcome: 'pending', session: reserved });
-      mockSessionDataService.deleteAgentSession.mockRejectedValueOnce(new Error('DB unavailable'));
-      sessionLifecycleService.getOrCreateSessionClient.mockRejectedValueOnce(
-        new Error('Load failed')
-      );
-
-      await expect(caller.openProviderHistorySession(selection)).rejects.toThrow('Load failed');
-      expect(mockSessionDataService.completeProviderHistorySession).not.toHaveBeenCalled();
-      await expect(caller.openProviderHistorySession(selection)).resolves.toEqual(reserved);
-      expect(sessionLifecycleService.getOrCreateSessionClient).toHaveBeenCalledTimes(2);
-      expect(mockSessionDataService.completeProviderHistorySession).toHaveBeenCalledExactlyOnceWith(
-        reserved,
-        expect.any(Function)
-      );
+      mockSessionDataService.acquireProviderHistorySession.mockResolvedValue({
+        outcome: 'attachment_busy',
+      });
+      await expect(caller.openProviderHistorySession(selection)).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+      expect(sessionLifecycleService.getOrCreateSessionClient).not.toHaveBeenCalled();
+      expect(sessionLifecycleService.stopSession).not.toHaveBeenCalled();
+      expect(mockSessionDataService.rollbackProviderHistorySession).not.toHaveBeenCalled();
     });
 
     it('rejects a selection missing from its account and worktree page', async () => {
@@ -295,7 +288,9 @@ describe('sessionRouter', () => {
       await expect(caller.openProviderHistorySession(selection)).rejects.toThrow(
         'Thread is open in another client'
       );
-      expect(mockSessionDataService.deleteAgentSession).toHaveBeenCalledWith('session-held');
+      expect(mockSessionDataService.rollbackProviderHistorySession).toHaveBeenCalledWith(
+        'session-held'
+      );
     });
   });
 

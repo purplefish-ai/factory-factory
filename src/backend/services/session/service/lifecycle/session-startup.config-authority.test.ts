@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/resources/agent-session.accessor';
 import {
   gate,
   settleConfig,
 } from '@/backend/services/session/service/config/session-config-authority.test-helpers';
 import * as permissionPolicy from '@/backend/services/session/service/config/session-permission-policy';
 import * as savedModes from '@/backend/services/session/service/config/session-saved-native-modes';
+import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { setupStartupConfig, startupConfigOptions } from './session-startup-config.test-helpers';
