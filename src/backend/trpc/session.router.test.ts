@@ -339,6 +339,21 @@ describe('sessionRouter', () => {
     expect(chatImageStore.get(ref?.id ?? '')?.data).toBe(data);
   });
 
+  it('syncs a saved title for a trusted local client', async () => {
+    const saved = { id: 's1', name: 'Review API', providerSessionId: 'provider-conversation' };
+    const { caller, sessionLifecycleService } = createCaller({
+      requestTrust: { remoteAddress: '127.0.0.1', origin: 'http://localhost:3000', isLocal: true },
+    });
+    mockSessionDataService.updateAgentSession.mockResolvedValueOnce(saved);
+    sessionLifecycleService.synchronizeTitle.mockResolvedValueOnce('synced');
+
+    await expect(caller.updateSession({ id: 's1', name: 'Review API' })).resolves.toEqual({
+      ...saved,
+      providerTitleSync: 'synced',
+    });
+    expect(sessionLifecycleService.synchronizeTitle).toHaveBeenCalledExactlyOnceWith(saved);
+  });
+
   it('keeps the saved chat name when provider title sync fails', async () => {
     const saved = { id: 's1', name: 'Review API', providerSessionId: 'provider-conversation' };
     const { caller, sessionLifecycleService } = createCaller();
