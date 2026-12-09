@@ -130,25 +130,30 @@ describe('native launch capability discovery', () => {
       mocks.sessionOptions.mockResolvedValue({ configOptions: config() });
     });
 
-    it('discovers the current model without creating or closing a provider session', async () => {
-      const selectAdditionalModels = vi.fn(() => []);
-      const probe = startProbe({ provider: 'CLAUDE', model: 'sonnet', selectAdditionalModels });
+    it.each([
+      { provider: 'CLAUDE' as const, model: 'sonnet' },
+      { provider: 'CODEX' as const, model: 'default' },
+    ])(
+      'discovers $provider defaults without sweeping through a disposable session',
+      async (input) => {
+        const selectAdditionalModels = vi.fn((models: readonly string[]) => models);
+        const probe = startProbe({ ...input, selectAdditionalModels });
 
-      expect(await probe.result).toMatchObject({
-        model: 'sonnet',
-        reasoning: { defaultValue: 'default' },
-        planMode: { supported: true, selected: false },
-      });
-      expect(await probe.additional).toEqual([]);
-      await probe.drained;
-      expect(mocks.sessionOptions).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ cwd: expect.any(String) }),
-        expect.any(AbortSignal)
-      );
-      expect(selectAdditionalModels).toHaveBeenCalledExactlyOnceWith(['opus']);
-      expect(mocks.newSession).not.toHaveBeenCalled();
-      expect(mocks.ext).not.toHaveBeenCalled();
-    });
+        expect(await probe.result).toMatchObject({
+          model: 'sonnet',
+          reasoning: { defaultValue: 'default' },
+        });
+        expect(await probe.additional).toEqual([]);
+        await probe.drained;
+        expect(mocks.sessionOptions).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ cwd: expect.any(String) }),
+          expect.any(AbortSignal)
+        );
+        expect(selectAdditionalModels).not.toHaveBeenCalled();
+        expect(mocks.newSession).not.toHaveBeenCalled();
+        expect(mocks.ext).not.toHaveBeenCalled();
+      }
+    );
 
     it('uses the disposable session when the adapter omits the capability', async () => {
       mocks.initialize.mockResolvedValue({ agentCapabilities: { sessionCapabilities: {} } });
@@ -229,26 +234,6 @@ describe('native launch capability discovery', () => {
 
       expect((await probe.result).model).toBe('opus');
       await probe.drained;
-      expect(mocks.sessionOptions).toHaveBeenCalledOnce();
-      expect(mocks.newSession).toHaveBeenCalledOnce();
-    });
-
-    it('reports the queried options before creating a session for an uncached model sweep', async () => {
-      const creating = deferred<{ sessionId: string; configOptions: SessionConfigOption[] }>();
-      mocks.newSession.mockReturnValue(creating.promise);
-      const probe = startProbe({ provider: 'CLAUDE', selectAdditionalModels: (models) => models });
-
-      try {
-        const first = await Promise.race([
-          probe.result.then((result) => result.model),
-          new Promise((resolve) => setImmediate(() => resolve('still discovering'))),
-        ]);
-        expect(first).toBe('sonnet');
-      } finally {
-        creating.resolve({ sessionId: 'probe', configOptions: config() });
-        await probe.drained;
-      }
-      expect(await probe.additional).toEqual([expect.objectContaining({ model: 'opus' })]);
       expect(mocks.sessionOptions).toHaveBeenCalledOnce();
       expect(mocks.newSession).toHaveBeenCalledOnce();
     });

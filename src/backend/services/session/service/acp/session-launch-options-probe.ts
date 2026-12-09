@@ -148,20 +148,6 @@ function withoutThinkingDefaults(options: NativeSessionLaunchOptions): NativeSes
   return { ...options, reasoning: { options: options.reasoning.options } };
 }
 
-function additionalModels(
-  input: ProbeInput,
-  config: SessionConfigOption[],
-  requestedModel: string
-): readonly string[] {
-  return (
-    input.selectAdditionalModels?.(
-      choices(config.find((option) => option.category === 'model' || option.id === 'model'))
-        .map((choice) => choice.value)
-        .filter((model) => model !== requestedModel)
-    ) ?? []
-  ).slice(0, MAX_ADDITIONAL_MODELS);
-}
-
 function launchOptionsFromQuery(input: ProbeInput, response: unknown) {
   const parsed = sessionOptionsSchema.parse(response);
   const config = requireSessionConfigOptions(input.provider, 'session/options', parsed);
@@ -172,7 +158,7 @@ function launchOptionsFromQuery(input: ProbeInput, response: unknown) {
   ) {
     return undefined;
   }
-  return { config, requested };
+  return requested;
 }
 
 /** Disposable native configuration discovery. No prompt is submitted. */
@@ -262,7 +248,6 @@ async function probeLaunchOptions(
       'launch discovery initialize'
     );
     const creationDeadline = Date.now() + SESSION_CREATION_TIMEOUT_MS;
-    let deliveredFromQuery = false;
     if (initialized.agentCapabilities?.sessionCapabilities?.options != null) {
       input.signal?.throwIfAborted();
       const request = new AbortController();
@@ -281,15 +266,11 @@ async function probeLaunchOptions(
         .catch(() => undefined);
       const queried = await Promise.race([optionsResponse, failed]).finally(() => request.abort());
       input.signal?.throwIfAborted();
-      // The query describes the current model only. A requested model switch
-      // or an uncached model sweep still needs the existing disposable session.
+      // The picker asks for another model when selected. Leave that to its
+      // own lookup so a successful query never creates a provider session.
       if (queried) {
-        const models = additionalModels(input, queried.config, queried.requested.model);
-        deliver(queried.requested);
-        deliveredFromQuery = true;
-        if (models.length === 0) {
-          return [];
-        }
+        deliver(queried);
+        return [];
       }
     }
     input.signal?.throwIfAborted();
@@ -328,10 +309,14 @@ async function probeLaunchOptions(
       'launch discovery model selection'
     );
     const requested = launchOptionsFromConfig(input.provider, config);
-    if (!deliveredFromQuery) {
-      deliver(requested);
-    }
-    const models = additionalModels(input, config, requested.model);
+    deliver(requested);
+    const models = (
+      input.selectAdditionalModels?.(
+        choices(config.find((option) => option.category === 'model' || option.id === 'model'))
+          .map((choice) => choice.value)
+          .filter((model) => model !== requested.model)
+      ) ?? []
+    ).slice(0, MAX_ADDITIONAL_MODELS);
     if (models.length === 0) {
       return [];
     }
