@@ -64,6 +64,12 @@ audit, and resetting provider history. It does not own:
   truncated transcript, and a later start may retry.
   `../acp/acp-runtime-supervisor.creation.test.ts`.
 
+- Explicit names are saved locally before provider title writes. These writes
+  share the per-session queue in `session-title-synchronizer.ts`. A timeout
+  returns to the caller while keeping an in-flight write's queue position until
+  its reply or disconnect. An idle rename initializes a scoped control
+  connection without opening a provider session.
+
 ## Hazards
 
 Two backends that share `BASE_DIR` or `DATABASE_PATH` share session ownership,

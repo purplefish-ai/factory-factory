@@ -33,5 +33,6 @@ export type {
   SessionUpdate,
   SetSessionConfigOptionRequest,
   SetSessionModeRequest,
+  SetSessionTitleRequest,
   Stream,
 } from '@agentclientprotocol/sdk/unstable';

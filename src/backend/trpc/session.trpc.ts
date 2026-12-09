@@ -319,10 +319,18 @@ export const sessionRouter = router({
         model: z.string().optional(),
       })
     )
-    .mutation(({ ctx, input }) => {
-      const { sessionDataService } = ctx.appContext.services;
+    .mutation(async ({ ctx, input }) => {
+      const { applicationUpdateAdmission, sessionDataService, sessionLifecycleService } =
+        ctx.appContext.services;
       const { id, ...updates } = input;
-      return sessionDataService.updateAgentSession(id, updates);
+      const session = await sessionDataService.updateAgentSession(id, updates);
+      if (!updates.name?.trim() || !session.providerSessionId) {
+        return session;
+      }
+      const providerTitleSync = await applicationUpdateAdmission
+        .run(() => sessionLifecycleService.synchronizeTitle(session))
+        .catch(() => 'failed' as const);
+      return { ...session, providerTitleSync };
     }),
 
   // Start a session

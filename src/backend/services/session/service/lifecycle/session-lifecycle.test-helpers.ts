@@ -896,6 +896,7 @@ export function createLifecycleHarness(
     terminationCoordinator,
     workflowFinalizer,
     contextService,
+    titleSynchronizer: { synchronize: async () => 'skipped' },
     runtimeManager,
     sessionDomainService,
     lifecycleGate,

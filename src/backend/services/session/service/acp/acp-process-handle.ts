@@ -28,6 +28,7 @@ export class AcpProcessHandle {
   readonly child: ChildProcess;
   readonly permissionBridge?: AcpPermissionBridge;
   readonly provider: AcpProvider;
+  readonly providerBinding?: { accountId: string | null; workingDir: string };
   readonly nativeSessionTracker?: AcpNativeSessionTracker;
   providerSessionId: string;
   agentCapabilities: Record<string, unknown>;
@@ -48,6 +49,7 @@ export class AcpProcessHandle {
     permissionBridge?: AcpPermissionBridge;
     nativeSessionTracker?: AcpNativeSessionTracker;
     provider: AcpProvider;
+    providerBinding?: AcpProcessHandle['providerBinding'];
     providerSessionId: string;
     sessionCreationOutcome?: AcpSessionCreationOutcome;
     agentCapabilities: Record<string, unknown>;
@@ -58,6 +60,7 @@ export class AcpProcessHandle {
     this.permissionBridge = params.permissionBridge;
     this.nativeSessionTracker = params.nativeSessionTracker;
     this.provider = params.provider;
+    this.providerBinding = params.providerBinding;
     this.providerSessionId = params.providerSessionId;
     this.sessionCreationOutcome = params.sessionCreationOutcome ?? { kind: 'new' };
     this.agentCapabilities = params.agentCapabilities;

@@ -393,6 +393,10 @@ export class AcpClientFactory {
         connection,
         child,
         provider: options.provider,
+        providerBinding: {
+          accountId: accountContext?.accountId ?? null,
+          workingDir: options.workingDir,
+        },
         providerSessionId: sessionInfo.providerSessionId,
         sessionCreationOutcome: sessionInfo.outcome,
         agentCapabilities,

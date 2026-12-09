@@ -13,6 +13,7 @@ import type {
   SessionOptionsRequest,
   SetSessionConfigOptionRequest,
   SetSessionModeRequest,
+  SetSessionTitleRequest,
   Stream,
 } from '@/shared/acp-protocol/sdk-types';
 import { client, methods } from './acp-sdk-values';
@@ -72,6 +73,8 @@ export function createAcpConnection(handler: AcpClientCallbacks, stream: Stream)
       peer.request(methods.agent.session.setConfigOption, params),
     setSessionMode: (params: SetSessionModeRequest) =>
       peer.request(methods.agent.session.setMode, params),
+    setSessionTitle: (params: SetSessionTitleRequest) =>
+      peer.request(methods.agent.session.setTitle, params),
     extMethod: (method: string, params: Record<string, unknown>) => peer.request(method, params),
     close: () => connection.close(),
     closed: connection.closed,
