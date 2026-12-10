@@ -3,12 +3,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
+import { AcpEventTranslator } from '@/shared/acp-protocol/session-update-translator';
 import type { AcpSubagentToolUpdateEvent } from './acp-runtime-events';
 import { AcpRuntimeManager } from './acp-runtime-manager';
 import type { AcpClientOptions } from './types';
 
 type SessionFixture = {
   sessionId: string;
+  requiresPlanCapability?: boolean;
   newUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   replayUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   configOptions?: Array<{
@@ -156,6 +158,10 @@ process.stdin.on('data', (chunk) => {
 
     switch (request.method) {
       case 'initialize':
+        if (sessionFixture.requiresPlanCapability && !request.params?.clientCapabilities?.plan) {
+          sendError(request.id, -32602, 'Missing plan capability');
+          break;
+        }
         sendResult(request.id, {
           protocolVersion: request.params?.protocolVersion ?? 1,
           agentCapabilities: { loadSession: true },
@@ -701,5 +707,50 @@ describe('ACP session negotiation integration', () => {
         expect.objectContaining({ type: 'select', category: 'mode', currentValue: 'default' }),
       ],
     });
+  });
+
+  it('negotiates and decodes identified plan operations over ACP v1 stdio', async () => {
+    const items = {
+      sessionUpdate: 'plan_update',
+      plan: {
+        type: 'items',
+        planId: 'checks',
+        entries: [{ content: 'Verify', priority: 'medium', status: 'in_progress' }],
+      },
+    };
+    const markdown = {
+      sessionUpdate: 'plan_update',
+      plan: { type: 'markdown', planId: 'design', content: '## Design', path: '/tmp/plan.md' },
+    };
+    const remove = { sessionUpdate: 'plan_removed', planId: 'checks' };
+    const fixture = {
+      ...CODEX_SESSION_FIXTURE,
+      requiresPlanCapability: true,
+      replayUpdates: [items, markdown, remove].map((update) => ({ update })),
+    };
+    const binaryPath = createFakeAcpBinary(tempDir, 'plans-acp', fixture);
+    const receive = vi.fn();
+    const translator = new AcpEventTranslator({ warn: vi.fn() });
+    await manager.getOrCreateClient(
+      'plans',
+      {
+        provider: 'CODEX',
+        sessionId: 'plans',
+        workingDir: process.cwd(),
+        adapterBinaryPath: binaryPath,
+        resumeProviderSessionId: fixture.sessionId,
+      },
+      {
+        onAcpEvent: (_id, event) => {
+          if (event.type === 'acp_session_update') {
+            receive(...translator.translateSessionUpdate(event.update));
+          }
+        },
+      },
+      defaultContext()
+    );
+    expect(receive.mock.calls.flat()).toEqual(
+      [items, markdown, remove].map((operation) => ({ type: 'acp_plan_operation', operation }))
+    );
   });
 });

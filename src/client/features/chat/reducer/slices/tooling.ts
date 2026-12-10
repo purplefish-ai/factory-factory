@@ -1,5 +1,6 @@
 import { handleToolInputUpdate } from '@/client/features/chat/reducer/helpers';
 import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
+import { applyAcpPlanOperation } from '@/shared/acp-protocol/task-plan';
 
 export function reduceToolingSlice(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -25,6 +26,12 @@ export function reduceToolingSlice(state: ChatState, action: ChatAction): ChatSt
       return { ...state, isCompacting: true };
     case 'SDK_COMPACTING_END':
       return { ...state, isCompacting: false };
+    case 'ACP_PLAN_OPERATION': {
+      const acpPlans = applyAcpPlanOperation(state.acpPlans, action.payload);
+      return acpPlans === state.acpPlans ? state : { ...state, acpPlans };
+    }
+    case 'ACP_PLAN_SNAPSHOT':
+      return { ...state, acpPlans: action.payload };
     case 'ACP_PLAN_UPDATE':
       return {
         ...state,

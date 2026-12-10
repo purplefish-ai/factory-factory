@@ -25,6 +25,7 @@ import type {
   QueuedMessage,
   TokenStats,
 } from '@/lib/chat-protocol';
+import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import type { WorkspaceInitBanner } from '@/shared/workspace-init';
@@ -74,6 +75,7 @@ export interface ChatTranscriptView {
   /** Message ids where an older history page begins; grouping does not cross them. */
   pageBoundaries?: ReadonlySet<string>;
   acpPlan?: AcpPlanState | null;
+  acpPlans?: AcpPlanCollection | null;
   latestThinking: string | null;
   /** Local sends awaiting server confirmation. */
   pendingMessages: ReadonlyMap<string, PendingMessageContent>;

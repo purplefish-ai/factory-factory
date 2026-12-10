@@ -19,6 +19,7 @@ import type {
   SessionDeltaEvent,
   UserQuestionRequest,
 } from '@/lib/chat-protocol';
+import type { AcpPlanCollection, AcpPlanOperation } from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 
 // =============================================================================
@@ -212,6 +213,7 @@ export interface ChatState {
   countedResultOrders: Set<number>;
   /** ACP agent plan -- latest plan state from ACP plan session updates */
   acpPlan: AcpPlanState | null;
+  acpPlans: AcpPlanCollection | null;
   /** ACP agent-provided config options (model, mode, thought level, custom) */
   acpConfigOptions: AcpConfigOption[] | null;
   pendingConfigOptions: Map<string, { value: string; requestId: string }>;
@@ -305,6 +307,7 @@ export type ChatAction =
         queuedMessages: QueuedMessage[];
         sessionRuntime: SessionRuntimeState;
         acpPlan?: AcpPlanState | null;
+        acpPlans?: AcpPlanCollection | null;
         pendingInteractiveRequest?: PendingInteractiveRequest | null;
       };
     }
@@ -367,6 +370,8 @@ export type ChatAction =
   | { type: 'WS_SLASH_COMMANDS'; payload: { commands: CommandInfo[] } }
   // ACP plan updates
   | { type: 'ACP_PLAN_UPDATE'; payload: { entries: AcpPlanEntry[] } }
+  | { type: 'ACP_PLAN_OPERATION'; payload: AcpPlanOperation }
+  | { type: 'ACP_PLAN_SNAPSHOT'; payload: AcpPlanCollection }
   // ACP config options update
   | { type: 'CONFIG_OPTIONS_UPDATE'; payload: { configOptions: AcpConfigOption[] } }
   | {

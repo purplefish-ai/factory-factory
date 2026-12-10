@@ -32,6 +32,7 @@ function createSnapshotAction(message: MessageOf<'session_snapshot'>): ChatActio
       acpPlan: message.taskPlan
         ? { entries: message.taskPlan.entries, updatedAt: new Date().toISOString() }
         : null,
+      acpPlans: message.acpPlans ?? null,
     },
   };
 }
@@ -75,7 +76,9 @@ function createTaskNotificationAction(message: MessageOf<'task_notification'>): 
   return { type: 'SDK_TASK_NOTIFICATION', payload: { message: message.message } };
 }
 
-function createSessionEventAction(event: SessionDeltaEvent): ChatAction | null {
+function createSessionEventAction(
+  event: Exclude<SessionDeltaEvent, { type: 'acp_plan_operation' | 'acp_plan_snapshot' }>
+): ChatAction | null {
   switch (event.type) {
     case 'session_runtime_snapshot':
       return {
@@ -192,6 +195,10 @@ function createSessionEventAction(event: SessionDeltaEvent): ChatAction | null {
  */
 export function createActionFromWebSocketMessage(message: WebSocketMessage): ChatAction | null {
   switch (message.type) {
+    case 'acp_plan_operation':
+      return { type: 'ACP_PLAN_OPERATION', payload: message.operation };
+    case 'acp_plan_snapshot':
+      return { type: 'ACP_PLAN_SNAPSHOT', payload: message.acpPlans };
     case 'session_snapshot':
       return createSnapshotAction(message);
     case 'session_replay_batch':

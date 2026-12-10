@@ -324,6 +324,7 @@ export const ChatContent = memo(function ChatContent({
         runningSubagentIconIndices={timeline.runningSubagentIconIndices}
         {...subagentNavigation}
         acpPlan={transcript.acpPlan}
+        acpPlans={transcript.acpPlans}
         running={running}
         work={runtime.work}
         controlSessionId={getLiveSessionControlId(

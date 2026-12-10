@@ -16,6 +16,7 @@ import type {
 } from '@/lib/chat-protocol';
 import { buildWebSocketUrl } from '@/lib/websocket-config';
 import { SessionReplayAssembler } from '@/shared/acp-protocol/protocol/replay-framing';
+import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { chatCachedMetadata, type OfferedMetadata } from './chat-cached-metadata';
@@ -118,6 +119,7 @@ export interface UseChatWebSocketReturn {
   tokenStats: TokenStats;
   // ACP agent plan state for structured task list rendering
   acpPlan: AcpPlanState | null;
+  acpPlans: AcpPlanCollection | null;
   // ACP agent-provided config options for config selector UI
   acpConfigOptions: AcpConfigOption[] | null;
   // Tool progress map (includes ACP locations for click-to-open)
@@ -455,6 +457,7 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
     slashCommandsLoaded: chat.slashCommandsLoaded,
     tokenStats: chat.tokenStats,
     acpPlan: chat.acpPlan,
+    acpPlans: chat.acpPlans,
     acpConfigOptions: chat.acpConfigOptions,
     toolProgress: chat.toolProgress,
     // Actions from chat

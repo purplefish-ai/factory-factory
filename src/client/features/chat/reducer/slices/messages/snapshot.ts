@@ -120,6 +120,7 @@ export function reduceMessageSnapshotSlice(state: ChatState, action: ChatAction)
             retainsThinking ? state.latestThinkingOrder : null
           ),
           acpPlan: action.payload.acpPlan ?? null,
+          acpPlans: action.payload.acpPlans ?? null,
           queuedMessages,
           pendingRequest,
           sessionRuntime: action.payload.sessionRuntime,

@@ -1,5 +1,5 @@
 import type { ChatMessage, CommandInfo, MessageState, QueuedMessage } from '@/shared/acp-protocol';
-import type { AcpPlanNotification } from '@/shared/acp-protocol/task-plan';
+import type { AcpPlanCollection, AcpPlanNotification } from '@/shared/acp-protocol/task-plan';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 
@@ -36,6 +36,7 @@ export interface SessionStore {
   historyFile?: HistoryFileIdentity;
   liveSlashCommands?: CommandInfo[];
   taskPlan?: AcpPlanNotification;
+  acpPlans?: AcpPlanCollection;
   transcript: ChatMessage[];
   transcriptIdToIndex: Map<string, number>;
   queue: QueuedMessage[];

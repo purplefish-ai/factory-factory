@@ -70,6 +70,9 @@ export function buildReplayEvents(store: SessionStore): ReplayEventMessage[] {
   ];
 
   appendLiveSlashCommands(replayEvents, store);
+  if (store.acpPlans) {
+    replayEvents.push({ type: 'acp_plan_snapshot', acpPlans: store.acpPlans });
+  }
   if (store.taskPlan) {
     replayEvents.push({ type: 'task_notification', message: JSON.stringify(store.taskPlan) });
   }

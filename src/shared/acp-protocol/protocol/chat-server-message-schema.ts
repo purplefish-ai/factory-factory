@@ -3,7 +3,11 @@ import { companionNoteSchema } from '@/shared/acp-protocol/question-input';
 import { questionValidationSchema } from '@/shared/acp-protocol/question-validation';
 import { sessionHookActivitySchema } from '@/shared/acp-protocol/runtime-observation';
 import { sessionStopControlSchema } from '@/shared/acp-protocol/subagents';
-import { acpPlanNotificationSchema } from '@/shared/acp-protocol/task-plan';
+import {
+  acpPlanCollectionSchema,
+  acpPlanNotificationSchema,
+  acpPlanOperationSchema,
+} from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import {
   SESSION_RUNTIME_ACTIVITIES,
@@ -249,6 +253,8 @@ export const SessionDeltaEventSchema = z.discriminatedUnion('type', [
     acpKind: z.string().optional(),
   }),
   z.object({ type: z.literal('task_notification'), message: z.string().min(1) }),
+  z.object({ type: z.literal('acp_plan_operation'), operation: acpPlanOperationSchema }),
+  z.object({ type: z.literal('acp_plan_snapshot'), acpPlans: acpPlanCollectionSchema }),
   emptyEvent('compact_boundary'),
   emptyEvent('compacting_start'),
   emptyEvent('compacting_end'),
@@ -285,6 +291,7 @@ const SessionSnapshotSchema = z.object({
   queuedMessages: z.array(QueuedMessageWireSchema),
   sessionRuntime: SessionRuntimeStateSchema,
   taskPlan: acpPlanNotificationSchema.nullish(),
+  acpPlans: acpPlanCollectionSchema.nullish(),
   pendingInteractiveRequest: PendingInteractiveRequestWireSchema.nullish(),
   loadRequestId: z.string().optional(),
   removedMessageIds: z.array(z.string()).optional(),

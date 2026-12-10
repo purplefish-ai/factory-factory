@@ -74,15 +74,19 @@ function readToolSequenceTodos(sequence: ToolSequence): Todo[] | null {
 
 export function useTodoTracker(
   messages: GroupedMessageItem[],
-  acpPlan?: AcpPlanState | null
+  acpPlan?: AcpPlanState | null,
+  enabled = true
 ): TodoState {
   return useMemo(() => {
+    if (!enabled) {
+      return calculateState([], null);
+    }
     // ACP updates are complete snapshots; an empty list explicitly clears tasks.
     if (acpPlan) {
       return calculateState(acpPlan.entries, acpPlan.updatedAt);
     }
     return readLatestTodos(messages);
-  }, [messages, acpPlan]);
+  }, [messages, acpPlan, enabled]);
 }
 
 function calculateState(todos: Todo[], lastUpdated: string | null): TodoState {

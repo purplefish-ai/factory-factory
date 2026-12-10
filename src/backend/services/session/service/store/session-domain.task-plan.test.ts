@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
+import type { AcpIdentifiedPlan } from '@/shared/acp-protocol/task-plan';
 import { sessionDomainService } from './session-domain.service';
 
 afterEach(() => {
@@ -80,4 +81,57 @@ it('replays the latest task snapshot per session, including an explicit clear', 
     message: JSON.stringify({ type: 'acp_plan', entries: [{ content: {} }] }),
   });
   expect(load('claude')).toEqual([update]);
+});
+
+it('replays identified plans per session and retains checklist removal across refresh', () => {
+  const first: AcpIdentifiedPlan = {
+    type: 'items',
+    planId: 'steps',
+    entries: [{ content: 'Verify', status: 'pending', priority: 'medium' }],
+  };
+  const second: AcpIdentifiedPlan = {
+    type: 'markdown',
+    planId: 'document',
+    content: '## Implementation',
+  };
+  const upsert = (sid: string, plan: AcpIdentifiedPlan) =>
+    sessionDomainService.emitDelta(sid, {
+      type: 'acp_plan_operation',
+      operation: { sessionUpdate: 'plan_update', plan },
+    });
+  const remove = (sid: string, planId: string) =>
+    sessionDomainService.emitDelta(sid, {
+      type: 'acp_plan_operation',
+      operation: { sessionUpdate: 'plan_removed', planId },
+    });
+  const load = (sid: string) =>
+    sessionDomainService
+      .prepareLoad(sid, {
+        phase: 'idle',
+        processState: 'alive',
+        activity: 'IDLE',
+        updatedAt: '2026-10-30T00:00:00Z',
+      })
+      .replayEvents.find((event) => event.type === 'acp_plan_snapshot');
+  upsert('one', first);
+  upsert('one', second);
+  upsert('two', second);
+  remove('one', 'unknown');
+  expect(load('one')).toEqual({
+    type: 'acp_plan_snapshot',
+    acpPlans: { plans: [first, second], supersedesLegacyChecklist: true },
+  });
+  remove('one', 'steps');
+  expect(load('one')).toEqual({
+    type: 'acp_plan_snapshot',
+    acpPlans: { plans: [second], supersedesLegacyChecklist: true },
+  });
+  expect(load('two')).toEqual({
+    type: 'acp_plan_snapshot',
+    acpPlans: { plans: [second], supersedesLegacyChecklist: false },
+  });
+  sessionDomainService.resetProviderHistory('one', 'replacement');
+  expect(load('one')).toBeUndefined();
+  sessionDomainService.clearSession('two');
+  expect(load('two')).toBeUndefined();
 });

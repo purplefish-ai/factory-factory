@@ -1,4 +1,8 @@
-import type { AcpPlanNotification } from '@/shared/acp-protocol/task-plan';
+import type {
+  AcpPlanCollection,
+  AcpPlanNotification,
+  AcpPlanOperation,
+} from '@/shared/acp-protocol/task-plan';
 import type { ChatBarCapabilities } from '@/shared/chat-capabilities';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
@@ -44,6 +48,7 @@ interface WebSocketMessagePayloadByType {
     queuedMessages: QueuedMessage[];
     sessionRuntime: SessionRuntimeState;
     taskPlan?: AcpPlanNotification | null;
+    acpPlans?: AcpPlanCollection | null;
     pendingInteractiveRequest?: PendingInteractiveRequest | null;
     loadRequestId?: string;
     /** Explicit removals also invalidate entries retained before the snapshot window. */
@@ -171,6 +176,12 @@ interface WebSocketMessagePayloadByType {
   };
   task_notification: {
     message: string;
+  };
+  acp_plan_operation: {
+    operation: AcpPlanOperation;
+  };
+  acp_plan_snapshot: {
+    acpPlans: AcpPlanCollection;
   };
   compact_boundary: object;
   compacting_start: object;

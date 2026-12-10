@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WebSocketMessage } from '@/lib/chat-protocol';
+import { parseChatServerMessage } from '@/shared/acp-protocol/protocol/chat-server-message-schema';
+import type { AcpIdentifiedPlan } from '@/shared/acp-protocol/task-plan';
 import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
 import { chatReducer, createActionFromWebSocketMessage, createInitialChatState } from './reducer';
 
@@ -41,4 +43,67 @@ describe('task snapshot hydration', () => {
     const next = action ? chatReducer(state, action) : state;
     expect(next.acpPlan?.entries ?? null).toEqual(expected);
   });
+});
+
+it('applies identified plan replacements and removes only the named plan across replay and switch', () => {
+  const sessionRuntime = createInitialSessionRuntimeState();
+  const oldPlan = { type: 'markdown', planId: 'same', content: '# Older' } as const;
+  const otherPlan = { type: 'markdown', planId: 'other', content: '# Keep' } as const;
+  const updatedPlan: AcpIdentifiedPlan = { type: 'items', planId: 'same', entries: [] };
+  const initial = createInitialChatState({
+    acpPlans: { plans: [{ ...oldPlan, planId: 'stale' }], supersedesLegacyChecklist: false },
+  });
+  const replayed = chatReducer(initial, {
+    type: 'SESSION_REPLAY_BATCH',
+    payload: {
+      replayEvents: [
+        { type: 'session_runtime_snapshot', sessionRuntime },
+        {
+          type: 'acp_plan_snapshot',
+          acpPlans: { plans: [oldPlan, otherPlan], supersedesLegacyChecklist: false },
+        },
+      ],
+    },
+  });
+  const dispatch = (state: typeof replayed, message: WebSocketMessage) => {
+    const parsed = parseChatServerMessage(message);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) {
+      return state;
+    }
+    const frame = parsed.message;
+    const action = createActionFromWebSocketMessage(
+      frame.type === 'session_delta' ? frame.data : frame
+    );
+    expect(action).not.toBeNull();
+    return action ? chatReducer(state, action) : state;
+  };
+  const updated = dispatch(replayed, {
+    type: 'session_delta',
+    data: {
+      type: 'acp_plan_operation',
+      operation: { sessionUpdate: 'plan_update', plan: updatedPlan },
+    },
+  });
+  expect(updated.acpPlans).toEqual({
+    plans: [updatedPlan, otherPlan],
+    supersedesLegacyChecklist: true,
+  });
+  const removed = dispatch(updated, {
+    type: 'session_delta',
+    data: {
+      type: 'acp_plan_operation',
+      operation: { sessionUpdate: 'plan_removed', planId: 'same' },
+    },
+  });
+  expect(removed.acpPlans).toEqual({ plans: [otherPlan], supersedesLegacyChecklist: true });
+  expect(chatReducer(removed, { type: 'RESET_FOR_SESSION_SWITCH' }).acpPlans).toBeNull();
+  expect(
+    dispatch(removed, {
+      type: 'session_snapshot',
+      messages: [],
+      queuedMessages: [],
+      sessionRuntime,
+    }).acpPlans
+  ).toBeNull();
 });
