@@ -401,7 +401,8 @@ active runtime's workspace, including when a native subagent uses its parent's
 tool. A child workspace gets its own grant. Agents register the exact GitHub PR
 URL after opening it and can verify the association from the local list. The
 list omits detached PRs and uses bounded pages. Linking does not require the PR
-head to match the workspace's branch.
+head to match the workspace's branch. Agent registration and automatic detection
+preserve a user's detached link. The manual Add PR action can restore it.
 
 Child-workspace MCP requests connect to localhost when `BACKEND_HOST` is unset
 (the backend then binds `127.0.0.1`, plus `::1` where IPv6 is available) or is

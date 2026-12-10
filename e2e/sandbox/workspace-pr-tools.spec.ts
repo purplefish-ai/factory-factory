@@ -52,3 +52,44 @@ for (const provider of ['Codex', 'Claude'] as const) {
     });
   });
 }
+
+test('a Claude owning session can register the exact PR URL returned by its native subagent', async ({
+  page,
+}) => {
+  const number = 44;
+  const url = `https://github.com/sandbox-fixture/another-repository/pull/${number}`;
+  await openBoard(page, readSandbox());
+  const conversation = await launchWorkspace(
+    page,
+    'prtoolsfallback verify handoff',
+    /^prtoolsfallback[- ]/i,
+    {
+      provider: 'Claude',
+    }
+  );
+
+  await sendMessage(page, `Delegate the PR work. ff-scenario:subagent-pr-handoff:${number}`);
+  await expect(reply(conversation, `The subagent reported this exact URL: ${url}`)).toBeVisible({
+    timeout: 30_000,
+  });
+
+  const prMenu = page.getByRole('button', { name: /^Pull requests and updates/ });
+  await prMenu.click();
+  await expect(page.getByText('No PRs yet')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await sendMessage(
+    page,
+    `Register the URL reported by the subagent. ff-scenario:workspace-pr:${number}`
+  );
+  await expect(reply(conversation, `Registered and verified pull request #${number}.`)).toBeVisible(
+    {
+      timeout: 60_000,
+    }
+  );
+  await prMenu.click();
+  const row = page.getByRole('menuitem', { name: /sandbox-fixture\/another-repository/ });
+  await expect(row).toBeVisible();
+  await row.hover();
+  await expect(page.getByRole('menuitem', { name: 'Open on GitHub' })).toHaveAttribute('href', url);
+});

@@ -23,7 +23,7 @@ const messageSchema = z.object({
 type Message = z.infer<typeof messageSchema>;
 
 const validScenarios =
-  'echo, tool-call, permission-request, async-question, error, retry-recover, retry-fail, hook-activity, slow-stream, gated-stream';
+  'echo, workspace-pr, tool-call, permission-request, async-question, error, retry-recover, retry-fail, hook-activity, slow-stream, gated-stream';
 
 const children: ChildProcessWithoutNullStreams[] = [];
 const directories: string[] = [];
