@@ -11,6 +11,8 @@ const entry = { content: 'A step', status: 'pending', priority: 'medium' } as co
 it.each([
   { type: 'markdown', planId: 'i'.repeat(257), content: '# Plan' },
   { type: 'markdown', planId: 'plan', content: 'a'.repeat(64 * 1024 + 1) },
+  { type: 'markdown', planId: 'plan', content: '📄'.repeat(28_000) },
+  { type: 'markdown', planId: 'plan', content: '\\'.repeat(55 * 1024) },
   { type: 'markdown', planId: 'plan', content: '# Plan', path: `/${'a'.repeat(4096)}` },
   { type: 'items', planId: 'plan', entries: Array.from({ length: 201 }, () => entry) },
   { type: 'items', planId: 'plan', entries: [{ ...entry, content: 'x'.repeat(4097) }] },
@@ -36,6 +38,11 @@ it('validates the aggregate serialized size and plan count at hydration', () => 
     planId: `plan-${index}`,
     entries: [],
   }));
+  for (const plan of overBytes) {
+    expect(acpPlanOperationSchema.safeParse({ sessionUpdate: 'plan_update', plan }).success).toBe(
+      true
+    );
+  }
   for (const plans of [overBytes, overCount]) {
     expect(
       acpPlanCollectionSchema.safeParse({ plans, supersedesLegacyChecklist: false }).success

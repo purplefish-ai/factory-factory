@@ -186,6 +186,21 @@ it('updates one reconnect entry and marks it recovered when the response resumes
   ]);
 });
 
+it('marks a reconnect recovered when the provider only sends a plan removal', () => {
+  const { domain, processor, update } = createNoticeSession();
+  const sessionId = 'notice-session';
+  processor.beginPromptTurn(sessionId);
+  update(retry(1));
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    { message: { notice: { reconnect: 'retrying' } } },
+  ]);
+
+  update({ sessionUpdate: 'plan_removed', planId: 'dismissed' });
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    { message: { notice: { reconnect: 'recovered' } } },
+  ]);
+});
+
 it.each(['end_turn', 'cancelled', undefined])(
   'closes an outstanding retry when the prompt ends with %s',
   (reason) => {

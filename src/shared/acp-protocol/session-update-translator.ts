@@ -96,7 +96,14 @@ export class AcpEventTranslator {
       case 'plan_update':
       case 'plan_removed': {
         const operation = acpPlanOperationSchema.safeParse(update);
-        return operation.success ? [{ type: 'acp_plan_operation', operation: operation.data }] : [];
+        if (!operation.success) {
+          this.logger.warn('Invalid ACP plan operation', {
+            sessionUpdate: update.sessionUpdate,
+            issueCodes: [...new Set(operation.error.issues.map(({ code }) => code))],
+          });
+          return [];
+        }
+        return [{ type: 'acp_plan_operation', operation: operation.data }];
       }
 
       case 'available_commands_update':

@@ -244,7 +244,7 @@ export class SessionDomainService extends EventEmitter {
   emitDelta(sessionId: string, event: SessionDeltaEvent): void {
     if (
       (event.type === 'task_notification' || event.type === 'acp_plan_operation') &&
-      !applySessionPlanEvent(event, () => this.registry.getOrCreateActive(sessionId))
+      !applySessionPlanEvent(event, this.registry, sessionId)
     ) {
       return;
     }

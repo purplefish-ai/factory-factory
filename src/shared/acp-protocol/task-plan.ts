@@ -29,10 +29,15 @@ const acpIdentifiedPlanSchema = z.discriminatedUnion('type', [
   }),
 ]);
 
-export const acpPlanOperationSchema = z.discriminatedUnion('sessionUpdate', [
-  z.object({ sessionUpdate: z.literal('plan_update'), plan: acpIdentifiedPlanSchema }),
-  z.object({ sessionUpdate: z.literal('plan_removed'), planId }),
-]);
+export const acpPlanOperationSchema = z
+  .discriminatedUnion('sessionUpdate', [
+    z.object({ sessionUpdate: z.literal('plan_update'), plan: acpIdentifiedPlanSchema }),
+    z.object({ sessionUpdate: z.literal('plan_removed'), planId }),
+  ])
+  .refine(
+    (operation) => operation.sessionUpdate === 'plan_removed' || fitsPlanBudget([operation.plan]),
+    { path: ['plan'], message: 'Identified plan exceeds the session size limit' }
+  );
 
 export const acpPlanCollectionSchema = z
   .object({
