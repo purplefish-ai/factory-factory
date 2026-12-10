@@ -24,6 +24,21 @@ module guides. The reasons are in the `2026-11-13-*` records in
 [decisions](../decisions/), and the tests those guides name describe the
 behaviour. The sections below have not been migrated yet.
 
+## ACP v2 diagnostics
+
+Run the opt-in handshake probe against either pinned adapter from the checkout.
+
+```sh
+pnpm exec tsx scripts/acp-v2-probe.ts CLAUDE
+pnpm exec tsx scripts/acp-v2-probe.ts CODEX
+pnpm test scripts/acp-v2-probe.test.ts
+```
+
+The probe checks protocol negotiation with the installed adapter by sending only
+`initialize` from a temporary provider profile. Behavior beyond negotiation
+needs separate live verification. The SDK wire tests run against a local
+fixture. [Scripted SDK tests](../../scripts/acp-v2-probe.test.ts)
+
 ## Event creation ownership
 
 The durable event launch consumer composes `createEventWorkspaceOnce` and
