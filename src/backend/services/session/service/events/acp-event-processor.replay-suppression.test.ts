@@ -129,6 +129,76 @@ describe('AcpEventProcessor replay suppression', () => {
     }
   );
 
+  it('upserts root directed messages independently of assistant text and deduplicates attachment replay', () => {
+    const { domain, processor, handler, startPrompt } = setup();
+    const emit = (
+      receiver: typeof handler,
+      update: SessionUpdate,
+      replay = false,
+      sessionId = SESSION_ID
+    ) =>
+      receiver.onAcpEvent?.(sessionId, {
+        type: 'acp_session_update',
+        acpSessionId: 'provider-root',
+        update,
+        ...(replay ? { isHistoryReplay: true } : {}),
+      });
+    const chunk = (text: string): SessionUpdate => ({
+      sessionUpdate: 'session_message_chunk',
+      messageId: 'message-1',
+      content: { type: 'text', text },
+    });
+    const other = processor.createRuntimeEventHandler('other-app-session');
+    emit(
+      handler,
+      {
+        sessionUpdate: 'session_message',
+        messageId: 'message-1',
+        senderSessionId: 'provider-root',
+        recipientSessionId: 'child',
+      },
+      true
+    );
+    emit(handler, chunk('Work'), true);
+    emit(handler, chunk(' item'), true);
+    emit(other, chunk('Separate root'), false, 'other-app-session');
+    const [original] = domain.getTranscriptSnapshot(SESSION_ID);
+    expect(original).toMatchObject({
+      source: 'agent',
+      message: { type: 'system', subtype: 'session_message', text: 'Work item' },
+    });
+    expect(domain.getTranscriptSnapshot('other-app-session')).toMatchObject([
+      { message: { text: 'Separate root' } },
+    ]);
+
+    const reattached = processor.createRuntimeEventHandler(SESSION_ID);
+    emit(reattached, chunk('Work'), true);
+    emit(reattached, chunk(' item'), true);
+    emit(reattached, chunk(' confirmed'));
+    expect(domain.getTranscriptSnapshot(SESSION_ID)).toMatchObject([
+      { id: original!.id, order: original!.order, message: { text: 'Work item confirmed' } },
+    ]);
+    startPrompt();
+    const assistant = (text: string): SessionUpdate => ({
+      sessionUpdate: 'agent_message_chunk',
+      messageId: 'message-1',
+      content: { type: 'text', text },
+    });
+    emit(reattached, assistant('User-facing'));
+    emit(reattached, {
+      sessionUpdate: 'session_message',
+      messageId: 'message-1',
+      content: null,
+    });
+    emit(reattached, assistant(' reply'));
+    processor.finishPromptTurn(SESSION_ID);
+    expect(domain.getTranscriptSnapshot(SESSION_ID)).toMatchObject([
+      { message: { type: 'assistant', message: { content: [{ text: 'User-facing reply' }] } } },
+    ]);
+    expect(domain.getTranscriptSnapshot('other-app-session')).toHaveLength(1);
+    domain.clearAllSessions();
+  });
+
   it('restores task snapshots sent while attaching provider history', () => {
     const { domain, sendUpdate } = setup();
     const entries = [

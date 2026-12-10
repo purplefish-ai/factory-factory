@@ -17,6 +17,11 @@ import { mergeLifecycleMessage } from './session-lifecycle-transcript';
 import { survivesProviderIdentityRollover } from './session-local-transcript';
 import { buildMessageFailure, recordPRUpdateOutcome } from './session-pr-update';
 import { handleProcessExit } from './session-process-exit';
+import {
+  type ProviderDirectedMessage,
+  recordProviderDirectedMessage,
+  recordProviderNotice,
+} from './session-provider-transcript';
 import { SessionPublisher } from './session-publisher';
 import {
   foldQuestionToolUpdate,
@@ -585,22 +590,12 @@ export class SessionDomainService extends EventEmitter {
     resolving = false
   ): boolean {
     const store = this.registry.getOrCreateActive(sessionId);
-    const id = `provider-notice:${message.notice.id}`;
-    const index = store.transcriptIdToIndex.get(id);
-    const existing = index === undefined ? undefined : store.transcript[index];
-    const previous =
-      existing?.message?.type === 'session_notice' ? existing.message.notice : undefined;
-    const isCurrentRetry =
-      previous?.reconnect === 'retrying' && previous.revision === message.notice.revision;
-    if (resolving ? !isCurrentRetry : previous && previous.revision >= message.notice.revision) {
-      return false;
-    }
-    const timestamp = existing?.timestamp ?? this.nowIso();
-    const order = existing?.order ?? this.allocateOrder(sessionId);
-    const data = { ...message, timestamp };
-    upsertTranscriptMessage(store, { id, source: 'agent', message: data, timestamp, order });
-    this.publisher.emitDelta(sessionId, { type: 'agent_message', data, messageId: id, order });
-    return true;
+    return recordProviderNotice(store, this.publisher, message, resolving, this.nowIso);
+  }
+
+  upsertProviderDirectedMessage(sessionId: string, input: ProviderDirectedMessage): void {
+    const store = this.registry.getOrCreateActive(sessionId);
+    recordProviderDirectedMessage(store, this.publisher, input, this.nowIso);
   }
 
   upsertLifecycleMessage(sessionId: string, message: ChatMessage): boolean {

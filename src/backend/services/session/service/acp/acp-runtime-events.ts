@@ -69,7 +69,7 @@ export type AcpRuntimeEventHandlers = {
 export type AcpSessionUpdateEvent = {
   type: 'acp_session_update';
   update: SessionNotification['update'];
-  /** Wire identity used to fence notices that may arrive before session creation completes. */
+  /** ACP wire identity used to fence updates that may arrive before session creation completes. */
   acpSessionId?: string;
   /** Set by the runtime on receipt so it survives startup buffering. */
   isHistoryReplay?: true;
@@ -117,6 +117,15 @@ export type AcpRuntimeEvent =
 
 export function isConversationActivity(event: AcpRuntimeEvent): boolean {
   if (event.type === 'acp_session_update') {
+    const { update } = event;
+    if (update.sessionUpdate === 'session_message') {
+      return (
+        update.content?.some((block) => block.type !== 'text' || block.text.length > 0) ?? false
+      );
+    }
+    if (update.sessionUpdate === 'session_message_chunk') {
+      return update.content.type !== 'text' || update.content.text.length > 0;
+    }
     return [
       'user_message_chunk',
       'agent_message_chunk',

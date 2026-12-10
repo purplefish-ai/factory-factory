@@ -29,7 +29,7 @@ function isTerminalReopening(stored: Subagent, candidate: Subagent): boolean {
  * Whether a listed summary may replace a stored selection's summary: it must
  * be provably at least as fresh. An invalid timestamp proves nothing; valid
  * differing timestamps decide first, then generations. A terminal child
- * reopens only when the provider reports generations and the summary is newer.
+ * reopens only with a newer generation or a newer native foreground observation.
  * When either timestamp is missing and generations tie, only a list fetched
  * after the reader mounted (`hasSuccessfulPostMountFetch`) proves freshness.
  */
@@ -38,7 +38,8 @@ export function isProvenAtLeastAsFresh(
   candidate: Subagent,
   hasSuccessfulPostMountFetch: boolean
 ): boolean {
-  if (candidate.generation === undefined && isTerminalReopening(stored, candidate)) {
+  const terminalReopening = isTerminalReopening(stored, candidate);
+  if (terminalReopening && !candidate.nativeLifecycle && candidate.generation === undefined) {
     return false;
   }
   const storedTimestamp = validTimestamp(stored.updatedAt);
@@ -58,8 +59,13 @@ export function isProvenAtLeastAsFresh(
   if ((candidate.generation ?? 1) !== (stored.generation ?? 1)) {
     return (candidate.generation ?? 1) > (stored.generation ?? 1);
   }
-  if (isTerminalReopening(stored, candidate)) {
-    return false;
+  if (terminalReopening) {
+    return (
+      candidate.nativeLifecycle === true &&
+      (candidate.status === 'running' || candidate.status === 'waiting') &&
+      candidateTimestamp !== null &&
+      hasSuccessfulPostMountFetch
+    );
   }
   if (storedTimestamp === null || candidateTimestamp === null) {
     return hasSuccessfulPostMountFetch;

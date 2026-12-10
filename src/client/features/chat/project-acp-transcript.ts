@@ -194,6 +194,27 @@ function collectProjectedMessage(
   messages.push(message);
 }
 
+/** A snapshot replaces content, while chunks append even if metadata arrives later. */
+function collectDirectedMessages(updates: SubagentTranscriptUpdate[]): Map<string, string[]> {
+  const messages = new Map<string, string[]>();
+  for (const update of updates) {
+    if (update.sessionUpdate === 'session_message' && update.content !== undefined) {
+      messages.set(
+        update.messageId,
+        update.content?.flatMap((block) => (block.type === 'text' ? [block.text] : [])) ?? []
+      );
+    } else if (update.sessionUpdate === 'session_message_chunk' && update.content.type === 'text') {
+      const chunks = messages.get(update.messageId);
+      if (chunks) {
+        chunks.push(update.content.text);
+      } else {
+        messages.set(update.messageId, [update.content.text]);
+      }
+    }
+  }
+  return messages;
+}
+
 export function projectAcpTranscriptUpdates(updates: SubagentTranscriptUpdate[]): ChatMessage[] {
   const translator = new AcpEventTranslator(transcriptLogger);
   const emptyState = createInitialChatState({
@@ -203,6 +224,7 @@ export function projectAcpTranscriptUpdates(updates: SubagentTranscriptUpdate[])
   let state = emptyState;
   const messages: ChatMessage[] = [];
   const pendingTools = new Map<string, number>();
+  const directedMessages = collectDirectedMessages(updates);
   // Keep only the current reasoning sequence in the reducer. Collect other
   // messages once and enrich pending tools by index, keeping projection linear.
   const collectMessages = () => {
@@ -225,6 +247,27 @@ export function projectAcpTranscriptUpdates(updates: SubagentTranscriptUpdate[])
     if (update.sessionUpdate === 'user_message_chunk') {
       state = appendUserMessage(state, update, order);
       collectMessages();
+      order += 1;
+      continue;
+    }
+
+    if (
+      update.sessionUpdate === 'session_message' ||
+      update.sessionUpdate === 'session_message_chunk'
+    ) {
+      const contents = directedMessages.get(update.messageId)?.join('');
+      if (contents?.trim()) {
+        const text = contents;
+        messages.push({
+          id: update.messageId,
+          source: 'agent',
+          text,
+          message: { type: 'system', subtype: 'session_message', text },
+          order,
+          timestamp: TRANSCRIPT_FALLBACK_TIMESTAMP,
+        });
+      }
+      directedMessages.delete(update.messageId);
       order += 1;
       continue;
     }

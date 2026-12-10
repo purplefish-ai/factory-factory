@@ -11,6 +11,7 @@ type SessionFixture = {
   sessionId: string;
   newUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   replayUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
+  afterLoadUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   configOptions?: Array<{
     id: string;
     name: string;
@@ -171,6 +172,9 @@ process.stdin.on('data', (chunk) => {
       case 'session/load':
         sendUpdates(sessionFixture.replayUpdates);
         sendResult(request.id, sessionFixture);
+        for (const entry of sessionFixture.afterLoadUpdates ?? []) {
+          process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: entry.sessionId ?? sessionFixture.sessionId, update: entry.update } }) + '\\n');
+        }
         break;
 
       case 'session/set_config_option':
@@ -381,6 +385,186 @@ describe('ACP session negotiation integration', () => {
       ]);
     }
   );
+
+  it.each([true, false])(
+    'scopes early directed messages and checks activity when root content is present: %s',
+    async (rootHasContent) => {
+      const fixture: SessionFixture = {
+        ...CLAUDE_SESSION_FIXTURE,
+        newUpdates: [
+          {
+            sessionId: 'foreign-session',
+            update: {
+              sessionUpdate: 'session_message',
+              messageId: 'same-id',
+              content: [{ type: 'text', text: 'Foreign message' }],
+            },
+          },
+          {
+            update: {
+              sessionUpdate: 'session_message',
+              messageId: 'same-id',
+              content: rootHasContent ? [{ type: 'text', text: 'Root message' }] : null,
+            },
+          },
+          {
+            sessionId: 'foreign-session',
+            update: {
+              sessionUpdate: 'session_message_chunk',
+              messageId: 'same-id',
+              content: { type: 'text', text: 'foreign chunk' },
+            },
+          },
+          {
+            update: {
+              sessionUpdate: 'session_message_chunk',
+              messageId: 'same-id',
+              content: { type: 'text', text: rootHasContent ? 'root chunk' : '' },
+            },
+          },
+        ],
+      };
+      const receive = vi.fn();
+      await manager.getOrCreateClient(
+        'new-session',
+        {
+          provider: 'CLAUDE',
+          sessionId: 'new-session',
+          workingDir: process.cwd(),
+          adapterBinaryPath: createFakeAcpBinary(tempDir, 'new-messages-acp', fixture),
+        },
+        {
+          onAcpEvent: (_id, event) => {
+            if (
+              event.type === 'acp_session_update' &&
+              (event.update.sessionUpdate === 'session_message' ||
+                event.update.sessionUpdate === 'session_message_chunk')
+            ) {
+              receive(event.update.content);
+            }
+          },
+        },
+        defaultContext()
+      );
+      expect(receive.mock.calls).toEqual(
+        rootHasContent
+          ? [[[{ type: 'text', text: 'Root message' }]], [{ type: 'text', text: 'root chunk' }]]
+          : [[null], [{ type: 'text', text: '' }]]
+      );
+      expect(
+        manager.hasObservedEmptyProviderSession('new-session', 'CLAUDE', fixture.sessionId)
+      ).toBe(!rootHasContent);
+    }
+  );
+
+  it('loads nested native-only subagents and activates only state after the load reply', async () => {
+    const fixture: SessionFixture = {
+      ...CLAUDE_SESSION_FIXTURE,
+      replayUpdates: [
+        { update: { sessionUpdate: 'subagent_update', sessionId: 'child', title: 'Coordinator' } },
+        {
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            senderSessionId: CLAUDE_SESSION_FIXTURE.sessionId,
+            recipientSessionId: 'child',
+            content: [{ type: 'text', text: 'Delegate research' }],
+          },
+        },
+        {
+          sessionId: 'foreign',
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            content: [{ type: 'text', text: 'Foreign update' }],
+          },
+        },
+        {
+          sessionId: 'child',
+          update: {
+            sessionUpdate: 'subagent_update',
+            sessionId: 'nested',
+            title: 'Researcher',
+            state: { state: 'running' },
+            capabilities: { cancel: {} },
+          },
+        },
+        {
+          sessionId: 'nested',
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            senderSessionId: 'child',
+            recipientSessionId: 'nested',
+            content: [{ type: 'text', text: 'Check the implementation' }],
+          },
+        },
+      ],
+      afterLoadUpdates: [
+        {
+          sessionId: 'child',
+          update: {
+            sessionUpdate: 'subagent_update',
+            sessionId: 'nested',
+            state: { state: 'running' },
+          },
+        },
+      ],
+    };
+    const id = 'native-history';
+    const rootDirected = vi.fn();
+    const handle = await manager.getOrCreateClient(
+      id,
+      {
+        provider: 'CLAUDE',
+        sessionId: id,
+        workingDir: process.cwd(),
+        adapterBinaryPath: createFakeAcpBinary(tempDir, 'native-acp', fixture),
+        resumeProviderSessionId: fixture.sessionId,
+      },
+      {
+        onAcpEvent: (_id, event) => {
+          if (
+            event.type === 'acp_session_update' &&
+            (event.update.sessionUpdate === 'session_message' ||
+              event.update.sessionUpdate === 'session_message_chunk')
+          ) {
+            rootDirected(event);
+          }
+        },
+      },
+      defaultContext()
+    );
+
+    await vi.waitFor(() =>
+      expect(handle.nativeSessionTracker?.list({ limit: 10 }).subagents).toMatchObject([
+        { id: 'child', status: 'unknown', createdAt: null },
+        { id: 'nested', status: 'running', createdAt: null },
+      ])
+    );
+    expect(rootDirected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        acpSessionId: fixture.sessionId,
+        isHistoryReplay: true,
+        update: expect.objectContaining({
+          messageId: 'task',
+          content: [{ type: 'text', text: 'Delegate research' }],
+        }),
+      })
+    );
+    expect(
+      handle.nativeSessionTracker?.list({ limit: 10 }).subagents[1]?.stopControl
+    ).toBeUndefined();
+    expect(
+      handle.nativeSessionTracker?.read({ subagentId: 'nested', limit: 10 }).updates
+    ).toMatchObject([
+      {
+        sessionUpdate: 'session_message',
+        senderSessionId: 'child',
+        content: [{ type: 'text', text: 'Check the implementation' }],
+      },
+    ]);
+  });
 
   const claudeReplay = it.each([
     [

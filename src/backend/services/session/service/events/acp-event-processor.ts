@@ -16,7 +16,12 @@ import { sessionFileLogger } from '@/backend/services/session/service/logging/se
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { slashCommandCacheService } from '@/backend/services/session/service/store/slash-command-cache.service';
 import { isWorkspaceScopedCommandName } from '@/backend/services/session/service/store/slash-command-disk-scanner';
-import type { AgentMessage, CommandInfo, SessionDeltaEvent } from '@/shared/acp-protocol';
+import type {
+  AgentMessage,
+  ChatMessage,
+  CommandInfo,
+  SessionDeltaEvent,
+} from '@/shared/acp-protocol';
 import type { SessionConfigOption } from '@/shared/acp-protocol/sdk-types';
 import { AcpHookActivity } from './acp-hook-activity';
 import { AcpMessageStream } from './acp-message-stream';
@@ -127,6 +132,7 @@ export class AcpEventProcessor {
   createRuntimeEventHandler(
     sessionId: string
   ): Pick<AcpRuntimeEventHandlers, 'permissionBridge' | 'onAcpEvent' | 'consumeReplayEvent'> {
+    const replayedDirectedMessages = new WeakSet<ChatMessage>();
     const permissionBridge = this.sessionPermissionService.createPermissionBridge(
       sessionId,
       this.sessionToWorkflow.get(sessionId)
@@ -156,6 +162,21 @@ export class AcpEventProcessor {
         if (update.sessionUpdate === 'notice') {
           if (!event.isHistoryReplay) {
             this.providerNotices.publishLive(sid, update);
+          }
+          return;
+        }
+        if (
+          update.sessionUpdate === 'session_message' ||
+          update.sessionUpdate === 'session_message_chunk'
+        ) {
+          if (event.acpSessionId !== undefined) {
+            this.thoughts.flush(sid);
+            this.messages.interrupt(sid);
+            this.sessionDomainService.upsertProviderDirectedMessage(sid, {
+              providerSessionId: event.acpSessionId,
+              update,
+              replayed: event.isHistoryReplay ? replayedDirectedMessages : undefined,
+            });
           }
           return;
         }

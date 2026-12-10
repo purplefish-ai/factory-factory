@@ -19,9 +19,10 @@ const mocks = vi.hoisted(() => ({
   mockSetSessionConfigOption: vi.fn<(request: { configId: string; value: string }) => unknown>(),
   mockSetSessionMode: vi.fn(),
   mockExtMethod: vi.fn(),
-  mockNdJsonStream: vi
-    .fn()
-    .mockReturnValue({ writable: {}, readable: { pipeThrough: () => ({}) } }),
+  mockNdJsonStream: vi.fn().mockImplementation(() => ({
+    writable: new WritableStream(),
+    readable: { pipeThrough: () => ({}) },
+  })),
   mockLoggerWarn: vi.fn(),
   mockAcpClients: [] as unknown[],
 }));

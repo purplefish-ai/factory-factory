@@ -318,6 +318,10 @@ archived history also clears its task snapshot.
 
 ## Provider sub-agents
 
+The session-scoped tracker owns provider child associations, state, and
+capabilities. In ACP v1, the successful load response fences historical child
+updates from current state and cancel capabilities.
+
 Provider-initiated sub-agents are session-scoped, read-only, and provider-owned.
 Factory Factory projects their native ACP metadata and transcripts into the
 Subagents panel through its session-scoped tracker. Clicking a single running
