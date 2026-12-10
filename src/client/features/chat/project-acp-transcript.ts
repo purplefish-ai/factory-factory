@@ -257,7 +257,7 @@ export function projectAcpTranscriptUpdates(updates: SubagentTranscriptUpdate[])
     ) {
       const contents = directedMessages.get(update.messageId)?.join('');
       if (contents?.trim()) {
-        const text = `Message between sessions\n\n${contents}`;
+        const text = contents;
         messages.push({
           id: update.messageId,
           source: 'agent',

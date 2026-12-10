@@ -71,6 +71,8 @@ export type AcpSessionUpdateEvent = {
   update: SessionNotification['update'];
   /** Wire identity used to fence notices that may arrive before session creation completes. */
   acpSessionId?: string;
+  /** The provider transcript addressed by a directed message. */
+  providerSessionId?: string;
   /** Set by the runtime on receipt so it survives startup buffering. */
   isHistoryReplay?: true;
 };

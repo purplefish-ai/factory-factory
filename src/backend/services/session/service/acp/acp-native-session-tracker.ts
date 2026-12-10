@@ -72,7 +72,6 @@ type ChildSession = {
   nativeState?: NativeSubagentUpdate['state'];
   nativeCancel?: boolean;
   receivedAirSpawn: boolean;
-  receivedNativeUpdate: boolean;
   directedMessages: Map<string, TranscriptTurn>;
 };
 
@@ -569,7 +568,6 @@ export class AcpNativeSessionTracker {
       discardingTurn: false,
       pendingPrompt: false,
       receivedAirSpawn: false,
-      receivedNativeUpdate: false,
       directedMessages: new Map(),
       summary: {
         id,
@@ -602,7 +600,7 @@ export class AcpNativeSessionTracker {
     child.previousUserChunk = undefined;
     child.pendingPrompt = false;
     child.receivedAirSpawn = false;
-    child.receivedNativeUpdate = false;
+    child.summary.nativeLifecycle = undefined;
     child.nativeState = undefined;
     child.nativeCancel = undefined;
     child.replayed = false;
@@ -623,7 +621,7 @@ export class AcpNativeSessionTracker {
       return;
     }
     const { child, created } = association;
-    child.receivedNativeUpdate = true;
+    child.summary.nativeLifecycle = true;
     const before = child.summary.status;
     if (title !== undefined) {
       child.summary.name = title;
@@ -638,7 +636,8 @@ export class AcpNativeSessionTracker {
       this.applyNativeState(child, state);
     }
     this.refreshNativeControl(child);
-    const stopped = isActiveChildStatus(before) && state?.state === 'idle';
+    const stopped =
+      isActiveChildStatus(before) && state?.state === 'idle' && child.summary.status !== 'idle';
     if (!this.isNativeReplay() || created || stopped) {
       this.changed(child.summary.id, created ? 'created' : stopped ? 'completed' : 'updated');
     }
@@ -650,7 +649,8 @@ export class AcpNativeSessionTracker {
     const before = child.summary.status;
     const wasReplayed = child.replayed;
     const status = nativeSubagentStatus(snapshot, historical);
-    child.nativeState = snapshot;
+    // Explicit null clears the native observation, allowing a later AIR report.
+    child.nativeState = snapshot ?? undefined;
     if (!historical && child.replayed && isActiveChildStatus(status)) {
       child.replayed = false;
       child.startNewTurn = true;
@@ -671,7 +671,7 @@ export class AcpNativeSessionTracker {
         this.stopControls.invalidateSession(child.activeSessionId);
         this.activeGoals.delete(child.summary.id);
       }
-      child.summary.completedAt = snapshot?.state === 'idle' ? now : null;
+      child.summary.completedAt = snapshot?.state === 'idle' && status !== 'idle' ? now : null;
     }
   }
 
@@ -740,7 +740,7 @@ export class AcpNativeSessionTracker {
         }
       : updateValue;
     const historical =
-      directed || child.receivedNativeUpdate ? this.isNativeReplay() : this.replayingHistory;
+      directed || child.summary.nativeLifecycle ? this.isNativeReplay() : this.replayingHistory;
     this.workRevision++;
     this.appendTurn(child, value);
     this.updateSummary(child.summary, value, historical);

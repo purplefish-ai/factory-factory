@@ -253,6 +253,14 @@ export const SystemMessageRenderer = memo(function SystemMessageRenderer({
       // Status messages are handled by the reducer - no visual rendering needed
       return null;
 
+    case 'session_message':
+      return message.text ? (
+        <div className={cn('space-y-1', className)}>
+          <div className="text-xs font-medium text-muted-foreground">Message between sessions</div>
+          <div className="break-words whitespace-pre-wrap text-sm">{message.text}</div>
+        </div>
+      ) : null;
+
     case 'compact_boundary':
       // Render the compact boundary indicator
       return <CompactBoundaryIndicator className={className} />;

@@ -1,5 +1,5 @@
 import type { Decorator, Meta, StoryObj } from '@storybook/react';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor } from 'storybook/test';
 import { projectAcpTranscriptUpdates } from '@/client/features/chat';
 import {
   SubagentTranscriptContent,
@@ -115,6 +115,39 @@ const streamedState: SubagentTranscriptState = {
       content: { type: 'text', text },
     }))
   ),
+};
+
+export const DirectedAssignment: Story = {
+  ...story(
+    selection('running'),
+    {
+      ...readyState,
+      hasOlder: false,
+      messages: projectAcpTranscriptUpdates([
+        {
+          sessionUpdate: 'session_message',
+          messageId: 'assignment',
+          senderSessionId: 'parent',
+          recipientSessionId: 'subagent',
+          content: [{ type: 'text', text: 'Review the proposed change' }],
+        },
+        {
+          sessionUpdate: 'session_message_chunk',
+          messageId: 'assignment',
+          content: { type: 'text', text: ' and verify the tests.' },
+        },
+      ]),
+    },
+    narrow
+  ),
+  play: async ({ canvas }) => {
+    await waitFor(async () => {
+      await expect(canvas.getByText('Message between sessions')).toBeVisible();
+      await expect(
+        canvas.getByText('Review the proposed change and verify the tests.')
+      ).toBeVisible();
+    });
+  },
 };
 
 export const StreamedReplyDesktop = story(selection('running'), streamedState, desktop);

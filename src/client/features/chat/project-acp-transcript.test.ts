@@ -74,9 +74,27 @@ describe('projectAcpTranscriptUpdates', () => {
     expect(messages).toHaveLength(2);
     expect(messages[0]).toMatchObject({
       source: 'agent',
-      text: 'Message between sessions\n\nReview output',
+      text: 'Review output',
       message: { type: 'system', subtype: 'session_message' },
     });
+  });
+
+  it('clears earlier directed content only when an explicit clearing snapshot arrives', () => {
+    const messages = projectAcpTranscriptUpdates([
+      {
+        sessionUpdate: 'session_message_chunk',
+        messageId: 'steps',
+        content: { type: 'text', text: 'Old' },
+      },
+      { sessionUpdate: 'session_message', messageId: 'steps', content: null },
+      {
+        sessionUpdate: 'session_message_chunk',
+        messageId: 'steps',
+        content: { type: 'text', text: 'New' },
+      },
+    ]);
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toMatchObject({ source: 'agent', text: 'New' });
   });
 
   it.each([undefined, null, 'reply-1'])(

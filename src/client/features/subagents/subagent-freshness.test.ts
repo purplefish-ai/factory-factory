@@ -85,4 +85,11 @@ describe('isProvenAtLeastAsFresh', () => {
       isProvenAtLeastAsFresh(stored, subagent({ updatedAt: LATER, generation: 1 }), true)
     ).toBe(true);
   });
+
+  it('accepts the same native child working again after completion', () => {
+    const completed = subagent({ status: 'completed' });
+    const running = subagent({ nativeLifecycle: true, status: 'running', updatedAt: LATER });
+    expect(isProvenAtLeastAsFresh(completed, running, true)).toBe(true);
+    expect(isProvenAtLeastAsFresh(completed, { ...running, updatedAt: null }, true)).toBe(false);
+  });
 });

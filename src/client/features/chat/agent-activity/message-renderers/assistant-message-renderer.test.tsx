@@ -15,6 +15,24 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
+it('renders directed messages as separate from user-facing responses', () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  try {
+    flushSync(() =>
+      root.render(
+        <AssistantMessageRenderer
+          message={{ type: 'system', subtype: 'session_message', text: 'Check the focused tests.' }}
+        />
+      )
+    );
+    expect(container.textContent).toContain('Message between sessions');
+    expect(container.textContent).toContain('Check the focused tests.');
+  } finally {
+    flushSync(() => root.unmount());
+  }
+});
+
 it('renders an answered question as readable pairs with collapsed tool details', () => {
   const container = document.createElement('div');
   const root = createRoot(container);

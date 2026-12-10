@@ -85,6 +85,33 @@ describe('stable ACP v1 subagents', () => {
     expect(tracker.getBackgroundWork().runningSubagents).toBe(0);
   });
 
+  it('keeps a child inactive without inventing a completed outcome', () => {
+    const { tracker, announce, changed, list } = setup();
+    announce('root', 'worker', { state: { state: 'running' }, capabilities: { cancel: {} } });
+    announce('root', 'worker', { state: { state: 'idle' } });
+    expect(list()[0]).toMatchObject({ status: 'idle', completedAt: null });
+    expect(list()[0]?.stopControl).toBeUndefined();
+    expect(changed.mock.calls.flat().some((event) => event.change === 'completed')).toBe(false);
+    expect(tracker.getBackgroundWork().runningSubagents).toBe(0);
+    announce('root', 'worker', { state: { state: 'running' } });
+    expect(list()[0]).toMatchObject({ status: 'running' });
+    expect(list()[0]?.stopControl).toBeDefined();
+  });
+
+  it('clears native observation explicitly without blocking a later AIR outcome', () => {
+    const { announce, emit, list } = setup();
+    emit('root', { sessionUpdate: 'subagent_spawned', subagentSessionId: 'worker' });
+    announce('root', 'worker', { state: { state: 'running' } });
+    announce('root', 'worker', { state: null });
+    expect(list()[0]).toMatchObject({ status: 'unknown', completedAt: null });
+    emit('root', {
+      sessionUpdate: 'subagent_state_update',
+      subagentSessionId: 'worker',
+      state: 'completed',
+    });
+    expect(list()[0]).toMatchObject({ status: 'completed', completedAt: expect.any(String) });
+  });
+
   it('fences replayed state and cancellation against the exact successful load response', () => {
     const { tracker, announce, emit, list } = setup();
     tracker.beginHistoryReplay();
@@ -168,11 +195,16 @@ describe('stable ACP v1 subagents', () => {
       sessionUpdate: 'session_message_chunk',
       messageId: 'assignment',
       content: { type: 'text', text: ' first' },
+      futureField: 'preserved',
     });
     expect(list()).toHaveLength(1);
     expect(tracker.read({ subagentId: 'worker', limit: 10 }).updates).toMatchObject([
       { sessionUpdate: 'session_message', senderSessionId: 'unavailable-parent' },
-      { sessionUpdate: 'session_message_chunk', content: { text: ' first' } },
+      {
+        sessionUpdate: 'session_message_chunk',
+        content: { text: ' first' },
+        futureField: 'preserved',
+      },
     ]);
   });
 

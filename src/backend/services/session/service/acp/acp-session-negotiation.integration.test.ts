@@ -392,6 +392,23 @@ describe('ACP session negotiation integration', () => {
       replayUpdates: [
         { update: { sessionUpdate: 'subagent_update', sessionId: 'child', title: 'Coordinator' } },
         {
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            senderSessionId: CLAUDE_SESSION_FIXTURE.sessionId,
+            recipientSessionId: 'child',
+            content: [{ type: 'text', text: 'Delegate research' }],
+          },
+        },
+        {
+          sessionId: 'foreign',
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            content: [{ type: 'text', text: 'Foreign update' }],
+          },
+        },
+        {
           sessionId: 'child',
           update: {
             sessionUpdate: 'subagent_update',
@@ -424,6 +441,7 @@ describe('ACP session negotiation integration', () => {
       ],
     };
     const id = 'native-history';
+    const rootDirected = vi.fn();
     const handle = await manager.getOrCreateClient(
       id,
       {
@@ -433,7 +451,17 @@ describe('ACP session negotiation integration', () => {
         adapterBinaryPath: createFakeAcpBinary(tempDir, 'native-acp', fixture),
         resumeProviderSessionId: fixture.sessionId,
       },
-      {},
+      {
+        onAcpEvent: (_id, event) => {
+          if (
+            event.type === 'acp_session_update' &&
+            (event.update.sessionUpdate === 'session_message' ||
+              event.update.sessionUpdate === 'session_message_chunk')
+          ) {
+            rootDirected(event);
+          }
+        },
+      },
       defaultContext()
     );
 
@@ -442,6 +470,16 @@ describe('ACP session negotiation integration', () => {
         { id: 'child', status: 'unknown', createdAt: null },
         { id: 'nested', status: 'running', createdAt: null },
       ])
+    );
+    expect(rootDirected).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        providerSessionId: fixture.sessionId,
+        isHistoryReplay: true,
+        update: expect.objectContaining({
+          messageId: 'task',
+          content: [{ type: 'text', text: 'Delegate research' }],
+        }),
+      })
     );
     expect(
       handle.nativeSessionTracker?.list({ limit: 10 }).subagents[1]?.stopControl
