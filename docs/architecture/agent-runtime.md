@@ -557,9 +557,8 @@ sub-agents and background tasks. They advertise no child cancellation capability
 in that form. Their child rows therefore remain browseable without Stop. The
 tracker accepts explicit cancellation metadata for known current native
 children, including `subagent_update` capability changes, without changing
-protocol negotiation or claiming support for a separate standard-protocol
-lifecycle. Background-task stopping remains available where AIR advertises
-`canStop`.
+protocol negotiation. Background-task stopping remains available where AIR
+advertises `canStop`.
 
 ## Event initial delivery infrastructure
 
