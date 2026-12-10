@@ -313,6 +313,15 @@ export function useChatWebSocket(options: UseChatWebSocketOptions): UseChatWebSo
       if (data === null || handleLoadError(data) || !admitHydrationBatch(data)) {
         return;
       }
+      if (data.type === 'provider_notice') {
+        const { severity, title, description } = data.notice;
+        const method =
+          severity === 'error' || severity === 'warning' || severity === 'info'
+            ? severity
+            : 'message';
+        toast[method](title, { description: description ?? undefined });
+        return;
+      }
       const message = chatCachedMetadata.accept(data, offeredMetadataRef.current);
       if (message) {
         chat.handleMessage(message);

@@ -2,6 +2,31 @@ import { expect, test } from '@playwright/test';
 import { sendMessage } from './conversation';
 import { claudeCalls, launchWorkspace, openBoard, readSandbox, reply } from './sandbox';
 
+test('shows a Claude ACP notice as a toast outside the transcript', async ({ page }, testInfo) => {
+  const sandbox = readSandbox();
+  const notice = 'Optional integration is unavailable.';
+  await openBoard(page, sandbox);
+  const conversation = await launchWorkspace(page, 'Claudenotice first turn', /claudenotice/i, {
+    provider: 'Claude',
+  });
+  await expect(conversation.getByText('Claudenotice first turn', { exact: true })).toHaveCount(2);
+  await sendMessage(page, 'ff-scenario:notice');
+  const toast = page.locator('[data-sonner-toast]').getByText(notice);
+  await expect(toast).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('claude-notice.png'), animations: 'disabled' });
+  await expect(reply(conversation, 'Continuing with defaults.')).toBeVisible();
+  await expect(
+    page
+      .getByRole('tablist', { name: 'Chats' })
+      .getByRole('tab', { name: /^Idle\b/, selected: true })
+  ).toBeVisible();
+  await expect(conversation.getByText(notice)).toHaveCount(0);
+  await page.reload();
+  await expect(reply(conversation, 'Continuing with defaults.')).toBeVisible();
+  await expect(toast).toHaveCount(0);
+  await expect(conversation.getByText(notice)).toHaveCount(0);
+});
+
 // A Claude session through the released Claude ACP adapter and the Claude Agent SDK, with the
 // fake Claude CLI (src/backend/testing/fixtures/fake-claude-cli.mjs) as the only Claude
 // executable in the sandbox: a prompt turn, then a command the user approves.

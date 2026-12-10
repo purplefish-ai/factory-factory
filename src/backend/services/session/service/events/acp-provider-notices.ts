@@ -1,5 +1,7 @@
+import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import {
+  AcpSessionNoticeSchema,
   type ProviderSessionNotice,
   readCodexReconnectTitle,
 } from '@/shared/acp-protocol/protocol/provider-session-notice';
@@ -9,6 +11,13 @@ export class AcpProviderNotices {
   private readonly activeReconnects = new Map<string, ProviderSessionNotice>();
 
   constructor(private readonly sessionDomainService: SessionDomainService) {}
+
+  publishLive(sid: string, update: unknown): void {
+    const notice = AcpSessionNoticeSchema.safeParse(update);
+    if (notice.success) {
+      sessionEventBus.publishToSession(sid, { type: 'provider_notice', notice: notice.data });
+    }
+  }
 
   record(sid: string, notice: ProviderSessionNotice, retrying: boolean): void {
     const isReconnect = notice.provider === 'CODEX' && readCodexReconnectTitle(notice.title);

@@ -466,7 +466,7 @@ describe('AcpClientFactory', () => {
     expect(mocks.initialize).toHaveBeenCalledWith({
       protocolVersion: 1,
       clientCapabilities: expect.objectContaining({
-        session: { compaction: {} },
+        session: { compaction: {}, notices: {} },
         elicitation: { form: {}, url: {} },
         subagents: {},
         _meta: {

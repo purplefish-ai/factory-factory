@@ -6,6 +6,7 @@ import type { CachedMetadataDeltaType } from './cached-metadata';
 import type { AskUserQuestion } from './interaction';
 import type { AgentMessage, ChatMessage } from './messages';
 import type { CommandInfo } from './models';
+import type { AcpSessionNotice } from './provider-session-notice';
 import type { MessageAttachment, QueuedMessage } from './queued';
 import type { SessionReplayChunk } from './replay-frame-schema';
 import type { MessageState } from './state-machine';
@@ -53,6 +54,8 @@ interface WebSocketMessagePayloadByType {
   session_delta: {
     data: SessionDeltaEvent;
   };
+  /** Advisory ACP notice for current viewers only. */
+  provider_notice: { notice: AcpSessionNotice };
   /** Authoritative queue after a queue-only change; replaces the client's queue. */
   queue_updated: {
     queuedMessages: QueuedMessage[];
@@ -209,6 +212,7 @@ interface WebSocketMessagePayloadByType {
 type WebSocketMessageType = keyof WebSocketMessagePayloadByType;
 /** Envelopes that never travel inside `session_delta` or a replay batch. */
 type SessionDeltaExcludedMessageType =
+  | 'provider_notice'
   | 'session_delta'
   | 'session_snapshot'
   | 'session_replay_batch'

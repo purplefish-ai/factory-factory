@@ -19,6 +19,7 @@ import { ArchivedAgentMessageSchema, ArchivedChatMessageSchema } from './archive
 import { CACHED_METADATA_DELTA_TYPES, CachedMetadataDigestSchema } from './cached-metadata';
 import type { AskUserQuestion } from './interaction';
 import type { CommandInfo } from './models';
+import { AcpSessionNoticeSchema } from './provider-session-notice';
 import { SessionReplayChunkSchema } from './replay-frame-schema';
 import {
   AcpPermissionOptionSchema,
@@ -298,6 +299,7 @@ const SessionReplayBatchSchema = z.object({
 
 export const ChatServerMessageSchema = z.discriminatedUnion('type', [
   ...SessionDeltaEventSchema.options,
+  z.object({ type: z.literal('provider_notice'), notice: AcpSessionNoticeSchema }),
   z.object({ type: z.literal('session_delta'), data: SessionDeltaEventSchema }),
   SessionSnapshotSchema,
   SessionReplayBatchSchema,

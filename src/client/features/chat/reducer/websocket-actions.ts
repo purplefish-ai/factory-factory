@@ -201,6 +201,7 @@ export function createActionFromWebSocketMessage(message: WebSocketMessage): Cha
         : null;
     case 'session_delta':
     case 'session_replay_chunk':
+    case 'provider_notice':
       return null;
     default:
       return createSessionEventAction(message);

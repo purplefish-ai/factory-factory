@@ -69,6 +69,8 @@ export type AcpRuntimeEventHandlers = {
 export type AcpSessionUpdateEvent = {
   type: 'acp_session_update';
   update: SessionNotification['update'];
+  /** Wire identity used to fence notices that may arrive before session creation completes. */
+  acpSessionId?: string;
   /** Set by the runtime on receipt so it survives startup buffering. */
   isHistoryReplay?: true;
 };

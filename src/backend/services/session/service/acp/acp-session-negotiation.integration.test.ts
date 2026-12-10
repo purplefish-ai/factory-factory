@@ -9,6 +9,7 @@ import type { AcpClientOptions } from './types';
 
 type SessionFixture = {
   sessionId: string;
+  newUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   replayUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   configOptions?: Array<{
     id: string;
@@ -122,6 +123,12 @@ function sendError(id, code, message) {
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } }) + '\\n');
 }
 
+function sendUpdates(entries) {
+  for (const entry of entries ?? []) {
+    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: entry.sessionId ?? sessionFixture.sessionId, update: entry.update } }) + '\\n');
+  }
+}
+
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (chunk) => {
   buffer += chunk;
@@ -157,13 +164,12 @@ process.stdin.on('data', (chunk) => {
         break;
 
       case 'session/new':
+        sendUpdates(sessionFixture.newUpdates);
         sendResult(request.id, sessionFixture);
         break;
 
       case 'session/load':
-        for (const entry of sessionFixture.replayUpdates ?? []) {
-          process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: entry.sessionId ?? sessionFixture.sessionId, update: entry.update } }) + '\\n');
-        }
+        sendUpdates(sessionFixture.replayUpdates);
         sendResult(request.id, sessionFixture);
         break;
 
@@ -252,6 +258,42 @@ describe('ACP session negotiation integration', () => {
     await manager.stopAllClients();
     rmSync(tempDir, { recursive: true, force: true });
     vi.restoreAllMocks();
+  });
+
+  it('delivers a setup notice only for the installed ACP session ID', async () => {
+    const fixture: SessionFixture = {
+      ...CLAUDE_SESSION_FIXTURE,
+      newUpdates: [
+        {
+          sessionId: 'foreign-session',
+          update: { sessionUpdate: 'notice', severity: 'warning', title: 'Foreign notice' },
+        },
+        {
+          update: { sessionUpdate: 'notice', severity: 'warning', title: 'New session notice' },
+        },
+      ],
+    };
+    const binaryPath = createFakeAcpBinary(tempDir, 'setup-notice-acp', fixture);
+    const notices: string[] = [];
+    await manager.getOrCreateClient(
+      'new-session',
+      {
+        provider: 'CLAUDE',
+        sessionId: 'new-session',
+        workingDir: process.cwd(),
+        adapterBinaryPath: binaryPath,
+      },
+      {
+        onAcpEvent: (_sid, event) => {
+          if (event.type === 'acp_session_update' && event.update.sessionUpdate === 'notice') {
+            notices.push(event.update.title);
+          }
+        },
+      },
+      defaultContext()
+    );
+
+    expect(notices).toEqual(['New session notice']);
   });
 
   it.each(['CLAUDE', 'CODEX'] as const)(
@@ -357,6 +399,7 @@ describe('ACP session negotiation integration', () => {
   claudeReplay('keeps live work after Claude replay with %s', async (_label, env, override) => {
     const text: string[] = [];
     const childTools: AcpSubagentToolUpdateEvent[] = [];
+    const notices = new Map<string, boolean>();
     manager.configureEnvironment({
       childProcessEnvProvider: () => ({
         PATH: dirname(process.execPath),
@@ -406,10 +449,20 @@ describe('ACP session negotiation integration', () => {
           },
         },
         {
+          update: { sessionUpdate: 'notice', severity: '_custom', title: 'Load-time notice' },
+        },
+        {
+          sessionId: 'foreign-session',
+          update: { sessionUpdate: 'notice', severity: '_custom', title: 'Foreign load notice' },
+        },
+        {
           update: {
             sessionUpdate: 'session_info_update',
             _meta: { jetbrains: { air: { loadReplayEnd: true, goal: { status: 'active' } } } },
           },
+        },
+        {
+          update: { sessionUpdate: 'notice', severity: '_custom', title: 'Live notice' },
         },
         {
           update: {
@@ -478,6 +531,9 @@ describe('ACP session negotiation integration', () => {
           if (event.type === 'acp_subagent_tool_update') {
             childTools.push(event);
           }
+          if (event.type === 'acp_session_update' && event.update.sessionUpdate === 'notice') {
+            notices.set(event.update.title, event.isHistoryReplay ?? false);
+          }
           if (
             event.type === 'acp_session_update' &&
             event.update.sessionUpdate === 'agent_message_chunk' &&
@@ -492,6 +548,12 @@ describe('ACP session negotiation integration', () => {
 
     expect(manager.isSessionWorking('resumed')).toBe(true);
     expect(text).toEqual(['Live reply after replay marker']);
+    expect(notices).toEqual(
+      new Map([
+        ['Load-time notice', false],
+        ['Live notice', false],
+      ])
+    );
     const observation = {
       timestamp: expect.any(Date),
       launchContext: {
