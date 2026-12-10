@@ -9,6 +9,7 @@ import type { TokenStats } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 import {
   calculateContextUsagePercentage,
+  formatSessionCost,
   getProgressColorClass,
   getUsageColorClass,
 } from './usage-stats-utils';
@@ -28,19 +29,6 @@ function formatTokenCount(count: number): string {
     return `${(count / 1000).toFixed(1)}K`;
   }
   return count.toLocaleString();
-}
-
-/**
- * Formats cost in USD with appropriate precision.
- */
-function formatCost(cost: number): string {
-  if (cost === 0) {
-    return '$0.00';
-  }
-  if (cost < 0.01) {
-    return `$${cost.toFixed(4)}`;
-  }
-  return `$${cost.toFixed(2)}`;
 }
 
 /**
@@ -161,11 +149,13 @@ export function UsageStatsPopover({ tokenStats }: UsageStatsPopoverProps) {
 
         {/* Cost and Performance */}
         <div className="my-1.5 border-t" />
-        <StatRow
-          icon={<CoinsIcon className="size-3" />}
-          label="Cost"
-          value={formatCost(tokenStats.totalCostUsd)}
-        />
+        {tokenStats.sessionCost && (
+          <StatRow
+            icon={<CoinsIcon className="size-3" />}
+            label="Cost"
+            value={formatSessionCost(tokenStats.sessionCost)}
+          />
+        )}
 
         {tokenStats.turnCount > 0 && (
           <StatRow

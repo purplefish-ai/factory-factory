@@ -516,6 +516,100 @@ describe('filterDuplicateResultMessages', () => {
   });
 });
 
+describe('ACP session cost', () => {
+  it('uses cumulative readings including zero independently of occupancy and legacy USD', () => {
+    const empty = createEmptyTokenStats();
+    expect(empty.sessionCost).toBeNull();
+    const first = updateTokenStatsFromResult(empty, {
+      type: 'result',
+      total_cost_usd: 9,
+      result: {
+        sessionUpdate: 'usage_update',
+        used: 'unknown',
+        size: 0,
+        cost: { amount: 1.25, currency: 'EUR' },
+      },
+    });
+    expect(first.sessionCost).toEqual({ amount: 1.25, currency: 'EUR' });
+    expect(first.contextUsedTokens).toBeNull();
+    const next = updateTokenStatsFromResult(first, {
+      type: 'result',
+      result: { sessionUpdate: 'usage_update', cost: { amount: 2, currency: 'EUR' } },
+    });
+    expect(next.sessionCost).toEqual({ amount: 2, currency: 'EUR' });
+    const zero = updateTokenStatsFromResult(next, {
+      type: 'result',
+      result: { sessionUpdate: 'usage_update', cost: { amount: 0, currency: 'JPY' } },
+    });
+    expect(zero.sessionCost).toEqual({ amount: 0, currency: 'JPY' });
+  });
+
+  it.each([
+    null,
+    undefined,
+    { amount: -1, currency: 'USD' },
+    { amount: Number.POSITIVE_INFINITY, currency: 'USD' },
+    { amount: '1.25', currency: 'USD' },
+    { amount: 1.25 },
+    { amount: 1.25, currency: '   ' },
+    { amount: 1.25, currency: 42 },
+    { amount: 1.25, currency: 'x'.repeat(65) },
+  ])('keeps the previous cost when a later usage reading reports %j', (cost) => {
+    const previous = { ...createEmptyTokenStats(), sessionCost: { amount: 1.25, currency: 'EUR' } };
+    const updated = updateTokenStatsFromResult(previous, {
+      type: 'result',
+      result: { sessionUpdate: 'usage_update', used: 12, size: 100, cost },
+    });
+    expect(updated.sessionCost).toEqual(previous.sessionCost);
+    expect(updated.contextUsedTokens).toBe(12);
+  });
+
+  it('uses the latest valid legacy USD result when no ACP cost is present', () => {
+    const empty = createEmptyTokenStats();
+    expect(
+      updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: -1 }).sessionCost
+    ).toBeNull();
+    const first = updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: 0.25 });
+    expect(first.sessionCost).toEqual({ amount: 0.25, currency: 'USD' });
+    const later = updateTokenStatsFromResult(first, { type: 'result', total_cost_usd: 0 });
+    expect(later.sessionCost).toEqual({ amount: 0, currency: 'USD' });
+  });
+
+  it.each(['credits', 'USD'])(
+    'prefers reported ACP cost in %s over later legacy USD',
+    (currency) => {
+      const legacy = updateTokenStatsFromResult(createEmptyTokenStats(), {
+        type: 'result',
+        total_cost_usd: 0.25,
+      });
+      const reported = updateTokenStatsFromResult(legacy, {
+        type: 'result',
+        result: { sessionUpdate: 'usage_update', cost: { amount: 0, currency } },
+      });
+      const later = updateTokenStatsFromResult(reported, {
+        type: 'result',
+        total_cost_usd: 0.5,
+        result: { sessionUpdate: 'usage_update', used: 12, size: 100, cost: null },
+      });
+      expect(later.sessionCost).toEqual({ amount: 0, currency });
+      expect(later.contextUsedTokens).toBe(12);
+      const updated = updateTokenStatsFromResult(later, {
+        type: 'result',
+        result: { sessionUpdate: 'usage_update', cost: { amount: 1, currency } },
+      });
+      expect(updated.sessionCost).toEqual({ amount: 1, currency });
+    }
+  );
+
+  it('retains a provider unit and an explicit zero', () => {
+    const stats = updateTokenStatsFromResult(createEmptyTokenStats(), {
+      type: 'result',
+      result: { sessionUpdate: 'usage_update', cost: { amount: 0, currency: 'credits' } },
+    });
+    expect(stats.sessionCost).toEqual({ amount: 0, currency: 'credits' });
+  });
+});
+
 describe('ACP context occupancy', () => {
   it('replaces occupancy after compaction while retaining cumulative accounting', () => {
     const stats = { ...createEmptyTokenStats(), inputTokens: 90_000, outputTokens: 20_000 };

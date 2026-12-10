@@ -289,7 +289,10 @@ export function createTokenStats(overrides: Partial<TokenStats> = {}): TokenStat
     outputTokens: overrides.outputTokens ?? 850,
     cacheReadInputTokens: overrides.cacheReadInputTokens ?? 800,
     cacheCreationInputTokens: overrides.cacheCreationInputTokens ?? 200,
-    totalCostUsd: overrides.totalCostUsd ?? 0.0125,
+    sessionCost:
+      overrides.sessionCost === undefined
+        ? { amount: 0.0125, currency: 'USD' }
+        : overrides.sessionCost,
     totalDurationMs: overrides.totalDurationMs ?? 3500,
     totalDurationApiMs: overrides.totalDurationApiMs ?? 2800,
     turnCount: overrides.turnCount ?? 3,

@@ -137,7 +137,7 @@ const baselineTokenStats: TokenStats = {
   outputTokens: 1200,
   cacheReadInputTokens: 320,
   cacheCreationInputTokens: 0,
-  totalCostUsd: 0.041,
+  sessionCost: { amount: 0.041, currency: 'USD' },
   totalDurationMs: 2200,
   totalDurationApiMs: 1800,
   turnCount: 6,

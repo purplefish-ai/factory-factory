@@ -79,6 +79,20 @@ describe('Combined usage control', () => {
     expect(document.body.textContent).toContain('94%');
     expect(document.body.textContent).toContain('Resets');
     expect(document.body.textContent).toContain('Updated');
+    expect(document.body.textContent).not.toContain('Session cost');
+  });
+  it.each([
+    [{ amount: 0.125, currency: 'EUR' }, /EUR\s+0\.125/],
+    [{ amount: 0, currency: 'USD' }, /USD\s+0\.00/],
+    [{ amount: 0.000_000_01, currency: 'CAD' }, /<\s*CAD\s+0\.000001/],
+    [{ amount: 0, currency: 'credits' }, /0\s+credits/],
+    [{ amount: 1.25, currency: 'credits' }, /1\.25\s+credits/],
+  ])('shows reported session cost %j even without context', (sessionCost, display) => {
+    render({ tokenStats: { ...createEmptyTokenStats(), sessionCost } });
+    click(button('Usage, plan limit nearly reached'));
+    expect(document.body.textContent).toContain('Context unavailable');
+    expect(document.body.textContent).toContain('Session cost');
+    expect(document.body.textContent).toMatch(display);
   });
   it.each([
     [80, 'text-warning'],

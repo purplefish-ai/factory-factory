@@ -3533,7 +3533,7 @@ describe('Token Stats Accumulation', () => {
       outputTokens: 0,
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
-      totalCostUsd: 0,
+      sessionCost: null,
       totalDurationMs: 0,
       totalDurationApiMs: 0,
       turnCount: 0,
@@ -3575,7 +3575,7 @@ describe('Token Stats Accumulation', () => {
     expect(newState.tokenStats.cacheCreationInputTokens).toBe(100);
     expect(newState.tokenStats.totalDurationMs).toBe(2000);
     expect(newState.tokenStats.totalDurationApiMs).toBe(1500);
-    expect(newState.tokenStats.totalCostUsd).toBe(0.05);
+    expect(newState.tokenStats.sessionCost).toEqual({ amount: 0.05, currency: 'USD' });
     expect(newState.tokenStats.turnCount).toBe(1);
     expect(newState.tokenStats.serviceTier).toBe('scale');
   });
@@ -3614,7 +3614,7 @@ describe('Token Stats Accumulation', () => {
     expect(state.tokenStats.outputTokens).toBe(1500);
     expect(state.tokenStats.totalDurationMs).toBe(5000);
     // Cost and turn count take latest value
-    expect(state.tokenStats.totalCostUsd).toBe(0.12);
+    expect(state.tokenStats.sessionCost).toEqual({ amount: 0.12, currency: 'USD' });
     expect(state.tokenStats.turnCount).toBe(2);
   });
 
@@ -3681,7 +3681,7 @@ describe('Token Stats Accumulation', () => {
         outputTokens: 2000,
         cacheReadInputTokens: 1000,
         cacheCreationInputTokens: 500,
-        totalCostUsd: 0.25,
+        sessionCost: { amount: 0.25, currency: 'USD' },
         totalDurationMs: 10_000,
         totalDurationApiMs: 8000,
         turnCount: 5,
@@ -3700,7 +3700,7 @@ describe('Token Stats Accumulation', () => {
       outputTokens: 0,
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
-      totalCostUsd: 0,
+      sessionCost: null,
       totalDurationMs: 0,
       totalDurationApiMs: 0,
       turnCount: 0,
@@ -3720,7 +3720,7 @@ describe('Token Stats Accumulation', () => {
         outputTokens: 2000,
         cacheReadInputTokens: 1000,
         cacheCreationInputTokens: 500,
-        totalCostUsd: 0.25,
+        sessionCost: { amount: 0.25, currency: 'USD' },
         totalDurationMs: 10_000,
         totalDurationApiMs: 8000,
         turnCount: 5,

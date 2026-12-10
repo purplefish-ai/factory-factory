@@ -33,7 +33,7 @@ test('shows a Claude ACP notice as a toast outside the transcript', async ({ pag
 
 test('a user runs a Claude session: a reply, then a command the user approves', async ({
   page,
-}) => {
+}, testInfo) => {
   const sandbox = readSandbox();
   await openBoard(page, sandbox);
   const conversation = await launchWorkspace(page, 'Clauderobin says hello', /clauderobin/i, {
@@ -63,6 +63,11 @@ test('a user runs a Claude session: a reply, then a command the user approves', 
   await page.getByRole('button', { name: /^Usage\b/ }).click();
   const usage = page.getByRole('dialog').filter({ hasText: 'Plan limits' });
   await expect(usage).toContainText(/5-hour window\s*12% used/);
+  await expect(usage).toContainText(/Session cost\s*USD\s+0\.00/);
+  await page.screenshot({
+    path: testInfo.outputPath('claude-session-cost.png'),
+    animations: 'disabled',
+  });
   await page.keyboard.press('Escape');
 
   // Every Claude launch so far reached the fake: the launch options and model discovery, the
