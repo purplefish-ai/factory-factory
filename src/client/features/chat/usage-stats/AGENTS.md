@@ -1,17 +1,17 @@
 # Chat usage control
 
-The composer's usage control: the conversation's context occupancy, the
+The composer's usage control: the conversation's context occupancy and cost, the
 provider's plan limits and the Compact action. The [chat guide](../AGENTS.md)
 covers the feature. Bare file names below are in this directory; paths that
 start with `src/` are from the repository root.
 
 ## Owns, and does not own
 
-This directory owns how occupancy and plan limits are shown and when Compact is
-offered. It does not own:
+This directory owns how occupancy, cost and plan limits are shown and when
+Compact is offered. It does not own:
 
-- The occupancy reading: `updateTokenStatsFromResult` in
-  `src/lib/chat-protocol.ts` takes it from each ACP `usage_update`.
+- Occupancy and cost readings: `updateTokenStatsFromResult` in
+  `src/lib/chat-protocol.ts` reads them independently from ACP `usage_update`.
 - Plan limit reads: the `getProviderUsage` procedure in
   `src/backend/trpc/session.trpc.ts`, open to trusted local clients only, over
   the session capsule's `providerUsageService` and, for Codex, the account
@@ -42,6 +42,10 @@ composer is disabled.
 - Compact is disabled while the session is busy, compacting or disabled, while
   the context is unknown, and without a compact callback.
   `provider-usage-control.test.tsx`, `../chat-input/chat-input.test.tsx`.
+- The latest valid cumulative session cost is shown in its reported currency,
+  including an explicit zero. The row appears once a reading is available.
+  Legacy `total_cost_usd` results still supply USD.
+  `provider-usage-control.test.tsx`, `src/lib/chat-protocol.test.ts`.
 - A plan reading that is unavailable or failed shows its message or a retry
   text, never a percentage, and Refresh stays offered.
   `provider-usage-control.test.tsx`.

@@ -10,7 +10,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { CONTEXT_WARNING_THRESHOLD, type TokenStats } from '@/lib/chat-protocol';
 import { cn } from '@/lib/utils';
 import type { ProviderPlanUsage, UsageProvider } from '@/shared/provider-usage';
-import { getUsageColorClass } from './usage-stats-utils';
+import { formatSessionCost, getUsageColorClass } from './usage-stats-utils';
 
 export interface UsageControlProps {
   tokenStats?: TokenStats;
@@ -156,6 +156,14 @@ export function UsageControl({
             </p>
           )}
         </div>
+        {tokenStats?.sessionCost && (
+          <div className="flex items-center justify-between gap-2 border-t pt-3">
+            <span className="font-medium">Session cost</span>
+            <span className="text-muted-foreground tabular-nums">
+              {formatSessionCost(tokenStats.sessionCost)}
+            </span>
+          </div>
+        )}
         <div className="space-y-3 border-t pt-3">
           <p className="font-medium">Plan limits</p>
           <PlanWindows

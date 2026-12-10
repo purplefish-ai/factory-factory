@@ -3533,7 +3533,7 @@ describe('Token Stats Accumulation', () => {
       outputTokens: 0,
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
-      totalCostUsd: 0,
+      sessionCost: null,
       totalDurationMs: 0,
       totalDurationApiMs: 0,
       turnCount: 0,
@@ -3575,7 +3575,7 @@ describe('Token Stats Accumulation', () => {
     expect(newState.tokenStats.cacheCreationInputTokens).toBe(100);
     expect(newState.tokenStats.totalDurationMs).toBe(2000);
     expect(newState.tokenStats.totalDurationApiMs).toBe(1500);
-    expect(newState.tokenStats.totalCostUsd).toBe(0.05);
+    expect(newState.tokenStats.sessionCost).toEqual({ amount: 0.05, currency: 'USD' });
     expect(newState.tokenStats.turnCount).toBe(1);
     expect(newState.tokenStats.serviceTier).toBe('scale');
   });
@@ -3614,7 +3614,7 @@ describe('Token Stats Accumulation', () => {
     expect(state.tokenStats.outputTokens).toBe(1500);
     expect(state.tokenStats.totalDurationMs).toBe(5000);
     // Cost and turn count take latest value
-    expect(state.tokenStats.totalCostUsd).toBe(0.12);
+    expect(state.tokenStats.sessionCost).toEqual({ amount: 0.12, currency: 'USD' });
     expect(state.tokenStats.turnCount).toBe(2);
   });
 
@@ -3651,6 +3651,38 @@ describe('Token Stats Accumulation', () => {
     expect(newState.tokenStats.maxOutputTokens).toBe(16_384);
   });
 
+  it('rebuilds the latest cumulative ACP cost on reconnect and resets it on session switch', () => {
+    const replayEvents: SessionDeltaEvent[] = [
+      { type: 'agent_message', order: 0, data: { type: 'result', total_cost_usd: 0.1 } },
+      {
+        type: 'agent_message',
+        order: 1,
+        data: {
+          type: 'result',
+          result: {
+            sessionUpdate: 'usage_update',
+            used: 100,
+            size: 200,
+            cost: { amount: 0.4, currency: 'EUR' },
+          },
+        },
+      },
+      {
+        type: 'agent_message',
+        order: 2,
+        data: { type: 'result', result: { sessionUpdate: 'usage_update', used: 120, size: 200 } },
+      },
+    ];
+    const replay: ChatAction = { type: 'SESSION_REPLAY_BATCH', payload: { replayEvents } };
+    const first = chatReducer(initialState, replay);
+    const reconnected = chatReducer(first, replay);
+    expect(first.tokenStats.sessionCost).toEqual({ amount: 0.4, currency: 'EUR' });
+    expect(reconnected.tokenStats.sessionCost).toEqual(first.tokenStats.sessionCost);
+    expect(reconnected.tokenStats.contextUsedTokens).toBe(120);
+    const switched = chatReducer(reconnected, { type: 'SESSION_SWITCH_START' });
+    expect(switched.tokenStats.sessionCost).toBeNull();
+  });
+
   it('should not update token stats for non-result messages', () => {
     const state = { ...initialState, sessionStatus: { phase: 'running' } as const };
 
@@ -3681,7 +3713,7 @@ describe('Token Stats Accumulation', () => {
         outputTokens: 2000,
         cacheReadInputTokens: 1000,
         cacheCreationInputTokens: 500,
-        totalCostUsd: 0.25,
+        sessionCost: { amount: 0.25, currency: 'USD' },
         totalDurationMs: 10_000,
         totalDurationApiMs: 8000,
         turnCount: 5,
@@ -3700,7 +3732,7 @@ describe('Token Stats Accumulation', () => {
       outputTokens: 0,
       cacheReadInputTokens: 0,
       cacheCreationInputTokens: 0,
-      totalCostUsd: 0,
+      sessionCost: null,
       totalDurationMs: 0,
       totalDurationApiMs: 0,
       turnCount: 0,
@@ -3720,7 +3752,7 @@ describe('Token Stats Accumulation', () => {
         outputTokens: 2000,
         cacheReadInputTokens: 1000,
         cacheCreationInputTokens: 500,
-        totalCostUsd: 0.25,
+        sessionCost: { amount: 0.25, currency: 'USD' },
         totalDurationMs: 10_000,
         totalDurationApiMs: 8000,
         turnCount: 5,

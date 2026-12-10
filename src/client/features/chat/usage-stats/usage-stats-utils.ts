@@ -1,8 +1,23 @@
 import {
   CONTEXT_CRITICAL_THRESHOLD,
   CONTEXT_WARNING_THRESHOLD,
+  type SessionCost,
   type TokenStats,
 } from '@/lib/chat-protocol';
+
+export function formatSessionCost({ amount, currency }: SessionCost): string {
+  const formatter = new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'code',
+    maximumFractionDigits: 6,
+  });
+  const minimumDisplayedAmount = 0.000_001;
+  if (amount > 0 && amount < minimumDisplayedAmount) {
+    return `< ${formatter.format(minimumDisplayedAmount)}`;
+  }
+  return formatter.format(amount === 0 ? 0 : amount);
+}
 
 /**
  * Calculates context window usage percentage.

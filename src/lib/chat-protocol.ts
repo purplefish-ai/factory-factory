@@ -661,16 +661,18 @@ export function groupAdjacentToolCalls(
 // Token/Stats Types
 // =============================================================================
 
-/**
- * Token usage stats for display.
- * Extended to include cache stats, context window, and API timing.
- */
+export interface SessionCost {
+  amount: number;
+  currency: string;
+}
+
+/** Token usage, context occupancy, cost and API timing for display. */
 export interface TokenStats {
   inputTokens: number;
   outputTokens: number;
   cacheReadInputTokens: number;
   cacheCreationInputTokens: number;
-  totalCostUsd: number;
+  sessionCost: SessionCost | null;
   totalDurationMs: number;
   totalDurationApiMs: number;
   turnCount: number;
@@ -710,7 +712,7 @@ export function createEmptyTokenStats(): TokenStats {
     outputTokens: 0,
     cacheReadInputTokens: 0,
     cacheCreationInputTokens: 0,
-    totalCostUsd: 0,
+    sessionCost: null,
     totalDurationMs: 0,
     totalDurationApiMs: 0,
     turnCount: 0,
@@ -738,12 +740,17 @@ function extractFirstModelUsage(
 
 /**
  * Updates token stats from a result message.
- * Accumulates tokens, duration, and cost while taking the latest context window info.
+ * Occupancy and cost are independent snapshots within an ACP usage update.
  */
 const contextUsageUpdateSchema = z.object({
   sessionUpdate: z.literal('usage_update'),
   used: z.number().finite().nonnegative(),
   size: z.number().finite().positive(),
+});
+const costAmountSchema = z.number().finite().nonnegative();
+const costUsageUpdateSchema = z.object({
+  sessionUpdate: z.literal('usage_update'),
+  cost: z.object({ amount: costAmountSchema, currency: z.string().regex(/^[A-Z]{3}$/) }),
 });
 
 export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage): TokenStats {
@@ -753,6 +760,10 @@ export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage)
 
   const modelUsage = extractFirstModelUsage(msg.model_usage);
   const snapshot = contextUsageUpdateSchema.safeParse(msg.result).data;
+  const costSnapshot = costUsageUpdateSchema.safeParse(msg.result).data?.cost;
+  const legacyAmount = costAmountSchema.safeParse(msg.total_cost_usd).data;
+  const legacyCost =
+    legacyAmount === undefined ? undefined : { amount: legacyAmount, currency: 'USD' };
 
   return {
     // Accumulate token counts
@@ -764,8 +775,7 @@ export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage)
     // Accumulate durations
     totalDurationMs: stats.totalDurationMs + (msg.duration_ms ?? 0),
     totalDurationApiMs: stats.totalDurationApiMs + (msg.duration_api_ms ?? 0),
-    // Take latest cost (SDK provides cumulative cost)
-    totalCostUsd: msg.total_cost_usd ?? stats.totalCostUsd,
+    sessionCost: costSnapshot ?? legacyCost ?? stats.sessionCost,
     // Take latest turn count
     turnCount: msg.num_turns ?? stats.turnCount,
     // Accumulate web search requests from model usage

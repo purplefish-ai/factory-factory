@@ -26,7 +26,7 @@ function createStatsWithUsage(usagePercent: number, contextWindow = 200_000): To
     outputTokens,
     contextWindow,
     contextUsedTokens: usedTokens,
-    totalCostUsd: usedTokens * 0.000_01,
+    sessionCost: { amount: usedTokens * 0.000_01, currency: 'USD' },
     turnCount: Math.ceil(usagePercent / 10),
   });
 }

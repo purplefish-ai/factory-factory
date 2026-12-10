@@ -35,6 +35,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Quiet: Story = {};
 export const Details: Story = {
+  args: {
+    tokenStats: {
+      ...createEmptyTokenStats(),
+      contextUsedTokens: 76_000,
+      contextWindow: 200_000,
+      sessionCost: { amount: 0.0847, currency: 'EUR' },
+    },
+  },
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: /Usage/ }));
   },
