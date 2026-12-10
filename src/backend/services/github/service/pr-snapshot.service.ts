@@ -35,6 +35,11 @@ export type AttachAndRefreshResult = (
   | { success: false; reason: 'claim_stale' }
 ) & { prId?: string };
 
+export type ToolDiscoveredPRResult =
+  | { outcome: 'attached' | 'already_linked'; prId: string; syncStatus: 'synced' | 'pending' }
+  | { outcome: 'detached'; prId: string }
+  | { outcome: 'workspace_unavailable' };
+
 export const PR_SNAPSHOT_UPDATED = 'pr_snapshot_updated' as const;
 export const PR_URL_ATTACHED = 'pr_url_attached' as const;
 export const PR_DETACHED = 'pr_detached' as const;
@@ -102,19 +107,29 @@ class PRSnapshotService extends EventEmitter {
   async attachToolDiscoveredPRAndRefresh(
     workspaceId: string,
     workingDir: string,
-    prUrl: string
-  ): Promise<AttachAndRefreshResult> {
-    try {
-      const prId = await this.workspace.attachToolDiscoveredPR(workspaceId, workingDir, prUrl);
-      if (prId === null) {
-        return { success: false, reason: 'claim_stale' };
-      }
-      this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
-      return { ...(await this.refreshPR({ workspaceId, prId })), prId };
-    } catch (error) {
-      logger.error('Failed to attach tool-discovered PR', toError(error), { workspaceId, prUrl });
-      return { success: false, reason: 'error' };
+    prUrl: string,
+    isCurrent?: () => boolean
+  ): Promise<ToolDiscoveredPRResult> {
+    const attachment = await this.workspace.attachToolDiscoveredPR(
+      workspaceId,
+      workingDir,
+      prUrl,
+      isCurrent
+    );
+    if (attachment.outcome === 'already_linked') {
+      return {
+        outcome: attachment.outcome,
+        prId: attachment.prId,
+        syncStatus: attachment.syncedAt ? 'synced' : 'pending',
+      };
     }
+    if (attachment.outcome !== 'attached') {
+      return attachment;
+    }
+    const { prId } = attachment;
+    this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
+    const result = await this.refreshPR({ workspaceId, prId });
+    return { outcome: 'attached', prId, syncStatus: result.success ? 'synced' : 'pending' };
   }
   async detachPR(target: { workspaceId: string; prId: string }) {
     const removed = await this.workspace.detachPR(target);

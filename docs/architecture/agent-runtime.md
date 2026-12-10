@@ -395,6 +395,14 @@ exposed to the agent (`spawn_child_workspace`, `send_message_to_child`,
 `archive_child_workspace`, `list_projects`). Children report back via
 `send_message_to_parent`.
 
+`link_pull_request` and `list_linked_pull_requests` are available to ordinary
+and child workspaces through Workspace MCP. Their grant binds the request to the
+active runtime's workspace, including when a native subagent uses its parent's
+tool. A child workspace gets its own grant. Agents register the exact GitHub PR
+URL after opening it and can verify the association from the local list. The
+list omits detached PRs and uses bounded pages. Linking does not require the PR
+head to match the workspace's branch.
+
 Child-workspace MCP requests connect to localhost when `BACKEND_HOST` is unset
 (the backend then binds `127.0.0.1`, plus `::1` where IPv6 is available) or is
 an IPv4 or IPv6 wildcard, including equivalent compressed IPv6 spellings.

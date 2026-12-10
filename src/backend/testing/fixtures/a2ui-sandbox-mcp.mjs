@@ -1,10 +1,7 @@
-// Drives the workspace MCP process configured by the pinned provider adapter. The scripted
-// providers call this from their opted-in widget scenario, in place of model inference.
-import { spawn } from 'node:child_process';
-import { createInterface } from 'node:readline';
+// Publishes the fixture widget through the Workspace MCP process in the opted-in scenario.
 import { z } from 'zod';
+import { claudeWorkspaceMcpConfig, withWorkspaceMcp } from './sandbox-workspace-mcp.mjs';
 
-const serverName = 'factory-factory-child-workspace';
 const catalogId = 'https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json';
 const publication = {
   publicationId: 'chat-test-run-widget',
@@ -90,92 +87,21 @@ const reviewPublication = {
   },
 };
 
-const configSchema = z.object({
-  command: z.string(),
-  args: z.array(z.string()),
-  env: z.record(z.string(), z.string()),
-});
-const claudeServersSchema = z.record(z.string(), z.unknown());
-const responseSchema = z.object({
-  id: z.number(),
-  result: z.unknown().optional(),
-  error: z.object({ message: z.string() }).optional(),
-});
-const listSchema = z.object({ tools: z.array(z.object({ name: z.string() })) });
 const resultSchema = z.object({
   isError: z.boolean().optional(),
   content: z.array(z.object({ type: z.literal('text'), text: z.string() })),
 });
 
-/** `mcpServers` is the server map the fake Claude CLI was given, keyed by server name. */
 export function publishClaudeSandboxWidget(mcpServers, kind) {
-  return publishSandboxWidget(claudeServersSchema.parse(mcpServers ?? {})[serverName], kind);
+  return publishSandboxWidget(claudeWorkspaceMcpConfig(mcpServers), kind);
 }
 
-export async function publishSandboxWidget(rawConfig, kind) {
-  const { command, args, env } = configSchema.parse(rawConfig);
-  const api = new URL(env.FF_API_BASE_URL ?? '');
-  if (
-    !['localhost', '127.0.0.1', '[::1]'].includes(api.hostname) ||
-    !args.some((arg) => /[/\\]workspace-mcp-server\.[jt]s$/.test(arg))
-  ) {
-    throw new Error('Sandbox widget publication requires the local workspace MCP server.');
-  }
-
-  const child = spawn(command, args, {
-    env: { ...process.env, ...env },
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
-  const lines = createInterface({ input: child.stdout });
-  const output = lines[Symbol.asyncIterator]();
-  let failure;
-  const stopReading = (error) => {
-    failure = error;
-    lines.close();
-  };
-  child.on('error', stopReading);
-  child.stdin.on('error', stopReading);
-  const deadline = setTimeout(() => {
-    stopReading(new Error('The sandbox workspace MCP session exceeded its 20-second budget.'));
-    child.kill();
-  }, 20_000);
-  let nextId = 0;
-
-  async function request(method, params = {}) {
-    const id = ++nextId;
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
-    for (;;) {
-      const line = await output.next();
-      if (line.done) {
-        throw failure ?? new Error(`Sandbox workspace MCP closed during ${method}.`);
-      }
-      const reply = responseSchema.parse(JSON.parse(line.value));
-      if (reply.id === id) {
-        if (reply.error) {
-          throw new Error(reply.error.message);
-        }
-        return reply.result;
-      }
-    }
-  }
-
-  async function publish(args) {
-    return resultSchema.parse(
-      await request('tools/call', { name: 'publish_widget', arguments: args })
-    );
-  }
-
-  try {
-    await request('initialize', {
-      protocolVersion: '2024-11-05',
-      capabilities: {},
-      clientInfo: { name: 'factory-factory-sandbox', version: '1.0.0' },
-    });
-    child.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n');
-    const { tools } = listSchema.parse(await request('tools/list'));
-    if (!tools.some(({ name }) => name === 'publish_widget')) {
+export function publishSandboxWidget(rawConfig, kind) {
+  return withWorkspaceMcp(rawConfig, async ({ tools, call }) => {
+    if (!tools.includes('publish_widget')) {
       throw new Error('Workspace MCP did not advertise publish_widget.');
     }
+    const publish = async (args) => resultSchema.parse(await call('publish_widget', args));
     const invalid = {
       ...publication,
       surface: {
@@ -196,10 +122,5 @@ export async function publishSandboxWidget(rawConfig, kind) {
         throw new Error(result.content.map(({ text }) => text).join(' '));
       }
     }
-  } finally {
-    clearTimeout(deadline);
-    lines.close();
-    child.stdin.end();
-    child.kill();
-  }
+  });
 }

@@ -119,3 +119,19 @@ it('reads the narrow worktree context and init status', async () => {
   expect(status).not.toHaveProperty('project');
   await expect(workspaceDetailReadAccessor.findInitStatus('missing')).resolves.toBeNull();
 });
+
+it('reads only the linked Linear issue ID and owning project issue configuration', async () => {
+  const issueTrackerConfig = {
+    linear: { apiKey: 'encrypted-key', teamId: 'team-1', teamName: 'Core', viewerName: 'Alice' },
+  };
+  await db.prisma.project.update({ where: { id: 'p' }, data: { issueTrackerConfig } });
+  await db.prisma.workspace.update({ where: { id: 'w' }, data: { linearIssueId: 'issue-1' } });
+
+  await expect(workspaceDetailReadAccessor.findLinkedLinearIssueContext('w')).resolves.toEqual({
+    linearIssueId: 'issue-1',
+    project: { issueTrackerConfig },
+  });
+  await expect(
+    workspaceDetailReadAccessor.findLinkedLinearIssueContext('missing')
+  ).resolves.toBeNull();
+});

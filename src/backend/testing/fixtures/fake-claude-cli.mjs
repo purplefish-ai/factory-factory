@@ -238,6 +238,14 @@ const scenarios = {
   echo: async (turn) => {
     await turn.reply(turn.text || '(The prompt had no text.)');
   },
+  'workspace-pr': async (turn) => {
+    try {
+      const { linkClaudeSandboxWorkspacePr } = require('./workspace-pr-sandbox-mcp.mjs');
+      await turn.reply(await linkClaudeSandboxWorkspacePr(session.mcpServers, turn.argument));
+    } catch (error) {
+      return turn.fail(`Workspace PR registration failed: ${error.message}`);
+    }
+  },
   notice: async (turn) => {
     emit({
       type: 'system',

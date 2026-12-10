@@ -1,11 +1,7 @@
 /**
- * Child workspace MCP server.
+ * Workspace MCP server.
  *
  * Exposes tools over stdio MCP (JSON-RPC 2.0):
- *   Parent workspaces: spawn_child_workspace, list_projects,
- *                      send_message_to_child, archive_child_workspace
- *   Child workspaces:  send_message_to_parent
- *
  * The runtime passes workspace context as a JSON command-line argument.
  * This entry point validates it before starting the stdio MCP loop.
  *
@@ -16,6 +12,7 @@
 import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import { widgetMcpGrantEnv } from '@/backend/lib/widget-mcp-grant';
+import { workspacePrMcpGrantEnv } from '@/backend/lib/workspace-pr-mcp-grant';
 import { configService } from '@/backend/services/config.service';
 import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { workspaceMailSendMetadataSchema } from '@/shared/workspace-mail';
@@ -30,8 +27,10 @@ import {
   type SlackThreadToolAccess,
 } from './slack-thread-tools';
 import { describeSpawnedChild } from './spawn-child-result';
+import { callTrpcMutation, callTrpcQuery } from './trpc-transport';
 import { callWidgetTool, listWidgetTools } from './widget-tools';
 import { callWorkspaceMailTool, WORKSPACE_MAIL_TOOLS } from './workspace-mail-tools';
+import { callWorkspacePrTool, listWorkspacePrTools } from './workspace-pr-tools';
 
 // ---------------------------------------------------------------------------
 // Types (minimal MCP protocol subset)
@@ -48,21 +47,17 @@ const toolCallSchema = z.object({
   name: z.string(),
   arguments: z.record(z.string(), z.unknown()).default({}),
 });
-const trpcResponseSchema = z.object({
-  result: z.object({ data: z.object({ json: z.unknown() }).optional() }).optional(),
-  error: z
-    .object({
-      message: z.string().optional(),
-      json: z.object({ message: z.string().optional() }).optional(),
-    })
-    .optional(),
-});
-
 type JsonRpcResponse = {
   jsonrpc: '2.0';
   id: string | number | null;
   result?: unknown;
   error?: { code: number; message: string };
+};
+
+type WorkspaceToolContext = {
+  workspaceId: string;
+  args: Record<string, unknown>;
+  apiBase: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -71,6 +66,8 @@ type JsonRpcResponse = {
 
 const SPAWN_TOOL = {
   name: 'spawn_child_workspace',
+  hasParent: false,
+  handle: handleSpawnTool,
   description:
     'Create a child workspace to handle a sub-task, optionally in a different project. ' +
     'Requires user confirmation — use for substantial, longer-running work only.',
@@ -94,6 +91,8 @@ const mailMetadataProperties = z.toJSONSchema(workspaceMailSendMetadataSchema).p
 
 const SEND_MSG_TOOL = {
   name: 'send_message_to_parent',
+  hasParent: true,
+  handle: handleSendMsgTool,
   description:
     'Persist mail in the parent workspace inbox. Use PROGRESS with a taskKey for quiet replaceable updates; use BLOCKER, QUESTION, COMPLETION or INSTRUCTION for actionable mail. Keep reports in artifacts and include pointers.',
   inputSchema: {
@@ -108,6 +107,8 @@ const SEND_MSG_TOOL = {
 
 const SEND_MSG_TO_CHILD_TOOL = {
   name: 'send_message_to_child',
+  hasParent: false,
+  handle: handleSendMsgToChildTool,
   description:
     'Persist mail in a child workspace inbox. Use INSTRUCTION for new direction, QUESTION for a decision, and PROGRESS with a taskKey for quiet replaceable status. Mail is retrieved explicitly by the recipient.',
   inputSchema: {
@@ -123,6 +124,8 @@ const SEND_MSG_TO_CHILD_TOOL = {
 
 const ARCHIVE_CHILD_TOOL = {
   name: 'archive_child_workspace',
+  hasParent: false,
+  handle: handleArchiveChildTool,
   description:
     'Archive a child workspace when it has completed its task (e.g. PR is merged). This stops the child workspace and cleans up its resources.',
   inputSchema: {
@@ -141,6 +144,8 @@ const ARCHIVE_CHILD_TOOL = {
 
 const LIST_PROJECTS_TOOL = {
   name: 'list_projects',
+  hasParent: false,
+  handle: handleListProjectsTool,
   description:
     'List all available projects. Use this to discover project IDs before calling spawn_child_workspace.',
   inputSchema: {
@@ -150,51 +155,13 @@ const LIST_PROJECTS_TOOL = {
   },
 };
 
-// ---------------------------------------------------------------------------
-// HTTP helper — calls the internal tRPC HTTP API via a simple POST
-// ---------------------------------------------------------------------------
-
-async function callTrpcMutation(
-  baseUrl: string,
-  path: string,
-  input: unknown
-): Promise<{ result?: unknown; error?: string }> {
-  const url = `${baseUrl}/api/trpc/${path}`;
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ json: input }),
-    });
-    const body = trpcResponseSchema.parse(await res.json());
-    if (!res.ok || body.error) {
-      return { error: body.error?.json?.message ?? body.error?.message ?? `HTTP ${res.status}` };
-    }
-    return { result: body.result?.data?.json };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-async function callTrpcQuery(
-  baseUrl: string,
-  path: string,
-  input?: unknown
-): Promise<{ result?: unknown; error?: string }> {
-  const inputParam =
-    input !== undefined ? `?input=${encodeURIComponent(JSON.stringify({ json: input }))}` : '';
-  const url = `${baseUrl}/api/trpc/${path}${inputParam}`;
-  try {
-    const res = await fetch(url, { method: 'GET' });
-    const body = trpcResponseSchema.parse(await res.json());
-    if (!res.ok || body.error) {
-      return { error: body.error?.json?.message ?? body.error?.message ?? `HTTP ${res.status}` };
-    }
-    return { result: body.result?.data?.json };
-  } catch (err) {
-    return { error: err instanceof Error ? err.message : String(err) };
-  }
-}
+const childWorkspaceTools = [
+  LIST_PROJECTS_TOOL,
+  SPAWN_TOOL,
+  SEND_MSG_TO_CHILD_TOOL,
+  ARCHIVE_CHILD_TOOL,
+  SEND_MSG_TOOL,
+];
 
 // ---------------------------------------------------------------------------
 // MCP server main loop
@@ -206,9 +173,7 @@ function send(msg: JsonRpcResponse): void {
 
 async function handleSpawnTool(
   req: JsonRpcRequest,
-  workspaceId: string,
-  args: Record<string, unknown>,
-  apiBase: string
+  { workspaceId, args, apiBase }: WorkspaceToolContext
 ): Promise<void> {
   const { result, error } = await callTrpcMutation(apiBase, 'workspace.createChild', {
     parentWorkspaceId: workspaceId,
@@ -256,9 +221,7 @@ function parseMailSendMetadata(req: JsonRpcRequest, args: Record<string, unknown
 
 async function handleSendMsgTool(
   req: JsonRpcRequest,
-  workspaceId: string,
-  args: Record<string, unknown>,
-  apiBase: string
+  { workspaceId, args, apiBase }: WorkspaceToolContext
 ): Promise<void> {
   const metadata = parseMailSendMetadata(req, args);
   if (!metadata) {
@@ -287,9 +250,7 @@ async function handleSendMsgTool(
 
 async function handleSendMsgToChildTool(
   req: JsonRpcRequest,
-  workspaceId: string,
-  args: Record<string, unknown>,
-  apiBase: string
+  { workspaceId, args, apiBase }: WorkspaceToolContext
 ): Promise<void> {
   const metadata = parseMailSendMetadata(req, args);
   if (!metadata) {
@@ -319,9 +280,7 @@ async function handleSendMsgToChildTool(
 
 async function handleArchiveChildTool(
   req: JsonRpcRequest,
-  workspaceId: string,
-  args: Record<string, unknown>,
-  apiBase: string
+  { workspaceId, args, apiBase }: WorkspaceToolContext
 ): Promise<void> {
   const { error } = await callTrpcMutation(apiBase, 'workspace.archiveChild', {
     parentWorkspaceId: workspaceId,
@@ -343,7 +302,10 @@ async function handleArchiveChildTool(
   }
 }
 
-async function handleListProjectsTool(req: JsonRpcRequest, apiBase: string): Promise<void> {
+async function handleListProjectsTool(
+  req: JsonRpcRequest,
+  { apiBase }: WorkspaceToolContext
+): Promise<void> {
   const { result, error } = await callTrpcQuery(apiBase, 'project.list');
   if (error) {
     send({
@@ -410,43 +372,23 @@ async function dispatchToolCall(
     send({ jsonrpc: '2.0', id: req.id, result });
     return;
   }
-  const workspaceToolNames = [
-    'spawn_child_workspace',
-    'list_projects',
-    'send_message_to_parent',
-    'send_message_to_child',
-    'archive_child_workspace',
-  ];
-  if (workspaceToolNames.includes(params.name) && !(await childWorkspacesEnabled(apiBase))) {
-    send({
-      jsonrpc: '2.0',
-      id: req.id,
-      result: {
-        content: [{ type: 'text', text: 'Child workspaces are disabled in Settings' }],
-        isError: true,
-      },
-    });
-    return;
-  }
-  if (params.name === 'spawn_child_workspace' && !hasParent) {
-    await handleSpawnTool(req, workspaceId, args, apiBase);
-    return;
-  }
-  if (params.name === 'list_projects' && !hasParent) {
-    await handleListProjectsTool(req, apiBase);
-    return;
-  }
-  if (params.name === 'send_message_to_parent' && hasParent) {
-    await handleSendMsgTool(req, workspaceId, args, apiBase);
-    return;
-  }
-  if (params.name === 'send_message_to_child' && !hasParent) {
-    await handleSendMsgToChildTool(req, workspaceId, args, apiBase);
-    return;
-  }
-  if (params.name === 'archive_child_workspace' && !hasParent) {
-    await handleArchiveChildTool(req, workspaceId, args, apiBase);
-    return;
+  const childTool = childWorkspaceTools.find(({ name }) => name === params.name);
+  if (childTool) {
+    if (!(await childWorkspacesEnabled(apiBase))) {
+      send({
+        jsonrpc: '2.0',
+        id: req.id,
+        result: {
+          content: [{ type: 'text', text: 'Child workspaces are disabled in Settings' }],
+          isError: true,
+        },
+      });
+      return;
+    }
+    if (childTool.hasParent === hasParent) {
+      await childTool.handle(req, { workspaceId, args, apiBase });
+      return;
+    }
   }
   send({
     jsonrpc: '2.0',
@@ -461,7 +403,8 @@ async function handleRequest(
   parentId: string,
   apiBase: string,
   slackAccess: SlackThreadToolAccess | null,
-  widgetToken: string | undefined
+  widgetToken: string | undefined,
+  workspacePrToken: string | undefined
 ): Promise<void> {
   const hasParent = parentId.length > 0;
 
@@ -473,6 +416,12 @@ async function handleRequest(
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
         serverInfo: { name: 'factory-factory-child-workspace', version: '1.0.0' },
+        ...(workspacePrToken
+          ? {
+              instructions:
+                'After a successful PR creation, pass the exact URL returned by GitHub to link_pull_request and verify the link with list_linked_pull_requests. If the tool is unavailable to you, report the exact URL to your owning session so it can register the PR.',
+            }
+          : {}),
       },
     });
     return;
@@ -483,17 +432,20 @@ async function handleRequest(
   }
 
   if (req.method === 'tools/list') {
-    const workspaceTools = hasParent
-      ? [SEND_MSG_TOOL]
-      : [LIST_PROJECTS_TOOL, SPAWN_TOOL, SEND_MSG_TO_CHILD_TOOL, ARCHIVE_CHILD_TOOL];
     const childToolsEnabled = await childWorkspacesEnabled(apiBase).catch(() => false);
+    const workspaceTools = childToolsEnabled
+      ? childWorkspaceTools
+          .filter((tool) => tool.hasParent === hasParent)
+          .map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
+      : [];
     const tools = [
-      ...(childToolsEnabled ? workspaceTools : []),
+      ...workspaceTools,
       LINEAR_ISSUE_TOOL,
       ...WORKSPACE_MAIL_TOOLS,
       ...AUTOMATION_AUTHORING_TOOLS,
       ...listSlackThreadTools(slackAccess),
       ...listWidgetTools(widgetToken),
+      ...listWorkspacePrTools(workspacePrToken),
     ];
     send({ jsonrpc: '2.0', id: req.id, result: { tools } });
     return;
@@ -502,6 +454,7 @@ async function handleRequest(
   if (req.method === 'tools/call') {
     const params = toolCallSchema.parse(req.params);
     const result =
+      (await callWorkspacePrTool(params.name, params.arguments, apiBase, workspacePrToken)) ??
       (await callSlackThreadTool(params.name, params.arguments, apiBase, slackAccess)) ??
       (await callWidgetTool(params.name, params.arguments, apiBase, widgetToken));
     if (result) {
@@ -536,6 +489,7 @@ async function handleRequest(
       : null;
 
   const widgetToken = environment[widgetMcpGrantEnv];
+  const workspacePrToken = environment[workspacePrMcpGrantEnv];
 
   const rl = createInterface({ input: process.stdin, terminal: false });
   rl.on('line', (line) => {
@@ -549,7 +503,15 @@ async function handleRequest(
     if (req.id === undefined || req.id === null) {
       return;
     }
-    handleRequest(req, workspaceId, parentId, apiBase, slackAccess, widgetToken).catch((err) => {
+    handleRequest(
+      req,
+      workspaceId,
+      parentId,
+      apiBase,
+      slackAccess,
+      widgetToken,
+      workspacePrToken
+    ).catch((err) => {
       send({
         jsonrpc: '2.0',
         id: req.id,

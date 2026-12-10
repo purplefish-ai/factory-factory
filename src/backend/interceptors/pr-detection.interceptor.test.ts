@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InterceptorContext, ToolEvent } from './types';
 
-const mockAttachAndRefreshPR = vi.fn();
+const attach = vi.fn();
 
 vi.mock('@/backend/services/github', () => ({
   prSnapshotService: {
-    attachAndRefreshPR: (...args: unknown[]) => mockAttachAndRefreshPR(...args),
+    attachToolDiscoveredPRAndRefresh: (...args: unknown[]) => attach(...args),
   },
 }));
 
@@ -39,14 +39,10 @@ function createEvent(overrides: Partial<ToolEvent>): ToolEvent {
 describe('prDetectionInterceptor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockAttachAndRefreshPR.mockResolvedValue({
-      success: true,
-      snapshot: {
-        prNumber: 123,
-        prState: 'OPEN',
-        prReviewState: 'PENDING',
-        prCiStatus: 'PENDING',
-      },
+    attach.mockResolvedValue({
+      outcome: 'attached',
+      prId: 'pr-1',
+      syncStatus: 'synced',
     });
   });
 
@@ -63,8 +59,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, { ...context, subagentId: 'child-1' });
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/2648'
     );
   });
@@ -81,8 +78,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1001'
     );
   });
@@ -100,8 +98,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1037'
     );
   });
@@ -120,8 +119,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1038'
     );
   });
@@ -172,8 +172,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1581'
     );
   });
@@ -194,8 +195,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1582'
     );
   });
@@ -216,8 +218,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1584'
     );
   });
@@ -242,8 +245,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1585'
     );
   });
@@ -268,7 +272,7 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('does not detect create_pull_request from display servers containing github', async () => {
@@ -287,7 +291,7 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('does not detect unrelated tool names ending in github_create_pull_request', async () => {
@@ -306,7 +310,7 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('detects PR URL when command is provided as cmd', async () => {
@@ -323,8 +327,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1047'
     );
   });
@@ -341,8 +346,9 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1039'
     );
   });
@@ -360,13 +366,14 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).toHaveBeenCalledWith(
+    expect(attach).toHaveBeenCalledWith(
       'workspace-1',
+      context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/1001'
     );
   });
 
-  it('does not call attachAndRefreshPR when gh pr create fails with no PR URL in output', async () => {
+  it('does not attach when gh pr create fails with no PR URL in output', async () => {
     const event = createEvent({
       toolName: 'Bash',
       input: { command: 'gh pr create --title "test"' },
@@ -378,7 +385,7 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('does not attach arbitrary PR URLs from non-create MCP tools', async () => {
@@ -401,7 +408,7 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('ignores non-create gh commands', async () => {
@@ -415,6 +422,6 @@ describe('prDetectionInterceptor', () => {
 
     await prDetectionInterceptor.onToolComplete!(event, context);
 
-    expect(mockAttachAndRefreshPR).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 });

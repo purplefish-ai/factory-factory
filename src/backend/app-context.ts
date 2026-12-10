@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-grant';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
 import { createAgentRuntime } from '@/backend/orchestration/agents/agent-runtime.orchestrator';
@@ -248,6 +249,7 @@ export type ApplicationServices = BridgeServices & {
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
+  workspacePrMcpGrants?: ReturnType<typeof createWorkspacePrMcpGrants>;
   widgetSpike?: Omit<ReturnType<typeof createWidgetSpike>, 'dispose'> & { dispose?(): void };
   agentProposalService: typeof agentProposalService;
   createLogger: typeof createLogger;
@@ -857,33 +859,43 @@ export function createApplication(
   );
   services.acpRuntimeManager.configureAdmission?.(services.applicationUpdateAdmission);
   const { slackThread, widgetSpike } = services;
-  if (widgetSpike) {
-    services.acpRuntimeManager.configureWorkspaceMcpGrant(async (runtime) => {
-      const slackGrant = await slackThread.prepareMcpGrant(runtime).catch(() => {
-        services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
-          sessionId: runtime.sessionId,
-        });
-        return null;
+  const workspacePrMcpGrants = createWorkspacePrMcpGrants();
+  services.workspacePrMcpGrants = workspacePrMcpGrants;
+  services.acpRuntimeManager.configureWorkspaceMcpGrant(async (runtime) => {
+    const slackGrant = await slackThread.prepareMcpGrant(runtime).catch(() => {
+      services.createLogger('app-context').warn('Slack thread MCP grant lookup failed', {
+        sessionId: runtime.sessionId,
       });
-      let widgetGrant: ReturnType<typeof widgetSpike.prepareMcpGrant>;
-      try {
-        widgetGrant = widgetSpike.prepareMcpGrant(runtime, slackGrant?.token);
-      } catch (error) {
-        slackGrant?.revoke();
-        throw error;
-      }
+      return null;
+    });
+    let widgetGrant:
+      | ReturnType<ReturnType<typeof createWidgetSpike>['prepareMcpGrant']>
+      | undefined;
+    try {
+      widgetGrant = widgetSpike?.prepareMcpGrant(runtime, slackGrant?.token);
+      const prGrant = workspacePrMcpGrants.prepare(
+        runtime,
+        widgetGrant?.token ?? slackGrant?.token
+      );
       return {
-        token: widgetGrant.token,
-        environment: { ...slackGrant?.environment, ...widgetGrant.environment },
+        token: prGrant.token,
+        environment: {
+          ...slackGrant?.environment,
+          ...widgetGrant?.environment,
+          ...prGrant.environment,
+        },
         revoke: () => {
-          widgetGrant.revoke();
+          prGrant.revoke();
+          widgetGrant?.revoke();
           slackGrant?.revoke();
         },
       };
-    });
-  } else {
-    services.acpRuntimeManager.configureWorkspaceMcpGrant(slackThread.prepareMcpGrant);
-  }
+    } catch (error) {
+      widgetGrant?.revoke();
+      slackGrant?.revoke();
+      throw error;
+    }
+  });
   services.acpRuntimeManager.configureEnvironment?.({
     childProcessEnvProvider: () => services.configService.getChildProcessEnv(),
   });

@@ -246,6 +246,14 @@ const scenarios = {
     const text = turn.input.flatMap((input) => (input.type === 'text' ? [input.text] : []));
     await turn.reply([text.join('\n') || '(The prompt had no text.)']);
   },
+  'workspace-pr': async (turn) => {
+    try {
+      const { linkSandboxWorkspacePr } = require('./workspace-pr-sandbox-mcp.mjs');
+      await turn.reply([await linkSandboxWorkspacePr(turn.workspaceMcpServer, turn.argument)]);
+    } catch (error) {
+      return turn.fail(`Workspace PR registration failed: ${error.message}`);
+    }
+  },
   // An unparsed shell command, not a `read` action: the adapter drops a read's output for this
   // app's client identity (AIR), so a read would reach the transcript without its result.
   'tool-call': async (turn) => {
@@ -609,10 +617,8 @@ appServerInput?.on('line', (line) => {
     case 'thread/start': {
       const cwd = request.params.cwd ?? process.cwd();
       const thread = addThread(uuidV7(Date.now()), cwd, request.params.ephemeral === true);
-      if (a2uiEnabled) {
-        thread.workspaceMcpServer =
-          request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
-      }
+      thread.workspaceMcpServer =
+        request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
       result = {
         thread: threadShape(thread),
         model: model.id,
@@ -632,10 +638,8 @@ appServerInput?.on('line', (line) => {
         send({ id: request.id, error: { code: -32_600, message } });
         return;
       }
-      if (a2uiEnabled) {
-        thread.workspaceMcpServer =
-          request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
-      }
+      thread.workspaceMcpServer =
+        request.params.config?.mcp_servers?.['factory-factory-child-workspace'];
       result = {
         thread: threadShape(thread),
         model: model.id,

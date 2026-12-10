@@ -24,7 +24,9 @@ guards, receipt recovery and the legacy Ratchet fixer cutover. It does not own:
 - Update wording: `src/backend/prompts/pr-event.ts`.
 - Snapshot projection and PR side effects (Linear completion, PR-opened
   notices): `src/backend/orchestration/snapshots/`.
-- Attaching PR URLs that agents print: `src/backend/interceptors/`.
+- Detecting PR URLs from tool output: `src/backend/interceptors/`. Explicit
+  agent link and list calls enter through Workspace MCP in
+  `src/backend/mcp/workspace-pr-tools.ts` and use the existing PR services.
 
 ## Public surface
 
@@ -41,6 +43,12 @@ There is no barrel. Production code elsewhere imports only these, by importer:
   `RatchetService` type, both defined in `ratchet.service.ts` here.
 
 ## Invariants
+
+- Agent linking and detection share a worktree-scoped write that preserves
+  detached links. Equivalent concurrent registrations create one row and emit
+  one attachment event. Manual attachment can restore a detached link.
+  `pr-attachment.integration.test.ts`,
+  `src/backend/services/workspace/resources/workspace-pr-collection.accessor.integration.test.ts`.
 
 - The observation producer imports no runtime backend module and receives five
   function capabilities and a cache scope. The `pr-observation-*` rules in the
