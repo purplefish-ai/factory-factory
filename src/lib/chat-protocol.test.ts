@@ -564,14 +564,42 @@ describe('ACP session cost', () => {
     expect(updated.contextUsedTokens).toBe(12);
   });
 
-  it('uses a valid legacy USD result when no ACP cost is present', () => {
+  it('uses the latest valid legacy USD result when no ACP cost is present', () => {
     const empty = createEmptyTokenStats();
     expect(
       updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: -1 }).sessionCost
     ).toBeNull();
-    const result = updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: 0 });
-    expect(result.sessionCost).toEqual({ amount: 0, currency: 'USD' });
+    const first = updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: 0.25 });
+    expect(first.sessionCost).toEqual({ amount: 0.25, currency: 'USD' });
+    const later = updateTokenStatsFromResult(first, { type: 'result', total_cost_usd: 0 });
+    expect(later.sessionCost).toEqual({ amount: 0, currency: 'USD' });
   });
+
+  it.each(['credits', 'USD'])(
+    'prefers reported ACP cost in %s over later legacy USD',
+    (currency) => {
+      const legacy = updateTokenStatsFromResult(createEmptyTokenStats(), {
+        type: 'result',
+        total_cost_usd: 0.25,
+      });
+      const reported = updateTokenStatsFromResult(legacy, {
+        type: 'result',
+        result: { sessionUpdate: 'usage_update', cost: { amount: 0, currency } },
+      });
+      const later = updateTokenStatsFromResult(reported, {
+        type: 'result',
+        total_cost_usd: 0.5,
+        result: { sessionUpdate: 'usage_update', used: 12, size: 100, cost: null },
+      });
+      expect(later.sessionCost).toEqual({ amount: 0, currency });
+      expect(later.contextUsedTokens).toBe(12);
+      const updated = updateTokenStatsFromResult(later, {
+        type: 'result',
+        result: { sessionUpdate: 'usage_update', cost: { amount: 1, currency } },
+      });
+      expect(updated.sessionCost).toEqual({ amount: 1, currency });
+    }
+  );
 
   it('retains a provider unit and an explicit zero', () => {
     const stats = updateTokenStatsFromResult(createEmptyTokenStats(), {

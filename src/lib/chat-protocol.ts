@@ -673,6 +673,8 @@ export interface TokenStats {
   cacheReadInputTokens: number;
   cacheCreationInputTokens: number;
   sessionCost: SessionCost | null;
+  /** An ACP cost snapshot takes precedence over legacy USD totals for this session. */
+  hasReportedAcpCost?: true;
   totalDurationMs: number;
   totalDurationApiMs: number;
   turnCount: number;
@@ -738,10 +740,6 @@ function extractFirstModelUsage(
   return models.length > 0 ? (models[0] ?? null) : null;
 }
 
-/**
- * Updates token stats from a result message.
- * Occupancy and cost are independent snapshots within an ACP usage update.
- */
 const contextUsageUpdateSchema = z.object({
   sessionUpdate: z.literal('usage_update'),
   used: z.number().finite().nonnegative(),
@@ -753,6 +751,28 @@ const costUsageUpdateSchema = z.object({
   cost: z.object({ amount: costAmountSchema, currency: z.string().trim().min(1).max(64) }),
 });
 
+function readSessionCost(
+  stats: TokenStats,
+  msg: AgentMessage
+): Pick<TokenStats, 'sessionCost' | 'hasReportedAcpCost'> {
+  const cost = costUsageUpdateSchema.safeParse(msg.result).data?.cost;
+  if (cost) {
+    return { sessionCost: cost, hasReportedAcpCost: true };
+  }
+  if (stats.hasReportedAcpCost) {
+    return { sessionCost: stats.sessionCost, hasReportedAcpCost: true };
+  }
+  const legacyAmount = costAmountSchema.safeParse(msg.total_cost_usd).data;
+  return {
+    sessionCost:
+      legacyAmount === undefined ? stats.sessionCost : { amount: legacyAmount, currency: 'USD' },
+  };
+}
+
+/**
+ * Updates token stats from a result message.
+ * Occupancy and cost are independent snapshots within an ACP usage update.
+ */
 export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage): TokenStats {
   if (msg.type !== 'result') {
     return stats;
@@ -760,10 +780,6 @@ export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage)
 
   const modelUsage = extractFirstModelUsage(msg.model_usage);
   const snapshot = contextUsageUpdateSchema.safeParse(msg.result).data;
-  const costSnapshot = costUsageUpdateSchema.safeParse(msg.result).data?.cost;
-  const legacyAmount = costAmountSchema.safeParse(msg.total_cost_usd).data;
-  const legacyCost =
-    legacyAmount === undefined ? undefined : { amount: legacyAmount, currency: 'USD' };
 
   return {
     // Accumulate token counts
@@ -775,7 +791,7 @@ export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage)
     // Accumulate durations
     totalDurationMs: stats.totalDurationMs + (msg.duration_ms ?? 0),
     totalDurationApiMs: stats.totalDurationApiMs + (msg.duration_api_ms ?? 0),
-    sessionCost: costSnapshot ?? legacyCost ?? stats.sessionCost,
+    ...readSessionCost(stats, msg),
     // Take latest turn count
     turnCount: msg.num_turns ?? stats.turnCount,
     // Accumulate web search requests from model usage

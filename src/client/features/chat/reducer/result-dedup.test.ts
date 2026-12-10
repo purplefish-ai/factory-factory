@@ -138,6 +138,7 @@ describe('result delivery token accounting', () => {
         order: 2,
         data: { type: 'result', result: { sessionUpdate: 'usage_update', used: 120, size: 200 } },
       },
+      { type: 'agent_message', order: 3, data: { type: 'result', total_cost_usd: 0.5 } },
     ];
     const replay: ChatAction = { type: 'SESSION_REPLAY_BATCH', payload: { replayEvents } };
     const first = chatReducer(createInitialChatState(), replay);
@@ -147,6 +148,11 @@ describe('result delivery token accounting', () => {
     expect(reconnected.tokenStats.contextUsedTokens).toBe(120);
     const switched = chatReducer(reconnected, { type: 'SESSION_SWITCH_START' });
     expect(switched.tokenStats.sessionCost).toBeNull();
+    const newSession = chatReducer(switched, {
+      type: 'SESSION_REPLAY_BATCH',
+      payload: { replayEvents: replayEvents.slice(0, 1) },
+    });
+    expect(newSession.tokenStats.sessionCost).toEqual({ amount: 0.1, currency: 'USD' });
   });
 
   it('counts a same-order result once while retaining distinct results', () => {
