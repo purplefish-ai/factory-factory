@@ -16,14 +16,11 @@ const FAKE_CODEX = join(
 const FAKE_CLAUDE = join(REPO_ROOT, 'src', 'backend', 'testing', 'fixtures', 'fake-claude-cli.mjs');
 // The fake Claude CLI imports these siblings.
 const FAKE_CLAUDE_SIBLINGS = ['fake-claude-answers.mjs', 'fake-claude-subagents.mjs'];
-const A2UI_DRIVER = join(
-  REPO_ROOT,
-  'src',
-  'backend',
-  'testing',
-  'fixtures',
-  'a2ui-sandbox-mcp.mjs'
-);
+const MCP_FIXTURES = [
+  'a2ui-sandbox-mcp.mjs',
+  'sandbox-workspace-mcp.mjs',
+  'workspace-pr-sandbox-mcp.mjs',
+];
 const GH_SHIM = join(REPO_ROOT, 'scripts', 'sandbox', 'gh-shim.mjs');
 const SSH_SHIM = join(REPO_ROOT, 'scripts', 'sandbox', 'ssh-shim.mjs');
 
@@ -57,10 +54,9 @@ export function prepareSandbox(baseDir) {
   installExecutable(SSH_SHIM, paths.ssh);
   installExecutable(FAKE_CODEX, paths.codex);
   installExecutable(FAKE_CLAUDE, paths.claude);
-  for (const sibling of FAKE_CLAUDE_SIBLINGS) {
+  for (const sibling of [...FAKE_CLAUDE_SIBLINGS, ...MCP_FIXTURES]) {
     copyFileSync(join(dirname(FAKE_CLAUDE), sibling), join(paths.binDir, sibling));
   }
-  copyFileSync(A2UI_DRIVER, join(paths.binDir, 'a2ui-sandbox-mcp.mjs'));
   writeFileSync(paths.ghLog, '');
   writeFileSync(paths.sshLog, '');
   writeFileSync(paths.claudeLog, '');

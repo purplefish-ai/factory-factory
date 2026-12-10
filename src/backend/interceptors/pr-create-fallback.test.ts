@@ -1,9 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InterceptorContext, ToolEvent } from './types';
 
-const { attach, attachFallback, lookup, resolveRepository } = vi.hoisted(() => ({
+const { attach, lookup, resolveRepository } = vi.hoisted(() => ({
   attach: vi.fn(),
-  attachFallback: vi.fn(),
   lookup: vi.fn(),
   resolveRepository: vi.fn(),
 }));
@@ -11,8 +10,7 @@ const { attach, attachFallback, lookup, resolveRepository } = vi.hoisted(() => (
 vi.mock('@/backend/services/github', () => ({
   githubCLIService: { findRecentlyCreatedPR: lookup },
   prSnapshotService: {
-    attachAndRefreshPR: attach,
-    attachToolDiscoveredPRAndRefresh: attachFallback,
+    attachToolDiscoveredPRAndRefresh: attach,
   },
 }));
 vi.mock('./pr-create-repository', () => ({ resolvePRCreateRepository: resolveRepository }));
@@ -56,9 +54,7 @@ describe('PR create fallback', () => {
     vi.resetAllMocks();
     resolveRepository.mockResolvedValue(repository);
     lookup.mockResolvedValue(url);
-    const result = { success: true, snapshot: { prNumber: 42, prState: 'OPEN' } };
-    attach.mockResolvedValue(result);
-    attachFallback.mockResolvedValue(result);
+    attach.mockResolvedValue({ outcome: 'attached', prId: 'pr-42', syncStatus: 'synced' });
     await prDetectionInterceptor.start?.();
   });
   afterEach(async () => {
@@ -93,17 +89,12 @@ describe('PR create fallback', () => {
       completedAt: context.timestamp,
       signal: expect.any(AbortSignal),
     });
-    expect(attachFallback).toHaveBeenCalledExactlyOnceWith(
-      context.workspaceId,
-      context.workingDir,
-      url
-    );
-    expect(attach).not.toHaveBeenCalled();
+    expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, context.workingDir, url);
   });
 
   it('keeps direct URL attachment ahead of a fallback lookup', async () => {
     await complete(`${prefix}${create}`, `${url}\n`);
-    expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, url);
+    expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, context.workingDir, url);
     expect(lookup).not.toHaveBeenCalled();
   });
 
@@ -121,7 +112,7 @@ describe('PR create fallback', () => {
     lookup.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error('network unavailable'));
     await complete(`${prefix}${create}`, '');
     await complete(`${prefix}${create}`, '');
-    expect(attachFallback).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('discards a lookup from a stopped run even after restarting', async () => {
@@ -133,19 +124,19 @@ describe('PR create fallback', () => {
     await prDetectionInterceptor.start?.();
     pending.resolve(url);
     await completion;
-    expect(attachFallback).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
   });
 
   it('drains a started attachment before stop finishes', async () => {
-    const pending = Promise.withResolvers<{ success: false; reason: string }>();
-    attachFallback.mockReturnValue(pending.promise);
+    const pending = Promise.withResolvers<{ outcome: 'workspace_unavailable' }>();
+    attach.mockReturnValue(pending.promise);
     const completion = complete(`${prefix}${create}`, '');
-    await vi.waitFor(() => expect(attachFallback).toHaveBeenCalled());
+    await vi.waitFor(() => expect(attach).toHaveBeenCalled());
     const stopped = vi.fn();
     const stop = Promise.resolve(prDetectionInterceptor.stop?.()).then(stopped);
     await Promise.resolve();
     expect(stopped).not.toHaveBeenCalled();
-    pending.resolve({ success: false, reason: 'claim_stale' });
+    pending.resolve({ outcome: 'workspace_unavailable' });
     await Promise.all([completion, stop]);
     expect(stopped).toHaveBeenCalledOnce();
   });

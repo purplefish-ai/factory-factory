@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { ApplicationServices } from '@/backend/app-context';
 import { IssueTrackerConfigSchema } from '@/shared/schemas/issue-tracker-config.schema';
+import { linkedLinearIssueResultSchema } from '@/shared/schemas/linked-linear-issue.schema';
 import { filterIssuesLinkedToActiveWorkspaces } from './issue-filter';
 import { publicProcedure, router } from './trpc';
 
@@ -18,6 +19,30 @@ function getLinearConfig(
     apiKey: cryptoService.decrypt(linear.apiKey),
     teamId: linear.teamId,
   };
+}
+
+async function fetchLinearIssue(
+  {
+    cryptoService,
+    linearClientService,
+  }: Pick<ApplicationServices, 'cryptoService' | 'linearClientService'>,
+  project: { issueTrackerConfig: unknown },
+  issueId: string
+) {
+  const config = getLinearConfig(cryptoService, project);
+  if (!config) {
+    return { issue: null, error: 'Linear not configured for this project' };
+  }
+
+  try {
+    const issue = await linearClientService.getIssue(config.apiKey, issueId);
+    return { issue, error: null };
+  } catch (err) {
+    return {
+      issue: null,
+      error: err instanceof Error ? err.message : 'Failed to fetch Linear issue',
+    };
+  }
 }
 
 export const linearRouter = router({
@@ -69,30 +94,47 @@ export const linearRouter = router({
       }
     }),
 
-  /** Get one Linear issue, including its description; the workspace agent's Linear tool reads it. */
+  /** Get one Linear issue, including its description. */
   getIssue: publicProcedure
     .input(z.object({ projectId: z.string(), issueId: z.string() }))
     .query(async ({ ctx, input }) => {
-      const { cryptoService, linearClientService, projectManagementService } =
-        ctx.appContext.services;
-      const project = await projectManagementService.findById(input.projectId);
+      const services = ctx.appContext.services;
+      const project = await services.projectManagementService.findById(input.projectId);
       if (!project) {
         return { issue: null, error: 'Project not found' };
       }
 
-      const config = getLinearConfig(cryptoService, project);
-      if (!config) {
-        return { issue: null, error: 'Linear not configured for this project' };
+      return fetchLinearIssue(services, project, input.issueId);
+    }),
+
+  /** Resolve the workspace agent's linked issue using its owning project's integration. */
+  getLinkedIssue: publicProcedure
+    .input(z.strictObject({ workspaceId: z.string().min(1) }))
+    .output(linkedLinearIssueResultSchema)
+    .query(async ({ ctx, input }) => {
+      const services = ctx.appContext.services;
+      const workspace = await services.workspaceDataService.findLinkedLinearIssueContext(
+        input.workspaceId
+      );
+      if (!workspace) {
+        return { status: 'workspace_not_found' };
+      }
+      const { linearIssueId, project } = workspace;
+      if (!linearIssueId) {
+        return { status: 'not_linked' };
       }
 
-      try {
-        const issue = await linearClientService.getIssue(config.apiKey, input.issueId);
-        return { issue, error: null };
-      } catch (err) {
-        return {
-          issue: null,
-          error: err instanceof Error ? err.message : 'Failed to fetch Linear issue',
-        };
+      const result = await fetchLinearIssue(services, project, linearIssueId).catch(() => null);
+      if (!result) {
+        return { status: 'issue_unavailable' };
       }
+      const { issue } = result;
+      if (!issue) {
+        return { status: 'integration_error' };
+      }
+      if (issue.id !== linearIssueId) {
+        return { status: 'issue_mismatch' };
+      }
+      return { status: 'found', issue };
     }),
 });

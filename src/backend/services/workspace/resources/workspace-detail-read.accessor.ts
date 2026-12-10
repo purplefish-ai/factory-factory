@@ -92,6 +92,16 @@ class WorkspaceDetailReadAccessor {
     });
   }
 
+  findLinkedLinearIssueContext(id: string) {
+    return prisma.workspace.findUnique({
+      where: { id },
+      select: {
+        linearIssueId: true,
+        project: { select: { issueTrackerConfig: true } },
+      },
+    });
+  }
+
   /** The fields the init-status poll reports and derives retry availability from. */
   findInitStatus(id: string): Promise<WorkspaceInitStatusRow | null> {
     return prisma.workspace.findUnique({

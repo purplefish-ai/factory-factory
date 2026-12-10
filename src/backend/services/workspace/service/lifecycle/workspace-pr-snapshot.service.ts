@@ -32,14 +32,22 @@ class WorkspacePrSnapshotService {
   list(workspaceId: string) {
     return workspacePrAccessor.list(workspaceId);
   }
+  listLinkedPage(workspaceId: string, page: { cursor?: string; limit: number }) {
+    return workspacePrAccessor.listLinkedPage(workspaceId, page);
+  }
   find(target: WorkspacePRIdentity) {
     return workspacePrAccessor.findByIdentity(target);
   }
   attach(workspaceId: string, url: string) {
     return workspacePrAccessor.attach(workspaceId, url);
   }
-  attachToolDiscoveredPR(workspaceId: string, workingDir: string, url: string) {
-    return workspacePrAccessor.attachToolDiscoveredPR(workspaceId, workingDir, url);
+  attachToolDiscoveredPR(
+    workspaceId: string,
+    workingDir: string,
+    url: string,
+    isCurrent?: () => boolean
+  ) {
+    return workspacePrAccessor.attachToolDiscoveredPR(workspaceId, workingDir, url, isCurrent);
   }
   detach(target: WorkspacePRIdentity) {
     return workspaceAccessor.detachPR(target);

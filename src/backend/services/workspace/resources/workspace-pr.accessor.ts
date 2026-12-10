@@ -184,13 +184,13 @@ function prUrlSuffix(url: string): string {
 
 const REVIEW_LOOKUP_CHUNK = 200;
 
-type PRUrlRow = { id: string; url: string; detachedAt: Date | null };
+type PRUrlRow = { id: string; url: string; detachedAt: Date | null; syncedAt: Date | null };
 
 /** Load a workspace's associations once so a batch of URLs reuses them. */
 function loadPRUrlRows(tx: Prisma.TransactionClient, workspaceId: string): Promise<PRUrlRow[]> {
   return tx.workspacePR.findMany({
     where: { workspaceId },
-    select: { id: true, url: true, detachedAt: true },
+    select: { id: true, url: true, detachedAt: true, syncedAt: true },
     orderBy: { id: 'asc' },
   });
 }
@@ -208,6 +208,12 @@ function findEquivalentPR(rows: PRUrlRow[], url: string): PRUrlRow | null {
 }
 
 export type WorkspacePRRecord = WorkspacePR;
+
+type ToolDiscoveredPRAttachment =
+  | { outcome: 'attached'; prId: string }
+  | { outcome: 'detached'; prId: string }
+  | { outcome: 'already_linked'; prId: string; syncedAt: Date | null }
+  | { outcome: 'workspace_unavailable' };
 
 function completionDismissalUpdate(row: WorkspacePR, observation: PRObservation) {
   if (observation.prState !== 'MERGED' && observation.prState !== 'CLOSED') {
@@ -370,6 +376,14 @@ class WorkspacePRAccessor {
       orderBy: { id: 'asc' },
     });
   }
+  listLinkedPage(workspaceId: string, { cursor, limit }: { cursor?: string; limit: number }) {
+    return prisma.workspacePR.findMany({
+      where: { workspaceId, detachedAt: null, ...(cursor && { id: { gt: cursor } }) },
+      select: { id: true, url: true, number: true, title: true, state: true, syncedAt: true },
+      orderBy: { id: 'asc' },
+      take: limit + 1,
+    });
+  }
   findByIdentity(target: WorkspacePRIdentity): Promise<WorkspacePRRecord | null> {
     return prisma.workspacePR.findFirst({
       where: { id: target.prId, workspaceId: target.workspaceId, detachedAt: null },
@@ -392,25 +406,47 @@ class WorkspacePRAccessor {
       return { prId: pr.id, created: true, reattached: false };
     });
   }
-  async attachToolDiscoveredPR(workspaceId: string, workingDir: string, url: string) {
+  async attachToolDiscoveredPR(
+    workspaceId: string,
+    workingDir: string,
+    url: string,
+    isCurrent?: () => boolean
+  ): Promise<ToolDiscoveredPRAttachment> {
+    if (isCurrent?.() === false) {
+      return { outcome: 'workspace_unavailable' };
+    }
+    const eligibleWorkspace = {
+      id: workspaceId,
+      status: 'READY',
+      worktreePath: workingDir,
+    } as const;
     try {
       return await prisma.$transaction(async (tx) => {
-        if (findEquivalentPR(await loadPRUrlRows(tx, workspaceId), url)) {
-          return null;
-        }
-        const pr = await tx.workspacePR.create({
-          data: {
-            url,
-            // Recheck eligibility in the relation write after the network lookup.
-            workspace: { connect: { id: workspaceId, status: 'READY', worktreePath: workingDir } },
-          },
+        const workspace = await tx.workspace.findUnique({
+          where: eligibleWorkspace,
           select: { id: true },
         });
-        return pr.id;
+        if (!workspace) {
+          return { outcome: 'workspace_unavailable' };
+        }
+        const existing = findEquivalentPR(await loadPRUrlRows(tx, workspaceId), url);
+        if (isCurrent?.() === false) {
+          return { outcome: 'workspace_unavailable' };
+        }
+        if (existing) {
+          return existing.detachedAt
+            ? { outcome: 'detached', prId: existing.id }
+            : { outcome: 'already_linked', prId: existing.id, syncedAt: existing.syncedAt };
+        }
+        const pr = await tx.workspacePR.create({
+          data: { url, workspace: { connect: eligibleWorkspace } },
+          select: { id: true },
+        });
+        return { outcome: 'attached', prId: pr.id };
       });
     } catch (error) {
       if (error instanceof PrismaValues.PrismaClientKnownRequestError && error.code === 'P2025') {
-        return null;
+        return { outcome: 'workspace_unavailable' };
       }
       throw error;
     }
@@ -441,7 +477,7 @@ class WorkspacePRAccessor {
         const pr = await tx.workspacePR.create({
           data: { workspaceId, url, headRefName: claim.branchName },
         });
-        rows.push({ id: pr.id, url, detachedAt: null });
+        rows.push(pr);
 
         ids.push(pr.id);
       }

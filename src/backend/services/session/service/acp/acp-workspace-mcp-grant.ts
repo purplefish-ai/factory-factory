@@ -29,7 +29,7 @@ export async function createClientWithWorkspaceMcpGrant(
   const pending = Promise.resolve()
     .then(() => prepare(metadata.incarnationId))
     .catch(() => {
-      logger.warn('Workspace MCP grant lookup failed; starting without Slack thread tools', {
+      logger.warn('Workspace MCP grant lookup failed; starting without runtime-scoped tools', {
         sessionId: params.sessionId,
       });
       return null;

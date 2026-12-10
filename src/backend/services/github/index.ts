@@ -54,5 +54,6 @@ export {
   type PRSnapshotRefreshResult,
   type PRSnapshotUpdatedEvent,
   type PRUrlAttachedEvent,
+  type ToolDiscoveredPRResult,
   prSnapshotService,
 } from './service/pr-snapshot.service';

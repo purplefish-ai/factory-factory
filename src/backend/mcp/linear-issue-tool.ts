@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { linkedLinearIssueResultSchema } from '@/shared/schemas/linked-linear-issue.schema';
 
 export const LINEAR_ISSUE_TOOL = {
   name: 'get_linear_issue',
@@ -7,25 +7,6 @@ export const LINEAR_ISSUE_TOOL = {
   inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   annotations: { readOnlyHint: true },
 };
-
-const workspaceSchema = z.object({
-  id: z.string(),
-  projectId: z.string(),
-  linearIssueId: z.string().nullable(),
-});
-const issueResultSchema = z.object({
-  issue: z
-    .object({
-      id: z.string(),
-      identifier: z.string(),
-      title: z.string(),
-      description: z.string(),
-      url: z.string(),
-      state: z.string(),
-    })
-    .nullable(),
-  error: z.string().nullable(),
-});
 
 type Query = (
   base: string,
@@ -43,32 +24,25 @@ export async function callLinearIssueTool(options: {
   query: Query;
 }) {
   const { workspaceId, apiBase, query } = options;
-  const workspaceResult = await query(apiBase, 'workspace.get', { id: workspaceId });
-  if (workspaceResult.error) {
+  const result = await query(apiBase, 'linear.getLinkedIssue', { workspaceId });
+  if (result.error) {
     return toolError('Could not read the current workspace.');
   }
-  const workspace = workspaceSchema.parse(workspaceResult.result);
-  if (workspace.id !== workspaceId) {
-    throw new Error('Workspace mismatch.');
+  const output = linkedLinearIssueResultSchema.parse(result.result);
+  switch (output.status) {
+    case 'found':
+      return { content: [{ type: 'text', text: JSON.stringify(output.issue) }] };
+    case 'workspace_not_found':
+      return toolError('Could not read the current workspace.');
+    case 'not_linked':
+      return toolError('No Linear issue is linked to this workspace.');
+    case 'issue_unavailable':
+      return toolError('Could not fetch the linked Linear issue.');
+    case 'integration_error':
+      return toolError(
+        'Could not fetch the linked Linear issue. Check the project’s Linear integration.'
+      );
+    case 'issue_mismatch':
+      throw new Error('Linked Linear issue mismatch.');
   }
-  if (!workspace.linearIssueId) {
-    return toolError('No Linear issue is linked to this workspace.');
-  }
-  const result = await query(apiBase, 'linear.getIssue', {
-    projectId: workspace.projectId,
-    issueId: workspace.linearIssueId,
-  });
-  if (result.error) {
-    return toolError('Could not fetch the linked Linear issue.');
-  }
-  const output = issueResultSchema.parse(result.result);
-  if (output.error || !output.issue) {
-    return toolError(
-      'Could not fetch the linked Linear issue. Check the project’s Linear integration.'
-    );
-  }
-  if (output.issue.id !== workspace.linearIssueId) {
-    throw new Error('Linked Linear issue mismatch.');
-  }
-  return { content: [{ type: 'text', text: JSON.stringify(output.issue) }] };
 }

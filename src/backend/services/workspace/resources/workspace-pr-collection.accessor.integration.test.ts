@@ -5,6 +5,7 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
+import { Prisma as PrismaValues } from '@prisma-gen/client';
 import type { Prisma, PrismaClient } from '@prisma-gen/client';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
 import {
@@ -51,6 +52,7 @@ async function workspace(id: string) {
       projectId: 'project',
       name: id,
       branchName: 'feature',
+      worktreePath: `/tmp/w/${id}`,
       status: 'READY',
       prMonitoring: { create: { enabled: true } },
       prDiscovery: { create: {} },
@@ -353,6 +355,159 @@ it('serializes concurrent duplicate attachment into a single PR association', as
   expect(new Set(results.map((r) => r.prId)).size).toBe(1);
   expect(results.filter((r) => r.created)).toHaveLength(1);
   expect(await workspacePrAccessor.list('concurrent-attachment')).toHaveLength(1);
+});
+
+it('converges concurrent agent attachment and repeated registration on one association', async () => {
+  const row = await workspace('agent-duplicate');
+  const dir = '/tmp/w/agent-duplicate';
+  const url = 'https://github.com/org/repo/pull/88';
+  const results = await Promise.all([
+    workspacePrAccessor.attachToolDiscoveredPR(row.id, dir, url),
+    workspacePrAccessor.attachToolDiscoveredPR(row.id, dir, 'https://github.com/ORG/REPO/pull/88'),
+  ]);
+  const [pr] = await workspacePrAccessor.list(row.id);
+  expect(await workspacePrAccessor.list(row.id)).toHaveLength(1);
+  expect(results).toEqual(
+    expect.arrayContaining([
+      { outcome: 'attached', prId: pr!.id },
+      { outcome: 'already_linked', prId: pr!.id, syncedAt: null },
+    ])
+  );
+  expect(await workspacePrAccessor.attachToolDiscoveredPR(row.id, dir, url)).toEqual({
+    outcome: 'already_linked',
+    prId: pr!.id,
+    syncedAt: null,
+  });
+});
+
+it('preserves an agent attachment tombstone until a human explicitly restores it', async () => {
+  const row = await workspace('agent-detach');
+  const url = 'https://github.com/org/repo/pull/88';
+  const { prId } = await workspacePrAccessor.attach(row.id, url);
+  await workspacePrAccessor.detach({ workspaceId: row.id, prId });
+  expect(
+    await workspacePrAccessor.attachToolDiscoveredPR(
+      row.id,
+      '/tmp/w/agent-detach',
+      'https://github.com/ORG/REPO/pull/88'
+    )
+  ).toEqual({ outcome: 'detached', prId });
+  expect(await workspacePrAccessor.list(row.id)).toEqual([]);
+  expect(await workspacePrAccessor.attach(row.id, url)).toEqual({
+    prId,
+    created: false,
+    reattached: true,
+  });
+});
+
+it('rejects stale worktree context even for an already-linked URL', async () => {
+  const row = await workspace('agent-stale-path');
+  const url = 'https://github.com/org/repo/pull/88';
+  await workspacePrAccessor.attach(row.id, url);
+  await db.prisma.workspace.update({
+    where: { id: row.id },
+    data: { worktreePath: '/tmp/w/moved' },
+  });
+  for (const candidate of [url, 'https://github.com/org/repo/pull/89']) {
+    expect(
+      await workspacePrAccessor.attachToolDiscoveredPR(row.id, '/tmp/w/agent-stale-path', candidate)
+    ).toEqual({ outcome: 'workspace_unavailable' });
+  }
+  expect(await workspacePrAccessor.list(row.id)).toHaveLength(1);
+});
+
+it('returns workspace unavailable when the guarded insert loses its workspace', async () => {
+  const row = await workspace('agent-write-race');
+  const transaction = db.prisma.$transaction.bind(db.prisma);
+  vi.spyOn(db.prisma, '$transaction').mockImplementationOnce((operation) =>
+    transaction(async (tx) => {
+      const insert = vi.spyOn(tx.workspacePR, 'create').mockRejectedValueOnce(
+        new PrismaValues.PrismaClientKnownRequestError('No workspace matched the relation', {
+          code: 'P2025',
+          clientVersion: 'test',
+        })
+      );
+      try {
+        return await operation(tx);
+      } finally {
+        expect(insert).toHaveBeenCalledExactlyOnceWith({
+          data: {
+            url: 'https://github.com/org/repo/pull/88',
+            workspace: {
+              connect: { id: row.id, status: 'READY', worktreePath: '/tmp/w/agent-write-race' },
+            },
+          },
+          select: { id: true },
+        });
+      }
+    })
+  );
+  expect(
+    await workspacePrAccessor.attachToolDiscoveredPR(
+      row.id,
+      '/tmp/w/agent-write-race',
+      'https://github.com/org/repo/pull/88'
+    )
+  ).toEqual({ outcome: 'workspace_unavailable' });
+  expect(await workspacePrAccessor.list(row.id)).toEqual([]);
+});
+
+it('rejects a runtime that became inactive before inserting the new PR', async () => {
+  const row = await workspace('agent-inactive');
+  const url = 'https://github.com/org/repo/pull/88';
+  const isCurrent = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+  expect(
+    await workspacePrAccessor.attachToolDiscoveredPR(
+      row.id,
+      '/tmp/w/agent-inactive',
+      url,
+      isCurrent
+    )
+  ).toEqual({ outcome: 'workspace_unavailable' });
+  expect(await workspacePrAccessor.list(row.id)).toEqual([]);
+});
+
+it('pages linked PR metadata by ID without detached rows, other workspaces or observations', async () => {
+  const row = await workspace('agent-list');
+  const other = await workspace('agent-other-list');
+  await db.prisma.workspacePR.createMany({
+    data: [
+      { id: 'page-z', workspaceId: row.id, url: 'https://github.com/org/repo/pull/3' },
+      { id: 'page-a', workspaceId: row.id, url: 'https://github.com/org/repo/pull/1' },
+      { id: 'page-c', workspaceId: row.id, url: 'https://github.com/org/repo/pull/2' },
+      {
+        id: 'page-b',
+        workspaceId: row.id,
+        url: 'https://github.com/org/repo/pull/4',
+        detachedAt: new Date(),
+      },
+      { id: 'page-d', workspaceId: other.id, url: 'https://github.com/org/repo/pull/5' },
+    ],
+  });
+  const first = await workspacePrAccessor.listLinkedPage(row.id, { limit: 1 });
+  expect(first).toEqual([
+    {
+      id: 'page-a',
+      url: 'https://github.com/org/repo/pull/1',
+      number: null,
+      title: null,
+      state: 'NONE',
+      syncedAt: null,
+    },
+    {
+      id: 'page-c',
+      url: 'https://github.com/org/repo/pull/2',
+      number: null,
+      title: null,
+      state: 'NONE',
+      syncedAt: null,
+    },
+  ]);
+  expect(
+    (await workspacePrAccessor.listLinkedPage(row.id, { cursor: 'page-c', limit: 1 })).map(
+      (pr) => pr.id
+    )
+  ).toEqual(['page-z']);
 });
 
 it('respects disabled monitoring state in every project metadata read', async () => {

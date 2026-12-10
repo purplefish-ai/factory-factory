@@ -44,7 +44,7 @@ export const prDetectionInterceptor: ToolInterceptor = {
     const mcpUrl = getGithubMcpCreatedPrUrl(event);
     const urls = mcpUrl ? [mcpUrl] : shellCreatedPrUrls(event);
     for (const prUrl of urls) {
-      await attachDetectedPR(event, context, prUrl);
+      await attachDetectedPR(context, prUrl);
     }
     if (urls.length === 0) {
       await recoverCreatedPR(event, context);
@@ -88,7 +88,7 @@ async function recoverCreatedPR(event: ToolEvent, context: InterceptorContext): 
     if (!prUrl || signal.aborted) {
       return;
     }
-    await attachRecoveredPR(run, context, prUrl);
+    await attachDetectedPR(context, prUrl, run);
   } catch {
     if (!signal.aborted) {
       logger.debug('PR creation lookup did not complete', { workspaceId: context.workspaceId });
@@ -96,63 +96,42 @@ async function recoverCreatedPR(event: ToolEvent, context: InterceptorContext): 
   }
 }
 
-async function attachRecoveredPR(
-  run: RecoveryRun,
+async function attachDetectedPR(
   context: InterceptorContext,
-  prUrl: string
+  prUrl: string,
+  run?: RecoveryRun
 ): Promise<void> {
   const attachment = prSnapshotService.attachToolDiscoveredPRAndRefresh(
     context.workspaceId,
     context.workingDir,
     prUrl
   );
-  run.attachments.add(attachment);
+  run?.attachments.add(attachment);
   try {
     const result = await attachment;
-    if (result.success) {
-      logger.info('Recovered PR from creation command', { workspaceId: context.workspaceId });
-    }
-  } finally {
-    run.attachments.delete(attachment);
-  }
-}
-
-async function attachDetectedPR(event: ToolEvent, context: InterceptorContext, prUrl: string) {
-  if (event.output?.isError) {
-    logger.info('Detected PR URL in error output of gh pr create — PR may already exist', {
-      workspaceId: context.workspaceId,
-      prUrl,
-    });
-  }
-
-  logger.info('Detected PR creation', {
-    workspaceId: context.workspaceId,
-    prUrl,
-  });
-
-  // Route through PRSnapshotService for canonical PR attachment
-  const result = await prSnapshotService.attachAndRefreshPR(context.workspaceId, prUrl);
-
-  if (!result.success) {
-    if (result.reason === 'fetch_failed') {
-      logger.warn('Attached PR URL but could not fetch snapshot details', {
-        workspaceId: context.workspaceId,
-        prUrl,
+    const details = { workspaceId: context.workspaceId, outcome: result.outcome };
+    if (result.outcome === 'attached') {
+      logger.info('Attached PR from creation command', {
+        ...details,
+        prId: result.prId,
+        syncStatus: result.syncStatus,
       });
+    } else if (result.outcome === 'workspace_unavailable') {
+      logger.warn('Workspace unavailable for tool-discovered PR', details);
     } else {
-      logger.warn('Failed to attach PR and refresh snapshot', {
-        workspaceId: context.workspaceId,
-        prUrl,
-        reason: result.reason,
-      });
+      logger.debug('Tool-discovered PR association unchanged', details);
     }
-    return;
+  } catch (cause) {
+    // Persistence errors can carry tool input. Record only recognizable codes.
+    const code = cause instanceof Error && 'code' in cause ? cause.code : undefined;
+    logger.error('Failed to attach tool-discovered PR', {
+      workspaceId: context.workspaceId,
+      outcome: 'error',
+      ...(typeof code === 'string' && /^(?:P\d{4}|E[A-Z]{2,20})$/.test(code)
+        ? { errorCode: code }
+        : {}),
+    });
+  } finally {
+    run?.attachments.delete(attachment);
   }
-
-  logger.info('Attached PR and updated workspace snapshot', {
-    workspaceId: context.workspaceId,
-    prUrl,
-    prNumber: result.snapshot.prNumber,
-    prState: result.snapshot.prState,
-  });
 }

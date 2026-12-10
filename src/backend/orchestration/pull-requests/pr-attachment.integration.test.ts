@@ -381,11 +381,15 @@ describe('tool-discovered PR attachments', () => {
     const results = await Promise.all(Array.from({ length: 8 }, attachFromTool));
     const rows = await associations();
     expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN', number: 2 }]);
-    expect(results.filter((result) => result.success)).toEqual([
-      expect.objectContaining({ prId: rows[0]!.id }),
+    expect(results.filter((result) => result.outcome === 'attached')).toEqual([
+      { outcome: 'attached', prId: rows[0]!.id, syncStatus: 'synced' },
     ]);
-    expect(results.filter((result) => !result.success)).toEqual(
-      Array(7).fill({ success: false, reason: 'claim_stale' })
+    expect(results.filter((result) => result.outcome !== 'attached')).toEqual(
+      Array(7).fill({
+        outcome: 'already_linked',
+        prId: rows[0]!.id,
+        syncStatus: expect.stringMatching(/^(pending|synced)$/),
+      })
     );
     expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
       workspaceId,
@@ -405,17 +409,16 @@ describe('tool-discovered PR attachments', () => {
       const rows = await associations();
       expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN' }]);
       expect(direct).toMatchObject({ success: true, prId: rows[0]!.id });
-      expect(fallback).toEqual(
-        fallback.success
-          ? expect.objectContaining({ prId: rows[0]!.id })
-          : { success: false, reason: 'claim_stale' }
-      );
+      expect(fallback).toMatchObject({
+        outcome: expect.stringMatching(/^(attached|already_linked)$/),
+        prId: rows[0]!.id,
+      });
       expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
         workspaceId,
         prId: rows[0]!.id,
         prUrl: nextPrUrl,
       });
-      expect(refresh).toHaveBeenCalledTimes(fallback.success ? 2 : 1);
+      expect(refresh).toHaveBeenCalledTimes(fallback.outcome === 'attached' ? 2 : 1);
     } finally {
       refresh.mockRestore();
     }
@@ -428,12 +431,11 @@ describe('tool-discovered PR attachments', () => {
     ]);
     const rows = await associations();
     expect(rows).toMatchObject([{ url: nextPrUrl, state: 'OPEN' }]);
-    expect(scheduled + Number(fallback.success)).toBe(1);
-    expect(fallback).toEqual(
-      scheduled === 0
-        ? expect.objectContaining({ success: true, prId: rows[0]!.id })
-        : { success: false, reason: 'claim_stale' }
-    );
+    expect(scheduled + Number(fallback.outcome === 'attached')).toBe(1);
+    expect(fallback).toMatchObject({
+      outcome: scheduled === 0 ? 'attached' : 'already_linked',
+      prId: rows[0]!.id,
+    });
     expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
       workspaceId,
       prId: rows[0]!.id,
@@ -453,7 +455,11 @@ describe('tool-discovered PR attachments', () => {
           revision: 4,
         },
       });
-      expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+      expect(await attachFromTool()).toEqual(
+        detached
+          ? { outcome: 'detached', prId: existing.id }
+          : { outcome: 'already_linked', prId: existing.id, syncStatus: 'pending' }
+      );
       expect(await associations()).toEqual([existing]);
       expect(attachedEvents).not.toHaveBeenCalled();
       expect(fetchObservation).not.toHaveBeenCalled();
@@ -472,7 +478,7 @@ describe('tool-discovered PR attachments', () => {
             change === 'moved' ? { worktreePath: '/tmp/different-worktree' } : { status: change },
         });
       }
-      expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+      expect(await attachFromTool()).toEqual({ outcome: 'workspace_unavailable' });
       expect(await associations()).toEqual([]);
       expect(attachedEvents).not.toHaveBeenCalled();
       expect(fetchObservation).not.toHaveBeenCalled();
@@ -483,7 +489,7 @@ describe('tool-discovered PR attachments', () => {
     const where = { id: workspaceId };
     await db.prisma.workspace.update({ where, data: { status: 'ARCHIVING' } });
     await db.prisma.workspace.update({ where, data: { status: 'READY' } });
-    expect(await attachFromTool()).toMatchObject({ success: true });
+    expect(await attachFromTool()).toMatchObject({ outcome: 'attached', syncStatus: 'synced' });
     expect(await associations()).toMatchObject([{ url: nextPrUrl }]);
   });
 
@@ -494,8 +500,12 @@ describe('tool-discovered PR attachments', () => {
     const attached = await attachFromTool();
     const rows = await associations();
     expect(rows).toMatchObject([{ url: nextPrUrl, state: 'NONE', syncedAt: null }]);
-    expect(attached).toEqual({ success: false, reason: 'fetch_failed', prId: rows[0]!.id });
-    expect(await attachFromTool()).toEqual({ success: false, reason: 'claim_stale' });
+    expect(attached).toEqual({ outcome: 'attached', prId: rows[0]!.id, syncStatus: 'pending' });
+    expect(await attachFromTool()).toEqual({
+      outcome: 'already_linked',
+      prId: rows[0]!.id,
+      syncStatus: 'pending',
+    });
     expect(attachedEvents).toHaveBeenCalledExactlyOnceWith({
       workspaceId,
       prId: rows[0]!.id,

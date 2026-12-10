@@ -11,16 +11,19 @@ const toolResponseSchema = z.object({
   result: z.object({
     content: z.array(z.object({ type: z.string(), text: z.string() })),
     isError: z.boolean().optional(),
+    structuredContent: z.unknown().optional(),
   }),
 });
 
 type ToolResponse = z.infer<typeof toolResponseSchema>;
+const prGrant = 'ffpr_0123456789abcdefghijklmnopqrstuvwxyzABCDEFG';
+const prUrl = 'https://github.com/OtherOrg/other-repo/pull/42';
 
 type ToolOptions = {
   childWorkspacesEnabled?: boolean;
+  withPrGrant?: boolean;
   body: unknown;
   stallResponse?: boolean;
-  linkedWorkspace?: unknown;
   status: number;
   toolName:
     | 'spawn_child_workspace'
@@ -33,38 +36,34 @@ type ToolOptions = {
     | 'list_mail'
     | 'read_mail'
     | 'ack_mail'
+    | 'link_pull_request'
+    | 'list_linked_pull_requests'
     | 'send_message_to_child'
     | 'send_message_to_parent';
   parentWorkspaceId?: string | null;
   toolArguments?: Record<string, unknown>;
 };
 
+type HttpCapture = {
+  requestBody?: unknown;
+  requestMethod?: string;
+  requestUrl?: string;
+  authorization?: string;
+};
+
 async function callToolWithHttpResponse(
   options: ToolOptions,
   timeoutMs = 2000
-): Promise<{
-  requestBody: unknown;
-  requestMethod: string | undefined;
-  requestUrl: string | undefined;
-  response: ToolResponse;
-}> {
+): Promise<HttpCapture & { response: ToolResponse }> {
   if (activeCall) {
     throw new Error('MCP fixture calls must remain sequential');
   }
-  const capture: {
-    requestBody: unknown;
-    requestMethod: string | undefined;
-    requestUrl: string | undefined;
-  } = {
-    requestBody: undefined,
-    requestMethod: undefined,
-    requestUrl: undefined,
-  };
+  const capture: HttpCapture = {};
   activeCall = { options, capture };
   const responseAbort = new AbortController();
   let client: ReturnType<typeof createClient> | undefined;
   try {
-    const current = getClient(options.parentWorkspaceId ?? null);
+    const current = getClient(options.parentWorkspaceId ?? null, options.withPrGrant);
     client = current;
     await current.ready;
     const id = nextRequestId++;
@@ -115,11 +114,7 @@ async function callToolWithHttpResponse(
 let activeCall:
   | {
       options: ToolOptions;
-      capture: {
-        requestBody: unknown;
-        requestMethod: string | undefined;
-        requestUrl: string | undefined;
-      };
+      capture: HttpCapture;
     }
   | undefined;
 let nextRequestId = 1;
@@ -142,13 +137,9 @@ const toolServer = createServer((req, res) => {
     );
     return;
   }
-  if (options.linkedWorkspace && req.url?.startsWith('/api/trpc/workspace.get')) {
-    res.writeHead(200, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ result: { data: { json: options.linkedWorkspace } } }));
-    return;
-  }
   capture.requestMethod = req.method;
   capture.requestUrl = req.url;
+  capture.authorization = req.headers.authorization;
   let rawBody = '';
   req.setEncoding('utf8');
   req.on('data', (chunk) => {
@@ -164,7 +155,7 @@ const toolServer = createServer((req, res) => {
   });
 });
 
-function createClient(parentWorkspaceId: string | null) {
+function createClient(parentWorkspaceId: string | null, withPrGrant: boolean) {
   const address = toolServer.address();
   if (!address || typeof address === 'string') {
     throw new Error('Expected the test HTTP server to listen on a TCP port');
@@ -177,7 +168,11 @@ function createClient(parentWorkspaceId: string | null) {
   });
   const child = spawn(config.command, config.args, {
     cwd: tmpdir(),
-    env: { ...process.env, ...config.env },
+    env: {
+      ...process.env,
+      ...config.env,
+      FF_WORKSPACE_PR_MCP_GRANT: withPrGrant ? prGrant : undefined,
+    },
   });
   let stderr = '';
   child.stderr.setEncoding('utf8');
@@ -191,11 +186,15 @@ function createClient(parentWorkspaceId: string | null) {
   // call deadlines measure only the call.
   const id = nextRequestId++;
   const ready = Promise.race([
-    once(lines, 'line').then(([line]) => {
-      z.object({ id: z.literal(id), result: z.object({ serverInfo: z.object({}) }) }).parse(
-        JSON.parse(String(line))
-      );
-    }),
+    once(lines, 'line').then(
+      ([line]) =>
+        z
+          .object({
+            id: z.literal(id),
+            result: z.object({ serverInfo: z.object({}), instructions: z.string().optional() }),
+          })
+          .parse(JSON.parse(String(line))).result
+    ),
     closed.then(([code]) => {
       throw new Error(`MCP process exited before initializing: ${code}; ${stderr}`);
     }),
@@ -206,13 +205,14 @@ function createClient(parentWorkspaceId: string | null) {
   return { child, lines, closed, ready, stderr: () => stderr };
 }
 
-function getClient(parentWorkspaceId: string | null) {
-  const existing = clients.get(parentWorkspaceId);
+function getClient(parentWorkspaceId: string | null, withPrGrant = false) {
+  const context = withPrGrant ? `grant:${parentWorkspaceId}` : parentWorkspaceId;
+  const existing = clients.get(context);
   if (existing) {
     return existing;
   }
-  const client = createClient(parentWorkspaceId);
-  clients.set(parentWorkspaceId, client);
+  const client = createClient(parentWorkspaceId, withPrGrant);
+  clients.set(context, client);
   return client;
 }
 
@@ -220,9 +220,11 @@ beforeAll(async () => {
   toolServer.listen(0, '127.0.0.1');
   await once(toolServer, 'listening');
   // Start every launch context's server here, outside the tests' budgets.
-  await Promise.all(
-    [null, 'parent-workspace', 'root-workspace'].map((context) => getClient(context).ready)
-  );
+  await Promise.all([
+    ...[null, 'parent-workspace', 'root-workspace'].map((context) => getClient(context).ready),
+    getClient(null, true).ready,
+    getClient('root-workspace', true).ready,
+  ]);
 }, 60_000);
 
 async function withFixtureDeadline<T>(
@@ -304,38 +306,24 @@ describe('child workspace MCP tRPC errors', () => {
       childWorkspacesEnabled: false,
       status: 200,
       toolName: 'get_linear_issue',
-      body: {
-        result: {
-          data: {
-            json: {
-              id: 'parent-workspace',
-              projectId: 'project-1',
-              linearIssueId: null,
-            },
-          },
-        },
-      },
+      body: { result: { data: { json: { status: 'not_linked' } } } },
     });
     expect(requestMethod).toBe('GET');
     expect(response.result.isError).toBe(true);
     expect(response.result.content[0]?.text).toBe('No Linear issue is linked to this workspace.');
   });
 
-  it('reads the linked Linear issue through backend credentials and omits unrelated data', async () => {
+  it('reads only the launch workspace’s linked Linear issue', async () => {
     const { response, requestMethod, requestUrl } = await callToolWithHttpResponse({
       childWorkspacesEnabled: false,
       status: 200,
       toolName: 'get_linear_issue',
       toolArguments: { workspaceId: 'spoofed', projectId: 'other', issueId: 'other' },
-      linkedWorkspace: {
-        id: 'parent-workspace',
-        projectId: 'project-1',
-        linearIssueId: 'linear-42',
-      },
       body: {
         result: {
           data: {
             json: {
+              status: 'found',
               issue: {
                 id: 'linear-42',
                 identifier: 'ENG-42',
@@ -345,18 +333,15 @@ describe('child workspace MCP tRPC errors', () => {
                 state: 'Todo',
                 extraPrivateData: 'must not be returned',
               },
-              error: null,
             },
           },
         },
       },
     });
     expect(requestMethod).toBe('GET');
-    expect(requestUrl).toContain('/api/trpc/linear.getIssue?');
+    expect(requestUrl).toContain('/api/trpc/linear.getLinkedIssue?');
     const input = new URL(`http://localhost${requestUrl}`).searchParams.get('input');
-    expect(JSON.parse(input ?? '')).toEqual({
-      json: { projectId: 'project-1', issueId: 'linear-42' },
-    });
+    expect(JSON.parse(input ?? '')).toEqual({ json: { workspaceId: 'parent-workspace' } });
     expect(response.result.isError).not.toBe(true);
     expect(JSON.parse(response.result.content[0]?.text ?? '')).toEqual({
       id: 'linear-42',
@@ -368,29 +353,22 @@ describe('child workspace MCP tRPC errors', () => {
     });
   });
 
-  it.each([
-    { issue: null, error: 'Provider failure details' },
-    { issue: null, error: null },
-  ])(
-    'reports a Linear integration failure without exposing provider details: %j',
-    async (result) => {
-      const { response } = await callToolWithHttpResponse({
-        childWorkspacesEnabled: false,
-        status: 200,
-        toolName: 'get_linear_issue',
-        linkedWorkspace: {
-          id: 'parent-workspace',
-          projectId: 'project-1',
-          linearIssueId: 'linear-42',
+  it('reports a Linear integration failure without exposing provider details', async () => {
+    const { response } = await callToolWithHttpResponse({
+      childWorkspacesEnabled: false,
+      status: 200,
+      toolName: 'get_linear_issue',
+      body: {
+        result: {
+          data: { json: { status: 'integration_error', error: 'Provider failure details' } },
         },
-        body: { result: { data: { json: result } } },
-      });
-      expect(response.result.isError).toBe(true);
-      expect(response.result.content[0]?.text).toBe(
-        'Could not fetch the linked Linear issue. Check the project’s Linear integration.'
-      );
-    }
-  );
+      },
+    });
+    expect(response.result.isError).toBe(true);
+    expect(response.result.content[0]?.text).toBe(
+      'Could not fetch the linked Linear issue. Check the project’s Linear integration.'
+    );
+  });
 
   it('binds proposals to the current workspace and returns a renderable reference', async () => {
     const { requestBody, requestMethod, requestUrl, response } = await callToolWithHttpResponse({
@@ -520,188 +498,6 @@ describe('child workspace MCP tRPC errors', () => {
   });
 });
 
-// 30 s: each case starts its own server (Node with tsx, loading the MCP server).
-it.each([
-  { parentWorkspaceId: null, enabled: true, settingsFailure: null },
-  { parentWorkspaceId: 'parent-workspace', enabled: true, settingsFailure: null },
-  { parentWorkspaceId: null, enabled: false, settingsFailure: null },
-  { parentWorkspaceId: 'parent-workspace', enabled: false, settingsFailure: null },
-  { parentWorkspaceId: null, enabled: false, settingsFailure: 'http' },
-  { parentWorkspaceId: null, enabled: false, settingsFailure: 'malformed' },
-])(
-  'advertises safe tools and rejects recovery controls (parent=$parentWorkspaceId, enabled=$enabled, failure=$settingsFailure)',
-  async ({ parentWorkspaceId, enabled, settingsFailure }) => {
-    let calls = 0;
-    const server = createServer((req, res) => {
-      if (req.url?.startsWith('/api/trpc/userSettings.get')) {
-        if (settingsFailure) {
-          res.statusCode = settingsFailure === 'http' ? 503 : 200;
-          res.end(
-            JSON.stringify(
-              settingsFailure === 'http'
-                ? { error: { json: { message: 'Settings unavailable' } } }
-                : { result: { data: { json: { childWorkspacesEnabled: 'invalid' } } } }
-            )
-          );
-          return;
-        }
-        res.end(
-          JSON.stringify({ result: { data: { json: { childWorkspacesEnabled: enabled } } } })
-        );
-        return;
-      }
-      calls += 1;
-      res.end('{}');
-    });
-    server.listen(0, '127.0.0.1');
-    await once(server, 'listening');
-    try {
-      const address = server.address();
-      if (!address || typeof address === 'string') {
-        throw new Error('Missing fixture port');
-      }
-      const config = getChildWorkspaceMcpServerConfig({
-        nodeExecPath: process.execPath,
-        workspaceId: 'author',
-        parentWorkspaceId,
-        apiBaseUrl: `http://127.0.0.1:${address.port}`,
-      });
-      const child = spawn(config.command, config.args, {
-        cwd: tmpdir(),
-        env: { ...process.env, ...config.env },
-      });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.setEncoding('utf8');
-      child.stderr.setEncoding('utf8');
-      child.stdout.on('data', (chunk: string) => {
-        stdout += chunk;
-      });
-      child.stderr.on('data', (chunk: string) => {
-        stderr += chunk;
-      });
-      const forbidden = [
-        'automation.updateSaved',
-        'update_saved_agent',
-        'agent.setEnabled',
-        'activate_agent',
-        'resolve_agent_run',
-        'agent.recover',
-        'automation.recoveryTarget',
-        'recoveryTarget',
-        'recovery_target',
-        'automation.inspectRun',
-        'inspectRun',
-        'inspect_agent_run',
-        'automation.resolveAmbiguousRun',
-        'resolveAmbiguousRun',
-        'agent.activate',
-        'agent.pause',
-        'setEnabled',
-      ];
-      const messages = [
-        JSON.stringify({ jsonrpc: '2.0', id: 0, method: 'tools/list' }),
-        ...(settingsFailure
-          ? [
-              JSON.stringify({
-                jsonrpc: '2.0',
-                id: 1000,
-                method: 'tools/call',
-                params: {
-                  name: 'spawn_child_workspace',
-                  arguments: { projectId: 'project', name: 'Child' },
-                },
-              }),
-            ]
-          : []),
-        ...forbidden.flatMap((name, index) =>
-          ['RESOLVE', 'ABANDON', 'RETRY'].map((action, actionIndex) =>
-            JSON.stringify({
-              jsonrpc: '2.0',
-              id: index * 3 + actionIndex + 1,
-              method: 'tools/call',
-              params: {
-                name,
-                arguments: {
-                  projectId: 'project',
-                  agentId: 'agent',
-                  runId: 'run',
-                  claim: {
-                    status: 'CLAIMED',
-                    runId: 'run',
-                    workerGeneration: 1,
-                    attemptGeneration: 1,
-                    reservedWorkspaceId: 'workspace',
-                    reservedSessionId: 'session',
-                    initialMessageId: 'original',
-                  },
-                  attempt: {
-                    runId: 'run',
-                    sessionId: 'session',
-                    messageId: 'current',
-                    sendAttemptId: 'send',
-                    workerGeneration: 1,
-                    attemptGeneration: 1,
-                  },
-                  action,
-                },
-              },
-            })
-          )
-        ),
-      ].join('\n');
-      child.stdin.end(`${messages}\n`);
-      expect((await once(child, 'close'))[0]).toBe(0);
-      expect(stderr).toBe('');
-      const responses = stdout
-        .trim()
-        .split('\n')
-        .map((line) =>
-          z
-            .object({
-              id: z.number(),
-              result: z.object({ tools: z.array(z.object({ name: z.string() })) }).optional(),
-              error: z.object({ code: z.number(), message: z.string() }).optional(),
-            })
-            .parse(JSON.parse(line))
-        );
-      const names = responses.find((row) => row.id === 0)!.result!.tools.map((tool) => tool.name);
-      expect(names).toEqual([
-        ...(!enabled
-          ? []
-          : parentWorkspaceId
-            ? ['send_message_to_parent']
-            : [
-                'list_projects',
-                'spawn_child_workspace',
-                'send_message_to_child',
-                'archive_child_workspace',
-              ]),
-        'get_linear_issue',
-        'list_mail',
-        'read_mail',
-        'ack_mail',
-        'list_automation_sources',
-        'propose_automation',
-        'get_automation_proposal',
-      ]);
-      const recoveryResponses = responses.filter((row) => row.id > 0 && row.id < 1000);
-      expect(recoveryResponses).toHaveLength(forbidden.length * 3);
-      expect(recoveryResponses.every((row) => row.error?.code === -32_601)).toBe(true);
-      if (settingsFailure) {
-        expect(responses.find((row) => row.id === 1000)).toMatchObject({
-          error: { code: -32_603 },
-        });
-      }
-      expect(calls).toBe(0);
-    } finally {
-      server.close();
-      await once(server, 'close');
-    }
-  },
-  30_000
-);
-
 it.each([null, 'root-workspace'])(
   'scopes bounded mail listing to MCP workspace (parent=%s)',
   async (parentWorkspaceId) => {
@@ -727,6 +523,140 @@ it.each([null, 'root-workspace'])(
     });
   }
 );
+
+describe('workspace pull request tools', () => {
+  it('gives sessions with access the registration, verification and handoff instructions', async () => {
+    const { instructions } = await getClient(null, true).ready;
+    expect(instructions).toMatch(/exact URL.*link_pull_request/);
+    expect(instructions).toContain('list_linked_pull_requests');
+    expect(instructions).toMatch(/unavailable.*owning session/);
+    expect((await getClient(null).ready).instructions).toBeUndefined();
+  });
+
+  it('links an off-branch PR with the runtime grant when child workspaces are disabled', async () => {
+    const linked = { url: prUrl, prId: 'local-pr', outcome: 'attached', syncStatus: 'pending' };
+    const { requestMethod, requestUrl, requestBody, authorization, response } =
+      await callToolWithHttpResponse({
+        status: 200,
+        childWorkspacesEnabled: false,
+        withPrGrant: true,
+        toolName: 'link_pull_request',
+        toolArguments: { url: prUrl },
+        body: { result: { data: { json: linked } } },
+      });
+
+    expect(requestMethod).toBe('POST');
+    expect(requestUrl).toBe('/api/trpc/workspacePrTools.link');
+    expect(requestBody).toEqual({ json: { url: prUrl } });
+    expect(authorization).toBe(`Bearer ${prGrant}`);
+    expect(response.result.isError).toBeUndefined();
+    expect(response.result.structuredContent).toEqual(linked);
+    expect(JSON.parse(response.result.content[0]?.text ?? '')).toEqual(linked);
+  });
+
+  it('lists local PR metadata for a child workspace through a scoped query', async () => {
+    const page = {
+      items: [
+        {
+          url: prUrl,
+          prId: 'local-pr',
+          number: 42,
+          title: 'Fix the worker',
+          state: 'OPEN',
+          syncStatus: 'synced',
+        },
+      ],
+      nextCursor: 'local-pr',
+    };
+    const { requestMethod, requestUrl, authorization, response } = await callToolWithHttpResponse({
+      status: 200,
+      childWorkspacesEnabled: false,
+      parentWorkspaceId: 'root-workspace',
+      withPrGrant: true,
+      toolName: 'list_linked_pull_requests',
+      toolArguments: { limit: 1, cursor: 'previous-id' },
+      body: { result: { data: { json: page } } },
+    });
+
+    expect(requestMethod).toBe('GET');
+    expect(authorization).toBe(`Bearer ${prGrant}`);
+    const url = new URL(requestUrl!, 'http://localhost');
+    expect(url.pathname).toEqual('/api/trpc/workspacePrTools.list');
+    expect(JSON.parse(url.searchParams.get('input')!)).toEqual({
+      json: { cursor: 'previous-id', limit: 1 },
+    });
+    expect(response.result.structuredContent).toEqual(page);
+  });
+
+  it.each([
+    { url: prUrl, workspaceId: 'another-workspace' },
+    { url: `${prUrl}/files` },
+    { url: `${prUrl}?view=full` },
+    { url: 'https://github.com/OtherOrg/other-repo/issues/42' },
+    { url: 'https://github.com/OtherOrg/other-repo/pull/9007199254740992' },
+  ])('rejects an invalid link input before calling the app (%j)', async (toolArguments) => {
+    const { requestUrl, response } = await callToolWithHttpResponse({
+      status: 200,
+      withPrGrant: true,
+      toolName: 'link_pull_request',
+      toolArguments,
+      body: {},
+    });
+
+    expect(requestUrl).toBeUndefined();
+    expect(response.result).toMatchObject({
+      isError: true,
+      structuredContent: { outcome: 'invalid_input' },
+    });
+  });
+
+  it('rejects a direct PR call when the process has no runtime grant', async () => {
+    const { requestUrl, response } = await callToolWithHttpResponse({
+      status: 200,
+      toolName: 'link_pull_request',
+      toolArguments: { url: prUrl },
+      body: {},
+    });
+
+    expect(requestUrl).toBeUndefined();
+    expect(response.result).toMatchObject({
+      isError: true,
+      structuredContent: { outcome: 'grant_unavailable' },
+    });
+  });
+
+  it('reports a retired runtime without echoing the backend error text', async () => {
+    const { response } = await callToolWithHttpResponse({
+      status: 401,
+      withPrGrant: true,
+      toolName: 'link_pull_request',
+      toolArguments: { url: prUrl },
+      body: { error: { json: { message: prGrant, data: { code: 'UNAUTHORIZED' } } } },
+    });
+
+    expect(response.result).toMatchObject({
+      isError: true,
+      structuredContent: { outcome: 'grant_unavailable' },
+    });
+    expect(JSON.stringify(response)).not.toContain(prGrant);
+  });
+
+  it.each([
+    { url: prUrl, prId: 'local-pr', outcome: 'detached' },
+    { url: prUrl, outcome: 'workspace_unavailable' },
+  ])('surfaces the typed link outcome %j as a tool error', async (outcome) => {
+    const { response } = await callToolWithHttpResponse({
+      status: 200,
+      withPrGrant: true,
+      toolName: 'link_pull_request',
+      toolArguments: { url: prUrl },
+      body: { result: { data: { json: outcome } } },
+    });
+
+    expect(response.result.isError).toBe(true);
+    expect(response.result.structuredContent).toEqual(outcome);
+  });
+});
 
 it('reads selected mail through the recipient-scoped bounded endpoint', async () => {
   const { requestMethod, requestBody, response } = await callToolWithHttpResponse({

@@ -24,7 +24,7 @@ guards, receipt recovery and the legacy Ratchet fixer cutover. It does not own:
 - Update wording: `src/backend/prompts/pr-event.ts`.
 - Snapshot projection and PR side effects (Linear completion, PR-opened
   notices): `src/backend/orchestration/snapshots/`.
-- Attaching PR URLs that agents print: `src/backend/interceptors/`.
+- Agent PR entry points: `src/backend/interceptors/` and `src/backend/mcp/`.
 
 ## Public surface
 

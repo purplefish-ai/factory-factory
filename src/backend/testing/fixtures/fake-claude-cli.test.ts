@@ -508,7 +508,7 @@ describe('a stream-json session', () => {
   it('fails a turn that names an unknown scenario, in its prompt or the sandbox', async () => {
     const failure = (name: string) => ({
       is_error: true,
-      result: `Unknown scenario "${name}". Valid scenarios: echo, notice, permission-request, native-subagent, subagent-run`,
+      result: `Unknown scenario "${name}". Valid scenarios: echo, workspace-pr, notice, permission-request, subagent-pr-handoff, native-subagent, subagent-run`,
     });
     const session = startSession(sandboxEnv().env);
     await session.control('initialize', { hooks: {} });

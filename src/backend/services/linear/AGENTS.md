@@ -35,6 +35,10 @@ pass a decrypted key. It does not own:
 `transitionIssueState`), `linearStateSyncService` (`markIssueStarted`,
 `markIssueCompleted`) and the `Linear*` types.
 
+The workspace MCP tool `get_linear_issue` calls `linear.getLinkedIssue` once.
+The backend reads the workspace’s linked issue ID and owning project’s
+configuration together and returns the issue fields the tool exposes.
+
 ## Invariants
 
 - The team list reads every page and fails rather than return a partial list.

@@ -83,6 +83,62 @@ export function subagentScenarios(cli) {
   }
 
   return {
+    'subagent-pr-handoff': async (turn) => {
+      const number = turn.argument;
+      if (!number || !/^[1-9]\d*$/.test(number)) {
+        return turn.fail('subagent-pr-handoff needs a positive pull request number.');
+      }
+      turn.numTurns += 1;
+      turn.requesting();
+      const toolUseId = `toolu_fake_${randomUUID().replaceAll('-', '')}`;
+      const taskId = `agent_fake_${randomUUID().replaceAll('-', '')}`;
+      const input = {
+        description: 'Open a PR from the worker branch',
+        prompt: 'Report the exact PR URL if the workspace tools are unavailable.',
+        subagent_type: 'general-purpose',
+      };
+      await streamMessage(
+        turn,
+        [{ type: 'tool_use', id: toolUseId, name: 'Agent', input }],
+        'tool_use'
+      );
+      const task = { task_id: taskId, run_id: `run_${taskId}`, tool_use_id: toolUseId };
+      emit({
+        type: 'system',
+        subtype: 'task_started',
+        ...task,
+        description: input.description,
+        subagent_type: input.subagent_type,
+        is_backgrounded: false,
+        spawn_depth: 1,
+        task_type: 'local_agent',
+        prompt: input.prompt,
+      });
+      const child = createChild(toolUseId);
+      const url = `https://github.com/sandbox-fixture/another-repository/pull/${number}`;
+      const report = `Workspace PR tools are unavailable in this subagent. Exact PR URL: ${url}`;
+      child.user([{ type: 'text', text: input.prompt }]);
+      child.say(report);
+      emit({
+        type: 'system',
+        subtype: 'task_notification',
+        ...task,
+        status: 'completed',
+        output_file: '',
+        summary: input.description,
+      });
+      emit({
+        type: 'user',
+        message: {
+          role: 'user',
+          content: [{ tool_use_id: toolUseId, type: 'tool_result', content: report }],
+        },
+        parent_tool_use_id: null,
+        timestamp: new Date().toISOString(),
+      });
+      await turn.reply(`The subagent reported this exact URL: ${url}`);
+    },
+
     // A foreground Agent call whose subagent runs until the turn is interrupted, so a client can
     // look at the running child. The task_* fields are the SDK's SDKTaskStartedMessage and
     // SDKTaskNotificationMessage; no recording has a subagent yet.

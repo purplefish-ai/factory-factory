@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { PR_SNAPSHOT_UPDATED, prSnapshotService } from '@/backend/services/github';
+import { prDetectionInterceptor } from '@/backend/interceptors/pr-detection.interceptor';
+import { GitHubConnectivityError } from '@/backend/lib/github-cli-error';
+import { PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED, prSnapshotService } from '@/backend/services/github';
 import {
   workspaceDataService,
   workspacePRMonitoringService,
@@ -56,6 +58,7 @@ beforeAll(async () => {
       projectId: 'multi-project',
       name: 'Multi',
       branchName: 'workspace-branch',
+      worktreePath: '/tmp/worktrees/multi',
       status: 'READY',
       prMonitoring: { create: {} },
       prDiscovery: { create: {} },
@@ -154,5 +157,109 @@ it('rejects a normalized observation with a mismatched URL without changing eith
     expect(published).not.toHaveBeenCalled();
   } finally {
     prSnapshotService.off(PR_SNAPSHOT_UPDATED, published);
+  }
+});
+
+function detectPR(url: string, workingDir = '/tmp/worktrees/multi') {
+  return prDetectionInterceptor.onToolComplete?.(
+    {
+      toolUseId: 'create-pr',
+      toolName: 'Bash',
+      input: { command: 'gh pr create --base main --head off-branch --fill' },
+      output: { content: url, isError: false },
+    },
+    {
+      workspaceId: 'multi',
+      workingDir,
+      sessionId: 'session',
+      subagentId: 'native-child',
+      timestamp: new Date(),
+    }
+  );
+}
+
+it('publishes one attachment event when automatic capture races explicit agent registration', async () => {
+  const url = 'https://github.com/org/repo/pull/12';
+  fetchObservation.mockResolvedValueOnce({ ...redObservation, url, number: 12 });
+  const attached = vi.fn();
+  prSnapshotService.on(PR_URL_ATTACHED, attached);
+  try {
+    await Promise.all([
+      detectPR(url),
+      prSnapshotService.attachToolDiscoveredPRAndRefresh('multi', '/tmp/worktrees/multi', url),
+    ]);
+    const rows = await db.prisma.workspacePR.findMany({ where: { workspaceId: 'multi', url } });
+    expect(rows).toHaveLength(1);
+    expect(attached).toHaveBeenCalledExactlyOnceWith({
+      workspaceId: 'multi',
+      prId: rows[0]!.id,
+      prUrl: url,
+    });
+    expect(
+      await prSnapshotService.attachToolDiscoveredPRAndRefresh('multi', '/tmp/worktrees/multi', url)
+    ).toEqual({ outcome: 'already_linked', prId: rows[0]!.id, syncStatus: 'synced' });
+    expect(attached).toHaveBeenCalledTimes(1);
+  } finally {
+    prSnapshotService.off(PR_URL_ATTACHED, attached);
+  }
+});
+
+it('preserves explicit detach when it detects another successful creation result', async () => {
+  const url = 'https://github.com/org/repo/pull/13';
+  const { prId } = await workspacePrSnapshotService.attach('multi', url);
+  await prSnapshotService.detachPR({ workspaceId: 'multi', prId });
+  await detectPR(url);
+  expect(await workspacePrSnapshotService.find({ workspaceId: 'multi', prId })).toBeNull();
+});
+
+it('does not attach from an interceptor running for a stale worktree', async () => {
+  const url = 'https://github.com/org/repo/pull/14';
+  await detectPR(url, '/tmp/worktrees/replaced');
+  expect(await db.prisma.workspacePR.count({ where: { workspaceId: 'multi', url } })).toBe(0);
+});
+
+it('keeps the link pending when GitHub cannot refresh the new association', async () => {
+  const url = 'https://github.com/org/repo/pull/15';
+  fetchObservation.mockRejectedValueOnce(
+    new GitHubConnectivityError('offline', new Error('offline'))
+  );
+  const register = () =>
+    prSnapshotService.attachToolDiscoveredPRAndRefresh('multi', '/tmp/worktrees/multi', url);
+  const result = await register();
+  expect(result).toEqual({ outcome: 'attached', prId: expect.any(String), syncStatus: 'pending' });
+  const row = await db.prisma.workspacePR.findFirst({ where: { workspaceId: 'multi', url } });
+  expect(row).toMatchObject({ id: expect.any(String), detachedAt: null, syncedAt: null });
+  expect(await register()).toEqual({
+    outcome: 'already_linked',
+    prId: row!.id,
+    syncStatus: 'pending',
+  });
+});
+
+it('does not start a tool-requested refresh after its admitted attachment is committed and the grant ends', async () => {
+  const url = 'https://github.com/org/repo/pull/16';
+  let active = true;
+  const onAttached = () => {
+    active = false;
+  };
+  const fetches = fetchObservation.mock.calls.length;
+  prSnapshotService.once(PR_URL_ATTACHED, onAttached);
+  try {
+    const result = await prSnapshotService.attachToolDiscoveredPRAndRefresh(
+      'multi',
+      '/tmp/worktrees/multi',
+      url,
+      () => active
+    );
+    expect(result).toEqual({
+      outcome: 'attached',
+      prId: expect.any(String),
+      syncStatus: 'pending',
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(fetches);
+    const row = await db.prisma.workspacePR.findFirst({ where: { workspaceId: 'multi', url } });
+    expect(row).toMatchObject({ detachedAt: null, syncedAt: null });
+  } finally {
+    prSnapshotService.off(PR_URL_ATTACHED, onAttached);
   }
 });
