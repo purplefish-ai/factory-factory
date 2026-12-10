@@ -341,6 +341,50 @@ Two consequences worth knowing:
   `status` on `Workspace` and the rest against indexes on `WorkspacePR` and
   `WorkspacePRDiscovery`.
 
+### Recover missing workspace PR links
+
+Use the trusted-local Workspace PR recovery API to preview links from saved
+Claude parent and native subagent sessions. This is useful when a session opened
+a pull request on a different branch and its workspace never recorded the URL.
+Preview reads provider history and GitHub metadata. It does not attach PRs.
+
+Set `ff_api` to your local Factory Factory backend URL, including its port.
+Write a `scope.json` file with the workspace IDs and time range to inspect:
+
+```json
+{
+  "workspaceIds": ["workspace-id"],
+  "from": "2026-12-01T00:00:00Z",
+  "to": "2026-12-03T00:00:00Z",
+  "candidateLimit": 50
+}
+```
+
+The range may span up to seven days. Narrow the scope if the preview reports
+truncation or incomplete history. An `ambiguous` row is for inspection only. The
+preview also shows existing and explicitly detached links.
+
+```sh
+curl --fail-with-body --get "$ff_api/api/trpc/workspacePrRecovery.preview" \
+  --data-urlencode "input=$(jq -c '{json: .}' scope.json)" \
+  > preview.json
+jq '.result.data.json' preview.json
+```
+
+For each `eligible` row you want to attach, copy its `workspaceId`, `repo`,
+`number` and `evidenceId` into a JSON array in `selected.json`. Apply with the
+same scope used for preview:
+
+```sh
+jq -c --slurpfile selected selected.json '. + {selected: $selected[0]} | {json: .}' scope.json |
+  curl --fail-with-body "$ff_api/api/trpc/workspacePrRecovery.applySelected" \
+    --header 'Content-Type: application/json' --data-binary @-
+```
+
+Apply checks the evidence again before attaching. Re-run preview if it reports
+`evidence_unavailable`. Explicitly detached links stay detached. New links
+appear in the workspace PR menu, with the latest details after GitHub sync.
+
 ## Where Ratchet State Lives
 
 Nowhere: `ratchetState` is not stored. It is a pure function of the PR

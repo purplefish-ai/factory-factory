@@ -64,4 +64,17 @@ describe('readClosedSessionTranscriptHeader', () => {
       readClosedSessionTranscriptHeader(join(dir, 'missing.json'), schema)
     ).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  it('reports no usable header in bounded mode when a full parse would be required', async () => {
+    const compact = write(JSON.stringify(transcript));
+    await expect(
+      readClosedSessionTranscriptHeader(compact, schema, { headerOnly: true })
+    ).rejects.toThrow('Closed session header is unavailable');
+  });
+
+  it('rejects input that does not refer to a regular transcript file', async () => {
+    await expect(
+      readClosedSessionTranscriptHeader(dir, schema, { headerOnly: true })
+    ).rejects.toThrow('Closed session transcript is not a regular file');
+  });
 });

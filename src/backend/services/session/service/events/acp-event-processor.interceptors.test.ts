@@ -1,5 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { prDetectionInterceptor } from '@/backend/interceptors/pr-detection.interceptor';
 import { interceptorRegistry } from '@/backend/interceptors/registry';
+import { prSnapshotService } from '@/backend/services/github';
+import { AcpNativeSessionTracker } from '@/backend/services/session/service/acp/acp-native-session-tracker';
+import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
+
+vi.mock('@/backend/services/github', () => ({
+  prSnapshotService: {
+    attachToolDiscoveredPRAndRefresh: vi.fn().mockResolvedValue({
+      outcome: 'attached',
+      prId: 'local-pr',
+      syncStatus: 'synced',
+    }),
+  },
+}));
 
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({
@@ -122,8 +136,10 @@ function claudeBashUpdates(toolCallId: string, command: string, output: string) 
 
 describe('AcpEventProcessor tool interceptors', () => {
   beforeEach(() => {
-    vi.mocked(interceptorRegistry.notifyToolComplete).mockClear();
+    vi.mocked(interceptorRegistry.notifyToolComplete).mockReset();
     vi.mocked(interceptorRegistry.notifyToolStart).mockClear();
+    vi.mocked(acpTraceLogger.log).mockClear();
+    vi.mocked(prSnapshotService.attachToolDiscoveredPRAndRefresh).mockClear();
   });
 
   it('gives interceptors the command Claude sends after announcing a tool call', () => {
@@ -355,5 +371,60 @@ describe('AcpEventProcessor tool interceptors', () => {
       expect.objectContaining({ subagentId: 'child-1' })
     );
     expect(processor.suppressAcpReplayForSession.has('db-session-1')).toBe(true);
+  });
+
+  it('captures a child Bash assignment after turn end and ignores replayed and duplicate output', async () => {
+    const { processor, onAcpEvent } = makeProcessor();
+    const calls: Promise<void>[] = [];
+    vi.mocked(interceptorRegistry.notifyToolComplete).mockImplementation((event, context) => {
+      calls.push(Promise.resolve(prDetectionInterceptor.onToolComplete?.(event, context)));
+    });
+    const tracker = new AcpNativeSessionTracker({
+      onSubagentToolUpdate: (childId, update) =>
+        sendChildUpdate(onAcpEvent, childId, update, new Date('2026-12-10T01:00:00.000Z')),
+    });
+    const send = (sessionId: string, update: Record<string, unknown>) =>
+      tracker.onRawMessage({
+        jsonrpc: '2.0',
+        method: 'session/update',
+        params: { sessionId, update },
+      });
+    tracker.setRootSessionId('root');
+    tracker.beginHistoryReplay();
+    tracker.onRawRequest({ jsonrpc: '2.0', id: 42, method: 'session/load' });
+    send('root', { sessionUpdate: 'subagent_update', sessionId: 'child', title: 'Worker' });
+    const command =
+      'cd ~/worktrees/feature && PR=$(gh pr create --base main --title "Change" --body-file .tmp/body.md 2>&1 | tail -1); echo "$PR"';
+    for (const update of claudeBashUpdates('historical', command, PR_URL)) {
+      send('child', update);
+    }
+    tracker.onRawMessage({ jsonrpc: '2.0', id: 42, result: {} });
+    processor.setReplaySuppression('db-session-1', true);
+    const updates = claudeBashUpdates('live', command, PR_URL);
+    for (const update of updates.slice(0, -1)) {
+      send('child', update);
+    }
+    processor.finishPromptTurn('db-session-1', 'end_turn');
+    send('child', updates[4]);
+    send('child', updates[4]);
+    await Promise.all(calls);
+
+    expect(prSnapshotService.attachToolDiscoveredPRAndRefresh).toHaveBeenCalledExactlyOnceWith(
+      'workspace-1',
+      '/tmp/workspace-1',
+      PR_URL
+    );
+    expect(acpTraceLogger.log).toHaveBeenCalledWith('db-session-1', 'translated_delta', {
+      provider: 'CLAUDE',
+      subagentId: 'child',
+      toolCallId: 'live',
+      outcome: 'forwarded_to_interceptors',
+    });
+    expect(acpTraceLogger.log).toHaveBeenCalledWith('db-session-1', 'translated_delta', {
+      provider: 'CLAUDE',
+      subagentId: 'child',
+      toolCallId: 'live',
+      outcome: 'empty_tool_result',
+    });
   });
 });

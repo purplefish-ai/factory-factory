@@ -9,14 +9,31 @@ import { githubCLIService, prSnapshotService } from '@/backend/services/github';
 import { createLogger } from '@/backend/services/logger.service';
 import { getGithubMcpCreatedPrUrl } from './github-mcp-pr-result';
 import { resolvePRCreateRepository } from './pr-create-repository';
-import { shellCreatedPrUrls, shellPRCreateIntent } from './shell-pr-result';
+import {
+  canCorroborateShellPRCreate,
+  SHELL_PR_CORROBORATION_WINDOW_MS,
+  type ShellPRCreateIntent,
+  shellCreatedPrUrls,
+  shellExactHeadPRView,
+  shellPRCreateIntent,
+} from './shell-pr-result';
 import type { InterceptorContext, ToolEvent, ToolInterceptor } from './types';
 
 const logger = createLogger('pr-detection');
+const MAX_PENDING_CREATIONS = 100;
+
+interface CreationAttempt {
+  intent: ShellPRCreateIntent;
+  toolUseId: string;
+  context: InterceptorContext;
+  startedAt: Date;
+  launchContext: NonNullable<ToolEvent['prCreateLaunchContext']>;
+}
 
 interface RecoveryRun {
   controller: AbortController;
   attachments: Set<Promise<unknown>>;
+  pendingCreates: Map<string, CreationAttempt>;
 }
 
 let recoveryRun: RecoveryRun | undefined;
@@ -28,7 +45,11 @@ export const prDetectionInterceptor: ToolInterceptor = {
   observesSubagents: true,
 
   start() {
-    recoveryRun ??= { controller: new AbortController(), attachments: new Set() };
+    recoveryRun ??= {
+      controller: new AbortController(),
+      attachments: new Set(),
+      pendingCreates: new Map(),
+    };
   },
 
   async stop() {
@@ -41,37 +62,115 @@ export const prDetectionInterceptor: ToolInterceptor = {
   },
 
   async onToolComplete(event: ToolEvent, context: InterceptorContext): Promise<void> {
+    const run = recoveryRun;
+    const childKey =
+      event.toolName === 'Bash' && context.subagentId
+        ? JSON.stringify([context.sessionId, context.subagentId])
+        : null;
+    const previous = run && childKey ? run.pendingCreates.get(childKey) : undefined;
     const mcpUrl = getGithubMcpCreatedPrUrl(event);
     const urls = mcpUrl ? [mcpUrl] : shellCreatedPrUrls(event);
+    if (
+      urls.length === 0 &&
+      previous?.toolUseId === event.toolUseId &&
+      previous?.launchContext === event.prCreateLaunchContext
+    ) {
+      return;
+    }
+    if (childKey) {
+      run?.pendingCreates.delete(childKey);
+    }
+    const command = event.input.command ?? event.input.cmd;
+    if (urls.length > 0 || (typeof command === 'string' && /\bgh\s+pr\s+create\b/.test(command))) {
+      logger.debug('PR tool capture', {
+        provider: context.provider,
+        toolCallId: event.toolUseId.slice(0, 128).replace(/[^\w:-]/g, '_'),
+        outcome: urls.length > 0 ? 'direct_url' : 'missing_direct_url',
+      });
+    }
     for (const prUrl of urls) {
       await attachDetectedPR(context, prUrl);
     }
-    if (urls.length === 0) {
-      await recoverCreatedPR(event, context);
+    if (urls.length === 0 && run && childKey) {
+      await recoverCreatedPR(run, childKey, event, context, previous);
     }
   },
 };
 
-async function recoverCreatedPR(event: ToolEvent, context: InterceptorContext): Promise<void> {
-  const run = recoveryRun;
+async function recoverCreatedPR(
+  run: RecoveryRun,
+  childKey: string,
+  event: ToolEvent,
+  context: InterceptorContext,
+  previous: CreationAttempt | undefined
+): Promise<void> {
   const { output, startedAt, prCreateLaunchContext } = event;
-  if (
-    !(run && context.subagentId && startedAt && prCreateLaunchContext && output) ||
-    output.isError
-  ) {
+  if (!(startedAt && prCreateLaunchContext && output) || output.isError) {
     return;
   }
-  const intent = shellPRCreateIntent(event);
+  if (previous && canCorroborate(previous, event, context, startedAt)) {
+    const view = shellExactHeadPRView(event);
+    if (view?.headBranch === previous.intent.headBranch) {
+      await lookupCreatedPR(run, previous, view.url);
+      return;
+    }
+  }
+  const intent = shellPRCreateIntent(event, { allowImplicitRepository: true });
   if (!intent) {
     return;
   }
+  const attempt = {
+    intent,
+    context,
+    startedAt,
+    launchContext: prCreateLaunchContext,
+    toolUseId: event.toolUseId,
+  };
+  if (intent.repo || intent.directory) {
+    await lookupCreatedPR(run, attempt);
+    return;
+  }
+  if (!canCorroborateShellPRCreate(output, startedAt, context.timestamp)) {
+    return;
+  }
+  run.pendingCreates.set(childKey, attempt);
+  if (run.pendingCreates.size > MAX_PENDING_CREATIONS) {
+    const oldest = run.pendingCreates.keys().next().value;
+    if (oldest !== undefined) {
+      run.pendingCreates.delete(oldest);
+    }
+  }
+}
 
+function canCorroborate(
+  previous: CreationAttempt,
+  event: ToolEvent,
+  context: InterceptorContext,
+  startedAt: Date
+): boolean {
+  const delay = startedAt.getTime() - previous.context.timestamp.getTime();
+  return (
+    // The adapter supplies one launch context object per native runtime.
+    previous.launchContext === event.prCreateLaunchContext &&
+    previous.toolUseId !== event.toolUseId &&
+    previous.context.workspaceId === context.workspaceId &&
+    previous.context.workingDir === context.workingDir &&
+    delay >= 0 &&
+    delay <= SHELL_PR_CORROBORATION_WINDOW_MS
+  );
+}
+
+async function lookupCreatedPR(
+  run: RecoveryRun,
+  { intent, context, launchContext, startedAt }: CreationAttempt,
+  corroboratingUrl?: string
+): Promise<void> {
   const { signal } = run.controller;
   try {
     const repository = await resolvePRCreateRepository(
-      intent,
+      corroboratingUrl ? { ...intent, directory: context.workingDir } : intent,
       context.workingDir,
-      prCreateLaunchContext,
+      launchContext,
       signal
     );
     if (!repository || signal.aborted) {
@@ -85,7 +184,7 @@ async function recoverCreatedPR(event: ToolEvent, context: InterceptorContext): 
       completedAt: context.timestamp,
       signal,
     });
-    if (!prUrl || signal.aborted) {
+    if (!prUrl || (corroboratingUrl && corroboratingUrl !== prUrl) || signal.aborted) {
       return;
     }
     await attachDetectedPR(context, prUrl, run);

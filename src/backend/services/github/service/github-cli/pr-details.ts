@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 import { createLogger } from '@/backend/services/logger.service';
 import type { GitHubReview, PRWithFullDetails } from '@/shared/github-types';
 import { GH_MAX_BUFFER_BYTES, GH_TIMEOUT_MS } from './constants';
@@ -19,6 +19,26 @@ type PRMetadataRead = (
   args: string[],
   options: { timeout?: number; maxBuffer?: number; signal?: AbortSignal }
 ) => Promise<{ stdout: string }>;
+
+const prCreationDetailsSchema = z.object({
+  url: z.url(),
+  createdAt: z.iso.datetime(),
+  headRefName: z.string(),
+  baseRefName: z.string(),
+});
+
+export async function getPRCreationDetails(
+  repo: string,
+  number: number,
+  read: PRMetadataRead,
+  signal: AbortSignal
+) {
+  const fields = Object.keys(prCreationDetailsSchema.shape).join(',');
+  const { stdout } = await read(['pr', 'view', String(number), '--repo', repo, '--json', fields], {
+    signal,
+  });
+  return parseGhJson(prCreationDetailsSchema, stdout, 'getPRCreationDetails');
+}
 
 function mapStatusDetails<T extends z.infer<typeof prStatusDetailsSchema>>(data: T) {
   return {

@@ -1,10 +1,8 @@
 # Pull request orchestration
 
-PR monitoring (when to observe attached PRs, and how accepted facts reach an
-agent conversation as a PR update), PR status sync, discovery and review-request
-visibility. The [services guide](../../services/AGENTS.md) covers the capsules
-this code coordinates. Bare file names below are in this directory; paths that
-start with `src/` are from the repository root.
+PR monitoring, status sync, discovery, historical recovery and review requests.
+See the [services guide](../../services/AGENTS.md). Bare file names are in this
+directory and `src/` paths are from the repository root.
 
 ## Owns, and does not own
 
@@ -82,6 +80,8 @@ There is no barrel. Production code elsewhere imports only these, by importer:
   repository. `src/backend/trpc/pr-review.router.test.ts`,
   `review-requests.orchestrator.integration.test.ts`,
   `src/backend/orchestration/domain-bridges.orchestrator.test.ts`.
+- Recovery rechecks saved creation evidence and preserves detach decisions.
+  `workspace-pr-recovery.test.ts`.
 
 ## Map
 

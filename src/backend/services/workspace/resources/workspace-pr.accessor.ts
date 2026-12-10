@@ -384,6 +384,10 @@ class WorkspacePRAccessor {
       take: limit + 1,
     });
   }
+  async findPRAssociationsByUrl(workspaceId: string, urls: readonly string[]) {
+    const rows = await loadPRUrlRows(prisma, workspaceId);
+    return new Map(urls.map((url) => [url, findEquivalentPR(rows, url)]));
+  }
   findByIdentity(target: WorkspacePRIdentity): Promise<WorkspacePRRecord | null> {
     return prisma.workspacePR.findFirst({
       where: { id: target.prId, workspaceId: target.workspaceId, detachedAt: null },

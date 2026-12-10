@@ -18,6 +18,27 @@ describe('shell PR creation results', () => {
       detect('gh pr create 2>&1 | tail -1; cd other && gh pr create', `${first}\n${second}`)
     ).toEqual([first, second]);
   });
+  it('recognizes a command substitution that captures and prints the creation result', () => {
+    expect(
+      detect(
+        'cd ~/worktrees/feature && PR=$(gh pr create --base main --title "Change" --body-file .tmp/body.md 2>&1 | tail -1); echo "$PR"; dir=$(pwd); printf "%s" "$dir"',
+        `${first}\nOther command completed\n`
+      )
+    ).toEqual([first]);
+  });
+  it.each([
+    'PR=$(gh pr create --base main --head new); gh pr view unrelated --json url --jq .url',
+    'PR=$(gh pr create --base main --head new); echo "$OTHER"',
+    'PR=$(gh pr create --base main --head new; gh pr view unrelated --json url --jq .url); echo "$PR"',
+  ])('ignores stdout unrelated to the captured creation result in %s', (command) => {
+    expect(detect(command, first)).toEqual([]);
+  });
+
+  it('rejects an unrelated URL printed after an empty captured creation result', () => {
+    expect(
+      detect('PR=$(gh pr create --base main --head new); echo "$PR"; echo "$OTHER"', `\n${first}`)
+    ).toEqual([]);
+  });
   it('recognizes the collection POST and its implicit method', () => {
     expect(detect("gh api repos/org/repo/pulls -f title=hello --jq '.html_url'", first)).toEqual([
       first,

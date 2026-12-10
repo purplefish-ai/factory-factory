@@ -47,7 +47,7 @@ function isPullsCollection(endpoint: string | undefined): boolean {
   return /^\/?repos\/[\w.{}-]+\/[\w.{}-]+\/pulls$/.test(endpoint ?? '');
 }
 
-type CreateOperation = 'cli' | 'rest';
+type CreateOperation = 'cli' | 'rest' | 'captured_cli';
 
 function createsInCommand(words: string[], depth: number): CreateOperation[] {
   const args = [...words];
@@ -78,7 +78,8 @@ function createsInCommand(words: string[], depth: number): CreateOperation[] {
 // bodies can all contain transcripts of other commands and must stay opaque.
 function createOperations(command: string, depth = 0): CreateOperation[] {
   const commands = readCommandWords(command);
-  return commands.flatMap((words) => createsInCommand(words, depth));
+  const operations = commands.flatMap((words) => createsInCommand(words, depth));
+  return operations.length === 0 && echoedCreateAssignment(command) ? ['captured_cli'] : operations;
 }
 
 function skipHeredocs(script: string, start: number, delimiters: string[]): number {
@@ -185,10 +186,56 @@ export function shellCreatedPrUrls(event: ToolEvent): string[] {
     }
     const urls = urlsFromOutput(output, operations.includes('rest'));
     if (urls.length) {
+      if (operations.includes('captured_cli')) {
+        const firstLine = output.split('\n', 1)[0]?.trim();
+        return urls.length === 1 && firstLine === urls[0] ? urls : [];
+      }
       return urls.length <= operations.length ? urls : [];
     }
   }
   return [];
+}
+
+/** An optional literal cd, then one create in a substitution whose value is echoed first. */
+function echoedCreateAssignment(command: string) {
+  const script = command.trimStart();
+  const prefix = /^(?:cd[ \t]+([^&\n]+?)[ \t]+&&[ \t]+)?([A-Za-z_]\w*)=\$\(/.exec(script);
+  const directory = prefix?.[1];
+  const variable = prefix?.[2];
+  if (!(prefix && variable) || (directory && !recoveryDirectory(directory))) {
+    return null;
+  }
+  const bodyStart = prefix[0].length;
+  for (let cursor = bodyStart; cursor < script.length;) {
+    const token = nextToken(script, cursor);
+    if (!token || token === '(') {
+      return null;
+    }
+    if (token === ')') {
+      const echo =
+        /^[ \t]*(?:;|&&)[ \t]*echo[ \t]+(\$[A-Za-z_]\w*|"\$[A-Za-z_]\w*")[ \t]*(?=[;\n]|&&|$)/.exec(
+          script.slice(cursor + 1)
+        );
+      if (!(echo && (echo[1] === `$${variable}` || echo[1] === `"$${variable}"`))) {
+        return null;
+      }
+      const args = capturedCreateArguments(script.slice(bodyStart, cursor));
+      return args ? { args, remaining: script.slice(cursor + 1 + echo[0].length) } : null;
+    }
+    cursor += token.length;
+  }
+  return null;
+}
+
+function capturedCreateArguments(command: string) {
+  const [body, ...other] = recoveryCommands(command) ?? [];
+  if (!body || other.length > 0) {
+    return null;
+  }
+  const [gh, pr, create, ...args] = stripRecoveryOutput(body, 1);
+  return gh === 'gh' && pr === 'pr' && create === 'create' && recoveryCreateFlags(args) !== null
+    ? args.map(literalWord)
+    : null;
 }
 
 const restOutputSchema = z.object({
@@ -394,7 +441,10 @@ function isRecoveryRef(ref: string | undefined): ref is string {
 }
 
 /** Read a narrow command shape for a GitHub lookup without executing the shell text. */
-export function shellPRCreateIntent(event: ToolEvent): ShellPRCreateIntent | null {
+export function shellPRCreateIntent(
+  event: ToolEvent,
+  { allowImplicitRepository = false }: { allowImplicitRepository?: boolean } = {}
+): ShellPRCreateIntent | null {
   if (event.toolName !== 'Bash' || typeof event.input.command !== 'string') {
     return null;
   }
@@ -403,14 +453,13 @@ export function shellPRCreateIntent(event: ToolEvent): ShellPRCreateIntent | nul
     return null;
   }
   const prefix = recoveryPrefix(first);
-  return prefix ? recoveryCreate(prefix) : null;
+  return prefix ? recoveryCreate(prefix, allowImplicitRepository && suffix.length === 0) : null;
 }
 
-function recoveryCreate({
-  words,
-  directory,
-  editedBodyFile,
-}: NonNullable<ReturnType<typeof recoveryPrefix>>): ShellPRCreateIntent | null {
+function recoveryCreate(
+  { words, directory, editedBodyFile }: NonNullable<ReturnType<typeof recoveryPrefix>>,
+  allowImplicitRepository: boolean
+): ShellPRCreateIntent | null {
   const [gh, pr, create, ...args] = stripRecoveryOutput(words, 2);
   if (gh !== 'gh' || pr !== 'pr' || create !== 'create') {
     return null;
@@ -423,7 +472,7 @@ function recoveryCreate({
   }
   const target = flags?.get('--repo');
   const repo = recoveryRepository(target);
-  if ((target !== undefined && !repo) || !(directory || repo)) {
+  if ((target !== undefined && !repo) || !(directory || repo || allowImplicitRepository)) {
     return null;
   }
   if (editedBodyFile && editedBodyFile !== flags?.get('--body-file')) {
@@ -432,8 +481,207 @@ function recoveryCreate({
   return { headBranch, baseBranch, repo, directory, editedBodyFile };
 }
 
+const exactHeadViewOutput = z.object({
+  number: z.number().int().positive(),
+  url: z.string().regex(githubPrUrl),
+});
+
+export const SHELL_PR_CORROBORATION_WINDOW_MS = 30_000;
+
+export function shellPRCreateReportedFailure(content: string): boolean {
+  return /graphql:|createPullRequest|^\s*(?:gh|error):/im.test(content);
+}
+
+/** The CLI watch notice can mask a URL, but an explicit failure cannot prove creation. */
+export function canCorroborateShellPRCreate(
+  output: ToolEvent['output'],
+  startedAt: Date,
+  completedAt: Date
+): boolean {
+  const elapsed = completedAt.getTime() - startedAt.getTime();
+  return (
+    output !== undefined &&
+    !output.isError &&
+    elapsed >= 0 &&
+    elapsed <= SHELL_PR_CORROBORATION_WINDOW_MS &&
+    /\bgh event listen --help\b/.test(output.content) &&
+    !shellPRCreateReportedFailure(output.content)
+  );
+}
+
+/** Corroborate a preceding create attempt with a single literal head query. */
+export function shellExactHeadPRView(event: ToolEvent) {
+  const { command } = event.input;
+  const { output } = event;
+  if (event.toolName !== 'Bash' || typeof command !== 'string' || !output || output.isError) {
+    return null;
+  }
+  const match = /^gh pr view ([\w./-]+) --json number,url,isDraft,state$/.exec(command.trim());
+  const headBranch = match?.[1];
+  if (!isRecoveryRef(headBranch) || /^\d+$/.test(headBranch)) {
+    return null;
+  }
+  try {
+    // Some gh extensions print a notice before the actual single-line JSON result.
+    const parsed = exactHeadViewOutput.safeParse(
+      JSON.parse(output.content.trimEnd().split('\n').at(-1) ?? '')
+    );
+    if (parsed.success && parsed.data.url.endsWith(`/${parsed.data.number}`)) {
+      return { headBranch, url: parsed.data.url };
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function recoveryRepository(target: string | undefined): GithubRepo | null {
   // The --repo selector is a name, so preserve a literal .git suffix.
   const match = /^github\.com\/([a-z\d][\w.-]*)\/([a-z\d][\w.-]*)$/i.exec(target ?? '');
   return match?.[1] && match[2] ? { owner: match[1], repo: match[2] } : null;
+}
+
+const creationValueFlags = new Set([
+  '--assignee',
+  '-a',
+  '--base',
+  '-B',
+  '--body',
+  '-b',
+  '--body-file',
+  '-F',
+  '--head',
+  '-H',
+  '--label',
+  '-l',
+  '--milestone',
+  '-m',
+  '--project',
+  '-p',
+  '--repo',
+  '-R',
+  '--reviewer',
+  '-r',
+  '--template',
+  '-T',
+  '--title',
+  '-t',
+]);
+const creationSwitches = new Set([
+  '--draft',
+  '-d',
+  '--fill',
+  '-f',
+  '--fill-first',
+  '--fill-verbose',
+  '--no-maintainer-edit',
+]);
+
+function creationCoordinates(args: string[]) {
+  const values = new Map<string, string>();
+  for (let index = 0; index < args.length; index += 1) {
+    const word = args[index];
+    if (word === '2' && args[index + 1] === '>&' && args[index + 2] === '1') {
+      index += 2;
+      continue;
+    }
+    if (!word || creationSwitches.has(word)) {
+      continue;
+    }
+    const equals = word.startsWith('--') ? word.indexOf('=') : -1;
+    const flag = equals === -1 ? word : word.slice(0, equals);
+    if (!creationValueFlags.has(flag)) {
+      return null;
+    }
+    const value = equals === -1 ? args[++index] : word.slice(equals + 1);
+    if (!value) {
+      return null;
+    }
+    values.set(recoveryFlags.get(flag) ?? flag, value);
+  }
+  const baseBranch = values.get('--base');
+  const headBranch = values.get('--head');
+  const repo = values.get('--repo');
+  if (
+    (baseBranch && !isRecoveryRef(baseBranch)) ||
+    (headBranch && !isRecoveryRef(headBranch)) ||
+    (repo && !/^(?:github\.com\/)?[\w.-]+\/[\w.-]+$/i.test(repo))
+  ) {
+    return null;
+  }
+  return { repo: repo?.replace(/^github\.com\//i, ''), headBranch, baseBranch };
+}
+
+function onlyDisplaysCreatedFiles([
+  pr,
+  view,
+  selector,
+  json,
+  fields,
+  jq,
+  filter,
+  ...rest
+]: string[]) {
+  return (
+    pr === 'pr' &&
+    view === 'view' &&
+    /^\$[A-Za-z_]\w*$/.test(selector ?? '') &&
+    json === '--json' &&
+    fields === 'files,headRefOid' &&
+    jq === '--jq' &&
+    filter === '{head: .headRefOid[0:10], files: [.files[].path]}' &&
+    rest.length === 0
+  );
+}
+
+function hasUnrelatedPROutput(segment: string[], captured: boolean) {
+  if (segment.some((word) => githubPrUrl.test(word))) {
+    return true;
+  }
+  const executable = segment.findIndex((word) => word === 'gh' || word.endsWith('/gh'));
+  if (executable < 0) {
+    return false;
+  }
+  const args = segment.slice(executable + 1);
+  const [subject, action] = args;
+  return !(
+    captured &&
+    subject === 'pr' &&
+    (action === 'close' || action === 'update-branch' || onlyDisplaysCreatedFiles(args))
+  );
+}
+
+/** Coordinates for one historical creation command with attributable paired output. */
+export function shellPRCreationCoordinates(event: ToolEvent) {
+  const { command } = event.input;
+  if (event.toolName !== 'Bash' || typeof command !== 'string') {
+    return null;
+  }
+  const capture = echoedCreateAssignment(command);
+  if (capture) {
+    const remaining = readCommandWords(capture.remaining);
+    return remaining.length > 0 && !remaining.some((segment) => hasUnrelatedPROutput(segment, true))
+      ? creationCoordinates(capture.args)
+      : null;
+  }
+  const words = readCommandWords(command);
+  const creates = words.filter((segment) => createsInCommand(segment, 1).length > 0);
+  const [create] = creates;
+  if (creates.length !== 1 || !create) {
+    return null;
+  }
+  if (words.some((segment) => segment !== create && hasUnrelatedPROutput(segment, false))) {
+    return null;
+  }
+  const executable = create.findIndex((word) => word === 'gh' || word.endsWith('/gh'));
+  const [pr, action, ...args] = create.slice(executable + 1);
+  if (pr === 'pr' && action === 'create') {
+    return creationCoordinates(args);
+  }
+  if (pr === 'api' && isRestCreate(create.slice(executable + 2))) {
+    const endpoint = create.find((word) => /^\/?repos\/[\w.-]+\/[\w.-]+\/pulls$/.test(word));
+    const repo = endpoint?.replace(/^\/?repos\//, '').replace(/\/pulls$/, '');
+    return repo ? { repo, baseBranch: undefined, headBranch: undefined } : null;
+  }
+  return null;
 }

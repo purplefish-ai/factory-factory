@@ -135,3 +135,11 @@ it('reads only the linked Linear issue ID and owning project issue configuration
     workspaceDetailReadAccessor.findLinkedLinearIssueContext('missing')
   ).resolves.toBeNull();
 });
+
+it('reads only the workspace and repository context needed for PR recovery', async () => {
+  await expect(workspaceDetailReadAccessor.findPRRecoveryContext('w')).resolves.toEqual({
+    status: 'READY',
+    worktreePath: '/tmp/w/attachments',
+    project: { repoPath: '/tmp/p', githubOwner: null, githubRepo: null },
+  });
+});

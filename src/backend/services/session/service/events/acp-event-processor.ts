@@ -31,7 +31,7 @@ import { AcpThoughtBuffer } from './acp-thought-buffer';
 import { getAcpWorkState } from './session-work-state';
 import type { SessionPermissionService } from './session.permission.service';
 import { SubagentChangeCoalescer } from './subagent-change-coalescer';
-import { SubagentToolEventCollector } from './subagent-tool-events';
+import { SubagentToolEventCollector, traceSubagentToolCompletion } from './subagent-tool-events';
 
 const logger = createLogger('session');
 
@@ -745,16 +745,9 @@ export class AcpEventProcessor {
     // The native session tracker emits only live child tools, including while
     // a resumed parent is idle and still suppresses its own transcript.
     const toolEvent = this.subagentToolEvents.collect(sid, event);
-    if (!toolEvent) {
-      return;
-    }
-    const context = this.getInterceptorContext(sid);
-    acpTraceLogger.log(sid, 'translated_delta', {
-      subagentId: event.subagentId,
-      toolCallId: toolEvent.toolUseId,
-      outcome: context ? 'forwarded_to_interceptors' : 'missing_session_context',
-    });
-    if (context) {
+    const context = toolEvent ? this.getInterceptorContext(sid) : null;
+    traceSubagentToolCompletion(sid, this.getProvider(sid), event, toolEvent, context !== null);
+    if (toolEvent && context) {
       interceptorRegistry.notifyToolComplete(toolEvent, {
         ...context,
         subagentId: event.subagentId,
@@ -827,6 +820,7 @@ export class AcpEventProcessor {
   private getInterceptorContext(sessionId: string): InterceptorContext | null {
     const workspaceId = this.sessionToWorkspace.get(sessionId);
     const workingDir = this.sessionToWorkingDir.get(sessionId);
+    const provider = this.getProvider(sessionId);
     if (!(workspaceId && workingDir)) {
       return null;
     }
@@ -835,6 +829,7 @@ export class AcpEventProcessor {
       sessionId,
       workspaceId,
       workingDir,
+      ...(provider ? { provider } : {}),
       timestamp: new Date(),
     };
   }

@@ -4,10 +4,38 @@ import {
   AcpEventTranslator,
   type AcpSubagentToolUpdateEvent,
 } from '@/backend/services/session/service/acp';
+import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
 
 const logger = createLogger('subagent-tool-events');
 
 const MAX_PENDING_TOOL_CALLS = 1000;
+
+export function traceSubagentToolCompletion(
+  sessionId: string,
+  provider: 'CLAUDE' | 'CODEX' | undefined,
+  event: AcpSubagentToolUpdateEvent,
+  toolEvent: ToolEvent | null,
+  hasSessionContext: boolean
+): void {
+  if (!(toolEvent || event.update.status === 'completed' || event.update.status === 'failed')) {
+    return;
+  }
+  const outcome = !toolEvent
+    ? 'missing_tool_result'
+    : !hasSessionContext
+      ? 'missing_session_context'
+      : !toolEvent.output?.content
+        ? 'empty_tool_result'
+        : Object.keys(toolEvent.input).length === 0
+          ? 'missing_tool_input'
+          : 'forwarded_to_interceptors';
+  acpTraceLogger.log(sessionId, 'translated_delta', {
+    provider,
+    subagentId: event.subagentId.slice(0, 128).replace(/[^\w:-]/g, '_'),
+    toolCallId: event.update.toolCallId.slice(0, 128).replace(/[^\w:-]/g, '_'),
+    outcome,
+  });
+}
 
 type PendingSubagentToolCall = {
   sessionId: string;

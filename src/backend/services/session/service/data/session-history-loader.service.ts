@@ -11,6 +11,7 @@ import {
   appendHistoryWithQuestionResponses,
   type ClaudeQuestionCallIndex,
 } from './claude-history-question-responses';
+import { type ClaudeToolHistoryQuery, readClaudeToolHistory } from './claude-tool-history';
 import { buildHistoryImageAttachments, HistoryImageSourceSchema } from './history-image-attachment';
 import {
   type HistoryFileReuse,
@@ -414,6 +415,30 @@ function isSafeProviderSessionId(providerSessionId: string): boolean {
   return SAFE_PROVIDER_SESSION_ID_PATTERN.test(providerSessionId);
 }
 
+function getClaudeHistoryConfigDir({
+  accountId,
+  configDir,
+}: {
+  accountId?: string;
+  configDir?: string;
+}) {
+  return (
+    configDir ??
+    (accountId
+      ? claudeAccountService.getHistoryContext(accountId).then(
+          (profile) => profile.configDir,
+          (error: unknown) => {
+            logger.warn('Claude history profile unavailable', {
+              accountId,
+              code: error instanceof ApplicationError ? error.code : 'UNKNOWN',
+            });
+            return null;
+          }
+        )
+      : configService.getClaudeConfigDir())
+  );
+}
+
 async function resolveSessionFilePath(
   workingDir: string,
   providerSessionId: string,
@@ -481,6 +506,25 @@ async function findSessionFileInProject(
 }
 
 class ClaudeSessionHistoryLoaderService {
+  async readToolHistory(
+    params: ClaudeToolHistoryQuery & { workingDir: string; configDir?: string; accountId?: string }
+  ) {
+    const { providerSessionId, workingDir } = params;
+    if (!isSafeProviderSessionId(providerSessionId)) {
+      return { complete: false, transcripts: [] };
+    }
+    const configDir = await getClaudeHistoryConfigDir(params);
+    if (configDir === null) {
+      return { complete: false, transcripts: [] };
+    }
+    // Recovery requires the persisted worktree/account match. Normal transcript
+    // hydration can scan other project paths as a compatibility fallback.
+    return readClaudeToolHistory(
+      join(configDir, 'projects', encodeProjectPath(workingDir), `${providerSessionId}.jsonl`),
+      params
+    );
+  }
+
   async loadSessionHistory<T = never>(params: {
     providerSessionId: string | null | undefined;
     workingDir: string;
@@ -501,20 +545,7 @@ class ClaudeSessionHistoryLoaderService {
       return { status: 'skipped', reason: 'invalid_provider_session_id' };
     }
 
-    const configDir =
-      params.configDir ??
-      (params.accountId
-        ? await claudeAccountService.getHistoryContext(params.accountId).then(
-            (profile) => profile.configDir,
-            (error: unknown) => {
-              logger.warn('Claude history profile unavailable', {
-                accountId: params.accountId,
-                code: error instanceof ApplicationError ? error.code : 'UNKNOWN',
-              });
-              return null;
-            }
-          )
-        : configService.getClaudeConfigDir());
+    const configDir = await getClaudeHistoryConfigDir(params);
     if (configDir === null) {
       return { status: 'not_found' };
     }

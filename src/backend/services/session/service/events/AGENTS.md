@@ -91,11 +91,11 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   clears turn-scoped activity, and unmatched starts expire after ten minutes.
   Neither implies a hook outcome. Reported failures and interruptions leave a
   provider notice. `acp-event-processor.notices.test.ts`.
-
-- Tool PR recovery writes only to a READY workspace whose stored worktree path
-  matches the session. Equivalent URLs, including detached associations,
-  suppress insertion and the attachment event.
-  `src/backend/orchestration/pull-requests/pr-attachment.integration.test.ts`.
+- PR recovery requires a matching READY workspace and worktree and honors
+  detach. A bare create with no URL requires an exact-head view from the same
+  child and runtime that agrees with the unique GitHub match for the workspace
+  origin and creation interval.
+  `src/backend/interceptors/pr-create-fallback.test.ts`.
 
 ## Map
 
