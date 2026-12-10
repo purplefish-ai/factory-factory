@@ -1,3 +1,6 @@
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   agent,
   client,
@@ -8,7 +11,7 @@ import {
   type UpdateSessionNotification,
 } from '@agentclientprotocol/sdk/experimental/v2';
 import { expect, it, vi } from 'vitest';
-import { negotiateAcpV2 } from './acp-v2-probe';
+import { negotiateAcpV2, probeAcpV2Process } from './acp-v2-probe';
 
 const info = { name: 'scripted-v2-fixture', version: '1.0.0' };
 const cwd = '/worktree';
@@ -174,3 +177,56 @@ it('accepts a prompt before foreground completion and deduplicates a same-key re
     });
   });
 });
+
+const fixtureProcess = `
+  const { spawn } = require('node:child_process');
+  const { writeFileSync } = require('node:fs');
+  const { createInterface } = require('node:readline');
+
+  const [outcome, pidFile] = process.argv.slice(1);
+  const descendant = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 9000)'], {
+    stdio: 'ignore'
+  });
+  writeFileSync(pidFile, String(descendant.pid));
+  // The adapter stays alive even after stdin closes. A SIGTERM to just this
+  // process would hang while its still-running descendant waits for a signal.
+  process.on('SIGTERM', () => {
+    if (descendant.signalCode || descendant.exitCode !== null) process.exit(0);
+    descendant.once('exit', () => process.exit(0));
+  });
+  setTimeout(() => process.exit(0), 10000);
+  if (outcome === 'error') {
+    createInterface({ input: process.stdin }).once('line', (line) => {
+      const { id } = JSON.parse(line);
+      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, error: {
+        code: -32603, message: 'Scripted initialization failure'
+      } }) + '\\n');
+    });
+  }
+`;
+
+it.skipIf(process.platform === 'win32').each(['error', 'timeout'])(
+  'drains the owned adapter group on initialization %s',
+  async (outcome) => {
+    const cwd = await mkdtemp(join(tmpdir(), 'ff-probe-cleanup-test-'));
+    const pidFile = join(cwd, 'descendant');
+    try {
+      const proof = probeAcpV2Process({
+        command: process.execPath,
+        args: ['-e', fixtureProcess, outcome, pidFile],
+        cwd,
+        env: {},
+        initializeTimeoutMs: 1500,
+      });
+      await expect(proof).rejects.toThrow(
+        outcome === 'error' ? 'Scripted initialization failure' : 'ACP v2 initialize'
+      );
+      const descendant = Number(await readFile(pidFile, 'utf8'));
+      expect(descendant).toBeGreaterThan(1);
+      expect(() => process.kill(descendant, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
+    } finally {
+      await rm(cwd, { force: true, recursive: true });
+    }
+  },
+  12_000
+);

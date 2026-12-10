@@ -13,17 +13,76 @@ import {
   ndJsonStream,
   PROTOCOL_VERSION,
 } from '@agentclientprotocol/sdk/experimental/v2';
+import { terminateDisposableProcessTree } from '@/backend/lib/owned-process-cleanup';
 import {
   resolveProviderAcpSpawnCommand,
-  terminateCatalogProcess,
+  type SpawnCommand,
   withTimeout,
 } from '@/backend/services/session/service/acp/acp-runtime-spawn';
 
-export function negotiateAcpV2(peer: ClientContext) {
-  return peer.request(methods.agent.initialize, {
+export async function negotiateAcpV2(peer: ClientContext) {
+  const initialized = await peer.request(methods.agent.initialize, {
     protocolVersion: PROTOCOL_VERSION,
     info: { name: 'factory-factory-acp-v2-probe', version: '0.1.0' },
   });
+  if (initialized.protocolVersion !== PROTOCOL_VERSION) {
+    throw new Error('The adapter did not negotiate ACP v2');
+  }
+  return initialized;
+}
+
+export async function probeAcpV2Process({
+  command,
+  args,
+  cwd,
+  env,
+  initializeTimeoutMs = 15_000,
+}: Pick<SpawnCommand, 'command' | 'args'> & {
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+  initializeTimeoutMs?: number;
+}) {
+  const child = spawn(command, args, {
+    cwd,
+    env,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
+  });
+  child.stderr.resume();
+  const childClosed = new Promise<void>((resolve) => child.once('close', resolve));
+  const spawnFailed = new Promise<never>((_resolve, reject) => {
+    child.once('error', reject);
+  });
+  let connection: ClientConnection | undefined;
+  try {
+    connection = client().connect(
+      ndJsonStream(
+        Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
+        Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
+      )
+    );
+    return await withTimeout({
+      promise: Promise.race([negotiateAcpV2(connection.agent), spawnFailed]),
+      description: 'ACP v2 initialize',
+      timeoutMs: initializeTimeoutMs,
+    });
+  } finally {
+    // Codex shuts down its app-server on stdin EOF. Give it time to exit before
+    // signaling the owned group, which can outlive the adapter process.
+    child.stdin.end();
+    await withTimeout({
+      promise: childClosed,
+      description: 'ACP probe graceful shutdown',
+      timeoutMs: 500,
+    }).catch(() => undefined);
+    connection?.close();
+    await terminateDisposableProcessTree(child);
+    await withTimeout({
+      promise: Promise.all([childClosed, connection?.closed]),
+      description: 'ACP probe process drain',
+      timeoutMs: 1000,
+    });
+  }
 }
 
 async function probePinnedAdapter(provider: 'CLAUDE' | 'CODEX') {
@@ -35,11 +94,10 @@ async function probePinnedAdapter(provider: 'CLAUDE' | 'CODEX') {
   try {
     const codexHome = join(root, 'codex');
     await mkdir(codexHome);
-    // A clean profile and explicit environment prevent the probe from reading
-    // normal sign-in state. Initialize is the sole RPC sent to a real adapter.
-    const child = spawn(command.command, command.args, {
+    // The probe uses a fresh profile with no inherited authentication.
+    const result = await probeAcpV2Process({
+      ...command,
       cwd: root,
-      stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         PATH: process.env.PATH,
         HOME: root,
@@ -53,36 +111,13 @@ async function probePinnedAdapter(provider: 'CLAUDE' | 'CODEX') {
         ELECTRON_RUN_AS_NODE: '1',
       },
     });
-    child.stderr.resume();
-    const childClosed = new Promise<void>((resolve) => child.once('close', resolve));
-    const spawnFailed = new Promise<never>((_resolve, reject) => {
-      child.once('error', reject);
-    });
-    let connection: ClientConnection | undefined;
-    try {
-      connection = client().connect(
-        ndJsonStream(
-          Writable.toWeb(child.stdin) as WritableStream<Uint8Array>,
-          Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>
-        )
-      );
-      const result = await withTimeout({
-        promise: Promise.race([negotiateAcpV2(connection.agent), spawnFailed]),
-        description: 'ACP v2 initialize',
-        timeoutMs: 15_000,
-      });
-      return {
-        provider,
-        adapter: result.info.name,
-        adapterVersion: result.info.version,
-        protocolVersion: result.protocolVersion,
-        sessionMethods: result.capabilities?.session != null,
-      };
-    } finally {
-      connection?.close();
-      await terminateCatalogProcess(child);
-      await Promise.all([childClosed, connection?.closed]);
-    }
+    return {
+      provider,
+      adapter: result.info.name,
+      adapterVersion: result.info.version,
+      protocolVersion: result.protocolVersion,
+      advertisesSessionCapability: result.capabilities?.session != null,
+    };
   } finally {
     await rm(root, { force: true, recursive: true });
   }
