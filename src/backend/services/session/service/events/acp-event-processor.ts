@@ -169,11 +169,11 @@ export class AcpEventProcessor {
           update.sessionUpdate === 'session_message' ||
           update.sessionUpdate === 'session_message_chunk'
         ) {
-          if (event.providerSessionId !== undefined) {
+          if (event.acpSessionId !== undefined) {
             this.thoughts.flush(sid);
             this.messages.interrupt(sid);
             this.sessionDomainService.upsertProviderDirectedMessage(sid, {
-              providerSessionId: event.providerSessionId,
+              providerSessionId: event.acpSessionId,
               update,
               replayed: event.isHistoryReplay ? replayedDirectedMessages : undefined,
             });

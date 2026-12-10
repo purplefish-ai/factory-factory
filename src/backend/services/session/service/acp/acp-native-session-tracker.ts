@@ -337,6 +337,14 @@ export class AcpNativeSessionTracker {
     if (update.sessionUpdate === 'notice') {
       return this.rootSessionId !== undefined && sessionId !== this.rootSessionId;
     }
+    if (
+      this.rootSessionId === undefined &&
+      (update.sessionUpdate === 'session_message' ||
+        update.sessionUpdate === 'session_message_chunk')
+    ) {
+      // Preserve early messages for dispatch against the authoritative session/new reply.
+      return false;
+    }
     // Providers publish the parent spawn before any child output, including on load.
     this.rootSessionId ??= sessionId;
     if (this.consumeLifecycleUpdate(sessionId, update)) {

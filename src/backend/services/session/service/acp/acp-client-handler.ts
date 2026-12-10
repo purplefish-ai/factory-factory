@@ -129,10 +129,10 @@ export class AcpClientHandler implements AcpClientCallbacks {
     this.onEvent(this.sessionId, {
       type: 'acp_session_update',
       update,
-      ...(update.sessionUpdate === 'notice' ? { acpSessionId: params.sessionId } : {}),
-      ...(update.sessionUpdate === 'session_message' ||
+      ...(update.sessionUpdate === 'notice' ||
+      update.sessionUpdate === 'session_message' ||
       update.sessionUpdate === 'session_message_chunk'
-        ? { providerSessionId: params.sessionId }
+        ? { acpSessionId: params.sessionId }
         : {}),
     });
     return Promise.resolve();

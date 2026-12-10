@@ -139,7 +139,7 @@ describe('AcpEventProcessor replay suppression', () => {
     ) =>
       receiver.onAcpEvent?.(sessionId, {
         type: 'acp_session_update',
-        providerSessionId: 'provider-root',
+        acpSessionId: 'provider-root',
         update,
         ...(replay ? { isHistoryReplay: true } : {}),
       });

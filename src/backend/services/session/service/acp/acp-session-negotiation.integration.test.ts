@@ -386,6 +386,77 @@ describe('ACP session negotiation integration', () => {
     }
   );
 
+  it.each([true, false])(
+    'scopes early directed messages and checks activity when root content is present: %s',
+    async (rootHasContent) => {
+      const fixture: SessionFixture = {
+        ...CLAUDE_SESSION_FIXTURE,
+        newUpdates: [
+          {
+            sessionId: 'foreign-session',
+            update: {
+              sessionUpdate: 'session_message',
+              messageId: 'same-id',
+              content: [{ type: 'text', text: 'Foreign message' }],
+            },
+          },
+          {
+            update: {
+              sessionUpdate: 'session_message',
+              messageId: 'same-id',
+              content: rootHasContent ? [{ type: 'text', text: 'Root message' }] : null,
+            },
+          },
+          {
+            sessionId: 'foreign-session',
+            update: {
+              sessionUpdate: 'session_message_chunk',
+              messageId: 'same-id',
+              content: { type: 'text', text: 'foreign chunk' },
+            },
+          },
+          {
+            update: {
+              sessionUpdate: 'session_message_chunk',
+              messageId: 'same-id',
+              content: { type: 'text', text: rootHasContent ? 'root chunk' : '' },
+            },
+          },
+        ],
+      };
+      const receive = vi.fn();
+      await manager.getOrCreateClient(
+        'new-session',
+        {
+          provider: 'CLAUDE',
+          sessionId: 'new-session',
+          workingDir: process.cwd(),
+          adapterBinaryPath: createFakeAcpBinary(tempDir, 'new-messages-acp', fixture),
+        },
+        {
+          onAcpEvent: (_id, event) => {
+            if (
+              event.type === 'acp_session_update' &&
+              (event.update.sessionUpdate === 'session_message' ||
+                event.update.sessionUpdate === 'session_message_chunk')
+            ) {
+              receive(event.update.content);
+            }
+          },
+        },
+        defaultContext()
+      );
+      expect(receive.mock.calls).toEqual(
+        rootHasContent
+          ? [[[{ type: 'text', text: 'Root message' }]], [{ type: 'text', text: 'root chunk' }]]
+          : [[null], [{ type: 'text', text: '' }]]
+      );
+      expect(
+        manager.hasObservedEmptyProviderSession('new-session', 'CLAUDE', fixture.sessionId)
+      ).toBe(!rootHasContent);
+    }
+  );
+
   it('loads nested native-only subagents and activates only state after the load reply', async () => {
     const fixture: SessionFixture = {
       ...CLAUDE_SESSION_FIXTURE,
@@ -473,7 +544,7 @@ describe('ACP session negotiation integration', () => {
     );
     expect(rootDirected).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
-        providerSessionId: fixture.sessionId,
+        acpSessionId: fixture.sessionId,
         isHistoryReplay: true,
         update: expect.objectContaining({
           messageId: 'task',

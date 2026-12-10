@@ -430,7 +430,9 @@ export class AcpRuntimeSupervisor {
         }
         if (
           event.type === 'acp_session_update' &&
-          event.update.sessionUpdate === 'notice' &&
+          (event.update.sessionUpdate === 'notice' ||
+            event.update.sessionUpdate === 'session_message' ||
+            event.update.sessionUpdate === 'session_message_chunk') &&
           (!event.acpSessionId || this.sessions.get(sessionId)?.acpSessionId !== event.acpSessionId)
         ) {
           return;
