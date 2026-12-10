@@ -97,8 +97,8 @@ and `fetchSessionLaunchOptionsFromAcp`.
   `.dependency-cruiser.cjs` (`pnpm deps:check`) rejects any other import, tests
   included. Tests that mock the SDK package still reach the code through
   `acp-sdk-values.ts`.
-- `acp-provider-history.ts`: account- and worktree-scoped discovery without
-  attaching.
+- `acp-provider-history.ts`: account- and worktree-scoped lists and previews
+  over disposable discovery connections, without attaching a runtime.
 - `acp-runtime-spawn.ts`: adapter command, working directory validation,
   deadlines and catalog process termination.
 - `acp-client-factory.ts`: spawn, handshake, session creation, load or resume,

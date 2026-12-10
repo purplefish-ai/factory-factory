@@ -18,7 +18,10 @@ import {
 } from '@/backend/services/session/resources/closed-session.accessor';
 import { prDedicatedSessionAccessor } from '@/backend/services/session/resources/pr-dedicated-session.accessor';
 import { claudeAccountService } from '@/backend/services/session/service/accounts/claude-account-composition';
-import { listAcpProviderHistory } from '@/backend/services/session/service/acp/acp-provider-history';
+import {
+  listAcpProviderHistory,
+  readAcpProviderHistoryPreview,
+} from '@/backend/services/session/service/acp/acp-provider-history';
 import {
   readClosedSessionProviderIdentity,
   readClosedSessionTranscript,
@@ -96,25 +99,36 @@ export interface SessionDataDependencies {
   eventAccounts?: Pick<typeof codexAccountService, 'getRuntimeContext' | 'getEnabledAccountIds'>;
 }
 
+type ProviderHistoryScope = {
+  provider: SessionProvider;
+  accountId?: string;
+  cwd: string;
+  cursor?: string;
+};
+
+function resolveProviderHistoryAccount({ provider, accountId, cwd }: ProviderHistoryScope) {
+  return resolveSessionProviderAccount(
+    {
+      provider,
+      codexAccountId: provider === 'CODEX' ? (accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID) : null,
+      claudeAccountId: provider === 'CLAUDE' ? (accountId ?? null) : null,
+    },
+    cwd
+  );
+}
+
 class SessionDataImplementation {
   constructor(private readonly dependencies: SessionDataDependencies) {}
 
-  async listProviderHistory(input: {
-    provider: SessionProvider;
-    accountId?: string;
-    cwd: string;
-    cursor?: string;
-  }) {
-    const account = await resolveSessionProviderAccount(
-      {
-        provider: input.provider,
-        codexAccountId:
-          input.provider === 'CODEX' ? (input.accountId ?? NATIVE_DEFAULT_CODEX_ACCOUNT_ID) : null,
-        claudeAccountId: input.provider === 'CLAUDE' ? (input.accountId ?? null) : null,
-      },
-      input.cwd
-    );
-    return listAcpProviderHistory({ ...input, ...account });
+  async listProviderHistory(input: ProviderHistoryScope) {
+    return listAcpProviderHistory({ ...input, ...(await resolveProviderHistoryAccount(input)) });
+  }
+
+  async readProviderHistoryPreview(input: ProviderHistoryScope & { providerSessionId: string }) {
+    return readAcpProviderHistoryPreview({
+      ...input,
+      ...(await resolveProviderHistoryAccount(input)),
+    });
   }
 
   async acquireProviderHistorySession(input: {

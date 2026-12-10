@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import type { ChatProvider } from '@/shared/chat-capabilities';
+import { ProviderHistoryPreview } from './provider-history-preview';
 
 type ProviderHistoryRow = {
   sessionId: string;
@@ -36,6 +37,7 @@ type ProviderHistoryListProps = {
   onLoadMore: () => void;
   onRetry: () => void;
   onOpen: (row: ProviderHistoryRow) => void;
+  onPreview: (row: ProviderHistoryRow) => void;
 };
 
 const PROVIDERS = [
@@ -59,6 +61,7 @@ export function ProviderHistoryList({
   onLoadMore,
   onRetry,
   onOpen,
+  onPreview,
 }: ProviderHistoryListProps) {
   return (
     <div className="min-h-0 space-y-2">
@@ -100,9 +103,9 @@ export function ProviderHistoryList({
       {rows.length > 0 && (
         <ul className="max-h-[min(50vh,28rem)] overflow-y-auto divide-y rounded-md border">
           {rows.map((row) => (
-            <li key={row.sessionId}>
+            <li key={row.sessionId} className="flex items-center gap-1 pr-2">
               <Button
-                className="h-auto w-full justify-between gap-3 rounded-none px-3 py-2 text-left"
+                className="h-auto min-w-0 flex-1 flex-wrap justify-between gap-x-3 gap-y-1 rounded-none px-3 py-2 text-left"
                 variant="ghost"
                 disabled={openingId !== undefined}
                 pending={openingId === row.sessionId}
@@ -117,6 +120,15 @@ export function ProviderHistoryList({
                     format="datetime"
                   />
                 )}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={`Preview ${row.title ?? 'untitled conversation'}`}
+                disabled={openingId !== undefined}
+                onClick={() => onPreview(row)}
+              >
+                Preview
               </Button>
             </li>
           ))}
@@ -147,6 +159,7 @@ function ProviderHistoryDialog({
 }) {
   const [provider, setProvider] = useState(defaultProvider);
   const [accountId, setAccountId] = useState<string | undefined>();
+  const [preview, setPreview] = useState<ProviderHistoryRow>();
   const enabledAccounts = ACCOUNT_QUERIES[provider];
   const accounts = {
     CODEX: useCodexAccounts({ enabled: enabledAccounts.codex }).data,
@@ -166,6 +179,9 @@ function ProviderHistoryDialog({
       onOpened(id);
     },
   });
+  const openRow = (row: ProviderHistoryRow) => {
+    openConversation.mutate({ ...scope, providerSessionId: row.sessionId, cursor: row.cursor });
+  };
   const rows = new Map<string, ProviderHistoryRow>();
   query.data?.pages.forEach((page, index) => {
     for (const session of page.sessions) {
@@ -184,6 +200,22 @@ function ProviderHistoryDialog({
       void query.refetch();
     }
   };
+  if (preview) {
+    return (
+      <ProviderHistoryPreview
+        selection={{ ...scope, cursor: preview.cursor, providerSessionId: preview.sessionId }}
+        title={preview.title ?? 'Untitled conversation'}
+        opening={openConversation.isPending}
+        openError={openConversation.error?.message}
+        onOpen={() => openRow(preview)}
+        onBack={() => {
+          setPreview(undefined);
+          openConversation.reset();
+        }}
+      />
+    );
+  }
+
   const selectClass = 'h-8 rounded-md border border-input bg-background px-2 text-sm';
   return (
     <>
@@ -249,13 +281,11 @@ function ProviderHistoryDialog({
         loadingNextPage={query.isFetchingNextPage}
         onLoadMore={() => void query.fetchNextPage()}
         onRetry={retry}
-        onOpen={(row) =>
-          openConversation.mutate({
-            ...scope,
-            providerSessionId: row.sessionId,
-            cursor: row.cursor,
-          })
-        }
+        onOpen={openRow}
+        onPreview={(row) => {
+          openConversation.reset();
+          setPreview(row);
+        }}
       />
     </>
   );

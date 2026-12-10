@@ -15,6 +15,7 @@ const meta = {
       { sessionId: 'provider-2', title: null, updatedAt: null },
     ],
     onOpen: fn(),
+    onPreview: fn(),
     onLoadMore: fn(),
     onRetry: fn(),
   },
@@ -30,7 +31,10 @@ export const Results: Story = {
     const view = within(canvasElement);
     await userEvent.click(view.getByRole('button', { name: 'Load more' }));
     await expect(args.onLoadMore).toHaveBeenCalledOnce();
-    await userEvent.click(view.getByRole('button', { name: /Trace session startup time/ }));
+    await userEvent.click(view.getByRole('button', { name: 'Preview Trace session startup time' }));
+    await expect(args.onPreview).toHaveBeenCalledWith(args.rows[0]);
+    await expect(args.onOpen).not.toHaveBeenCalled();
+    await userEvent.click(view.getByRole('button', { name: /^Trace session startup time/ }));
     await expect(args.onOpen).toHaveBeenCalledWith(args.rows[0]);
   },
 };
