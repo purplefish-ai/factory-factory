@@ -34,12 +34,10 @@ pnpm exec tsx scripts/acp-v2-probe.ts CODEX
 pnpm test scripts/acp-v2-probe.test.ts
 ```
 
-The probe starts a temporary provider profile and sends only `initialize`. The
-test uses a scripted SDK peer to exercise independent root and child replay
-markers, background work, prompt acceptance and retry keys. The test verifies
-SDK transport behavior with those scripted responses. Provider replay,
-background work and retry parity require separate live verification. The app
-continues to use its existing ACP v1 runtime.
+The probe checks protocol negotiation with the installed adapter by sending only
+`initialize` from a temporary provider profile. Behavior beyond negotiation
+needs separate live verification. The SDK wire tests run against a local
+fixture. [Scripted SDK tests](../../scripts/acp-v2-probe.test.ts)
 
 ## Event creation ownership
 
