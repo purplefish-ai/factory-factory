@@ -98,3 +98,18 @@ export function createNormalizedAcpReadableStream<T>(
     },
   });
 }
+
+export function observeAcpWritableStream<T>(
+  writable: WritableStream<T>,
+  observe: (message: T) => void
+): WritableStream<T> {
+  const writer = writable.getWriter();
+  return new WritableStream<T>({
+    write(message) {
+      observe(message);
+      return writer.write(message);
+    },
+    close: () => writer.close().finally(() => writer.releaseLock()),
+    abort: (reason) => writer.abort(reason).finally(() => writer.releaseLock()),
+  });
+}

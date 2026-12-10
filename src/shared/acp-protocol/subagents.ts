@@ -194,6 +194,22 @@ const planEntrySchema = z
   .passthrough();
 
 export const subagentTranscriptUpdateSchema = z.discriminatedUnion('sessionUpdate', [
+  z.object({
+    sessionUpdate: z.literal('session_message'),
+    messageId: z.string().min(1),
+    senderSessionId: z.string().nullish(),
+    recipientSessionId: z.string().nullish(),
+    senderMessageId: z.string().nullish(),
+    recipientMessageId: z.string().nullish(),
+    content: z.array(contentBlockSchema).nullish(),
+    _meta: metaSchema,
+  }),
+  z.object({
+    sessionUpdate: z.literal('session_message_chunk'),
+    messageId: z.string().min(1),
+    content: contentBlockSchema,
+    _meta: metaSchema,
+  }),
   z.object({ sessionUpdate: z.literal('user_message_chunk'), ...contentChunkFields }).passthrough(),
   z
     .object({ sessionUpdate: z.literal('agent_message_chunk'), ...contentChunkFields })
@@ -255,6 +271,8 @@ export const subagentStatusSchema = z.enum([
   'failed',
   'cancelled',
   'interrupted',
+  'idle',
+  'unknown',
 ]);
 
 export const subagentSummarySchema = z

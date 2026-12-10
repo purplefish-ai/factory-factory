@@ -47,6 +47,38 @@ function createTranscript(): SubagentTranscriptUpdate[] {
 }
 
 describe('projectAcpTranscriptUpdates', () => {
+  it('applies directed message snapshots and chunks without attributing them to the user', () => {
+    const messages = projectAcpTranscriptUpdates([
+      {
+        sessionUpdate: 'session_message_chunk',
+        messageId: 'task',
+        content: { type: 'text', text: 'Initial' },
+      },
+      {
+        sessionUpdate: 'session_message',
+        messageId: 'task',
+        senderSessionId: 'parent',
+        content: [{ type: 'text', text: 'Review' }],
+      },
+      {
+        sessionUpdate: 'session_message_chunk',
+        messageId: 'task',
+        content: { type: 'text', text: ' output' },
+      },
+      { sessionUpdate: 'session_message', messageId: 'task', recipientSessionId: 'child' },
+      {
+        sessionUpdate: 'agent_message_chunk',
+        content: { type: 'text', text: 'Starting' },
+      },
+    ]);
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toMatchObject({
+      source: 'agent',
+      text: 'Message between sessions\n\nReview output',
+      message: { type: 'system', subtype: 'session_message' },
+    });
+  });
+
   it.each([undefined, null, 'reply-1'])(
     'joins streamed text chunks into one formatted reply with message ID %s',
     (messageId) => {

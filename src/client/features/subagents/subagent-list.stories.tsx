@@ -187,3 +187,29 @@ export const SubagentStopPending: Story = {
     await expect(canvas.getByRole('button', { name: /^Stop subagent:/ })).toBeDisabled();
   },
 };
+
+export const UnconfirmedActivity: Story = {
+  args: {
+    state: {
+      kind: 'ready',
+      subagents: [
+        {
+          id: 'unconfirmed-child',
+          name: 'Unconfirmed child',
+          status: 'unknown',
+          createdAt: minutesAgo(1),
+          updatedAt: null,
+          completedAt: null,
+          latestActivity: null,
+          resultPreview: null,
+        },
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Inactive · 1' }));
+    await expect(canvas.getByText('Unknown', { exact: true })).toBeVisible();
+    await expect(canvas.queryByText(/elapsed/)).not.toBeInTheDocument();
+  },
+};

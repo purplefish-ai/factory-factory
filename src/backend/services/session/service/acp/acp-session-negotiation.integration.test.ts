@@ -11,6 +11,7 @@ type SessionFixture = {
   sessionId: string;
   newUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   replayUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
+  afterLoadUpdates?: Array<{ sessionId?: string; update: Record<string, unknown> }>;
   configOptions?: Array<{
     id: string;
     name: string;
@@ -171,6 +172,9 @@ process.stdin.on('data', (chunk) => {
       case 'session/load':
         sendUpdates(sessionFixture.replayUpdates);
         sendResult(request.id, sessionFixture);
+        for (const entry of sessionFixture.afterLoadUpdates ?? []) {
+          process.stdout.write(JSON.stringify({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: entry.sessionId ?? sessionFixture.sessionId, update: entry.update } }) + '\\n');
+        }
         break;
 
       case 'session/set_config_option':
@@ -381,6 +385,77 @@ describe('ACP session negotiation integration', () => {
       ]);
     }
   );
+
+  it('loads nested native-only subagents and activates only state after the load reply', async () => {
+    const fixture: SessionFixture = {
+      ...CLAUDE_SESSION_FIXTURE,
+      replayUpdates: [
+        { update: { sessionUpdate: 'subagent_update', sessionId: 'child', title: 'Coordinator' } },
+        {
+          sessionId: 'child',
+          update: {
+            sessionUpdate: 'subagent_update',
+            sessionId: 'nested',
+            title: 'Researcher',
+            state: { state: 'running' },
+            capabilities: { cancel: {} },
+          },
+        },
+        {
+          sessionId: 'nested',
+          update: {
+            sessionUpdate: 'session_message',
+            messageId: 'task',
+            senderSessionId: 'child',
+            recipientSessionId: 'nested',
+            content: [{ type: 'text', text: 'Check the implementation' }],
+          },
+        },
+      ],
+      afterLoadUpdates: [
+        {
+          sessionId: 'child',
+          update: {
+            sessionUpdate: 'subagent_update',
+            sessionId: 'nested',
+            state: { state: 'running' },
+          },
+        },
+      ],
+    };
+    const id = 'native-history';
+    const handle = await manager.getOrCreateClient(
+      id,
+      {
+        provider: 'CLAUDE',
+        sessionId: id,
+        workingDir: process.cwd(),
+        adapterBinaryPath: createFakeAcpBinary(tempDir, 'native-acp', fixture),
+        resumeProviderSessionId: fixture.sessionId,
+      },
+      {},
+      defaultContext()
+    );
+
+    await vi.waitFor(() =>
+      expect(handle.nativeSessionTracker?.list({ limit: 10 }).subagents).toMatchObject([
+        { id: 'child', status: 'unknown', createdAt: null },
+        { id: 'nested', status: 'running', createdAt: null },
+      ])
+    );
+    expect(
+      handle.nativeSessionTracker?.list({ limit: 10 }).subagents[1]?.stopControl
+    ).toBeUndefined();
+    expect(
+      handle.nativeSessionTracker?.read({ subagentId: 'nested', limit: 10 }).updates
+    ).toMatchObject([
+      {
+        sessionUpdate: 'session_message',
+        senderSessionId: 'child',
+        content: [{ type: 'text', text: 'Check the implementation' }],
+      },
+    ]);
+  });
 
   const claudeReplay = it.each([
     [

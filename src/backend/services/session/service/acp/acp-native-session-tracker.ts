@@ -10,6 +10,12 @@ import {
   getSubagentThreadId,
 } from '@/shared/acp-protocol/subagents';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
+import {
+  isActiveChildStatus,
+  type NativeSubagentUpdate,
+  nativeSubagentStatus,
+  nativeSubagentUpdateSchema,
+} from './acp-native-subagent';
 import { AcpSubagentBrowseError } from './acp-runtime-errors';
 import { normalizeSessionUpdateMessage } from './acp-stream-normalizer';
 import { AcpTargetedStopControls, type AcpStopDispatch } from './acp-targeted-stop-controls';
@@ -63,6 +69,10 @@ type ChildSession = {
   discardingTurn: boolean;
   previousUserChunk?: { messageId?: string | null };
   pendingPrompt: boolean;
+  nativeState?: NativeSubagentUpdate['state'];
+  nativeCancel?: boolean;
+  receivedAirSpawn: boolean;
+  directedMessages: Map<string, TranscriptTurn>;
 };
 
 export type SubagentToolUpdate = Extract<
@@ -103,13 +113,15 @@ function pageIndex(cursor: string | null | undefined, fallback: number): number 
   return index;
 }
 
-/** Keeps draft native updates out of the released SDK and out of the parent transcript. */
+/** Projects provider-owned child associations, work and transcripts. */
 export class AcpNativeSessionTracker {
   private rootSessionId?: string;
   private readonly stopControls = new AcpTargetedStopControls();
   private readonly abandonedSessions = new Set<string>();
   private available = false;
   private replayingHistory = false;
+  private attachment?: { id: string | number; method: 'session/load' | 'session/resume' };
+  private loadResponseSeen = false;
   private workRevision = 0;
   private coverageGeneration = 0;
   private preserveReplayShellTasks = false;
@@ -140,6 +152,7 @@ export class AcpNativeSessionTracker {
     this.workRevision++;
     this.stopControls.clear();
     this.replayingHistory = true;
+    this.loadResponseSeen = false;
     this.preserveReplayShellTasks = preserveShellTasks;
   }
 
@@ -156,6 +169,9 @@ export class AcpNativeSessionTracker {
     }
     this.activeGoals.clear();
     for (const child of this.children.values()) {
+      if (child.nativeState !== undefined || !child.receivedAirSpawn) {
+        continue;
+      }
       child.replayed = true;
       if (child.summary.status === 'running') {
         child.summary.status = 'interrupted';
@@ -181,6 +197,8 @@ export class AcpNativeSessionTracker {
     this.stopControls.clear();
     this.rootSessionId = undefined;
     this.replayingHistory = false;
+    this.attachment = undefined;
+    this.loadResponseSeen = false;
     this.children.clear();
     this.activeTasks.clear();
     this.activeGoals.clear();
@@ -194,7 +212,7 @@ export class AcpNativeSessionTracker {
   }
 
   isAvailable(): boolean {
-    return this.available;
+    return this.available || this.children.size > 0;
   }
 
   getBackgroundWork(): AcpBackgroundWork {
@@ -205,8 +223,8 @@ export class AcpNativeSessionTracker {
       backgroundTasks: [...this.activeTasks]
         .filter(([, task]) => task.active)
         .map(([id, { name, kind }]) => ({ id, name, kind, ...this.controlFields('task', id) })),
-      runningSubagents: [...this.children.values()].filter(
-        (child) => child.summary.status === 'running'
+      runningSubagents: [...this.children.values()].filter((child) =>
+        isActiveChildStatus(child.summary.status)
       ).length,
       activeGoals: this.activeGoals.size,
     };
@@ -240,12 +258,62 @@ export class AcpNativeSessionTracker {
     return this.children.has(this.childId(sessionId));
   }
 
+  onRawRequest(message: unknown): void {
+    const request = record(message);
+    const method = request?.method;
+    if (
+      (method === 'session/load' || method === 'session/resume') &&
+      (typeof request?.id === 'string' || typeof request?.id === 'number')
+    ) {
+      this.attachment = { id: request.id, method };
+      if (method === 'session/resume') {
+        this.completeHistoryReplay();
+      } else if (!this.replayingHistory) {
+        this.beginHistoryReplay(this.preserveReplayShellTasks);
+      }
+    }
+  }
+
+  private observeAttachmentResponse(envelope: Record<string, unknown>): void {
+    const attachment = this.attachment;
+    if (
+      !attachment ||
+      envelope.id !== attachment.id ||
+      'method' in envelope ||
+      !(record(envelope.result) || Object.hasOwn(envelope, 'error'))
+    ) {
+      return;
+    }
+    this.attachment = undefined;
+    if (Object.hasOwn(envelope, 'error')) {
+      this.stopControls.clear();
+      this.children.clear();
+      this.activeGoals.clear();
+      this.activeTasks.clear();
+    } else if (attachment.method === 'session/load') {
+      this.loadResponseSeen = true;
+    } else {
+      for (const child of this.children.values()) {
+        this.refreshNativeControl(child);
+      }
+    }
+    this.publishActivity();
+  }
+
+  private isNativeReplay(): boolean {
+    return (
+      this.attachment?.method === 'session/load' ||
+      (this.replayingHistory && !this.loadResponseSeen)
+    );
+  }
+
   /** Returns true only when the decoded notification must not be passed to SDK validation. */
   onRawMessage(message: unknown): boolean {
     const envelope = record(normalizeSessionUpdateMessage(message));
     if (!envelope) {
       return false;
     }
+    this.observeAttachmentResponse(envelope);
     const capabilities = record(record(envelope.result)?.agentCapabilities);
     if (capabilities) {
       this.setCapabilities(capabilities);
@@ -317,7 +385,7 @@ export class AcpNativeSessionTracker {
     }
     switch (kind) {
       case 'subagent_update':
-        this.updateChildCapabilities(sessionId, update);
+        this.updateNativeChild(sessionId, update);
         break;
       case 'subagent_spawned':
         this.spawn(sessionId, update);
@@ -412,111 +480,208 @@ export class AcpNativeSessionTracker {
     if (!parsed.success) {
       return;
     }
-    const { subagentSessionId, name, task, prompt } = parsed.data;
-    const id = this.childId(subagentSessionId);
-    const nativeGeneration =
-      id === subagentSessionId ? 1 : Number(subagentSessionId.split(':').at(-1));
-    if (!Number.isSafeInteger(nativeGeneration)) {
+    const { subagentSessionId, name, task, prompt, capabilities } = parsed.data;
+    const association = this.associateChild(parentSessionId, subagentSessionId, false);
+    if (!association) {
       return;
     }
-    if (id === this.rootSessionId || id === this.childId(parentSessionId)) {
+    const { child, created } = association;
+    if (child.receivedAirSpawn) {
       return;
     }
-    const now = this.observationTimestamp();
-    const previous = this.children.get(id);
-    if (previous) {
-      this.resumeChild(
-        previous,
-        parentSessionId,
-        subagentSessionId,
-        nativeGeneration,
-        parsed.data.capabilities
-      );
-      return;
+    child.receivedAirSpawn = true;
+    child.summary.name ??= name;
+    child.summary.latestActivity ??= task?.slice(-500) ?? null;
+    if (child.nativeState === undefined) {
+      child.summary.status = 'running';
+      child.summary.createdAt ??= this.observationTimestamp();
+      child.summary.updatedAt = this.observationTimestamp();
     }
-    const child: ChildSession = {
-      parentSessionId,
-      activeSessionId: subagentSessionId,
-      startNewTurn: false,
-      generationOffset: 0,
-      replayed: false,
-      turns: [],
-      turnOffset: 0,
-      transcriptBytes: 0,
-      discardingTurn: false,
-      pendingPrompt: false,
-      summary: {
-        id,
-        ...(this.callbacks.groupCodexGenerations ? { generation: nativeGeneration } : {}),
-        name,
-        status: 'running',
-        createdAt: now,
-        updatedAt: now,
-        completedAt: null,
-        latestActivity: task?.slice(-500) ?? null,
-        resultPreview: null,
-      },
-    };
-    if (prompt) {
+    if (prompt && child.turns.length === 0) {
       this.appendTurn(child, {
         sessionUpdate: 'user_message_chunk',
         content: { type: 'text', text: prompt },
       });
       child.pendingPrompt = true;
     }
-    this.children.set(id, child);
-    this.setChildControl(child, parsed.data.capabilities);
-    this.changed(id, 'created');
+    if (child.nativeCancel === undefined) {
+      this.setChildControl(child, capabilities);
+    }
+    this.changed(child.summary.id, created ? 'created' : 'updated');
     this.publishActivity();
   }
 
-  private resumeChild(
-    child: ChildSession,
+  private associateChild(
     parentSessionId: string,
-    subagentSessionId: string,
-    nativeGeneration: number,
-    capabilities: unknown
-  ): void {
-    // The adapter's live router starts its counter over after loading history.
-    if (child.replayed && this.callbacks.groupCodexGenerations) {
-      child.generationOffset = (child.summary.generation ?? 1) + 1 - nativeGeneration;
-      child.replayed = false;
-    }
-    const generation = nativeGeneration + child.generationOffset;
-    if (generation <= (child.summary.generation ?? 1)) {
+    childSessionId: string,
+    native: boolean
+  ): { child: ChildSession; created: boolean } | undefined {
+    const id = this.childId(childSessionId);
+    const parentId = this.childId(parentSessionId);
+    const nativeGeneration = id === childSessionId ? 1 : Number(childSessionId.split(':').at(-1));
+    if (
+      !Number.isSafeInteger(nativeGeneration) ||
+      id === this.childId(this.rootSessionId ?? '') ||
+      id === parentId
+    ) {
       return;
     }
+    const previous = this.children.get(id);
+    if (previous) {
+      if (
+        this.childId(previous.parentSessionId) !== parentId ||
+        (previous.parentSessionId !== parentSessionId &&
+          previous.activeSessionId === childSessionId)
+      ) {
+        return;
+      }
+      const nextGeneration =
+        previous.replayed && this.callbacks.groupCodexGenerations && !native
+          ? (previous.summary.generation ?? 1) + 1
+          : nativeGeneration + previous.generationOffset;
+      if (
+        previous.activeSessionId !== childSessionId ||
+        nextGeneration > (previous.summary.generation ?? 1)
+      ) {
+        if (nextGeneration <= (previous.summary.generation ?? 1)) {
+          return;
+        }
+        this.resetChildGeneration(
+          previous,
+          parentSessionId,
+          childSessionId,
+          nextGeneration,
+          nativeGeneration
+        );
+      }
+      return { child: previous, created: false };
+    }
+    const child: ChildSession = {
+      parentSessionId,
+      activeSessionId: childSessionId,
+      startNewTurn: false,
+      generationOffset: 0,
+      replayed: native && this.isNativeReplay(),
+      turns: [],
+      turnOffset: 0,
+      transcriptBytes: 0,
+      discardingTurn: false,
+      pendingPrompt: false,
+      receivedAirSpawn: false,
+      directedMessages: new Map(),
+      summary: {
+        id,
+        ...(this.callbacks.groupCodexGenerations ? { generation: nativeGeneration } : {}),
+        name: null,
+        status: 'unknown',
+        createdAt: null,
+        updatedAt: null,
+        completedAt: null,
+        latestActivity: null,
+        resultPreview: null,
+      },
+    };
+    this.children.set(id, child);
+    return { child, created: true };
+  }
+
+  private resetChildGeneration(
+    child: ChildSession,
+    parentSessionId: string,
+    childSessionId: string,
+    generation: number,
+    nativeGeneration: number
+  ): void {
     this.stopControls.invalidateSession(child.activeSessionId);
-    child.activeSessionId = subagentSessionId;
+    child.activeSessionId = childSessionId;
     child.parentSessionId = parentSessionId;
+    child.generationOffset = generation - nativeGeneration;
     child.startNewTurn = true;
     child.previousUserChunk = undefined;
     child.pendingPrompt = false;
+    child.receivedAirSpawn = false;
+    child.nativeState = undefined;
+    child.nativeCancel = undefined;
+    child.replayed = false;
     child.summary.model = undefined;
-    child.summary.status = 'running';
+    child.summary.status = 'unknown';
     child.summary.generation = generation;
     child.summary.completedAt = null;
-    child.summary.updatedAt = this.observationTimestamp();
-    this.setChildControl(child, capabilities);
-    this.changed(child.summary.id, 'updated');
+  }
+
+  private updateNativeChild(parentSessionId: string, update: Record<string, unknown>): void {
+    const parsed = nativeSubagentUpdateSchema.safeParse(update);
+    if (!parsed.success) {
+      return;
+    }
+    const { sessionId, title, description, capabilities, state } = parsed.data;
+    const association = this.associateChild(parentSessionId, sessionId, true);
+    if (!association) {
+      return;
+    }
+    const { child, created } = association;
+    const before = child.summary.status;
+    if (title !== undefined) {
+      child.summary.name = title;
+    }
+    if (description && !child.summary.latestActivity) {
+      child.summary.latestActivity = description.slice(-500);
+    }
+    if (capabilities !== undefined && !this.isNativeReplay()) {
+      child.nativeCancel = !!capabilities?.cancel;
+    }
+    if (state !== undefined) {
+      this.applyNativeState(child, state);
+    }
+    this.refreshNativeControl(child);
+    const stopped = isActiveChildStatus(before) && state?.state === 'idle';
+    if (!this.isNativeReplay() || created || stopped) {
+      this.changed(child.summary.id, created ? 'created' : stopped ? 'completed' : 'updated');
+    }
     this.publishActivity();
   }
 
-  private updateChildCapabilities(parentSessionId: string, update: Record<string, unknown>): void {
-    const child =
-      typeof update.sessionId === 'string'
-        ? this.children.get(this.childId(update.sessionId))
-        : undefined;
-    if (
-      child?.parentSessionId === parentSessionId &&
-      child.activeSessionId === update.sessionId &&
-      child.summary.status === 'running'
-    ) {
-      if (Object.hasOwn(update, 'capabilities')) {
-        this.setChildControl(child, update.capabilities);
-      }
-      this.changed(child.summary.id, 'updated');
+  private applyNativeState(child: ChildSession, snapshot: NativeSubagentUpdate['state']): void {
+    const historical = this.isNativeReplay();
+    const before = child.summary.status;
+    const wasReplayed = child.replayed;
+    const status = nativeSubagentStatus(snapshot, historical);
+    child.nativeState = snapshot;
+    if (!historical && child.replayed && isActiveChildStatus(status)) {
+      child.replayed = false;
+      child.startNewTurn = true;
     }
+    if (status === before) {
+      return;
+    }
+    const now = historical ? null : new Date().toISOString();
+    child.summary.status = status;
+    child.summary.updatedAt = now;
+    if (isActiveChildStatus(status)) {
+      if (!wasReplayed) {
+        child.summary.createdAt ??= now;
+      }
+      child.summary.completedAt = null;
+    } else {
+      if (snapshot?.state === 'idle') {
+        this.stopControls.invalidateSession(child.activeSessionId);
+        this.activeGoals.delete(child.summary.id);
+      }
+      child.summary.completedAt = snapshot?.state === 'idle' ? now : null;
+    }
+  }
+
+  private refreshNativeControl(child: ChildSession): void {
+    if (this.isNativeReplay() || child.nativeCancel === undefined) {
+      return;
+    }
+    this.stopControls.set(
+      child.summary.id,
+      { kind: 'subagent', sessionId: child.activeSessionId },
+      this.attachment === undefined &&
+        child.nativeCancel &&
+        (isActiveChildStatus(child.summary.status) || child.summary.status === 'unknown')
+    );
   }
 
   private setChildControl(child: ChildSession, capabilities: unknown): void {
@@ -537,11 +702,16 @@ export class AcpNativeSessionTracker {
     if (
       !child ||
       child.parentSessionId !== parentSessionId ||
-      child.activeSessionId !== parsed.data.subagentSessionId
+      child.activeSessionId !== parsed.data.subagentSessionId ||
+      child.nativeState !== undefined
     ) {
       return;
     }
-    child.summary.status = parsed.data.state === 'disconnected' ? 'interrupted' : parsed.data.state;
+    const status = parsed.data.state === 'disconnected' ? 'interrupted' : parsed.data.state;
+    if (status === child.summary.status) {
+      return;
+    }
+    child.summary.status = status;
     child.summary.updatedAt = this.observationTimestamp();
     child.summary.completedAt = child.summary.updatedAt;
     this.stopControls.invalidateSession(child.activeSessionId);
@@ -555,22 +725,43 @@ export class AcpNativeSessionTracker {
     if (!parsed.success) {
       return;
     }
-    const value = parsed.data;
+    const updateValue = parsed.data;
+    const directed =
+      updateValue.sessionUpdate === 'session_message' ||
+      updateValue.sessionUpdate === 'session_message_chunk';
+    const value = directed
+      ? {
+          ...updateValue,
+          messageId: JSON.stringify([child.activeSessionId, updateValue.messageId]),
+        }
+      : updateValue;
+    const historical =
+      this.replayingHistory ||
+      (this.isNativeReplay() &&
+        (directed || !child.receivedAirSpawn || child.nativeState !== undefined));
     this.workRevision++;
     this.appendTurn(child, value);
-    this.updateSummary(child.summary, value);
+    this.updateSummary(child.summary, value, historical);
+    if (historical) {
+      return;
+    }
     this.changed(child.summary.id, 'updated');
-    if (
-      !this.replayingHistory &&
-      (value.sessionUpdate === 'tool_call' || value.sessionUpdate === 'tool_call_update')
-    ) {
+    if (value.sessionUpdate === 'tool_call' || value.sessionUpdate === 'tool_call_update') {
       this.callbacks.onSubagentToolUpdate?.(child.summary.id, value);
     }
   }
 
   private appendTurn(child: ChildSession, value: SubagentTranscriptUpdate): void {
-    if (child.pendingPrompt && value.sessionUpdate === 'user_message_chunk') {
+    const directed =
+      value.sessionUpdate === 'session_message' || value.sessionUpdate === 'session_message_chunk';
+    const user = value.sessionUpdate === 'user_message_chunk';
+    const incoming =
+      value.sessionUpdate === 'session_message' &&
+      value.senderSessionId !== child.activeSessionId &&
+      !child.directedMessages.has(value.messageId);
+    if (child.pendingPrompt && (user || incoming)) {
       child.turns = [];
+      child.directedMessages.clear();
       child.turnOffset = 0;
       child.transcriptBytes = 0;
       child.discardingTurn = false;
@@ -578,14 +769,18 @@ export class AcpNativeSessionTracker {
     }
     child.pendingPrompt = false;
     let turn = child.turns.at(-1);
-    const user = value.sessionUpdate === 'user_message_chunk';
-    const messageId = value.sessionUpdate === 'user_message_chunk' ? value.messageId : undefined;
+    const messageId = user ? value.messageId : undefined;
     const sameUserMessage =
       child.previousUserChunk &&
       (!(messageId && child.previousUserChunk.messageId) ||
         messageId === child.previousUserChunk.messageId);
     child.previousUserChunk = user ? { messageId } : undefined;
-    if (child.startNewTurn || !(turn || child.discardingTurn) || (user && !sameUserMessage)) {
+    if (
+      child.startNewTurn ||
+      !(turn || child.discardingTurn) ||
+      incoming ||
+      (user && !sameUserMessage)
+    ) {
       turn = { updates: [], bytes: 0 };
       child.turns.push(turn);
       child.discardingTurn = false;
@@ -596,6 +791,9 @@ export class AcpNativeSessionTracker {
     }
     const bytes = Buffer.byteLength(JSON.stringify(value), 'utf8');
     turn.updates.push(value);
+    if (directed) {
+      child.directedMessages.set(value.messageId, turn);
+    }
     turn.bytes += bytes;
     child.transcriptBytes += bytes;
     this.evictOldTurns(child, turn);
@@ -610,6 +808,15 @@ export class AcpNativeSessionTracker {
       if (!oldest) {
         break;
       }
+      for (const update of oldest.updates) {
+        if (
+          (update.sessionUpdate === 'session_message' ||
+            update.sessionUpdate === 'session_message_chunk') &&
+          child.directedMessages.get(update.messageId) === oldest
+        ) {
+          child.directedMessages.delete(update.messageId);
+        }
+      }
       child.transcriptBytes -= oldest.bytes;
       child.turnOffset += 1;
       // Never retain a partial turn with orphaned tool results after its beginning was evicted.
@@ -619,9 +826,20 @@ export class AcpNativeSessionTracker {
     }
   }
 
-  private updateSummary(summary: SubagentSummary, value: SubagentTranscriptUpdate): void {
-    summary.updatedAt = this.observationTimestamp();
-    if ('content' in value && record(value.content)?.type === 'text') {
+  private updateSummary(
+    summary: SubagentSummary,
+    value: SubagentTranscriptUpdate,
+    historical: boolean
+  ): void {
+    summary.updatedAt = historical ? null : new Date().toISOString();
+    if (value.sessionUpdate === 'session_message') {
+      const text = value.content
+        ?.flatMap((block) => (block.type === 'text' ? [block.text] : []))
+        .join('');
+      if (text?.trim()) {
+        summary.latestActivity = text.slice(-500);
+      }
+    } else if ('content' in value && record(value.content)?.type === 'text') {
       const text = record(value.content)?.text;
       if (typeof text === 'string') {
         if (text.trim()) {

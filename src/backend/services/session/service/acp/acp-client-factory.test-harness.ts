@@ -218,10 +218,10 @@ export function setupSuccessfulSpawn(
 export function resetAcpClientFactoryMocks(): void {
   vi.clearAllMocks();
   mocks.connections.length = 0;
-  mocks.ndJsonStream.mockReturnValue({
-    writable: {},
+  mocks.ndJsonStream.mockImplementation(() => ({
+    writable: new WritableStream(),
     readable: { pipeThrough: () => ({}) },
-  });
+  }));
 }
 
 export const AcpClientFactory = acpClientFactory.AcpClientFactory;

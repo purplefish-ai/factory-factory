@@ -39,7 +39,10 @@ import { ndJsonStream, PROTOCOL_VERSION } from './acp-sdk-values';
 import { requireSessionConfigOptions } from './acp-session-config-options';
 import { toAcpSessionId } from './acp-session-identity';
 import { supportsAcpSteering } from './acp-steering';
-import { createNormalizedAcpReadableStream } from './acp-stream-normalizer';
+import {
+  createNormalizedAcpReadableStream,
+  observeAcpWritableStream,
+} from './acp-stream-normalizer';
 import type { AcpClientOptions } from './types';
 
 const logger = createLogger('acp-runtime-manager');
@@ -292,7 +295,9 @@ export class AcpClientFactory {
         nativeSessionTracker.beginHistoryReplay(isCodex);
       }
       const normalizedStream = {
-        writable: stream.writable,
+        writable: observeAcpWritableStream(stream.writable, (message) =>
+          nativeSessionTracker.onRawRequest(message)
+        ),
         readable: createNormalizedAcpReadableStream(stream.readable, (message) =>
           nativeSessionTracker.onRawMessage(message)
         ),

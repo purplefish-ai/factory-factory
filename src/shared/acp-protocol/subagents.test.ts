@@ -77,12 +77,19 @@ describe('ACP sub-agent inspection contract', () => {
     ).toThrow();
   });
 
-  it.each(['starting', 'running', 'waiting', 'completed', 'failed', 'cancelled', 'interrupted'])(
-    'accepts the %s sub-agent lifecycle status',
-    (status) => {
-      expect(subagentStatusSchema.parse(status)).toBe(status);
-    }
-  );
+  it.each([
+    'starting',
+    'running',
+    'waiting',
+    'completed',
+    'failed',
+    'cancelled',
+    'interrupted',
+    'idle',
+    'unknown',
+  ])('accepts the %s sub-agent lifecycle status', (status) => {
+    expect(subagentStatusSchema.parse(status)).toBe(status);
+  });
 
   it('rejects malformed summary identifiers, dates, and statuses while preserving additive fields', () => {
     expect(
@@ -98,7 +105,9 @@ describe('ACP sub-agent inspection contract', () => {
     expect(() =>
       subagentSummarySchema.parse({ ...validSummary, createdAt: 'not-a-date' })
     ).toThrow();
-    expect(() => subagentSummarySchema.parse({ ...validSummary, status: 'unknown' })).toThrow();
+    expect(() =>
+      subagentSummarySchema.parse({ ...validSummary, status: 'unrecognized' })
+    ).toThrow();
   });
 
   it('validates list and read paging boundaries and applies their defaults', () => {

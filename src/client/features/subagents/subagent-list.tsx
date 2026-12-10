@@ -49,7 +49,7 @@ function timestamp(value: string | null): number | null {
 
 function formatElapsed(subagent: SubagentListItem): string | null {
   const startedAt = timestamp(subagent.createdAt);
-  if (startedAt === null) {
+  if (startedAt === null || subagent.status === 'unknown') {
     return null;
   }
 
@@ -324,7 +324,14 @@ export function SubagentList({
           className={cn(groups.active.length > 0 && 'border-t')}
           triggerClassName="w-full gap-1.5 rounded-none px-3 py-2 text-xs font-medium focus-visible:ring-inset hover:bg-muted/50"
           contentClassName="mt-0"
-          summary={<span>Completed · {groups.terminal.length}</span>}
+          summary={
+            <span>
+              {groups.terminal.some(({ status }) => status === 'unknown' || status === 'idle')
+                ? 'Inactive'
+                : 'Completed'}{' '}
+              · {groups.terminal.length}
+            </span>
+          }
         >
           <ul className="divide-y divide-border/50 border-t border-border/50">
             {groups.terminal.map((subagent) => (
