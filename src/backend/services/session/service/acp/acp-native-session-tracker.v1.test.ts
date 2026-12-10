@@ -3,7 +3,11 @@ import { AcpNativeSessionTracker } from './acp-native-session-tracker';
 
 function setup() {
   const changed = vi.fn();
-  const tracker = new AcpNativeSessionTracker({ onSubagentsChanged: changed });
+  const onSubagentToolUpdate = vi.fn();
+  const tracker = new AcpNativeSessionTracker({
+    onSubagentsChanged: changed,
+    onSubagentToolUpdate,
+  });
   tracker.setRootSessionId('root');
   const emit = (parent: string, update: Record<string, unknown>) =>
     tracker.onRawMessage({
@@ -14,7 +18,7 @@ function setup() {
   const announce = (parent: string, child: string, fields: Record<string, unknown> = {}) =>
     emit(parent, { sessionUpdate: 'subagent_update', sessionId: child, ...fields });
   const list = () => tracker.list({ limit: 50 }).subagents;
-  return { tracker, changed, announce, emit, list };
+  return { tracker, changed, announce, emit, list, onSubagentToolUpdate };
 }
 
 describe('stable ACP v1 subagents', () => {
@@ -109,6 +113,22 @@ describe('stable ACP v1 subagents', () => {
     expect(list()[1]?.stopControl).toBeDefined();
   });
 
+  it('dispatches live native tool updates after load while completing AIR replay separately', () => {
+    const { tracker, announce, emit, onSubagentToolUpdate } = setup();
+    tracker.beginHistoryReplay();
+    tracker.onRawRequest({ jsonrpc: '2.0', id: 42, method: 'session/load' });
+    announce('root', 'native', { title: 'Native child' });
+    emit('root', { sessionUpdate: 'subagent_spawned', subagentSessionId: 'native' });
+    emit('root', { sessionUpdate: 'subagent_spawned', subagentSessionId: 'air' });
+    const tool = { sessionUpdate: 'tool_call', toolCallId: 'test-tool', title: 'Check' };
+    emit('native', tool);
+    expect(onSubagentToolUpdate).not.toHaveBeenCalled();
+    tracker.onRawMessage({ jsonrpc: '2.0', id: 42, result: {} });
+    emit('native', tool);
+    emit('air', tool);
+    expect(onSubagentToolUpdate).toHaveBeenCalledExactlyOnceWith('native', tool);
+  });
+
   it('holds early resume controls until success without treating the state as history', () => {
     const { tracker, announce, list } = setup();
     tracker.beginHistoryReplay();
@@ -153,6 +173,37 @@ describe('stable ACP v1 subagents', () => {
     expect(tracker.read({ subagentId: 'worker', limit: 10 }).updates).toMatchObject([
       { sessionUpdate: 'session_message', senderSessionId: 'unavailable-parent' },
       { sessionUpdate: 'session_message_chunk', content: { text: ' first' } },
+    ]);
+  });
+
+  it('keeps late fragments with their original assignment at a one-turn page boundary', () => {
+    const { tracker, announce, emit } = setup();
+    announce('root', 'worker');
+    const assignment = (messageId: string, text: string) =>
+      emit('worker', {
+        sessionUpdate: 'session_message',
+        messageId,
+        senderSessionId: 'root',
+        recipientSessionId: 'worker',
+        content: [{ type: 'text', text }],
+      });
+    assignment('first', 'Task 1');
+    assignment('second', 'Task 2');
+    assignment('first', 'Task 1 clarified');
+    emit('worker', {
+      sessionUpdate: 'session_message_chunk',
+      messageId: 'first',
+      content: { type: 'text', text: ' with tests' },
+    });
+    const newest = tracker.read({ subagentId: 'worker', limit: 1 });
+    expect(newest.updates).toMatchObject([{ content: [{ text: 'Task 2' }] }]);
+    expect(newest.nextCursor).not.toBeNull();
+    expect(
+      tracker.read({ subagentId: 'worker', cursor: newest.nextCursor, limit: 1 }).updates
+    ).toMatchObject([
+      { content: [{ text: 'Task 1' }] },
+      { content: [{ text: 'Task 1 clarified' }] },
+      { content: { text: ' with tests' } },
     ]);
   });
 });

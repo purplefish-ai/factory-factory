@@ -72,6 +72,7 @@ type ChildSession = {
   nativeState?: NativeSubagentUpdate['state'];
   nativeCancel?: boolean;
   receivedAirSpawn: boolean;
+  receivedNativeUpdate: boolean;
   directedMessages: Map<string, TranscriptTurn>;
 };
 
@@ -568,6 +569,7 @@ export class AcpNativeSessionTracker {
       discardingTurn: false,
       pendingPrompt: false,
       receivedAirSpawn: false,
+      receivedNativeUpdate: false,
       directedMessages: new Map(),
       summary: {
         id,
@@ -600,6 +602,7 @@ export class AcpNativeSessionTracker {
     child.previousUserChunk = undefined;
     child.pendingPrompt = false;
     child.receivedAirSpawn = false;
+    child.receivedNativeUpdate = false;
     child.nativeState = undefined;
     child.nativeCancel = undefined;
     child.replayed = false;
@@ -620,6 +623,7 @@ export class AcpNativeSessionTracker {
       return;
     }
     const { child, created } = association;
+    child.receivedNativeUpdate = true;
     const before = child.summary.status;
     if (title !== undefined) {
       child.summary.name = title;
@@ -736,9 +740,7 @@ export class AcpNativeSessionTracker {
         }
       : updateValue;
     const historical =
-      this.replayingHistory ||
-      (this.isNativeReplay() &&
-        (directed || !child.receivedAirSpawn || child.nativeState !== undefined));
+      directed || child.receivedNativeUpdate ? this.isNativeReplay() : this.replayingHistory;
     this.workRevision++;
     this.appendTurn(child, value);
     this.updateSummary(child.summary, value, historical);
@@ -754,11 +756,14 @@ export class AcpNativeSessionTracker {
   private appendTurn(child: ChildSession, value: SubagentTranscriptUpdate): void {
     const directed =
       value.sessionUpdate === 'session_message' || value.sessionUpdate === 'session_message_chunk';
+    const assignedTurn = directed ? child.directedMessages.get(value.messageId) : undefined;
+    if (assignedTurn) {
+      this.storeTurnUpdate(child, assignedTurn, value);
+      return;
+    }
     const user = value.sessionUpdate === 'user_message_chunk';
     const incoming =
-      value.sessionUpdate === 'session_message' &&
-      value.senderSessionId !== child.activeSessionId &&
-      !child.directedMessages.has(value.messageId);
+      value.sessionUpdate === 'session_message' && value.senderSessionId !== child.activeSessionId;
     if (child.pendingPrompt && (user || incoming)) {
       child.turns = [];
       child.directedMessages.clear();
@@ -789,17 +794,26 @@ export class AcpNativeSessionTracker {
     if (!turn || child.discardingTurn) {
       return;
     }
-    const bytes = Buffer.byteLength(JSON.stringify(value), 'utf8');
-    turn.updates.push(value);
     if (directed) {
       child.directedMessages.set(value.messageId, turn);
     }
-    turn.bytes += bytes;
-    child.transcriptBytes += bytes;
-    this.evictOldTurns(child, turn);
+    this.storeTurnUpdate(child, turn, value);
   }
 
-  private evictOldTurns(child: ChildSession, currentTurn: TranscriptTurn): void {
+  private storeTurnUpdate(
+    child: ChildSession,
+    turn: TranscriptTurn,
+    value: SubagentTranscriptUpdate
+  ): void {
+    const bytes = Buffer.byteLength(JSON.stringify(value), 'utf8');
+    turn.updates.push(value);
+    turn.bytes += bytes;
+    child.transcriptBytes += bytes;
+    this.evictOldTurns(child);
+  }
+
+  private evictOldTurns(child: ChildSession): void {
+    const currentTurn = child.turns.at(-1);
     while (
       child.turns.length > MAX_CHILD_TRANSCRIPT_TURNS ||
       child.transcriptBytes > MAX_CHILD_TRANSCRIPT_BYTES
