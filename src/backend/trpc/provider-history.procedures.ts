@@ -46,6 +46,35 @@ async function listProviderHistory(
   }
 }
 
+async function previewProviderHistorySession(
+  ctx: Context,
+  { workspaceId, ...selection }: z.infer<typeof providerHistorySelectionSchema>
+) {
+  const services = ctx.appContext.services;
+  return services.applicationUpdateAdmission.run(async () => {
+    const cwd = await getProviderHistoryWorktree(ctx, workspaceId);
+    const preview = await services.sessionDataService
+      .readProviderHistoryPreview({ ...selection, cwd })
+      .catch((error: unknown) => {
+        throw new ApplicationError(
+          'PRECONDITION_FAILED',
+          'Could not preview this conversation. Try again or open the conversation.',
+          { cause: error }
+        );
+      });
+    if ((await getProviderHistoryWorktree(ctx, workspaceId)) !== cwd) {
+      throw new ApplicationError('PRECONDITION_FAILED', 'The workspace worktree changed');
+    }
+    if (preview.outcome === 'missing') {
+      throw new ApplicationError(
+        'NOT_FOUND',
+        'The conversation is unavailable in this worktree and account'
+      );
+    }
+    return preview;
+  });
+}
+
 // Coalesce duplicate opens while the first request owns startup and rollback.
 const openingProviderHistory = new Map<string, Promise<{ id: string }>>();
 async function openProviderHistorySession(
@@ -145,6 +174,10 @@ export const providerHistoryProcedures = {
         return listProviderHistory(ctx, scope, await getProviderHistoryWorktree(ctx, workspaceId));
       })
     ),
+
+  previewProviderHistorySession: trustedLocalProcedure
+    .input(providerHistorySelectionSchema)
+    .query(({ ctx, input }) => previewProviderHistorySession(ctx, input)),
 
   openProviderHistorySession: trustedLocalProcedure
     .input(providerHistorySelectionSchema)

@@ -14,6 +14,7 @@ import type { RequestTrustInfo } from './trpc';
 
 const mockSessionDataService = vi.hoisted(() => ({
   listProviderHistory: vi.fn(),
+  readProviderHistoryPreview: vi.fn(),
   acquireProviderHistorySession: vi.fn(),
   completeProviderHistorySession: vi.fn(),
   rollbackProviderHistorySession: vi.fn(),
@@ -58,6 +59,9 @@ function createCaller(options?: {
     getSubagentBrowseCapability: vi.fn(),
     listSubagents: vi.fn(),
     readSubagentTranscript: vi.fn(),
+  };
+  const workspaceDataService = {
+    findById: vi.fn(async () => ({ status: 'READY', worktreePath: '/work/example' })),
   };
   const sessionLifecycleService = {
     startSession: vi.fn(async () => undefined),
@@ -108,9 +112,7 @@ function createCaller(options?: {
           sessionLifecycleService,
           sessionDomainService,
           sessionDataService: mockSessionDataService,
-          workspaceDataService: {
-            findById: async () => ({ status: 'READY', worktreePath: '/work/example' }),
-          },
+          workspaceDataService,
           terminalSessionService: {
             findWorkspaceSessions: mockSessionDataService.findTerminalSessionsByWorkspaceId,
             findSession: mockSessionDataService.findTerminalSessionById,
@@ -130,6 +132,7 @@ function createCaller(options?: {
     sessionLifecycleService,
     sessionDomainService,
     cliHealthService,
+    workspaceDataService,
   };
 }
 
@@ -179,6 +182,51 @@ describe('sessionRouter', () => {
         supported: true,
         sessions: [{ sessionId: selection.providerSessionId, title: 'Existing chat' }],
         nextCursor: null,
+      });
+    });
+
+    it('previews the selected account and worktree without creating a tab or writer', async () => {
+      const { caller, sessionLifecycleService } = createCaller();
+      const preview = { outcome: 'ready', updates: [], truncated: false };
+      mockSessionDataService.readProviderHistoryPreview.mockResolvedValueOnce(preview);
+      await expect(caller.previewProviderHistorySession(selection)).resolves.toEqual(preview);
+      expect(mockSessionDataService.readProviderHistoryPreview).toHaveBeenCalledExactlyOnceWith({
+        provider: 'CLAUDE',
+        accountId: 'claude-profile',
+        providerSessionId: 'provider-conversation',
+        cwd: '/work/example',
+        cursor: 'second-page',
+      });
+      expect(mockSessionDataService.acquireProviderHistorySession).not.toHaveBeenCalled();
+      expect(sessionLifecycleService.getOrCreateSessionClient).not.toHaveBeenCalled();
+    });
+
+    it('drops replay if the workspace moves before delivery', async () => {
+      const { caller, workspaceDataService } = createCaller();
+      workspaceDataService.findById
+        .mockResolvedValueOnce({ status: 'READY', worktreePath: '/work/example' })
+        .mockResolvedValueOnce({ status: 'READY', worktreePath: '/work/moved' });
+      mockSessionDataService.readProviderHistoryPreview.mockResolvedValueOnce({
+        outcome: 'ready',
+        updates: [],
+        truncated: false,
+      });
+      await expect(caller.previewProviderHistorySession(selection)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+      });
+    });
+
+    it('reports a removed conversation as unavailable and redacts provider errors', async () => {
+      const { caller } = createCaller();
+      mockSessionDataService.readProviderHistoryPreview
+        .mockResolvedValueOnce({ outcome: 'missing' })
+        .mockRejectedValueOnce(new Error('private provider path'));
+      await expect(caller.previewProviderHistorySession(selection)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+      await expect(caller.previewProviderHistorySession(selection)).rejects.toMatchObject({
+        code: 'PRECONDITION_FAILED',
+        message: 'Could not preview this conversation. Try again or open the conversation.',
       });
     });
 

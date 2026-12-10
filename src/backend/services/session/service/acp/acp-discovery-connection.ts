@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 import { getCurrentProcessEnv } from '@/backend/services/logger.service';
 import { verifyClaudeSessionAccount } from './acp-claude-account';
-import { createAcpConnection } from './acp-connection';
+import { type AcpClientCallbacks, createAcpConnection } from './acp-connection';
 import {
   createAcpSpawnError,
   resolveProviderAcpSpawnCommand,
@@ -18,12 +18,14 @@ type DiscoveryInput = {
   cwd: string;
   codexAccountContext?: AcpClientOptions['codexAccountContext'];
   claudeAccountContext?: AcpClientOptions['claudeAccountContext'];
+  sessionUpdate?: AcpClientCallbacks['sessionUpdate'];
 };
 
 type DiscoveryOperation<T> = (
   connection: ReturnType<typeof createAcpConnection>,
   capabilities: Record<string, unknown>,
-  run: <R>(promise: Promise<R>, description: string) => Promise<R>
+  run: <R>(promise: Promise<R>, description: string) => Promise<R>,
+  metadata: unknown
 ) => Promise<T>;
 
 /** Run one bounded control operation in a connection that never starts a turn. */
@@ -60,7 +62,7 @@ export async function withAcpDiscoveryConnection<T>(
   try {
     connection = createAcpConnection(
       {
-        sessionUpdate: () => Promise.resolve(),
+        sessionUpdate: input.sessionUpdate ?? (() => Promise.resolve()),
         requestPermission: rejectRequest,
         createElicitation: rejectRequest,
       },
@@ -81,7 +83,7 @@ export async function withAcpDiscoveryConnection<T>(
       );
       await run(profile.recheckIdentity(), 'discovery identity recheck');
     }
-    return await operation(connection, initialized.agentCapabilities ?? {}, run);
+    return await operation(connection, initialized.agentCapabilities ?? {}, run, initialized._meta);
   } finally {
     try {
       await terminateCatalogProcess(child);
