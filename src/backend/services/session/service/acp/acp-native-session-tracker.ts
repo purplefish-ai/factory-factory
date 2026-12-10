@@ -265,6 +265,10 @@ export class AcpNativeSessionTracker {
     if (this.abandonedSessions.has(this.childId(sessionId))) {
       return true;
     }
+    // A notice can precede session/new's response. It cannot identify the root.
+    if (update.sessionUpdate === 'notice') {
+      return this.rootSessionId !== undefined && sessionId !== this.rootSessionId;
+    }
     // Providers publish the parent spawn before any child output, including on load.
     this.rootSessionId ??= sessionId;
     if (this.consumeLifecycleUpdate(sessionId, update)) {

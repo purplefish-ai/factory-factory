@@ -126,7 +126,11 @@ export class AcpClientHandler implements AcpClientCallbacks {
 
     // Forward the raw update to session service for translation via AcpEventTranslator
     // This replaces the Phase 19 inline switch that only handled 3 event types
-    this.onEvent(this.sessionId, { type: 'acp_session_update', update });
+    this.onEvent(this.sessionId, {
+      type: 'acp_session_update',
+      update,
+      ...(update.sessionUpdate === 'notice' ? { acpSessionId: params.sessionId } : {}),
+    });
     return Promise.resolve();
   }
 

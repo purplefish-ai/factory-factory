@@ -81,10 +81,10 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   transcript. Reconnect revisions update one row, and nonempty response text,
   reasoning, tool updates, plan updates or successful prompt completion can mark
   recovery. `acp-event-processor.notices.test.ts`.
-- Standard ACP notices reach current viewers outside the transcript and are
-  discarded during provider history replay. They can arrive while the session is
-  idle and never change its runtime state.
-  `acp-event-processor.notices.test.ts`.
+- Standard ACP notices reach current viewers outside the transcript, including
+  during session setup or while idle. Events explicitly marked as history are
+  discarded. `acp-event-processor.notices.test.ts`,
+  `../acp/acp-session-negotiation.integration.test.ts`.
 
 - Codex hook starts publish live chat activity through session reloads.
   Successful hook completion clears its activity quietly. Normal turn completion

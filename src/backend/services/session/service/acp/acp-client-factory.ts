@@ -240,6 +240,11 @@ export class AcpClientFactory {
       );
       let replayingHistory = Boolean(options.resumeProviderSessionId);
       const onEvent = (sid: string, event: AcpRuntimeEvent) => {
+        // ACP notices are live even when they arrive during session/load.
+        if (event.type === 'acp_session_update' && event.update.sessionUpdate === 'notice') {
+          handlers.onAcpEvent?.(sid, event);
+          return;
+        }
         // Raw tracking can read ahead of SDK notifications; use their delivered marker.
         if (event.type === 'acp_session_update' && isAcpHistoryReplayEnd(event.update)) {
           replayingHistory = false;

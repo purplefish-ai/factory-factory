@@ -428,6 +428,13 @@ export class AcpRuntimeSupervisor {
           logger.debug('Ignoring ACP event from stale runtime', { sessionId });
           return;
         }
+        if (
+          event.type === 'acp_session_update' &&
+          event.update.sessionUpdate === 'notice' &&
+          (!event.acpSessionId || this.sessions.get(sessionId)?.acpSessionId !== event.acpSessionId)
+        ) {
+          return;
+        }
         if (isConversationActivity(event)) {
           this.forgetObservedEmptyProviderSession(sessionId);
         }
