@@ -313,6 +313,7 @@ afterEach(async () => {
     }
   });
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   sessionStorage.clear();
 });
 

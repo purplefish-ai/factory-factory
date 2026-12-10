@@ -82,7 +82,16 @@ it('keeps assistant chunks together and errors advisory when a live notice arriv
   processor.beginPromptTurn(sessionId);
   update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Still ' } });
   const runtime = domain.getRuntimeSnapshot(sessionId);
-  update({ sessionUpdate: 'notice', severity: 'error', title: 'Optional resource unavailable' });
+  const publish = vi.spyOn(sessionEventBus, 'publishToSession');
+  try {
+    update({ sessionUpdate: 'notice', severity: 'error', title: 'Optional resource unavailable' });
+    expect(publish).toHaveBeenCalledExactlyOnceWith(sessionId, {
+      type: 'provider_notice',
+      notice: { severity: 'error', title: 'Optional resource unavailable' },
+    });
+  } finally {
+    publish.mockRestore();
+  }
   expect(domain.getRuntimeSnapshot(sessionId)).toEqual(runtime);
   expect(processor.getActivePromptAttemptKey(sessionId)).toBeDefined();
   update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'working.' } });

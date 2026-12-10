@@ -15,6 +15,11 @@ test('shows a Claude ACP notice as a toast outside the transcript', async ({ pag
   await expect(toast).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('claude-notice.png'), animations: 'disabled' });
   await expect(reply(conversation, 'Continuing with defaults.')).toBeVisible();
+  await expect(
+    page
+      .getByRole('tablist', { name: 'Chats' })
+      .getByRole('tab', { name: /^Idle\b/, selected: true })
+  ).toBeVisible();
   await expect(conversation.getByText(notice)).toHaveCount(0);
   await page.reload();
   await expect(reply(conversation, 'Continuing with defaults.')).toBeVisible();
