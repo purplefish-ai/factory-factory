@@ -15,7 +15,8 @@ type PreviewResult = inferRouterOutputs<AppRouter>['session']['previewProviderHi
 export function ProviderHistoryPreviewBody({ query }: { query: QueryStateQuery<PreviewResult> }) {
   return (
     <QueryState
-      query={query}
+      // A failed scope check can leave previously read text in the query cache.
+      query={query.error ? { ...query, data: undefined } : query}
       errorTitle="Couldn't preview conversation"
       loadingMessage="Loading conversation preview…"
       size="compact"
