@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+export const AcpSessionNoticeSchema = z.object({
+  severity: z.string(),
+  title: z.string().trim().min(1),
+  description: z.string().nullish(),
+});
+
+export type AcpSessionNotice = z.infer<typeof AcpSessionNoticeSchema>;
+
 export const ProviderSessionNoticeSchema = z.object({
   id: z.string().min(1),
   revision: z.number().int().nonnegative(),

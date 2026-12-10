@@ -627,6 +627,47 @@ it('reports a restart as pending only for the session being restarted', async ()
   expect(harness.chat.isRestartingSession).toBe(true);
 });
 
+it('shows advisory notices in the current viewer without changing transcript or runtime', async () => {
+  const warning = vi.spyOn(toast, 'warning');
+  const error = vi.spyOn(toast, 'error');
+  const generic = vi.spyOn(toast, 'message');
+  const harness = await mount();
+  await harness.hydrate(harness.socket, []);
+  const state = harness.chat;
+  const notice = {
+    type: 'provider_notice',
+    notice: {
+      severity: 'warning',
+      title: 'Using defaults',
+      description: 'Integration unavailable.',
+    },
+  };
+  await act(() => harness.socket.receive(notice));
+  await act(() =>
+    harness.socket.receive({
+      type: 'provider_notice',
+      notice: { severity: 'error', title: 'Index unavailable', description: null },
+    })
+  );
+  await act(() =>
+    harness.socket.receive({
+      type: 'provider_notice',
+      notice: { severity: '_future_severity', title: 'Custom status' },
+    })
+  );
+  expect(warning).toHaveBeenCalledExactlyOnceWith('Using defaults', {
+    description: 'Integration unavailable.',
+  });
+  expect(error).toHaveBeenCalledExactlyOnceWith('Index unavailable', { description: undefined });
+  expect(generic).toHaveBeenCalledExactlyOnceWith('Custom status', { description: undefined });
+  expect(harness.chat.messages).toEqual(state.messages);
+  expect(harness.chat.sessionRuntime).toEqual(state.sessionRuntime);
+  await harness.hydrate(harness.socket, []);
+  expect(warning).toHaveBeenCalledTimes(1);
+  expect(error).toHaveBeenCalledTimes(1);
+  expect(generic).toHaveBeenCalledTimes(1);
+});
+
 describe('invalid chat frames', () => {
   function loadRequestIdOf(socket: BrowserSocket) {
     return socket.sent

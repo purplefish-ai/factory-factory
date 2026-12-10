@@ -238,6 +238,15 @@ const scenarios = {
   echo: async (turn) => {
     await turn.reply(turn.text || '(The prompt had no text.)');
   },
+  notice: async (turn) => {
+    emit({
+      type: 'system',
+      subtype: 'informational',
+      level: 'warning',
+      content: 'Optional integration is unavailable.',
+    });
+    await turn.reply('Continuing with defaults.');
+  },
   'permission-request': async (turn) => {
     const command = 'echo "Hello from the sandbox"';
     const allowed = await turn.bash(

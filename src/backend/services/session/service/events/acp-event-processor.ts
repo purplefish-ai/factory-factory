@@ -153,6 +153,12 @@ export class AcpEventProcessor {
         }
 
         const { update } = event;
+        if (update.sessionUpdate === 'notice') {
+          if (!event.isHistoryReplay) {
+            this.providerNotices.publishLive(sid, update);
+          }
+          return;
+        }
         if (
           update.sessionUpdate === 'user_message_chunk' &&
           'content' in update &&

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { AcpClientHandler } from '@/backend/services/session/service/acp/acp-client-handler';
+import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
 import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type { SessionUpdate } from '@/shared/acp-protocol/sdk-types';
 import { AcpEventProcessor, type AcpEventProcessorDependencies } from './acp-event-processor';
@@ -27,10 +28,11 @@ function createNoticeSession() {
     onToolCallTimeout: vi.fn(),
   });
   const handler = processor.createRuntimeEventHandler('notice-session');
-  const update = (value: SessionUpdate) =>
+  const update = (value: SessionUpdate, isHistoryReplay?: true) =>
     handler.onAcpEvent?.('notice-session', {
       type: 'acp_session_update',
       update: value,
+      isHistoryReplay,
     });
   processor.registerSessionContext('notice-session', {
     provider: 'CODEX',
@@ -39,6 +41,62 @@ function createNoticeSession() {
   });
   return { domain, processor, update };
 }
+
+it('publishes live ACP notices during idle replay suppression without retaining them', () => {
+  const { domain, processor, update } = createNoticeSession();
+  const sessionId = 'notice-session';
+  const publish = vi.spyOn(sessionEventBus, 'publishToSession');
+  const notice = {
+    sessionUpdate: 'notice',
+    severity: '_future_severity',
+    title: 'Provider is using defaults',
+    description: 'The preferred integration is unavailable.',
+    _meta: { internal: true },
+  } satisfies SessionUpdate;
+  try {
+    const runtime = domain.getRuntimeSnapshot(sessionId);
+    processor.setReplaySuppression(sessionId, true);
+    update(notice, true);
+    update({ ...notice, title: '  ' });
+    update({ ...notice, description: 42 } as unknown as SessionUpdate);
+    expect(publish).not.toHaveBeenCalled();
+
+    update(notice);
+    expect(publish).toHaveBeenCalledExactlyOnceWith(sessionId, {
+      type: 'provider_notice',
+      notice: { severity: notice.severity, title: notice.title, description: notice.description },
+    });
+    expect(domain.getRuntimeSnapshot(sessionId)).toEqual(runtime);
+    expect(domain.getTranscriptSnapshot(sessionId)).toEqual([]);
+    expect(domain.prepareLoad(sessionId, runtime).replayEvents).not.toContainEqual(
+      expect.objectContaining({ type: 'provider_notice' })
+    );
+  } finally {
+    publish.mockRestore();
+  }
+});
+
+it('keeps assistant chunks together and errors advisory when a live notice arrives mid-turn', () => {
+  const { domain, processor, update } = createNoticeSession();
+  const sessionId = 'notice-session';
+  processor.beginPromptTurn(sessionId);
+  update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Still ' } });
+  const runtime = domain.getRuntimeSnapshot(sessionId);
+  update({ sessionUpdate: 'notice', severity: 'error', title: 'Optional resource unavailable' });
+  expect(domain.getRuntimeSnapshot(sessionId)).toEqual(runtime);
+  expect(processor.getActivePromptAttemptKey(sessionId)).toBeDefined();
+  update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'working.' } });
+  processor.finishPromptTurn(sessionId, 'end_turn');
+
+  expect(domain.getTranscriptSnapshot(sessionId)).toMatchObject([
+    {
+      message: {
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'Still working.' }] },
+      },
+    },
+  ]);
+});
 
 it('persists a structured resume warning while keeping idle transcript replay suppressed', () => {
   const { domain, processor, update } = createNoticeSession();

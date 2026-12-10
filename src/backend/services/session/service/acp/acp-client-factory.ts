@@ -308,7 +308,7 @@ export class AcpClientFactory {
           promise: connection.initialize({
             protocolVersion: PROTOCOL_VERSION,
             clientCapabilities: {
-              session: { compaction: {} },
+              session: { compaction: {}, notices: {} },
               subagents: {},
               elicitation: { form: {}, url: {} },
               _meta: {

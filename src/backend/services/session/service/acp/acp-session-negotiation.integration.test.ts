@@ -357,6 +357,7 @@ describe('ACP session negotiation integration', () => {
   claudeReplay('keeps live work after Claude replay with %s', async (_label, env, override) => {
     const text: string[] = [];
     const childTools: AcpSubagentToolUpdateEvent[] = [];
+    const notices = new Map<string, boolean>();
     manager.configureEnvironment({
       childProcessEnvProvider: () => ({
         PATH: dirname(process.execPath),
@@ -406,10 +407,16 @@ describe('ACP session negotiation integration', () => {
           },
         },
         {
+          update: { sessionUpdate: 'notice', severity: '_custom', title: 'Replayed notice' },
+        },
+        {
           update: {
             sessionUpdate: 'session_info_update',
             _meta: { jetbrains: { air: { loadReplayEnd: true, goal: { status: 'active' } } } },
           },
+        },
+        {
+          update: { sessionUpdate: 'notice', severity: '_custom', title: 'Live notice' },
         },
         {
           update: {
@@ -478,6 +485,9 @@ describe('ACP session negotiation integration', () => {
           if (event.type === 'acp_subagent_tool_update') {
             childTools.push(event);
           }
+          if (event.type === 'acp_session_update' && event.update.sessionUpdate === 'notice') {
+            notices.set(event.update.title, event.isHistoryReplay ?? false);
+          }
           if (
             event.type === 'acp_session_update' &&
             event.update.sessionUpdate === 'agent_message_chunk' &&
@@ -492,6 +502,12 @@ describe('ACP session negotiation integration', () => {
 
     expect(manager.isSessionWorking('resumed')).toBe(true);
     expect(text).toEqual(['Live reply after replay marker']);
+    expect(notices).toEqual(
+      new Map([
+        ['Replayed notice', true],
+        ['Live notice', false],
+      ])
+    );
     const observation = {
       timestamp: expect.any(Date),
       launchContext: {

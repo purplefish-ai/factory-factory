@@ -11,10 +11,10 @@ that start with `src/` are from the repository root.
 
 ## Owns, and does not own
 
-The module owns provider reconnect notices, live hook activity, which permission
-bridge each session uses, which requests are answered automatically, which
-pending request the user is shown, the throttling of subagent notifications, and
-keeping a failed turn's error through background activity. It does not own:
+The module owns provider notices, live hook activity, which permission bridge
+each session uses, which requests are answered automatically, which pending
+request the user is shown, the throttling of subagent notifications, and keeping
+a failed turn's error through background activity. It does not own:
 
 - The bridge's implementation, elicitation forms and the runtime's handlers:
   `../acp/acp-permission-bridge.ts`, `../acp/acp-elicitation.ts`.
@@ -81,6 +81,10 @@ The capsule barrel exports the singletons `acpEventProcessor` and
   transcript. Reconnect revisions update one row, and nonempty response text,
   reasoning, tool updates, plan updates or successful prompt completion can mark
   recovery. `acp-event-processor.notices.test.ts`.
+- Standard ACP notices reach current viewers outside the transcript and are
+  discarded during provider history replay. They can arrive while the session is
+  idle and never change its runtime state.
+  `acp-event-processor.notices.test.ts`.
 
 - Codex hook starts publish live chat activity through session reloads.
   Successful hook completion clears its activity quietly. Normal turn completion
@@ -102,7 +106,8 @@ The capsule barrel exports the singletons `acpEventProcessor` and
 - `acp-hook-activity.ts`: tracks active hooks and records unsuccessful outcomes.
   `../acp/codex-hook-relay.mjs` ships with the app and forwards live hook events
   the pinned adapter otherwise drops.
-- `acp-provider-notices.ts`: tracks live reconnect incidents and their outcomes.
+- `acp-provider-notices.ts`: sends advisory notices and tracks reconnect
+  incidents.
 - `session.permission.service.ts`: bridges and the shown request.
 - `subagent-change-coalescer.ts`: subagent notifications;
   `subagent-tool-events.ts` collects a subagent's tool calls for interceptors.

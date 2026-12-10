@@ -124,7 +124,7 @@ export const sessionModules: Record<
       "Carries the capsule's outbound session and chat-broadcast events to the transport and voice, and answers viewer counts.",
   },
   events: {
-    dependsOn: ['acp', 'config', 'errors', 'logging', 'store'],
+    dependsOn: ['acp', 'config', 'errors', 'event-bus', 'logging', 'store'],
     description:
       "Applies ACP session updates to the transcript and runtime state (tool timeouts, thought chunks, subagent updates), and creates each session's ACP permission bridge, queues its permission requests and routes the replies.",
   },
