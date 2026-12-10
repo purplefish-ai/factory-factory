@@ -261,7 +261,33 @@ describe('corsMiddleware', () => {
       corsMiddleware(mockReq, toResponse(mockRes), mockNext);
 
       expect(mockRes.headers['Access-Control-Allow-Origin']).toBe('https://attacker.example');
-      expect(mockRes.headers['Access-Control-Allow-Credentials']).toBe('true');
+      expect(mockRes.headers['Access-Control-Allow-Credentials']).toBeUndefined();
+    });
+
+    it('reflects the ff tailscale origin and rejects a remote localhost page', () => {
+      // Mirrors what `ff tailscale` configures: a public HTTPS origin, loopback bind.
+      mockGetCorsConfig.mockReturnValue({
+        allowedOrigins: ['https://mac.tail123.ts.net'],
+        allowOwnLoopbackOrigin: false,
+      });
+
+      const tailscaleReq = createMockReq({
+        method: 'POST',
+        headers: { origin: 'https://mac.tail123.ts.net' },
+        socket: { localPort: 3001 },
+      });
+      corsMiddleware(tailscaleReq, toResponse(mockRes), mockNext);
+      expect(mockRes.headers['Access-Control-Allow-Origin']).toBe('https://mac.tail123.ts.net');
+      expect(mockRes.headers['Access-Control-Allow-Credentials']).toBeUndefined();
+      expect(mockNext).toHaveBeenCalled();
+
+      const localhostRes = createMockRes();
+      const localhostReq = createMockReq({
+        headers: { origin: 'http://localhost:3001' },
+        socket: { localPort: 3001 },
+      });
+      corsMiddleware(localhostReq, toResponse(localhostRes), mockNext);
+      expect(localhostRes.headers['Access-Control-Allow-Origin']).toBeUndefined();
     });
   });
 
@@ -286,12 +312,29 @@ describe('corsMiddleware', () => {
       );
     });
 
-    it('should set Access-Control-Allow-Credentials header to true', () => {
-      const mockReq = createMockReq();
+    it('never sets Access-Control-Allow-Credentials, even for an allowed origin', () => {
+      const mockReq = createMockReq({
+        headers: { origin: 'http://localhost:3000' },
+      });
 
       corsMiddleware(mockReq, toResponse(mockRes), mockNext);
 
-      expect(mockRes.headers['Access-Control-Allow-Credentials']).toBe('true');
+      expect(mockRes.headers['Access-Control-Allow-Origin']).toBe('http://localhost:3000');
+      expect(mockRes.headers['Access-Control-Allow-Credentials']).toBeUndefined();
+    });
+
+    it('never sets Access-Control-Allow-Credentials on a preflight, in any casing', () => {
+      const mockReq = createMockReq({
+        method: 'OPTIONS',
+        headers: { origin: 'http://localhost:3000' },
+      });
+
+      corsMiddleware(mockReq, toResponse(mockRes), mockNext);
+
+      expect(mockRes.headers['Access-Control-Allow-Origin']).toBe('http://localhost:3000');
+      expect(Object.keys(mockRes.headers).map((name) => name.toLowerCase())).not.toContain(
+        'access-control-allow-credentials'
+      );
     });
   });
 

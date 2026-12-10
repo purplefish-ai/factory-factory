@@ -8,6 +8,12 @@ import { isBrowserOriginAllowed } from '@/backend/lib/request-trust';
  * The CLI sets this automatically to the frontend origin; fallback defaults are
  * only used when running outside the CLI (e.g., custom deployments).
  * Handles OPTIONS preflight requests.
+ *
+ * Never sends `Access-Control-Allow-Credentials`. The client calls the API
+ * same-origin (including through `ff tailscale`, where Tailscale Serve proxies
+ * the page and the API on one HTTPS origin), and this server authenticates
+ * nothing with cookies, so credentialed cross-origin reads would only matter
+ * to a page that should not have them, for example under `DISABLE_CORS_CHECKS`.
  */
 export function createCorsMiddleware(appContext: AppContext) {
   return (req: Request, res: Response, next: NextFunction): void => {
@@ -22,7 +28,6 @@ export function createCorsMiddleware(appContext: AppContext) {
       'Access-Control-Allow-Headers',
       'Origin, X-Requested-With, Content-Type, Accept, Authorization, trpc-accept'
     );
-    res.header('Access-Control-Allow-Credentials', 'true');
 
     if (req.method === 'OPTIONS') {
       res.sendStatus(200);
