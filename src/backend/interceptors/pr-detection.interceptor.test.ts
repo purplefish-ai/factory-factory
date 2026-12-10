@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InterceptorContext, ToolEvent } from './types';
 
-const attach = vi.fn();
+const { attach, debug, warn, error } = vi.hoisted(() => ({
+  attach: vi.fn(),
+  debug: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+}));
 
 vi.mock('@/backend/services/github', () => ({
   prSnapshotService: {
@@ -12,9 +17,9 @@ vi.mock('@/backend/services/github', () => ({
 vi.mock('@/backend/services/logger.service', () => ({
   createLogger: () => ({
     info: vi.fn(),
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
+    debug,
+    warn,
+    error,
   }),
 }));
 
@@ -63,6 +68,34 @@ describe('prDetectionInterceptor', () => {
       'workspace-1',
       context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/2648'
+    );
+  });
+
+  it.each([
+    ['warn', { outcome: 'workspace_unavailable' }],
+    ['debug', { outcome: 'detached', prId: 'pr-1' }],
+    ['debug', { outcome: 'already_linked', prId: 'pr-1', syncStatus: 'pending' }],
+    ['error', new Error('private command and private output')],
+  ] as const)('logs the attachment outcome at %s without tool content', async (level, result) => {
+    if (result instanceof Error) {
+      attach.mockRejectedValueOnce(result);
+    } else {
+      attach.mockResolvedValueOnce(result);
+    }
+    await prDetectionInterceptor.onToolComplete!(
+      createEvent({
+        input: { command: 'gh pr create --title "private command"' },
+        output: { content: 'private output\nhttps://github.com/org/repo/pull/42', isError: false },
+      }),
+      context
+    );
+    const expected = {
+      workspaceId: context.workspaceId,
+      outcome: result instanceof Error ? 'error' : result.outcome,
+    };
+    expect({ debug, warn, error }[level]).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expected
     );
   });
 

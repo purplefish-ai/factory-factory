@@ -235,3 +235,31 @@ it('keeps the link pending when GitHub cannot refresh the new association', asyn
     syncStatus: 'pending',
   });
 });
+
+it('does not start a tool-requested refresh after its admitted attachment is committed and the grant ends', async () => {
+  const url = 'https://github.com/org/repo/pull/16';
+  let active = true;
+  const onAttached = () => {
+    active = false;
+  };
+  const fetches = fetchObservation.mock.calls.length;
+  prSnapshotService.once(PR_URL_ATTACHED, onAttached);
+  try {
+    const result = await prSnapshotService.attachToolDiscoveredPRAndRefresh(
+      'multi',
+      '/tmp/worktrees/multi',
+      url,
+      () => active
+    );
+    expect(result).toEqual({
+      outcome: 'attached',
+      prId: expect.any(String),
+      syncStatus: 'pending',
+    });
+    expect(fetchObservation).toHaveBeenCalledTimes(fetches);
+    const row = await db.prisma.workspacePR.findFirst({ where: { workspaceId: 'multi', url } });
+    expect(row).toMatchObject({ detachedAt: null, syncedAt: null });
+  } finally {
+    prSnapshotService.off(PR_URL_ATTACHED, onAttached);
+  }
+});

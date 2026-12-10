@@ -5,7 +5,6 @@
  * and updates the workspace with the PR URL when detected.
  */
 
-import { toError } from '@/backend/lib/error-utils';
 import { githubCLIService, prSnapshotService } from '@/backend/services/github';
 import { createLogger } from '@/backend/services/logger.service';
 import { getGithubMcpCreatedPrUrl } from './github-mcp-pr-result';
@@ -110,16 +109,22 @@ async function attachDetectedPR(
   run?.attachments.add(attachment);
   try {
     const result = await attachment;
+    const details = { workspaceId: context.workspaceId, outcome: result.outcome };
     if (result.outcome === 'attached') {
       logger.info('Attached PR from creation command', {
-        workspaceId: context.workspaceId,
+        ...details,
         prId: result.prId,
         syncStatus: result.syncStatus,
       });
+    } else if (result.outcome === 'workspace_unavailable') {
+      logger.warn('Workspace unavailable for tool-discovered PR', details);
+    } else {
+      logger.debug('Tool-discovered PR association unchanged', details);
     }
-  } catch (error) {
-    logger.error('Failed to attach tool-discovered PR', toError(error), {
+  } catch {
+    logger.error('Failed to attach tool-discovered PR', {
       workspaceId: context.workspaceId,
+      outcome: 'error',
     });
   } finally {
     run?.attachments.delete(attachment);

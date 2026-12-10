@@ -21,7 +21,7 @@ type ObservePR = (
 ) => Promise<{ applied: boolean; fetched: boolean }>;
 
 /** `force` bypasses every automatic-refresh throttle; reserve it for explicit requests. */
-export type RefreshOptions = { force: boolean };
+export type RefreshOptions = { force: boolean; isCurrent?: () => boolean };
 
 export type PRSnapshotRefreshResult =
   | { success: true; snapshot: SnapshotData }
@@ -128,7 +128,7 @@ class PRSnapshotService extends EventEmitter {
     }
     const { prId } = attachment;
     this.emit(PR_URL_ATTACHED, { workspaceId, prId, prUrl } satisfies PRUrlAttachedEvent);
-    const result = await this.refreshPR({ workspaceId, prId });
+    const result = await this.refreshPR({ workspaceId, prId }, { force: true, isCurrent });
     return { outcome: 'attached', prId, syncStatus: result.success ? 'synced' : 'pending' };
   }
   async detachPR(target: { workspaceId: string; prId: string }) {
@@ -149,14 +149,20 @@ class PRSnapshotService extends EventEmitter {
     options: RefreshOptions = { force: true }
   ): Promise<PRSnapshotRefreshResult> {
     try {
+      if (options.isCurrent?.() === false) {
+        return { success: false, reason: 'stale_observation' };
+      }
       const pr = await this.workspace.findPR(target);
       if (!pr) {
         return { success: false, reason: 'no_pr_url' };
       }
-      if (!(await this.observeForRefresh(target, options))) {
+      if (options.isCurrent?.() === false || !(await this.observeForRefresh(target, options))) {
         return { success: false, reason: 'stale_observation' };
       }
       const current = await this.workspace.findPR(target);
+      if (options.isCurrent?.() === false) {
+        return { success: false, reason: 'stale_observation' };
+      }
       if (!current?.number) {
         return { success: false, reason: 'no_pr_url' };
       }

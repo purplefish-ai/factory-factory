@@ -47,9 +47,7 @@ export const workspacePrToolsRouter = router({
         url,
         isCurrent
       );
-      if (result.outcome === 'workspace_unavailable') {
-        requireCurrent(isCurrent);
-      }
+      requireCurrent(isCurrent);
       return { url, ...result };
     }),
   list: trustedLocalProcedure

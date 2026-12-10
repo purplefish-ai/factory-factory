@@ -5,6 +5,7 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
+import { Prisma as PrismaValues } from '@prisma-gen/client';
 import type { Prisma, PrismaClient } from '@prisma-gen/client';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
 import {
@@ -413,6 +414,42 @@ it('rejects stale worktree context even for an already-linked URL', async () => 
     ).toEqual({ outcome: 'workspace_unavailable' });
   }
   expect(await workspacePrAccessor.list(row.id)).toHaveLength(1);
+});
+
+it('returns workspace unavailable when the guarded insert loses its workspace', async () => {
+  const row = await workspace('agent-write-race');
+  const transaction = db.prisma.$transaction.bind(db.prisma);
+  vi.spyOn(db.prisma, '$transaction').mockImplementationOnce((operation) =>
+    transaction(async (tx) => {
+      const insert = vi.spyOn(tx.workspacePR, 'create').mockRejectedValueOnce(
+        new PrismaValues.PrismaClientKnownRequestError('No workspace matched the relation', {
+          code: 'P2025',
+          clientVersion: 'test',
+        })
+      );
+      try {
+        return await operation(tx);
+      } finally {
+        expect(insert).toHaveBeenCalledExactlyOnceWith({
+          data: {
+            url: 'https://github.com/org/repo/pull/88',
+            workspace: {
+              connect: { id: row.id, status: 'READY', worktreePath: '/tmp/w/agent-write-race' },
+            },
+          },
+          select: { id: true },
+        });
+      }
+    })
+  );
+  expect(
+    await workspacePrAccessor.attachToolDiscoveredPR(
+      row.id,
+      '/tmp/w/agent-write-race',
+      'https://github.com/org/repo/pull/88'
+    )
+  ).toEqual({ outcome: 'workspace_unavailable' });
+  expect(await workspacePrAccessor.list(row.id)).toEqual([]);
 });
 
 it('rejects a runtime that became inactive before inserting the new PR', async () => {

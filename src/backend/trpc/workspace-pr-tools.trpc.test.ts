@@ -111,6 +111,18 @@ describe('Workspace PR tools transport', () => {
     expect(f.list).not.toHaveBeenCalled();
   });
 
+  it('withholds a link result when the runtime stops before the response', async () => {
+    const f = fixture();
+    f.attach.mockImplementationOnce(async () => {
+      f.active.mockReturnValue(false);
+      return { outcome: 'attached', prId: 'pr', syncStatus: 'pending' };
+    });
+    await expect(f.caller(f.authorization).link({ url })).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+    });
+    expect(f.attach).toHaveBeenCalledOnce();
+  });
+
   it('rejects a runtime stopped during an asynchronous workspace lookup', async () => {
     const f = fixture();
     f.findWorkspace.mockImplementationOnce(async () => {

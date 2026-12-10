@@ -50,21 +50,21 @@ Files — `src/backend/services/workspace/resources/workspace-pr.accessor.ts`,
 `src/backend/orchestration/domain-bridges.orchestrator.ts`,
 `src/backend/interceptors/pr-detection.interceptor.ts`.
 
-- [ ] Add failing accessor and interceptor tests for concurrent direct detection
+- [x] Add failing accessor and interceptor tests for concurrent direct detection
       and registration, repeat registration, a detached URL, and a stale
       worktree. Assert one row and one attach event, preservation of a detach,
       and continued explicit human restore.
-- [ ] Evolve the existing tool-discovered write to return `attached`,
+- [x] Evolve the existing tool-discovered write to return `attached`,
       `already_linked`, `detached` or `workspace_unavailable`, with a `prId` for
       a stored row. In the transaction check READY status and the captured
       worktree, check equivalent URLs including tombstones, then insert if
       eligible. Keep the scheduler's independent discovery-claim checks.
-- [ ] Route direct tool result and recovered URL attachments through that
+- [x] Route direct tool result and recovered URL attachments through that
       operation. Refresh and publish the attachment event only for a new link.
       Return `synced` or `pending` for a stored active link according to the
       refresh result or existing snapshot. Keep the manual attach and restore
       behavior.
-- [ ] Run the accessor integration tests and focused interceptor suite. Include
+- [x] Run the accessor integration tests and focused interceptor suite. Include
       a GitHub fetch failure after a successful write and verify durable
       membership and pending sync.
 
@@ -76,27 +76,27 @@ Files — new `src/backend/mcp/workspace-pr-tools.ts` and
 `src/backend/app-context.ts`, existing ACP runtime-grant wiring and prompt
 builder.
 
-- [ ] Add route and stdio tests for absent, inactive and wrong-runtime grants,
+- [x] Add route and stdio tests for absent, inactive and wrong-runtime grants,
       extraneous workspace IDs, replay of a previous incarnation, parent/child
       isolation and tools available when child workspaces, Slack and widgets are
       disabled.
-- [ ] Extend the workspace MCP grant composition with an application-owned
+- [x] Extend the workspace MCP grant composition with an application-owned
       runtime lookup for PR tools. Bind the grant to session, workspace and
       incarnation. Keep one secret per runtime, clear it on exit or shutdown,
       and check currentness after async lookups and immediately before starting
       the attachment write. Scope the transport endpoints to trusted-local
       requests with the grant. Do not accept a workspace ID in tool input.
-- [ ] Advertise and dispatch the PR tools from one definition per tool. Add
+- [x] Advertise and dispatch the PR tools from one definition per tool. Add
       typed GET/POST framing reuse for these tools and the stdio server. Reuse
       the existing GitHub PR URL parser with a strict canonical-path check and
       return a structured result with URL, ID and outcome. Return useful typed
       tool errors for detached and unavailable targets.
-- [ ] Add a narrow workspace read for `list_linked_pull_requests`. Page by
+- [x] Add a narrow workspace read for `list_linked_pull_requests`. Page by
       stable PR ID with a default of 20 and a maximum of 50. Return URL, local
       PR ID, number, title, PR state, sync status and the next cursor. Exclude
       detached rows and observation blobs. Test paging and confirm zero GitHub
       requests.
-- [ ] Add a short conditional instruction at session launch to register the
+- [x] Add a short conditional instruction at session launch to register the
       exact URL after successful creation and report the URL to the owning
       session when the tool is unavailable. Verify tool discovery and calls in
       Claude and Codex, including an off-branch native subagent and a separate
@@ -160,6 +160,8 @@ root, including integration checks and an in-app run showing the association in
 the existing workspace PR menu. The nearest runtime and PR guides should record
 the tool surface, lifecycle scope and detach invariant.
 
-The dispatcher cleanup and linked Linear issue optimization are separate
-follow-ups. The PR release only needs the common operations, PR-tool
-registration and transport/grant changes above.
+The first release also includes child tool registration cleanup and the
+single-call linked Linear issue read. The browser witness uses scripted Claude
+and Codex providers, including a native Claude child reporting the exact URL to
+its owning session. Follow-up work covers live automatic capture and historical
+recovery.

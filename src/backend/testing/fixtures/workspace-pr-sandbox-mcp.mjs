@@ -14,6 +14,7 @@ const linkSchema = z.object({
 });
 const listSchema = z.object({
   items: z.array(z.object({ prId: z.string().min(1), url: z.url() })),
+  nextCursor: z.string().min(1).nullable(),
 });
 
 export function linkClaudeSandboxWorkspacePr(mcpServers, number) {
@@ -34,14 +35,30 @@ export function linkSandboxWorkspacePr(rawConfig, number) {
       throw new Error(link.content.map(({ text }) => text).join(' '));
     }
     const linked = linkSchema.parse(link.structuredContent);
-    const list = toolReply.parse(await call('list_linked_pull_requests', {}));
-    if (list.isError) {
-      throw new Error(list.content.map(({ text }) => text).join(' '));
+    if (linked.url !== url) {
+      throw new Error('Workspace MCP returned a different pull request URL.');
     }
-    const { items } = listSchema.parse(list.structuredContent);
-    if (linked.url !== url || !items.some((pr) => pr.prId === linked.prId && pr.url === url)) {
-      throw new Error('The linked pull request was missing from the workspace list.');
-    }
-    return `Registered and verified pull request #${number}.`;
+
+    const seenCursors = new Set();
+    let cursor = null;
+    do {
+      const list = toolReply.parse(
+        await call('list_linked_pull_requests', cursor ? { cursor } : {})
+      );
+      if (list.isError) {
+        throw new Error(list.content.map(({ text }) => text).join(' '));
+      }
+      const page = listSchema.parse(list.structuredContent);
+      if (page.items.some((pr) => pr.prId === linked.prId && pr.url === url)) {
+        return `Registered and verified pull request #${number}.`;
+      }
+      cursor = page.nextCursor;
+      if (cursor && seenCursors.has(cursor)) {
+        throw new Error('Workspace MCP repeated a pull request list cursor.');
+      }
+      seenCursors.add(cursor);
+    } while (cursor);
+
+    throw new Error('The linked pull request was missing from the workspace list.');
   });
 }

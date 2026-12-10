@@ -415,26 +415,41 @@ class WorkspacePRAccessor {
     if (isCurrent?.() === false) {
       return { outcome: 'workspace_unavailable' };
     }
-    return prisma.$transaction(async (tx) => {
-      const workspace = await tx.workspace.findUnique({
-        where: { id: workspaceId, status: 'READY', worktreePath: workingDir },
-        select: { id: true },
+    const eligibleWorkspace = {
+      id: workspaceId,
+      status: 'READY',
+      worktreePath: workingDir,
+    } as const;
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const workspace = await tx.workspace.findUnique({
+          where: eligibleWorkspace,
+          select: { id: true },
+        });
+        if (!workspace) {
+          return { outcome: 'workspace_unavailable' };
+        }
+        const existing = findEquivalentPR(await loadPRUrlRows(tx, workspaceId), url);
+        if (isCurrent?.() === false) {
+          return { outcome: 'workspace_unavailable' };
+        }
+        if (existing) {
+          return existing.detachedAt
+            ? { outcome: 'detached', prId: existing.id }
+            : { outcome: 'already_linked', prId: existing.id, syncedAt: existing.syncedAt };
+        }
+        const pr = await tx.workspacePR.create({
+          data: { url, workspace: { connect: eligibleWorkspace } },
+          select: { id: true },
+        });
+        return { outcome: 'attached', prId: pr.id };
       });
-      if (!workspace) {
+    } catch (error) {
+      if (error instanceof PrismaValues.PrismaClientKnownRequestError && error.code === 'P2025') {
         return { outcome: 'workspace_unavailable' };
       }
-      const existing = findEquivalentPR(await loadPRUrlRows(tx, workspaceId), url);
-      if (isCurrent?.() === false) {
-        return { outcome: 'workspace_unavailable' };
-      }
-      if (existing) {
-        return existing.detachedAt
-          ? { outcome: 'detached', prId: existing.id }
-          : { outcome: 'already_linked', prId: existing.id, syncedAt: existing.syncedAt };
-      }
-      const pr = await tx.workspacePR.create({ data: { workspaceId, url }, select: { id: true } });
-      return { outcome: 'attached', prId: pr.id };
-    });
+      throw error;
+    }
   }
   detach(target: WorkspacePRIdentity) {
     return prisma.$transaction(async (tx) => {

@@ -161,11 +161,13 @@ describe('ACP workspace MCP grants', () => {
   });
 
   it('shares the Slack and PR grant when widgets are disabled', async () => {
-    const { runtime, prepare, prepareSlack, prepareWidget } = workspaceMcpGrantFixture(false);
+    const { runtime, prepare, prepareSlack, prepareWidget, prGrants } =
+      workspaceMcpGrantFixture(false);
+    const token = `ffst_${'c'.repeat(43)}`;
     const grant = {
-      token: 'slack-only-token',
+      token,
       canReply: false,
-      environment: { [slackThreadMcpGrantEnv]: 'slack-only-token', [slackThreadMcpReplyEnv]: '0' },
+      environment: { [slackThreadMcpGrantEnv]: token, [slackThreadMcpReplyEnv]: '0' },
       revoke: vi.fn(),
     };
     prepareSlack.mockResolvedValue(grant);
@@ -174,6 +176,7 @@ describe('ACP workspace MCP grants', () => {
       token: grant.token,
       environment: { ...grant.environment, [workspacePrMcpGrantEnv]: grant.token },
     });
+    expect(prGrants?.authorize(`Bearer ${token}`)?.workspaceId).toBe(runtime.workspaceId);
     expect(prepareWidget).not.toHaveBeenCalled();
   });
 });

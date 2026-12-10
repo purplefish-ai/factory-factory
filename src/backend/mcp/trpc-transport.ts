@@ -40,7 +40,8 @@ async function callTrpc(
       method,
       headers,
       ...(method === 'POST' ? { body: payload } : {}),
-      ...(options ? { redirect: 'error', signal: AbortSignal.timeout(45_000) } : {}),
+      ...(options ? { redirect: 'error' } : {}),
+      signal: AbortSignal.timeout(45_000),
     });
     const body = trpcResponseSchema.parse(await res.json());
     if (!res.ok || body.error) {
