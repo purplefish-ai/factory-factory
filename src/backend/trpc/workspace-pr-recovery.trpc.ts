@@ -1,8 +1,4 @@
 import {
-  applyWorkspacePRRecovery,
-  previewWorkspacePRRecovery,
-} from '@/backend/orchestration/pull-requests/workspace-pr-recovery';
-import {
   workspacePrRecoveryApplyInputSchema,
   workspacePrRecoveryApplyResultSchema,
   workspacePrRecoveryPreviewInputSchema,
@@ -16,12 +12,12 @@ export const workspacePrRecoveryRouter = router({
     .input(workspacePrRecoveryPreviewInputSchema)
     .output(workspacePrRecoveryPreviewResultSchema)
     .query(({ ctx, input, signal }) =>
-      previewWorkspacePRRecovery(ctx.appContext.services, input, signal)
+      ctx.appContext.services.workspacePrRecovery.preview(input, signal)
     ),
   applySelected: trustedLocalProcedure
     .input(workspacePrRecoveryApplyInputSchema)
     .output(workspacePrRecoveryApplyResultSchema)
     .mutation(({ ctx, input, signal }) =>
-      applyWorkspacePRRecovery(ctx.appContext.services, input, signal)
+      ctx.appContext.services.workspacePrRecovery.applySelected(input, signal)
     ),
 });

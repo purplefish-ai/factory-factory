@@ -1,5 +1,10 @@
 import type { z } from 'zod';
-import type { ApplicationServices } from '@/backend/app-context';
+import type { githubCLIService, prSnapshotService } from '@/backend/services/github';
+import type { SessionDataService } from '@/backend/services/session';
+import type {
+  workspaceDataService,
+  workspacePrSnapshotService,
+} from '@/backend/services/workspace';
 import type {
   workspacePrRecoveryApplyInputSchema,
   workspacePrRecoveryApplyResultSchema,
@@ -14,25 +19,16 @@ import {
 
 type RecoveryServices = {
   sessionDataService: Pick<
-    ApplicationServices['sessionDataService'],
+    SessionDataService,
     | 'findAgentSessionsByWorkspaceId'
     | 'findClosedSessionsByWorkspaceId'
     | 'readClosedSessionProviderIdentity'
     | 'readClaudeToolHistory'
   >;
-  workspaceDataService: Pick<ApplicationServices['workspaceDataService'], 'findPRRecoveryContext'>;
-  workspacePrSnapshotService: Pick<
-    ApplicationServices['workspacePrSnapshotService'],
-    'findPRAssociationsByUrl'
-  >;
-  githubCLIService: Pick<
-    ApplicationServices['githubCLIService'],
-    'getPRCreationDetails' | 'findRecentlyCreatedPR'
-  >;
-  prSnapshotService: Pick<
-    ApplicationServices['prSnapshotService'],
-    'attachToolDiscoveredPRAndRefresh'
-  >;
+  workspaceDataService: Pick<typeof workspaceDataService, 'findPRRecoveryContext'>;
+  workspacePrSnapshotService: Pick<typeof workspacePrSnapshotService, 'findPRAssociationsByUrl'>;
+  githubCLIService: Pick<typeof githubCLIService, 'getPRCreationDetails' | 'findRecentlyCreatedPR'>;
+  prSnapshotService: Pick<typeof prSnapshotService, 'attachToolDiscoveredPRAndRefresh'>;
 };
 type Scope = z.infer<typeof workspacePrRecoveryPreviewInputSchema>;
 type PreviewResult = z.infer<typeof workspacePrRecoveryPreviewResultSchema>;
@@ -402,4 +398,13 @@ export async function applyWorkspacePRRecovery(
     }
   }
   return outcomes;
+}
+
+export function createWorkspacePrRecovery(getServices: () => RecoveryServices) {
+  return {
+    preview: (input: Scope, signal?: AbortSignal) =>
+      previewWorkspacePRRecovery(getServices(), input, signal),
+    applySelected: (input: ApplyInput, signal?: AbortSignal) =>
+      applyWorkspacePRRecovery(getServices(), input, signal),
+  };
 }

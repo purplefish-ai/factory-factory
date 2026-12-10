@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
-import type { ApplicationServices } from '@/backend/app-context';
 import { getGithubMcpCreatedPrUrl } from '@/backend/interceptors/github-mcp-pr-result';
 import {
   canCorroborateShellPRCreate,
@@ -12,14 +11,16 @@ import {
   shellPRCreateReportedFailure,
 } from '@/backend/interceptors/shell-pr-result';
 import type { ToolEvent } from '@/backend/interceptors/types';
+import type { SessionDataService } from '@/backend/services/session';
+import type { workspaceDataService } from '@/backend/services/workspace';
 import { parseGitHubPRLink } from '@/shared/github-pr-preview';
 import type { GithubRepo } from '@/shared/github-url';
 
 type WorkspaceContext = NonNullable<
-  Awaited<ReturnType<ApplicationServices['workspaceDataService']['findPRRecoveryContext']>>
+  Awaited<ReturnType<(typeof workspaceDataService)['findPRRecoveryContext']>>
 >;
 type Transcript = Awaited<
-  ReturnType<ApplicationServices['sessionDataService']['readClaudeToolHistory']>
+  ReturnType<SessionDataService['readClaudeToolHistory']>
 >['transcripts'][number];
 type Tool = Transcript['tools'][number];
 

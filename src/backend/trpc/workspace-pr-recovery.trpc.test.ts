@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '@/backend/app-context';
+import { createWorkspacePrRecovery } from '@/backend/orchestration/pull-requests/workspace-pr-recovery';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { createContext } from './trpc';
 import { workspacePrRecoveryRouter } from './workspace-pr-recovery.trpc';
@@ -15,14 +16,18 @@ const scope = {
 function fixture(ip = '127.0.0.1') {
   const findPRRecoveryContext = vi.fn().mockResolvedValue(null);
   const attachToolDiscoveredPRAndRefresh = vi.fn();
+  const services = {
+    configService: {
+      getCorsConfig: () => ({ allowedOrigins: [], trustedLocalCidrs: [] }),
+      getBackendHost: () => 'localhost',
+    },
+    workspaceDataService: { findPRRecoveryContext },
+    prSnapshotService: { attachToolDiscoveredPRAndRefresh },
+  };
   const appContext = unsafeCoerce<AppContext>({
     services: {
-      configService: {
-        getCorsConfig: () => ({ allowedOrigins: [], trustedLocalCidrs: [] }),
-        getBackendHost: () => 'localhost',
-      },
-      workspaceDataService: { findPRRecoveryContext },
-      prSnapshotService: { attachToolDiscoveredPRAndRefresh },
+      ...services,
+      workspacePrRecovery: createWorkspacePrRecovery(() => unsafeCoerce(services)),
     },
   });
   const caller = workspacePrRecoveryRouter.createCaller(

@@ -107,7 +107,14 @@ describe('prDetectionInterceptor', () => {
         outcome: result instanceof Error ? 'error' : result.outcome,
         ...(result instanceof Error ? { errorCode: 'P2002' } : {}),
       };
-      expect({ debug, warn, error }[level]).toHaveBeenCalledExactlyOnceWith(message, expected);
+      const outcomeCalls = { debug, warn, error }[level].mock.calls.filter(
+        ([loggedMessage]) => loggedMessage === message
+      );
+      expect(outcomeCalls).toEqual([[message, expected]]);
+      const logs = JSON.stringify([...debug.mock.calls, ...warn.mock.calls, ...error.mock.calls]);
+      expect(logs).not.toContain('private command');
+      expect(logs).not.toContain('private output');
+      expect(logs).not.toContain('https://github.com/org/repo/pull/42');
     }
   );
 
