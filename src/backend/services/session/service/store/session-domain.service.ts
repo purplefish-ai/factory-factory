@@ -8,7 +8,6 @@ import type {
   SessionDeltaEvent,
 } from '@/shared/acp-protocol';
 import { MessageState } from '@/shared/acp-protocol';
-import { parseAcpPlanNotification } from '@/shared/acp-protocol/task-plan';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
@@ -51,6 +50,7 @@ import type {
   SessionStore,
 } from './session-store.types';
 import { existingSubmission, rejectionEvent, retainSubmissionOptions } from './session-submission';
+import { applySessionPlanEvent } from './session-task-plan';
 import {
   appendClaudeEvent,
   commitSentUserMessageWithOrder,
@@ -247,11 +247,11 @@ export class SessionDomainService extends EventEmitter {
   }
 
   emitDelta(sessionId: string, event: SessionDeltaEvent): void {
-    if (event.type === 'task_notification') {
-      const plan = parseAcpPlanNotification(event.message);
-      if (plan) {
-        this.registry.getOrCreateActive(sessionId).taskPlan = plan;
-      }
+    if (
+      (event.type === 'task_notification' || event.type === 'acp_plan_operation') &&
+      !applySessionPlanEvent(event, this.registry, sessionId)
+    ) {
+      return;
     }
     if (event.type === 'slash_commands') {
       this.registry.getOrCreateActive(sessionId).liveSlashCommands = structuredClone(
@@ -923,6 +923,7 @@ export class SessionDomainService extends EventEmitter {
   resetProviderHistory(sessionId: string, providerSessionId: string): void {
     const store = this.historyFences.repair(sessionId, providerSessionId);
     store.taskPlan = undefined;
+    store.acpPlans = undefined;
     this.clearHistoryRetryCooldown(sessionId);
     // Stop evidence belongs to the AgentSession; provider messages belong to the archived identity.
     this.replaceTranscript(sessionId, store.transcript.filter(survivesProviderIdentityRollover));

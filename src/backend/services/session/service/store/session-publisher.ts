@@ -46,6 +46,7 @@ export class SessionPublisher {
       pendingInteractiveRequest: store.pendingInteractiveRequest,
       sessionRuntime: store.runtime,
       taskPlan: store.taskPlan ? structuredClone(store.taskPlan) : null,
+      ...(store.acpPlans && { acpPlans: store.acpPlans }),
       ...(options?.loadRequestId ? { loadRequestId: options.loadRequestId } : {}),
     };
 

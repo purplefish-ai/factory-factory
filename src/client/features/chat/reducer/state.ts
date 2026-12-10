@@ -26,6 +26,7 @@ function createBaseResetState(): Pick<
   | 'tokenStats'
   | 'countedResultOrders'
   | 'acpPlan'
+  | 'acpPlans'
   | 'acpConfigOptions'
 > {
   // Note: slashCommands is intentionally NOT reset here.
@@ -54,6 +55,7 @@ function createBaseResetState(): Pick<
     tokenStats: createEmptyTokenStats(),
     countedResultOrders: new Set(),
     acpPlan: null,
+    acpPlans: null,
     acpConfigOptions: null,
   };
 }
@@ -165,6 +167,7 @@ export function createInitialChatState(overrides?: Partial<ChatState>): ChatStat
     tokenStats: createEmptyTokenStats(),
     countedResultOrders: new Set(),
     acpPlan: null,
+    acpPlans: null,
     acpConfigOptions: null,
     ...overrides,
   };

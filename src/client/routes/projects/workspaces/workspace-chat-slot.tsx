@@ -98,6 +98,7 @@ function useTranscriptView(
     transcriptHistory,
     transcriptPageBoundaries,
     acpPlan,
+    acpPlans,
     latestThinking,
     pendingMessages,
   } = session;
@@ -107,6 +108,7 @@ function useTranscriptView(
       history: transcriptHistory,
       pageBoundaries: transcriptPageBoundaries,
       acpPlan,
+      acpPlans,
       latestThinking,
       pendingMessages,
       scroll,
@@ -116,6 +118,7 @@ function useTranscriptView(
       transcriptHistory,
       transcriptPageBoundaries,
       acpPlan,
+      acpPlans,
       latestThinking,
       pendingMessages,
       scroll,

@@ -224,6 +224,31 @@ describe('AcpEventProcessor replay suppression', () => {
     domain.clearAllSessions();
   });
 
+  it('restores identified plans while other provider replay is suppressed', () => {
+    const { domain, sendUpdate } = setup();
+    const steps = {
+      type: 'items' as const,
+      planId: 'steps',
+      entries: [{ content: 'Verify', status: 'in_progress' as const, priority: 'medium' as const }],
+    };
+    const plan = { type: 'markdown' as const, planId: 'notes', content: '# Restart' };
+    sendUpdate({ sessionUpdate: 'plan_update', plan: steps });
+    sendUpdate({ sessionUpdate: 'plan_update', plan });
+    sendUpdate({ sessionUpdate: 'plan_removed', planId: steps.planId });
+    expect(
+      domain.prepareLoad(SESSION_ID, {
+        phase: 'idle',
+        processState: 'alive',
+        activity: 'IDLE',
+        updatedAt: '2026-10-30T00:00:00Z',
+      }).replayEvents
+    ).toContainEqual({
+      type: 'acp_plan_snapshot',
+      acpPlans: { plans: [plan], supersedesLegacyChecklist: true },
+    });
+    domain.clearAllSessions();
+  });
+
   it('keeps replay suppressed while background activity exists without a live prompt', () => {
     const { domain, processor, sendUpdate, startPrompt } = setup(true);
     sendUpdate({

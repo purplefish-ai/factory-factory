@@ -77,6 +77,7 @@ describe('AcpRuntimeManager', () => {
         expect.objectContaining({
           protocolVersion: 1,
           clientCapabilities: {
+            plan: {},
             session: { compaction: {}, notices: {} },
             subagents: {},
             elicitation: { form: {}, url: {} },

@@ -11,7 +11,7 @@ import {
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import { GroupedMessageItemRenderer } from './agent-activity';
 import { SessionActivityIndicator } from './session-activity-indicator';
-import { TodoPanel } from './todo-panel';
+import { IdentifiedPlanPanels, TodoPanel } from './todo-panel';
 import type { TranscriptDisplayProps } from './transcript-display.types';
 import { useTodoTracker } from './use-todo-tracker';
 
@@ -140,7 +140,14 @@ export function TranscriptTail({
 }) {
   const { work, running, loadingSession, initBanner } = props;
   useReconcileSessionTargetStops(props.controlSessionId, 'task', work?.backgroundTasks);
-  const todoState = useTodoTracker(props.messages, props.acpPlan);
+  const todoState = useTodoTracker(
+    props.messages,
+    props.acpPlan,
+    !props.acpPlans?.supersedesLegacyChecklist
+  );
+  const visiblePlans = props.acpPlans?.plans.some((plan) =>
+    plan.type === 'items' ? plan.entries.length > 0 : plan.content.trim().length > 0
+  );
   const background = Boolean(
     work && (work.backgroundTasks.length || work.runningSubagents || work.activeGoals)
   );
@@ -148,6 +155,7 @@ export function TranscriptTail({
   const starting = props.startingSession && !running && !loadingSession && !initializing;
   const idleEmpty =
     todoState.todos.length === 0 &&
+    !visiblePlans &&
     !hasVisibleMessages &&
     !running &&
     !background &&
@@ -177,7 +185,12 @@ export function TranscriptTail({
           </Button>
         </div>
       )}
-      {!loadingSession && <TodoPanel todoState={todoState} />}
+      {!loadingSession && (
+        <>
+          <TodoPanel todoState={todoState} />
+          {props.acpPlans && <IdentifiedPlanPanels plans={props.acpPlans.plans} />}
+        </>
+      )}
       {(initializing || loadingSession || starting) && <TranscriptStartupIndicator props={props} />}
       {(running || background) && (
         <SessionActivityIndicator

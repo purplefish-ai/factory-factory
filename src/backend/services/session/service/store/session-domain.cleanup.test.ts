@@ -47,37 +47,67 @@ it.each([false, true])(
     }
   }
 );
-it('queue cleanup does not activate a preservation-only store or prevent its expiration', async () => {
-  vi.useFakeTimers();
-  const { domain, stores, publish } = fixture();
-  domain.failMessage(
-    'preserved',
-    {
-      id: 'failed',
-      text: 'Recover draft',
-      timestamp: '',
-      settings: {
-        selectedModel: null,
-        reasoningEffort: null,
-        thinkingEnabled: false,
-        planModeEnabled: false,
-      },
-    },
-    'Stopped'
-  );
-  domain.clearSession('preserved', { preserveRejections: true });
-  const captured = stores.at(-1);
-  if (!captured) {
-    throw new Error('Missing preserved store');
-  }
+const lateCleanupOperations = [
+  {
+    name: 'queue cleanup',
+    cleanup: (domain: SessionDomainService, id: string) =>
+      domain.clearQueuedWork(id, { emitSnapshot: true }),
+  },
+  {
+    name: 'unknown plan removal',
+    cleanup: (domain: SessionDomainService, id: string) =>
+      domain.emitDelta(id, {
+        type: 'acp_plan_operation',
+        operation: { sessionUpdate: 'plan_removed', planId: 'missing-plan' },
+      }),
+  },
+];
+
+it.each(lateCleanupOperations)('$name does not allocate a missing store', ({ cleanup }) => {
+  const { domain, lookup, publish } = fixture();
+  lookup.mockClear();
   publish.mockClear();
-  domain.clearQueuedWork('preserved', { emitSnapshot: true });
-  expect(domain.getQueueLength('preserved')).toBe(0);
-  expect(captured.registry.isCurrentStore('preserved', captured.store)).toBe(true);
-  await vi.advanceTimersByTimeAsync(60_001);
-  expect(captured.registry.isCurrentStore('preserved', captured.store)).toBe(false);
+  cleanup(domain, 'missing');
+  expect(lookup).not.toHaveBeenCalled();
   expect(publish).not.toHaveBeenCalled();
 });
+
+it.each(lateCleanupOperations)(
+  '$name does not activate a preservation-only store',
+  async ({ cleanup }) => {
+    vi.useFakeTimers();
+    const { domain, stores, lookup, publish } = fixture();
+    domain.failMessage(
+      'preserved',
+      {
+        id: 'failed',
+        text: 'Recover draft',
+        timestamp: '',
+        settings: {
+          selectedModel: null,
+          reasoningEffort: null,
+          thinkingEnabled: false,
+          planModeEnabled: false,
+        },
+      },
+      'Stopped'
+    );
+    domain.clearSession('preserved', { preserveRejections: true });
+    const captured = stores.at(-1);
+    if (!captured) {
+      throw new Error('Missing preserved store');
+    }
+    lookup.mockClear();
+    publish.mockClear();
+    cleanup(domain, 'preserved');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(domain.getQueueLength('preserved')).toBe(0);
+    expect(captured.registry.isCurrentStore('preserved', captured.store)).toBe(true);
+    await vi.advanceTimersByTimeAsync(60_001);
+    expect(captured.registry.isCurrentStore('preserved', captured.store)).toBe(false);
+    expect(publish).not.toHaveBeenCalled();
+  }
+);
 
 it('expires a hook warning retained after the runtime and viewers have left', () => {
   vi.useFakeTimers();

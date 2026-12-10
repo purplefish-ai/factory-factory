@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { GroupedMessageItem } from '@/lib/chat-protocol';
+import type { AcpPlanCollection } from '@/shared/acp-protocol/task-plan';
 import type { SessionWorkState } from '@/shared/session-runtime';
 import type { WorkspaceInitBanner } from '@/shared/workspace-init';
 import type { AcpPlanState, PendingMessageContent } from './reducer';
@@ -13,6 +14,7 @@ export interface TranscriptDisplayProps {
   /** Local sends awaiting server confirmation, shown immediately in the transcript. */
   pendingMessages?: ReadonlyMap<string, PendingMessageContent>;
   acpPlan?: AcpPlanState | null;
+  acpPlans?: AcpPlanCollection | null;
   running: boolean;
   work?: SessionWorkState;
   /** Present only while connected to this live session. */

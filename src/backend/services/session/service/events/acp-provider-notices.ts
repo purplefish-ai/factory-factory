@@ -54,6 +54,8 @@ export class AcpProviderNotices {
       case 'tool_call':
       case 'tool_call_update':
       case 'plan':
+      case 'plan_update':
+      case 'plan_removed':
         break;
       default:
         return;

@@ -8,7 +8,9 @@ export function isReplayExemptSessionUpdate(update: AcpSessionUpdateEvent['updat
   return (
     update.sessionUpdate === 'session_info_update' ||
     update.sessionUpdate === 'usage_update' ||
-    update.sessionUpdate === 'plan'
+    update.sessionUpdate === 'plan' ||
+    update.sessionUpdate === 'plan_update' ||
+    update.sessionUpdate === 'plan_removed'
   );
 }
 

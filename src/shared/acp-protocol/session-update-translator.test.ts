@@ -462,6 +462,31 @@ describe('AcpEventTranslator', () => {
     });
   });
 
+  it.each([
+    {
+      sessionUpdate: 'plan_update',
+      plan: {
+        type: 'markdown',
+        planId: 'private id',
+        content: '📄'.repeat(28_000),
+        path: '/private/project/plan.md',
+      },
+      issueCode: 'custom',
+    },
+    {
+      sessionUpdate: 'plan_removed',
+      planId: 'private id'.repeat(40),
+      issueCode: 'too_big',
+    },
+  ] as const)('logs a redacted warning for invalid $sessionUpdate', ({ issueCode, ...update }) => {
+    const { translator, logger } = createTranslator();
+    expect(translator.translateSessionUpdate(update)).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('Invalid ACP plan operation', {
+      sessionUpdate: update.sessionUpdate,
+      issueCodes: [issueCode],
+    });
+  });
+
   describe('available_commands_update', () => {
     it('emits slash_commands with mapped CommandInfo', () => {
       const { translator } = createTranslator();
