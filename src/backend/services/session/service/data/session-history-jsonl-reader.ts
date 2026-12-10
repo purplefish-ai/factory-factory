@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs';
+import type { FileHandle } from 'node:fs/promises';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
 
 const NEWLINE = 0x0a;
@@ -17,13 +18,21 @@ export async function readNonEmptyJsonlLines(params: {
   onError: (error: unknown) => void;
   containing?: string;
   chunkBytes?: number;
+  /** Last allowed byte, inclusive, for reading a bounded file snapshot. */
+  end?: number;
+  file?: FileHandle;
   isCurrent?: () => boolean;
 }): Promise<void> {
   try {
     assertHistoryReadCurrent(params.isCurrent);
     const needle = params.containing === undefined ? null : jsonStringBytes(params.containing);
     let linesBeforeBlock = 0;
-    for await (const block of readLineAlignedBlocks(params.filePath, params.chunkBytes)) {
+    for await (const block of readLineAlignedBlocks(
+      params.filePath,
+      params.chunkBytes,
+      params.end,
+      params.file
+    )) {
       let scanned = 0;
       let budgetUntil = performance.now() + 16;
       let processed = 0;
@@ -76,9 +85,14 @@ function assertHistoryReadCurrent(isCurrent?: () => boolean): void {
  */
 async function* readLineAlignedBlocks(
   filePath: string,
-  chunkBytes = DEFAULT_CHUNK_BYTES
+  chunkBytes = DEFAULT_CHUNK_BYTES,
+  end?: number,
+  file?: FileHandle
 ): AsyncGenerator<Buffer> {
-  const stream = createReadStream(filePath, { highWaterMark: chunkBytes });
+  const options = { highWaterMark: chunkBytes, end };
+  const stream = file
+    ? file.createReadStream({ ...options, start: 0, autoClose: false })
+    : createReadStream(filePath, options);
   let pending: Buffer[] = [];
   try {
     for await (const chunk of stream as AsyncIterable<Buffer>) {

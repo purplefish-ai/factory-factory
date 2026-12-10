@@ -41,6 +41,7 @@ import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import type { PRTarget } from '@/shared/pr-monitoring';
 import type { Prisma, SessionProvider } from '@prisma-gen/client';
+import { claudeSessionHistoryLoaderService } from './session-history-loader.service';
 import {
   sessionProviderResolverService,
   type SessionProviderResolverService,
@@ -227,6 +228,12 @@ class SessionDataImplementation {
     return (await agentSessionAccessor.findByWorkspaceId(workspaceId, filters)).map(
       toAgentSessionSummaryRecord
     );
+  }
+
+  readClaudeToolHistory(
+    input: Parameters<typeof claudeSessionHistoryLoaderService.readToolHistory>[0]
+  ) {
+    return claudeSessionHistoryLoaderService.readToolHistory(input);
   }
 
   /** Caller has frozen the account under its reservation; never allocate or re-enter it here. */
@@ -467,9 +474,10 @@ class SessionDataImplementation {
 
   findClosedSessionsByWorkspaceId(
     workspaceId: string,
-    limit: number
+    limit: number,
+    history?: Parameters<typeof closedSessionAccessor.findByWorkspaceId>[2]
   ): Promise<ClosedSessionRecord[]> {
-    return closedSessionAccessor.findByWorkspaceId(workspaceId, limit);
+    return closedSessionAccessor.findByWorkspaceId(workspaceId, limit, history);
   }
 
   findClosedSessionByIdWithWorkspace(id: string): Promise<ClosedSessionWithWorkspace | null> {
@@ -480,8 +488,8 @@ class SessionDataImplementation {
     return readClosedSessionTranscript(id);
   }
 
-  readClosedSessionProviderIdentity(id: string) {
-    return readClosedSessionProviderIdentity(id);
+  readClosedSessionProviderIdentity(id: string, options?: { headerOnly?: boolean }) {
+    return readClosedSessionProviderIdentity(id, options);
   }
 
   deleteClosedSession(id: string): Promise<ClosedSessionRecord> {

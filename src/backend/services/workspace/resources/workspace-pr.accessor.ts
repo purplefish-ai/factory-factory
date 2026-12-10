@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import type { PRDiscoveryClaim, WorkspacePRIdentity } from '@/backend/services/workspace/types';
 import type { CIStatus, PRState } from '@/shared/core';
@@ -183,8 +184,17 @@ function prUrlSuffix(url: string): string {
 }
 
 const REVIEW_LOOKUP_CHUNK = 200;
+const PR_ASSOCIATION_LOOKUP_CHUNK = 200;
 
 type PRUrlRow = { id: string; url: string; detachedAt: Date | null; syncedAt: Date | null };
+const prAssociationRowsSchema = z.array(
+  z.object({
+    id: z.string(),
+    url: z.string(),
+    detachedAt: z.coerce.date().nullable(),
+    syncedAt: z.coerce.date().nullable(),
+  })
+);
 
 /** Load a workspace's associations once so a batch of URLs reuses them. */
 function loadPRUrlRows(tx: Prisma.TransactionClient, workspaceId: string): Promise<PRUrlRow[]> {
@@ -383,6 +393,45 @@ class WorkspacePRAccessor {
       orderBy: { id: 'asc' },
       take: limit + 1,
     });
+  }
+  async findPRAssociationsByUrl(workspaceId: string, urls: readonly string[]) {
+    const associations = new Map<string, PRUrlRow | null>();
+    const distinctUrls = [...new Set(urls)];
+    for (let index = 0; index < distinctUrls.length; index += PR_ASSOCIATION_LOOKUP_CHUNK) {
+      const chunk = distinctUrls.slice(index, index + PR_ASSOCIATION_LOOKUP_CHUNK);
+      const variants = new Set<string>();
+      const exactUrls: string[] = [];
+      for (const url of chunk) {
+        if (PR_URL_PATTERN.test(url)) {
+          const key = prUrlKey(url);
+          // Match prUrlKey's scheme, case and optional trailing-slash equivalence.
+          variants.add(`https://${key}`);
+          variants.add(`https://${key}/`);
+          variants.add(`http://${key}`);
+          variants.add(`http://${key}/`);
+        } else {
+          exactUrls.push(url);
+        }
+      }
+      const predicates = [];
+      if (variants.size > 0) {
+        predicates.push(PrismaValues.sql`lower("url") IN (${PrismaValues.join([...variants])})`);
+      }
+      if (exactUrls.length > 0) {
+        predicates.push(PrismaValues.sql`"url" IN (${PrismaValues.join(exactUrls)})`);
+      }
+      const rows = prAssociationRowsSchema.parse(
+        await prisma.$queryRaw`
+        SELECT "id", "url", "detachedAt", "syncedAt" FROM "WorkspacePR"
+        WHERE "workspaceId" = ${workspaceId} AND (${PrismaValues.join(predicates, ' OR ')})
+        ORDER BY "id" ASC
+      `
+      );
+      for (const url of chunk) {
+        associations.set(url, findEquivalentPR(rows, url));
+      }
+    }
+    return associations;
   }
   findByIdentity(target: WorkspacePRIdentity): Promise<WorkspacePRRecord | null> {
     return prisma.workspacePR.findFirst({

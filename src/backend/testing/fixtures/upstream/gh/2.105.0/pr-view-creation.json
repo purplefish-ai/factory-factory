@@ -1,0 +1,22 @@
+{
+  "description": "Minimal creation metadata for verifying historical PR evidence (merged pull request).",
+  "deviation": "This query shape was captured with gh 2.106.1. It uses the same public PR and scrubbed aliases as pr-view-full.json.",
+  "args": [
+    "pr",
+    "view",
+    "3349",
+    "--repo",
+    "example-owner/example-repo",
+    "--json",
+    "url,createdAt,headRefName,baseRefName"
+  ],
+  "exitCode": 0,
+  "stdoutFormat": "json",
+  "stdout": {
+    "baseRefName": "main",
+    "createdAt": "2026-01-01T00:10:00Z",
+    "headRefName": "branch-2",
+    "url": "https://github.com/example-owner/example-repo/pull/3349"
+  },
+  "stderr": "<string>"
+}

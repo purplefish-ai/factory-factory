@@ -15,6 +15,7 @@ export interface InterceptorContext {
   workspaceId: string;
   workingDir: string;
   timestamp: Date;
+  provider?: 'CLAUDE' | 'CODEX';
   /** Set when a native sub-agent of the session ran the tool, not the session itself. */
   subagentId?: string;
 }

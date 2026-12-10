@@ -16,6 +16,7 @@ import { bindIssueMonitoringSession } from '@/backend/orchestration/pull-request
 import { createRatchetService } from '@/backend/orchestration/pull-requests/ratchet-dependencies';
 import { listVisibleReviewRequests } from '@/backend/orchestration/pull-requests/review-requests.orchestrator';
 import { schedulerService } from '@/backend/orchestration/pull-requests/scheduler.service';
+import { createWorkspacePrRecovery } from '@/backend/orchestration/pull-requests/workspace-pr-recovery';
 import {
   createEventCollectorOrchestrator,
   type EventCollectorOrchestrator,
@@ -197,6 +198,7 @@ import {
 import { workspaceGitStateService } from './services/workspace-git-state.service';
 
 export type ApplicationServices = BridgeServices & {
+  workspacePrRecovery: ReturnType<typeof createWorkspacePrRecovery>;
   workspaceInitQueue: typeof workspaceInitQueue;
   getWorkspaceInitQueuePosition: typeof getWorkspaceInitQueuePosition;
   expectWorkspaceSlotRequest: typeof expectWorkspaceSlotRequest;
@@ -581,6 +583,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     newProject: createNewProjectService(() => services),
     prFetchCoordinator,
     prSnapshotService,
+    workspacePrRecovery: createWorkspacePrRecovery(() => services),
     prObservationService,
     ratchetService: createRatchetService(() => services),
     rateLimiter,

@@ -33,8 +33,16 @@ const create =
   'gh pr create --base main --head user/feature --title Test --body-file .tmp/pr-body.md';
 const display =
   'gh pr view user/feature --json number,url,isDraft --jq \'"\\(.number) \\(.url) draft=\\(.isDraft)"\'';
+const exactHeadView = 'gh pr view user/feature --json number,url,isDraft,state';
+const viewOutput = `Usage: gh event listen\n{"number":42,"url":"${url}","state":"OPEN","isDraft":false}`;
+const truncatedCreateOutput = 'Event subscriptions are in preview.\nSee gh event listen --help.';
 
-function complete(command: string, content: string, overrides: Partial<ToolEvent> = {}) {
+function complete(
+  command: string,
+  content: string,
+  overrides: Partial<ToolEvent> = {},
+  toolContext = context
+) {
   return prDetectionInterceptor.onToolComplete?.(
     {
       toolName: 'Bash',
@@ -45,7 +53,7 @@ function complete(command: string, content: string, overrides: Partial<ToolEvent
       output: { content, isError: false },
       ...overrides,
     },
-    context
+    toolContext
   );
 }
 
@@ -97,6 +105,86 @@ describe('PR create fallback', () => {
     expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, context.workingDir, url);
     expect(lookup).not.toHaveBeenCalled();
   });
+
+  it('corroborates a URL-less create with an immediate exact-head view and the original GitHub time window', async () => {
+    await complete(`${create} 2>&1 | tail -2`, truncatedCreateOutput);
+    expect(lookup).not.toHaveBeenCalled();
+    await complete(
+      exactHeadView,
+      viewOutput,
+      { toolUseId: 'tool2', startedAt: new Date(context.timestamp.getTime() + 1000) },
+      { ...context, timestamp: new Date(context.timestamp.getTime() + 2000) }
+    );
+    expect(lookup).toHaveBeenCalledExactlyOnceWith({
+      repository,
+      headBranch: 'user/feature',
+      baseBranch: 'main',
+      startedAt: start,
+      completedAt: context.timestamp,
+      signal: expect.any(AbortSignal),
+    });
+    expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, context.workingDir, url);
+  });
+
+  it('keeps pending corroboration across an extra terminal update for the creation call', async () => {
+    const command = `${create} 2>&1 | tail -2`;
+    await complete(command, truncatedCreateOutput);
+    await complete(command, '', { startedAt: undefined });
+    await complete(exactHeadView, viewOutput, {
+      toolUseId: 'tool2',
+      startedAt: new Date(context.timestamp.getTime() + 1000),
+    });
+    expect(attach).toHaveBeenCalledExactlyOnceWith(context.workspaceId, context.workingDir, url);
+  });
+
+  it.each([
+    '',
+    'GraphQL: No commits between refs (createPullRequest)',
+    `${truncatedCreateOutput}\nGraphQL: No commits between refs (createPullRequest)`,
+  ])('does not look up a bare create without a valid truncation signal (%#)', async (output) => {
+    await complete(`${create} 2>&1 | tail -2`, output);
+    await complete(exactHeadView, viewOutput, {
+      toolUseId: 'tool2',
+      startedAt: new Date(context.timestamp.getTime() + 1000),
+    });
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { command: exactHeadView.replace('user/feature', 'user/other') },
+    { fields: { prCreateLaunchContext: { ...launch } } },
+    { fields: { startedAt: new Date(context.timestamp.getTime() + 31_000) } },
+    { toolContext: { ...context, workingDir: '/workspace/replaced' } },
+    { toolContext: { ...context, subagentId: 'sibling' } },
+  ])('rejects an exact-head pair with incorrect provenance (%#)', async (view) => {
+    await complete(`${create} 2>&1 | tail -2`, truncatedCreateOutput);
+    await complete(
+      view.command ?? exactHeadView,
+      viewOutput,
+      {
+        toolUseId: 'tool2',
+        startedAt: new Date(context.timestamp.getTime() + 1000),
+        ...view.fields,
+      },
+      view.toolContext
+    );
+    expect(lookup).not.toHaveBeenCalled();
+    expect(attach).not.toHaveBeenCalled();
+  });
+
+  it.each([null, 'https://github.com/sample/project/pull/99'])(
+    'rejects a missing, ambiguous or different GitHub match (%s)',
+    async (lookupResult) => {
+      lookup.mockResolvedValueOnce(lookupResult);
+      await complete(`${create} 2>&1 | tail -2`, truncatedCreateOutput);
+      await complete(exactHeadView, viewOutput, {
+        toolUseId: 'tool2',
+        startedAt: new Date(context.timestamp.getTime() + 1000),
+      });
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(attach).not.toHaveBeenCalled();
+    }
+  );
 
   it('skips an opaque suffix, failed tool output, and missing timing', async () => {
     await complete(

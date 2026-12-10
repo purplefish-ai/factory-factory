@@ -93,6 +93,10 @@ class WorkspaceDataService {
     return workspaceDetailReadAccessor.findLinkedLinearIssueContext(id);
   }
 
+  findPRRecoveryContext(id: string) {
+    return workspaceDetailReadAccessor.findPRRecoveryContext(id);
+  }
+
   findInitStatus(id: string) {
     return workspaceDetailReadAccessor.findInitStatus(id);
   }

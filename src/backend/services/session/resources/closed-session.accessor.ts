@@ -27,9 +27,20 @@ class PrismaClosedSessionAccessor {
       include: { workspace: { select: { id: true, worktreePath: true } } },
     });
   }
-  findByWorkspaceId(workspaceId: string, limit: number): Promise<ClosedSessionRecord[]> {
+  findByWorkspaceId(
+    workspaceId: string,
+    limit: number,
+    history?: { provider: SessionProvider; from: Date; to: Date }
+  ): Promise<ClosedSessionRecord[]> {
     return prisma.closedSession.findMany({
-      where: { workspaceId },
+      where: {
+        workspaceId,
+        ...(history && {
+          provider: history.provider,
+          startedAt: { lte: history.to },
+          completedAt: { gte: history.from },
+        }),
+      },
       orderBy: { completedAt: 'desc' },
       take: limit,
       select: {

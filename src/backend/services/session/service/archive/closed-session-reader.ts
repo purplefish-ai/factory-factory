@@ -62,7 +62,8 @@ function throwReadError(error: unknown): never {
 
 /** Header identity is a lookup aid; only scoped provider history proves delivery. */
 export async function readClosedSessionProviderIdentity(
-  id: string
+  id: string,
+  options?: { headerOnly?: boolean }
 ): Promise<ArchivedProviderIdentity> {
   try {
     const { archive, workingDir, realFile } = await findTranscriptFile(id);
@@ -72,7 +73,8 @@ export async function readClosedSessionProviderIdentity(
         sessionId: z.literal(archive.sessionId),
         workspaceId: z.literal(archive.workspaceId).optional(),
         metadata: providerIdentitySchema.extend({ provider: z.literal(archive.provider) }),
-      })
+      }),
+      options
     );
     // Retain the actual worktree spelling: native provider history keys use it.
     return { ...header.metadata, workingDir };

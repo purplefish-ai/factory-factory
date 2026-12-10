@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { shellCreatedPrUrls, shellPRCreateIntent } from './shell-pr-result';
+import {
+  shellCreatedPrUrls,
+  shellPRCreateIntent,
+  shellPRCreationCoordinates,
+} from './shell-pr-result';
 
 const first = 'https://github.com/org/repo/pull/1';
 const second = 'https://github.com/org/repo/pull/2';
@@ -17,6 +21,27 @@ describe('shell PR creation results', () => {
     expect(
       detect('gh pr create 2>&1 | tail -1; cd other && gh pr create', `${first}\n${second}`)
     ).toEqual([first, second]);
+  });
+  it('recognizes a command substitution that captures and prints the creation result', () => {
+    expect(
+      detect(
+        'cd ~/worktrees/feature && PR=$(gh pr create --base main --title "Change" --body-file .tmp/body.md 2>&1 | tail -1); echo "$PR"; dir=$(pwd); printf "%s" "$dir"',
+        `${first}\nOther command completed\n`
+      )
+    ).toEqual([first]);
+  });
+  it.each([
+    'PR=$(gh pr create --base main --head new); gh pr view unrelated --json url --jq .url',
+    'PR=$(gh pr create --base main --head new); echo "$OTHER"',
+    'PR=$(gh pr create --base main --head new; gh pr view unrelated --json url --jq .url); echo "$PR"',
+  ])('ignores stdout unrelated to the captured creation result in %s', (command) => {
+    expect(detect(command, first)).toEqual([]);
+  });
+
+  it('rejects an unrelated URL printed after an empty captured creation result', () => {
+    expect(
+      detect('PR=$(gh pr create --base main --head new); echo "$PR"; echo "$OTHER"', `\n${first}`)
+    ).toEqual([]);
   });
   it('recognizes the collection POST and its implicit method', () => {
     expect(detect("gh api repos/org/repo/pulls -f title=hello --jq '.html_url'", first)).toEqual([
@@ -62,6 +87,58 @@ describe('shell PR creation results', () => {
     'echo noop # gh pr create',
     'args=(gh pr create)',
   ])('ignores non-creates in %s', (command) => expect(detect(command, first)).toEqual([]));
+});
+
+describe('global GitHub repository options in creation evidence', () => {
+  function event(command: string) {
+    return { toolUseId: '1', toolName: 'Bash', input: { command } };
+  }
+
+  it.each([
+    '-R "github.com/Org/Repo.git"',
+    '--repo github.com/Org/Repo.git',
+    '--repo=github.com/Org/Repo.git',
+    '-Rgithub.com/Org/Repo.git',
+    '-R=github.com/Org/Repo.git',
+  ])('normalizes %s across captured results and historical coordinates and intent', (option) => {
+    const command = `gh ${option} pr create --base main --head change`;
+    const captured = `PR=$(${command}); echo "$PR"`;
+    const url = 'https://github.com/org/repo.git/pull/4';
+    expect(detect(captured, url)).toEqual([url]);
+    expect(detect(captured, first)).toEqual([]);
+    const facts = { repo: 'Org/Repo.git', headBranch: 'change', baseBranch: 'main' };
+    expect(shellPRCreationCoordinates(event(captured))).toEqual(facts);
+    expect(shellPRCreationCoordinates(event(command))).toEqual(facts);
+    expect(shellPRCreateIntent(event(command))).toMatchObject({
+      repo: { owner: 'Org', repo: 'Repo.git' },
+      headBranch: 'change',
+      baseBranch: 'main',
+    });
+  });
+
+  it('uses a literal unqualified repository only for paired output and coordinates', () => {
+    const command = 'gh -R org/repo pr create --base main --head change';
+    expect(detect(`PR=$(${command}); echo "$PR"`, first)).toEqual([first]);
+    expect(shellPRCreationCoordinates(event(command))).toMatchObject({ repo: 'org/repo' });
+    expect(shellPRCreateIntent(event(command), { allowImplicitRepository: true })).toBeNull();
+  });
+
+  it.each([
+    'gh --repo "$TARGET" pr create --base main --head change',
+    'gh -R example.local/org/repo pr create --base main --head change',
+    'gh --repo=github.com/org/.. pr create --base main --head change',
+    'gh -R github.com/org/repo --repo github.com/other/repo pr create -B main -H change',
+    'gh -R github.com/org/repo pr create --repo github.com/other/repo -B main -H change',
+    'gh --repo pr create --base main --head change',
+    'GH_REPO=other/repo gh -R github.com/org/repo pr create -B main -H change',
+    'GH_HOST=example.local gh -R org/repo pr create -B main -H change',
+  ])('rejects ambiguous or unsupported repository selectors in %s', (command) => {
+    const captured = `PR=$(${command}); echo "$PR"`;
+    expect(detect(captured, first)).toEqual([]);
+    expect(shellPRCreationCoordinates(event(command))).toBeNull();
+    expect(shellPRCreationCoordinates(event(captured))).toBeNull();
+    expect(shellPRCreateIntent(event(command), { allowImplicitRepository: true })).toBeNull();
+  });
 });
 
 describe('PR create recovery intent', () => {

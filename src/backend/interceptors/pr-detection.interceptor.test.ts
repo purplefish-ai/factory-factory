@@ -62,13 +62,24 @@ describe('prDetectionInterceptor', () => {
       },
     });
 
-    await prDetectionInterceptor.onToolComplete!(event, { ...context, subagentId: 'child-1' });
+    await prDetectionInterceptor.onToolComplete!(event, {
+      ...context,
+      subagentId: 'child-1',
+      provider: 'CLAUDE',
+    });
 
     expect(attach).toHaveBeenCalledWith(
       'workspace-1',
       context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/2648'
     );
+    expect(debug).toHaveBeenCalledWith('PR tool capture', {
+      provider: 'CLAUDE',
+      sessionId: 'session-1',
+      subagentId: 'child-1',
+      toolCallId: 'tool-1',
+      outcome: 'direct_url',
+    });
   });
 
   it.each([
@@ -107,7 +118,14 @@ describe('prDetectionInterceptor', () => {
         outcome: result instanceof Error ? 'error' : result.outcome,
         ...(result instanceof Error ? { errorCode: 'P2002' } : {}),
       };
-      expect({ debug, warn, error }[level]).toHaveBeenCalledExactlyOnceWith(message, expected);
+      const outcomeCalls = { debug, warn, error }[level].mock.calls.filter(
+        ([loggedMessage]) => loggedMessage === message
+      );
+      expect(outcomeCalls).toEqual([[message, expected]]);
+      const logs = JSON.stringify([...debug.mock.calls, ...warn.mock.calls, ...error.mock.calls]);
+      expect(logs).not.toContain('private command');
+      expect(logs).not.toContain('private output');
+      expect(logs).not.toContain('https://github.com/org/repo/pull/42');
     }
   );
 

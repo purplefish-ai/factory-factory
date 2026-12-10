@@ -119,6 +119,11 @@
       "description": "REST issue events, one page with response headers, for event automations (see issueEventsPage in meta.json).",
       "trimmed": "kept 6 of 100 items",
       "droppedKeys": 408
+    },
+    "pr-view-creation.json": {
+      "description": "Minimal creation metadata for verifying historical PR evidence (merged pull request).",
+      "droppedKeys": 0,
+      "deviation": "This query shape was captured with gh 2.106.1. It uses the same public PR and scrubbed aliases as pr-view-full.json."
     }
   },
   "scrubbing": "Allowlist by call shape and key path (scripts/record-upstream/gh-policies.mjs, treatments in gh-scrub.mjs): unlisted keys and headers are dropped (counted in droppedKeys); free text is \"<text>\"; logins are user-N, bot-N[bot] or app/bot-N; ids, commits, branches and cursors are fixed fakes; timestamps are fakes from 2026-01-01 in their real order; URLs keep github.com path words and pull request and issue numbers, every other number is a fake id and other hosts are example.invalid; auth status keeps only the active account, with a fake login, token and scopes."

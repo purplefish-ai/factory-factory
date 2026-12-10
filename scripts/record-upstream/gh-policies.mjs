@@ -367,6 +367,27 @@ export const GH_SHAPES = [
     },
   },
   {
+    file: 'pr-view-creation.json',
+    description:
+      'Minimal creation metadata for verifying historical PR evidence (merged pull request).',
+    args: (v) => [
+      'pr',
+      'view',
+      String(v.mergedPullRequest),
+      '--repo',
+      v.repo,
+      '--json',
+      'url,createdAt,headRefName,baseRefName',
+    ],
+    output: 'json',
+    fields: {
+      url: PR_STATUS.url,
+      createdAt: 'time',
+      headRefName: PR_STATUS.headRefName,
+      baseRefName: PR_STATUS.baseRefName,
+    },
+  },
+  {
     file: 'api-recent-prs.json',
     description: 'Exact head and base pull request lookup across all states (merged pull request).',
     needs: ['recentPullRequestHead', 'recentPullRequestBase'],

@@ -19,6 +19,7 @@ import { router } from './trpc';
 import { userSettingsRouter } from './user-settings.trpc';
 import { voiceRouter } from './voice.trpc';
 import { widgetRouter } from './widget.trpc';
+import { workspacePrRecoveryRouter } from './workspace-pr-recovery.trpc';
 import { workspacePrToolsRouter } from './workspace-pr-tools.trpc';
 import { workspaceRouter } from './workspace.trpc';
 
@@ -45,6 +46,7 @@ export const appRouter = router({
   slackThread: slackThreadRouter,
   widget: widgetRouter,
   workspacePrTools: workspacePrToolsRouter,
+  workspacePrRecovery: workspacePrRecoveryRouter,
 });
 
 // Export type for use in frontend

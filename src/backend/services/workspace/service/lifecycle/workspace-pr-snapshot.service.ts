@@ -35,6 +35,9 @@ class WorkspacePrSnapshotService {
   listLinkedPage(workspaceId: string, page: { cursor?: string; limit: number }) {
     return workspacePrAccessor.listLinkedPage(workspaceId, page);
   }
+  findPRAssociationsByUrl(workspaceId: string, urls: readonly string[]) {
+    return workspacePrAccessor.findPRAssociationsByUrl(workspaceId, urls);
+  }
   find(target: WorkspacePRIdentity) {
     return workspacePrAccessor.findByIdentity(target);
   }

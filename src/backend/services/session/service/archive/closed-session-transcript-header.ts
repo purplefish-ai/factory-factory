@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import type { z } from 'zod';
 
@@ -14,7 +15,8 @@ const MESSAGES_KEY = Buffer.from('\n  "messages":', 'utf8');
  */
 export async function readClosedSessionTranscriptHeader<T>(
   filePath: string,
-  schema: z.ZodType<T>
+  schema: z.ZodType<T>,
+  options?: { headerOnly?: boolean }
 ): Promise<T> {
   const header = await readHeaderPrefix(filePath);
   if (header !== null) {
@@ -23,13 +25,22 @@ export async function readClosedSessionTranscriptHeader<T>(
       return parsed.data;
     }
   }
+  if (options?.headerOnly) {
+    throw new Error('Closed session header is unavailable');
+  }
   return schema.parse(JSON.parse(await readFile(filePath, 'utf-8')));
 }
 
 async function readHeaderPrefix(filePath: string): Promise<unknown> {
-  const handle = await open(filePath, 'r');
+  const handle = await open(
+    filePath,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  );
   let prefix: string;
   try {
+    if (!(await handle.stat()).isFile()) {
+      throw new Error('Closed session transcript is not a regular file');
+    }
     const probe = Buffer.alloc(HEADER_PROBE_BYTES);
     const { bytesRead } = await handle.read(probe, 0, HEADER_PROBE_BYTES, 0);
     const keyIndex = probe.subarray(0, bytesRead).indexOf(MESSAGES_KEY);

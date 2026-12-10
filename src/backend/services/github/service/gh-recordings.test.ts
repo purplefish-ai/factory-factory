@@ -282,6 +282,7 @@ const GH_CALLS: Record<string, string> = {
   'auth-check.ts checkGithubAuth: auth status': 'auth-status.json',
   'github-cli.service.ts getAuthenticatedUsername: api user --jq': 'api-user-login.json',
   'github-cli.service.ts getPRPreview: pr view': 'pr-view-preview.json',
+  'pr-details.ts getPRCreationDetails: pr view': 'pr-view-creation.json',
   'pr-details.ts getPRStatusDetails: pr view': 'pr-view-status.json',
   'pr-details.ts getPRObservationDetails: pr view': 'pr-view-observation.json',
   'pr-details.ts getPRFullDetails: pr view': 'pr-view-full.json',
@@ -319,6 +320,7 @@ const GH_CALLS: Record<string, string> = {
 /** Every parse in the capsule: the recording it parses, or why it reads no recording. */
 const PARSE_SITES: Record<string, string> = {
   'github-cli.service.ts getPRPreview: parseGhJson': 'pr-view-preview.json',
+  'pr-details.ts getPRCreationDetails: parseGhJson': 'pr-view-creation.json',
   'pr-details.ts getPRStatusDetails: parseGhJson': 'pr-view-status.json',
   'pr-details.ts getPRObservationDetails: parseGhJson': 'pr-view-observation.json',
   'pr-observation.service.ts fetch: prObservationSchema.parse': 'pr-view-observation.json',
@@ -499,6 +501,10 @@ describe.each(versions)('gh %s recordings', (version) => {
     const status = await githubCLIService.getPRStatusDetails(REPO, open);
     expect(status.number).toBe(open);
     expect(status.statusCheckRollup?.length).toBeGreaterThan(0);
+
+    await expect(
+      githubCLIService.getPRCreationDetails(REPO, merged, new AbortController().signal)
+    ).resolves.toEqual(json('pr-view-creation.json'));
 
     prObservationDetailsSchema.parse(json('pr-view-observation.json'));
     const observation = await githubCLIService.getPRObservationDetails(REPO, merged);

@@ -102,6 +102,17 @@ class WorkspaceDetailReadAccessor {
     });
   }
 
+  findPRRecoveryContext(id: string) {
+    return prisma.workspace.findUnique({
+      where: { id },
+      select: {
+        status: true,
+        worktreePath: true,
+        project: { select: { repoPath: true, githubOwner: true, githubRepo: true } },
+      },
+    });
+  }
+
   /** The fields the init-status poll reports and derives retry availability from. */
   findInitStatus(id: string): Promise<WorkspaceInitStatusRow | null> {
     return prisma.workspace.findUnique({

@@ -93,6 +93,9 @@ only lines that contain its marker.
   replies. `session-question-response-history.ts` persists and restores local
   summaries.
 - `session-history-jsonl-reader.ts`: the cooperative line reader both use.
+- `claude-tool-history.ts`: reads the parent and native child history for a
+  scoped Claude identity and pairs tool results within each file. Historical PR
+  recovery supplies the time window, cancellation and shared read budget.
 - `session-history-file.ts`: the file identity a read observed.
 - `provider-history-transcript-loader.ts`: the shared read and projection.
 - `provider-history-transcript-cache.ts`: completed projections, bounded by

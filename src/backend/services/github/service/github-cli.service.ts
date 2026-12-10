@@ -15,6 +15,7 @@ import {
 import { GitHubCLIExecutor } from './github-cli/executor';
 import { searchIssues } from './github-cli/issue-search';
 import {
+  getPRCreationDetails,
   getPRDiff,
   getPRFullDetails,
   getPRObservationDetails,
@@ -341,6 +342,15 @@ class GitHubCLIService {
       fields,
     ]);
     return parseGhJson(githubPRPreviewSchema, stdout, 'getPRPreview');
+  }
+
+  getPRCreationDetails(repo: string, prNumber: number, signal: AbortSignal) {
+    return getPRCreationDetails(
+      repo,
+      prNumber,
+      (args, options) => this.exec(args, options),
+      signal
+    );
   }
 
   /** Small, on-demand issue preview without bodies or comments. */
