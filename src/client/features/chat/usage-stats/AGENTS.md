@@ -11,7 +11,8 @@ This directory owns how occupancy, cost and plan limits are shown and when
 Compact is offered. It does not own:
 
 - Occupancy and cost readings: `updateTokenStatsFromResult` in
-  `src/lib/chat-protocol.ts` reads them independently from ACP `usage_update`.
+  `src/lib/chat-protocol.ts` reads them independently from decoded and imported
+  ACP `usage_update` results. The SDK validates incoming wire updates first.
 - Plan limit reads: the `getProviderUsage` procedure in
   `src/backend/trpc/session.trpc.ts`, open to trusted local clients only, over
   the session capsule's `providerUsageService` and, for Codex, the account
@@ -42,7 +43,7 @@ composer is disabled.
 - Compact is disabled while the session is busy, compacting or disabled, while
   the context is unknown, and without a compact callback.
   `provider-usage-control.test.tsx`, `../chat-input/chat-input.test.tsx`.
-- The latest valid cumulative session cost is shown in its reported currency,
+- The latest valid cumulative session cost is shown in its reported unit,
   including an explicit zero. The row appears once a reading is available.
   Legacy `total_cost_usd` results still supply USD.
   `provider-usage-control.test.tsx`, `src/lib/chat-protocol.test.ts`.

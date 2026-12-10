@@ -6,17 +6,20 @@ import {
 } from '@/lib/chat-protocol';
 
 export function formatSessionCost({ amount, currency }: SessionCost): string {
-  const formatter = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-    currencyDisplay: 'code',
-    maximumFractionDigits: 6,
-  });
-  const minimumDisplayedAmount = 0.000_001;
-  if (amount > 0 && amount < minimumDisplayedAmount) {
-    return `< ${formatter.format(minimumDisplayedAmount)}`;
+  const isCurrencyCode = /^[A-Z]{3}$/.test(currency);
+  const options: Intl.NumberFormatOptions = { maximumFractionDigits: 6 };
+  if (isCurrencyCode) {
+    options.style = 'currency';
+    options.currency = currency;
+    options.currencyDisplay = 'code';
   }
-  return formatter.format(amount === 0 ? 0 : amount);
+  const minimumDisplayedAmount = 0.000_001;
+  const belowDisplayPrecision = amount > 0 && amount < minimumDisplayedAmount;
+  const displayedAmount = belowDisplayPrecision ? minimumDisplayedAmount : amount;
+  const formatter = new Intl.NumberFormat(undefined, options);
+  const formatted = formatter.format(displayedAmount === 0 ? 0 : displayedAmount);
+  const value = isCurrencyCode ? formatted : `${formatted} ${currency}`;
+  return belowDisplayPrecision ? `< ${value}` : value;
 }
 
 /**

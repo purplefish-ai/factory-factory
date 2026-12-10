@@ -551,7 +551,9 @@ describe('ACP session cost', () => {
     { amount: Number.POSITIVE_INFINITY, currency: 'USD' },
     { amount: '1.25', currency: 'USD' },
     { amount: 1.25 },
-    { amount: 1.25, currency: 'not currency' },
+    { amount: 1.25, currency: '   ' },
+    { amount: 1.25, currency: 42 },
+    { amount: 1.25, currency: 'x'.repeat(65) },
   ])('keeps the previous cost when a later usage reading reports %j', (cost) => {
     const previous = { ...createEmptyTokenStats(), sessionCost: { amount: 1.25, currency: 'EUR' } };
     const updated = updateTokenStatsFromResult(previous, {
@@ -569,6 +571,14 @@ describe('ACP session cost', () => {
     ).toBeNull();
     const result = updateTokenStatsFromResult(empty, { type: 'result', total_cost_usd: 0 });
     expect(result.sessionCost).toEqual({ amount: 0, currency: 'USD' });
+  });
+
+  it('retains a provider unit and an explicit zero', () => {
+    const stats = updateTokenStatsFromResult(createEmptyTokenStats(), {
+      type: 'result',
+      result: { sessionUpdate: 'usage_update', cost: { amount: 0, currency: 'credits' } },
+    });
+    expect(stats.sessionCost).toEqual({ amount: 0, currency: 'credits' });
   });
 });
 

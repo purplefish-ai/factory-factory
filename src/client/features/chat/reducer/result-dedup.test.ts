@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { SessionDeltaEvent } from '@/lib/chat-protocol';
 import { type ChatAction, chatReducer, createInitialChatState } from './index';
 
 const resultAction: Extract<ChatAction, { type: 'WS_AGENT_MESSAGE' }> = {
@@ -114,6 +115,38 @@ describe('result delivery token accounting', () => {
     });
     expect(replayed.tokenStats).toEqual(once.tokenStats);
     expect(chatReducer(replayed, resultAction).tokenStats).toEqual(once.tokenStats);
+  });
+
+  it('rebuilds the latest cumulative ACP cost on reconnect and resets it on session switch', () => {
+    const replayEvents: SessionDeltaEvent[] = [
+      { type: 'agent_message', order: 0, data: { type: 'result', total_cost_usd: 0.1 } },
+      {
+        type: 'agent_message',
+        order: 1,
+        data: {
+          type: 'result',
+          result: {
+            sessionUpdate: 'usage_update',
+            used: 100,
+            size: 200,
+            cost: { amount: 0.4, currency: 'EUR' },
+          },
+        },
+      },
+      {
+        type: 'agent_message',
+        order: 2,
+        data: { type: 'result', result: { sessionUpdate: 'usage_update', used: 120, size: 200 } },
+      },
+    ];
+    const replay: ChatAction = { type: 'SESSION_REPLAY_BATCH', payload: { replayEvents } };
+    const first = chatReducer(createInitialChatState(), replay);
+    const reconnected = chatReducer(first, replay);
+    expect(first.tokenStats.sessionCost).toEqual({ amount: 0.4, currency: 'EUR' });
+    expect(reconnected.tokenStats.sessionCost).toEqual(first.tokenStats.sessionCost);
+    expect(reconnected.tokenStats.contextUsedTokens).toBe(120);
+    const switched = chatReducer(reconnected, { type: 'SESSION_SWITCH_START' });
+    expect(switched.tokenStats.sessionCost).toBeNull();
   });
 
   it('counts a same-order result once while retaining distinct results', () => {

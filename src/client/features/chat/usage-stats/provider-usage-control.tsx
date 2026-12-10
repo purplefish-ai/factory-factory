@@ -159,7 +159,7 @@ export function UsageControl({
         {tokenStats?.sessionCost && (
           <div className="flex items-center justify-between gap-2 border-t pt-3">
             <span className="font-medium">Session cost</span>
-            <span className="text-muted-foreground tabular-nums">
+            <span className="min-w-0 break-words text-right text-muted-foreground tabular-nums">
               {formatSessionCost(tokenStats.sessionCost)}
             </span>
           </div>

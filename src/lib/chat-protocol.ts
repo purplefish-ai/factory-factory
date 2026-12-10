@@ -750,7 +750,7 @@ const contextUsageUpdateSchema = z.object({
 const costAmountSchema = z.number().finite().nonnegative();
 const costUsageUpdateSchema = z.object({
   sessionUpdate: z.literal('usage_update'),
-  cost: z.object({ amount: costAmountSchema, currency: z.string().regex(/^[A-Z]{3}$/) }),
+  cost: z.object({ amount: costAmountSchema, currency: z.string().trim().min(1).max(64) }),
 });
 
 export function updateTokenStatsFromResult(stats: TokenStats, msg: AgentMessage): TokenStats {
