@@ -72,32 +72,44 @@ describe('prDetectionInterceptor', () => {
   });
 
   it.each([
-    ['warn', { outcome: 'workspace_unavailable' }],
-    ['debug', { outcome: 'detached', prId: 'pr-1' }],
-    ['debug', { outcome: 'already_linked', prId: 'pr-1', syncStatus: 'pending' }],
-    ['error', new Error('private command and private output')],
-  ] as const)('logs the attachment outcome at %s without tool content', async (level, result) => {
-    if (result instanceof Error) {
-      attach.mockRejectedValueOnce(result);
-    } else {
-      attach.mockResolvedValueOnce(result);
+    ['warn', 'Workspace unavailable for tool-discovered PR', { outcome: 'workspace_unavailable' }],
+    ['debug', 'Tool-discovered PR association unchanged', { outcome: 'detached', prId: 'pr-1' }],
+    [
+      'debug',
+      'Tool-discovered PR association unchanged',
+      { outcome: 'already_linked', prId: 'pr-1', syncStatus: 'pending' },
+    ],
+    [
+      'error',
+      'Failed to attach tool-discovered PR',
+      Object.assign(new Error('private command and private output'), { code: 'P2002' }),
+    ],
+  ] as const)(
+    'logs the attachment outcome at %s without tool content',
+    async (level, message, result) => {
+      if (result instanceof Error) {
+        attach.mockRejectedValueOnce(result);
+      } else {
+        attach.mockResolvedValueOnce(result);
+      }
+      await prDetectionInterceptor.onToolComplete!(
+        createEvent({
+          input: { command: 'gh pr create --title "private command"' },
+          output: {
+            content: 'private output\nhttps://github.com/org/repo/pull/42',
+            isError: false,
+          },
+        }),
+        context
+      );
+      const expected = {
+        workspaceId: context.workspaceId,
+        outcome: result instanceof Error ? 'error' : result.outcome,
+        ...(result instanceof Error ? { errorCode: 'P2002' } : {}),
+      };
+      expect({ debug, warn, error }[level]).toHaveBeenCalledExactlyOnceWith(message, expected);
     }
-    await prDetectionInterceptor.onToolComplete!(
-      createEvent({
-        input: { command: 'gh pr create --title "private command"' },
-        output: { content: 'private output\nhttps://github.com/org/repo/pull/42', isError: false },
-      }),
-      context
-    );
-    const expected = {
-      workspaceId: context.workspaceId,
-      outcome: result instanceof Error ? 'error' : result.outcome,
-    };
-    expect({ debug, warn, error }[level]).toHaveBeenCalledExactlyOnceWith(
-      expect.any(String),
-      expected
-    );
-  });
+  );
 
   it('detects PR URL from Bash output', async () => {
     const event = createEvent({

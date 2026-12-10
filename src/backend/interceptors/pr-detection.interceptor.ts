@@ -121,10 +121,15 @@ async function attachDetectedPR(
     } else {
       logger.debug('Tool-discovered PR association unchanged', details);
     }
-  } catch {
+  } catch (cause) {
+    // Persistence errors can carry tool input. Record only recognizable codes.
+    const code = cause instanceof Error && 'code' in cause ? cause.code : undefined;
     logger.error('Failed to attach tool-discovered PR', {
       workspaceId: context.workspaceId,
       outcome: 'error',
+      ...(typeof code === 'string' && /^(?:P\d{4}|E[A-Z]{2,20})$/.test(code)
+        ? { errorCode: code }
+        : {}),
     });
   } finally {
     run?.attachments.delete(attachment);
