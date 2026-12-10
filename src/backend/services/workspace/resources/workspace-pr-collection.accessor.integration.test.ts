@@ -172,6 +172,59 @@ it('finds review-request associations by PR identity regardless of URL casing', 
     [urls[4], urls[14]]
   );
 });
+it('loads only requested PR identities for recovery, including equivalent tombstones', async () => {
+  const row = await workspace('recovery-lookup');
+  const another = await workspace('recovery-lookup-other');
+  const detachedAt = new Date('2026-12-10T00:00:00Z');
+  const syncedAt = new Date('2026-12-10T00:01:00Z');
+  await db.prisma.workspacePR.createMany({
+    data: [
+      {
+        id: 'first-tombstone',
+        workspaceId: row.id,
+        url: 'https://github.com/org/repo/pull/1',
+        detachedAt,
+      },
+      {
+        id: 'first-live',
+        workspaceId: row.id,
+        url: 'http://GitHub.com/ORG/REPO/PULL/1/',
+        syncedAt,
+      },
+      {
+        id: 'second-tombstone',
+        workspaceId: row.id,
+        url: 'http://GitHub.com/Org/Repo/pull/2/',
+        detachedAt,
+      },
+      { id: 'wrong-repo', workspaceId: row.id, url: 'https://github.com/org/other/pull/3' },
+      { id: 'wrong-workspace', workspaceId: another.id, url: 'https://github.com/org/repo/pull/3' },
+      { id: 'wrong-number', workspaceId: row.id, url: 'https://github.com/org/repo/pull/10' },
+    ],
+  });
+  const urls = Array.from({ length: 1200 }, (_, i) => `https://github.com/Org/Repo/pull/${i + 1}`);
+  const fullCollection = vi.spyOn(db.prisma.workspacePR, 'findMany');
+  try {
+    const associations = await workspacePrAccessor.findPRAssociationsByUrl(row.id, urls);
+    expect(associations.size).toBe(urls.length);
+    expect(associations.get(urls[0]!)).toMatchObject({
+      id: 'first-live',
+      detachedAt: null,
+      syncedAt,
+    });
+    expect(associations.get(urls[1]!)).toMatchObject({ id: 'second-tombstone', detachedAt });
+    expect(associations.get(urls[2]!)).toBeNull();
+    expect(associations.get(urls[9]!)).toMatchObject({ id: 'wrong-number' });
+    expect(associations.get(urls[1199]!)).toBeNull();
+    expect(fullCollection).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { workspaceId: row.id },
+      })
+    );
+  } finally {
+    fullCollection.mockRestore();
+  }
+});
 it('reads every restored cache field on its explicit PR', async () => {
   await workspace('cache');
   const { prId } = await workspacePrAccessor.attach('cache', 'https://github.com/org/repo/pull/7');

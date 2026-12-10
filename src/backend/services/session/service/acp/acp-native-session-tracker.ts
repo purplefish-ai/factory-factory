@@ -336,7 +336,7 @@ export class AcpNativeSessionTracker {
 
   private handleSessionUpdate(sessionId: string, update: Record<string, unknown>): boolean {
     if (this.abandonedSessions.has(this.childId(sessionId))) {
-      traceNativeToolCompletion(this.provider, update, 'abandoned_session');
+      traceNativeToolCompletion(this.traceScope(sessionId), update, 'abandoned_session');
       return true;
     }
     // A notice can precede session/new's response. It cannot identify the root.
@@ -370,7 +370,11 @@ export class AcpNativeSessionTracker {
       this.trackGoal(child.summary.id, update);
       this.append(child, update);
     } else {
-      traceNativeToolCompletion(this.provider, update, 'unassociated_child');
+      traceNativeToolCompletion(
+        this.traceScope(sessionId, child?.summary.id),
+        update,
+        'unassociated_child'
+      );
     }
     // Never let a foreign session's updates contaminate the root, even if its spawn was malformed.
     return true;
@@ -742,8 +746,9 @@ export class AcpNativeSessionTracker {
 
   private append(child: ChildSession, update: Record<string, unknown>): void {
     const parsed = subagentTranscriptUpdateSchema.safeParse(update);
+    const scope = this.traceScope(child.activeSessionId, child.summary.id);
     if (!parsed.success) {
-      traceNativeToolCompletion(this.provider, update, 'invalid_update');
+      traceNativeToolCompletion(scope, update, 'invalid_update');
       return;
     }
     const updateValue = parsed.data;
@@ -762,14 +767,18 @@ export class AcpNativeSessionTracker {
     this.appendTurn(child, value);
     this.updateSummary(child.summary, value, historical);
     if (historical) {
-      traceNativeToolCompletion(this.provider, update, 'history_suppressed');
+      traceNativeToolCompletion(scope, update, 'history_suppressed');
       return;
     }
     this.changed(child.summary.id, 'updated');
     if (value.sessionUpdate === 'tool_call' || value.sessionUpdate === 'tool_call_update') {
-      traceNativeToolCompletion(this.provider, update, 'forwarded');
+      traceNativeToolCompletion(scope, update, 'forwarded');
       this.callbacks.onSubagentToolUpdate?.(child.summary.id, value);
     }
+  }
+
+  private traceScope(sessionId: string, subagentId?: string) {
+    return { provider: this.provider, rootSessionId: this.rootSessionId, sessionId, subagentId };
   }
 
   private appendTurn(child: ChildSession, value: SubagentTranscriptUpdate): void {

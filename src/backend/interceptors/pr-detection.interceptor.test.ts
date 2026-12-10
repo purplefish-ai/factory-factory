@@ -62,13 +62,24 @@ describe('prDetectionInterceptor', () => {
       },
     });
 
-    await prDetectionInterceptor.onToolComplete!(event, { ...context, subagentId: 'child-1' });
+    await prDetectionInterceptor.onToolComplete!(event, {
+      ...context,
+      subagentId: 'child-1',
+      provider: 'CLAUDE',
+    });
 
     expect(attach).toHaveBeenCalledWith(
       'workspace-1',
       context.workingDir,
       'https://github.com/purplefish-ai/factory-factory/pull/2648'
     );
+    expect(debug).toHaveBeenCalledWith('PR tool capture', {
+      provider: 'CLAUDE',
+      sessionId: 'session-1',
+      subagentId: 'child-1',
+      toolCallId: 'tool-1',
+      outcome: 'direct_url',
+    });
   });
 
   it.each([

@@ -26,13 +26,23 @@ const entrySchema = z.discriminatedUnion('type', [
   z.object({ ...sharedFields, type: z.literal('pr-link'), prUrl: z.string().max(1024) }),
 ]);
 const callSchema = z.object({
-  type: z.literal('tool_use'),
+  type: z.enum(['tool_use', 'server_tool_use', 'mcp_tool_use']),
   id: z.string().max(256),
   name: z.string(),
+  server_name: z.string().min(1).optional(),
   input: z.record(z.string(), z.unknown()),
 });
 const resultSchema = z.object({
-  type: z.literal('tool_result'),
+  type: z.enum([
+    'tool_result',
+    'tool_search_tool_result',
+    'web_fetch_tool_result',
+    'web_search_tool_result',
+    'code_execution_tool_result',
+    'bash_code_execution_tool_result',
+    'text_editor_code_execution_tool_result',
+    'mcp_tool_result',
+  ]),
   tool_use_id: z.string().max(256),
   is_error: z.boolean().default(false),
   content: z.unknown(),
@@ -47,6 +57,7 @@ type SavedToolCall = {
   startedAt: Date;
   sequence: number;
 };
+type PendingToolCall = { call: SavedToolCall; isMcp: boolean };
 
 export type ClaudeToolTranscript = {
   subagentId: string | null;
@@ -79,9 +90,7 @@ function readContent(value: unknown): string {
 }
 
 function readProviderEntry(line: string, providerSessionId: string) {
-  if (
-    !(line.includes('"tool_use"') || line.includes('"tool_result"') || line.includes('"pr-link"'))
-  ) {
+  if (!/"(?:\w+_)?tool_(?:use|result)"|"pr-link"/.test(line)) {
     return undefined;
   }
   try {
@@ -90,6 +99,14 @@ function readProviderEntry(line: string, providerSessionId: string) {
   } catch {
     return undefined;
   }
+}
+
+function qualifiedToolName({ type, name, server_name }: z.infer<typeof callSchema>): string {
+  if (type !== 'mcp_tool_use' || !server_name) {
+    return name;
+  }
+  const prefix = `mcp__${server_name}__`;
+  return name.startsWith(prefix) ? name : `${prefix}${name}`;
 }
 
 async function readTranscript(
@@ -136,7 +153,7 @@ async function readOpenTranscript(
   size: number
 ) {
   const { signal } = query;
-  const pending = new Map<string, SavedToolCall | null>();
+  const pending = new Map<string, PendingToolCall | null>();
   const completed = new Map<string, ClaudeToolTranscript['tools'][number]>();
   const references = new Map<string, Date>();
   let sequence = 0;
@@ -161,34 +178,41 @@ async function readOpenTranscript(
         }
         if (entry.type === 'pr-link') {
           references.set(entry.prUrl, references.get(entry.prUrl) ?? at);
-        } else if (entry.type === 'assistant') {
-          for (const block of entry.message.content) {
-            const call = callSchema.safeParse(block).data;
-            if (!call) {
-              continue;
-            }
-            sequence += 1;
-            if (pending.has(call.id)) {
-              pending.set(call.id, null);
-              completed.delete(call.id);
-            } else if (query.includeTool(call.name, call.input)) {
-              pending.set(call.id, {
-                id: call.id,
-                name: call.name,
-                input: call.input,
-                workingDir: entry.cwd,
-                startedAt: at,
-                sequence,
-              });
-            }
-          }
         } else {
           for (const block of entry.message.content) {
-            const result = resultSchema.safeParse(block).data;
-            const call = result && pending.get(result.tool_use_id);
-            if (!result || !call || at < call.startedAt) {
+            const use = callSchema.safeParse(block).data;
+            if (entry.type === 'assistant' && use) {
+              const name = qualifiedToolName(use);
+              sequence += 1;
+              if (pending.has(use.id)) {
+                pending.set(use.id, null);
+                completed.delete(use.id);
+              } else if (query.includeTool(name, use.input)) {
+                pending.set(use.id, {
+                  isMcp: use.type === 'mcp_tool_use',
+                  call: {
+                    id: use.id,
+                    name,
+                    input: use.input,
+                    workingDir: entry.cwd,
+                    startedAt: at,
+                    sequence,
+                  },
+                });
+              }
               continue;
             }
+
+            const result = resultSchema.safeParse(block).data;
+            const saved = result && pending.get(result.tool_use_id);
+            if (!result || !saved || at < saved.call.startedAt) {
+              continue;
+            }
+            // Server-side MCP results may appear in assistant messages.
+            if (entry.type === 'assistant' && !(saved.isMcp && result.type === 'mcp_tool_result')) {
+              continue;
+            }
+            const { call } = saved;
             if (completed.has(call.id)) {
               completed.delete(call.id);
               pending.set(call.id, null);

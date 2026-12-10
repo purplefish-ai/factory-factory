@@ -31,6 +31,11 @@ export const workspacePrRecoveryApplyInputSchema = scopeSchema
       selected.length <= candidateLimit &&
       selected.every((row) => workspaceIds.includes(row.workspaceId)),
     { message: 'Selected candidates must be within the preview scope.' }
+  )
+  .refine(
+    ({ selected }) =>
+      new Set(selected.map(({ evidenceId }) => evidenceId.toLowerCase())).size === selected.length,
+    { message: 'Select each candidate only once.', path: ['selected'] }
   );
 
 export const workspacePrRecoveryPreviewResultSchema = z.object({

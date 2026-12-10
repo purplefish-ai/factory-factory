@@ -13,13 +13,12 @@ const window = {
   to: new Date('2026-12-10T01:00:00.000Z'),
 };
 let configDir: string;
-let workingDir: string;
+const workingDir = '/workspaces/fixture';
 let project: string;
 
 beforeEach(async () => {
   configDir = await mkdtemp(join(tmpdir(), 'claude-tool-history-'));
-  workingDir = join(configDir, 'worktree');
-  project = join(configDir, 'projects', workingDir.replaceAll('/', '-'));
+  project = join(configDir, 'projects', '-workspaces-fixture');
   await mkdir(join(project, providerSessionId, 'subagents'), { recursive: true });
 });
 
@@ -63,14 +62,14 @@ function writeRows(path: string, rows: unknown[]) {
   return writeFile(path, rows.map((row) => JSON.stringify(row)).join('\n'));
 }
 
-function read(maxBytes = 10_000, maxFiles = 32) {
+function read({ maxBytes = 10_000, maxFiles = 32, cwd = workingDir, tool = 'Bash' } = {}) {
   return claudeSessionHistoryLoaderService.readToolHistory({
     providerSessionId,
-    workingDir,
+    workingDir: cwd,
     configDir,
     ...window,
     budget: { bytes: maxBytes, files: maxFiles },
-    includeTool: (name) => name === 'Bash',
+    includeTool: (name) => name === tool,
     signal: new AbortController().signal,
   });
 }
@@ -118,6 +117,66 @@ it('pairs tool IDs within the same parent or native child transcript', async () 
   ]);
 });
 
+it('finds the provider transcript for a Windows worktree spelling', async () => {
+  const cwd = 'C:\\workspaces\\fixture';
+  const windowsProject = join(configDir, 'projects', 'C-workspaces-fixture');
+  await mkdir(windowsProject);
+  await writeRows(join(windowsProject, `${providerSessionId}.jsonl`), [
+    { ...call('windows'), cwd },
+    result('windows'),
+  ]);
+
+  await expect(read({ cwd })).resolves.toMatchObject({
+    complete: true,
+    transcripts: [{ tools: [{ id: 'windows', workingDir: cwd }] }],
+  });
+});
+
+it.each(['assistant', 'user'] as const)(
+  'pairs a qualified MCP tool with its saved %s result',
+  async (role) => {
+    const id = 'mcptoolu_fixture';
+    const content = JSON.stringify({ html_url: url, number: 42 });
+    await writeRows(join(project, `${providerSessionId}.jsonl`), [
+      {
+        ...call(id),
+        message: {
+          role: 'assistant',
+          content: [
+            {
+              type: 'mcp_tool_use',
+              id,
+              name: 'create_pull_request',
+              server_name: 'github',
+              input: { owner: 'acme', repo: 'example', base: 'main', head: 'fixture' },
+            },
+          ],
+        },
+      },
+      {
+        ...result(id),
+        type: role,
+        message: {
+          role,
+          content: [
+            {
+              type: 'mcp_tool_result',
+              tool_use_id: id,
+              is_error: false,
+              content: [{ type: 'text', text: content }],
+            },
+          ],
+        },
+      },
+    ]);
+
+    await expect(read({ tool: 'mcp__github__create_pull_request' })).resolves.toMatchObject({
+      complete: true,
+      transcripts: [{ tools: [{ id, name: 'mcp__github__create_pull_request', content }] }],
+    });
+  }
+);
+
 it('omits duplicate tool calls and results outside the chosen time range', async () => {
   await writeRows(join(project, `${providerSessionId}.jsonl`), [
     call('duplicate'),
@@ -145,11 +204,11 @@ it('bounds file and byte reads and skips symlinked child files', async () => {
 
   await rm(child);
   await writeRows(child, [call('child'), result('child')]);
-  await expect(read(10_000, 1)).resolves.toMatchObject({
+  await expect(read({ maxFiles: 1 })).resolves.toMatchObject({
     complete: false,
     transcripts: [{ subagentId: null }],
   });
-  await expect(read(1)).resolves.toEqual({ complete: false, transcripts: [] });
+  await expect(read({ maxBytes: 1 })).resolves.toEqual({ complete: false, transcripts: [] });
 });
 
 it('excludes results from an incomplete file while preserving complete sibling files', async () => {
@@ -169,7 +228,7 @@ it('excludes results from an incomplete file while preserving complete sibling f
     result('child'),
   ]);
 
-  await expect(read(512 * 1024)).resolves.toMatchObject({
+  await expect(read({ maxBytes: 512 * 1024 })).resolves.toMatchObject({
     complete: false,
     transcripts: [
       { subagentId: null, tools: [] },

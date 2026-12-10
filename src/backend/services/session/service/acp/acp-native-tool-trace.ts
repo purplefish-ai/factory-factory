@@ -9,9 +9,20 @@ type NativeToolCompletionOutcome =
   | 'history_suppressed'
   | 'forwarded';
 
+type NativeToolCompletionScope = {
+  provider: 'CLAUDE' | 'CODEX';
+  rootSessionId?: string;
+  sessionId: string;
+  subagentId?: string;
+};
+
+function boundedId(value: unknown): string | undefined {
+  return typeof value === 'string' ? value.slice(0, 128).replace(/[^\w:-]/g, '_') : undefined;
+}
+
 /** Record only the dispatch decision and the bounded wire identity. */
 export function traceNativeToolCompletion(
-  provider: 'CLAUDE' | 'CODEX',
+  scope: NativeToolCompletionScope,
   update: Record<string, unknown>,
   outcome: NativeToolCompletionOutcome
 ): void {
@@ -20,11 +31,11 @@ export function traceNativeToolCompletion(
     (update.status === 'completed' || update.status === 'failed')
   ) {
     logger.debug('Native ACP tool completion', {
-      provider,
-      toolCallId:
-        typeof update.toolCallId === 'string'
-          ? update.toolCallId.slice(0, 128).replace(/[^\w:-]/g, '_')
-          : undefined,
+      provider: scope.provider,
+      rootSessionId: boundedId(scope.rootSessionId),
+      sessionId: boundedId(scope.sessionId),
+      subagentId: boundedId(scope.subagentId),
+      toolCallId: boundedId(update.toolCallId),
       outcome,
     });
   }

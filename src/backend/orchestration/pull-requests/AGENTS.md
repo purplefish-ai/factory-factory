@@ -1,15 +1,13 @@
 # Pull request orchestration
 
-PR monitoring, status sync, discovery, historical recovery and review requests.
-See the [services guide](../../services/AGENTS.md). Bare file names are in this
-directory and `src/` paths are from the repository root.
+Coordinates PR monitoring, discovery, recovery and review requests. See the
+[services guide](../../services/AGENTS.md). Bare file names are in this
+directory.
 
 ## Owns, and does not own
 
-This directory owns the coordination: the PR event poll and ledger retention
-jobs, observation pacing and coalescing, monitoring enablement and recipient
-binding, dedicated-conversation bootstrap, delivery preparation, claim, final
-guards, receipt recovery and the legacy Ratchet fixer cutover. It does not own:
+This directory owns PR polling and retention, observation pacing, historical
+recovery, monitoring bindings, delivery and receipt recovery. It does not own:
 
 - GitHub reads, `gh` spawn limits, read caches and normalized observation
   fetching: `src/backend/services/github/`.
@@ -30,7 +28,7 @@ There is no barrel. Production code elsewhere imports only these, by importer:
 
 - Composition in `src/backend/app-context.ts`: `createRatchetService`
   (`ratchet-dependencies.ts`), `schedulerService`, `bindIssueMonitoringSession`
-  and `listVisibleReviewRequests`. Other code uses the built `RatchetService`.
+  and `listVisibleReviewRequests`. It also composes `createWorkspacePrRecovery`.
 - `src/backend/orchestration/domain-bridges.orchestrator.ts`: the delivery and
   observation ports (`pr-*-dependencies.ts`, `pr-event-delivery-port.ts`),
   `wakePRDelivery`, `observePRWithOutcome`, `resetStablePRBackoff` and
@@ -100,6 +98,8 @@ There is no barrel. Production code elsewhere imports only these, by importer:
 - `pr-dedicated-session.orchestrator.ts`: lazy dedicated conversations.
 - `pr-monitoring-cutover.orchestrator.ts`: legacy fixer retirement at startup.
 - `scheduler.service.ts`: PR status sync and branch discovery.
+- `workspace-pr-recovery.ts`: preview and apply selected saved creation
+  evidence.
 - `review-requests.orchestrator.ts`: repository scoping, then the workspace
   filter that hides PRs attached only to archived or archiving workspaces.
 

@@ -91,7 +91,7 @@ async function* readLineAlignedBlocks(
 ): AsyncGenerator<Buffer> {
   const options = { highWaterMark: chunkBytes, end };
   const stream = file
-    ? file.createReadStream({ ...options, autoClose: false })
+    ? file.createReadStream({ ...options, start: 0, autoClose: false })
     : createReadStream(filePath, options);
   let pending: Buffer[] = [];
   try {

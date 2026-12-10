@@ -105,7 +105,7 @@ function pairedUrls(event: ToolEvent) {
     : [];
 }
 
-function pairedEvidence(scope: TranscriptScope, tool: Tool) {
+function pairedEvidence(tool: Tool) {
   const event = toolEvent(tool);
   const mcpUrl = getGithubMcpCreatedPrUrl(event);
   const proof = { evidence: 'paired_creation' as const, completedAt: tool.completedAt };
@@ -116,14 +116,12 @@ function pairedEvidence(scope: TranscriptScope, tool: Tool) {
     return [];
   }
   const coordinates = shellPRCreationCoordinates(event);
-  const { githubOwner, githubRepo } = scope.workspace.project;
-  const repo =
-    coordinates?.repo ?? (githubOwner && githubRepo ? `${githubOwner}/${githubRepo}` : null);
-  if (!coordinates || !repo) {
+  if (!coordinates) {
     return [];
   }
+  const explicitRepo = coordinates.repo?.toLowerCase();
   return pairedUrls(event)
-    .filter((url) => canonicalPR(url)?.repo.toLowerCase() === repo.toLowerCase())
+    .filter((url) => !explicitRepo || canonicalPR(url)?.repo.toLowerCase() === explicitRepo)
     .map((url) => ({
       url,
       proof: { ...proof, headBranch: coordinates.headBranch, baseBranch: coordinates.baseBranch },
@@ -188,12 +186,17 @@ function exactHeadEvidence(scope: TranscriptScope, create: Tool, lookup: Tool | 
 /** Reduce bounded provider history to PR identities and validation inputs. */
 export function readWorkspacePRCandidates(scope: TranscriptScope): SavedCandidate[] {
   const { transcript, providerSessionId, workspaceId, workspace } = scope;
+  const { githubOwner, githubRepo } = workspace.project;
+  const configuredRepo =
+    githubOwner && githubRepo ? `${githubOwner}/${githubRepo}`.toLowerCase() : null;
   const candidates: SavedCandidate[] = [];
   function addCandidate(url: string, at: Date, reference: string, proof: EvidenceProof) {
     const link = canonicalPR(url);
     if (!link) {
       return;
     }
+    const scopedProof: EvidenceProof =
+      link.repo.toLowerCase() === configuredRepo ? proof : { evidence: 'provider_reference' };
     const evidenceId = createHash('sha256')
       .update(
         JSON.stringify([
@@ -204,13 +207,13 @@ export function readWorkspacePRCandidates(scope: TranscriptScope): SavedCandidat
           reference,
           url,
           at,
-          proof,
+          scopedProof,
         ])
       )
       .digest('hex');
     candidates.push({
       ...link,
-      ...proof,
+      ...scopedProof,
       evidenceId,
       workspaceId,
       url,
@@ -223,7 +226,7 @@ export function readWorkspacePRCandidates(scope: TranscriptScope): SavedCandidat
     if (tool.isError || duration < 0 || duration > 15 * 60_000) {
       continue;
     }
-    const paired = pairedEvidence(scope, tool);
+    const paired = pairedEvidence(tool);
     for (const { url, proof } of paired) {
       addCandidate(url, tool.startedAt, tool.id, proof);
     }

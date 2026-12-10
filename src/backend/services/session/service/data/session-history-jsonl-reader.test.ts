@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +36,37 @@ async function readLines(filePath: string, chunkBytes?: number, containing?: str
 }
 
 describe('readNonEmptyJsonlLines', () => {
+  it('reads the bounded snapshot from byte zero after the handle offset advances', async () => {
+    const snapshot = '{"a":1}\n{"b":2}\n';
+    const filePath = writeFile(`${snapshot}{"c":3}\n`);
+    const file = await open(filePath, 'r');
+    try {
+      const prefix = Buffer.alloc(8);
+      const { bytesRead } = await file.read(prefix, 0, prefix.length, null);
+      expect(bytesRead).toBe(prefix.length);
+      const lines: [string, number][] = [];
+
+      await readNonEmptyJsonlLines({
+        filePath,
+        file,
+        end: Buffer.byteLength(snapshot) - 1,
+        onLine: (line, lineNumber) => {
+          lines.push([line, lineNumber]);
+        },
+        onError: (error) => {
+          throw error;
+        },
+      });
+
+      expect(lines).toEqual([
+        ['{"a":1}', 1],
+        ['{"b":2}', 2],
+      ]);
+    } finally {
+      await file.close();
+    }
+  });
+
   it('splits lines across every chunk boundary, including inside multi-byte characters', async () => {
     const lines = ['{"text":"héllo 👋 wörld"}', '{"text":"日本語のテキスト"}', '{"n":3}'];
     const filePath = writeFile(`${lines.join('\n')}\n`);

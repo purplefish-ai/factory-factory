@@ -6,6 +6,12 @@ import type {
 import { AcpNativeSessionTracker } from './acp-native-session-tracker';
 import { createNormalizedAcpReadableStream } from './acp-stream-normalizer';
 
+const debug = vi.hoisted(() => vi.fn());
+vi.mock('@/backend/services/logger.service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/backend/services/logger.service')>();
+  return { ...actual, createLogger: () => ({ ...actual.createLogger('test'), debug }) };
+});
+
 function update(sessionId: string, value: Record<string, unknown>) {
   return { jsonrpc: '2.0', method: 'session/update', params: { sessionId, update: value } };
 }
@@ -37,6 +43,45 @@ function text(
 }
 
 describe('AcpNativeSessionTracker', () => {
+  it('traces completion with bounded root, generation and native child IDs without tool content', () => {
+    debug.mockClear();
+    const tracker = new AcpNativeSessionTracker({ groupCodexGenerations: true });
+    tracker.setRootSessionId('root');
+    spawn(tracker, 'root', 'child:generation:1');
+    const result = {
+      sessionUpdate: 'tool_call_update',
+      toolCallId: 'shared-tool-id',
+      status: 'completed',
+      rawInput: { command: 'private command' },
+      rawOutput: 'private output',
+    };
+    tracker.onRawMessage(update('child:generation:1', result));
+    tracker.onRawMessage(update('unknown child', result));
+    expect(debug.mock.calls).toEqual([
+      [
+        'Native ACP tool completion',
+        {
+          provider: 'CODEX',
+          rootSessionId: 'root',
+          sessionId: 'child:generation:1',
+          subagentId: 'child',
+          toolCallId: 'shared-tool-id',
+          outcome: 'forwarded',
+        },
+      ],
+      [
+        'Native ACP tool completion',
+        {
+          provider: 'CODEX',
+          rootSessionId: 'root',
+          sessionId: 'unknown_child',
+          subagentId: undefined,
+          toolCallId: 'shared-tool-id',
+          outcome: 'unassociated_child',
+        },
+      ],
+    ]);
+  });
   it.each([null, undefined])('recognizes model options by ID when category is %s', (category) => {
     const tracker = new AcpNativeSessionTracker();
     tracker.setRootSessionId('root');

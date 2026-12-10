@@ -80,4 +80,21 @@ describe('Workspace PR recovery transport', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     expect(f.findPRRecoveryContext).not.toHaveBeenCalled();
   });
+
+  it('rejects a repeated evidence ID before reading workspace context', async () => {
+    const f = fixture();
+    const selected = {
+      evidenceId: 'a'.repeat(64),
+      workspaceId: 'workspace',
+      repo: 'org/repo',
+      number: 2,
+    };
+    await expect(
+      f.caller.applySelected({
+        ...scope,
+        selected: [selected, { ...selected, repo: 'Org/Repo' }],
+      })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(f.findPRRecoveryContext).not.toHaveBeenCalled();
+  });
 });

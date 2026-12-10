@@ -81,9 +81,14 @@ export const prDetectionInterceptor: ToolInterceptor = {
       run?.pendingCreates.delete(childKey);
     }
     const command = event.input.command ?? event.input.cmd;
-    if (urls.length > 0 || (typeof command === 'string' && /\bgh\s+pr\s+create\b/.test(command))) {
+    if (
+      urls.length > 0 ||
+      (typeof command === 'string' && command.includes('gh') && /\bpr\s+create\b/.test(command))
+    ) {
       logger.debug('PR tool capture', {
         provider: context.provider,
+        sessionId: context.sessionId.slice(0, 128).replace(/[^\w:-]/g, '_'),
+        subagentId: context.subagentId?.slice(0, 128).replace(/[^\w:-]/g, '_'),
         toolCallId: event.toolUseId.slice(0, 128).replace(/[^\w:-]/g, '_'),
         outcome: urls.length > 0 ? 'direct_url' : 'missing_direct_url',
       });

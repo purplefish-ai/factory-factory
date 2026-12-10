@@ -143,6 +143,59 @@ describe('workspace PR recovery preview', () => {
     expect(services.prSnapshotService.attachToolDiscoveredPRAndRefresh).not.toHaveBeenCalled();
   });
 
+  it('matches the configured GitHub repository regardless of owner and repository casing', async () => {
+    const caseVariant = 'https://github.com/aCmE/pRoJeCt/pull/42';
+    history([createTool(caseVariant)], []);
+    await expect(previewWorkspacePRRecovery(services, scope)).resolves.toMatchObject({
+      candidates: [{ url: caseVariant, status: 'eligible', evidence: 'paired_creation' }],
+    });
+  });
+
+  it.each([
+    {
+      source: 'a shell create with an explicit repository',
+      makeTool: (target: string) =>
+        createTool(target, `${createCommand} --repo github.com/Acme/Foreign`),
+    },
+    {
+      source: 'a shell create with an implicit repository',
+      makeTool: (target: string) => createTool(target),
+    },
+    {
+      source: 'an MCP create',
+      makeTool: (target: string) => ({
+        ...createTool(JSON.stringify({ html_url: target })),
+        name: 'mcp__github__create_pull_request',
+      }),
+    },
+  ])('keeps a foreign PR from $source review-only', async ({ makeTool }) => {
+    const foreign = 'https://github.com/Acme/Foreign/pull/77';
+    services.githubCLIService.getPRCreationDetails.mockResolvedValue({
+      url: foreign,
+      createdAt: '2026-12-10T01:10:40Z',
+      headRefName: 'feat/recovery',
+      baseRefName: 'main',
+    });
+    history([makeTool(foreign)], []);
+    const preview = await previewWorkspacePRRecovery(services, scope);
+    expect(preview.candidates).toMatchObject([
+      { url: foreign, status: 'ambiguous', evidence: 'provider_reference' },
+    ]);
+    const [candidate] = preview.candidates;
+    expect(candidate).toBeDefined();
+    const selected = {
+      evidenceId: candidate!.evidenceId,
+      workspaceId: 'workspace-1',
+      repo: 'Acme/Foreign',
+      number: 77,
+    };
+    await expect(
+      applyWorkspacePRRecovery(services, { ...scope, selected: [selected] })
+    ).resolves.toEqual([{ ...selected, outcome: 'evidence_unavailable' }]);
+    expect(services.githubCLIService.getPRCreationDetails).not.toHaveBeenCalled();
+    expect(services.prSnapshotService.attachToolDiscoveredPRAndRefresh).not.toHaveBeenCalled();
+  });
+
   it('corroborates a URL-less create with the next exact-head lookup and narrow GitHub interval', async () => {
     history([
       createTool(createNotice, `${createCommand} 2>&1 | tail -2`),
