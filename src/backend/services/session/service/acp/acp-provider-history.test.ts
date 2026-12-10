@@ -175,8 +175,29 @@ describe('ACP provider history preview', () => {
     const preview = await readAcpProviderHistoryPreview(selection);
     expect(preview).toMatchObject({ outcome: 'ready', truncated: true });
     if (preview.outcome === 'ready') {
-      expect(preview.updates.length).toBeLessThan(300);
+      expect(preview.updates).toHaveLength(100);
+      expect(preview.updates[0]?.content.text).toBe('chunk 200');
       expect(preview.updates.at(-1)?.content.text).toBe('chunk 299');
+    }
+  });
+
+  it('caps each chunk at 16,000 UTF-16 units and the retained text at 128,000', async () => {
+    const oversized = 'x'.repeat(20_000);
+    mocks.extMethod.mockResolvedValueOnce(scopedPage).mockImplementationOnce(async () => {
+      for (let index = 0; index < 9; index += 1) {
+        await mocks.sessionUpdate?.(update(String(index) + oversized));
+      }
+      return {};
+    });
+    const preview = await readAcpProviderHistoryPreview(selection);
+    expect(preview).toMatchObject({ outcome: 'ready', truncated: true });
+    if (preview.outcome === 'ready') {
+      const chunks = preview.updates.map(({ content }) => content.text);
+      expect(chunks.map((chunk) => chunk.length)).toEqual(Array<number>(8).fill(16_000));
+      expect(chunks.reduce((total, chunk) => total + chunk.length, 0)).toBe(128_000);
+      expect(chunks[0]?.startsWith('1')).toBe(true);
+      expect(chunks.at(-1)?.startsWith('8')).toBe(true);
+      expect(chunks.at(-1)?.endsWith('…')).toBe(true);
     }
   });
 });

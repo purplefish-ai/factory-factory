@@ -285,16 +285,6 @@ generation: it also advances for runtime stops that never reserve through the
 gate (failed-startup cleanup, observed and targeted stops), and ACP internals
 cannot import the lifecycle gate.
 
-## Provider history previews
-
-The workspace history picker uses a separate ACP connection for the selected
-account and rechecks that the conversation is on the same worktree's history
-page before calling the adapter's advertised `_session/read` extension. It shows
-a bounded preview of root user and assistant text after replay succeeds. Preview
-does not attach a runtime or open a chat tab. Continuing a conversation still
-uses `session/load`. Archived transcripts and subagent browse keep their
-existing readers.
-
 ## Task lists
 
 The current task list appears inline beneath the conversation in workspace chat

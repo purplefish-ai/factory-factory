@@ -88,7 +88,7 @@ export function readAcpProviderHistoryPreview(input: HistoryScope & { providerSe
     }
     const { text } = textUpdate.content;
     if (text.length > MAX_PREVIEW_CHUNK_LENGTH) {
-      textUpdate.content.text = `${text.slice(0, MAX_PREVIEW_CHUNK_LENGTH)}…`;
+      textUpdate.content.text = `${text.slice(0, MAX_PREVIEW_CHUNK_LENGTH - 1).toWellFormed()}…`;
       truncated = true;
     }
     length += textUpdate.content.text.length;
