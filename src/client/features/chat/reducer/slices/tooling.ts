@@ -1,6 +1,6 @@
 import { handleToolInputUpdate } from '@/client/features/chat/reducer/helpers';
 import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
-import { applyAcpPlanOperation } from '@/shared/acp-protocol/task-plan';
+import { applyAcpPlanOperation, allowLegacyAcpChecklist } from '@/shared/acp-protocol/task-plan';
 
 export function reduceToolingSlice(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
@@ -35,6 +35,7 @@ export function reduceToolingSlice(state: ChatState, action: ChatAction): ChatSt
     case 'ACP_PLAN_UPDATE':
       return {
         ...state,
+        acpPlans: allowLegacyAcpChecklist(state.acpPlans),
         acpPlan: {
           entries: action.payload.entries,
           updatedAt: new Date().toISOString(),

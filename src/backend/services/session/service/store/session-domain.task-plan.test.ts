@@ -135,3 +135,73 @@ it('replays identified plans per session and retains checklist removal across re
   sessionDomainService.clearSession('two');
   expect(load('two')).toBeUndefined();
 });
+
+it('keeps the last accepted plans when a valid replacement would exceed the session budget', () => {
+  const publish = vi.spyOn(sessionEventBus, 'publishToSession').mockImplementation(() => undefined);
+  const sid = 'bounded-plans';
+  const first = { type: 'markdown', planId: 'first', content: 'a'.repeat(60 * 1024) } as const;
+  const second = { type: 'markdown', planId: 'second', content: '# Keep' } as const;
+  const larger = { ...second, content: 'b'.repeat(40 * 1024) };
+  for (const plan of [first, second]) {
+    sessionDomainService.emitDelta(sid, {
+      type: 'acp_plan_operation',
+      operation: { sessionUpdate: 'plan_update', plan },
+    });
+  }
+  publish.mockClear();
+  sessionDomainService.emitDelta(sid, {
+    type: 'acp_plan_operation',
+    operation: { sessionUpdate: 'plan_update', plan: larger },
+  });
+  expect(publish).not.toHaveBeenCalled();
+  const load = () =>
+    sessionDomainService
+      .prepareLoad(sid, sessionDomainService.getRuntimeSnapshot(sid))
+      .replayEvents.find((event) => event.type === 'acp_plan_snapshot');
+  expect(load()).toMatchObject({ acpPlans: { plans: [first, second] } });
+
+  sessionDomainService.emitDelta(sid, {
+    type: 'acp_plan_operation',
+    operation: { sessionUpdate: 'plan_removed', planId: first.planId },
+  });
+  sessionDomainService.emitDelta(sid, {
+    type: 'acp_plan_operation',
+    operation: { sessionUpdate: 'plan_update', plan: larger },
+  });
+  expect(load()).toMatchObject({ acpPlans: { plans: [larger] } });
+});
+
+it('replays the authoritative fallback decision after legacy checklist state', () => {
+  const sid = 'mixed-plans';
+  const legacy = {
+    type: 'task_notification' as const,
+    message: JSON.stringify({ type: 'acp_plan', entries: [] }),
+  };
+  sessionDomainService.emitDelta(sid, legacy);
+  sessionDomainService.emitDelta(sid, {
+    type: 'acp_plan_operation',
+    operation: {
+      sessionUpdate: 'plan_update',
+      plan: { type: 'items', planId: 'native', entries: [] },
+    },
+  });
+  sessionDomainService.emitDelta(sid, {
+    type: 'acp_plan_operation',
+    operation: { sessionUpdate: 'plan_removed', planId: 'native' },
+  });
+  const load = () =>
+    sessionDomainService
+      .prepareLoad(sid, sessionDomainService.getRuntimeSnapshot(sid))
+      .replayEvents.filter(
+        (event) => event.type === 'acp_plan_snapshot' || event.type === 'task_notification'
+      );
+  expect(load()).toEqual([
+    legacy,
+    { type: 'acp_plan_snapshot', acpPlans: { plans: [], supersedesLegacyChecklist: true } },
+  ]);
+  sessionDomainService.emitDelta(sid, legacy);
+  expect(load()).toEqual([
+    legacy,
+    { type: 'acp_plan_snapshot', acpPlans: { plans: [], supersedesLegacyChecklist: false } },
+  ]);
+});

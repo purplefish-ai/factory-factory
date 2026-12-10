@@ -1,5 +1,9 @@
 import type { SessionDeltaEvent } from '@/shared/acp-protocol';
-import { applyAcpPlanOperation, parseAcpPlanNotification } from '@/shared/acp-protocol/task-plan';
+import {
+  applyAcpPlanOperation,
+  allowLegacyAcpChecklist,
+  parseAcpPlanNotification,
+} from '@/shared/acp-protocol/task-plan';
 import type { SessionStore } from './session-store.types';
 
 type PlanEvent = Extract<SessionDeltaEvent, { type: 'task_notification' | 'acp_plan_operation' }>;
@@ -9,7 +13,9 @@ export function applySessionPlanEvent(event: PlanEvent, getStore: () => SessionS
   if (event.type === 'task_notification') {
     const plan = parseAcpPlanNotification(event.message);
     if (plan) {
-      getStore().taskPlan = plan;
+      const store = getStore();
+      store.taskPlan = plan;
+      store.acpPlans = allowLegacyAcpChecklist(store.acpPlans ?? null) ?? undefined;
     }
     return true;
   }

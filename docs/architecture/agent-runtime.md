@@ -287,20 +287,13 @@ cannot import the lifecycle gate.
 
 ## Task lists
 
-Plans appear inline beneath the conversation in workspace chat for both Claude
-and Codex. Identified ACP plans can hold a checklist or Markdown. An update
-replaces the plan with that ID, and a removal clears only its plan. A session's
-legacy single checklist and older Claude TodoWrite calls remain fallbacks until
-the provider supplies an identified checklist. Completed tasks remain visible
-and muted. Task lists stay hidden during session history loading; session
-switches reset their ACP state. The former Tasks sidebar tab is removed, and
-saved selections of that tab migrate to Changes. The session store retains
-validated ACP plans for reconnect replay, including explicit checklist clears.
-Plan snapshots emitted during provider history attachment pass replay
-suppression so restored conversations can recover tasks. Authoritative session
-snapshots include the current task list, so hydration clears stale client state
-when no list exists; queue deltas leave the client's task list untouched.
-Replacing a provider's archived history also clears its task snapshot.
+The session store retains bounded ACP plan state for reconnect replay. Updates
+replace a checklist or Markdown plan by ID, and removal clears that ID. An
+identified checklist takes precedence over the legacy checklist and TodoWrite
+fallback. Removing it keeps old fallback hidden until the provider reports a new
+legacy checklist. Provider plan updates pass replay suppression. Replay and
+snapshots carry the store's fallback decision, and replacing provider history
+clears the retained plans.
 
 ## Provider sub-agents
 

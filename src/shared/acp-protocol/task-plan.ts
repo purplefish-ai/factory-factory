@@ -1,26 +1,31 @@
 import { z } from 'zod';
 
-const planEntriesSchema = z.array(
-  z.object({
-    content: z.string(),
-    status: z.enum(['pending', 'in_progress', 'completed']),
-    priority: z.enum(['high', 'medium', 'low']),
-  })
-);
+const planEntrySchema = z.object({
+  content: z.string(),
+  status: z.enum(['pending', 'in_progress', 'completed']),
+  priority: z.enum(['high', 'medium', 'low']),
+});
 
 export const acpPlanNotificationSchema = z.object({
   type: z.literal('acp_plan'),
-  entries: planEntriesSchema,
+  entries: z.array(planEntrySchema),
 });
 
-const planId = z.string().min(1);
+const MAX_IDENTIFIED_PLANS = 32;
+const MAX_IDENTIFIED_PLAN_BYTES = 96 * 1024;
+const planEncoder = new TextEncoder();
+const planId = z.string().min(1).max(256);
 const acpIdentifiedPlanSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('items'), planId, entries: planEntriesSchema }),
+  z.object({
+    type: z.literal('items'),
+    planId,
+    entries: z.array(planEntrySchema.extend({ content: z.string().max(4096) })).max(200),
+  }),
   z.object({
     type: z.literal('markdown'),
     planId,
-    content: z.string(),
-    path: z.string().nullish(),
+    content: z.string().max(64 * 1024),
+    path: z.string().max(4096).nullish(),
   }),
 ]);
 
@@ -29,15 +34,24 @@ export const acpPlanOperationSchema = z.discriminatedUnion('sessionUpdate', [
   z.object({ sessionUpdate: z.literal('plan_removed'), planId }),
 ]);
 
-export const acpPlanCollectionSchema = z.object({
-  plans: z.array(acpIdentifiedPlanSchema),
-  // An identified checklist supersedes legacy checklist sources even after it is removed.
-  supersedesLegacyChecklist: z.boolean(),
-});
+export const acpPlanCollectionSchema = z
+  .object({
+    plans: z.array(acpIdentifiedPlanSchema).max(MAX_IDENTIFIED_PLANS),
+    // Removal hides stale fallback until the provider explicitly reports a legacy checklist.
+    supersedesLegacyChecklist: z.boolean(),
+  })
+  .refine(({ plans }) => fitsPlanBudget(plans), 'Identified plans exceed the session size limit');
 
 export type AcpIdentifiedPlan = z.infer<typeof acpIdentifiedPlanSchema>;
 export type AcpPlanOperation = z.infer<typeof acpPlanOperationSchema>;
 export type AcpPlanCollection = z.infer<typeof acpPlanCollectionSchema>;
+
+function fitsPlanBudget(plans: AcpIdentifiedPlan[]): boolean {
+  return (
+    plans.length <= MAX_IDENTIFIED_PLANS &&
+    planEncoder.encode(JSON.stringify(plans)).byteLength <= MAX_IDENTIFIED_PLAN_BYTES
+  );
+}
 
 export function applyAcpPlanOperation(
   current: AcpPlanCollection | null,
@@ -57,10 +71,22 @@ export function applyAcpPlanOperation(
   } else {
     plans[index] = plan;
   }
+  if (!fitsPlanBudget(plans)) {
+    return current;
+  }
   return {
     plans,
     supersedesLegacyChecklist: Boolean(current?.supersedesLegacyChecklist) || plan.type === 'items',
   };
+}
+
+export function allowLegacyAcpChecklist(
+  current: AcpPlanCollection | null
+): AcpPlanCollection | null {
+  if (!current?.supersedesLegacyChecklist || current.plans.some((plan) => plan.type === 'items')) {
+    return current;
+  }
+  return { ...current, supersedesLegacyChecklist: false };
 }
 
 export type AcpPlanNotification = z.infer<typeof acpPlanNotificationSchema>;

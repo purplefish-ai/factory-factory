@@ -107,3 +107,41 @@ it('applies identified plan replacements and removes only the named plan across 
     }).acpPlans
   ).toBeNull();
 });
+
+it('keeps stale fallback hidden during hydration and accepts a newly reported legacy checklist', () => {
+  const legacy = {
+    entries: [{ content: 'Old task', status: 'pending', priority: 'medium' }],
+  } as const;
+  const legacyEvent = {
+    type: 'task_notification' as const,
+    message: JSON.stringify({ type: 'acp_plan', entries: legacy.entries }),
+  };
+  const planSnapshot = {
+    type: 'acp_plan_snapshot' as const,
+    acpPlans: {
+      plans: [{ type: 'markdown' as const, planId: 'notes', content: '# Keep visible' }],
+      supersedesLegacyChecklist: true,
+    },
+  };
+  const replayed = chatReducer(createInitialChatState(), {
+    type: 'SESSION_REPLAY_BATCH',
+    payload: { replayEvents: [legacyEvent, planSnapshot] },
+  });
+  expect(replayed.acpPlans?.supersedesLegacyChecklist).toBe(true);
+  const next = chatReducer(replayed, {
+    type: 'ACP_PLAN_UPDATE',
+    payload: { entries: [{ content: 'New task', status: 'pending', priority: 'low' }] },
+  });
+  expect(next.acpPlans).toEqual({ ...planSnapshot.acpPlans, supersedesLegacyChecklist: false });
+  expect(next.acpPlan?.entries[0]?.content).toBe('New task');
+
+  const withItems = chatReducer(next, {
+    type: 'ACP_PLAN_OPERATION',
+    payload: {
+      sessionUpdate: 'plan_update',
+      plan: { type: 'items', planId: 'active', entries: [] },
+    },
+  });
+  const stillNative = chatReducer(withItems, { type: 'ACP_PLAN_UPDATE', payload: { entries: [] } });
+  expect(stillNative.acpPlans?.supersedesLegacyChecklist).toBe(true);
+});

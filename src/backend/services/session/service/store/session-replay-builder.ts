@@ -70,11 +70,12 @@ export function buildReplayEvents(store: SessionStore): ReplayEventMessage[] {
   ];
 
   appendLiveSlashCommands(replayEvents, store);
-  if (store.acpPlans) {
-    replayEvents.push({ type: 'acp_plan_snapshot', acpPlans: store.acpPlans });
-  }
   if (store.taskPlan) {
     replayEvents.push({ type: 'task_notification', message: JSON.stringify(store.taskPlan) });
+  }
+  // The identified snapshot has the authoritative fallback decision for the legacy state above.
+  if (store.acpPlans) {
+    replayEvents.push({ type: 'acp_plan_snapshot', acpPlans: store.acpPlans });
   }
   const transcript = selectRendererTranscriptWindow(store);
   appendRecentRejectionEvents(replayEvents, store, transcript);
