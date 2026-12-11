@@ -96,6 +96,46 @@ describe('checkPullRequestBody', () => {
     ]);
   });
 
+  it('closes a fence only with a run of the same character at least as long', () => {
+    const nested = body({
+      'Knowledge updated': null,
+      'Checks run': '````md\n```\n## Knowledge updated\nNone\n````',
+    });
+    expect(checkPullRequestBody(nested, headings)).toEqual([
+      'Missing heading "## Knowledge updated". Add it as .github/pull_request_template.md lays it out.',
+    ]);
+  });
+
+  it('keeps comment markers inside fences as text, so they cannot hide a fence', () => {
+    const fenced = body({
+      'Knowledge updated': null,
+      'Checks run': '```\n<!--\n```\n## Knowledge updated\nNone\n-->',
+    });
+    expect(checkPullRequestBody(fenced, headings)).toEqual([]);
+  });
+
+  it('drops comments spanning lines and keeps a heading that ends in a comment', () => {
+    const commented = body({ 'Knowledge updated': '<!-- one\ntwo\n-->' }).replace(
+      '## Why',
+      '## Why <!-- the reason -->'
+    );
+    expect(checkPullRequestBody(commented, headings)).toEqual([
+      expect.stringContaining('"## Knowledge updated" is empty.'),
+    ]);
+  });
+
+  it('reads CRLF and bare CR line endings', () => {
+    expect(checkPullRequestBody(body().replaceAll('\n', '\r\n'), headings)).toEqual([]);
+    expect(checkPullRequestBody(body().replaceAll('\n', '\r'), headings)).toEqual([]);
+  });
+
+  it('strips a closing # sequence only after whitespace', () => {
+    expect(checkPullRequestBody(body().replace('## Why', '## Why ##'), headings)).toEqual([]);
+    expect(checkPullRequestBody(body().replace('## Why', '## Why#'), headings)).toEqual([
+      'Missing heading "## Why". Add it as .github/pull_request_template.md lays it out.',
+    ]);
+  });
+
   it('asks for the whole template when the body is empty', () => {
     for (const empty of ['', '   \n', null, undefined]) {
       expect(checkPullRequestBody(empty, headings)).toEqual([

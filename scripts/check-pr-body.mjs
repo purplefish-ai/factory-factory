@@ -9,25 +9,61 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const templatePath = '.github/pull_request_template.md';
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const fence = /^\s{0,3}(```|~~~)/;
-const heading = /^\s{0,3}#{1,6}\s+(.+?)\s*#*\s*$/;
+const openingFence = /^ {0,3}(`{3,}|~{3,})/;
+// A closing `#` sequence counts only after whitespace, as CommonMark reads it.
+const heading = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
 const drivenPrefixes = ['Driven:', 'Does not apply:'];
 
 function normalize(text) {
   return text.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-/** Splits Markdown into its headings and the text under each, ignoring headings in code fences. */
+/** Removes HTML comments from one line, carrying an unclosed comment to the next line. */
+function stripComments(line, inComment) {
+  let rest = line;
+  let kept = '';
+  let open = inComment;
+  for (;;) {
+    if (open) {
+      const end = rest.indexOf('-->');
+      if (end === -1) {
+        return { text: kept, inComment: true };
+      }
+      rest = rest.slice(end + 3);
+      open = false;
+    }
+    const start = rest.indexOf('<!--');
+    if (start === -1) {
+      return { text: kept + rest, inComment: false };
+    }
+    kept += rest.slice(0, start);
+    rest = rest.slice(start + 4);
+    open = true;
+  }
+}
+
+/**
+ * Splits Markdown into its headings and the text under each. HTML comments are
+ * dropped outside code fences; headings inside fences are text.
+ */
 export function parseSections(markdown) {
-  const withoutComments = markdown.replace(/<!--[\s\S]*?-->/g, '');
   const sections = [];
   let current = null;
-  let fenced = false;
-  for (const line of withoutComments.split(/\r?\n/)) {
-    if (fence.test(line)) {
-      fenced = !fenced;
+  let fence = null;
+  let inComment = false;
+  for (const raw of markdown.split(/\r\n|\r|\n/)) {
+    let line = raw;
+    if (fence) {
+      if (new RegExp(`^ {0,3}${fence[0]}{${fence.length},}[ \\t]*$`).test(line)) {
+        fence = null;
+      }
+    } else {
+      const stripped = stripComments(line, inComment);
+      line = stripped.text;
+      inComment = stripped.inComment;
+      fence = openingFence.exec(line)?.[1] ?? null;
     }
-    const match = fenced ? null : heading.exec(line);
+    const match = fence ? null : heading.exec(line);
     if (match?.[1]) {
       current = { title: match[1], lines: [] };
       sections.push(current);
