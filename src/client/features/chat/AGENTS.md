@@ -25,8 +25,6 @@ Callers in routes and other features must:
 
 ## Checks
 
-CI runs neither suite below, so run them by hand.
-
 - `pnpm test:e2e:scroll` drives the real virtualizer against the
   `/__transcript-scroll` fixture. Run it when `@tanstack/react-virtual` changes:
   `transcript-scroll-events.ts` classifies native writes by their options, never

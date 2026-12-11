@@ -3,11 +3,10 @@
 Use sentence case for headings, buttons, menus, labels and accessible names:
 “Quick actions”, “New workspace”, “Create automation”. Keep proper names and
 acronyms such as GitHub, Claude, Codex, PR, API and IDE. Use the
-[workspace glossary](../workspaces.md#glossary) for product terms. Write
-“subagent”, with no hyphen.
-
-Use `…` for pending actions and text truncation: “Loading…”, “Saving…”. Keep
-literal syntax such as a sample API key, command, file path or code unchanged.
+[workspace glossary](../workspaces.md#glossary) for product terms. Use `…` in
+text built at runtime, such as truncation; `factory/client-copy` reads only
+static copy. Keep literal syntax such as a sample API key, command, file path or
+code unchanged.
 
 ## Errors and feedback
 
@@ -26,8 +25,7 @@ toasts, so they follow this guide too.
 Autosaved toggles and selects do not produce success toasts. The changed control
 is the confirmation; keep pending/disabled state and report failures. Explicit
 Save, validation, export and other user-requested actions may confirm
-completion. Keep confirmations short: “PR approved”, “Command executed”. Do not
-write “successfully” or use exclamation marks in app-owned toasts.
+completion. Keep confirmations short: “PR approved”, “Command executed”.
 
 ## Destructive actions
 
@@ -47,7 +45,7 @@ Use the actual operation as the verb:
 A confirmation title is “{Verb} {object}?” in sentence case. Its body states the
 consequence and whether it can be undone, including any retained history or
 external objects. The confirm button repeats the verb (“Archive”, “Remove”,
-“Delete”, “Stop and close”). Avoid “Are you sure?” and generic “Confirm”.
+“Delete”, “Stop and close”).
 
 ## Dates and times
 

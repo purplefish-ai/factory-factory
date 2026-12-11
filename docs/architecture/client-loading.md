@@ -8,10 +8,6 @@ budgets the startup closure. To see why a chunk grew, run
 `dist/client/.vite/manifest.json`; smoke-test direct page navigation after
 moving a split point.
 
-Keep `MainViewContent`, `WorkspaceContentView`, `RightPanel`, file viewers and
-diff viewers out of the workspace feature's public `index.ts`; re-exporting them
-bypasses the route and viewer lazy imports.
-
 The server picks compressed static files by `Accept-Encoding` only: remote
 clients (`tailscale serve`, `ff proxy`) connect from loopback, so the peer
 address cannot tell them apart.
@@ -52,11 +48,11 @@ several queries or the states must fit a menu or tree row; handle `NOT_FOUND`
 first, gate other errors on missing data (`error && !data`) and reuse
 `QueryErrorState` and `QueryRefreshError`. Retry buttons say "Retry".
 
-Render errors are caught by `ErrorBoundary` (`src/client/error-boundary.tsx`);
-do not add another boundary class. A boundary around lazy route imports offers
-Reload, not Try again, because a rejected lazy import stays rejected until the
-app reloads. Offer `showRetry` only where re-rendering can succeed. Lazy
-components outside a panel boundary get a local boundary.
+Render errors are caught by `ErrorBoundary` (`src/client/error-boundary.tsx`). A
+boundary around lazy route imports offers Reload, not Try again, because a
+rejected lazy import stays rejected until the app reloads. Offer `showRetry`
+only where re-rendering can succeed. Lazy components outside a panel boundary
+get a local boundary.
 
 ## Live connection
 

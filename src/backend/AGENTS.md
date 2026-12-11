@@ -7,11 +7,9 @@ and what it does when its signal aborts.
 ## Recurring work
 
 - Register a loop that reads the database, sessions or the network with
-  `jobRunner` (`src/backend/services/job-runner.service.ts`), not `setInterval`;
-  follow [add-background-job](../../docs/recipes/add-background-job.md).
-- A new job adds a `ShutdownJob` entry, or a step, in `application-shutdown.ts`,
-  and is named in the `after` of each step that tears down what it uses. No
-  check catches a job left out of the plan.
+  `jobRunner` (`src/backend/services/job-runner.service.ts`); follow
+  [add-background-job](../../docs/recipes/add-background-job.md).
+- Name a job in the `after` of each shutdown step that tears down what it uses.
 
 ## Shutdown and startup
 

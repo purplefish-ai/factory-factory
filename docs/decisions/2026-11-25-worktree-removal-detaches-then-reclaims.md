@@ -61,3 +61,6 @@ concurrency in the request (still slow and still interruptible by shutdown).
   `git-ops.service.test.ts` in
   `src/backend/services/workspace/service/worktree/`, and by
   `src/backend/services/job-runner.service.test.ts`.
+
+2026-12-11: "Never `git worktree prune`" is now enforced by
+`factory/no-git-worktree-prune`.

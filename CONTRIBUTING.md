@@ -84,9 +84,8 @@ out of the PR.
 | Prisma schema      | Follow the application-code row. Run `pnpm check:prisma-schema` to regenerate the client before checking code that depends on the new schema. Include any migration (`pnpm db:migrate`) and the regenerated `prisma/generated/` output.                         |
 | Documentation only | Run the shared checks above and verify documented commands against package scripts. Application tests are not needed.                                                                                                                                           |
 
-No workflow runs the `drafts`, `mobile`, `scroll` or `chat` Playwright configs;
-run the one that covers your change with
-`pnpm exec playwright test --config=playwright.<name>.config.ts`.
+CI runs each Playwright config except `mobile` when a file it loads changes; the
+UI row's `pnpm test:e2e:mobile` is the mobile suite's only run.
 
 `pnpm test:e2e:sandbox` runs the specs in `e2e/sandbox/` against one sandbox;
 `--project=<name>` runs one shard. Run one at a time in a checkout: concurrent
@@ -127,10 +126,9 @@ verification above; report any local skips rather than assuming CI ran.
    opening the pull request. The independent pass for higher-risk diffs is
    advisory during the pilot. Use the checks and review evidence in the body.
 5. Open the pull request ready for review, with a body that follows the
-   [pull request template](.github/pull_request_template.md); GitHub fills the
-   template only when no body is given, so a body passed with `--body-file` must
-   follow it too. Cubic does not run on drafts. Use `--body-file` for multiline
-   `gh pr create` and `gh issue create` bodies.
+   [pull request template](.github/pull_request_template.md). Cubic does not run
+   on drafts. Use `--body-file` for multiline `gh pr create` and
+   `gh issue create` bodies.
 
 ### Commit Messages
 
@@ -138,7 +136,6 @@ Write clear, descriptive commit messages:
 
 - Use present tense ("Add feature" not "Added feature")
 - Use imperative mood ("Move cursor to..." not "Moves cursor to...")
-- Keep the first line under 72 characters
 - Reference issues as `(#123)` when relevant; use a closing keyword such as
   `Fix #123` when the change resolves the issue
 

@@ -58,8 +58,7 @@ move them to this helper when you touch them.
 
 Prefer presentational components with props. Mocks return fixed data and must
 not depend on the current time unless the story pins it. Use the app's providers
-rather than raw library equivalents, such as the app `Toaster` rather than
-`sonner`. A story that renders its own `Toaster` sets
+rather than raw library equivalents. A story that renders its own `Toaster` sets
 `parameters: { toaster: false }`.
 
 ## Story tests

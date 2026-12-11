@@ -22,9 +22,6 @@ runs the live gate, and its header has the command.
   connection is open, and nothing recovers them.
 - Slack context reads are Tier 3 for internal apps; Slack's limits for
   commercially distributed non-Marketplace apps would rate-limit them.
-- The gate test does not notice changed classifier prompt text under the same
-  version: the comment on the version in
-  `src/backend/prompts/agent-event-classification.ts` is the only guard.
 
 ## Decisions
 

@@ -77,3 +77,4 @@ archive renews independently.
   `src/backend/services/workspace/service/lifecycle/`; and
   `archived-worktree-registration.integration.test.ts` and
   `worktree-registration-admin.integration.test.ts` in its `service/worktree/`.
+- 2026-12-11: `factory/no-git-worktree-prune` now enforces no repo-wide prune.

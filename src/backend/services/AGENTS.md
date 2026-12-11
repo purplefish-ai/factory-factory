@@ -19,8 +19,6 @@ sees them.
 - New code that starts agent work (sessions, messages, dispatch, workspace
   initialization or launch) runs it inside `applicationUpdateAdmission.run`
   (`application-update-admission.service.ts`), so an update waits for it.
-- Application `gh` calls go through the [GitHub capsule](github/AGENTS.md) for
-  the shared process budget.
 - Reads on hot and polled paths leave out the blob columns (`initOutput`,
   `creationMetadata`, session `providerMetadata`, the PR `observation` and
   settings `cachedSlashCommands`); narrow any new read with `select` or `omit`,

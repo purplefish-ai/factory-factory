@@ -49,3 +49,7 @@ Rejected:
 - A failed drain or step is reported but does not stop the rest of the plan.
 - Why startup recovery's drain is awaited only after sessions stop is in
   [Slow startup recovery runs after readiness](2026-11-13-slow-startup-recovery-runs-after-readiness.md).
+
+2026-12-11: no longer true: a registered job the plan does not name fails
+`src/backend/server.background-jobs.test.ts`; the `jobRunner.stopAll()` step
+stays as a runtime backstop only.

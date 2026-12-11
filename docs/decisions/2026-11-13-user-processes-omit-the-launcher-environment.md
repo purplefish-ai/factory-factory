@@ -21,3 +21,7 @@ set for Factory Factory and keeps the rest of the user's environment.
 - A project's setup and dev server behave as they do in the user's own shell.
 - A new launcher variable must be added to the list in `user-process-env.ts`, or
   user commands will inherit it.
+
+2026-12-11: now enforced by the `FactoryRuntimeEnv` type: launchers set
+variables only through `buildFactoryRuntimeEnv`, so a variable missing from
+`FACTORY_RUNTIME_ENV_KEYS` is a type error.
