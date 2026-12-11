@@ -68,8 +68,8 @@ Focusable controls use the `focus-ring` utility. Lists that move a highlight
 rather than tab focus (`Select`, `DropdownMenu`, `ContextMenu` and `Command`
 items, and the `Command` input) use `highlight-outline` instead, and composite
 widgets that ring their container (`TabButton`, `InputGroup`) keep their own
-rings at the same width and color. Add `focus-visible:ring-inset` where an outer
-ring would be clipped, and `focus-visible:ring-offset-2` to set the ring off the
+rings in the `--ring` color. Add `focus-visible:ring-inset` where an outer ring
+would be clipped, and `focus-visible:ring-offset-2` to set the ring off the
 control, as tab panels and dialog close buttons do. A stretched link, whose
 `::after` covers its card or row, uses `focus-ring-stretched`.
 
