@@ -515,9 +515,9 @@ separate checkout. Reinstall the package if its production assets are missing;
 use the checkout's CLI when building from source.
 
 Follow the shared [verification policy](CONTRIBUTING.md#verification) before
-opening a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for project
-structure and conventions, and the [documentation index](docs/README.md) for
-current guides, proposals, and historical records.
+opening a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions,
+and the [documentation index](docs/README.md) for current guides, proposals, and
+historical records.
 
 ## Acknowledgements
 
