@@ -449,7 +449,7 @@ describe('Playwright browser suites', () => {
   });
 
   it.each(Object.keys(suites))(
-    'CI runs the %s suite on every push to main, and on pull requests that change its config or the lockfile',
+    'CI runs the %s suite on every push to main, and on pull requests that change its config, the lockfile or public assets',
     (suite) => {
       expect(existsSync(`playwright.${suite}.config.ts`)).toBe(true);
       for (const event of ['push', 'merge_group']) {
@@ -458,7 +458,9 @@ describe('Playwright browser suites', () => {
       expect(selectBrowserSuites('pull_request', [`playwright.${suite}.config.ts`])).toEqual([
         suite,
       ]);
-      expect(selectBrowserSuites('pull_request', ['pnpm-lock.yaml'])).toContain(suite);
+      for (const shared of ['pnpm-lock.yaml', 'public/fonts/geist.woff2']) {
+        expect(selectBrowserSuites('pull_request', [shared])).toContain(suite);
+      }
     }
   );
 

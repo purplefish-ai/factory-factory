@@ -28,6 +28,8 @@ const browserSuiteBase = [
   /^\.github\/(?:workflows\/ci\.yml|scripts\/select-ci\.mjs)$/,
   /^vite\.config\.ts$/,
   /^index\.html$/,
+  // Fonts, icons and other assets that Vite and Storybook both serve.
+  /^public\//,
   /^scripts\/(?:client-module-manifest|phosphor-icon-weights|precompress-assets|vite-worker-aliases)\.ts$/,
   /^e2e\/support\//,
   /^src\/(?:components|hooks|lib|shared)\//,
