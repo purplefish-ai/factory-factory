@@ -467,12 +467,10 @@ column with its migration, an Admin setting and a tab. The migration is additive
 and nullable, and the created project is an ordinary `Project` row.
 
 Doc updates with phase 1: `docs/workspaces.md` (onboarding and Add project),
-`docs/admin-settings.md` (the new General setting), the `workspace` capsule
-guide map (`src/backend/services/workspace/AGENTS.md`) if a new file is added,
-and the status line in [`docs/design/README.md`](README.md). Run
-`pnpm check:migrations` and `pnpm check:prisma-schema` for the column, and
-extend the backup tests under `src/backend/services/settings/resources/` and
-`orchestration/data-backup/`.
+`docs/admin-settings.md` (the new General setting) and the status line in
+[`docs/design/README.md`](README.md). Run `pnpm check:migrations` and
+`pnpm check:prisma-schema` for the column, and extend the backup tests under
+`src/backend/services/settings/resources/` and `orchestration/data-backup/`.
 
 ## Decisions
 

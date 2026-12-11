@@ -3,8 +3,8 @@
 This note has moved. Ownership, public surface, invariants and maps are in the
 guides beside the code:
 
-- [Workspace capsule](../../src/backend/services/workspace/AGENTS.md) and its
-  [snapshot store](../../src/backend/services/workspace/service/snapshot/AGENTS.md).
+- [Workspace capsule](../../src/backend/services/workspace/AGENTS.md), with the
+  snapshot store.
 - [Workspace lifecycle orchestration](../../src/backend/orchestration/workspace-lifecycle/AGENTS.md):
   launch, initialization and retry, archive, startup recovery.
 - [Snapshot orchestration](../../src/backend/orchestration/snapshots/AGENTS.md):
