@@ -1,10 +1,10 @@
 # GitHub capsule
 
-Every GitHub read and write the backend makes goes through the local `gh` CLI
-and this capsule's shared process budget. Authentication is the local `gh`
-login; no GitHub token is stored. Issue lists and issue search return no body
-because the Kanban board polls the list from phones, where 50 bodies were about
-185 KB a minute.
+Every `gh` call the backend makes goes through this capsule's shared process
+budget; Git's own `fetch` and `push` to a GitHub remote do not. Authentication
+is the local `gh` login; no GitHub token is stored. Issue lists and issue search
+return no body because the Kanban board polls the list from phones, where 50
+bodies were about 185 KB a minute.
 
 ## Decisions
 

@@ -2,7 +2,9 @@
 
 This directory owns which columns are exported and under which keys, how each
 model is restored, the recovery manifest's coverage of every Prisma model, and
-the inert import report for restored processes and workflows.
+the inert import report for restored processes and workflows. Who may import
+(`admin.importData`), where an imported path may live (`checkProjectLocation` in
+the workspace capsule) and blob release afterwards belong elsewhere.
 
 `data-backup-columns.test.ts` checks the column classification's shape, not the
 hand-written mapping that fills it: it does not prove that export copies a

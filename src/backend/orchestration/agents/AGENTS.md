@@ -7,8 +7,8 @@ discovery and draft validation.
 
 `event-run/` owns one run's launch order, the in-process tasks that hold
 committed claims, the rule for when a child workspace is at rest, and the
-stop-and-prove step of recovery. Its integration tests span directories and live
-in `src/backend/testing/` as `event-*.integration.test.ts`.
+stop-and-prove step of recovery. Its integration tests that span directories
+live in `src/backend/testing/` as `event-*.integration.test.ts`.
 
 Why:
 [draft validation is a POST mutation](../../../../docs/decisions/2026-11-14-draft-validation-is-a-post-mutation.md).

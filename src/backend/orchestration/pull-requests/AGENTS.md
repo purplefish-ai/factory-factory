@@ -5,7 +5,7 @@ recovery, monitoring bindings, delivery and receipt recovery. "Ratchet"
 (`ratchet.service.ts`, the `RATCHET_*` events) is the legacy name for PR
 monitoring.
 
-There is no barrel. Outside code imports only the entry points
+There is no barrel. Production code outside it imports only the entry points
 `src/backend/app-context.ts` composes, the delivery and observation ports
 `src/backend/orchestration/domain-bridges.orchestrator.ts` wires, and the
 `RATCHET_*` events and `RatchetService` type the snapshot collector uses; keep

@@ -3,7 +3,9 @@
 Release checks for the running installation. The update job and its IPC with the
 CLI supervisor are in `src/backend/orchestration/application-update.service.ts`;
 the admission gate the job closes is root infrastructure, and its rule for new
-code is in the [services guide](../AGENTS.md).
+code is in the [services guide](../AGENTS.md). The legacy `checkFactoryUpdate`
+procedure in `src/backend/trpc/admin.trpc.ts` uses its own checker,
+`src/backend/lib/factory-update.ts`.
 
 ## Decisions
 
