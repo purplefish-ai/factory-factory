@@ -108,9 +108,9 @@ untouched. The app then verifies the signature locally, so the relay never needs
 the hook secret. The relay's retention would cover offline periods that GitHub
 itself does not retry (see [missed deliveries](#missed-deliveries)).
 
-The cost: Factory Factory has no cloud service today. The
-[cloud vision](factory-factory-cloud-vision/README.md) is still a proposal,
-though it already includes a WebSocket relay. A relay means hosting,
+The cost: Factory Factory has no cloud service today. The unstarted cloud vision
+(`docs/design/factory-factory-cloud-vision/README.md` at tag
+`docs-archive-2026-11`) included a WebSocket relay. A relay means hosting,
 availability, abuse limits, sign-in for each user, and a privacy statement.
 Webhook bodies contain issue and PR text, which the relay would hold in
 plaintext.

@@ -19,9 +19,9 @@ function isWildcardHost(host: string): boolean {
 }
 
 // Scheduled and event automations use their explicit automation permission setting.
-// Adversarial review is also non-interactive but
-// is read-only by contract (see docs/design/adversarial-review.md) — it falls
-// through to `defaultWorkspacePermissions`. Lifecycle startup independently
+// Adversarial review is also non-interactive but is read-only by contract
+// (docs/decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md)
+// — it falls through to `defaultWorkspacePermissions`. Lifecycle startup independently
 // enforces plan mode and Codex read-only execution, and its permission bridge
 // denies permission escalation even if the configured preset is permissive.
 export const sessionContextService = new SessionContextService({

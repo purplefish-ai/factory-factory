@@ -1,8 +1,9 @@
 /**
  * Adversarial Review: an on-demand critique of a workspace's open PR using a
  * different provider/model than the one that built it, configured once in
- * Admin. Read-only — it never edits the worktree. See
- * docs/design/adversarial-review.md for the full design.
+ * Admin. Read-only — it never edits the worktree. Why it posts a COMMENT
+ * review with an authenticated marker:
+ * docs/decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md.
  */
 
 import { ApplicationError } from '@/backend/lib/application-error';

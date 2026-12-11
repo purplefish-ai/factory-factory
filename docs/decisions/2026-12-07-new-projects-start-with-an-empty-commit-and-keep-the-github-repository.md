@@ -1,7 +1,7 @@
 # New projects start with an empty commit and keep their GitHub repository
 
-Decided on 2026-12-07; the design is in
-[the create-a-new-project design record](../design/create-new-project.md).
+Decided on 2026-12-07; the design record, removed later, is
+`git show 4549a7585:docs/design/create-new-project.md`.
 
 ## Context
 

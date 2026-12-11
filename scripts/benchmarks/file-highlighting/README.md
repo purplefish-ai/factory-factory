@@ -69,8 +69,8 @@ harness's `--bundle` and `--baseline` comparison modes) with the CSS renderer.
 The current component retains its CSS themes but uses bounded worker tokens;
 rerun this harness for current timings. Worker CPU and temporary memory still
 grow with the full source to preserve multiline grammar context. Transfer and
-visible DOM expansion are bounded separately; see
-[the viewer report](../../../docs/performance/file-viewer.md).
+visible DOM expansion are bounded separately, by the limits in
+`src/lib/diff/file-highlight-limits.ts`.
 
 ## Measured result
 
