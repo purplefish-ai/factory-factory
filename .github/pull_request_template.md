@@ -16,4 +16,4 @@
 
 ## Knowledge updated
 
-<!-- Tests, guide or decision record, with the path for each. -->
+<!-- Tests, guide or decision record, with the path for each. If none was updated, write "None" and say why. -->

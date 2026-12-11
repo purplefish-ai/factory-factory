@@ -3,8 +3,10 @@
 Use sentence case for headings, buttons, menus, labels and accessible names:
 “Quick actions”, “New workspace”, “Create automation”. Keep proper names and
 acronyms such as GitHub, Claude, Codex, PR, API and IDE. Use the
-[workspace glossary](../workspaces.md#glossary) for product terms. Keep literal
-syntax such as a sample API key, command, file path or code unchanged.
+[workspace glossary](../workspaces.md#glossary) for product terms. Use `…` in
+text built at runtime, such as truncation; `factory/client-copy` reads only
+static copy. Keep literal syntax such as a sample API key, command, file path or
+code unchanged.
 
 ## Errors and feedback
 

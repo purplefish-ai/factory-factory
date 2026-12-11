@@ -51,5 +51,5 @@ Rejected:
   [Slow startup recovery runs after readiness](2026-11-13-slow-startup-recovery-runs-after-readiness.md).
 
 2026-12-11: no longer true: a registered job the plan does not name fails
-`src/backend/server.background-jobs.test.ts`, so `jobRunner.stopAll()` no longer
-backstops one.
+`src/backend/server.background-jobs.test.ts`; the `jobRunner.stopAll()` step
+stays as a runtime backstop only.
