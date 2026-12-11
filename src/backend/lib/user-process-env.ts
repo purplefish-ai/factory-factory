@@ -1,9 +1,10 @@
 /**
  * Variables Factory Factory's launchers (`ff serve` and `ff proxy`/
  * `ff tailscale`) set to configure its own backend. They describe the Factory
- * Factory server, not the user's project.
+ * Factory server, not the user's project. Launchers set them only through
+ * `buildFactoryRuntimeEnv`, whose type accepts no other key.
  */
-const FACTORY_RUNTIME_ENV_KEYS = [
+export const FACTORY_RUNTIME_ENV_KEYS = [
   // NODE_ENV=production makes npm/yarn omit devDependencies and runs dev
   // servers in production mode.
   'NODE_ENV',
@@ -25,9 +26,27 @@ const FACTORY_RUNTIME_ENV_KEYS = [
 ] as const;
 
 /**
+ * The variables a launcher sets for the backend. A key missing from
+ * `FACTORY_RUNTIME_ENV_KEYS` is a type error: add it there, so user processes
+ * omit it.
+ */
+export type FactoryRuntimeEnv = {
+  [Key in (typeof FACTORY_RUNTIME_ENV_KEYS)[number]]?: string;
+};
+
+/** The backend's environment: `baseEnv` with the launcher's variables on top. */
+export function buildFactoryRuntimeEnv(
+  baseEnv: NodeJS.ProcessEnv,
+  launcherEnv: FactoryRuntimeEnv
+): NodeJS.ProcessEnv {
+  return { ...baseEnv, ...launcherEnv };
+}
+
+/**
  * Environment for processes that run the user's own commands (terminals and
  * setup/run/postRun/cleanup scripts): the backend's environment without the
- * variables its launcher set for Factory Factory itself.
+ * variables its launcher set for Factory Factory itself. Agent sessions do not
+ * use it, so agent shells still see these variables, `DATABASE_PATH` included.
  */
 export function buildUserProcessEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...baseEnv };

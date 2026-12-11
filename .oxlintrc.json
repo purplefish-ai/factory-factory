@@ -162,7 +162,39 @@
     "oxc/misrefactored-assign-op": "error",
     "oxc/no-const-enum": "error",
     "prefer-numeric-literals": "error",
-    "prefer-regex-literals": "error"
+    "prefer-regex-literals": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "radix-ui",
+            "message": "Import the individual @radix-ui/react-* package; the radix-ui umbrella installs the primitives the dependency cleanup removed (docs/shadcn.md)."
+          },
+          {
+            "name": "react-markdown",
+            "message": "Render Markdown with MarkdownRenderer from @/client/features/markdown, which applies the Streamdown URL policy (docs/dependency-security.md)."
+          },
+          {
+            "name": "sonner",
+            "importNames": ["Toaster"],
+            "message": "Render Toaster from @/components/ui/sonner, which applies the app's theme and toast defaults."
+          }
+        ],
+        "patterns": [
+          {
+            "group": [
+              "@radix-ui/react-label",
+              "@radix-ui/react-progress",
+              "@radix-ui/react-separator",
+              "@radix-ui/react-slider",
+              "@radix-ui/react-toggle"
+            ],
+            "message": "Use Label, Progress, Separator, Slider or Toggle from @/components/ui/, which wrap native elements instead of Radix (docs/shadcn.md)."
+          }
+        ]
+      }
+    ]
   },
   "overrides": [
     {
@@ -401,13 +433,21 @@
     {
       "files": ["src/backend/**/*.ts"],
       "rules": {
-        "factory/no-service-singleton": "error"
+        "factory/no-service-singleton": "error",
+        "factory/no-set-interval": "error"
       }
     },
     {
       "files": ["src/**/*.{ts,tsx}"],
       "rules": {
         "factory/no-provider-literal-branch": "error"
+      }
+    },
+    {
+      "files": ["src/**/*.{ts,tsx,mjs}"],
+      "rules": {
+        "factory/no-gh-outside-github-capsule": "error",
+        "factory/no-git-worktree-prune": "error"
       }
     },
     {
@@ -434,9 +474,11 @@
     {
       "files": ["src/client/**/*.{ts,tsx}", "src/components/**/*.{ts,tsx}"],
       "rules": {
+        "factory/client-copy": "error",
         "factory/focus-ring": "error",
         "factory/no-raw-prose": "error",
         "factory/radius-scale": "error",
+        "factory/single-error-boundary": "error",
         "factory/size-utility": "error"
       }
     },
@@ -540,7 +582,9 @@
         "react/rules-of-hooks": "off",
         "no-script-url": "off",
         "complexity": "off",
-        "max-depth": "off"
+        "max-depth": "off",
+        "factory/client-copy": "off",
+        "factory/single-error-boundary": "off"
       }
     },
     {
@@ -580,6 +624,31 @@
                 "importNames": ["useChatWebSocket"],
                 "allowTypeImports": true,
                 "message": "Render the chat inside ChatSessionProvider and read it with useChatSessionState, or the layout's summary with useChatSessionSummary. A route that calls useChatWebSocket re-renders on every streamed event."
+              },
+              {
+                "name": "radix-ui",
+                "message": "Import the individual @radix-ui/react-* package; the radix-ui umbrella installs the primitives the dependency cleanup removed (docs/shadcn.md)."
+              },
+              {
+                "name": "react-markdown",
+                "message": "Render Markdown with MarkdownRenderer from @/client/features/markdown, which applies the Streamdown URL policy (docs/dependency-security.md)."
+              },
+              {
+                "name": "sonner",
+                "importNames": ["Toaster"],
+                "message": "Render Toaster from @/components/ui/sonner, which applies the app's theme and toast defaults."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@radix-ui/react-label",
+                  "@radix-ui/react-progress",
+                  "@radix-ui/react-separator",
+                  "@radix-ui/react-slider",
+                  "@radix-ui/react-toggle"
+                ],
+                "message": "Use Label, Progress, Separator, Slider or Toggle from @/components/ui/, which wrap native elements instead of Radix (docs/shadcn.md)."
               }
             ]
           }
@@ -601,6 +670,31 @@
                 "name": "@/components/ui/card",
                 "importNames": ["CardHeader", "CardTitle", "CardDescription", "CardAction"],
                 "message": "Use SettingsSection from src/client/components/settings-section.tsx for a settings card's title, icon, description and loading/error states."
+              },
+              {
+                "name": "radix-ui",
+                "message": "Import the individual @radix-ui/react-* package; the radix-ui umbrella installs the primitives the dependency cleanup removed (docs/shadcn.md)."
+              },
+              {
+                "name": "react-markdown",
+                "message": "Render Markdown with MarkdownRenderer from @/client/features/markdown, which applies the Streamdown URL policy (docs/dependency-security.md)."
+              },
+              {
+                "name": "sonner",
+                "importNames": ["Toaster"],
+                "message": "Render Toaster from @/components/ui/sonner, which applies the app's theme and toast defaults."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@radix-ui/react-label",
+                  "@radix-ui/react-progress",
+                  "@radix-ui/react-separator",
+                  "@radix-ui/react-slider",
+                  "@radix-ui/react-toggle"
+                ],
+                "message": "Use Label, Progress, Separator, Slider or Toggle from @/components/ui/, which wrap native elements instead of Radix (docs/shadcn.md)."
               }
             ]
           }
@@ -610,7 +704,70 @@
     {
       "files": ["src/client/features/settings/stat-card.tsx"],
       "rules": {
-        "no-restricted-imports": "off"
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "radix-ui",
+                "message": "Import the individual @radix-ui/react-* package; the radix-ui umbrella installs the primitives the dependency cleanup removed (docs/shadcn.md)."
+              },
+              {
+                "name": "react-markdown",
+                "message": "Render Markdown with MarkdownRenderer from @/client/features/markdown, which applies the Streamdown URL policy (docs/dependency-security.md)."
+              },
+              {
+                "name": "sonner",
+                "importNames": ["Toaster"],
+                "message": "Render Toaster from @/components/ui/sonner, which applies the app's theme and toast defaults."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@radix-ui/react-label",
+                  "@radix-ui/react-progress",
+                  "@radix-ui/react-separator",
+                  "@radix-ui/react-slider",
+                  "@radix-ui/react-toggle"
+                ],
+                "message": "Use Label, Progress, Separator, Slider or Toggle from @/components/ui/, which wrap native elements instead of Radix (docs/shadcn.md)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/components/ui/sonner.tsx"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "radix-ui",
+                "message": "Import the individual @radix-ui/react-* package; the radix-ui umbrella installs the primitives the dependency cleanup removed (docs/shadcn.md)."
+              },
+              {
+                "name": "react-markdown",
+                "message": "Render Markdown with MarkdownRenderer from @/client/features/markdown, which applies the Streamdown URL policy (docs/dependency-security.md)."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@radix-ui/react-label",
+                  "@radix-ui/react-progress",
+                  "@radix-ui/react-separator",
+                  "@radix-ui/react-slider",
+                  "@radix-ui/react-toggle"
+                ],
+                "message": "Use Label, Progress, Separator, Slider or Toggle from @/components/ui/, which wrap native elements instead of Radix (docs/shadcn.md)."
+              }
+            ]
+          }
+        ]
       }
     }
   ],

@@ -1,0 +1,7 @@
+{
+  "src/backend/lib/file-lock-mutex.ts": "Lock heartbeat: touches the lock file while one holder owns the lock; it starts with the lock and stops on release.",
+  "src/backend/orchestration/agents/event-run/event-run-launch.orchestrator.ts": "Ownership watch for one launch: polls an in-memory claim check while the worktree initializes, cleared when that await settles.",
+  "src/backend/server.ts": "WebSocket heartbeat and the static index.html reload: server-owned timers over in-memory sockets and one file, cleared by the server-work shutdown hook.",
+  "src/backend/services/rate-limiter.service.ts": "Prunes in-memory request timestamps; started and stopped with the rate limiter, which the rate-limiter shutdown step stops.",
+  "src/backend/services/workspace/service/lifecycle/archive-lease.service.ts": "Lease renewal for one archive attempt: renews while that attempt holds the lease, guards against overlapping renewals and stops on release."
+}

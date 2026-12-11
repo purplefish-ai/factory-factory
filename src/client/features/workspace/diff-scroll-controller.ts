@@ -23,7 +23,12 @@ function reachedPosition(viewport: HTMLDivElement, top: number, previousTop: num
   );
 }
 
-/** One owner for restore frames, user takeover, and permission to persist. */
+/**
+ * One owner for restore frames, user takeover, and permission to persist. Its
+ * one animation-frame loop writes to the viewport directly; never call
+ * TanStack's `scrollToIndex`/`scrollToOffset`, which start a second, competing
+ * reconciliation loop.
+ */
 export function createDiffScrollController({
   viewport,
   virtualizer,

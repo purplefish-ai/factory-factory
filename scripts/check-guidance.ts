@@ -15,9 +15,7 @@ export type LegacyNoteCeilings = Readonly<Record<string, number>>;
  * the base branch. Keep one entry per line so each migration removes only its
  * own.
  */
-export const legacyNoteCeilings: LegacyNoteCeilings = {
-  'docs/architecture/agent-runtime.md': 989,
-};
+export const legacyNoteCeilings: LegacyNoteCeilings = {};
 
 export const guidanceLimits = {
   agentsGuide: 120,

@@ -1,4 +1,5 @@
 import { isIPv6 } from 'node:net';
+import { buildFactoryRuntimeEnv } from '@/backend/lib/user-process-env';
 
 export interface ServeEnvOptions {
   dev?: boolean;
@@ -38,13 +39,12 @@ export function buildServeEnv(
   const corsHost = ALL_INTERFACES_HOSTS.has(options.host) ? 'localhost' : options.host;
   const corsOrigins = buildHttpOrigin(corsHost, options.dev ? frontendPort : backendPort);
 
-  return {
-    ...baseEnv,
+  return buildFactoryRuntimeEnv(baseEnv, {
     DATABASE_PATH: databasePath,
     FRONTEND_PORT: frontendPort.toString(),
     BACKEND_HOST: options.host,
     BACKEND_PORT: backendPort.toString(),
     NODE_ENV: options.dev ? 'development' : 'production',
     CORS_ALLOWED_ORIGINS: baseEnv.CORS_ALLOWED_ORIGINS || corsOrigins,
-  };
+  });
 }

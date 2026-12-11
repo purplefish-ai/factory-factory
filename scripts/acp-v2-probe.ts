@@ -1,3 +1,7 @@
+// Opt-in handshake probe against a pinned adapter: sends only `initialize`
+// from a temporary provider profile, so it checks protocol negotiation and
+// nothing beyond it. Run `pnpm exec tsx scripts/acp-v2-probe.ts CLAUDE` (or
+// CODEX).
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

@@ -8,6 +8,12 @@ import { DiffLines } from './diff-lines';
 import type { ScrollState } from './scroll-state';
 import { useDiffHighlighting } from './use-diff-highlighting';
 
+// Manual visual check: check the last line, resize a wrapped diff and toggle
+// themes. In Restored Wrapped Position, hide/show and narrow/widen keep row 500
+// and its intra-row offset; clicking right after showing, then hiding and
+// showing again, keeps the saved anchor; wheel, touch, keyboard and scrollbar
+// dragging take over without snapping back.
+
 function DiffStoryContent({
   lines,
   theme,

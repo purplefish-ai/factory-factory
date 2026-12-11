@@ -215,6 +215,12 @@ function collectDirectedMessages(updates: SubagentTranscriptUpdate[]): Map<strin
   return messages;
 }
 
+/**
+ * The reducer sees one update (or one thought sequence) at a time, not the
+ * whole page. That bounded working set holds for the current update variants;
+ * review it before projecting a variant that updates earlier message orders or
+ * deduplicates results across messages.
+ */
 export function projectAcpTranscriptUpdates(updates: SubagentTranscriptUpdate[]): ChatMessage[] {
   const translator = new AcpEventTranslator(transcriptLogger);
   const emptyState = createInitialChatState({

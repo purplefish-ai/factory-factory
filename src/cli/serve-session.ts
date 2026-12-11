@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildFactoryRuntimeEnv } from '@/backend/lib/user-process-env';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild, watchChild } from './child-lifecycle';
 import { waitForPort } from './runtime-utils';
@@ -102,7 +103,7 @@ export async function runServeSession(options: ServeSessionOptions): Promise<voi
     console.log(styleOut('blue', '  🔧 Starting server (production mode)...'));
     const backend = spawn('node', [backendDist], {
       cwd: projectRoot,
-      env: { ...env, FRONTEND_STATIC_PATH: frontendDist },
+      env: buildFactoryRuntimeEnv(env, { FRONTEND_STATIC_PATH: frontendDist }),
       stdio: options.onBackend ? [stdio, stdio, stdio, 'ipc'] : stdio,
     });
     track(backend, 'Server');
