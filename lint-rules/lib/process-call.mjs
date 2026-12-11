@@ -1,7 +1,7 @@
 // Calls that start a process: `node:child_process` functions (imported, aliased,
 // through a namespace or promisified) and the repository's helpers in
 // `src/backend/lib/shell.ts`, with the commands they run.
-import { isIdentifier, staticStrings, unwrapExpression } from './ast.mjs';
+import { staticStrings, unwrapExpression } from './ast.mjs';
 
 const CHILD_PROCESS_MODULES = new Set(['node:child_process', 'child_process']);
 const CHILD_PROCESS_FUNCTIONS = new Set([
@@ -13,22 +13,39 @@ const CHILD_PROCESS_FUNCTIONS = new Set([
   'spawnSync',
 ]);
 const REPOSITORY_HELPERS = new Set(['execCommand', 'execShell', 'gitCommand', 'gitCommandC']);
+const UTIL_MODULES = new Set(['node:util', 'util']);
+/** Commands that run the command after their own options: `env gh`, `sudo git`. */
+const COMMAND_WRAPPERS = new Set(['command', 'env', 'exec', 'nice', 'nohup', 'sudo', 'time']);
+
+/** A command's words without leading `NAME=value` assignments and wrapper commands. */
+function unwrapCommand(words) {
+  let rest = words;
+  for (;;) {
+    while (rest.length > 0 && /^\w+=/.test(rest[0])) {
+      rest = rest.slice(1);
+    }
+    if (!COMMAND_WRAPPERS.has(rest[0])) {
+      return rest;
+    }
+    rest = rest.slice(1);
+    while (rest.length > 0 && rest[0].startsWith('-')) {
+      rest = rest.slice(1);
+    }
+  }
+}
 
 /**
  * The commands in a shell command line, each as its words: split at `;`, `&&`,
- * `||`, `|`, newlines, subshells and command substitution, with quotes and
- * leading `NAME=value` assignments removed.
+ * `||`, `|`, newlines, subshells and command substitution, with quotes,
+ * leading `NAME=value` assignments and wrappers such as `env` and `sudo`
+ * removed.
  */
 export function shellCommands(text) {
   return text
     .split(/;|&&|\|\||\||\n|\$\(|`|\(|\)/)
-    .map((segment) => {
-      const words = segment.replaceAll(/["']/g, '').trim().split(/\s+/).filter(Boolean);
-      while (words.length > 0 && /^\w+=/.test(words[0])) {
-        words.shift();
-      }
-      return words;
-    })
+    .map((segment) =>
+      unwrapCommand(segment.replaceAll(/["']/g, '').trim().split(/\s+/).filter(Boolean))
+    )
     .filter((words) => words.length > 0);
 }
 
@@ -47,11 +64,20 @@ const isModuleScope = (declarator) => {
   );
 };
 
+const importedName = (specifier) => specifier.imported.name ?? specifier.imported.value;
+
+const isNamespaceMember = (callee, namespaces, names) =>
+  callee?.type === 'MemberExpression' &&
+  !callee.computed &&
+  callee.object.type === 'Identifier' &&
+  namespaces.has(callee.object.name) &&
+  names.has(callee.property.name);
+
 /**
  * Collects a file's process calls and the declarations they refer to, then
  * calls `check` for each process call once the whole file has been read, so a
- * constant declared after its use still resolves. Spread its result into the
- * rule's visitors.
+ * constant declared after its use still resolves. Use its result as the rule's
+ * visitors.
  */
 export function visitProcessCalls(check) {
   const calls = [];
@@ -59,7 +85,9 @@ export function visitProcessCalls(check) {
   const arrays = new Map();
   const childProcessNamespaces = new Set();
   const processFunctions = new Set();
-  const promisified = [];
+  const utilNamespaces = new Set();
+  const promisifyNames = new Set(['promisify']);
+  const wrapped = [];
 
   const isProcessFunction = (node) => {
     const callee = unwrapExpression(node);
@@ -70,12 +98,13 @@ export function visitProcessCalls(check) {
         processFunctions.has(callee.name)
       );
     }
+    return isNamespaceMember(callee, childProcessNamespaces, CHILD_PROCESS_FUNCTIONS);
+  };
+  const isPromisify = (node) => {
+    const callee = unwrapExpression(node);
     return (
-      callee?.type === 'MemberExpression' &&
-      !callee.computed &&
-      callee.object.type === 'Identifier' &&
-      childProcessNamespaces.has(callee.object.name) &&
-      CHILD_PROCESS_FUNCTIONS.has(callee.property.name)
+      (callee?.type === 'Identifier' && promisifyNames.has(callee.name)) ||
+      isNamespaceMember(callee, utilNamespaces, new Set(['promisify']))
     );
   };
 
@@ -96,10 +125,22 @@ export function visitProcessCalls(check) {
       }
       return expression?.type === 'Identifier' ? (arrays.get(expression.name) ?? []) : [];
     },
-    /** The shell command lines a call runs: its first argument and any `-c` script. */
+    /**
+     * The shell command lines a call runs: its first argument, with its
+     * arguments when that is only a wrapper (`spawn('env', ['gh'])`), and any
+     * `-c` script.
+     */
     commandLines(call) {
-      const lines = [...resolver.strings(call.arguments[0])];
-      for (const array of call.arguments.flatMap((argument) => resolver.arrays(argument))) {
+      const argumentArrays = call.arguments.flatMap((argument) => resolver.arrays(argument));
+      const argv = (argumentArrays[0]?.elements ?? []).map(
+        (element) => resolver.strings(element)[0] ?? ''
+      );
+      const lines = resolver
+        .strings(call.arguments[0])
+        .map((command) =>
+          shellCommands(command).length === 0 ? [command, ...argv].join(' ') : command
+        );
+      for (const array of argumentArrays) {
         array.elements.forEach((element, index) => {
           const previous = array.elements[index - 1];
           if (previous && resolver.strings(previous).includes('-c')) {
@@ -113,17 +154,21 @@ export function visitProcessCalls(check) {
 
   return {
     ImportDeclaration(node) {
-      if (!CHILD_PROCESS_MODULES.has(node.source.value)) {
-        return;
-      }
+      const source = node.source.value;
       for (const specifier of node.specifiers) {
-        if (specifier.type === 'ImportSpecifier') {
-          const imported = specifier.imported.name ?? specifier.imported.value;
-          if (CHILD_PROCESS_FUNCTIONS.has(imported)) {
+        const namespace = specifier.type !== 'ImportSpecifier';
+        if (UTIL_MODULES.has(source)) {
+          if (namespace) {
+            utilNamespaces.add(specifier.local.name);
+          } else if (importedName(specifier) === 'promisify') {
+            promisifyNames.add(specifier.local.name);
+          }
+        } else if (CHILD_PROCESS_MODULES.has(source)) {
+          if (namespace) {
+            childProcessNamespaces.add(specifier.local.name);
+          } else if (CHILD_PROCESS_FUNCTIONS.has(importedName(specifier))) {
             processFunctions.add(specifier.local.name);
           }
-        } else {
-          childProcessNamespaces.add(specifier.local.name);
         }
       }
     },
@@ -135,12 +180,8 @@ export function visitProcessCalls(check) {
       if (init.type === 'ArrayExpression') {
         arrays.set(node.id.name, [...(arrays.get(node.id.name) ?? []), init]);
       }
-      if (
-        init.type === 'CallExpression' &&
-        isIdentifier(init.callee, 'promisify') &&
-        init.arguments[0]
-      ) {
-        promisified.push([node.id.name, init.arguments[0]]);
+      if (init.type === 'CallExpression' && init.arguments[0]) {
+        wrapped.push({ name: node.id.name, callee: init.callee, target: init.arguments[0] });
       }
       if (isModuleScope(node)) {
         const values = staticStrings(init);
@@ -153,8 +194,8 @@ export function visitProcessCalls(check) {
       calls.push(node);
     },
     'Program:exit'() {
-      for (const [name, wrapped] of promisified) {
-        if (isProcessFunction(wrapped)) {
+      for (const { name, callee, target } of wrapped) {
+        if (isPromisify(callee) && isProcessFunction(target)) {
           processFunctions.add(name);
         }
       }

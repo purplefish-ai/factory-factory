@@ -53,6 +53,13 @@ describeRuleFixtures('no-gh-outside-github-capsule', {
       'src/backend/trpc/promisified.ts',
       "import { execFile } from 'node:child_process';\nimport { promisify } from 'node:util';\nconst runGh = promisify(execFile);\nexport const status = () => runGh(GH, ['auth', 'status']);\nconst GH = 'gh';"
     ),
+    // Wrapper commands, and an aliased promisify.
+    at('src/backend/trpc/env.ts', "await execShell('env -i PATH=/usr/bin gh auth status');"),
+    at('src/backend/trpc/env-argv.ts', "spawn('env', ['gh', 'auth', 'status']);"),
+    at(
+      'src/backend/trpc/wrap.ts',
+      "import { execFile } from 'node:child_process';\nimport { promisify as wrap } from 'node:util';\nconst run = wrap(execFile);\nexport const status = () => run('gh', ['auth', 'status']);"
+    ),
     // A path that only contains the capsule's.
     at('src/vendor/src/backend/services/github/copy.ts', "spawn('gh', ['auth', 'status']);"),
   ],

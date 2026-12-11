@@ -60,6 +60,8 @@ describeRuleFixtures('no-git-worktree-prune', {
     at('src/backend/clients/shell-c.ts', 'exec(`git -C repo worktree prune --verbose`);'),
     at('src/backend/clients/compound.ts', 'execShell(\'cd repo && git "worktree" prune\');'),
     at('src/backend/clients/sh-c.ts', "spawn('sh', ['-c', 'git worktree prune']);"),
+    at('src/backend/clients/sudo.ts', "execShell('sudo -n git worktree prune');"),
+    at('src/backend/clients/env-argv.ts', "spawn('env', ['git', 'worktree', 'prune']);"),
     at('src/cli/cleanup.mjs', "spawnSync('git', ['worktree', 'prune'], { cwd });"),
   ],
   accepted: [
