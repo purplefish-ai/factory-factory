@@ -23,3 +23,12 @@ guide.
   the marker, and the live session's Codex account must equal the archived one
   (an unknown live account does not match).
   `service/delivery/session-pr-receipt.test.ts`.
+
+- New per-session in-memory state registers a `sessionScope` disposer instead of
+  adding a call to a coordinator.
+- Provider-native subagents are read back from the provider when a parent
+  session loads, never persisted here; whether a stopped session's native
+  history can be browsed depends on what the provider exposes.
+- Workspace mail bodies are never injected into a conversation: the wake is a
+  body-free signal, and a body an agent reads through `read_mail` stays
+  untrusted data. `service/delivery/session-notification-delivery.mail.test.ts`.

@@ -13,3 +13,7 @@ Sessions have no custom system prompt, so these texts reach the agent as
 ordinary messages, and Claude sessions run the SDK's Claude Code preset
 unchanged. Before adding a custom or appended system prompt, check how the SDK
 snapshots each.
+
+Review sessions cannot gain permissions: a denied request can end the turn with
+no findings, so the review dispatch tells the reviewer never to ask and to
+report what it couldn't check.

@@ -31,9 +31,9 @@ is also the PR's author, which rules out simply relying on GitHub's native
 
 Two related pieces of infrastructure already exist and inform this design:
 
-- **Ratchet** (`docs/architecture/pull-requests.md`) reacts to _incoming_ GitHub
-  review feedback (changes-requested reviews, unresolved threads) and dispatches
-  a fixer session. It never authors a review itself.
+- **Ratchet** (`src/backend/orchestration/pull-requests/AGENTS.md`) reacts to
+  _incoming_ GitHub review feedback (changes-requested reviews, unresolved
+  threads) and dispatches a fixer session. It never authors a review itself.
 - **`GitHubCLIService.submitReview()`**
   (`src/backend/services/github/service/github-cli.service.ts:596`) wraps
   `gh pr review <number> --approve|--request-changes|--comment`, but its only
@@ -258,7 +258,7 @@ available to a self-authored PR's own reviewing identity. Instead:
   the marker only counts if the review's author also matches this app's own
   authenticated `gh` identity (`ratchet-pr-state.helpers.ts`).
 - Ratchet's existing "does this PR have actionable review feedback" detection
-  (referenced in `docs/architecture/pull-requests.md` as the
+  (referenced in `src/backend/orchestration/pull-requests/AGENTS.md` as the
   `CHANGES_REQUESTED`/`ALL_REVIEW_FEEDBACK` trigger-mode check, and the
   resolved-thread exclusion logic in the ratchet capsule) gets a small addition:
   an authenticated marker-tagged review or fallback conversation summary counts
@@ -268,10 +268,10 @@ available to a self-authored PR's own reviewing identity. Instead:
   not required; ordinary conversation comments still do not count.
 - This is a genuine (if small) change to Ratchet's trigger logic, not just new
   code in the new capsule — worth calling out since it touches an existing,
-  carefully-scoped area (`docs/architecture/pull-requests.md` is explicit that
-  _ordinary_ PR conversation comments never trigger Ratchet; the marker is a
-  deliberate, narrow exception for this app's own automated output, not a
-  loosening of that rule for arbitrary comments).
+  carefully-scoped area (`src/backend/orchestration/pull-requests/AGENTS.md` is
+  explicit that _ordinary_ PR conversation comments never trigger Ratchet; the
+  marker is a deliberate, narrow exception for this app's own automated output,
+  not a loosening of that rule for arbitrary comments).
 - Because inline comments belonging to a _resolved_ review thread are already
   excluded from Ratchet's trigger (existing behavior), once Ratchet's fixer
   addresses a finding and the thread is resolved, it naturally stops being

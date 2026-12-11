@@ -3,6 +3,11 @@
  *
  * Monitors tool executions for `gh pr create` commands
  * and updates the workspace with the PR URL when detected.
+ *
+ * Branch discovery matches only the workspace branch, so this also attaches the
+ * URL an agent's `gh pr create` or GitHub MCP PR creation prints. Claude sends
+ * the command after announcing its tool call, so it reaches interceptors when
+ * the call completes.
  */
 
 import { githubCLIService, prSnapshotService } from '@/backend/services/github';

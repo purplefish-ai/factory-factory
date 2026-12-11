@@ -22,7 +22,11 @@ async function assertOpenedPath(fd: number, withinDirectory: string | undefined)
   }
 }
 
-/** Read at most one preview plus a byte of lookahead, even if the file grows. */
+/**
+ * Read at most one preview plus a byte of lookahead, even if the file grows.
+ * The returned size is the descriptor's stat, so a preview is not an atomic
+ * snapshot of a file being edited concurrently.
+ */
 export async function readFilePrefix(
   fullPath: string,
   {

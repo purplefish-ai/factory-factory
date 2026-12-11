@@ -45,7 +45,8 @@ export function buildFactoryRuntimeEnv(
 /**
  * Environment for processes that run the user's own commands (terminals and
  * setup/run/postRun/cleanup scripts): the backend's environment without the
- * variables its launcher set for Factory Factory itself.
+ * variables its launcher set for Factory Factory itself. Agent sessions do not
+ * use it, so agent shells still see these variables, `DATABASE_PATH` included.
  */
 export function buildUserProcessEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const env = { ...baseEnv };

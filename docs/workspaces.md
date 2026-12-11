@@ -159,7 +159,7 @@ appear in the workspace PR menu, with the latest details after GitHub sync.
 
 > **Historical workspace progression model.** The Ratchet fixer workflow and
 > related PR state described here have been replaced by PR monitoring. Use
-> [workspace state](architecture/workspace-state.md) and
+> [workspace capsule](../src/backend/services/workspace/AGENTS.md) and
 > [PR monitoring](../src/backend/orchestration/pull-requests/AGENTS.md) for
 > current behavior. The sections below describe earlier behavior and may refer
 > to renamed or removed APIs and tests.
