@@ -77,67 +77,24 @@ export function checkCodeAnchors(
   });
 }
 
-/** pnpm's own commands, which `pnpm <name>` runs instead of a package.json script. */
-const pnpmCommands = new Set([
-  'add',
-  'approve-builds',
-  'audit',
-  'bin',
-  'cache',
-  'cat-file',
-  'cat-index',
-  'ci',
-  'config',
-  'create',
-  'dedupe',
-  'deploy',
-  'dlx',
-  'doctor',
-  'env',
-  'exec',
-  'fetch',
-  'find-hash',
-  'help',
-  'i',
-  'ignored-builds',
-  'import',
-  'init',
-  'install',
-  'install-test',
-  'it',
-  'licenses',
-  'link',
-  'list',
-  'ln',
-  'ls',
-  'outdated',
-  'pack',
-  'patch',
-  'patch-commit',
-  'patch-remove',
-  'prune',
-  'publish',
-  'rb',
-  'rebuild',
-  'remove',
-  'rm',
-  'root',
-  'run',
-  'self-update',
-  'setup',
-  'start',
-  'store',
-  't',
-  'test',
-  'un',
-  'uninstall',
-  'unlink',
-  'up',
-  'update',
-  'upgrade',
-  'view',
-  'why',
-]);
+/**
+ * pnpm's own commands, which `pnpm <name>` runs instead of a package.json
+ * script, and the npm commands pnpm passes through to npm.
+ */
+const pnpmCommands = new Set(
+  [
+    'add approve-builds audit bin cache cat-file cat-index ci config create dedupe deploy dlx',
+    'doctor env exec fetch find-hash help i ignored-builds import init install install-test it',
+    'licenses link list ln ls outdated pack patch patch-commit patch-remove prune publish rb',
+    'rebuild remove rm root run sbom self-update setup start store t test un uninstall unlink up',
+    'update upgrade why',
+    'access adduser bugs deprecate dist-tag docs edit info login logout owner ping pkg prefix',
+    'profile repo s se search set-script show star stars team token unpublish unstar v version',
+    'view whoami',
+  ]
+    .join(' ')
+    .split(' ')
+);
 
 /** Options that take the next word as their value, so it is not a command. */
 const pnpmValueOptions = new Set(['--filter', '-F', '--dir', '-C', '--config', '--loglevel']);
@@ -205,7 +162,7 @@ const guidanceIndexes = [
   },
   {
     index: 'docs/recipes/README.md',
-    member: (file: string) => /^docs\/recipes\/[^/A-Z]+\.md$/.test(file),
+    member: (file: string) => /^docs\/recipes\/[^/]+\.md$/.test(file),
   },
 ];
 

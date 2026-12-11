@@ -709,6 +709,15 @@ export function findDeadReferences(
     .map(({ violation }) => violation);
 }
 
+/** The working tree's top-level names, and the base ref's when it is known. */
+function citableTopLevelNames(
+  repository: GuidanceRepository,
+  baseTopLevel: TopLevelNames | undefined
+): TopLevelNames {
+  const current = topLevelNames(repository.files);
+  return baseTopLevel === undefined ? current : unionTopLevelNames(current, baseTopLevel);
+}
+
 /**
  * `baseTopLevel` holds the top-level names at the base ref. A name there but
  * not in the working tree was deleted, and a guide that still cites it fails.
@@ -717,8 +726,7 @@ export function checkReferences(
   repository: GuidanceRepository,
   baseTopLevel?: TopLevelNames
 ): GuidanceViolation[] {
-  const current = topLevelNames(repository.files);
-  const topLevel = baseTopLevel === undefined ? current : unionTopLevelNames(current, baseTopLevel);
+  const topLevel = citableTopLevelNames(repository, baseTopLevel);
   return repository.files
     .filter(isReferenceScope)
     .flatMap((file) => findDeadReferences(repository, file, topLevel));
@@ -735,7 +743,7 @@ export function checkGuidance(
     ...(baseCeilings === undefined ? [] : compareLegacyCeilings(baseCeilings, ceilings)),
     ...checkPairing(repository),
     ...checkReferences(repository, baseTopLevel),
-    ...checkCodeAnchors(repository, topLevelNames(repository.files)),
+    ...checkCodeAnchors(repository, citableTopLevelNames(repository, baseTopLevel)),
     ...checkPnpmCommands(repository),
     ...checkIndexes(repository),
     ...checkRecords(repository),

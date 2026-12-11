@@ -546,8 +546,8 @@ phase, process state and activity today.
 ### Task 4.1: A lost connection is visible and always retried
 
 **Files:** `src/hooks/use-websocket-transport.ts`,
-`026211a24^:src/client/hooks/use-project-snapshot-sync.ts`, the chat transport,
-the snapshot and chat WebSocket handlers, one banner in the app shell.
+`src/client/data/use-project-snapshot-sync.ts`, the chat transport, the snapshot
+and chat WebSocket handlers, one banner in the app shell.
 
 Part of the opening release, tested at the transport. Its two browser scenarios
 are checkboxes of task 2.2.

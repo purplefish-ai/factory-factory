@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, test } from 'vitest';
-import { checkGuidance, formatGuidanceViolation, topLevelNames } from './check-guidance';
+import {
+  checkGuidance,
+  formatGuidanceViolation,
+  parseTopLevelTree,
+  topLevelNames,
+} from './check-guidance';
 import {
   checkCodeAnchors,
   checkIndexes,
@@ -55,6 +60,19 @@ describe('anchors cited in code', () => {
     ]);
   });
 
+  test('reads a root guide deleted since the base ref from the root, not beside the code', () => {
+    const repository = repositoryWith({
+      'src/area/GUIDE.md': '# Setup\n',
+      'src/area/thing.ts': '// See GUIDE.md#setup.\n',
+    });
+    const base = parseTopLevelTree('100644 blob 0123abc\tGUIDE.md\0');
+
+    expect(checkCodeAnchors(repository, topLevelNames(repository.files))).toEqual([]);
+    expect(
+      checkGuidance(repository, {}, undefined, base).map((violation) => violation.problem)
+    ).toEqual(['`GUIDE.md#setup` names GUIDE.md, which does not exist.']);
+  });
+
   test('leaves tests, Markdown and other directories alone', () => {
     expect(
       anchorViolations({
@@ -79,6 +97,9 @@ describe('pnpm commands in Markdown', () => {
     expect(pnpmScriptName('<script>')).toBeUndefined();
     expect(pnpmScriptName('run')).toBeUndefined();
     expect(pnpmScriptName('--version')).toBeUndefined();
+    expect(pnpmScriptName('version patch')).toBeUndefined();
+    expect(pnpmScriptName('whoami')).toBeUndefined();
+    expect(pnpmScriptName('sbom')).toBeUndefined();
   });
 
   test('accepts scripts, pnpm commands and placeholders', () => {
@@ -137,11 +158,13 @@ describe('indexes', () => {
       'docs/architecture/b.md': '# B\n',
       'docs/recipes/README.md': '| Recipe | Use when |\n',
       'docs/recipes/run.md': recipe,
+      'docs/recipes/Upper.md': recipe,
     });
 
     expect(checkIndexes(repository).map(formatGuidanceViolation)).toEqual([
       'docs/architecture/b.md: indexes: is not linked from docs/architecture/README.md. Fix: add a row linking it to the table in docs/architecture/README.md, saying what it covers or when to use it.',
       'docs/recipes/run.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
+      'docs/recipes/Upper.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
     ]);
   });
 });

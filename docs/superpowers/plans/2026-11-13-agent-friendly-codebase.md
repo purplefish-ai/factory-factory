@@ -361,8 +361,9 @@ as before. `FF_SANDBOX_CHUNK_DELAY_MS` overrides the delay between chunks
 
 ### Task 1.3: Full-stack smoke test
 
-**Files:** Create `playwright.sandbox.config.ts`,
-`12773ef2c^:e2e/sandbox-smoke.spec.ts`; modify `package.json`
+**Files:** Create `playwright.sandbox.config.ts` and a sandbox smoke spec (since
+split into `e2e/sandbox/`; the original is
+`12773ef2c^:e2e/sandbox-smoke.spec.ts`); modify `package.json`
 (`test:e2e:sandbox`), `.github/workflows/ci.yml`,
 `.github/scripts/select-ci.mjs`, `scripts/ci-workflow.test.ts`.
 
@@ -439,8 +440,9 @@ Initial `legacyNoteCeilings`: `agent-runtime.md` 2051, `integrations.md` 1505,
 ### Task 2.3: Migrate the pull request note (review gate G1)
 
 **Files:** Create `src/backend/orchestration/pull-requests/AGENTS.md` and
-`CLAUDE.md`, records under `docs/decisions/`; modify or delete
-`docs-archive-2026-11:docs/architecture/pull-requests.md`; update links in
+`CLAUDE.md`, records under `docs/decisions/`; modify or delete the pull request
+note (since deleted; it is
+`docs-archive-2026-11:docs/architecture/pull-requests.md`); update links in
 `AGENTS.md`, `docs/README.md`, `docs/architecture/README.md`; lower the ceiling
 in `scripts/check-guidance.ts`.
 
@@ -477,10 +479,11 @@ Same method and acceptance as task 2.3, one pull request per note, in parallel.
 ### Task 2.8: Remove historical records from `main` (after D1)
 
 **Files:** Delete completed files in `docs/superpowers/specs/` and
-`docs/superpowers/plans/`, `docs-archive-2026-11:docs/design/archive/`,
-`.planning/`, `.superpowers/`, `.architecture/`, and the point-in-time
-`docs/design-*.md` and `docs/workspace-notification-design*.md`; modify
-`docs/README.md`, `docs/design/README.md`, `docs/superpowers/README.md`.
+`docs/superpowers/plans/`, the design archive directory (preserved as
+`docs-archive-2026-11:docs/design/archive/`), `.planning/`, `.superpowers/`,
+`.architecture/`, and the point-in-time `docs/design-*.md` and
+`docs/workspace-notification-design*.md`; modify `docs/README.md`,
+`docs/design/README.md`, `docs/superpowers/README.md`.
 
 - [ ] Create and push the tag `docs-archive-2026-11` on the last commit that
       contains the records.
