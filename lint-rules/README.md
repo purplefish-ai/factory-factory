@@ -78,14 +78,15 @@ and `useMounted` return stable values, so their results are listed as
 dependencies; listing them changes nothing.
 
 `complexity` (cyclomatic, at most 30) and `max-depth` (at most 5) stand in for a
-cognitive complexity rule, which Oxlint lacks. Both limits are the highest
-values production code under `src/` reaches today, so they stop growth past the
-current worst case rather than forcing refactors; cyclomatic complexity counts
-every `case`, `?.` and `??`, so a lower limit would flag flat reducers that read
-easily.
+cognitive complexity rule, which Oxlint lacks, in `src/` outside tests, stories,
+fixtures and test-support paths. Both limits are the highest values production
+code under `src/` reaches today, so they stop growth past the current worst case
+rather than forcing refactors; cyclomatic complexity counts every `case`, `?.`
+and `??`, so a lower limit would flag flat reducers that read easily.
 
-Approve a file-specific exception with a configuration override, never an inline
-suppression.
+Never suppress a finding inline. Except a file from a built-in rule with a
+configuration override, and from a factory rule in its
+`rules/<rule-name>.exceptions.json`.
 
 ## Module mocks
 
@@ -100,4 +101,7 @@ retain their asynchronous API contracts instead of erasing them through generic
 mock types. Storybook assertions are awaited as well.
 
 Client event and subscription callbacks use `runInBackground` for detached work;
-it reports an unexpected rejection as a contextual error toast.
+it reports an unexpected rejection as a contextual error toast. Explicit
+user-triggered rechecks request rejection from the query API so failures reach
+it. Query refreshes stay in the background so mutation pending state and later
+UI actions keep their timing.

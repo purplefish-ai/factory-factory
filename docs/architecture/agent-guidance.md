@@ -13,7 +13,7 @@ repository structure around them.
 
 - [GPT-6 Astra](https://developers.openai.com/api/docs/guides/latest-model#prompting-best-practices):
   audit conflicting skills and approval gates; encourage completion of
-  authorized work; avoid repeated testing.
+  authorized work; avoid unnecessary repeated testing.
 - Claude
   [Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5)
   and
@@ -29,9 +29,10 @@ repository structure around them.
 
 ## Skills
 
-Codex scans `.agents/skills/`, not `.claude/skills/`
-([skills guide](https://learn.chatgpt.com/docs/build-skills)), so each skill
-only points at a [recipe](../recipes/README.md), which every tool can read. Keep
+OpenAI's [skills guide](https://learn.chatgpt.com/docs/build-skills) says Codex
+scans `.agents/skills/` in every directory from the working directory up to the
+repository root, and does not mention `.claude/skills/`. So each skill only
+points at a [recipe](../recipes/README.md), which every tool can read. Keep
 exact sequences for fragile operations; remove redundant rules and obsolete
 workarounds. Skills do not authorize unrelated actions.
 
