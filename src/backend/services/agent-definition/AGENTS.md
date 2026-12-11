@@ -8,7 +8,8 @@ not a started agent.
 Trusted-local checks the socket address, Origin and forwarding headers, so any
 local process passes it, an agent included.
 
-The classifier's replay fixtures and gate record are in `testing/`;
+The classifier's replay fixtures and gate record are in
+`src/backend/services/agent-definition/testing/`;
 `src/backend/services/session/service/acp/agent-event-classifier.manual.integration.test.ts`
 runs the live gate, and its header has the command.
 

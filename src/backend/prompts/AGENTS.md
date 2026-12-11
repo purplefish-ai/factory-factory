@@ -3,7 +3,9 @@
 This directory owns the wording of the texts the backend gives agents and the
 bounds on their input. Prompts state the outcome wanted and the automation
 contract; they may name a tool an action needs, and leave repository-specific
-tools and verification commands to the repository's own guidance.
+tools and verification commands to the repository's own guidance. The issue
+start prompt (`src/shared/issue-start-prompt.ts`) and the child workspace
+context (the session capsule's prompt builder) live elsewhere.
 
 ## Hazards
 
