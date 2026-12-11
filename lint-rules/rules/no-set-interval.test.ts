@@ -27,6 +27,10 @@ describeRuleFixtures('no-set-interval', {
     backend('value', 'schedule(setInterval);'),
     backend('global-this', 'globalThis.setInterval(() => poll(), 1000);'),
     backend('global', 'global.setInterval(() => poll(), 1000);'),
+    backend('window', 'window.setInterval(() => poll(), 1000);'),
+    backend('destructured', 'const { setInterval: every } = globalThis;'),
+    backend('namespace', "import * as timers from 'node:timers';\ntimers.setInterval(tick, 1000);"),
+    backend('default-import', "import timers from 'timers';\ntimers.setInterval(tick, 1000);"),
     backend('computed', 'globalThis["setInterval"](() => poll(), 1000);'),
     backend('shorthand', 'install({ setInterval });'),
     backend('node-timers', "import { setInterval } from 'node:timers';"),
@@ -43,6 +47,13 @@ describeRuleFixtures('no-set-interval', {
     backend('method', 'scheduler.setInterval(() => poll(), 1000);'),
     backend('key', 'const clock = { setInterval: fakeSetInterval };'),
     backend('type', 'let timer: ReturnType<typeof setInterval> | null = null;'),
+    backend(
+      'local',
+      'function run(setInterval: (tick: () => void) => void) { setInterval(tick); }'
+    ),
+    backend('local-const', 'const setInterval = fakeTimer;\nsetInterval(tick);'),
+    backend('type-import', "import type { setInterval } from 'node:timers';"),
+    backend('type-specifier', "import { type setInterval } from 'node:timers';"),
     backend('other-module', "import { setImmediate } from 'node:timers/promises';"),
     // The job runner owns pacing.
     {

@@ -168,7 +168,7 @@ function findJobLifecycleGaps({ registered, started, stoppedBy, plan }: Recordin
             `stop() call the stop() of the job's owner in ${PLAN_FILE}.`
         );
       }
-    } else if (!(name in NON_JOB_DRAINS)) {
+    } else if (!Object.hasOwn(NON_JOB_DRAINS, name)) {
       gaps.push(
         `Shutdown job entry "${name}" matches no registered job: rename it to the job it ` +
           `drains, remove it from ${PLAN_FILE}, or, if it drains work that is not a jobRunner ` +

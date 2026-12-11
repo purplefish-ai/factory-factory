@@ -10,8 +10,9 @@
 // `setInterval`, called or passed as a value, also as `globalThis.setInterval`,
 // `global.setInterval` or `window.setInterval` (static computed keys too), and
 // `setInterval` imported from `timers`, `node:timers`, `timers/promises` or
-// `node:timers/promises`. A method of that name on another object is not
-// matched. Timers that are not recurring work, such as a lock heartbeat or an
+// `node:timers/promises` (by name, or through a namespace or default import),
+// and destructured from those globals. A method of that name on another object,
+// a local binding of that name and a type-only import are not matched. Timers that are not recurring work, such as a lock heartbeat or an
 // ownership watch scoped to one operation, are listed in
 // no-set-interval.exceptions.json with the reason.
 import { staticKeyName } from '../lib/ast.mjs';
@@ -49,6 +50,25 @@ function isNameOnly(node) {
   return ['ImportSpecifier', 'TSMethodSignature', 'TSTypeQuery'].includes(parent?.type);
 }
 
+/**
+ * Whether `setInterval` here names a binding the file declares: a local, a
+ * parameter or an import. Only an undeclared name reaches the global timer; an
+ * import from a timers module is reported at the import.
+ */
+function isDeclaredBinding(context, node) {
+  for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
+    const variable = scope.set?.get(NAME);
+    if (variable && variable.defs.length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isTypeOnlyImport(specifier) {
+  return specifier.importKind === 'type' || specifier.parent?.importKind === 'type';
+}
+
 export default {
   meta: {
     docs: {
@@ -66,25 +86,54 @@ export default {
       return {};
     }
     const report = (node) => context.report({ node, message: MESSAGE });
+    // Local names of `import * as timers` and `import timers` from a timers module.
+    const timerNamespaces = new Set();
+    const isTimerHolder = (node) =>
+      node?.type === 'Identifier' && (GLOBALS.has(node.name) || timerNamespaces.has(node.name));
     return {
+      ImportDeclaration(node) {
+        if (node.importKind === 'type' || !TIMER_MODULES.has(node.source.value)) {
+          return;
+        }
+        for (const specifier of node.specifiers) {
+          if (
+            specifier.type === 'ImportNamespaceSpecifier' ||
+            specifier.type === 'ImportDefaultSpecifier'
+          ) {
+            timerNamespaces.add(specifier.local.name);
+          }
+        }
+      },
       Identifier(node) {
-        if (node.name === NAME && !isNameOnly(node)) {
+        if (node.name === NAME && !isNameOnly(node) && !isDeclaredBinding(context, node)) {
           report(node);
         }
       },
       MemberExpression(node) {
-        if (
-          node.object?.type === 'Identifier' &&
-          GLOBALS.has(node.object.name) &&
-          staticKeyName(node.property, node.computed) === NAME
-        ) {
+        // `globalThis.setInterval`, `timers.setInterval`
+        if (isTimerHolder(node.object) && staticKeyName(node.property, node.computed) === NAME) {
           report(node);
+        }
+      },
+      VariableDeclarator(node) {
+        // `const { setInterval: every } = globalThis`
+        if (node.id.type !== 'ObjectPattern' || !isTimerHolder(node.init)) {
+          return;
+        }
+        for (const property of node.id.properties) {
+          if (
+            property.type === 'Property' &&
+            staticKeyName(property.key, property.computed) === NAME
+          ) {
+            report(property);
+          }
         }
       },
       ImportSpecifier(node) {
         const parent = node.parent;
         if (
           parent?.type === 'ImportDeclaration' &&
+          !isTypeOnlyImport(node) &&
           TIMER_MODULES.has(parent.source.value) &&
           staticKeyName(node.imported, false) === NAME
         ) {
