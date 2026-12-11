@@ -5,13 +5,15 @@ Decided on 2026-12-05; the rules are described in the
 
 ## Context
 
-After the [Oxc migration](../../lint-rules/MIGRATION.md), two linters checked
-the same files. Oxlint ran the type-aware promise rules and the factory rules.
-Biome ran its recommended preset and the rules whose Oxlint versions behaved
-differently, and it was the only CSS and JSON linter. Oxlint's `correctness`
-category was off, so Biome's preset was the repository's only general
-correctness check. Keeping both meant two configurations to keep consistent and
-two sets of suppression rules, and a rule could be added to the wrong linter.
+After the
+[Oxc migration](https://github.com/purplefish-ai/factory-factory/blob/8d99ed0ca379e73f6df92e1f05cbcfbb721f8362/lint-rules/MIGRATION.md),
+two linters checked the same files. Oxlint ran the type-aware promise rules and
+the factory rules. Biome ran its recommended preset and the rules whose Oxlint
+versions behaved differently, and it was the only CSS and JSON linter. Oxlint's
+`correctness` category was off, so Biome's preset was the repository's only
+general correctness check. Keeping both meant two configurations to keep
+consistent and two sets of suppression rules, and a rule could be added to the
+wrong linter.
 
 ## Decision
 

@@ -10,6 +10,7 @@
       "provider": "CLAUDE",
       "model": "haiku",
       "promptVersion": "agent-event-classification-v2",
+      "promptSha256": "d9e8b39228f7b7b8d9a0535507a20f96d9cc3bfd2ca4a40b2995684b0881a9f5",
       "passed": true,
       "measuredAt": "2026-11-12T17:23:52.872Z",
       "metrics": {
@@ -43,6 +44,7 @@
       "provider": "CODEX",
       "model": "gpt-6-luna",
       "promptVersion": "agent-event-classification-v2",
+      "promptSha256": "d9e8b39228f7b7b8d9a0535507a20f96d9cc3bfd2ca4a40b2995684b0881a9f5",
       "passed": true,
       "measuredAt": "2026-11-12T17:26:05.942Z",
       "metrics": {

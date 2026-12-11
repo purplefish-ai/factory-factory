@@ -1,12 +1,53 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildFactoryRuntimeEnv, type FactoryRuntimeEnv } from '@/backend/lib/user-process-env';
 import { getBuildRecoveryGuidance } from './build-command';
 import { stopChild } from './child-lifecycle';
 import { waitForPort } from './runtime-utils';
 import { styleErr } from './terminal-style';
 
 const LOCAL_HOST = '127.0.0.1';
+
+interface ServerStartupEnvParams {
+  databasePath: string;
+  requestedPort: number;
+  tailscale?: { origin: string; httpsPort: number };
+  frontendDist: string;
+}
+
+/** The backend's environment for `ff proxy` and `ff tailscale`. */
+export function buildServerStartupEnv(
+  params: ServerStartupEnvParams,
+  baseEnv: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  const { tailscale } = params;
+  // Present but empty without Tailscale, so neither the parent environment nor
+  // a `.env` file can turn on port sharing for a non-Tailscale launch.
+  const tailscaleEnv: FactoryRuntimeEnv = tailscale
+    ? {
+        CORS_ALLOWED_ORIGINS: tailscale.origin,
+        FF_TAILSCALE_ORIGIN: tailscale.origin,
+        FF_TAILSCALE_HTTPS_PORT: tailscale.httpsPort.toString(),
+      }
+    : { FF_TAILSCALE_ORIGIN: '', FF_TAILSCALE_HTTPS_PORT: '' };
+  return buildFactoryRuntimeEnv(baseEnv, {
+    NODE_ENV: 'production',
+    DATABASE_PATH: params.databasePath,
+    BACKEND_PORT: params.requestedPort.toString(),
+    BACKEND_HOST: LOCAL_HOST,
+    // Public tunnel traffic must never inherit a trusted reverse-proxy opt-in.
+    TRUST_PROXY_HEADERS: tailscale ? 'true' : 'false',
+    // Keep browser trust checks enabled for every remote-access launch.
+    DISABLE_CORS_CHECKS: 'false',
+    ...tailscaleEnv,
+    FF_EMIT_BACKEND_PORT: '1',
+    // Private Tailscale sessions share run-script ports through Serve, never a
+    // public cloudflared tunnel.
+    FF_RUN_SCRIPT_PROXY_ENABLED: tailscale ? '0' : '1',
+    FRONTEND_STATIC_PATH: params.frontendDist,
+  });
+}
 
 export async function startFactoryFactoryServer(params: {
   projectRoot: string;
@@ -25,32 +66,7 @@ export async function startFactoryFactoryServer(params: {
     );
   }
 
-  const { tailscale } = params;
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    NODE_ENV: 'production',
-    DATABASE_PATH: params.databasePath,
-    BACKEND_PORT: params.requestedPort.toString(),
-    BACKEND_HOST: LOCAL_HOST,
-    // Public tunnel traffic must never inherit a trusted reverse-proxy opt-in.
-    TRUST_PROXY_HEADERS: tailscale ? 'true' : 'false',
-    // Keep browser trust checks enabled for every remote-access launch.
-    DISABLE_CORS_CHECKS: 'false',
-    ...(tailscale
-      ? {
-          CORS_ALLOWED_ORIGINS: tailscale.origin,
-          FF_TAILSCALE_ORIGIN: tailscale.origin,
-          FF_TAILSCALE_HTTPS_PORT: tailscale.httpsPort.toString(),
-        }
-      : // Present but empty, so neither the parent environment nor a `.env`
-        // file can turn on port sharing for a non-Tailscale launch.
-        { FF_TAILSCALE_ORIGIN: '', FF_TAILSCALE_HTTPS_PORT: '' }),
-    FF_EMIT_BACKEND_PORT: '1',
-    // Private Tailscale sessions share run-script ports through Serve, never a
-    // public cloudflared tunnel.
-    FF_RUN_SCRIPT_PROXY_ENABLED: tailscale ? '0' : '1',
-    FRONTEND_STATIC_PATH: frontendDist,
-  };
+  const env = buildServerStartupEnv({ ...params, frontendDist });
   const backend = spawn('node', [backendDist], {
     cwd: params.projectRoot,
     env,

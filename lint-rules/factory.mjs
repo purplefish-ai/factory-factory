@@ -2,6 +2,7 @@
 // rules/. Keep both lists alphabetical; see README.md for adding a rule.
 import buttonIconSize from './rules/button-icon-size.mjs';
 import buttonSizeVariant from './rules/button-size-variant.mjs';
+import clientCopy from './rules/client-copy.mjs';
 import focusRing from './rules/focus-ring.mjs';
 import iconButtonName from './rules/icon-button-name.mjs';
 import iconButtonTooltip from './rules/icon-button-tooltip.mjs';
@@ -11,6 +12,8 @@ import noAwaitImport from './rules/no-await-import.mjs';
 import noBarrelExportStar from './rules/no-barrel-export-star.mjs';
 import noDirectWebStorage from './rules/no-direct-web-storage.mjs';
 import noForwardRef from './rules/no-forward-ref.mjs';
+import noGhOutsideGithubCapsule from './rules/no-gh-outside-github-capsule.mjs';
+import noGitWorktreePrune from './rules/no-git-worktree-prune.mjs';
 import noInternalModuleMock from './rules/no-internal-module-mock.mjs';
 import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
@@ -27,6 +30,7 @@ import noRawSpinner from './rules/no-raw-spinner.mjs';
 import noRawTabRole from './rules/no-raw-tab-role.mjs';
 import noRenderRefWrite from './rules/no-render-ref-write.mjs';
 import noServiceSingleton from './rules/no-service-singleton.mjs';
+import noSetInterval from './rules/no-set-interval.mjs';
 import noStateSyncEffect from './rules/no-state-sync-effect.mjs';
 import noToolInputCast from './rules/no-tool-input-cast.mjs';
 import noUnresolvedMockTarget from './rules/no-unresolved-mock-target.mjs';
@@ -36,6 +40,7 @@ import noZodAny from './rules/no-zod-any.mjs';
 import queryErrorHandled from './rules/query-error-handled.mjs';
 import queryOwner from './rules/query-owner.mjs';
 import radiusScale from './rules/radius-scale.mjs';
+import singleErrorBoundary from './rules/single-error-boundary.mjs';
 import sizeUtility from './rules/size-utility.mjs';
 import stableContextValue from './rules/stable-context-value.mjs';
 import tooltipProviderRoot from './rules/tooltip-provider-root.mjs';
@@ -48,6 +53,7 @@ export default {
   rules: {
     'button-icon-size': buttonIconSize,
     'button-size-variant': buttonSizeVariant,
+    'client-copy': clientCopy,
     'focus-ring': focusRing,
     'icon-button-name': iconButtonName,
     'icon-button-tooltip': iconButtonTooltip,
@@ -57,6 +63,8 @@ export default {
     'no-barrel-export-star': noBarrelExportStar,
     'no-direct-web-storage': noDirectWebStorage,
     'no-forward-ref': noForwardRef,
+    'no-gh-outside-github-capsule': noGhOutsideGithubCapsule,
+    'no-git-worktree-prune': noGitWorktreePrune,
     'no-internal-module-mock': noInternalModuleMock,
     'no-mock-test-subject': noMockTestSubject,
     'no-native-dialogs': noNativeDialogs,
@@ -73,6 +81,7 @@ export default {
     'no-raw-tab-role': noRawTabRole,
     'no-render-ref-write': noRenderRefWrite,
     'no-service-singleton': noServiceSingleton,
+    'no-set-interval': noSetInterval,
     'no-state-sync-effect': noStateSyncEffect,
     'no-tool-input-cast': noToolInputCast,
     'no-unresolved-mock-target': noUnresolvedMockTarget,
@@ -82,6 +91,7 @@ export default {
     'query-error-handled': queryErrorHandled,
     'query-owner': queryOwner,
     'radius-scale': radiusScale,
+    'single-error-boundary': singleErrorBoundary,
     'size-utility': sizeUtility,
     'stable-context-value': stableContextValue,
     'tooltip-provider-root': tooltipProviderRoot,

@@ -43,6 +43,16 @@ export function readProjectConfig() {
   );
 }
 
+const severitySchema = z.union([z.string(), z.number()]);
+const ruleSettingSchema = z.union([severitySchema, z.tuple([severitySchema], z.unknown())]);
+
+/** Whether a rule setting in an Oxlint configuration, a severity or `[severity, options]`, turns the rule off. */
+export function isRuleOff(setting: unknown) {
+  const parsed = ruleSettingSchema.parse(setting);
+  const severity = Array.isArray(parsed) ? parsed[0] : parsed;
+  return severity === 'off' || severity === 'allow' || severity === 0;
+}
+
 /** A fixture source, written to its own module, or a source at a given relative path. */
 type Fixture = string | { file: string; source: string };
 

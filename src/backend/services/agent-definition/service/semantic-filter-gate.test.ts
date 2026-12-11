@@ -5,6 +5,7 @@ import type { SessionProvider } from '@/shared/core/enums';
 import type { AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
 import {
   type ClassifierGateOutcome,
+  classificationPromptSha256,
   fixturePayload,
   gateFailures,
   loadClassifierFixtures,
@@ -125,6 +126,10 @@ describe('checked-in classifier gate record', () => {
         continue;
       }
       expect(entry.promptVersion).toBe(AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION);
+      expect(
+        entry.promptSha256,
+        `The ${entry.provider} gate ran on other prompt text. Bump AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION, rerun the live gate (agent-event-classifier.manual.integration.test.ts) and record its promptVersion, promptSha256 and metrics.`
+      ).toBe(classificationPromptSha256());
       expect(entry.measuredAt).not.toBeNull();
       expect(entry.metrics).not.toBeNull();
       expect(entry.metrics && gateFailures(entry.metrics)).toEqual([]);

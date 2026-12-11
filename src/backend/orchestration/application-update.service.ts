@@ -1,4 +1,5 @@
-// The rules for this job and the admission gate are in
+// The admission gate's rule for new agent work is in
+// src/backend/services/AGENTS.md; why only the supervisor reopens it is in
 // src/backend/services/application-update/AGENTS.md.
 import { ApplicationError } from '@/backend/lib/application-error';
 import { type ApplicationUpdateAdmission } from '@/backend/services/application-update-admission.service';

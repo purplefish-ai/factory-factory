@@ -98,6 +98,9 @@ function resolveBasicTree(surface: BasicSurface): WidgetNode | undefined {
         return child && { id, kind: 'Card', child };
       }
       default:
+        // A schema component without a case here fails typecheck; input the
+        // schema never accepted still falls back at runtime.
+        (component) satisfies never;
         return undefined;
     }
   };

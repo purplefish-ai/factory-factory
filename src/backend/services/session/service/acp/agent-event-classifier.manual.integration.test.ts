@@ -8,6 +8,7 @@ import {
 import {
   type ClassifierFixtureCase,
   type ClassifierGateOutcome,
+  classificationPromptSha256,
   fixturePayload,
   loadClassifierFixtures,
   scoreClassifierGate,
@@ -86,6 +87,7 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
         provider,
         model: identity?.model ?? null,
         promptVersion: identity?.promptVersion ?? null,
+        promptSha256: classificationPromptSha256(),
         split,
         measuredAt: new Date().toISOString(),
         ...score,
