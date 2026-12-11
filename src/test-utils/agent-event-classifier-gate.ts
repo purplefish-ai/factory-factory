@@ -1,5 +1,11 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import {
+  AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+  agentEventClassificationResultSchema,
+  buildAgentEventClassificationPrompt,
+} from '@/backend/prompts/agent-event-classification';
 import { agentEventPayloadSchema, type AgentEventPayload } from '@/shared/agent-runtime';
 
 /**
@@ -90,6 +96,8 @@ const gateRecordSchema = z.strictObject({
         provider: z.enum(['CLAUDE', 'CODEX']),
         model: z.string().min(1),
         promptVersion: z.string().min(1),
+        /** `classificationPromptSha256()` when the gate ran. */
+        promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
         passed: z.boolean(),
         measuredAt: z.iso.datetime().nullable(),
         metrics: metricsSchema.nullable(),
@@ -113,6 +121,60 @@ export function loadClassifierFixtures() {
 }
 export function loadClassifierGateRecord() {
   return gateRecordSchema.parse(readRecord('classifier-gate.json'));
+}
+
+/** Sample events whose prompts show the prompt's shape, truncation included. */
+const PROMPT_SAMPLES = [
+  {
+    version: 1,
+    provider: 'GITHUB',
+    occurredAt: '2026-11-01T12:00:00.000Z',
+    observedAt: '2026-11-01T12:00:05.000Z',
+    sourceUrl: 'https://github.com/example-org/example-app/issues/1',
+    actorId: 'sample-actor',
+    repositoryId: '1000',
+    repositoryFullName: 'example-org/example-app',
+    action: 'labeled',
+    creatorId: 'sample-creator',
+    issue: { number: 1, title: 'T'.repeat(1500), body: 'B'.repeat(20_000), addedLabel: 'agent' },
+  },
+  {
+    version: 1,
+    provider: 'SLACK',
+    occurredAt: '2026-11-01T12:00:00.000Z',
+    observedAt: '2026-11-01T12:00:05.000Z',
+    sourceUrl: 'https://example.slack.com/archives/C0SAMPLE/p1',
+    actorId: 'U0SAMPLE',
+    workspaceId: 'T0SAMPLE',
+    appId: 'A0SAMPLE',
+    channelId: 'C0SAMPLE',
+    action: 'message',
+    eventTs: '1762000000.000002',
+    threadTs: '1762000000.000001',
+    actorType: 'HUMAN',
+    subtype: null,
+    text: 'S'.repeat(20_000),
+  },
+].map((sample) => agentEventPayloadSchema.parse(sample));
+
+/**
+ * SHA-256 of what the classifier sends: its instructions, its result schema and
+ * the prompts built for sample events. The gate record stores it beside the
+ * prompt version, so changing the prompt under the same version fails the gate
+ * test.
+ */
+export function classificationPromptSha256() {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+        z.toJSONSchema(agentEventClassificationResultSchema),
+        ...PROMPT_SAMPLES.map((event) =>
+          buildAgentEventClassificationPrompt('Only billing bugs', event)
+        ),
+      ])
+    )
+    .digest('hex');
 }
 
 /** Expands a compact fixture into a stored event payload with synthetic identities. */

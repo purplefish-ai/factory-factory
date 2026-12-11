@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import { buildUserProcessEnv } from '@/backend/lib/user-process-env';
 import { buildHttpOrigin, buildServeEnv } from './serve-env';
 
 describe('buildServeEnv', () => {
+  it.each([false, true])('sets only variables user processes omit (dev: %s)', (dev) => {
+    const env = buildServeEnv({ dev, host: '0.0.0.0' }, '/tmp/factory.db', 3000, 3001, {});
+
+    expect(Object.keys(env).length).toBeGreaterThan(0);
+    expect(
+      buildUserProcessEnv(env),
+      'Add these launcher variables to FACTORY_RUNTIME_ENV_KEYS (src/backend/lib/user-process-env.ts)'
+    ).toEqual({});
+  });
+
   it('passes the requested CLI host to the backend bind host', () => {
     const env = buildServeEnv({ host: 'localhost' }, '/tmp/factory.db', 3000, 3001, {
       EXISTING: 'value',

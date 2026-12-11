@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildUserProcessEnv } from './user-process-env';
+import { buildFactoryRuntimeEnv, buildUserProcessEnv } from './user-process-env';
 
 describe('buildUserProcessEnv', () => {
   it('drops the variables launchers set for Factory Factory and keeps the user env', () => {
@@ -39,5 +39,24 @@ describe('buildUserProcessEnv', () => {
     buildUserProcessEnv(base);
 
     expect(base).toEqual({ NODE_ENV: 'production', PATH: '/usr/bin' });
+  });
+});
+
+describe('buildFactoryRuntimeEnv', () => {
+  it('sets the launcher variables over the base environment', () => {
+    expect(
+      buildFactoryRuntimeEnv({ PATH: '/usr/bin', NODE_ENV: 'test' }, { NODE_ENV: 'production' })
+    ).toEqual({
+      PATH: '/usr/bin',
+      NODE_ENV: 'production',
+    });
+  });
+
+  it('accepts only variables user processes omit', () => {
+    buildFactoryRuntimeEnv(
+      {},
+      // @ts-expect-error A launcher variable must be listed in FACTORY_RUNTIME_ENV_KEYS.
+      { FF_UNLISTED_LAUNCHER_SETTING: '1' }
+    );
   });
 });

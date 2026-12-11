@@ -11,6 +11,8 @@ import noAwaitImport from './rules/no-await-import.mjs';
 import noBarrelExportStar from './rules/no-barrel-export-star.mjs';
 import noDirectWebStorage from './rules/no-direct-web-storage.mjs';
 import noForwardRef from './rules/no-forward-ref.mjs';
+import noGhOutsideGithubCapsule from './rules/no-gh-outside-github-capsule.mjs';
+import noGitWorktreePrune from './rules/no-git-worktree-prune.mjs';
 import noInternalModuleMock from './rules/no-internal-module-mock.mjs';
 import noMockTestSubject from './rules/no-mock-test-subject.mjs';
 import noNativeDialogs from './rules/no-native-dialogs.mjs';
@@ -57,6 +59,8 @@ export default {
     'no-barrel-export-star': noBarrelExportStar,
     'no-direct-web-storage': noDirectWebStorage,
     'no-forward-ref': noForwardRef,
+    'no-gh-outside-github-capsule': noGhOutsideGithubCapsule,
+    'no-git-worktree-prune': noGitWorktreePrune,
     'no-internal-module-mock': noInternalModuleMock,
     'no-mock-test-subject': noMockTestSubject,
     'no-native-dialogs': noNativeDialogs,

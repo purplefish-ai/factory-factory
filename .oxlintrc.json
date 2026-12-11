@@ -411,6 +411,13 @@
       }
     },
     {
+      "files": ["src/**/*.{ts,tsx,mjs}"],
+      "rules": {
+        "factory/no-gh-outside-github-capsule": "error",
+        "factory/no-git-worktree-prune": "error"
+      }
+    },
+    {
       "files": ["src/components/ui/**/*.{ts,tsx}"],
       "rules": {
         "factory/no-forward-ref": "off"
