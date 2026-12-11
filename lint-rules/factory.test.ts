@@ -1,7 +1,7 @@
 // The factory plugin, its rule files and .oxlintrc.json agree: every rule file
 // is registered and tested, every registered rule is enabled somewhere, and
 // every factory rule the configuration names is registered.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isRuleOff, readProjectConfig, repositoryRoot, ruleNames } from './testing/rule-fixtures';
@@ -35,10 +35,16 @@ describe('factory plugin', () => {
     ).toEqual([]);
   });
 
-  it('tests every rule', () => {
+  it('tests every rule with its fixtures', () => {
     expect(
-      ruleFiles.filter((rule) => !files.includes(`${rule}.test.ts`)),
-      'Add lint-rules/rules/<rule-name>.test.ts calling describeRuleFixtures'
+      ruleFiles.filter(
+        (rule) =>
+          !files.includes(`${rule}.test.ts`) ||
+          !readFileSync(join(rulesDirectory, `${rule}.test.ts`), 'utf8').includes(
+            `describeRuleFixtures('${rule}'`
+          )
+      ),
+      "Add lint-rules/rules/<rule-name>.test.ts calling describeRuleFixtures('<rule-name>', ...)"
     ).toEqual([]);
   });
 
