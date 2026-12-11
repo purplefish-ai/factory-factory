@@ -35,11 +35,31 @@ describeRuleFixtures('no-git-worktree-prune', {
     at('src/backend/clients/args.ts', 'const args = ["worktree", `prune`];\nspawn("git", args);'),
     at(
       'src/backend/clients/constant.ts',
-      "const PRUNE = 'prune';\nexport const args = ['worktree', PRUNE, '-v'];"
+      "const PRUNE = 'prune';\nconst args = ['worktree', PRUNE, '-v'];\ngitCommand(args, cwd);"
+    ),
+    // A constant declared after its use, and a conditional argument.
+    at(
+      'src/backend/clients/later.ts',
+      "export const run = (cwd: string) => gitCommand(['worktree', PRUNE], cwd);\nconst PRUNE = 'prune';"
+    ),
+    at(
+      'src/backend/clients/conditional.ts',
+      "export const run = (dry: boolean) => gitCommand(['worktree', dry ? 'list' : 'prune'], cwd);"
+    ),
+    // Aliased and promisified child_process functions.
+    at(
+      'src/backend/clients/alias.ts',
+      "import { execFile as run } from 'node:child_process';\nrun('git', ['worktree', 'prune'], callback);"
+    ),
+    at(
+      'src/backend/clients/promisified.ts',
+      "import { execFile } from 'node:child_process';\nimport { promisify } from 'node:util';\nconst runGit = promisify(execFile);\nexport const prune = () => runGit('git', ['worktree', 'prune']);"
     ),
     // A shell command.
     at('src/backend/clients/shell.ts', "await execShell('git worktree prune', { cwd });"),
     at('src/backend/clients/shell-c.ts', 'exec(`git -C repo worktree prune --verbose`);'),
+    at('src/backend/clients/compound.ts', 'execShell(\'cd repo && git "worktree" prune\');'),
+    at('src/backend/clients/sh-c.ts', "spawn('sh', ['-c', 'git worktree prune']);"),
     at('src/cli/cleanup.mjs', "spawnSync('git', ['worktree', 'prune'], { cwd });"),
   ],
   accepted: [
@@ -49,7 +69,11 @@ describeRuleFixtures('no-git-worktree-prune', {
     ),
     at('src/backend/clients/list.ts', "gitCommandC(repo, ['worktree', 'list', '--porcelain']);"),
     at('src/backend/clients/remote.ts', "gitCommand(['remote', 'prune', 'origin'], cwd);"),
-    at('src/backend/clients/order.ts', "export const words = ['prune', 'worktree'];"),
+    at('src/backend/clients/order.ts', "gitCommand(['prune', 'worktree'], cwd);"),
+    // Arrays and text no process call runs.
+    at('src/backend/clients/data.ts', "export const words = ['worktree', 'prune'];"),
+    at('src/backend/clients/regex.ts', "/prune/.exec('git worktree prune');"),
+    at('src/backend/clients/echo.ts', "execShell('echo git worktree prune');"),
     at(
       'src/backend/clients/message.ts',
       "logger.info('Removed one registration, as git worktree prune does for one entry');"

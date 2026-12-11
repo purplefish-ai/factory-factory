@@ -155,6 +155,23 @@ const PROMPT_SAMPLES = [
     subtype: null,
     text: 'S'.repeat(20_000),
   },
+  {
+    version: 1,
+    provider: 'SLACK',
+    occurredAt: '2026-11-01T12:00:00.000Z',
+    observedAt: '2026-11-01T12:00:05.000Z',
+    sourceUrl: 'https://example.slack.com/archives/C0SAMPLE/p2',
+    actorId: 'U0SAMPLE',
+    workspaceId: 'T0SAMPLE',
+    appId: 'A0SAMPLE',
+    channelId: 'C0SAMPLE',
+    action: 'message',
+    eventTs: '1762000000.000003',
+    threadTs: null,
+    actorType: 'HUMAN',
+    subtype: null,
+    text: 'A standalone message about a billing bug.',
+  },
 ].map((sample) => agentEventPayloadSchema.parse(sample));
 
 /**

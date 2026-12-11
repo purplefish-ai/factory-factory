@@ -5,44 +5,43 @@
 // targeted `git worktree remove`, or delete its admin directory as
 // `worktree-registration-admin.ts` does.
 // docs/decisions/2026-11-25-worktree-removal-detaches-then-reclaims.md
-import { createStringConstants, isProcessCall } from '../lib/process-call.mjs';
+import { isProgram, shellCommands, visitProcessCalls } from '../lib/process-call.mjs';
 
 const MESSAGE =
   "Never run `git worktree prune`: it drops registrations of detached-but-reclaimable worktrees and other tools' worktrees. Remove one registration with `git worktree remove` or its admin directory (`worktree-registration-admin.ts`).";
 
-const SHELL_PRUNE = /\bgit\b[^;&|]*\bworktree\s+prune\b/;
+/** Whether some word set holds `worktree` and a later one `prune`. */
+function prunesWorktrees(wordSets) {
+  const worktree = wordSets.findIndex((words) => words.includes('worktree'));
+  return worktree !== -1 && wordSets.slice(worktree + 1).some((words) => words.includes('prune'));
+}
 
 export default {
   meta: {
     docs: {
       description:
-        'Reject `git worktree prune`: an argument array holding `worktree` then `prune`, or a shell command running it.',
+        'Reject `git worktree prune` run by a process call: an argument array holding `worktree` then `prune`, or a shell command line running it.',
     },
   },
   create(context) {
-    const constants = createStringConstants();
-    return {
-      VariableDeclarator: constants.VariableDeclarator,
-      ArrayExpression(node) {
-        const words = node.elements.map((element) =>
-          element && element.type !== 'SpreadElement' ? constants.strings(element)[0] : undefined
+    return visitProcessCalls((call, resolver) => {
+      const arrays = call.arguments.flatMap((argument) => resolver.arrays(argument));
+      const inArray = arrays.some((array) =>
+        prunesWorktrees(
+          array.elements.map((element) =>
+            element && element.type !== 'SpreadElement' ? resolver.strings(element) : []
+          )
+        )
+      );
+      const inShell = resolver
+        .commandLines(call)
+        .flatMap(shellCommands)
+        .some(
+          (words) => isProgram(words[0], 'git') && prunesWorktrees(words.map((word) => [word]))
         );
-        const worktree = words.indexOf('worktree');
-        if (worktree !== -1 && words.indexOf('prune', worktree + 1) !== -1) {
-          context.report({ node, message: MESSAGE });
-        }
-      },
-      CallExpression(node) {
-        if (!isProcessCall(node)) {
-          return;
-        }
-        const command = node.arguments.find((argument) =>
-          constants.strings(argument).some((text) => SHELL_PRUNE.test(text))
-        );
-        if (command) {
-          context.report({ node: command, message: MESSAGE });
-        }
-      },
-    };
+      if (inArray || inShell) {
+        context.report({ node: call, message: MESSAGE });
+      }
+    });
   },
 };
