@@ -11,9 +11,8 @@ props.
 
 Keep these when refreshing:
 
-- Individual `@radix-ui/react-*` imports, never the `radix-ui` umbrella, which
-  would install primitives removed by the dependency cleanup. Label, Separator,
-  Toggle, Progress and Slider wrap native elements instead of Radix.
+- Label, Separator, Toggle, Progress and Slider wrap native elements instead of
+  Radix.
 - The application theme, compact cards and dialog spacing, semantic status
   badges (following [status colors](status-colors.md)), the Badge `count` size,
   tooltip delay and offset, and full-width popper selects. Messages use the

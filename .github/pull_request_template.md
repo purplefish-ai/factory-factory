@@ -12,8 +12,8 @@
 
 ## Driven in the sandbox
 
-<!-- Begin with "Driven:" and what you did and saw in `pnpm dev:sandbox`, with screenshots or output where they help. Or begin with "Does not apply:" and the reason, for example: no user-visible behaviour changed. -->
+<!-- What you did and saw in `pnpm dev:sandbox`, with screenshots or output where they help. -->
 
 ## Knowledge updated
 
-<!-- Tests, guide or decision record, with the path for each. If none was updated, write "None" and say why. -->
+<!-- Tests, guide or decision record, with the path for each. -->

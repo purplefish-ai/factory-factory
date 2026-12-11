@@ -127,10 +127,9 @@ verification above; report any local skips rather than assuming CI ran.
    opening the pull request. The independent pass for higher-risk diffs is
    advisory during the pilot. Use the checks and review evidence in the body.
 5. Open the pull request ready for review, with a body that follows the
-   [pull request template](.github/pull_request_template.md); GitHub fills the
-   template only when no body is given, so a body passed with `--body-file` must
-   follow it too. Cubic does not run on drafts. Use `--body-file` for multiline
-   `gh pr create` and `gh issue create` bodies.
+   [pull request template](.github/pull_request_template.md). Cubic does not run
+   on drafts. Use `--body-file` for multiline `gh pr create` and
+   `gh issue create` bodies.
 
 ### Commit Messages
 
@@ -138,7 +137,6 @@ Write clear, descriptive commit messages:
 
 - Use present tense ("Add feature" not "Added feature")
 - Use imperative mood ("Move cursor to..." not "Moves cursor to...")
-- Keep the first line under 72 characters
 - Reference issues as `(#123)` when relevant; use a closing keyword such as
   `Fix #123` when the change resolves the issue
 

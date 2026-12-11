@@ -58,14 +58,10 @@ already started and stopped by the server, start and stop the job from its
 
 ## Mistakes this prevents
 
-- A `setInterval` loop: it overlaps itself and nothing stops it at shutdown.
 - A job in `jobs` but in no step's `after`: `application-shutdown.test.ts` fails
   "waits on every job drain before the database disconnects".
 - An owner missing from `server.test-helpers.ts`: `server.shutdown.test.ts`
   fails with `Cannot read properties of undefined (reading 'stop')`;
   `pnpm typecheck` does not catch it.
-- A job never started, or left out of the plan: every check passes. Unstarted,
-  the server log has no `Job started` line naming it; left out, only the
-  `job-runner` backstop stops it, after steps that may tear down what it uses.
 - A `run` that ignores its signal: `stop()` waits for the whole run, and
   shutdown waits with it.

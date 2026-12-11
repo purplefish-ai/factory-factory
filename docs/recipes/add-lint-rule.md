@@ -54,14 +54,6 @@ first: it says what each rule file holds and how exceptions work.
 
 ## Mistakes this prevents
 
-- A rule left out of `factory.mjs`: `pnpm check` fails in Knip with the rule
-  under "Unused files", and its fixture test fails with a `SyntaxError`, because
-  Oxlint printed `Rule '<rule-name>' not found in plugin 'factory'`, not JSON.
-- A `factory/<rule-name>` in `.oxlintrc.json` that matches no key of `rules` in
-  `factory.mjs` (a typo, or a rule not registered): every lint run fails with
-  that same message.
-- A rule registered but never enabled: every check passes and the rule reports
-  nothing; step 7 catches it.
 - Enabling a rule before the code complies: `pnpm lint` fails on each file that
   already has the pattern.
 - An exception whose reason is 20 characters or fewer, or one whose file no
