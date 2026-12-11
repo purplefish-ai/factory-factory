@@ -10,7 +10,9 @@ const FEATURE_BARREL = '^src/client/features/[^/]+/index\\.(ts|tsx)$';
 // targets. Delete an entry once its file imports through the barrel.
 const clientShellDeepImports = [
   {
-    // Lazy split points documented in src/client/features/kanban/AGENTS.md.
+    // Lazy split points: the sidebar loads the creation form and issue sheet
+    // lazily, and a static import of the kanban barrel would pull them into
+    // the main chunk.
     from: 'src/client/layouts/app-shell/app-sidebar.tsx',
     to: [
       'src/client/features/kanban/inline-workspace-form.tsx',
