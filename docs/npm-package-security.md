@@ -12,7 +12,9 @@ because a source scan misses a dynamic import.
 npm 12 blocks dependency install scripts that nothing approves, including in
 `npx` and global installs. node-pty has no Linux prebuild, so `dependencies`
 pins it to the exact version `allowBuilds` approves, and the in-app updater
-passes `--allow-scripts=node-pty@<pin>` on Linux. Change both together.
+passes `--allow-scripts=node-pty@<pin>` on Linux. Change both together. Users
+installing directly on Linux with npm 12 must pass `--allow-scripts=node-pty`
+themselves, or terminals cannot start.
 
 ## Published dependency graph
 

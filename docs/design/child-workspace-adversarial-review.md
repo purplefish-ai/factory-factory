@@ -1,8 +1,8 @@
 # Adversarial review across child workspaces
 
 > **Status:** Proposed. Step 1 (checkout context) is implemented; nothing else
-> is. It builds on
-> [adversarial review](../decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md)
+> is. It builds on the shipped adversarial review
+> ([why it comments with a marker](../decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md))
 > and the [child workspace](../architecture/agent-runtime.md#child-workspaces)
 > runtime. The full proposal is
 > `git show 4549a7585:docs/design/child-workspace-adversarial-review.md`.

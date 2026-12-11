@@ -17,9 +17,11 @@ conventions in `scripts/check-unused-code.ts` and the reviewed inventory in
 
 Inspect runtime imports, dynamic launch paths, barrels and schema contracts. Add
 a missing root, or delete the code. If it must stay and no convention explains
-it, add its exact key with a disposition and reason in the same PR. Do not
-stretch a convention for a file that is not test support by nature. After a
-cleanup or rebase, run `pnpm check:unused-code:update` and inspect its diff.
+it, add its exact key with a disposition and reason in the same PR. The
+conventions are `unusedCodeConventions` in `scripts/check-unused-code.ts`; name
+a new test helper, harness or story fixture to match one of them. Do not stretch
+a convention for a file that is not test support by nature. After a cleanup or
+rebase, run `pnpm check:unused-code:update` and inspect its diff.
 
 ## Roots and dependencies
 

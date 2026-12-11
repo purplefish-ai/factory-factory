@@ -23,8 +23,8 @@ network assets, executable HTML, arbitrary CSS, updates or actions.
 - [ ] Verify a representative prompt with the pinned Claude Code and Codex
       adapters where credentials allow, recording versions, sizes and
       screenshots.
-- [ ] Run `pnpm check`, record skipped checks, and update the module guides for
-      ownership and the archive invariant.
+- [ ] Run `pnpm typecheck` and `pnpm check`, record skipped checks, and update
+      the module guides for ownership and the archive invariant.
 - [ ] Enable the feature behind a release flag once the replay, rollover and
       mixed-version checks are green.
 

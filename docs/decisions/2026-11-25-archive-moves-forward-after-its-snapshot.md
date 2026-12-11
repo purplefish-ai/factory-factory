@@ -40,9 +40,9 @@ branch had that branch advanced.
   transition or claim returns, not from the caller's possibly stale copy. A
   pre-upgrade ARCHIVING row, which has no attempt ID, counts its ref as that
   evidence instead.
-- Setup retry refuses a FAILED row with the checkpoint (availability, router and
-  the conditional write), and a successful archive clears it, so an ARCHIVED
-  workspace has no path back.
+- Setup retry refuses a FAILED row with the checkpoint (availability, router,
+  state machine and the conditional write), and a successful archive clears it,
+  so an ARCHIVED workspace has no path back.
 
 The ref rule applies only to pre-upgrade ARCHIVING rows: a READY or FAILED row
 without the checkpoint is always snapshotted, so a ref left by an older attempt

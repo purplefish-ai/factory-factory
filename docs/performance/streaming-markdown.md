@@ -1,10 +1,11 @@
 # Streaming Markdown
 
-- **One clock.** The chat state's delta coalescer commits streamed text at most
-  once per 100 ms window, and `TextRenderer` has no throttle of its own. A
-  second timer in the renderer runs out of phase with the window, and the two
-  delays add (up to 175 ms in fake-timer runs). The coalescing test checks the
-  100 ms bound through the real renderer.
+- **One clock.** In a foreground tab the chat state's delta coalescer commits
+  streamed text at most once per 100 ms window (other events flush it early;
+  hidden tabs throttle the timer), and `TextRenderer` has no throttle of its
+  own. A second timer in the renderer runs out of phase with the window, and the
+  two delays add. The coalescing test checks the 100 ms bound through the real
+  renderer.
 - **Zero stagger.** Live replies fade each word in over 120 ms with zero
   stagger. Streamdown's backlog budget is soft: a nonzero stagger can queue
   seconds of animation for a large burst.

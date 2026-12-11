@@ -57,6 +57,11 @@ the same review.
 - If an upgrade fails `src/client/data/query-core-commit-contract.test.ts`,
   adapt the workspace cache reconciler and the
   [client data layer guide](../src/client/data/AGENTS.md), not the assertions.
+- The workspace side-panel closing animation needs fractional flex growth, which
+  `react-resizable-panels` 4.27.0 lacked: the chat panel kept its open share as
+  the sidebar closed, then jumped to full width. 4.27.0 shipped in #3475 without
+  a recorded check of that animation; check it in the app when changing the
+  package.
 - Prisma 8 is not a routine upgrade for this SQLite application; stay on the
   latest stable Prisma 7.
 - For a transitive major override, verify the actual consumer (for example Ajv's

@@ -43,7 +43,8 @@ ID before renaming.
 - **Light and dark** with `globals: { theme: 'dark' }` or a `colorScheme`, when
   the theme is the point of the story.
 - **Phone** at about 390px for layout-heavy components, through
-  `globals: { viewport: { value: 'phone', isRotated: false } }`.
+  `globals: { viewport: { value: 'phone', isRotated: false } }`. Storybook
+  ignores `parameters.viewport.value`.
 - **Interaction**: open or submitted states through a play function.
 
 ## Mocking data
@@ -63,8 +64,9 @@ rather than raw library equivalents, such as the app `Toaster` rather than
 
 ## Story tests
 
-`pnpm test:storybook` runs every story's play function in headless Chromium.
-Query by role and accessible name, reset `fn()` mocks, and keep play functions
-deterministic. Wait for asynchronous UI with `findBy*` or `waitFor`. Tag a story
-that cannot pass yet `test-skip`, with a comment linking the tracking issue;
-never skip one to hide a failing assertion.
+`pnpm test:storybook` runs every story's play function in headless Chromium;
+install it once with `pnpm exec playwright install chromium`. Query by role and
+accessible name, reset `fn()` mocks, and keep play functions deterministic. Wait
+for asynchronous UI with `findBy*` or `waitFor`. Tag a story that cannot pass
+yet `test-skip`, with a comment linking the tracking issue; never skip one to
+hide a failing assertion.

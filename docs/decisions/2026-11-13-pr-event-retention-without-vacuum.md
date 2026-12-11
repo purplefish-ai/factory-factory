@@ -20,9 +20,11 @@ code. Three passes:
 
 1. Unclaimed SUPERSEDED and CANCELLED facts, and PENDING facts of ARCHIVED
    workspaces, older than 24 hours, are deleted.
-2. A settled delivery is deleted with all its members, or not at all, when every
-   member is a PR fact older than 24 hours that belongs to an ARCHIVED workspace
-   or to an epoch before its workspace's current one.
+2. A settled delivery whose `claimedAt` and `deliveredAt` are unset or over 24
+   hours old is deleted with all its members, or not at all, when its membership
+   is exactly its frozen member set and every member is a PR fact older than 24
+   hours, has no legacy receipt column, and belongs to an ARCHIVED workspace or
+   to an epoch before its workspace's current one.
 3. Facts written with review lists have them emptied in SQL, leaving the rest of
    the stored text unchanged.
 

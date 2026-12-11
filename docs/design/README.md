@@ -10,5 +10,8 @@ unless the current task selects them.
 - [Child workspace adversarial review](child-workspace-adversarial-review.md):
   proposed; step 1 (checkout context) is implemented.
 
-Superseded and implemented designs were removed from `main`. Earlier ones are at
-the tag `docs-archive-2026-11`; later ones are in Git history.
+Superseded and implemented designs were removed from `main`. Earlier ones,
+including the never-started cloud vision, are at the tag `docs-archive-2026-11`;
+later ones are in Git history. The unreproduced Kanban rename report is in
+`git show 4549a7585:docs/design/workspace-rename-display.md` until it becomes an
+issue.
