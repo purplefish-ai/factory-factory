@@ -16,7 +16,7 @@ this page is deleted.
   project baselines. Serialization happens before measurement, so the limit
   bounds outgoing frames, not the cost of building authoritative state.
 - Framing bounds each message; it does not reduce total replay bytes or add
-  pagination.
+  pagination, and a replay over `MAX_REPLAY_BYTES` (128 MiB) is rejected.
 - A load's replay capture (`SessionLoadService.captureReplay`) is synchronous
   and the adapter publishes it without yielding, so a queued live update cannot
   precede a stale replay.

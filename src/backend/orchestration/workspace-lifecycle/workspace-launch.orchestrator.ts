@@ -122,8 +122,9 @@ async function launchPeriodicTask(
 ): Promise<WorkspaceLaunchResult> {
   const workspace = await ports.createWorkspace(source);
   // Required provisioning: retain the persisted workspace on failure and do not initialize it.
-  // The periodic-task workflow makes startup unattended, so tool approval
-  // prompts cannot stall a scheduled run.
+  // The periodic-task workflow starts unattended under the automation
+  // permissions (RELAXED by default), so tool approval prompts do not stall a
+  // scheduled run unless those permissions are STRICT.
   const session = await ports.createDefaultSession({
     workspaceId: workspace.id,
     workflow: 'periodic-task',

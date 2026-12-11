@@ -15,7 +15,8 @@ in `../registry.ts`). Transcript and repository content are out of scope.
 
 The dialog is in `src/client/features/search/`.
 
-- GitHub issue search runs only after the user submits **Search GitHub issues**,
-  never per keystroke, because each query fans out to every linked repository.
+- GitHub text search runs only after the user submits **Search GitHub issues**,
+  never per keystroke, because each query fans out to every linked repository; a
+  bare number or `#123` looks up that exact issue without submitting.
 - cmdk's Enter handler consumes events, so header and footer buttons sit outside
   the command root, and buttons inside it handle Enter themselves.

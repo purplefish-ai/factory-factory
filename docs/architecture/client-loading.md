@@ -45,9 +45,11 @@ thing, the action is that creation button ("New child workspace").
 Use `QueryState` (`src/client/components/query-state.tsx`) for one query's
 loading, error, empty and data branches. Render it only when the request is
 enabled; a disabled query belongs in the caller's conditional UI. Supply an
-`EmptyState` when the user needs an empty message or next action. Write the
-branches by hand when a panel combines several queries or the states must fit a
-menu or tree row; gate the error on missing data (`error && !data`) and reuse
+`EmptyState` when the user needs an empty message or next action. Pass
+`notFound` to show a tRPC `NOT_FOUND` as not found even over cached data; any
+other error is a failure. Write the branches by hand when a panel combines
+several queries or the states must fit a menu or tree row; handle `NOT_FOUND`
+first, gate other errors on missing data (`error && !data`) and reuse
 `QueryErrorState` and `QueryRefreshError`. Retry buttons say "Retry".
 
 Render errors are caught by `ErrorBoundary` (`src/client/error-boundary.tsx`);
@@ -116,5 +118,5 @@ the [client data layer guide](../../src/client/data/AGENTS.md).
 
 Settings cards use `SettingsSection`
 (`src/client/components/settings-section.tsx`) with `SettingRow`, `SettingField`
-and `SettingSelect`, so controls never render editable defaults before the query
-resolves.
+and `SettingSelect`; given a `query`, it keeps controls from rendering editable
+defaults before the query resolves.

@@ -58,7 +58,9 @@ Read the matching note before changing these areas:
 - [Workspace state](src/backend/services/workspace/AGENTS.md):
   [Kanban](src/client/features/kanban/AGENTS.md).
 - [Agent runtime](src/backend/services/session/AGENTS.md): ACP, subagents;
-  [event runs](src/backend/orchestration/agents/event-run/AGENTS.md).
+  [event runs](src/backend/orchestration/agents/event-run/AGENTS.md),
+  [child workspaces](src/backend/orchestration/workspace-lifecycle/AGENTS.md),
+  [quick actions](src/backend/prompts/AGENTS.md).
 - [Integrations](src/backend/services/agent-definition/AGENTS.md): event
   automations and Slack. GitHub, Linear and scheduled automations have guides in
   their capsules under `src/backend/services/`.

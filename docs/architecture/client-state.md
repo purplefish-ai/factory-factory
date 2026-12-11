@@ -33,8 +33,9 @@ subscriptions, timers, DOM measurement, network requests and toasts.
 ## Latest values in effects and handlers
 
 Read the latest value in an effect or handler with `useLatestRef` or
-`useStableCallback`, never by writing `ref.current` while rendering: a render
-can be discarded or repeated.
+`useStableCallback`, never by writing `ref.current` while rendering (lazy
+initialisation and the exceptions `factory/no-render-ref-write` lists aside): a
+render can be discarded or repeated.
 
 Setting state after unmount is a no-op, so a "mounted" ref is only needed to
 skip a real side effect, such as a toast, navigation or a parent callback. Use
