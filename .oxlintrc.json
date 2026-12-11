@@ -401,7 +401,8 @@
     {
       "files": ["src/backend/**/*.ts"],
       "rules": {
-        "factory/no-service-singleton": "error"
+        "factory/no-service-singleton": "error",
+        "factory/no-set-interval": "error"
       }
     },
     {

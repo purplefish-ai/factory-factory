@@ -27,6 +27,7 @@ import noRawSpinner from './rules/no-raw-spinner.mjs';
 import noRawTabRole from './rules/no-raw-tab-role.mjs';
 import noRenderRefWrite from './rules/no-render-ref-write.mjs';
 import noServiceSingleton from './rules/no-service-singleton.mjs';
+import noSetInterval from './rules/no-set-interval.mjs';
 import noStateSyncEffect from './rules/no-state-sync-effect.mjs';
 import noToolInputCast from './rules/no-tool-input-cast.mjs';
 import noUnresolvedMockTarget from './rules/no-unresolved-mock-target.mjs';
@@ -73,6 +74,7 @@ export default {
     'no-raw-tab-role': noRawTabRole,
     'no-render-ref-write': noRenderRefWrite,
     'no-service-singleton': noServiceSingleton,
+    'no-set-interval': noSetInterval,
     'no-state-sync-effect': noStateSyncEffect,
     'no-tool-input-cast': noToolInputCast,
     'no-unresolved-mock-target': noUnresolvedMockTarget,
