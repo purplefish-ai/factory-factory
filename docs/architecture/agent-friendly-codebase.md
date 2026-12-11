@@ -8,9 +8,7 @@ An agent starts each task knowing nothing about this repository, with a bounded
 context window, usually while other agents change the same tree. Each principle
 removes one way that goes wrong.
 
-These are targets, not a description of the repository today. The
-[program plan](../superpowers/plans/2026-11-13-agent-friendly-codebase.md)
-records the 2026-11-13 baseline and the outstanding work.
+These are targets, not a description of the repository today.
 
 ## 1. Orientation costs little
 
