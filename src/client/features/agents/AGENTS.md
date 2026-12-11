@@ -2,5 +2,6 @@
 
 - Which cached reads each write invalidates belongs to
   `src/client/data/agent-query-cache.ts`.
-- The barrel exports `EventRunItem` lazily so event history stays out of the
-  board's scheduling bundle.
+- The barrel's `EventRunItem` is a wrapper (`lazy-event-run-item.tsx`) that
+  lazy-loads the run renderer, so event history stays out of the board's
+  scheduling bundle.

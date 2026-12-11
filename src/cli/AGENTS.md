@@ -7,17 +7,21 @@
   [application update guide](../backend/services/application-update/AGENTS.md).
   This directory installs the update, reports its status while the backend is
   stopped, recovers an interrupted update and restarts the backend.
-- `db-backups/` has two writers: `src/backend/migrate-with-backup.ts` owns the
-  `<database>-pre-migration-*.db` copies taken before migrations, and
-  `ff backup` here owns the `backup-*` directories.
+- The IPC messages and update status schema between this supervisor and the
+  backend are `src/shared/application-updates.ts`.
+- `db-backups/` has three writers: `src/backend/migrate-with-backup.ts` takes
+  the `<database>-pre-migration-*.db` copies before migrations,
+  `supervised-serve-session.ts` hard-links an update's snapshot there under the
+  same name when `db:migrate` left none, and `ff backup` writes the `backup-*`
+  directories.
 
 ## Production update path
 
 - The update's `db:migrate` runs with `FF_ALLOW_MIGRATION_WITHOUT_BACKUP=1`
   because the supervisor's own snapshot is its backup; a failed snapshot still
   ends the update before the package moves.
-- A failed update's message is capped at 4,096 characters because the journal
-  persists it.
+- The cause in a failed update's status message is capped at 4,096 characters
+  because the journal persists it; the full text goes to the log.
 - Startup recovery runs before the installed SQLite probe, so a broken
   replacement can still relaunch the previous package.
 

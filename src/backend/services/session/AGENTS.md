@@ -20,5 +20,6 @@ guide.
   `resources/agent-session-slots.integration.test.ts`.
 - An archived provider identity only selects which history PR receipt lookup
   (`service/delivery/`) searches: delivery is proven by a user message carrying
-  the marker, and a known live Codex account must equal the archived one.
+  the marker, and the live session's Codex account must equal the archived one
+  (an unknown live account does not match).
   `service/delivery/session-pr-receipt.test.ts`.

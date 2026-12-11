@@ -1,7 +1,8 @@
 # Session providers module
 
-The account capsules keep a separate plan quota cache for account selection; the
-plan usage cache here serves the chat's usage control.
+The plan usage cache here covers only Claude reads without an account ID. Codex
+reads, Claude reads with an account ID and the plan quota used for account
+selection go to the account capsules, which keep their own cache.
 
 ## Hazards
 

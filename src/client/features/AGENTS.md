@@ -26,8 +26,9 @@ in `search/`, and `kanban/board-view.ts`.
 
 ## App shell
 
-`src/client/layouts/app-shell/` composes features as routes do. A module a
-feature also needs is shared, not shell:
+`src/client/layouts/app-shell/` ships in the main chunk, so unlike routes it
+imports features through their barrels, apart from the lazy split points listed
+in `clientShellDeepImports`. A module a feature also needs is shared, not shell:
 `src/client/components/app-header-context.tsx` and
 `src/client/components/project-selector.tsx` stay where they are.
 
