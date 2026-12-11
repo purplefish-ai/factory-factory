@@ -750,6 +750,8 @@ export class WorkspaceGitStateService {
     );
     // Report errors immediately, but keep ownership until every section and
     // its started commands settle. A failed base diff can outlive its section.
+    // Nothing is cancelled: the commands are bounded and read-only, so letting
+    // them settle avoids a separate cancellation lifecycle.
     const drained = Promise.allSettled(sections)
       .then(() => Promise.allSettled(commands))
       .then(() => undefined);

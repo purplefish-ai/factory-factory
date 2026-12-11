@@ -17,23 +17,11 @@ two sets of suppression rules, and a rule could be added to the wrong linter.
 
 Biome is removed: the dependency, its configuration file, its steps in
 `pnpm lint`, `pnpm lint:fix` and the pre-commit hook, and its directives in the
-suppression checker. Oxlint covers what the repository relied on:
-
-- The `correctness` category is on, with a recorded reason for each rule left
-  off, such as the React Compiler rules.
-- Each explicit Biome rule has an Oxlint counterpart or a recorded reason to
-  drop it. `noImplicitAnyLet` is dropped on purpose: `tsc` permits the evolving
-  declarations it rejected. `useSimplifiedLogicExpression` is an equivalence
-  rewrite, and `noDelete` would flag deliberate dictionary deletes. Cognitive
-  complexity becomes cyclomatic `complexity` and `max-depth` at today's maximum
-  in `src/`.
-- Rules from Biome's recommended preset that Oxlint also has are enabled under
-  their Oxlint names.
-- `react/exhaustive-deps` replaces `useExhaustiveDependencies`. It cannot be
-  told that `useLatestRef`, `useStableCallback` and `useMounted` return stable
-  values, so their results are listed as dependencies. Eleven files whose hooks
-  the rule cannot describe without a behaviour change are excepted, each with
-  its reason in `lint-rules/built-in-rule-exceptions.test.ts`.
+suppression checker. Oxlint covers what the repository relied on: its
+`correctness` category is on, and each Biome rule has an Oxlint counterpart or a
+recorded reason to drop it, listed in the lint guardrails.
+`react/exhaustive-deps` replaces `useExhaustiveDependencies`, with files it
+cannot describe without a behaviour change excepted.
 
 ## Consequences
 

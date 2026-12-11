@@ -29,10 +29,8 @@ context, not a new task or a substitute for current repository guidance.
 | Page titles, padding and header actions            | [Page shell](shadcn.md#page-shell)                                                                    |
 | Write and organize Storybook stories               | [Storybook](storybook.md)                                                                             |
 | Theme tokens and status colors                     | [Status colors](status-colors.md)                                                                     |
-| Terminal palette and live appearance changes       | [Terminal theme](terminal-theme.md)                                                                   |
 | Package npm runtime dependencies                   | [npm package security](npm-package-security.md)                                                       |
 | Audit vulnerabilities and dependency updates       | [Dependency security](dependency-security.md)                                                         |
-| SQLite driver in release artifacts                 | [Distribution security](distribution-security.md)                                                     |
 | Verify npm release artifact identity               | [npm release security](npm-release-security.md)                                                       |
 
 [pull-requests-agents-md]: ../src/backend/orchestration/pull-requests/AGENTS.md
@@ -55,9 +53,7 @@ resets, refs and effects follow [client state](architecture/client-state.md).
 
 ## Proposals and design records
 
-[Design records](design/README.md) distinguish proposals from implemented
-designs. The [cloud vision](design/factory-factory-cloud-vision/README.md)
-remains a proposal; its plans do not describe the shipped local application.
+[Design records](design/README.md) lists the open proposals.
 
 The [GitHub webhook intake](design/github-webhook-intake.md) note is a proposal
 for receiving GitHub events beside the shipped issue-event polling.
@@ -71,7 +67,8 @@ and list a directory with
 `git ls-tree -r --name-only docs-archive-2026-11 -- <dir>`; the removed
 directories include `.planning`, `.architecture`, `.superpowers`, the completed
 plans and specs under `docs/superpowers/` and the design archive under
-`docs/design/`. Check current behavior in source and the architecture notes
-before using their examples. The
-[workspace progression](workspaces.md#historical-progression-model) section
-describes the former Ratchet fixer and PR-state model.
+`docs/design/`, and the former Ratchet fixer and PR-state model in
+`docs/workspaces.md`. Records removed later, such as finished design records,
+plans and performance reports, are in Git history before their removal. Check
+current behavior in source and the architecture notes before using their
+examples.

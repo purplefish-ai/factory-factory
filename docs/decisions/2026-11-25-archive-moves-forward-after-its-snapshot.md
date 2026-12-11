@@ -34,19 +34,19 @@ branch had that branch advanced.
   has started, a failure moves the workspace to FAILED with an
   `Archive incomplete: <reason>. Archive again to finish.` message, never READY.
   The boundary is "removal attempted", so it holds however removal works.
-- Removal may have started when the row carries that marker, or when an
-  interrupted ARCHIVING row (startup recovery, or an in-process resume) already
-  has its ref, which is written just before removal. Such an attempt skips the
-  snapshot, and any failure keeps the marker. The marker is read from the row
-  the ARCHIVING transition returns, not from the caller's possibly stale copy.
-- Setup retry refuses a FAILED row with the marker (availability, router, state
-  machine and the conditional write). Every setup retry clears
-  `initErrorMessage`, so the marker cannot outlive a workspace becoming active,
-  and an ARCHIVED workspace has no path back.
+- Removal may have started when the row's `archiveIncomplete` checkpoint is set;
+  an attempt writes it just before removal. Such an attempt skips the snapshot,
+  and any failure keeps the checkpoint. It is read from the row the ARCHIVING
+  transition or claim returns, not from the caller's possibly stale copy. A
+  pre-upgrade ARCHIVING row, which has no attempt ID, counts its ref as that
+  evidence instead.
+- Setup retry refuses a FAILED row with the checkpoint (availability, router and
+  the conditional write), and a successful archive clears it, so an ARCHIVED
+  workspace has no path back.
 
-The ref rule applies only to ARCHIVING rows: a READY or FAILED row without the
-marker is always snapshotted, so a ref left by an older attempt can never stop a
-later snapshot of an active workspace.
+The ref rule applies only to pre-upgrade ARCHIVING rows: a READY or FAILED row
+without the checkpoint is always snapshotted, so a ref left by an older attempt
+can never stop a later snapshot of an active workspace.
 
 Initially rejected, adopted on 2026-12-01: a persisted removal checkpoint. The
 initial marker and ref policy avoided a migration, but reused the setup error

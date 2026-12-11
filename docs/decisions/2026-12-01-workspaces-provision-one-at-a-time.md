@@ -1,7 +1,7 @@
 # Workspaces provision one at a time
 
-Decided on 2026-12-01; the design is in
-[the initialization queue design record](../design/workspace-initialization-queue.md).
+Decided on 2026-12-01; the design record, removed later, is
+`git show 4549a7585:docs/design/workspace-initialization-queue.md`.
 
 ## Context
 

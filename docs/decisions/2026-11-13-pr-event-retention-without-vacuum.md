@@ -14,28 +14,17 @@ in rows that no reader would use again. Delivered facts and their
 
 ## Decision
 
-A `pr-event-retention` job, registered beside `pr-event-poll`, runs every 30
-minutes in three passes. Each works in batches of separate short writes, at most
-20 per run, yields between batches and stops on shutdown.
+A `pr-event-retention` job prunes in batches of separate short writes, yielding
+between batches and stopping on shutdown; its batch sizes and indexes are in the
+code. Three passes:
 
 1. Unclaimed SUPERSEDED and CANCELLED facts, and PENDING facts of ARCHIVED
-   workspaces, older than 24 hours: 100 per delete, oldest first, read through
-   the `(state, createdAt)` index.
-2. Settled delivery units, 25 per transaction: a DELIVERED, CANCELLED or
-   SUPERSEDED delivery whose `claimedAt` and `deliveredAt` are unset or over 24
-   hours old goes with all its members, or not at all, when its membership is
-   exactly what `getFrozenDeliveryMembers` accepts and every member is a PR fact
-   older than 24 hours, has no legacy receipt column, and belongs to an ARCHIVED
-   workspace or has a `<prId>:epoch:<n>:` key with `n` below its workspace's
-   `eventEpoch`. Candidates come from `Workspace.status`, `(workspaceId, state)`
-   and two ranges of `(prId, deduplicationKey)` either side of the current
-   prefix.
-3. Review lists: facts that parse as PR facts get
-   `observation.actionableReviews` set to `[]` and
-   `observation.resolvedReviewIds` removed, in SQL, so the rest of the stored
-   text is unchanged. One pass in ID order, 100 rows a window, is done once it
-   reaches the end, since facts are no longer written with the list, until a
-   PR-event backup restore starts it again.
+   workspaces, older than 24 hours, are deleted.
+2. A settled delivery is deleted with all its members, or not at all, when every
+   member is a PR fact older than 24 hours that belongs to an ARCHIVED workspace
+   or to an epoch before its workspace's current one.
+3. Facts written with review lists have them emptied in SQL, leaving the rest of
+   the stored text unchanged.
 
 Only rows no reader uses are eligible. The reducer (`listForPR`) reads only its
 PR's current-epoch prefix and the epoch only grows. Turning monitoring off, or

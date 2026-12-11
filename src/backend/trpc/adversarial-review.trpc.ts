@@ -3,7 +3,7 @@
  *
  * Triggers an on-demand review of a workspace's open PR using the
  * Admin-configured reviewer provider/model. See
- * docs/design/adversarial-review.md.
+ * docs/decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md.
  */
 
 import { z } from 'zod';

@@ -2,7 +2,8 @@
  * Decides which code an adversarial reviewer can read for a PR. A workspace can
  * have several attached PRs but only one branch checked out, so reviewing any
  * other PR from the working tree would read the wrong code. See
- * docs/design/child-workspace-adversarial-review.md (section 5).
+ * "Reviewing PRs that are not checked out" in
+ * docs/design/child-workspace-adversarial-review.md.
  */
 
 import { toError } from '@/backend/lib/error-utils';
