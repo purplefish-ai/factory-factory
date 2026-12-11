@@ -1,0 +1,4 @@
+{
+  "src/client/error-boundary.tsx": "Defines ErrorBoundary, the one boundary every other caught render error goes through.",
+  "src/client/features/kanban/workspace-creation-image-drop-zone.tsx": "DropDrainBoundary renders nothing on failure and, when the lazy drain import fails, recreates the lazy component and empties the drop queue; ErrorBoundary has no empty fallback or failure callback for that."
+}
