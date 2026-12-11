@@ -47,14 +47,14 @@ raw GitHub enums.
 
 Each kind of status surface has one component:
 
-| Need                                     | Use                                                      |
-| ---------------------------------------- | -------------------------------------------------------- |
-| An error, warning, success or info box   | `StatusCallout` (`src/client/components/status-callout`) |
-| An error under a field or form           | `FieldError` (`src/client/components/field-error`)       |
-| A status word on a card, row or PR panel | `StatusChip`                                             |
-| A number beside a nav item, tab or title | `Badge size="count"` (`secondary`, `outline` or a tone)  |
-| A progress or usage bar                  | `Progress` (`src/components/ui/progress.tsx`)            |
-| A query that failed                      | `QueryErrorState` / `QueryRefreshError` (both callouts)  |
+| Need                                     | Use                                                          |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| An error, warning, success or info box   | `StatusCallout` (`src/client/components/status-callout.tsx`) |
+| An error under a field or form           | `FieldError` (`src/client/components/field-error.tsx`)       |
+| A status word on a card, row or PR panel | `StatusChip`                                                 |
+| A number beside a nav item, tab or title | `Badge size="count"` (`secondary`, `outline` or a tone)      |
+| A progress or usage bar                  | `Progress` (`src/components/ui/progress.tsx`)                |
+| A query that failed                      | `QueryErrorState` / `QueryRefreshError` (both callouts)      |
 
 Pass `role="alert"` to a `StatusCallout` for an error raised by an action and
 `role="status"` for a polite live update. `FieldError` is for a rejected value

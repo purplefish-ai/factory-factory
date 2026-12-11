@@ -48,7 +48,7 @@ run.
 | Tests known to fail without a defect                   | 1 found before the program, 6 more reported during it                                    | 0 (tasks 0.4, 0.4b, 0.4c)                                          |
 | Tokens of notes to read before an agent-runtime change | about 35,500                                                                             | 4,000 or less for any one file (P1)                                |
 | Guidance lines per 1,000 production source lines       | 32.5 (6,606 against 203,526)                                                             | Falls as notes migrate                                             |
-| `docs/architecture` growth over 300 commits            | +58% (source: +17%), one-off measure                                                     | Every note within its budget                                       |
+| `docs/architecture/` growth over 300 commits           | +58% (source: +17%), one-off measure                                                     | Every note within its budget                                       |
 | Most-edited file, share of last 300 commits            | 18.3% (`agent-runtime.md`, 55)                                                           | 5% or less, manifests excepted (P7)                                |
 | Merged PRs with evidence from a running app            | Not recorded; none in two programs                                                       | Every PR with a user-visible change                                |
 | `session` capsule                                      | 500 files, 105,111 lines                                                                 | Modules with enforced surfaces (P2)                                |
@@ -361,8 +361,10 @@ as before. `FF_SANDBOX_CHUNK_DELAY_MS` overrides the delay between chunks
 
 ### Task 1.3: Full-stack smoke test
 
-**Files:** Create `playwright.sandbox.config.ts`, `e2e/sandbox-smoke.spec.ts`;
-modify `package.json` (`test:e2e:sandbox`), `.github/workflows/ci.yml`,
+**Files:** Create `playwright.sandbox.config.ts` and a sandbox smoke spec (since
+split into `e2e/sandbox/`; the original is
+`12773ef2c^:e2e/sandbox-smoke.spec.ts`); modify `package.json`
+(`test:e2e:sandbox`), `.github/workflows/ci.yml`,
 `.github/scripts/select-ci.mjs`, `scripts/ci-workflow.test.ts`.
 
 **Consumes:** `SANDBOX_READY` and `sandbox.json` from task 1.1; scenario `echo`
@@ -438,17 +440,18 @@ Initial `legacyNoteCeilings`: `agent-runtime.md` 2051, `integrations.md` 1505,
 ### Task 2.3: Migrate the pull request note (review gate G1)
 
 **Files:** Create `src/backend/orchestration/pull-requests/AGENTS.md` and
-`CLAUDE.md`, records under `docs/decisions/`; modify or delete
-`docs/architecture/pull-requests.md`; update links in `AGENTS.md`,
-`docs/README.md`, `docs/architecture/README.md`; lower the ceiling in
-`scripts/check-guidance.ts`.
+`CLAUDE.md`, records under `docs/decisions/`; modify or delete the pull request
+note (since deleted; it is
+`docs-archive-2026-11:docs/architecture/pull-requests.md`); update links in
+`AGENTS.md`, `docs/README.md`, `docs/architecture/README.md`; lower the ceiling
+in `scripts/check-guidance.ts`.
 
 Sort every paragraph of the 736-line note into one disposition:
 
 | The paragraph states                        | It goes to                                              |
 | ------------------------------------------- | ------------------------------------------------------- |
 | Ownership, an invariant, where things are   | The area guide, with the test or check that enforces it |
-| Why a design was chosen or rejected         | `docs/decisions/YYYY-MM-DD-slug.md`                     |
+| Why a design was chosen or rejected         | `docs/decisions/YYYY-MM-DD-<slug>.md`                   |
 | Behaviour that a named test already asserts | Deleted                                                 |
 | Behaviour no test asserts, worth keeping    | A new test, then deleted                                |
 | Behaviour no test asserts, not worth a test | Deleted, listed in the PR body                          |
@@ -462,12 +465,12 @@ Sort every paragraph of the 736-line note into one disposition:
 
 Same method and acceptance as task 2.3, one pull request per note, in parallel.
 
-| Task | Note                                   | Guides created                                                                                                  |
-| ---- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 2.4  | `docs/architecture/agent-runtime.md`   | `src/backend/services/session/`; module guides follow in workstream 3                                           |
-| 2.5  | `docs/architecture/workspace-state.md` | `src/backend/services/workspace/`, `src/client/features/kanban/`                                                |
-| 2.6  | `docs/architecture/integrations.md`    | `src/backend/services/agent-definition/`, `src/backend/services/github/`, `src/backend/services/periodic-task/` |
-| 2.7  | `docs/chat-message-flow.md`            | `src/client/features/chat/`                                                                                     |
+| Task | Note                                                        | Guides created                                                                                                  |
+| ---- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 2.4  | `docs-archive-2026-11:docs/architecture/agent-runtime.md`   | `src/backend/services/session/`; module guides follow in workstream 3                                           |
+| 2.5  | `docs-archive-2026-11:docs/architecture/workspace-state.md` | `src/backend/services/workspace/`, `src/client/features/kanban/`                                                |
+| 2.6  | `docs-archive-2026-11:docs/architecture/integrations.md`    | `src/backend/services/agent-definition/`, `src/backend/services/github/`, `src/backend/services/periodic-task/` |
+| 2.7  | `docs/chat-message-flow.md`                                 | `src/client/features/chat/`                                                                                     |
 
 - [ ] After 2.7, `legacyNoteCeilings` is empty and the "Subsystem context"
       section of the root `AGENTS.md` tells agents to read the `AGENTS.md` in
@@ -476,8 +479,9 @@ Same method and acceptance as task 2.3, one pull request per note, in parallel.
 ### Task 2.8: Remove historical records from `main` (after D1)
 
 **Files:** Delete completed files in `docs/superpowers/specs/` and
-`docs/superpowers/plans/`, `docs/design/archive/`, `.planning/`,
-`.superpowers/`, `.architecture/`, and the point-in-time `docs/design-*.md` and
+`docs/superpowers/plans/`, the design archive directory (preserved as
+`docs-archive-2026-11:docs/design/archive/`), `.planning/`, `.superpowers/`,
+`.architecture/`, and the point-in-time `docs/design-*.md` and
 `docs/workspace-notification-design*.md`; modify `docs/README.md`,
 `docs/design/README.md`, `docs/superpowers/README.md`.
 
@@ -591,10 +595,10 @@ files extracted to stay under a number, which is the effect being removed.
 
 Edits in the last 300 commits: `scripts/unused-code-baseline.json` 35,
 `src/backend/app-context.ts` 18, `.oxlintrc.json` 17, `lint-rules/README.md` 16,
-`lint-rules/factory.mjs` 15, `src/backend/testing/oxlint-factory-rules.test.ts`
-15, three story files 14 to 18 each. The architecture notes are handled by
-workstream 2. `package.json` changes were all dependency updates and are left
-alone.
+`lint-rules/factory.mjs` 15,
+`b59c6740c^:src/backend/testing/oxlint-factory-rules.test.ts` 15, three story
+files 14 to 18 each. The architecture notes are handled by workstream 2.
+`package.json` changes were all dependency updates and are left alone.
 
 ### Task 4.1: Derive unused-code dispositions from location
 
@@ -620,7 +624,7 @@ reason and 43 another.
 
 **Files:** Split `lint-rules/factory.mjs` (1,718 lines, 27 rules) into
 `lint-rules/rules/<rule-name>.mjs`; split
-`src/backend/testing/oxlint-factory-rules.test.ts` (841 lines) into
+`b59c6740c^:src/backend/testing/oxlint-factory-rules.test.ts` (841 lines) into
 `lint-rules/rules/<rule-name>.test.ts`; move each rule's exception map from
 `.oxlintrc.json` to `lint-rules/rules/<rule-name>.exceptions.json`; reduce
 `lint-rules/README.md` to policy.
@@ -648,9 +652,10 @@ runs the stale-exception check over every `*.exceptions.json`.
 
 ### Task 4.4: Split the three most-edited story files
 
-**Files:** `src/client/features/kanban/kanban-board.provider.stories.tsx` (664
-lines), `src/client/features/chat/chat-transcript.stories.tsx` (673),
-`src/client/routes/workspace-header-fixture.stories.tsx` (364).
+**Files:**
+`66fdf5e5a^:src/client/features/kanban/kanban-board.provider.stories.tsx` (664
+lines), `66fdf5e5a^:src/client/features/chat/chat-transcript.stories.tsx` (673),
+`66fdf5e5a^:src/client/routes/workspace-header-fixture.stories.tsx` (364).
 
 - [ ] Split by scenario group into files of 300 lines or fewer, keeping every
       story title and export name so `pnpm test:storybook` ids are unchanged.

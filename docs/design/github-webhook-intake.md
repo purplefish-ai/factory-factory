@@ -23,14 +23,13 @@ so no real-world event ever has two identities.
 ## Why polling shipped first
 
 The event-triggered agents plan ("Scope and delivery decisions" in
-`docs/superpowers/plans/2026-11-01-event-triggered-agents.md` at tag
-`docs-archive-2026-11`) chose authenticated outbound polling through
+`docs-archive-2026-11:docs/superpowers/plans/2026-11-01-event-triggered-agents.md`,
+read with `git show`) chose authenticated outbound polling through
 `GitHubCLIService` to avoid a public endpoint, a cloud relay and
 repository-admin hook installation. It reuses the `gh:<repository-id>`
 connection, which is a repository identity, not a GitHub App installation. The
 owner confirmed this choice in the finish design ("Decided with Martin" in
-`docs/superpowers/specs/2026-11-12-finish-event-automations-design.md` at the
-same tag).
+`docs-archive-2026-11:docs/superpowers/specs/2026-11-12-finish-event-automations-design.md`).
 
 What polling captures (`agent-issue-events.ts`, `agent-runtime.ts`): it reads
 `repos/{repo}/issues/events` 100 rows per page. Only issue (not PR) `labeled`
@@ -91,13 +90,13 @@ What the repository already has:
 - **Tailscale.** `ff tailscale` and port sharing use foreground Tailscale Serve
   only, which is reachable inside the tailnet and not by GitHub. Both designs
   state "never use Funnel"
-  (`docs/superpowers/specs/2026-10-30-tailscale-design.md` and
-  `docs/superpowers/specs/2026-11-03-tailscale-port-sharing-design.md` at the
-  same tag). `src/backend/lib/tailscale-cli.ts` reads `AllowFunnel` only to
-  detect port conflicts. Funnel support would therefore be new, would reverse a
-  recorded decision, and could not share a port with the Serve listener
-  `ff tailscale` holds (Tailscale does not allow Serve and Funnel on the same
-  port).
+  (`docs-archive-2026-11:docs/superpowers/specs/2026-10-30-tailscale-design.md`
+  and
+  `docs-archive-2026-11:docs/superpowers/specs/2026-11-03-tailscale-port-sharing-design.md`).
+  `src/backend/lib/tailscale-cli.ts` reads `AllowFunnel` only to detect port
+  conflicts. Funnel support would therefore be new, would reverse a recorded
+  decision, and could not share a port with the Serve listener `ff tailscale`
+  holds (Tailscale does not allow Serve and Funnel on the same port).
 
 ### Hosted relay
 
@@ -109,11 +108,10 @@ the hook secret. The relay's retention would cover offline periods that GitHub
 itself does not retry (see [missed deliveries](#missed-deliveries)).
 
 The cost: Factory Factory has no cloud service today. The unstarted cloud vision
-(`docs/design/factory-factory-cloud-vision/README.md` at tag
-`docs-archive-2026-11`) included a WebSocket relay. A relay means hosting,
-availability, abuse limits, sign-in for each user, and a privacy statement.
-Webhook bodies contain issue and PR text, which the relay would hold in
-plaintext.
+(`docs-archive-2026-11:docs/design/factory-factory-cloud-vision/README.md`)
+included a WebSocket relay. A relay means hosting, availability, abuse limits,
+sign-in for each user, and a privacy statement. Webhook bodies contain issue and
+PR text, which the relay would hold in plaintext.
 
 ### Registration: repository hook or GitHub App
 

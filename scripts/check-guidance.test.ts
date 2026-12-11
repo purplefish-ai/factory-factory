@@ -11,10 +11,8 @@ import {
   classifyCodeSpan,
   compareLegacyCeilings,
   formatGuidanceViolation,
-  githubHeadingSlug,
   guideReferenceExists,
   legacyNoteCeilings,
-  markdownAnchors,
   parseLegacyNoteCeilings,
   parseTopLevelTree,
   readBaseLegacyCeilings,
@@ -31,6 +29,7 @@ import {
   repositoryWith,
   writeFiles,
 } from './check-guidance.test-support';
+import { githubHeadingSlug, markdownAnchors } from './guidance-markdown';
 
 afterEach(removeTemporaryRepositories);
 
@@ -227,12 +226,37 @@ describe('references', () => {
         '[fenced](missing.md) `src/fenced/missing.ts`',
         '```',
         '',
+        'The history is at `docs-archive-2026-11:docs/removed.md` and',
+        '`0123abc^:src/removed.ts`; the heading is `docs/architecture/target.md#poll-cadence`.',
+        '',
       ].join('\n'),
-      'docs/superpowers/plans/plan.md': 'Uses `src/removed.ts` and [gone](gone.md).\n',
-      'docs/design/old.md': 'Uses `src/removed.ts`.\n',
+      'CHANGELOG.md': 'Removed `src/removed.ts` and [gone](gone.md).\n',
     });
 
     expect(checkReferences(repository)).toEqual([]);
+  });
+
+  test('checks every Markdown file but the changelog, plans and designs included', () => {
+    const repository = repositoryWith({
+      ...targets,
+      'docs/superpowers/plans/plan.md': 'Uses `src/removed.ts` and [gone](gone.md).\n',
+      'docs/design/old.md': 'Uses `src/removed.ts`.\n',
+      'docs/topic.md': 'See [the target](architecture/target.md#retired).\n',
+      'docs/chat-message-flow.md': 'Uses `src/removed.ts`.\n',
+      'prompts/quick-actions/review.md': 'Read `docs/architecture/target.md#retired`.\n',
+      'CHANGELOG.md': 'Removed `src/removed.ts`.\n',
+    });
+
+    expect(
+      checkReferences(repository).map((violation) => `${violation.file}: ${violation.problem}`)
+    ).toEqual([
+      'docs/chat-message-flow.md:1: `src/removed.ts` does not exist.',
+      'docs/design/old.md:1: `src/removed.ts` does not exist.',
+      'docs/superpowers/plans/plan.md:1: `src/removed.ts` does not exist.',
+      'docs/superpowers/plans/plan.md:1: link `gone.md` does not exist.',
+      'docs/topic.md:1: link `architecture/target.md#retired` names a heading that does not exist in docs/architecture/target.md.',
+      'prompts/quick-actions/review.md:1: `docs/architecture/target.md#retired` names a heading that does not exist in docs/architecture/target.md.',
+    ]);
   });
 
   test('rejects a dead link, a dead anchor and a dead backticked path, with their lines', () => {
@@ -489,6 +513,34 @@ describe('top-level names come from the repository', () => {
     expect(classifyCodeSpan('a.ts', top)).toBeUndefined();
     expect(classifyCodeSpan('src', top, 'src/area')).toBeUndefined();
     expect(classifyCodeSpan('src/../x.ts', top, 'src/area')).toBeUndefined();
+    expect(classifyCodeSpan('prompts/a.md#two%20words', top)).toEqual({
+      from: 'root',
+      path: 'prompts/a.md',
+      anchor: 'two words',
+    });
+    expect(classifyCodeSpan('../README.md#setup', top, 'src/area')).toEqual({
+      from: 'guide',
+      path: '../README.md',
+      anchor: 'setup',
+    });
+    expect(classifyCodeSpan('src/a.ts#L12', top)).toEqual({ from: 'root', path: 'src/a.ts' });
+  });
+
+  test('checks the anchor a backticked guide path names', () => {
+    const repository = repositoryWith({
+      'docs/target.md': '# Target\n\n## Setup\n',
+      'src/area/CLAUDE.md': '@AGENTS.md\n',
+      'src/area/AGENTS.md': [
+        'Read `../../docs/target.md#setup` and `../../docs/target.md#teardown`;',
+        'from the root, `docs/target.md#setup` and `docs/target.md#teardown`.',
+        '',
+      ].join('\n'),
+    });
+
+    expect(checkReferences(repository).map(formatGuidanceViolation)).toEqual([
+      "src/area/AGENTS.md:1: references: `../../docs/target.md#teardown` names a heading that does not exist in docs/target.md. Fix: point it at a heading docs/target.md has (GitHub's slug: lower case, spaces to hyphens, punctuation dropped), or drop the anchor.",
+      "src/area/AGENTS.md:2: references: `docs/target.md#teardown` names a heading that does not exist in docs/target.md. Fix: point it at a heading docs/target.md has (GitHub's slug: lower case, spaces to hyphens, punctuation dropped), or drop the anchor.",
+    ]);
   });
 });
 

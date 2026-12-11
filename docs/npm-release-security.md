@@ -93,7 +93,7 @@ node scripts/update-last-release-migrations.mjs 0.5.14
 The command downloads the published tarball (a read-only registry request) and
 rewrites `src/backend/testing/fixtures/upgrade/last-release.json` with its
 migration list, the SHA-256 of each migration's SQL, and its Prisma enums. It
-refuses a checkout whose `prisma/migrations` lacks a shipped migration or holds
+refuses a checkout whose `prisma/migrations/` lacks a shipped migration or holds
 one whose SQL differs from the published bytes. It then regenerates
 `last-release-seed.sql` from the rows in `src/backend/testing/upgrade/`, which
 fails if they no longer cover every table and every enum value (string-typed

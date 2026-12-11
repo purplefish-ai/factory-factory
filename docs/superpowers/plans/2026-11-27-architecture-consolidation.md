@@ -191,18 +191,19 @@ each green and together turn `main` red, because a stale exception fails
 ### Task 1.1: Remove the desktop app and the Docker image (D2, D3)
 
 **Files:** `electron/`, `electron-builder.yml`,
-`.github/workflows/electron-release.yml`, `Dockerfile`, `docker-compose.yml`,
-`docker-entrypoint.sh`, `nginx.conf`, the Docker workflows, `README.md`,
-`pnpm-workspace.yaml`, the `dev:electron` script.
+`cf182e36f^:.github/workflows/electron-release.yml`, `Dockerfile`,
+`docker-compose.yml`, `docker-entrypoint.sh`, `nginx.conf`, the Docker
+workflows, `README.md`, `pnpm-workspace.yaml`, the `dev:electron` script.
 
 - [ ] Both surfaces are removed with their workflows, scripts, dependencies and
       README text. The README says the package supports macOS and Linux (D7).
 - [ ] A build constraint goes only if nothing else needs it. The SQLite driver
       override also keeps one driver for file locks; the pull request says what
       it found.
-- [ ] `src/backend/electron-utility-entry.ts`, `electron-utility-backend.ts`,
-      `tsconfig.electron.json` and the Electron branches in `scripts/` go with
-      them. `pnpm knip` and `pnpm check:unused-code` find nothing left behind.
+- [ ] `cf182e36f^:src/backend/electron-utility-entry.ts`,
+      `electron-utility-backend.ts`, `tsconfig.electron.json` and the Electron
+      branches in `scripts/` go with them. `pnpm knip` and
+      `pnpm check:unused-code` find nothing left behind.
 - [ ] The pull request states the lines it removed.
 
 ### Task 1.3: Retire checks another mechanism already covers (needs a step plan)
@@ -226,7 +227,7 @@ so a log shows only the first failure, and agents run it before pushing.
 ### Task 2.1: A fake Codex with history, and one spec per scenario
 
 **Files:** `src/backend/testing/fixtures/fake-codex-app-server.mjs`; split
-`e2e/sandbox-smoke.spec.ts` into `e2e/sandbox/<scenario>.spec.ts`;
+`12773ef2c^:e2e/sandbox-smoke.spec.ts` into `e2e/sandbox/<scenario>.spec.ts`;
 `playwright.sandbox.config.ts`; `scripts/sandbox/prepare.mjs` (the seed
 repository holds only a README; scenarios need a setup script and a run script).
 
@@ -410,7 +411,7 @@ Wave 2, in the order of the Order table.
 
 ### Task 3.1: One backend per data directory (after D5, needs a step plan)
 
-**Files:** Create `src/backend/lib/data-directory-lock.ts`; delete
+**Files:** Create `data-directory-lock.ts` in `src/backend/lib/`; delete
 `src/backend/lib/file-lock-mutex.ts`, which has no importer. Callers:
 `src/cli/index.ts` (the serve, supervised and update-recovery paths),
 `src/cli/proxy.ts`, `src/cli/tailscale.ts`,
@@ -470,8 +471,8 @@ back to deleting in place
 
 **Files:** `src/backend/services/session/service/acp/acp-client-factory.ts`,
 `acp-runtime-spawn.ts`, `agent-session.accessor.ts`,
-`docs/architecture/agent-runtime.md` (it says persisted process ids are never
-signalled).
+`docs-archive-2026-11:docs/architecture/agent-runtime.md` (it says persisted
+process ids are never signalled).
 
 - [ ] Every runtime starts in its own process group, as event-owned sessions do
       today. The group id, its start time and the acquisition id of the lock
@@ -545,8 +546,8 @@ phase, process state and activity today.
 ### Task 4.1: A lost connection is visible and always retried
 
 **Files:** `src/hooks/use-websocket-transport.ts`,
-`src/client/hooks/use-project-snapshot-sync.ts`, the chat transport, the
-snapshot and chat WebSocket handlers, one banner in the app shell.
+`src/client/data/use-project-snapshot-sync.ts`, the chat transport, the snapshot
+and chat WebSocket handlers, one banner in the app shell.
 
 Part of the opening release, tested at the transport. Its two browser scenarios
 are checkboxes of task 2.2.
