@@ -9,6 +9,7 @@ import { isIdentifier } from '../lib/ast.mjs';
 import { jsxTagName } from '../lib/jsx.mjs';
 
 const COPY_PROPS = new Set([
+  'aria-label',
   'title',
   'label',
   'description',
@@ -105,15 +106,20 @@ function optionStrings(node) {
   );
 }
 
-/** JSX text or a child expression of an element or fragment that shows prose. */
+/** JSX text or a child expression of an element or fragment, outside any code element. */
 function isProseChild(node) {
-  const parent = node.parent;
-  if (parent?.type === 'JSXFragment') {
-    return true;
+  if (node.parent?.type !== 'JSXElement' && node.parent?.type !== 'JSXFragment') {
+    return false;
   }
-  return (
-    parent?.type === 'JSXElement' && !LITERAL_ELEMENTS.has(jsxTagName(parent.openingElement.name))
-  );
+  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+    if (
+      ancestor.type === 'JSXElement' &&
+      LITERAL_ELEMENTS.has(jsxTagName(ancestor.openingElement.name))
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function isToastCall(callee) {

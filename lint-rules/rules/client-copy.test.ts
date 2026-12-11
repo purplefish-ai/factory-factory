@@ -7,12 +7,23 @@ const overrides = readProjectConfig().overrides.filter(
 );
 
 describe('client copy', () => {
-  it('is checked in src/client and src/components, outside tests and stories', () => {
-    expect(overrides.map((override) => [override.files, override.rules[RULE]])).toEqual([
-      [['src/client/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'], 'error'],
-      [['**/*.test.ts', '**/*.test.tsx'], 'off'],
-      [['**/*.stories.tsx'], 'off'],
+  it('is checked in src/client and src/components, outside tests, stories and fixtures', () => {
+    expect(overrides.map((override) => override.rules[RULE])).toEqual(['error', 'off']);
+    expect(overrides[0]?.files).toEqual([
+      'src/client/**/*.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
     ]);
+    expect(overrides[1]?.files).toEqual(
+      expect.arrayContaining([
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/*.stories.tsx',
+        'src/**/{testing,test-utils}/**',
+        'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
+        'src/client/routes/*-fixture.tsx',
+        'src/client/**/*-story.tsx',
+      ])
+    );
   });
 });
 
@@ -33,6 +44,12 @@ describeRuleFixtures('client-copy', {
     'const x = <IconButton label="Open Sub-agent" />;',
     'const x = <span>Stop sub-agent</span>;',
     'const x = <Button>Confirm</Button>;',
+    "toast.promise(save(), { loading: 'Saving...', success: 'Saved' });",
+    "toast.promise(save(), { loading: 'Saving…', success: 'Saved successfully' });",
+    'const x = <Dialog confirmLabel="Confirm" />;',
+    'const x = <ConfirmDialog title="Delete automation?" pendingText="Deleting..." />;',
+    'const x = <IconButton aria-label="Stop sub-agent" />;',
+    'const x = <OutputBlock><span>{status}</span> Saved successfully!</OutputBlock> && <p>Done!</p>;',
   ],
   accepted: [
     "toast.success('PR approved');",
@@ -43,6 +60,8 @@ describeRuleFixtures('client-copy', {
     'const x = <p>Loading…</p>;',
     'const x = <IconButton label="Open subagent" />;',
     'const x = <code>git log main...HEAD</code>;',
+    'const x = <code><span>git log main...HEAD</span></code>;',
+    "const x = <OutputBlock><p>{'npm install...'}</p></OutputBlock>;",
     "const placeholder = 'sk-...';",
     'const x = <Input placeholder="Search..." />;',
     "const x = <p>{'...'}</p>;",

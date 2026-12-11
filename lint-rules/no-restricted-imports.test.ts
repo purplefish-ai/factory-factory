@@ -1,6 +1,6 @@
 // Oxlint's built-in no-restricted-imports keeps card header parts out of the
-// settings feature and removed or replaced packages out of the application;
-// see README.md and docs/shadcn.md.
+// settings feature (README.md) and removed or replaced packages out of the
+// application (docs/shadcn.md, docs/dependency-security.md).
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

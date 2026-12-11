@@ -14,7 +14,7 @@ const LAZY_COMPONENTS = {
   DiffViewer: './diff-viewer',
 };
 
-function barrelExports() {
+function readBarrel() {
   const path = join(import.meta.dirname, 'index.ts');
   const source = ts.createSourceFile(
     path,
@@ -22,37 +22,40 @@ function barrelExports() {
     ts.ScriptTarget.Latest,
     true
   );
-  return source.statements.filter(ts.isExportDeclaration).flatMap((statement) => {
-    const from =
-      statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)
-        ? statement.moduleSpecifier.text
-        : undefined;
+  // Every module the barrel imports or re-exports, so a local import that is
+  // exported under another name is caught too.
+  const modules = source.statements.flatMap((statement) =>
+    (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
+    statement.moduleSpecifier &&
+    ts.isStringLiteral(statement.moduleSpecifier)
+      ? [statement.moduleSpecifier.text]
+      : []
+  );
+  const names = source.statements.filter(ts.isExportDeclaration).flatMap((statement) => {
     const clause = statement.exportClause;
     if (!(clause && ts.isNamedExports(clause))) {
-      return [{ name: '*', local: '*', from }];
+      return ['*'];
     }
-    return clause.elements.map((element) => ({
-      name: element.name.text,
-      local: (element.propertyName ?? element.name).text,
-      from,
-    }));
+    return clause.elements.flatMap((element) => [
+      element.name.text,
+      (element.propertyName ?? element.name).text,
+    ]);
   });
+  return { modules, names };
 }
 
 describe('workspace feature barrel', () => {
-  const exports = barrelExports();
+  const { modules, names } = readBarrel();
 
   it('reads the barrel', () => {
-    expect(exports.length).toBeGreaterThan(0);
+    expect(modules.length).toBeGreaterThan(0);
   });
 
   it.each(Object.entries(LAZY_COMPONENTS))(
     'keeps %s out, so it stays behind its lazy import',
     (component, module) => {
-      expect(
-        exports.filter(({ name, local }) => name === component || local === component)
-      ).toEqual([]);
-      expect(exports.filter(({ from }) => from === module)).toEqual([]);
+      expect(names).not.toContain(component);
+      expect(modules).not.toContain(module);
     }
   );
 });

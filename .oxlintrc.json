@@ -514,9 +514,7 @@
         "factory/no-raw-prose": "off",
         "factory/radius-scale": "off",
         "factory/size-utility": "off",
-        "factory/typed-browser-events": "off",
-        "factory/client-copy": "off",
-        "factory/single-error-boundary": "off"
+        "factory/typed-browser-events": "off"
       }
     },
     {
@@ -576,7 +574,9 @@
         "react/rules-of-hooks": "off",
         "no-script-url": "off",
         "complexity": "off",
-        "max-depth": "off"
+        "max-depth": "off",
+        "factory/client-copy": "off",
+        "factory/single-error-boundary": "off"
       }
     },
     {
@@ -595,8 +595,7 @@
         "factory/no-raw-h1": "off",
         "factory/no-raw-pre": "off",
         "factory/no-raw-prose": "off",
-        "factory/typed-browser-events": "off",
-        "factory/client-copy": "off"
+        "factory/typed-browser-events": "off"
       }
     },
     {

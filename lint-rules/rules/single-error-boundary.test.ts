@@ -7,11 +7,21 @@ const overrides = readProjectConfig().overrides.filter(
 );
 
 describe('error boundaries', () => {
-  it('are checked in src/client and src/components, outside tests', () => {
-    expect(overrides.map((override) => [override.files, override.rules[RULE]])).toEqual([
-      [['src/client/**/*.{ts,tsx}', 'src/components/**/*.{ts,tsx}'], 'error'],
-      [['**/*.test.ts', '**/*.test.tsx'], 'off'],
+  it('are checked in src/client and src/components, outside tests, stories and fixtures', () => {
+    expect(overrides.map((override) => override.rules[RULE])).toEqual(['error', 'off']);
+    expect(overrides[0]?.files).toEqual([
+      'src/client/**/*.{ts,tsx}',
+      'src/components/**/*.{ts,tsx}',
     ]);
+    expect(overrides[1]?.files).toEqual(
+      expect.arrayContaining([
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/*.stories.tsx',
+        'src/**/{testing,test-utils}/**',
+        'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
+      ])
+    );
   });
 });
 
@@ -31,6 +41,7 @@ describeRuleFixtures('single-error-boundary', {
       static getDerivedStateFromError = () => ({ failed: true });
       componentDidCatch() {}
     };`,
+    'class PanelBoundary extends Component { [`componentDidCatch`]() {} }',
   ],
   accepted: [
     `class WidgetErrorBoundary extends ErrorBoundary {
