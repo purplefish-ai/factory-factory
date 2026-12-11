@@ -2,6 +2,7 @@
 // rules/. Keep both lists alphabetical; see README.md for adding a rule.
 import buttonIconSize from './rules/button-icon-size.mjs';
 import buttonSizeVariant from './rules/button-size-variant.mjs';
+import clientCopy from './rules/client-copy.mjs';
 import focusRing from './rules/focus-ring.mjs';
 import iconButtonName from './rules/icon-button-name.mjs';
 import iconButtonTooltip from './rules/icon-button-tooltip.mjs';
@@ -36,6 +37,7 @@ import noZodAny from './rules/no-zod-any.mjs';
 import queryErrorHandled from './rules/query-error-handled.mjs';
 import queryOwner from './rules/query-owner.mjs';
 import radiusScale from './rules/radius-scale.mjs';
+import singleErrorBoundary from './rules/single-error-boundary.mjs';
 import sizeUtility from './rules/size-utility.mjs';
 import stableContextValue from './rules/stable-context-value.mjs';
 import tooltipProviderRoot from './rules/tooltip-provider-root.mjs';
@@ -48,6 +50,7 @@ export default {
   rules: {
     'button-icon-size': buttonIconSize,
     'button-size-variant': buttonSizeVariant,
+    'client-copy': clientCopy,
     'focus-ring': focusRing,
     'icon-button-name': iconButtonName,
     'icon-button-tooltip': iconButtonTooltip,
@@ -82,6 +85,7 @@ export default {
     'query-error-handled': queryErrorHandled,
     'query-owner': queryOwner,
     'radius-scale': radiusScale,
+    'single-error-boundary': singleErrorBoundary,
     'size-utility': sizeUtility,
     'stable-context-value': stableContextValue,
     'tooltip-provider-root': tooltipProviderRoot,
