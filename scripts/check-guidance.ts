@@ -3,6 +3,21 @@ import { existsSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { countPhysicalLines } from './check-file-length';
+import { checkCodeAnchors, checkIndexes, checkPnpmCommands } from './check-guidance-links';
+import {
+  codeSpanPattern,
+  decode,
+  type GuidanceRepository,
+  type GuidanceViolation,
+  hasAnchor,
+  isReferenceScope,
+  lineNumberAt,
+  markdownLinkTargets,
+  missingAnchor,
+  type ReferenceProblem,
+  type TopLevelNames,
+  withoutFencedCode,
+} from './guidance-markdown';
 
 export type LegacyNoteCeilings = Readonly<Record<string, number>>;
 
@@ -24,23 +39,6 @@ export const guidanceLimits = {
   recipe: 80,
   recipeReadme: 40,
 } as const;
-
-export type GuidanceRule = 'size' | 'pairing' | 'references' | 'records' | 'recipes';
-
-export type GuidanceViolation = {
-  file: string;
-  rule: GuidanceRule;
-  problem: string;
-  fix: string;
-};
-
-/** Files that exist in the working tree and Git does not ignore. */
-export type GuidanceRepository = {
-  files: readonly string[];
-  isFile(path: string): boolean;
-  exists(path: string): boolean;
-  read(path: string): string;
-};
 
 export type BaseLegacyCeilings = { ref: string; ceilings: LegacyNoteCeilings } | { notice: string };
 
@@ -93,16 +91,6 @@ function isRecipe(path: string): boolean {
 
 function isSkillFile(path: string): boolean {
   return /^\.claude\/skills\/[^/]+\/SKILL\.md$/.test(path);
-}
-
-function isReferenceScope(path: string): boolean {
-  return (
-    isAgentsGuide(path) ||
-    ['CONTRIBUTING.md', 'lint-rules/README.md', 'docs/README.md', 'docs/workspaces.md'].includes(
-      path
-    ) ||
-    /^docs\/(?:architecture|recipes|decisions)\/.+\.md$/.test(path)
-  );
 }
 
 function lineCount(repository: GuidanceRepository, path: string): number {
@@ -474,109 +462,6 @@ export function checkRecipes(repository: GuidanceRepository): GuidanceViolation[
   });
 }
 
-/**
- * Content with `\n` line endings and fenced code blocks blanked, keeping line
- * numbers. A fence may be indented any amount, as it is inside a nested list.
- */
-function withoutFencedCode(content: string): string {
-  let fence: { marker: string; length: number } | undefined;
-  return content
-    .split(/\r\n|\r|\n/)
-    .map((line) => {
-      const match = /^[ \t]*(`{3,}|~{3,})/.exec(line);
-      if (fence === undefined) {
-        if (match?.[1] !== undefined) {
-          fence = { marker: match[1][0] ?? '`', length: match[1].length };
-          return '';
-        }
-        return line;
-      }
-      if (
-        match?.[1] !== undefined &&
-        match[1][0] === fence.marker &&
-        match[1].length >= fence.length &&
-        line.trim() === match[1]
-      ) {
-        fence = undefined;
-      }
-      return '';
-    })
-    .join('\n');
-}
-
-// A code span may wrap onto the next line but never crosses a blank line.
-const codeSpanPattern = /`([^`\n]+(?:\n(?![ \t]*\n)[^`\n]*)*)`/g;
-
-function lineNumberAt(text: string, index: number): number {
-  let line = 1;
-  for (let position = text.indexOf('\n'); position !== -1 && position < index;) {
-    line += 1;
-    position = text.indexOf('\n', position + 1);
-  }
-  return line;
-}
-
-/** Heading text without inline HTML tags, which GitHub renders, not slugs. */
-function withoutHtmlTags(text: string): string {
-  let result = '';
-  let inTag = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const character = text[index] ?? '';
-    if (inTag) {
-      inTag = character !== '>';
-    } else if (character === '<' && /[a-z/!]/i.test(text[index + 1] ?? '')) {
-      inTag = true;
-    } else {
-      result += character;
-    }
-  }
-  return result;
-}
-
-export function githubHeadingSlug(heading: string): string {
-  return withoutHtmlTags(heading)
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
-    .replaceAll(' ', '-');
-}
-
-export function markdownAnchors(content: string): Set<string> {
-  const anchors = new Set<string>();
-  const occurrences = new Map<string, number>();
-  const addHeading = (heading: string) => {
-    const slug = githubHeadingSlug(heading);
-    const seen = occurrences.get(slug);
-    anchors.add(seen === undefined ? slug : `${slug}-${seen}`);
-    occurrences.set(slug, (seen ?? 0) + 1);
-  };
-  // Lines of the current paragraph, which a setext underline turns into a heading.
-  let paragraph: string[] = [];
-  for (const line of withoutFencedCode(content).split('\n')) {
-    const atxHeading = /^ {0,3}#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line)?.[1];
-    if (atxHeading !== undefined) {
-      addHeading(atxHeading);
-      paragraph = [];
-    } else if (paragraph.length > 0 && /^ {0,3}(?:=+|-+)[ \t]*$/.test(line)) {
-      addHeading(paragraph.join(' '));
-      paragraph = [];
-    } else if (/^ {0,3}[^\s#>|<*+\-=]/.test(line) && !/^ {0,3}\d+[.)]\s/.test(line)) {
-      paragraph.push(line.trim());
-    } else {
-      paragraph = [];
-    }
-    for (const match of line.matchAll(/<a\s[^>]*(?:id|name)="([^"]+)"/g)) {
-      if (match[1] !== undefined) {
-        anchors.add(match[1]);
-      }
-    }
-  }
-  return anchors;
-}
-
-/** The first path segments of the repository's files, split by what they name. */
-export type TopLevelNames = { directories: ReadonlySet<string>; files: ReadonlySet<string> };
-
 export function topLevelNames(files: readonly string[]): TopLevelNames {
   const directories = new Set<string>();
   const rootFiles = new Set<string>();
@@ -617,9 +502,10 @@ export function unionTopLevelNames(current: TopLevelNames, base: TopLevelNames):
 
 /**
  * Where a code span's path is resolved from: the repository root, or, in a
- * nested guide, the guide's own directory.
+ * nested guide, the guide's own directory. `anchor` is the heading a `.md`
+ * path names after its `#`.
  */
-export type CodeSpanReference = { from: 'root' | 'guide'; path: string };
+export type CodeSpanReference = { from: 'root' | 'guide'; path: string; anchor?: string };
 
 /**
  * The path a code span names, or undefined when it names none. A span names a
@@ -637,17 +523,19 @@ export function classifyCodeSpan(
     return undefined;
   }
   const withoutLine = text.replace(/#L\d.*$/, '').replace(/:\d+(?:[-:]\d+)*$/, '');
+  const [, target = withoutLine, anchor] = /^(.+\.md)#([^#]+)$/.exec(withoutLine) ?? [];
+  const named = anchor === undefined ? {} : { anchor: decode(anchor) };
   const nested = guideDirectory !== undefined;
   // `./name` is explicitly relative; in a nested guide it is the guide's.
-  const path = nested ? withoutLine : withoutLine.replace(/^\.\//, '');
+  const path = nested ? target : target.replace(/^\.\//, '');
   const [first = ''] = path.split('/');
   const fromRoot = path.includes('/')
     ? topLevel.directories.has(first)
     : topLevel.files.has(path) && !siblingGuideNames.has(path);
   if (fromRoot) {
-    return path.split('/').includes('..') ? undefined : { from: 'root', path };
+    return path.split('/').includes('..') ? undefined : { from: 'root', path, ...named };
   }
-  return nested && isFileNameLike(path) ? { from: 'guide', path } : undefined;
+  return nested && isFileNameLike(path) ? { from: 'guide', path, ...named } : undefined;
 }
 
 /**
@@ -685,14 +573,6 @@ export function guideReferenceExists(
   return repository.files.some((file) => file.startsWith(prefix) && posix.basename(file) === path);
 }
 
-function decode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
 function checkLinkTarget(
   repository: GuidanceRepository,
   file: string,
@@ -721,18 +601,6 @@ function checkLinkTarget(
     ? undefined
     : `link \`${target}\` names a heading that does not exist in ${resolved}.`;
 }
-
-/** Whether a Markdown file has the anchor; other targets are not checked. */
-function hasAnchor(repository: GuidanceRepository, file: string, anchor: string): boolean {
-  if (anchor === '' || !file.endsWith('.md') || !repository.isFile(file)) {
-    return true;
-  }
-  // Heading slugs are lowercase; explicit `<a id>` anchors keep their case.
-  const anchors = markdownAnchors(repository.read(file));
-  return anchors.has(anchor) || anchors.has(anchor.toLowerCase());
-}
-
-type ReferenceProblem = { problem: string; fix: string };
 
 const pointToCurrentFix = 'point it at the current path or heading, or remove it.';
 
@@ -766,14 +634,35 @@ function codeSpanProblem(
   guideDirectory: string | undefined
 ): ReferenceProblem | undefined {
   if (reference.from === 'root' || guideDirectory === undefined) {
-    return rootReferenceProblem(repository, reference.path);
+    return (
+      rootReferenceProblem(repository, reference.path) ??
+      spanAnchorProblem(repository, reference.path, reference)
+    );
   }
-  return guideReferenceExists(repository, guideDirectory, reference.path)
+  if (!guideReferenceExists(repository, guideDirectory, reference.path)) {
+    return {
+      problem: `\`${reference.path}\` is not under ${guideDirectory}.`,
+      fix: 'correct the name, or write the path from the repository root.',
+    };
+  }
+  // A bare name may match several files below the guide; only a path names one.
+  return reference.path.includes('/')
+    ? spanAnchorProblem(
+        repository,
+        posix.normalize(posix.join(guideDirectory, reference.path)),
+        reference
+      )
+    : undefined;
+}
+
+function spanAnchorProblem(
+  repository: GuidanceRepository,
+  file: string,
+  { path, anchor }: CodeSpanReference
+): ReferenceProblem | undefined {
+  return anchor === undefined || hasAnchor(repository, file, anchor)
     ? undefined
-    : {
-        problem: `\`${reference.path}\` is not under ${guideDirectory}.`,
-        fix: 'correct the name, or write the path from the repository root.',
-      };
+    : missingAnchor(`${path}#${anchor}`, file);
 }
 
 /** The directory of a guide that is not at the repository root, else undefined. */
@@ -809,18 +698,10 @@ export function findDeadReferences(
     }
   }
 
-  // Blank code spans so link syntax inside them is not read as a link.
-  const masked = prose.replace(codeSpanPattern, (span) => span.replace(/[^\n]/g, ' '));
-  const linkPatterns = [
-    /!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+(?:"[^"]*"|'[^']*'|\([^)]*\)))?\s*\)/g,
-    /^ {0,3}\[[^\]]+\]:[ \t]*<?([^\s>]+)>?/gm,
-  ];
-  for (const pattern of linkPatterns) {
-    for (const match of masked.matchAll(pattern)) {
-      const problem = checkLinkTarget(repository, file, match[1] ?? '');
-      if (problem !== undefined) {
-        report(match.index, problem);
-      }
+  for (const { index, target } of markdownLinkTargets(prose)) {
+    const problem = checkLinkTarget(repository, file, target);
+    if (problem !== undefined) {
+      report(index, problem);
     }
   }
   return found
@@ -854,6 +735,9 @@ export function checkGuidance(
     ...(baseCeilings === undefined ? [] : compareLegacyCeilings(baseCeilings, ceilings)),
     ...checkPairing(repository),
     ...checkReferences(repository, baseTopLevel),
+    ...checkCodeAnchors(repository, topLevelNames(repository.files)),
+    ...checkPnpmCommands(repository),
+    ...checkIndexes(repository),
     ...checkRecords(repository),
     ...checkRecipes(repository),
   ];
