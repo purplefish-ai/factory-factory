@@ -13,15 +13,17 @@ describe('error boundaries', () => {
       'src/client/**/*.{ts,tsx}',
       'src/components/**/*.{ts,tsx}',
     ]);
-    expect(overrides[1]?.files).toEqual(
-      expect.arrayContaining([
-        '**/*.test.ts',
-        '**/*.test.tsx',
-        '**/*.stories.tsx',
-        'src/**/{testing,test-utils}/**',
-        'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
-      ])
-    );
+    expect(overrides[1]?.files).toEqual([
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.stories.tsx',
+      'e2e/**',
+      'src/**/{testing,test-utils}/**',
+      'src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}',
+      'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
+      'src/client/routes/*-fixture.tsx',
+      'src/client/**/*-story.tsx',
+    ]);
   });
 });
 

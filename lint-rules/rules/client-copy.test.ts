@@ -13,17 +13,17 @@ describe('client copy', () => {
       'src/client/**/*.{ts,tsx}',
       'src/components/**/*.{ts,tsx}',
     ]);
-    expect(overrides[1]?.files).toEqual(
-      expect.arrayContaining([
-        '**/*.test.ts',
-        '**/*.test.tsx',
-        '**/*.stories.tsx',
-        'src/**/{testing,test-utils}/**',
-        'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
-        'src/client/routes/*-fixture.tsx',
-        'src/client/**/*-story.tsx',
-      ])
-    );
+    expect(overrides[1]?.files).toEqual([
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      '**/*.stories.tsx',
+      'e2e/**',
+      'src/**/{testing,test-utils}/**',
+      'src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}',
+      'src/**/*.{story-fixtures,fixture}.{ts,tsx}',
+      'src/client/routes/*-fixture.tsx',
+      'src/client/**/*-story.tsx',
+    ]);
   });
 });
 
@@ -49,7 +49,7 @@ describeRuleFixtures('client-copy', {
     'const x = <Dialog confirmLabel="Confirm" />;',
     'const x = <ConfirmDialog title="Delete automation?" pendingText="Deleting..." />;',
     'const x = <IconButton aria-label="Stop sub-agent" />;',
-    'const x = <OutputBlock><span>{status}</span> Saved successfully!</OutputBlock> && <p>Done!</p>;',
+    'const x = <p>Done!</p>;',
   ],
   accepted: [
     "toast.success('PR approved');",
@@ -61,6 +61,7 @@ describeRuleFixtures('client-copy', {
     'const x = <IconButton label="Open subagent" />;',
     'const x = <code>git log main...HEAD</code>;',
     'const x = <code><span>git log main...HEAD</span></code>;',
+    'const x = <OutputBlock><span>{status}</span> Saved successfully!</OutputBlock>;',
     "const x = <OutputBlock><p>{'npm install...'}</p></OutputBlock>;",
     "const placeholder = 'sk-...';",
     'const x = <Input placeholder="Search..." />;',

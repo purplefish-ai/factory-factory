@@ -31,7 +31,21 @@ function readBarrel() {
       ? [statement.moduleSpecifier.text]
       : []
   );
-  const names = source.statements.filter(ts.isExportDeclaration).flatMap((statement) => {
+  const declared = source.statements.flatMap((statement) => {
+    const exported =
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword);
+    if (!exported) {
+      return [];
+    }
+    if (ts.isVariableStatement(statement)) {
+      return statement.declarationList.declarations.map(({ name }) => name.getText(source));
+    }
+    return 'name' in statement && statement.name && ts.isIdentifier(statement.name)
+      ? [statement.name.text]
+      : [];
+  });
+  const reexported = source.statements.filter(ts.isExportDeclaration).flatMap((statement) => {
     const clause = statement.exportClause;
     if (!(clause && ts.isNamedExports(clause))) {
       return ['*'];
@@ -41,7 +55,7 @@ function readBarrel() {
       (element.propertyName ?? element.name).text,
     ]);
   });
-  return { modules, names };
+  return { modules, names: [...declared, ...reexported] };
 }
 
 describe('workspace feature barrel', () => {
