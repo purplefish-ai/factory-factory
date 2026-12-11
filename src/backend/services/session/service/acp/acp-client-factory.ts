@@ -324,6 +324,10 @@ export class AcpClientFactory {
               elicitation: { form: {}, url: {} },
               _meta: {
                 terminal_output_delta: true,
+                // Native subagents and background tasks use the JetBrains AIR
+                // extension. As of claude-agent-acp 0.114.0 and codex-acp
+                // 2.12.1 neither adapter advertises child cancellation in it,
+                // so child rows stay browseable without Stop.
                 jetbrains: {
                   air: {
                     version: 1,

@@ -1,3 +1,7 @@
+// Subagent transcript projection benchmark against the projection at
+// `baselineRevision`, which must be in local Git history. Run
+// `pnpm exec vitest run --config scripts/bench-subagent-transcript.config.ts`
+// with other CPU-heavy work idle.
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { transformWithOxc } from 'vite';

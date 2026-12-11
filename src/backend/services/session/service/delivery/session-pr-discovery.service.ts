@@ -6,7 +6,10 @@ type Logger = ReturnType<typeof createLogger>;
 /**
  * After a successful prompt turn or session exit, make the workspace eligible
  * for batched PR discovery. The scheduler performs the GitHub lookup so completion
- * stays lightweight and does not bypass discovery backoff coordination.
+ * stays lightweight and does not bypass discovery backoff coordination. Turns
+ * reset the backoff as well as exits because ACP processes stay alive between
+ * turns: waiting for exit alone can leave a newly opened PR undiscovered after
+ * its checks fail.
  */
 export async function schedulePRDiscovery(
   workspaceId: string,

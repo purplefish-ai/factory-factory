@@ -364,8 +364,8 @@ outside the pool, an automation could run `git fetch` / `worktree add` in a
 repository at the same moment as a queued child: the reported failure. It
 therefore waits for a `background` slot like a child workspace. That initializer
 is more heavily fenced than the ordinary one (see
-[agent runtime](../architecture/agent-runtime.md#event-creation-ownership)), so
-four points need care.
+[event run guide](../../src/backend/orchestration/agents/event-run/AGENTS.md)),
+so four points need care.
 
 **Acquire before the setup deadline starts.** The 15-minute
 `eventWorkspaceSetup` deadline is durable: `EventRunLaunch.initialize`

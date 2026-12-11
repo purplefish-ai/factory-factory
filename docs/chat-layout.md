@@ -46,7 +46,7 @@ The chat tab bar holds the chat tabs, closed chats, **New session** and a **Chat
 actions** (⋮) menu with **Rename chat** and **Restart agent** for the selected
 chat. Quick actions live only in the composer's ⚡ menu, which can run an action
 in this chat or a new one; see
-[quick actions](architecture/agent-runtime.md#quick-actions).
+[quick actions](../src/backend/prompts/AGENTS.md).
 
 Check these in Storybook under **Navigation / AppHeader** (desktop, tablet,
 phone, dark, and the More actions stories), **Workspace / WorkspacePrChip**,

@@ -1,3 +1,5 @@
+// CI and sidebar status helpers. Internal application code, not a supported
+// package import: the published package exposes the `ff` CLI only.
 export {
   type CiVisualState,
   deriveCiStatusFromCheckRollup,

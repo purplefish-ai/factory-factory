@@ -67,6 +67,15 @@ and `forgetSession` on deletion.
   resend, since the provider may already have consumed it.
   `../acp/acp-runtime-manager.steering.test.ts`,
   `session-dispatch.service.test.ts`.
+- Slash commands stay standalone turns so provider commands such as `/compact`
+  keep their meaning. `session-dispatch-batch.ts`.
+- Bulk server shutdown runs no per-session stops, so `shutdown` cancels pending
+  retries, refuses new ones and waits for retries already dispatching before the
+  database closes. `session-dispatch.service.ts`.
+- One mail wake is outstanding per workspace. A wake that fails after the
+  provider may have accepted it stays ambiguous and is never replayed
+  automatically, even after restart; only the inbox's explicit retry resends it.
+  `../delivery/session-notification-delivery.service.ts`.
 
 ## Map
 

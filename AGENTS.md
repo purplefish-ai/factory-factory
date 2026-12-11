@@ -55,9 +55,10 @@ Read the matching note before changing these areas:
   order.
 - [Pull requests](src/backend/orchestration/pull-requests/AGENTS.md): PR
   monitoring, `WorkspacePR`, `gh` coordination.
-- [Workspace state](docs/architecture/workspace-state.md): Kanban.
-- [Agent runtime](docs/architecture/agent-runtime.md): ACP, subagents, child
-  workspaces, quick actions.
+- [Workspace state](src/backend/services/workspace/AGENTS.md):
+  [Kanban](src/client/features/kanban/AGENTS.md).
+- [Agent runtime](src/backend/services/session/AGENTS.md): ACP, subagents;
+  [event runs](src/backend/orchestration/agents/event-run/AGENTS.md).
 - [Integrations](src/backend/services/agent-definition/AGENTS.md): event
   automations and Slack. GitHub, Linear and scheduled automations have guides in
   their capsules under `src/backend/services/`.

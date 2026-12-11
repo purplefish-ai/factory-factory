@@ -3,9 +3,7 @@
 The launch consumer that turns a claimed event run into a workspace and session,
 with launch, resources, workspace initialisation, monitoring, child rest and
 recovery. `src/backend/orchestration/agents/agent-runtime.orchestrator.ts`
-creates it; the [parent guide](../AGENTS.md) covers its jobs. The migration of
-the agent-runtime note adds this guide's rules, extending Owns and Map in place
-and adding Invariants.
+creates it; the [parent guide](../AGENTS.md) covers its jobs.
 
 ## Owns, and does not own
 
@@ -22,6 +20,46 @@ stop-and-prove step of recovery. It does not own:
   interruption: `src/backend/services/session/`.
 - The shared initialization queue and worktree resolution:
   `src/backend/orchestration/workspace-lifecycle/workspace-init.orchestrator.ts`.
+
+## Invariants
+
+The integration tests listed in the Map assert the behaviour; these are the
+rules a change must keep.
+
+- A retained launch origin without its live workspace or session blocks
+  recreating it. Origins hold IDs and a versioned execution intent, never
+  credentials.
+- Recovery reuses the run's frozen execution intent and Codex account; it never
+  reads current defaults, and a frozen account that is disabled, missing or
+  signed out fails instead of falling back.
+- An event-owned session keeps a durable initial-prompt fence; no queue path
+  (reset, retry, manual resume, steering, direct startup, configuration edits)
+  removes it, and a session whose delivery authority is missing is blocked.
+- `launchPreparation` records SETUP or STARTUP before physical work. Once
+  delivery is SENDING or ACCEPTED, recovery never resends.
+- SENDING is persisted before the provider call. ACP v1 has no idempotency key,
+  so transcript rows, live activity and replay are never acceptance evidence,
+  and unknown provider history never proves non-delivery.
+- Recovery never infers a safe reinitialization from PROVISIONING alone.
+  Persisted PIDs never grant process ownership and are never signalled.
+- Setup cleanup is CONFIRMED only by positive absence on disk and in Git.
+  UNKNOWN cleanup forbids retry and automatic capacity release.
+- A strict stop is proven only by observing the owned process group disappear;
+  adapter exit, acknowledgements, a missing handle or an IDLE snapshot are not
+  enough. That proof covers the local runtime, not remote or detached work.
+  Missing stop evidence never authorizes retry, settlement or capacity release.
+- Settlement is final and linearizes at its last synchronous live-token check;
+  the database's asynchronous commit after it is a known gap, so the contract
+  covers FF-tracked work only. A child that wakes later does not reopen the run
+  and holds no capacity, so real concurrency can exceed the run limits.
+  Monitoring never stops or archives a child workspace.
+- A saved resolution does not restore lost live coverage: a restart between a
+  retry's rotation and its startup can leave the new attempt unsent and blocked.
+- Availability DTOs and retained history are explanatory reads, not execution
+  permits.
+- Every run can reach a terminal state by a person's explicit Abandon without
+  proof (`acceptUnprovenStop`); the agent keeps running in its workspace until
+  someone stops it there.
 
 ## Map
 

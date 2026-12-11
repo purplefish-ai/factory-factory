@@ -86,6 +86,9 @@ directly.
   removed command, or a link target that appears, shows on the next load. A scan
   whose newest change is under two seconds old is not reused.
   `slash-command-workspace-cache.test.ts`.
+- Queue cleanup and queue-length reads never create or activate a store, so
+  post-stop cleanup cannot revive a permanently deleted transient ratchet
+  session. `session-domain.cleanup.test.ts`.
 
 ## Map
 

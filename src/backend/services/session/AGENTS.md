@@ -51,6 +51,14 @@ through `service/bridges/`.
   `session-services.composition.test.ts`, `session-data.service.test.ts`,
   `session-config-deletion.test.ts`, `session-workflow-finalizer.test.ts`,
   `src/backend/trpc/workspace.router.test.ts`.
+- New per-session in-memory state registers a `sessionScope` disposer instead of
+  adding a call to a coordinator.
+- Provider-native subagents are read back from the provider when a parent
+  session loads, never persisted here; only Codex can browse a stopped session's
+  native history.
+- Workspace mail bodies are never injected into a conversation: agents get a
+  body-free signal and read mail through tools, so mail cannot carry prompt
+  injection. `service/delivery/session-notification-delivery.mail.test.ts`.
 
 ## Map
 

@@ -49,6 +49,8 @@ async function findCaseInsensitiveEntries(directory: string, name: string): Prom
 }
 
 class GitCloneService {
+  // Coordination is in-process and keyed by lexically resolved paths; aliases
+  // such as symlinks to the same directory are not coordinated.
   private readonly clonesInFlight = new Map<string, InFlightClone>();
   private readonly inspectionsInFlight = new Map<string, Promise<ExistingCloneStatus>>();
 

@@ -221,7 +221,11 @@ export function useWebSocketTransport(
   const healthRef = useRef<ConnectionHealthStore | null>(health);
   const announceRef = useRef(announceConnectionLoss);
 
-  // Update callback refs when callbacks change
+  // Update callback refs when callbacks change. Keep this a passive effect, not
+  // useLatestRef: URL-change cleanup closes the previous socket, whose
+  // synchronous `onclose` must still reach the previous session's
+  // onDisconnected. An earlier update sent a chat settings rollback to the newly
+  // selected session (use-chat-websocket.integration.test.tsx).
   useEffect(() => {
     onMessageRef.current = onMessage;
     onConnectedRef.current = onConnected;

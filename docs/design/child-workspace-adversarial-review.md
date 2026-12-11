@@ -3,7 +3,8 @@
 > **Status:** Proposed. Step 1 (checkout context) is implemented; the rest is
 > not yet. It builds on the shipped [Adversarial Review](adversarial-review.md)
 > feature and the
-> [child workspace](../architecture/agent-runtime.md#child-workspaces) runtime.
+> [child workspace](../../src/backend/orchestration/workspace-lifecycle/AGENTS.md)
+> runtime.
 
 ## Summary
 
@@ -685,23 +686,23 @@ trusted-local inbox.
 
 ## Affected / new files
 
-| Area          | File                                                                                                    | Change                                                                                                                                        |
-| ------------- | ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Schema        | `prisma/schema.prisma` + migration                                                                      | `UserSettings.adversarialReviewConcurrency Int @default(3)`                                                                                   |
-| Settings      | `src/backend/trpc/user-settings.trpc.ts`, settings accessor/service, data backup schema                 | carry the new field. The export schema (`src/shared/schemas/export-data.schema.ts`) already lists reviewer fields.                            |
-| Admin UI      | `src/client/routes/admin/AdversarialReviewSection.tsx`                                                  | concurrency input                                                                                                                             |
-| Orchestration | `src/backend/orchestration/adversarial-review.orchestrator.ts`                                          | try/throw split, queue + dequeue loop, per-child serialization, batch expansion over PRs, outcome type, parent notification, checkout context |
-| Orchestration | `src/backend/orchestration/adversarial-review-checkout-context.ts` (new)                                | classify `checked_out` / `fetched_head` / `diff_only`, fetch + clean up the private ref                                                       |
-| Prompt        | `prompts/adversarial-review/dispatch.md`, `src/backend/prompts/adversarial-review-dispatch.ts`          | `{{CHECKOUT_CONTEXT}}` section per context                                                                                                    |
-| App context   | `src/backend/app-context.ts`                                                                            | expose `triggerChildAdversarialReviews` and `getAdversarialReviewStatus`                                                                      |
-| tRPC          | `src/backend/trpc/adversarial-review.trpc.ts`                                                           | `triggerForChildren` mutation. `trigger` may return `queued`.                                                                                 |
-| tRPC          | `src/backend/trpc/workspace/children.trpc.ts`                                                           | `agent` (status reason computed without review sessions) and `reviews` per child                                                              |
-| Shared        | `src/shared/adversarial-review.ts`                                                                      | `isAdversarialReviewSession` predicate                                                                                                        |
-| MCP           | `src/backend/mcp/workspace-mcp-server.ts`                                                               | `run_child_adversarial_reviews` and `list_child_workspaces`                                                                                   |
-| Client        | `src/client/features/workspace/child-workspaces-panel.tsx`                                              | **Review children** button, `ConfirmDialog`, toast, header summary, agent status line, review lines with session links, adaptive polling      |
-| Client        | `src/client/features/workspace/child-workspace-row.tsx` (new)                                           | row component pulled out of the panel, sharing tone styles with `KanbanStatusChip`                                                            |
-| Client        | `adversarial-review-button.tsx`, `use-workspace-pr-actions.ts`                                          | handle the `queued` result in toasts                                                                                                          |
-| Docs          | `docs/architecture/agent-runtime.md` (Child workspaces), `docs/design/adversarial-review.md`, this file | describe the tool, panel action, queue, checkout contexts and completion mail once shipped                                                    |
+| Area          | File                                                                                                      | Change                                                                                                                                        |
+| ------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schema        | `prisma/schema.prisma` + migration                                                                        | `UserSettings.adversarialReviewConcurrency Int @default(3)`                                                                                   |
+| Settings      | `src/backend/trpc/user-settings.trpc.ts`, settings accessor/service, data backup schema                   | carry the new field. The export schema (`src/shared/schemas/export-data.schema.ts`) already lists reviewer fields.                            |
+| Admin UI      | `src/client/routes/admin/AdversarialReviewSection.tsx`                                                    | concurrency input                                                                                                                             |
+| Orchestration | `src/backend/orchestration/adversarial-review.orchestrator.ts`                                            | try/throw split, queue + dequeue loop, per-child serialization, batch expansion over PRs, outcome type, parent notification, checkout context |
+| Orchestration | `src/backend/orchestration/adversarial-review-checkout-context.ts` (new)                                  | classify `checked_out` / `fetched_head` / `diff_only`, fetch + clean up the private ref                                                       |
+| Prompt        | `prompts/adversarial-review/dispatch.md`, `src/backend/prompts/adversarial-review-dispatch.ts`            | `{{CHECKOUT_CONTEXT}}` section per context                                                                                                    |
+| App context   | `src/backend/app-context.ts`                                                                              | expose `triggerChildAdversarialReviews` and `getAdversarialReviewStatus`                                                                      |
+| tRPC          | `src/backend/trpc/adversarial-review.trpc.ts`                                                             | `triggerForChildren` mutation. `trigger` may return `queued`.                                                                                 |
+| tRPC          | `src/backend/trpc/workspace/children.trpc.ts`                                                             | `agent` (status reason computed without review sessions) and `reviews` per child                                                              |
+| Shared        | `src/shared/adversarial-review.ts`                                                                        | `isAdversarialReviewSession` predicate                                                                                                        |
+| MCP           | `src/backend/mcp/workspace-mcp-server.ts`                                                                 | `run_child_adversarial_reviews` and `list_child_workspaces`                                                                                   |
+| Client        | `src/client/features/workspace/child-workspaces-panel.tsx`                                                | **Review children** button, `ConfirmDialog`, toast, header summary, agent status line, review lines with session links, adaptive polling      |
+| Client        | `src/client/features/workspace/child-workspace-row.tsx` (new)                                             | row component pulled out of the panel, sharing tone styles with `KanbanStatusChip`                                                            |
+| Client        | `adversarial-review-button.tsx`, `use-workspace-pr-actions.ts`                                            | handle the `queued` result in toasts                                                                                                          |
+| Docs          | `src/backend/orchestration/workspace-lifecycle/AGENTS.md`, `docs/design/adversarial-review.md`, this file | describe the tool, panel action, queue, checkout contexts and completion mail once shipped                                                    |
 
 No new capsule or `registry.ts` dependency: the orchestrator already imports
 `session`, `workspace`, `settings` and `github` through their barrels, and
