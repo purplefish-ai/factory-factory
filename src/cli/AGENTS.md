@@ -11,9 +11,9 @@
   backend are `src/shared/application-updates.ts`.
 - `db-backups/` has three writers: `src/backend/migrate-with-backup.ts` takes
   the `<database>-pre-migration-*.db` copies before migrations,
-  `supervised-serve-session.ts` hard-links an update's snapshot there under the
-  same name when `db:migrate` left none, and `ff backup` writes the `backup-*`
-  directories.
+  `supervised-serve-session.ts` keeps a completed update's snapshot there under
+  the same name when the new package had pending migrations and `db:migrate`
+  left no new copy, and `ff backup` writes the `backup-*` directories.
 
 ## Production update path
 
