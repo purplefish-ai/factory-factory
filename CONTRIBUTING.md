@@ -84,9 +84,8 @@ out of the PR.
 | Prisma schema      | Follow the application-code row. Run `pnpm check:prisma-schema` to regenerate the client before checking code that depends on the new schema. Include any migration (`pnpm db:migrate`) and the regenerated `prisma/generated/` output.                         |
 | Documentation only | Run the shared checks above and verify documented commands against package scripts. Application tests are not needed.                                                                                                                                           |
 
-No workflow runs the `drafts`, `mobile`, `scroll` or `chat` Playwright configs;
-run the one that covers your change with
-`pnpm exec playwright test --config=playwright.<name>.config.ts`.
+CI runs each Playwright config except `mobile` when a file it loads changes; the
+UI row's `pnpm test:e2e:mobile` is the mobile suite's only run.
 
 `pnpm test:e2e:sandbox` runs the specs in `e2e/sandbox/` against one sandbox;
 `--project=<name>` runs one shard. Run one at a time in a checkout: concurrent
