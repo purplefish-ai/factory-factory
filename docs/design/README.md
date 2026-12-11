@@ -12,6 +12,7 @@ behavior.
 | [Clipboard screenshot paste](clipboard-screenshot-paste-unsupported-format.md) | Option A implemented; alternatives remain design context                     |
 | [Create a new project](create-new-project.md)                                  | Phase 1 implemented; see its As built section                                |
 | [GitHub webhook intake](github-webhook-intake.md)                              | Proposed; polling remains the shipped GitHub intake                          |
+| [Tool-call audit log](tool-call-audit-log.md)                                  | Proposed; nothing implemented                                                |
 | [Workspace rename display](workspace-rename-display.md)                        | Header fix implemented; the Kanban report is not reproduced and remains open |
 | [Workspace initialization queue](workspace-initialization-queue.md)            | Implemented; see its As built section                                        |
 
