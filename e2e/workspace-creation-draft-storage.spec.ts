@@ -8,9 +8,22 @@ declare global {
   }
 }
 
+// The storage module reaches React components through its imports, and @vitejs/plugin-react
+// refuses to evaluate a component unless the page installed its refresh preamble, as Vite's own
+// index.html does.
+const reactRefreshPreamble = `<script type="module">
+import { injectIntoGlobalHook } from '/@react-refresh';
+injectIntoGlobalHook(window);
+window.$RefreshReg$ = () => {};
+window.$RefreshSig$ = () => (type) => type;
+</script>`;
+
 test.beforeEach(async ({ page }) => {
   await page.route('**/__draft-test', (route) =>
-    route.fulfill({ contentType: 'text/html', body: '<html><body></body></html>' })
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<html><head>${reactRefreshPreamble}</head><body></body></html>`,
+    })
   );
   await page.addInitScript(
     "window.loadDraftStorage = () => import('/src/client/features/kanban/workspace-creation-draft-storage.ts')"

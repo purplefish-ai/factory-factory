@@ -1,12 +1,21 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { selectJobs } from '../.github/scripts/select-ci.mjs';
+import { browserSuites, selectBrowserSuites, selectJobs } from '../.github/scripts/select-ci.mjs';
 
 const stepSchema = z.object({
   env: z.record(z.string(), z.string()).optional(),
@@ -36,6 +45,7 @@ const workflowSchema = z.object({
               os: z.array(z.string()).optional(),
               'node-version': z.array(z.string()).optional(),
               shard: z.array(z.union([z.string(), z.number()])).optional(),
+              suite: z.string().optional(),
               include: z.array(z.record(z.string(), z.string())).optional(),
             })
             .optional(),
@@ -256,8 +266,8 @@ describe('conservative CI selection', () => {
         expect(result.status, result.stderr).toBe(0);
         expect(result.stdout).toBe(
           change === 'rename'
-            ? 'app=true\nstorybook=true\nsandbox=true\n'
-            : 'app=false\nstorybook=false\nsandbox=false\n'
+            ? 'app=true\nstorybook=true\nsandbox=true\nbrowser-suites=["scroll","chat"]\n'
+            : 'app=false\nstorybook=false\nsandbox=false\nbrowser-suites=[]\n'
         );
         // A non-merge checkout cannot safely represent the whole integrated PR.
         git('switch', 'pr-change');
@@ -373,6 +383,132 @@ describe('sandbox smoke test', () => {
       'test-results/sandbox/',
       'test-results/sandbox-logs/',
     ]);
+  });
+});
+
+/** Repository files a module reaches through its relative and `@/` imports, dynamic ones included. */
+function importClosure(entries: string[]) {
+  const seen = new Set<string>();
+  const pending = [...entries];
+  for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
+    if (seen.has(file) || !/\.tsx?$/.test(file)) {
+      seen.add(file);
+      continue;
+    }
+    seen.add(file);
+    const source = readFileSync(file, 'utf8');
+    for (const [, specifier = ''] of source.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)) {
+      const base = specifier.startsWith('@/')
+        ? `src/${specifier.slice(2)}`
+        : specifier.startsWith('.')
+          ? join(dirname(file), specifier)
+          : undefined;
+      const found = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']
+        .map((extension) => `${base}${extension}`)
+        .find(
+          (candidate) => base !== undefined && existsSync(candidate) && statSync(candidate).isFile()
+        );
+      if (found) {
+        pending.push(found);
+      }
+    }
+  }
+  return [...seen];
+}
+
+describe('Playwright browser suites', () => {
+  // Each suite's specs and what they render: the app shell and a fixture route through Vite, the
+  // stories they open through Storybook, or one module on a blank page.
+  const suites: Record<string, string[]> = {
+    scroll: ['src/client/main.tsx', 'src/client/routes/transcript-scroll-fixture.tsx'],
+    chat: [
+      '.storybook/preview.ts',
+      'src/client/features/kanban/inline-workspace-form.stories.tsx',
+      'src/client/features/chat/chat-transcript.pending.stories.tsx',
+      'src/client/features/subagents/subagent-transcript-view.stories.tsx',
+      'src/client/routes/projects/workspaces/workspace-detail-chat-content.stories.tsx',
+    ],
+    drafts: ['src/client/features/kanban/workspace-creation-draft-storage.ts'],
+  };
+
+  // Suites CI does not run yet, each with what keeps it out. Remove an entry once the suite
+  // passes in the CI image, and add it to browserSuites in select-ci.mjs.
+  const notYetInCi: Record<string, string> = {
+    mobile:
+      'its screenshot baselines are macOS renders that fail in the Linux image, and the installed PWA workspace header at 810px and 200% font overlaps its controls',
+  };
+
+  it('runs every Playwright config in CI: the sandbox as Smoke, each other one as a browser suite', () => {
+    const configs = readdirSync('.').flatMap(
+      (file) => /^playwright\.(.+)\.config\.ts$/.exec(file)?.[1] ?? []
+    );
+    expect(configs).toEqual(expect.arrayContaining(['sandbox', ...Object.keys(notYetInCi)]));
+    expect(Object.keys(browserSuites).sort()).toEqual(
+      configs.filter((suite) => suite !== 'sandbox' && !(suite in notYetInCi)).sort()
+    );
+  });
+
+  it.each(Object.keys(suites))(
+    'CI runs the %s suite on every push to main, and on pull requests that change its config, the lockfile or public assets',
+    (suite) => {
+      expect(existsSync(`playwright.${suite}.config.ts`)).toBe(true);
+      for (const event of ['push', 'merge_group']) {
+        expect(selectBrowserSuites(event, ['README.md'])).toContain(suite);
+      }
+      expect(selectBrowserSuites('pull_request', [`playwright.${suite}.config.ts`])).toEqual([
+        suite,
+      ]);
+      for (const shared of ['pnpm-lock.yaml', 'public/fonts/geist.woff2']) {
+        expect(selectBrowserSuites('pull_request', [shared])).toContain(suite);
+      }
+    }
+  );
+
+  it.each(Object.entries(suites))(
+    'CI runs the %s suite when a spec, or a client file its specs load, changes',
+    (suite, rendered) => {
+      const config = readFileSync(`playwright.${suite}.config.ts`, 'utf8');
+      const specs = readdirSync('e2e')
+        .filter((file) => file.endsWith('.spec.ts') && config.includes(`'${file}'`))
+        .map((file) => `e2e/${file}`);
+      expect(specs.length, suite).toBeGreaterThan(0);
+      const loaded = importClosure([...specs, ...rendered]).filter(
+        // The client reads the backend for its tRPC types only; Vite strips them.
+        (file) => !/^(?:src\/backend|prisma)\//.test(file)
+      );
+      const missed = loaded.filter(
+        (file) => !selectBrowserSuites('pull_request', [file]).includes(suite)
+      );
+      expect(missed, `add these paths to browserSuites.${suite} in select-ci.mjs`).toEqual([]);
+    }
+  );
+
+  it('skips every suite for documentation and backend-only changes', () => {
+    expect(
+      selectBrowserSuites('pull_request', ['docs/testing.md', 'src/backend/service.ts'])
+    ).toEqual([]);
+  });
+
+  it('runs the selected suites as legs of one job in the Storybook image that nothing waits for', () => {
+    expect(ci.jobs.changes?.outputs?.['browser-suites']).toBe(
+      '${{ steps.select.outputs.browser-suites }}'
+    );
+    const job = ci.jobs['browser-suites'];
+    expect(job?.needs).toBe('changes');
+    expect(job?.if).toBe("needs.changes.outputs.browser-suites != '[]'");
+    expect(job?.strategy?.['fail-fast']).toBe(false);
+    expect(job?.strategy?.matrix?.suite).toBe(
+      '${{ fromJSON(needs.changes.outputs.browser-suites) }}'
+    );
+    expect(job?.container?.image).toBe(ci.jobs['storybook-tests']?.container?.image);
+    expect(job?.env?.SUITE).toBe('${{ matrix.suite }}');
+    expect(job?.steps?.map((step) => step.run).filter(Boolean)).toEqual([
+      'pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store',
+      'pnpm exec playwright test --config="playwright.$SUITE.config.ts"',
+    ]);
+    for (const [name, other] of Object.entries(ci.jobs)) {
+      expect([other.needs ?? []].flat(), name).not.toContain('browser-suites');
+    }
   });
 });
 
