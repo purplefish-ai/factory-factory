@@ -24,6 +24,7 @@ jobs:
       app: ${{ steps.select.outputs.app }}
       storybook: ${{ steps.select.outputs.storybook }}
       sandbox: ${{ steps.select.outputs.sandbox }}
+      browser-suites: ${{ steps.select.outputs.browser-suites }}
       timings: ${{ steps.timings.outputs.cache-matched-key }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -342,6 +343,66 @@ jobs:
           path: |
             test-results/sandbox/
             test-results/sandbox-logs/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # The other Playwright suites, one leg per playwright.<suite>.config.ts. A
+  # pull request runs the suites whose files it changes (browserSuites in
+  # .github/scripts/select-ci.mjs); a push to main runs every one. Each starts
+  # its own frontend-only Vite or Storybook server. Not a required check, and
+  # nothing waits for it.
+  browser-suites:
+    name: Browser suite (${{ matrix.suite }})
+    needs: changes
+    if: needs.changes.outputs.browser-suites != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.changes.outputs.browser-suites) }}
+    # The image the Storybook tests use: browsers, OS libraries and fonts.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+
+      - name: Cache browser-test dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /__w/.pnpm-store/v11
+          key: ff-storybook-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install browser-test dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store
+
+      - name: Run the suite
+        run: pnpm exec playwright test --config="playwright.$SUITE.config.ts"
+
+      - name: Upload trace and screenshots
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-suite-evidence-${{ matrix.suite }}
+          path: test-results/
           if-no-files-found: warn
           retention-days: 7
 

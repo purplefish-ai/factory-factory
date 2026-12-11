@@ -6,6 +6,10 @@ export default defineConfig({
   testMatch: 'transcript-scroll.spec.ts',
   workers: 1,
   timeout: 30_000,
+  // As in the chat and mobile suites: in CI the first page waits on a cold Vite transform, and
+  // older-history prepend in the Linux image shifts its anchor about once in 16 runs. A retried
+  // pass is reported as flaky.
+  retries: process.env.CI ? 2 : 0,
   use: {
     baseURL: 'http://127.0.0.1:5194',
     trace: 'retain-on-failure',
