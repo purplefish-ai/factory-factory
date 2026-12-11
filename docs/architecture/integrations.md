@@ -7,15 +7,9 @@ guides beside the code:
   [Linear capsule](../../src/backend/services/linear/AGENTS.md) and
   [periodic-task capsule](../../src/backend/services/periodic-task/AGENTS.md):
   GitHub reads, Linear and scheduled automations.
-- [Agent-definition capsule](../../src/backend/services/agent-definition/AGENTS.md)
-  and its
-  [service](../../src/backend/services/agent-definition/service/AGENTS.md),
-  [Slack services](../../src/backend/services/agent-definition/service/slack/AGENTS.md),
-  [resources](../../src/backend/services/agent-definition/resources/AGENTS.md)
-  and
-  [Slack state](../../src/backend/services/agent-definition/resources/slack/AGENTS.md)
-  guides: event automations, the run ledger, Slack tokens, the Slack listener,
-  message context and activation.
+- [Agent-definition capsule](../../src/backend/services/agent-definition/AGENTS.md):
+  event automations, the run ledger, Slack tokens, the Slack listener, message
+  context and activation.
 - [Event automation orchestration](../../src/backend/orchestration/agents/AGENTS.md):
   the runtime's jobs, Slack intake, saved management and authoring.
 - [Automations page](../../src/client/features/agents/AGENTS.md) and

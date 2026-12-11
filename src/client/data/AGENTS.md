@@ -20,7 +20,7 @@ projection of a snapshot entry into a list row or a detail. They do not own:
   `src/shared/workspace-snapshot.ts`,
   `src/shared/workspace-projection-fields.ts`.
 - What the server streams: the snapshot store
-  ([guide](../../backend/services/workspace/service/snapshot/AGENTS.md)) and
+  ([guide](../../backend/services/workspace/AGENTS.md)) and
   `src/backend/routers/websocket/snapshots.handler.ts`.
 - The archive command and its route and board callers:
   `src/client/features/workspace/use-workspace-archive-command.ts`.
