@@ -134,14 +134,14 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0'],
+    versions: ['0.166.0', '0.172.0', '0.177.3'],
     difference: 'tool call ids',
     reason: 'Live, ACP names a command by its exec item id; the rollout by the model’s call id.',
     numberToolIds: true,
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0'],
+    versions: ['0.166.0', '0.172.0', '0.177.3'],
     difference: 'code-mode exec call',
     reason:
       'Live, ACP names the call by its title and gives the command; the rollout keeps the exec tool and the JavaScript the model wrote.',
@@ -171,7 +171,7 @@ const KNOWN_DIFFERENCES: KnownDifference[] = [
   },
   {
     provider: 'CODEX',
-    versions: ['0.166.0', '0.172.0'],
+    versions: ['0.166.0', '0.172.0', '0.177.3'],
     difference: 'code-mode exec output',
     reason:
       'Live, the result is the terminal output; the rollout keeps the exec tool’s output items, a status line and a JSON chunk holding the output.',
