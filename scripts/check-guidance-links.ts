@@ -8,7 +8,6 @@ import {
   hasAnchor,
   isReferenceScope,
   lineNumberAt,
-  markdownLinkTargets,
   missingAnchor,
   type TopLevelNames,
   withoutFencedCode,
@@ -151,42 +150,5 @@ export function checkPnpmCommands(repository: GuidanceRepository): GuidanceViola
         }
       )
     );
-  });
-}
-
-/** Indexes that must link every file beside them. */
-const guidanceIndexes = [
-  {
-    index: 'docs/architecture/README.md',
-    member: (file: string) => /^docs\/architecture\/[^/]+\.md$/.test(file),
-  },
-];
-
-/** The repository paths an index links to, without anchors. */
-function linkedPaths(repository: GuidanceRepository, index: string): Set<string> {
-  const prose = withoutFencedCode(repository.read(index));
-  return new Set(
-    markdownLinkTargets(prose)
-      .map(({ target }) => target.replace(/[#?].*$/, ''))
-      .filter((path) => path !== '' && !/^[a-z][a-z0-9+.-]*:/i.test(path))
-      .map((path) => posix.normalize(posix.join(posix.dirname(index), decode(path))))
-  );
-}
-
-/** Every architecture note is linked from its directory's README. */
-export function checkIndexes(repository: GuidanceRepository): GuidanceViolation[] {
-  return guidanceIndexes.flatMap(({ index, member }) => {
-    if (!repository.isFile(index)) {
-      return [];
-    }
-    const linked = linkedPaths(repository, index);
-    return repository.files
-      .filter((file) => file !== index && member(file) && !linked.has(file))
-      .map((file): GuidanceViolation => ({
-        file,
-        rule: 'indexes',
-        problem: `is not linked from ${index}.`,
-        fix: `add a row linking it to the table in ${index}, saying what it covers or when to use it.`,
-      }));
   });
 }

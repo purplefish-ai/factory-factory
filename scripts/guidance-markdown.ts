@@ -1,13 +1,6 @@
 /** Markdown parsing and the types the guidance checks share. */
 
-export type GuidanceRule =
-  | 'size'
-  | 'pairing'
-  | 'references'
-  | 'anchors'
-  | 'commands'
-  | 'indexes'
-  | 'records';
+export type GuidanceRule = 'size' | 'pairing' | 'references' | 'anchors' | 'commands' | 'records';
 
 export type GuidanceViolation = {
   file: string;

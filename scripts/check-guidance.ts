@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { posix, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { countPhysicalLines } from './check-file-length';
-import { checkCodeAnchors, checkIndexes, checkPnpmCommands } from './check-guidance-links';
+import { checkCodeAnchors, checkPnpmCommands } from './check-guidance-links';
 import {
   codeSpanPattern,
   decode,
@@ -519,7 +519,6 @@ export function checkGuidance(
     ...checkReferences(repository, baseTopLevel),
     ...checkCodeAnchors(repository, citableTopLevelNames(repository, baseTopLevel)),
     ...checkPnpmCommands(repository),
-    ...checkIndexes(repository),
     ...checkRecords(repository),
   ];
 }

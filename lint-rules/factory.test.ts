@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { TEST_SUPPORT_DIRECTORY, TEST_SUPPORT_FILE } from './lib/test-support.mjs';
 import { isRuleOff, readProjectConfig, repositoryRoot, ruleNames } from './testing/rule-fixtures';
 
 const rulesDirectory = join(repositoryRoot, 'lint-rules/rules');
@@ -18,11 +19,6 @@ type ProjectConfig = ReturnType<typeof readProjectConfig>;
 /** A rule module that skips tests, stories and test support through the shared helper. */
 const TEST_EXEMPTION_IMPORT =
   /\bimport\s*\{[^}]*\bisTestSupportFile\b[^}]*\}\s*from\s*['"][^'"]*lib\/test-support\.mjs['"]/;
-
-// The names `isTestSupportFile` exempts, matched against one brace-free glob.
-const TEST_SUPPORT_DIRECTORY_GLOB = /(?:^|\/)(?:testing|test-utils)\//;
-const TEST_SUPPORT_FILE_GLOB =
-  /\.(?:test|spec|stories|test-helpers|test-support|test-harness|story-fixtures|fixture)\.[^/.]+$/;
 
 /** Every glob a `{a,b}` brace group stands for, innermost group first. */
 function expandBraces(glob: string): string[] {
@@ -39,13 +35,11 @@ function expandBraces(glob: string): string[] {
 
 /**
  * Whether every file a glob can name is one `isTestSupportFile` exempts: each
- * brace alternative ends in a test, spec, story or test-support file name, or
- * passes through a `testing/` or `test-utils/` directory.
+ * brace alternative, read as a path, matches the same name patterns.
  */
 function isTestOrStoryGlob(glob: string): boolean {
   return expandBraces(glob).every(
-    (alternative) =>
-      TEST_SUPPORT_DIRECTORY_GLOB.test(alternative) || TEST_SUPPORT_FILE_GLOB.test(alternative)
+    (alternative) => TEST_SUPPORT_DIRECTORY.test(alternative) || TEST_SUPPORT_FILE.test(alternative)
   );
 }
 
