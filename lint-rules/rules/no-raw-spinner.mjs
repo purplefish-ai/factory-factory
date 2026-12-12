@@ -1,5 +1,5 @@
-// Pending indicators use the shared Spinner, so every pending state looks and
-// is labelled the same.
+// Pending indicators use the shared Spinner, so loading indicators share one
+// implementation.
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import { jsxTagName } from '../lib/jsx.mjs';
 import { hasSpinClass } from '../lib/spin-class.mjs';

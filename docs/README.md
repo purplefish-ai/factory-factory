@@ -44,4 +44,4 @@ plans and specs under `docs/superpowers/` and the design archive under
 `docs/design/`, and the former Ratchet fixer and PR-state model in
 `docs/workspaces.md`. Records removed later, such as finished design records,
 plans and performance reports, are in Git history before their removal. Check
-current behavior in source and the area guides before using their examples.
+current behavior in source and tests before using their examples.

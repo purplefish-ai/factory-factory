@@ -832,18 +832,4 @@ describe('command line', () => {
       'AGENTS.md:122: references: `src/missing.ts` does not exist. Fix: point it at the current path or heading, or remove it.',
     ]);
   });
-
-  test('fails a recipe that has no skill file', () => {
-    const repositoryRoot = createRepository({
-      'docs/recipes/add-thing.md':
-        '# Add a thing\n\n## Use when\n\n## Steps\n\n## Mistakes this prevents\n',
-    });
-
-    const result = run(repositoryRoot, { baseCeilings: { notice: 'no base.' } });
-
-    expect(result.exitCode).toBe(1);
-    expect(result.stderr).toContain(
-      'docs/recipes/add-thing.md: recipes: has no skill file at .claude/skills/add-thing/SKILL.md.'
-    );
-  });
 });

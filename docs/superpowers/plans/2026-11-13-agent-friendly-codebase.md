@@ -17,8 +17,14 @@ files do not overlap in parallel, then the session split, which is serial.
 Oxlint custom rules, dependency-cruiser, GitHub Actions, `gh`.
 
 **Spec:**
-[083d1c4a0:docs/architecture/agent-friendly-codebase.md](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/docs/architecture/agent-friendly-codebase.md).
+[docs/architecture/agent-friendly-codebase.md](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/docs/architecture/agent-friendly-codebase.md).
 "P3" below means principle 3 in that document.
+
+Pull request #3551 later deleted the guidance this plan created or changed: the
+nested `AGENTS.md` and `CLAUDE.md` files, docs/architecture/, docs/recipes/,
+.claude/skills/, docs/chat-message-flow.md and lint-rules/README.md. Their paths
+below are plain text; read those files at commit `083d1c4a0`, the last that had
+them.
 
 ## How to read the tasks
 
@@ -48,7 +54,7 @@ run.
 | Tests known to fail without a defect                   | 1 found before the program, 6 more reported during it                                    | 0 (tasks 0.4, 0.4b, 0.4c)                                          |
 | Tokens of notes to read before an agent-runtime change | about 35,500                                                                             | 4,000 or less for any one file (P1)                                |
 | Guidance lines per 1,000 production source lines       | 32.5 (6,606 against 203,526)                                                             | Falls as notes migrate                                             |
-| `083d1c4a0:docs/architecture/` growth over 300 commits | +58% (source: +17%), one-off measure                                                     | Every note within its budget                                       |
+| docs/architecture/ growth over 300 commits             | +58% (source: +17%), one-off measure                                                     | Every note within its budget                                       |
 | Most-edited file, share of last 300 commits            | 18.3% (`agent-runtime.md`, 55)                                                           | 5% or less, manifests excepted (P7)                                |
 | Merged PRs with evidence from a running app            | Not recorded; none in two programs                                                       | Every PR with a user-visible change                                |
 | `session` capsule                                      | 500 files, 105,111 lines                                                                 | Modules with enforced surfaces (P2)                                |
@@ -378,7 +384,7 @@ from task 1.2.
 ### Task 1.4: Make driving the app part of verification
 
 **Files:** Modify `CONTRIBUTING.md` (verification table), create
-`083d1c4a0:docs/recipes/verify-in-app.md` (see task 6.1 for the recipe format).
+docs/recipes/verify-in-app.md (see task 6.1 for the recipe format).
 
 - [ ] The verification table gains a row: user-visible behaviour is driven in
       `pnpm dev:sandbox` and the evidence goes in the pull request body.
@@ -392,8 +398,8 @@ from task 1.2.
 
 ### Task 2.1: Change the instruction that grows the notes
 
-**Files:** Modify `AGENTS.md`, `083d1c4a0:docs/architecture/README.md`,
-`CONTRIBUTING.md`, `docs/superpowers/README.md`.
+**Files:** Modify `AGENTS.md`, docs/architecture/README.md, `CONTRIBUTING.md`,
+`docs/superpowers/README.md`.
 
 Do this first: about 30 pull requests a day follow these lines.
 
@@ -401,10 +407,9 @@ Do this first: about 30 pull requests a day follow these lines.
       change is documented by its tests. Update the nearest guide only when
       ownership, an invariant, a public surface or the map changes; record a
       decision when a later reader could not infer the reason."
-- [ ] `083d1c4a0:docs/architecture/README.md`, replacing the "Keep these
-      current" paragraph: "Keep these true. Change a note when an invariant or a
-      reason changes. Do not add a description of new behaviour; the regression
-      test holds it."
+- [ ] docs/architecture/README.md, replacing the "Keep these current" paragraph:
+      "Keep these true. Change a note when an invariant or a reason changes. Do
+      not add a description of new behaviour; the regression test holds it."
 - [ ] `CONTRIBUTING.md` pull request step 3 and `docs/superpowers/README.md`
       last paragraph say the same in their own context.
 
@@ -417,16 +422,15 @@ modify `package.json` (`check:guidance`, appended to `check`); fix
 **Produces:** `pnpm check:guidance`, which fails with the file, the rule and the
 fix for each of:
 
-- **size:** an `AGENTS.md` over 120 lines; a `083d1c4a0:docs/architecture/*.md`
-  or `083d1c4a0:docs/chat-message-flow.md` over 400 lines, unless listed in
+- **size:** an `AGENTS.md` over 120 lines; a `docs/architecture/*.md` or
+  docs/chat-message-flow.md over 400 lines, unless listed in
   `legacyNoteCeilings` inside the script at its current line count. A ceiling
   may be lowered or removed, never raised or added.
 - **pairing:** an `AGENTS.md` without a sibling `CLAUDE.md` containing exactly
   `@AGENTS.md`, or the reverse.
 - **references:** a relative link or a backticked repository path that does not
-  exist, in any `AGENTS.md`, `CONTRIBUTING.md`,
-  `083d1c4a0:lint-rules/README.md`, `docs/README.md`, `docs/workspaces.md`,
-  `083d1c4a0:docs/architecture/`, `083d1c4a0:docs/recipes/` or
+  exist, in any `AGENTS.md`, `CONTRIBUTING.md`, lint-rules/README.md,
+  `docs/README.md`, `docs/workspaces.md`, docs/architecture/, docs/recipes/ or
   `docs/decisions/`.
 - **records:** a file in `docs/decisions/` not named `YYYY-MM-DD-slug.md` or
   over 80 lines.
@@ -440,12 +444,12 @@ Initial `legacyNoteCeilings`: `agent-runtime.md` 2051, `integrations.md` 1505,
 
 ### Task 2.3: Migrate the pull request note (review gate G1)
 
-**Files:** Create `083d1c4a0:src/backend/orchestration/pull-requests/AGENTS.md`
-and `CLAUDE.md`, records under `docs/decisions/`; modify or delete the pull
-request note (since deleted; it is
+**Files:** Create src/backend/orchestration/pull-requests/AGENTS.md and
+src/backend/orchestration/pull-requests/CLAUDE.md, records under
+`docs/decisions/`; modify or delete the pull request note (since deleted; it is
 `docs-archive-2026-11:docs/architecture/pull-requests.md`); update links in
-`AGENTS.md`, `docs/README.md`, `083d1c4a0:docs/architecture/README.md`; lower
-the ceiling in `scripts/check-guidance.ts`.
+`AGENTS.md`, `docs/README.md`, docs/architecture/README.md; lower the ceiling in
+`scripts/check-guidance.ts`.
 
 Sort every paragraph of the 736-line note into one disposition:
 
@@ -471,7 +475,7 @@ Same method and acceptance as task 2.3, one pull request per note, in parallel.
 | 2.4  | `docs-archive-2026-11:docs/architecture/agent-runtime.md`   | `src/backend/services/session/`; module guides follow in workstream 3                                           |
 | 2.5  | `docs-archive-2026-11:docs/architecture/workspace-state.md` | `src/backend/services/workspace/`, `src/client/features/kanban/`                                                |
 | 2.6  | `docs-archive-2026-11:docs/architecture/integrations.md`    | `src/backend/services/agent-definition/`, `src/backend/services/github/`, `src/backend/services/periodic-task/` |
-| 2.7  | `083d1c4a0:docs/chat-message-flow.md`                       | `src/client/features/chat/`                                                                                     |
+| 2.7  | docs/chat-message-flow.md                                   | `src/client/features/chat/`                                                                                     |
 
 - [ ] After 2.7, `legacyNoteCeilings` is empty and the "Subsystem context"
       section of the root `AGENTS.md` tells agents to read the `AGENTS.md` in
@@ -595,8 +599,8 @@ files extracted to stay under a number, which is the effect being removed.
 ## Workstream 4: Remove collision points (P7)
 
 Edits in the last 300 commits: `scripts/unused-code-baseline.json` 35,
-`src/backend/app-context.ts` 18, `.oxlintrc.json` 17,
-`083d1c4a0:lint-rules/README.md` 16, `lint-rules/factory.mjs` 15,
+`src/backend/app-context.ts` 18, `.oxlintrc.json` 17, lint-rules/README.md 16,
+`lint-rules/factory.mjs` 15,
 `b59c6740c^:src/backend/testing/oxlint-factory-rules.test.ts` 15, three story
 files 14 to 18 each. The architecture notes are handled by workstream 2.
 `package.json` changes were all dependency updates and are left alone.
@@ -628,7 +632,7 @@ reason and 43 another.
 `b59c6740c^:src/backend/testing/oxlint-factory-rules.test.ts` (841 lines) into
 `lint-rules/rules/<rule-name>.test.ts`; move each rule's exception map from
 `.oxlintrc.json` to `lint-rules/rules/<rule-name>.exceptions.json`; reduce
-`083d1c4a0:lint-rules/README.md` to policy.
+lint-rules/README.md to policy.
 
 **Produces:** `lint-rules/factory.mjs` is an alphabetical index of imports. Each
 rule file carries its description in `meta.docs.description`. One shared test
@@ -731,9 +735,9 @@ subsystem slice (task 4.3).
 
 ### Task 6.1: Recipe format and the first five recipes
 
-**Files:** Create `083d1c4a0:docs/recipes/README.md` and five recipes; create
-`083d1c4a0:.claude/skills/<name>/SKILL.md` for each; modify `docs/README.md`,
-`083d1c4a0:docs/architecture/agent-guidance.md`.
+**Files:** Create docs/recipes/README.md and five recipes; create
+`.claude/skills/<name>/SKILL.md` for each; modify `docs/README.md`,
+docs/architecture/agent-guidance.md.
 
 A recipe is 80 lines or fewer: when to use it, the files to touch in order, the
 command that proves each step, and the mistakes it prevents. Each `SKILL.md`
@@ -750,11 +754,11 @@ pointing at the recipe, so any agent tool can use the same text.
 
 - [ ] Each recipe is followed once from a clean checkout by an agent given only
       the recipe; its mistakes are fixed in the recipe before merge.
-- [ ] `pnpm check:guidance` covers `083d1c4a0:docs/recipes/` references and adds
-      a rule: a recipe over 80 lines fails.
-- [ ] `083d1c4a0:docs/architecture/agent-guidance.md` no longer says the
-      repository owns no skills, and records where Codex discovers them once
-      verified against the Codex documentation it already cites.
+- [ ] `pnpm check:guidance` covers docs/recipes/ references and adds a rule: a
+      recipe over 80 lines fails.
+- [ ] docs/architecture/agent-guidance.md no longer says the repository owns no
+      skills, and records where Codex discovers them once verified against the
+      Codex documentation it already cites.
 
 ### Task 6.2: Project agent settings (after D3)
 
@@ -816,7 +820,7 @@ the baseline table above was rewritten from the script.
 ### Task 7.2: Weekly report and the guidance experiment rule
 
 **Files:** Create `.github/workflows/agent-metrics.yml`; modify
-`scripts/ci-workflow.test.ts`, `083d1c4a0:docs/architecture/agent-guidance.md`.
+`scripts/ci-workflow.test.ts`, docs/architecture/agent-guidance.md.
 
 - [ ] A weekly scheduled workflow runs `pnpm metrics:agents`, writes the
       Markdown to the job summary and uploads the JSON as an artifact. Nothing

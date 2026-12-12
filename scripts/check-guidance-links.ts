@@ -160,10 +160,6 @@ const guidanceIndexes = [
     index: 'docs/architecture/README.md',
     member: (file: string) => /^docs\/architecture\/[^/]+\.md$/.test(file),
   },
-  {
-    index: 'docs/recipes/README.md',
-    member: (file: string) => /^docs\/recipes\/[^/]+\.md$/.test(file),
-  },
 ];
 
 /** The repository paths an index links to, without anchors. */
@@ -177,7 +173,7 @@ function linkedPaths(repository: GuidanceRepository, index: string): Set<string>
   );
 }
 
-/** Every architecture note and recipe is linked from its directory's README. */
+/** Every architecture note is linked from its directory's README. */
 export function checkIndexes(repository: GuidanceRepository): GuidanceViolation[] {
   return guidanceIndexes.flatMap(({ index, member }) => {
     if (!repository.isFile(index)) {

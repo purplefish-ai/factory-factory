@@ -137,34 +137,25 @@ describe('pnpm commands in Markdown', () => {
 });
 
 describe('indexes', () => {
-  const recipe = '# R\n';
-
-  test('accepts notes and recipes their README links, with or without ./ and anchors', () => {
+  test('accepts notes their README links, with or without ./ and anchors', () => {
     const repository = repositoryWith({
       'docs/architecture/README.md': '[a](./a.md) and [b](b.md#part)\n',
       'docs/architecture/a.md': '# A\n',
       'docs/architecture/b.md': '# B\n',
-      'docs/recipes/README.md': '| [run](run.md) | when |\n',
-      'docs/recipes/run.md': recipe,
     });
 
     expect(checkIndexes(repository)).toEqual([]);
   });
 
-  test('rejects a note or recipe its README does not link', () => {
+  test('rejects a note its README does not link', () => {
     const repository = repositoryWith({
       'docs/architecture/README.md': '[a](./a.md); `b.md` is only named.\n',
       'docs/architecture/a.md': '# A\n',
       'docs/architecture/b.md': '# B\n',
-      'docs/recipes/README.md': '| Recipe | Use when |\n',
-      'docs/recipes/run.md': recipe,
-      'docs/recipes/Upper.md': recipe,
     });
 
     expect(checkIndexes(repository).map(formatGuidanceViolation)).toEqual([
       'docs/architecture/b.md: indexes: is not linked from docs/architecture/README.md. Fix: add a row linking it to the table in docs/architecture/README.md, saying what it covers or when to use it.',
-      'docs/recipes/run.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
-      'docs/recipes/Upper.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
     ]);
   });
 });

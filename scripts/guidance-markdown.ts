@@ -7,8 +7,7 @@ export type GuidanceRule =
   | 'anchors'
   | 'commands'
   | 'indexes'
-  | 'records'
-  | 'recipes';
+  | 'records';
 
 export type GuidanceViolation = {
   file: string;

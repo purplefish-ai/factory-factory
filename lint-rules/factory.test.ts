@@ -19,12 +19,35 @@ type ProjectConfig = ReturnType<typeof readProjectConfig>;
 const TEST_EXEMPTION_IMPORT =
   /\bimport\s*\{[^}]*\bisTestSupportFile\b[^}]*\}\s*from\s*['"][^'"]*lib\/test-support\.mjs['"]/;
 
+// The names `isTestSupportFile` exempts, matched against one brace-free glob.
+const TEST_SUPPORT_DIRECTORY_GLOB = /(?:^|\/)(?:testing|test-utils)\//;
+const TEST_SUPPORT_FILE_GLOB =
+  /\.(?:test|spec|stories|test-helpers|test-support|test-harness|story-fixtures|fixture)\.[^/.]+$/;
+
+/** Every glob a `{a,b}` brace group stands for, innermost group first. */
+function expandBraces(glob: string): string[] {
+  const group = /\{([^{}]*)\}/.exec(glob);
+  if (group === null) {
+    return [glob];
+  }
+  const before = glob.slice(0, group.index);
+  const after = glob.slice(group.index + group[0].length);
+  return (group[1] ?? '')
+    .split(',')
+    .flatMap((alternative) => expandBraces(`${before}${alternative}${after}`));
+}
+
 /**
- * A glob naming only the files `isTestSupportFile` exempts: test, spec, story
- * and test-support files, or `testing/` and `test-utils/` directories.
+ * Whether every file a glob can name is one `isTestSupportFile` exempts: each
+ * brace alternative ends in a test, spec, story or test-support file name, or
+ * passes through a `testing/` or `test-utils/` directory.
  */
-const TEST_OR_STORY_GLOB =
-  /(?:[.{,](?:test|spec|stories|test-helpers|test-support|test-harness|story-fixtures|fixture)[.,}])|(?:(?:^|[/{,])(?:testing|test-utils)[/,}])/;
+function isTestOrStoryGlob(glob: string): boolean {
+  return expandBraces(glob).every(
+    (alternative) =>
+      TEST_SUPPORT_DIRECTORY_GLOB.test(alternative) || TEST_SUPPORT_FILE_GLOB.test(alternative)
+  );
+}
 
 /**
  * `factory/<rule>` settings that turn a rule off in an override whose every
@@ -36,7 +59,7 @@ function redundantTestOverrides(
   testExemptRules: ReadonlySet<string>
 ): string[] {
   return projectConfig.overrides.flatMap((override) =>
-    override.files.length > 0 && override.files.every((glob) => TEST_OR_STORY_GLOB.test(glob))
+    override.files.length > 0 && override.files.every(isTestOrStoryGlob)
       ? Object.entries(override.rules)
           .filter(
             ([rule, setting]) =>
@@ -140,12 +163,21 @@ describe('factory plugin', () => {
           rules: { 'factory/exempt-rule': 'off' },
         },
         { files: ['src/legacy/**'], rules: { 'factory/exempt-rule': 'off' } },
+        {
+          files: ['src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}'],
+          rules: { 'factory/exempt-rule': 'off' },
+        },
+        { files: ['src/{app,test}.tsx'], rules: { 'factory/exempt-rule': 'off' } },
+        { files: ['src/**/{fixture,mocks}/**'], rules: { 'factory/exempt-rule': 'off' } },
+        { files: ['src/**/*.{test,ts}.tsx'], rules: { 'factory/exempt-rule': 'off' } },
+        { files: ['src/routes/*-fixture.tsx'], rules: { 'factory/exempt-rule': 'off' } },
       ],
     };
     expect(redundantTestOverrides(fixture, new Set(['exempt-rule']))).toEqual([
       'factory/exempt-rule in the override for **/*.test.ts, **/*.test.tsx',
       'factory/exempt-rule in the override for **/*.stories.tsx',
       'factory/exempt-rule in the override for src/**/{testing,test-utils}/**',
+      'factory/exempt-rule in the override for src/**/*.{test-helpers,test-support,test-harness}.{ts,tsx}',
     ]);
   });
 });
