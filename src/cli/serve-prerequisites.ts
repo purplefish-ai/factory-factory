@@ -22,12 +22,10 @@ export function checkServePrerequisites(projectRoot: string, dev: boolean): stri
         `Development tools missing: ${missing.join(', ')}. Run \`pnpm install\` from the source checkout using the pnpm version pinned in package.json. Installed packages should use \`ff serve\` without --dev.`
       );
     }
-  } else if (
-    !(
-      existsSync(join(projectRoot, 'dist', 'client', 'index.html')) &&
-      existsSync(join(projectRoot, 'dist', 'src', 'backend', 'index.js'))
-    )
-  ) {
+  } else if (!(
+    existsSync(join(projectRoot, 'dist', 'client', 'index.html')) &&
+    existsSync(join(projectRoot, 'dist', 'src', 'backend', 'index.js'))
+  )) {
     issues.push(getBuildRecoveryGuidance(projectRoot, { supportsDevMode: true }));
   }
   return issues;

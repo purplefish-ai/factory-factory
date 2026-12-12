@@ -235,8 +235,12 @@ const symbolSchema = z
     pos: z.number().int().optional(),
   })
   .strict();
+// Knip reports suppressed findings separately. Reject any so they cannot
+// bypass the inventory.
+const suppressedFindingsSchema = z.tuple([]).optional();
 const productionReportSchema = z
   .object({
+    suppressed: suppressedFindingsSchema,
     issues: z.array(
       z
         .object({
@@ -249,6 +253,7 @@ const productionReportSchema = z
   .strict();
 const exportReportSchema = z
   .object({
+    suppressed: suppressedFindingsSchema,
     issues: z.array(
       z
         .object({

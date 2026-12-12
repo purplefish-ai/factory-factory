@@ -109,9 +109,9 @@ export async function run(
         } catch (error) {
           // Without a listing nothing can be identified (I5), except this
           // launcher's own server child while it is unreaped.
-          if (
-            !(listingFailed && (await signalOwnServerGroup(state.server?.child, { system, kill })))
-          ) {
+          if (!(
+            listingFailed && (await signalOwnServerGroup(state.server?.child, { system, kill }))
+          )) {
             throw error;
           }
           log(

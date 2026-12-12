@@ -38,16 +38,14 @@ const candidateIds = z.array(z.object({ id: z.string() }));
 /** The connection must still be the workspace and app Enable validated, with both tokens. */
 async function assertSlackSource(tx: Tx, source: SlackActivationSource) {
   const connection = await tx.agentConnection.findUnique({ where: { id: source.connectionId } });
-  if (
-    !(
-      connection?.provider === 'SLACK' &&
-      connection.isEnabled &&
-      connection.credentialsEncrypted &&
-      connection.appCredentialsEncrypted &&
-      connection.externalId === source.workspaceId &&
-      connection.appId === source.appId
-    )
-  ) {
+  if (!(
+    connection?.provider === 'SLACK' &&
+    connection.isEnabled &&
+    connection.credentialsEncrypted &&
+    connection.appCredentialsEncrypted &&
+    connection.externalId === source.workspaceId &&
+    connection.appId === source.appId
+  )) {
     throw new ApplicationError('CONFLICT', 'The Slack source changed. Retry.');
   }
 }

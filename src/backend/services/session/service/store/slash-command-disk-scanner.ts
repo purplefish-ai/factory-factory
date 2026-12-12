@@ -211,12 +211,10 @@ export class WorkspaceCommandScanCache {
     const cached = this.entries.get(worktreePath);
     this.entries.delete(worktreePath);
     let commands = cached?.commands;
-    if (
-      !(
-        cached?.root === root &&
-        cached.stamps.every(({ path, stamp }) => stampPath(path).stamp === stamp)
-      )
-    ) {
+    if (!(
+      cached?.root === root &&
+      cached.stamps.every(({ path, stamp }) => stampPath(path).stamp === stamp)
+    )) {
       const scannedAtNs = BigInt(this.now()) * 1_000_000n;
       const stamps: PathStamp[] = [];
       commands = this.scanFromDisk(worktreePath, new Set(), (path) => {

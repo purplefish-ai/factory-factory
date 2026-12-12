@@ -88,13 +88,11 @@ async function slackReadiness(
   apps: Map<string, SlackApp | null>,
   services: Services
 ): Promise<SlackIntakeReadiness> {
-  if (
-    !(
-      isSlackAgentTriggerType(trigger.type) &&
-      trigger.connectionId &&
-      configService.getAgentRuntimeLimits().slackIntakeEnabled
-    )
-  ) {
+  if (!(
+    isSlackAgentTriggerType(trigger.type) &&
+    trigger.connectionId &&
+    configService.getAgentRuntimeLimits().slackIntakeEnabled
+  )) {
     return 'INTAKE_OFF';
   }
   if (!apps.has(trigger.connectionId)) {

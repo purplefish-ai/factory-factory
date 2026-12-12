@@ -6,10 +6,10 @@
   },
   "adapter": {
     "package": "@agentclientprotocol/codex-acp",
-    "version": "2.12.1"
+    "version": "2.13.0"
   },
   "cliVersion": "0.172.0",
-  "recordedOn": "2026-12-03",
+  "recordedOn": "2026-12-12",
   "platform": "darwin-arm64",
   "scenarios": ["plain-reply", "approved-command"],
   "repository": {

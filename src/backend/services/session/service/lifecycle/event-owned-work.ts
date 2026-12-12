@@ -152,15 +152,13 @@ export class EventOwnedWork {
     const facts = window?.handle.nativeSessionTracker?.getWorkObservation();
     const stopped =
       stop?.status === 'LOCAL_RUNTIME_GROUP_STOPPED' && isDeepStrictEqual(stop.source, source);
-    if (
-      !(
-        window &&
-        facts &&
-        this.covered(window, attempt, source, facts) &&
-        this.runtimeMatches(window, stopped) &&
-        this.idle(window, facts, stopped)
-      )
-    ) {
+    if (!(
+      window &&
+      facts &&
+      this.covered(window, attempt, source, facts) &&
+      this.runtimeMatches(window, stopped) &&
+      this.idle(window, facts, stopped)
+    )) {
       return null;
     }
     // A strict stop has advanced beyond the source's original generation. Capture
@@ -193,12 +191,10 @@ export class EventOwnedWork {
       assertWorkCurrent,
       assertCurrent: () => {
         assertWorkCurrent();
-        if (
-          !(
-            this.runtimeMatches(window, stopped) &&
-            this.lifecycle.isGenerationCurrent(attempt.sessionId, lifecycleGeneration)
-          )
-        ) {
+        if (!(
+          this.runtimeMatches(window, stopped) &&
+          this.lifecycle.isGenerationCurrent(attempt.sessionId, lifecycleGeneration)
+        )) {
           throw new Error('Event owned-work observation changed');
         }
       },

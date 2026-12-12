@@ -60,13 +60,11 @@ export async function guardPRDelivery(
     return 'blocked';
   }
   for (const prId of otherPrIds) {
-    if (
-      !(
-        prId &&
-        (await isCurrentPRRecipient(initial.config, initial.session, prId, services)) &&
-        (await isPRAttached(request.workspaceId, prId, services))
-      )
-    ) {
+    if (!(
+      prId &&
+      (await isCurrentPRRecipient(initial.config, initial.session, prId, services)) &&
+      (await isPRAttached(request.workspaceId, prId, services))
+    )) {
       return 'discard';
     }
   }
@@ -537,13 +535,11 @@ async function queueRecipients(
     }
     const recipient = await resolveRecipient(workspaceId, prId, config, services, isCurrent);
     const latest = await services.workspacePRMonitoringService.get(workspaceId);
-    if (
-      !(
-        isCurrent() &&
-        canWake(latest) &&
-        matchesBinding(latest, { workspaceId, prId, bindingRevision: revision, deliveryMode: mode })
-      )
-    ) {
+    if (!(
+      isCurrent() &&
+      canWake(latest) &&
+      matchesBinding(latest, { workspaceId, prId, bindingRevision: revision, deliveryMode: mode })
+    )) {
       return;
     }
     if (!recipient) {

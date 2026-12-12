@@ -676,6 +676,7 @@ appServerInput?.on('line', (line) => {
       result = { turnId };
       break;
     }
+    case 'thread/backgroundTerminals/list':
     case 'mcpServerStatus/list':
       result = { data: [], nextCursor: null };
       break;

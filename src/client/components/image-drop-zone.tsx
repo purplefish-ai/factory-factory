@@ -64,13 +64,11 @@ export function ImageDropZone({
     setDraggingIdentity(null);
   };
   const capture = (event: DragEvent<HTMLDivElement>) => {
-    if (
-      !(
-        event.target instanceof Node &&
-        event.currentTarget.contains(event.target) &&
-        hasImages(event.dataTransfer)
-      )
-    ) {
+    if (!(
+      event.target instanceof Node &&
+      event.currentTarget.contains(event.target) &&
+      hasImages(event.dataTransfer)
+    )) {
       return false;
     }
     event.preventDefault();

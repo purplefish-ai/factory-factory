@@ -462,9 +462,9 @@ export class SessionTerminationCoordinator {
   ): Promise<RuntimeStopEvidence | null> {
     assertInitialCurrent?.();
     const authority = this.dependencies.eventAuthority;
-    if (
-      !(authority && (await this.isEventOwnedForStop(sessionId, authority, allowPhysicalFallback)))
-    ) {
+    if (!(
+      authority && (await this.isEventOwnedForStop(sessionId, authority, allowPhysicalFallback))
+    )) {
       return null;
     }
     signal.throwIfAborted();
@@ -579,14 +579,12 @@ export class SessionTerminationCoordinator {
     const creationOperation = this.dependencies.runtimeManager.hasClientCreationOperation(
       session.id
     );
-    if (
-      !(
-        session.status === SessionStatus.RUNNING ||
-        activeClient ||
-        browseOnlyClient ||
-        creationOperation
-      )
-    ) {
+    if (!(
+      session.status === SessionStatus.RUNNING ||
+      activeClient ||
+      browseOnlyClient ||
+      creationOperation
+    )) {
       return null;
     }
     return {

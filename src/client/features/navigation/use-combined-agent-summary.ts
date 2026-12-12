@@ -32,13 +32,11 @@ export function useCombinedAgentSummary(projectId: string | undefined): AgentsSu
     const totalCount = scheduled.data.totalCount + event.data.totalCount;
     const failedCount = scheduled.data.failedCount + event.data.failedCount;
     const current = summaries.get(projectId);
-    if (
-      !(
-        current &&
-        Object.is(current.totalCount, totalCount) &&
-        Object.is(current.failedCount, failedCount)
-      )
-    ) {
+    if (!(
+      current &&
+      Object.is(current.totalCount, totalCount) &&
+      Object.is(current.failedCount, failedCount)
+    )) {
       setSummaries(new Map(summaries).set(projectId, { totalCount, failedCount }));
     }
   }
