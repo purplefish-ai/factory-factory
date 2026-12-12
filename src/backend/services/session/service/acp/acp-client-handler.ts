@@ -36,16 +36,14 @@ function normalizePlanReview(params: RequestPermissionRequest): RequestPermissio
   const codex = params._meta?.codex;
   const hasPlanReviewMetadata =
     typeof codex === 'object' && codex !== null && 'kind' in codex && codex.kind === 'plan_review';
-  if (
-    !(
-      hasPlanReviewMetadata ||
-      // Claude's AIR permission shape omits name and kind, retaining its title and plan.
-      (params.toolCall.title === 'Approve Plan' && typeof input.plan === 'string') ||
-      (params.toolCall.title === 'Implement this plan?' &&
-        params.toolCall.kind === 'switch_mode' &&
-        typeof input.plan === 'string')
-    )
-  ) {
+  if (!(
+    hasPlanReviewMetadata ||
+    // Claude's AIR permission shape omits name and kind, retaining its title and plan.
+    (params.toolCall.title === 'Approve Plan' && typeof input.plan === 'string') ||
+    (params.toolCall.title === 'Implement this plan?' &&
+      params.toolCall.kind === 'switch_mode' &&
+      typeof input.plan === 'string')
+  )) {
     return params;
   }
   return {

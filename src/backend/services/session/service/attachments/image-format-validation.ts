@@ -540,13 +540,11 @@ function consumeWebpAnimationFrame(
   chunk: RiffChunk,
   state: WebpValidationState
 ): boolean {
-  if (
-    !(
-      state.hasAnimationFlag &&
-      state.sawAnimationControl &&
-      isValidAnmfChunk(bytes, chunk.dataStart, chunk.dataLength)
-    )
-  ) {
+  if (!(
+    state.hasAnimationFlag &&
+    state.sawAnimationControl &&
+    isValidAnmfChunk(bytes, chunk.dataStart, chunk.dataLength)
+  )) {
     return false;
   }
   state.sawAnimationFrame = true;

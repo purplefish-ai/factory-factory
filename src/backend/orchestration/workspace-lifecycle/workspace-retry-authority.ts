@@ -119,12 +119,10 @@ async function capture(
 export async function readWorkspaceRetryAvailability(
   workspace: Workspace
 ): Promise<WorkspaceRetryAvailability> {
-  if (
-    !(
-      workspace.status === 'FAILED' ||
-      (workspace.status === 'READY' && (!workspace.worktreePath || workspace.initErrorMessage))
-    )
-  ) {
+  if (!(
+    workspace.status === 'FAILED' ||
+    (workspace.status === 'READY' && (!workspace.worktreePath || workspace.initErrorMessage))
+  )) {
     return blocked('NOT_RETRYABLE', 'Workspace setup does not need retrying.');
   }
   if (workspace.status === 'FAILED' && workspace.archiveIncomplete) {

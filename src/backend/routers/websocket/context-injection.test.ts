@@ -276,9 +276,9 @@ function collectDomainWiringBindings(
     }
   }
 
-  if (
-    !(ts.isObjectBindingPattern(declaration.name) && isGraphExpression(initializer, graphBindings))
-  ) {
+  if (!(
+    ts.isObjectBindingPattern(declaration.name) && isGraphExpression(initializer, graphBindings)
+  )) {
     return;
   }
   for (const element of declaration.name.elements) {
@@ -316,13 +316,11 @@ function collectApplicationFactoryBindings(
     return;
   }
 
-  if (
-    !(
-      ts.isObjectBindingPattern(declaration.name) &&
-      ts.isIdentifier(initializer) &&
-      tracking.applicationFactoryNamespaces.has(initializer.text)
-    )
-  ) {
+  if (!(
+    ts.isObjectBindingPattern(declaration.name) &&
+    ts.isIdentifier(initializer) &&
+    tracking.applicationFactoryNamespaces.has(initializer.text)
+  )) {
     return;
   }
   for (const element of declaration.name.elements) {
@@ -391,9 +389,10 @@ function compositionViolationForCall(
     return null;
   }
   const root = expressionPath(receiver)?.[0];
-  if (
-    !(isGraphExpression(receiver, graphBindings) || (root && tracking.restrictedBindings.has(root)))
-  ) {
+  if (!(
+    isGraphExpression(receiver, graphBindings) ||
+    (root && tracking.restrictedBindings.has(root))
+  )) {
     return null;
   }
   return {

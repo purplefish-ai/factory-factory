@@ -467,9 +467,9 @@ async function performArchive(
       archived = await completeArchive(target, options, services, progress);
     } catch (error) {
       await lease.release();
-      if (
-        !(error instanceof ArchiveOwnershipLostError || error instanceof WorkspaceStateMachineError)
-      ) {
+      if (!(
+        error instanceof ArchiveOwnershipLostError || error instanceof WorkspaceStateMachineError
+      )) {
         await settleFailedArchive(workspace.id, statusBeforeArchive, progress, error);
       }
       throw error;

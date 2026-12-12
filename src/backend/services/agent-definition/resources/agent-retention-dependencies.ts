@@ -219,9 +219,12 @@ function sourceDependency(
     return null;
   }
   const scan = source ? githubScan(source) : null;
-  if (
-    !(source && scan && Number.isSafeInteger(source.lastSourceOrder) && source.lastSourceOrder >= 0)
-  ) {
+  if (!(
+    source &&
+    scan &&
+    Number.isSafeInteger(source.lastSourceOrder) &&
+    source.lastSourceOrder >= 0
+  )) {
     return 'INVALID_STORED_DATA';
   }
   // Already-finalized chunks still belong to the active interval. No event

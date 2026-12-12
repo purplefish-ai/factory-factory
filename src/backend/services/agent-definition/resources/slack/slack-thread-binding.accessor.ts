@@ -181,13 +181,11 @@ function currentFollowup(row: FollowupRow): SlackFollowupRoute | null {
     trigger.agentDefinition.slackReactionSettings
   );
   const config = agentTriggerInputSchema.safeParse(rawTriggerInput(trigger));
-  if (
-    !(
-      settings.success &&
-      settings.data.forwardThreadReplies &&
-      config.data?.type === 'SLACK_REACTION'
-    )
-  ) {
+  if (!(
+    settings.success &&
+    settings.data.forwardThreadReplies &&
+    config.data?.type === 'SLACK_REACTION'
+  )) {
     return null;
   }
   const installationRevision = trigger.connection.slackFollowupRevision;

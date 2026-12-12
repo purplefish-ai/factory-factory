@@ -701,14 +701,12 @@ export class AcpRuntimeSupervisor {
   }
 
   private clearStopGenerationIfIdle(sessionId: string): void {
-    if (
-      !(
-        this.creationLocks.has(sessionId) ||
-        this.stopOperations.has(sessionId) ||
-        this.isStopInProgress(sessionId) ||
-        this.quiescence.getTrackedSessionIds().includes(sessionId)
-      )
-    ) {
+    if (!(
+      this.creationLocks.has(sessionId) ||
+      this.stopOperations.has(sessionId) ||
+      this.isStopInProgress(sessionId) ||
+      this.quiescence.getTrackedSessionIds().includes(sessionId)
+    )) {
       this.stopGenerations.delete(sessionId);
     }
   }

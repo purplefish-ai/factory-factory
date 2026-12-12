@@ -169,14 +169,12 @@ export class SlackConnectionService {
    */
   async getAppCredentials(connectionId: string) {
     const connection = await slackConnectionAccessor.get(connectionId);
-    if (
-      !(
-        connection?.isEnabled &&
-        connection.credentialsEncrypted &&
-        connection.appCredentialsEncrypted &&
-        connection.appId
-      )
-    ) {
+    if (!(
+      connection?.isEnabled &&
+      connection.credentialsEncrypted &&
+      connection.appCredentialsEncrypted &&
+      connection.appId
+    )) {
       return null;
     }
     return {

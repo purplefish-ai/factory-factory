@@ -41,12 +41,10 @@ async function acquireForPending(
     return null;
   }
   const pending = await services.workspacePRMonitoringService.listPending(target.workspaceId);
-  if (
-    !(
-      (await current(target, services, isCurrent)) &&
-      pending.some((event) => event.prId === target.prId && event.state === 'PENDING')
-    )
-  ) {
+  if (!(
+    (await current(target, services, isCurrent)) &&
+    pending.some((event) => event.prId === target.prId && event.state === 'PENDING')
+  )) {
     return null;
   }
   const bound = await services.sessionDataService.findPRDedicatedSession(target);
@@ -56,12 +54,10 @@ async function acquireForPending(
   if (bound?.providerSessionId) {
     return isBoundDedicatedSession(target, bound) ? bound : null;
   }
-  if (
-    !(
-      (await recipientCanDispatch(target.workspaceId, '', services)) &&
-      (await current(target, services, isCurrent))
-    )
-  ) {
+  if (!(
+    (await recipientCanDispatch(target.workspaceId, '', services)) &&
+    (await current(target, services, isCurrent))
+  )) {
     return null;
   }
   const acquired = await services.sessionDataService.acquirePRDedicatedSession({
@@ -110,12 +106,10 @@ async function bootstrapSession(
   const sessionId = acquired.id;
   const resumeCurrent = services.sessionBackgroundDeliveryService.captureResumeGuard(sessionId);
   const valid = () => isCurrent() && resumeCurrent();
-  if (
-    !(
-      (await recipientCanDispatch(target.workspaceId, sessionId, services)) &&
-      (await current(target, services, valid))
-    )
-  ) {
+  if (!(
+    (await recipientCanDispatch(target.workspaceId, sessionId, services)) &&
+    (await current(target, services, valid))
+  )) {
     return null;
   }
   const existing = await services.sessionDataService.findPRDedicatedSession(target);

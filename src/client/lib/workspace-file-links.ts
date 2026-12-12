@@ -124,12 +124,10 @@ export function resolveWorkspaceFileLink(
   const comparableWorkspaceRoot = usesWindowsPathSemantics
     ? workspaceRoot.toLowerCase()
     : workspaceRoot;
-  if (
-    !(
-      comparableFilePath === comparableWorkspaceRoot ||
-      comparableFilePath.startsWith(`${comparableWorkspaceRoot}/`)
-    )
-  ) {
+  if (!(
+    comparableFilePath === comparableWorkspaceRoot ||
+    comparableFilePath.startsWith(`${comparableWorkspaceRoot}/`)
+  )) {
     return temporaryPath;
   }
 

@@ -522,6 +522,17 @@ describe('fake Codex threads and rollout files', () => {
   });
   const uuidV7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
+  it('returns an empty page when the adapter lists background terminals', async () => {
+    const fake = startFake();
+    const started = await call(fake, 1, 'thread/start', { cwd });
+    const threadId = threadSchema.parse(started.result).thread.id;
+    const response = await call(fake, 2, 'thread/backgroundTerminals/list', {
+      threadId,
+      cursor: null,
+    });
+    expect(response.result).toEqual({ data: [], nextCursor: null });
+  });
+
   it('replays a recorded command with its output in a new process', async () => {
     const env = { CODEX_HOME: temporary() };
     const first = startFake(undefined, env);

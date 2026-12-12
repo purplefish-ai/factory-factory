@@ -343,14 +343,12 @@ const RuntimeOptions = memo(function RuntimeOptions({
 const MobileSettingsSheet = memo(function MobileSettingsSheet(props: RuntimeOptionsProps) {
   const { controls } = props;
   const [open, setOpen] = useState(false);
-  if (
-    !(
-      controls.nativeOptions.length ||
-      controls.showReasoning ||
-      controls.showThinking ||
-      controls.showPlanning
-    )
-  ) {
+  if (!(
+    controls.nativeOptions.length ||
+    controls.showReasoning ||
+    controls.showThinking ||
+    controls.showPlanning
+  )) {
     return null;
   }
   return (

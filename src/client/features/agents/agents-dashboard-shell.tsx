@@ -208,14 +208,12 @@ export function AgentsDashboardShell({
   useLayoutEffect(() => {
     const changed = previousSelection.current !== selectedAgentId;
     previousSelection.current = selectedAgentId;
-    if (
-      !(
-        (revealRequest > handledReveal.current || changed) &&
-        !isLoading &&
-        contentRef.current &&
-        editorRef.current
-      )
-    ) {
+    if (!(
+      (revealRequest > handledReveal.current || changed) &&
+      !isLoading &&
+      contentRef.current &&
+      editorRef.current
+    )) {
       return;
     }
     handledReveal.current = revealRequest;

@@ -264,13 +264,11 @@ export const workspaceInitRouter = router({
       const isRetryableFromReadyWithoutWorktree =
         workspace.status === 'READY' && !workspace.worktreePath;
 
-      if (
-        !(
-          isRetryableFromFailed ||
-          isRetryableFromReadyWarning ||
-          isRetryableFromReadyWithoutWorktree
-        )
-      ) {
+      if (!(
+        isRetryableFromFailed ||
+        isRetryableFromReadyWarning ||
+        isRetryableFromReadyWithoutWorktree
+      )) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
           message: 'Can only retry failed, setup-warning, or missing-worktree initializations',
