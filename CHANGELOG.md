@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- Show GPT-6.3 Astra in the Codex model picker.
+
 ## [0.5.17] - 2026-12-08
 
 ### Added
