@@ -1,6 +1,6 @@
 // `vi.mock('<old path>')` of a module that moved or was deleted keeps running
 // and replaces nothing, so the real module runs in the test and Vitest says
-// nothing (docs/architecture/agent-friendly-codebase.md, principle 3). This
+// nothing. This
 // rule asks the file system whether a repository-path target resolves, the way
 // Vite does for the project's `@/` and `@prisma-gen/` aliases: the path as a
 // file, with one of Vite's default extensions, or as a directory with an index

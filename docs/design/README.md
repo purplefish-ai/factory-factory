@@ -1,9 +1,8 @@
 # Design records
 
-Open proposals. Shipped behavior is in the
-[architecture notes](../architecture/README.md), and the reasons for it in
-[decision records](../decisions/). A proposal's steps do not authorize work
-unless the current task selects them.
+Open proposals. Shipped behavior is in the code and its tests, and the reasons
+for it in [decision records](../decisions/). A proposal's steps do not authorize
+work unless the current task selects them.
 
 - [GitHub webhook intake](github-webhook-intake.md): proposed; polling remains
   the shipped GitHub intake.

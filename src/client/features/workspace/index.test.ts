@@ -1,6 +1,6 @@
 // The workspace barrel is imported by the shell and the board, so anything it
 // re-exports loads eagerly. The route panels and viewers below must stay behind
-// their route and viewer lazy imports (docs/architecture/client-loading.md).
+// their route and viewer lazy imports.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';

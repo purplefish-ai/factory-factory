@@ -45,7 +45,7 @@ export function isNotFoundError(error: QueryStateQuery<unknown>['error']): boole
 
 /**
  * One switch for the loading, error-with-retry, empty and content branches of
- * a query, following the rules in docs/architecture/client-loading.md.
+ * a query.
  */
 export function QueryState<TData>({
   query,

@@ -2,7 +2,7 @@
 // (src/backend/services/job-runner.service.ts), started by its owner and
 // stopped from the shutdown plan in src/backend/application-shutdown.ts. A
 // `setInterval` loop overlaps itself when a tick outlasts the interval, and
-// nothing stops it at shutdown. Steps: docs/recipes/add-background-job.md.
+// nothing stops it at shutdown.
 // Enabled for src/backend, outside tests and test support; the job runner
 // itself is allowed.
 //
@@ -26,7 +26,7 @@ const GLOBALS = new Set(['globalThis', 'global', 'window']);
 const TIMER_MODULES = new Set(['timers', 'node:timers', 'timers/promises', 'node:timers/promises']);
 
 const MESSAGE =
-  'Do not use setInterval for recurring backend work. Register a job with jobRunner (src/backend/services/job-runner.service.ts), start it from its owner and stop it from the shutdown plan in src/backend/application-shutdown.ts; see docs/recipes/add-background-job.md. A timer that is not recurring work goes in lint-rules/rules/no-set-interval.exceptions.json with the reason.';
+  'Do not use setInterval for recurring backend work. Register a job with jobRunner (src/backend/services/job-runner.service.ts), start it from its owner and stop it from the shutdown plan in src/backend/application-shutdown.ts. A timer that is not recurring work goes in lint-rules/rules/no-set-interval.exceptions.json with the reason.';
 
 /** Where an identifier named `setInterval` is a name, not a reference to the timer. */
 function isNameOnly(node) {

@@ -1,7 +1,7 @@
 # Oxlint is the only JavaScript and TypeScript linter
 
 Decided on 2026-12-05; the rules are described in the
-[lint guardrails](../../lint-rules/README.md).
+[lint guardrails](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/lint-rules/README.md).
 
 ## Context
 

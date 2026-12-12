@@ -12,8 +12,6 @@ Completed and superseded plans and specs are preserved at the tag
 and list a directory with
 `git ls-tree -r --name-only docs-archive-2026-11 -- docs/superpowers`.
 
-Use the [documentation index](../README.md) and
-[architecture notes](../architecture/README.md) for current behavior. Do not
+Use the [documentation index](../README.md) for current behavior. Do not
 describe current behavior in a plan or spec; the tests hold it. When an
-implementation changes an invariant or a reason, change the current subsystem
-note.
+implementation changes a reason, record it in a decision record.

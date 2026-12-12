@@ -52,9 +52,8 @@ What polling cannot do:
   trigger exists.
 - **Latency.** The `agent-source-poll` job waits 60 seconds after each cycle and
   reads at most ten pages per repository per cycle, so a backlog takes several
-  cycles
-  ([event orchestration guide](../../src/backend/orchestration/agents/AGENTS.md)).
-  Evaluation then runs on its own five-second cadence.
+  cycles (`src/backend/orchestration/agents/`). Evaluation then runs on its own
+  five-second cadence.
 - **Cost.** Each cycle reads the repository identity for each configured project
   path and at least one events page. That is two or more requests per repository
   per minute, about 120 an hour. Every other `gh` user in the app, such as PR
@@ -229,8 +228,7 @@ trigger `ACTIVE` before the call returns. Generations still `STARTING` are
 completed by the `agent-source-poll` job after each cycle. It makes them
 `ACTIVE` once the baseline resolves, or returns them to `PAUSED` with
 `SOURCE_ERROR`, `SOURCE_RECOVERY_REQUIRED` or, after 30 minutes,
-`ACTIVATION_EXPIRED`
-([agent-definition guide](../../src/backend/services/agent-definition/AGENTS.md)).
+`ACTIVATION_EXPIRED` (`src/backend/services/agent-definition/`).
 
 Slack's planned approach is the model for a push source. Enable shows a nonce; a
 verified human message in each channel proves delivery and supplies a provider
@@ -305,8 +303,7 @@ that catch-up cannot close.
 ### Reset source
 
 For polling, `automation.resetSource({ projectId, connectionId })` acts only
-behind a `RECOVERY_REQUIRED` fence
-([agent-definition guide](../../src/backend/services/agent-definition/AGENTS.md)).
+behind a `RECOVERY_REQUIRED` fence (`src/backend/services/agent-definition/`).
 Repeating it before a fresh head is captured is an idempotent no-op that returns
 zero counts; any other source health is refused. In one ledger transaction it
 pauses every trigger on the connection through the shared `pauseTriggers` helper
@@ -348,7 +345,7 @@ Every row needs changes in four places:
 | Issue edited                                                | `issues.edited`                                      | Already allowed                                            | Each edit is a separate event and could start a run. Needs a "what changed" filter (title or body) and probably a debounce rule before it is safe                                                              |
 | Pull request (opened, labeled, ready for review, and so on) | `pull_request`                                       | New `GITHUB_PULL_REQUEST` trigger type and payload variant | New matcher and starting prompt; polling's PR rows remain control anchors                                                                                                                                      |
 | Comment                                                     | `issue_comment`                                      | New trigger type                                           | Text filter; an automation's own comments would trigger it again, so it needs actor filters (rejected today as `UNSUPPORTED_ACTOR_FILTER`) or self-exclusion                                                   |
-| Review or review comment                                    | `pull_request_review`, `pull_request_review_comment` | New trigger type                                           | Same loop risk; overlaps [PR monitoring](../../src/backend/orchestration/pull-requests/AGENTS.md), which already delivers review feedback and CI failures to sessions that own the PR                          |
+| Review or review comment                                    | `pull_request_review`, `pull_request_review_comment` | New trigger type                                           | Same loop risk; overlaps PR monitoring (`src/backend/orchestration/pull-requests/`), which already delivers review feedback and CI failures to sessions that own the PR                                        |
 | CI                                                          | `check_suite`, `check_run` or `workflow_run`         | New trigger type                                           | Conclusion filter; same overlap with PR monitoring                                                                                                                                                             |
 
 ## Recommendation

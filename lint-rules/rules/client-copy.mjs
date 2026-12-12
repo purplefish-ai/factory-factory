@@ -1,10 +1,9 @@
-// App-owned copy follows docs/architecture/client-copy.md: no "successfully"
-// or exclamation marks in confirmations, no "Are you sure?" or generic
-// "Confirm" in confirmation dialogs, "…" rather than "..." for pending text,
-// and "subagent" with no hyphen. The rule reads JSX text, static strings in
-// JSX children, the copy props below, and the messages passed to `toast` and
-// `runInBackground`. Text inside code elements and strings built at runtime
-// are not checked.
+// App-owned copy has no "successfully" or exclamation marks in confirmations,
+// no "Are you sure?" or generic "Confirm" in confirmation dialogs, "…" rather
+// than "..." for pending text, and "subagent" with no hyphen. The rule reads
+// JSX text, static strings in JSX children, the copy props below, and the
+// messages passed to `toast` and `runInBackground`. Text inside code elements
+// and strings built at runtime are not checked.
 import { isIdentifier } from '../lib/ast.mjs';
 import { jsxTagName } from '../lib/jsx.mjs';
 
@@ -29,31 +28,29 @@ const CHECKS = [
   {
     test: (text) => /\bsuccessfully\b/i.test(text),
     message:
-      'Drop "successfully": a short confirmation such as "PR approved" says the action completed (docs/architecture/client-copy.md).',
+      'Drop "successfully": a short confirmation such as "PR approved" says the action completed.',
   },
   {
     test: (text) => /!\s*$/.test(text),
-    message:
-      'End app copy without an exclamation mark: "PR approved", not "PR approved!" (docs/architecture/client-copy.md).',
+    message: 'End app copy without an exclamation mark: "PR approved", not "PR approved!".',
   },
   {
     test: (text) => /\bare you sure\b/i.test(text),
     message:
-      'Replace "Are you sure?" with the consequence and whether it can be undone, under a "{Verb} {object}?" title (docs/architecture/client-copy.md).',
+      'Replace "Are you sure?" with the consequence and whether it can be undone, under a "{Verb} {object}?" title.',
   },
   {
     test: (text) => text.trim() === 'Confirm',
     message:
-      'Label the confirm button with the operation\'s verb, such as "Archive", "Remove" or "Delete", not a generic "Confirm" (docs/architecture/client-copy.md).',
+      'Label the confirm button with the operation\'s verb, such as "Archive", "Remove" or "Delete", not a generic "Confirm".',
   },
   {
     test: (text) => /[\p{L}\p{N}]\.\.\./u.test(text),
-    message:
-      'Write the ellipsis character "…" instead of three periods: "Loading…", "Saving…" (docs/architecture/client-copy.md).',
+    message: 'Write the ellipsis character "…" instead of three periods: "Loading…", "Saving…".',
   },
   {
     test: (text) => /\bsub-agent/i.test(text),
-    message: 'Write "subagent", with no hyphen (docs/architecture/client-copy.md).',
+    message: 'Write "subagent", with no hyphen.',
   },
 ];
 
@@ -133,7 +130,7 @@ export default {
   meta: {
     docs: {
       description:
-        'Reject app copy that docs/architecture/client-copy.md rules out: "successfully", a trailing "!", "Are you sure", a bare "Confirm", "..." after a word and "sub-agent".',
+        'Reject app copy with "successfully", a trailing "!", "Are you sure", a bare "Confirm", "..." after a word and "sub-agent".',
     },
   },
   create(context) {

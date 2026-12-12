@@ -77,7 +77,7 @@ function isDecisionRecord(path: string): boolean {
 }
 
 const recipeReadmePath = 'docs/recipes/README.md';
-// The parts of a recipe, in order; docs/recipes/README.md defines the format.
+// The parts of a recipe, in order.
 const recipeSections = ['Use when', 'Steps', 'Mistakes this prevents'] as const;
 
 /** A top-level lower-case `.md` file in docs/recipes/, or its README. */

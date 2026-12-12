@@ -1,5 +1,5 @@
-// Pending indicators use the shared Spinner
-// (docs/architecture/client-loading.md#pending-controls).
+// Pending indicators use the shared Spinner, so every pending state looks and
+// is labelled the same.
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import { jsxTagName } from '../lib/jsx.mjs';
 import { hasSpinClass } from '../lib/spin-class.mjs';
@@ -18,7 +18,7 @@ export default {
       return {};
     }
     const message =
-      'Use the shared Spinner (src/components/ui/spinner.tsx) instead of SpinnerGapIcon or animate-spin (docs/architecture/client-loading.md).';
+      'Use the shared Spinner (src/components/ui/spinner.tsx) instead of SpinnerGapIcon or animate-spin.';
     const report = (node, text) => {
       if (hasSpinClass(text)) {
         context.report({ node, message });

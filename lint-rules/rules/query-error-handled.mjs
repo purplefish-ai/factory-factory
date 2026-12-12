@@ -1,12 +1,11 @@
-// A failed request must not read as loading or empty
-// (docs/architecture/client-loading.md). A result passed on whole, such as
+// A failed request must not read as loading or empty. A result passed on whole, such as
 // `<QueryState query={query}>`, or destructured with a rest element is left to
 // its consumer; reads through a local alias are followed. The rule checks that
 // an error field is read, not how it is rendered. It has no exceptions.
 import { memberName } from '../lib/ast.mjs';
 
 // Query result fields that only say the request is unresolved or in flight, and
-// the fields that say it failed (docs/architecture/client-loading.md).
+// the fields that say it failed.
 const QUERY_LOADING_FIELDS = new Set(['isLoading', 'isPending', 'isInitialLoading']);
 const QUERY_ERROR_FIELDS = new Set([
   'error',
@@ -89,7 +88,7 @@ export default {
           context.report({
             node,
             message:
-              'This query reads a loading flag but not `error`, so a failed request reads as loading or empty. Render it with QueryState, or handle `error` (docs/architecture/client-loading.md).',
+              'This query reads a loading flag but not `error`, so a failed request reads as loading or empty. Render it with QueryState, or handle `error`.',
           });
         }
       },

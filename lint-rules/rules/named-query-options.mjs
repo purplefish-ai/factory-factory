@@ -1,6 +1,5 @@
-// Keeps query options in one place
-// (docs/architecture/client-loading.md#query-retries-and-polling). It does not
-// resolve identifiers, so a local numeric constant passes. QueryClient
+// Keeps query options in one place, so retries and polling are set where a
+// reader looks for them. It does not resolve identifiers, so a local numeric constant passes. QueryClient
 // defaults (`queries` and `mutations` objects) and tests are exempt.
 import { isFunction, isMember } from '../lib/ast.mjs';
 

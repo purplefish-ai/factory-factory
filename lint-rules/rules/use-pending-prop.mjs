@@ -1,5 +1,5 @@
-// Button and DropdownMenuItem take `pending` instead of a spinner child
-// (docs/architecture/client-loading.md#pending-controls).
+// Button and DropdownMenuItem take `pending` instead of a spinner child, so the
+// control is disabled and marked busy while it waits.
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import { jsxTagName } from '../lib/jsx.mjs';
 import { hasSpinClass } from '../lib/spin-class.mjs';

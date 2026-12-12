@@ -80,7 +80,7 @@ out of the PR.
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Application code   | Add focused, co-located Vitest tests for changed behavior, including a regression for bugs, and run `pnpm test` (it includes the integration tests). Explain corrections to existing assertions.                                                                |
 | UI                 | Follow the application-code row, update `*.stories.tsx` following the [Storybook conventions](docs/storybook.md), check changed states in Storybook (`pnpm storybook`), and run `pnpm test:storybook`. Run `pnpm test:e2e:mobile` when mobile behavior changes. |
-| User-visible       | Follow the rows above, then drive the change in `pnpm dev:sandbox` ([recipe](docs/recipes/verify-in-app.md)) and begin the PR body's "Driven in the sandbox" section with `Driven:` and what you saw, or `Does not apply:` and why.                             |
+| User-visible       | Follow the rows above, then drive the change in `pnpm dev:sandbox` and begin the PR body's "Driven in the sandbox" section with `Driven:` and what you saw, or `Does not apply:` and why.                                                                       |
 | Prisma schema      | Follow the application-code row. Run `pnpm check:prisma-schema` to regenerate the client before checking code that depends on the new schema. Include any migration (`pnpm db:migrate`) and the regenerated `prisma/generated/` output.                         |
 | Documentation only | Run the shared checks above and verify documented commands against package scripts. Application tests are not needed.                                                                                                                                           |
 
@@ -101,10 +101,9 @@ a `beforeAll` with an explicit timeout, not inside a test's 5-second budget.
 Upstream ACP adapters own their provider protocol schemas; test ACP client
 contracts when upgrading either adapter.
 
-Subsystem guides may name additional focused checks for their contracts. Inspect
-the final diff, report failed or unavailable checks, and never weaken assertions
-or guardrails to pass. Repeat successful checks only after edits or new
-evidence.
+Inspect the final diff, report failed or unavailable checks, and never weaken
+assertions or guardrails to pass. Repeat successful checks only after edits or
+new evidence.
 
 The [pre-commit hook](.husky/pre-commit) runs a subset of these checks on staged
 files. A new worktree runs no hook until `pnpm install` has run in it, and Git
@@ -120,12 +119,9 @@ verification above; report any local skips rather than assuming CI ran.
 2. Make focused changes and follow [verification](#verification).
 3. Document new behavior in its tests, not in a note. Update user-facing
    reference (the README, settings reference, command documentation) when what
-   it lists changes, and guides as the [agent guide](AGENTS.md) says. Inspect
-   the final diff.
-4. Follow the [pre-PR review recipe](docs/recipes/review-before-pr.md) before
-   opening the pull request. The independent pass for higher-risk diffs is
-   advisory during the pilot. Use the checks and review evidence in the body.
-5. Open the pull request ready for review, with a body that follows the
+   it lists changes, and record a decision in `docs/decisions/` when a later
+   reader could not infer the reason. Inspect the final diff.
+4. Open the pull request ready for review, with a body that follows the
    [pull request template](.github/pull_request_template.md). Cubic does not run
    on drafts. Use `--body-file` for multiline `gh pr create` and
    `gh issue create` bodies.
@@ -141,9 +137,8 @@ Write clear, descriptive commit messages:
 
 ### Code Style
 
-Oxlint and Oxfmt enforce style; `pnpm check:fix` applies what they can fix. See
-the [lint guardrails](lint-rules/README.md). To hide mechanical formatting
-commits from blame, run
+Oxlint and Oxfmt enforce style; `pnpm check:fix` applies what they can fix. To
+hide mechanical formatting commits from blame, run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs`.
 
 ## Reporting Issues
