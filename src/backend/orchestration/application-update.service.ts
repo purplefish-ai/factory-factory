@@ -1,6 +1,6 @@
-// The admission gate's rule for new agent work is in
-// src/backend/services/AGENTS.md; why only the supervisor reopens it is in
-// src/backend/services/application-update/AGENTS.md.
+// Code that starts agent work runs it inside `applicationUpdateAdmission.run`,
+// so an update waits for it. Why only the supervisor reopens admission:
+// docs/decisions/2026-11-13-update-admission-reopens-on-the-supervisor.md.
 import { ApplicationError } from '@/backend/lib/application-error';
 import { type ApplicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';

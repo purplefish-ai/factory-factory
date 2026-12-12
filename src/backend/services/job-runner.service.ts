@@ -6,7 +6,8 @@
  * machinery -- a shutdown flag, an in-flight promise, a guard against
  * overlapping ticks, and (in two cases) a cancellable sleep -- and the copies
  * had drifted apart in their details. Each job is registered by the code that
- * owns its work (see "Recurring work" in src/backend/AGENTS.md); do not
+ * owns its work. Its shutdown is wired in `createShutdownPlan` in
+ * src/backend/application-shutdown.ts; do not
  * restate how many jobs exist here, because that number changes. No guide
  * restates the runner's internals; they are documented where they live:
  * `runImmediately` and `computeDelay` on `JobDefinition`, the fresh abort

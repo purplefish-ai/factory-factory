@@ -2,7 +2,6 @@
 // processes, read singleflight and rate-limit and connectivity fast-fail. A
 // `gh` process started anywhere else bypasses all three, so other code calls
 // the capsule's barrel (`@/backend/services/github`).
-// src/backend/services/github/AGENTS.md
 import { relative } from 'node:path';
 import { isProgram, shellCommands, visitProcessCalls } from '../lib/process-call.mjs';
 

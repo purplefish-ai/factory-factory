@@ -1,8 +1,6 @@
 // A test outside a service capsule mocks the capsule through its barrel or a
 // fake from its `testing/` directory, never an internal module by path: when
-// that module moves, the mock silently stops applying
-// (docs/architecture/agent-friendly-codebase.md, principles 2 and 3;
-// src/backend/services/AGENTS.md). A capsule is a directory under
+// that module moves, the mock silently stops applying. A capsule is a directory under
 // src/backend/services/ with an index.ts, read once when the rule loads, so a
 // new capsule needs an editor language server restart; root files there are
 // infrastructure, not capsules. Enabled for test files under src/.

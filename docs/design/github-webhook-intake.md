@@ -53,7 +53,7 @@ What polling cannot do:
 - **Latency.** The `agent-source-poll` job waits 60 seconds after each cycle and
   reads at most ten pages per repository per cycle, so a backlog takes several
   cycles
-  ([event orchestration guide](../../src/backend/orchestration/agents/AGENTS.md)).
+  ([event orchestration guide at 083d1c4a0](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/src/backend/orchestration/agents/AGENTS.md)).
   Evaluation then runs on its own five-second cadence.
 - **Cost.** Each cycle reads the repository identity for each configured project
   path and at least one events page. That is two or more requests per repository
@@ -230,7 +230,7 @@ completed by the `agent-source-poll` job after each cycle. It makes them
 `ACTIVE` once the baseline resolves, or returns them to `PAUSED` with
 `SOURCE_ERROR`, `SOURCE_RECOVERY_REQUIRED` or, after 30 minutes,
 `ACTIVATION_EXPIRED`
-([agent-definition guide](../../src/backend/services/agent-definition/AGENTS.md)).
+([agent-definition guide at 083d1c4a0](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/src/backend/services/agent-definition/AGENTS.md)).
 
 Slack's planned approach is the model for a push source. Enable shows a nonce; a
 verified human message in each channel proves delivery and supplies a provider
@@ -306,7 +306,7 @@ that catch-up cannot close.
 
 For polling, `automation.resetSource({ projectId, connectionId })` acts only
 behind a `RECOVERY_REQUIRED` fence
-([agent-definition guide](../../src/backend/services/agent-definition/AGENTS.md)).
+([agent-definition guide at 083d1c4a0](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/src/backend/services/agent-definition/AGENTS.md)).
 Repeating it before a fresh head is captured is an idempotent no-op that returns
 zero counts; any other source health is refused. In one ledger transaction it
 pauses every trigger on the connection through the shared `pauseTriggers` helper
@@ -342,14 +342,14 @@ Every row needs changes in four places:
   automation would run twice. `list_automation_sources` would also need to
   report whether each repository has a hook.
 
-| Trigger                                                     | Webhook event                                        | Trigger schema                                             | Matcher and other needs                                                                                                                                                                                        |
-| ----------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Issue opened                                                | `issues.opened`                                      | Already allowed in `GITHUB_ISSUE.actions`                  | Label filter means labels at open time, like `reopened`. The natural first target, mainly for issues opened without a label; a labeled new issue is already caught by `labeled` (see authoring guidance above) |
-| Issue edited                                                | `issues.edited`                                      | Already allowed                                            | Each edit is a separate event and could start a run. Needs a "what changed" filter (title or body) and probably a debounce rule before it is safe                                                              |
-| Pull request (opened, labeled, ready for review, and so on) | `pull_request`                                       | New `GITHUB_PULL_REQUEST` trigger type and payload variant | New matcher and starting prompt; polling's PR rows remain control anchors                                                                                                                                      |
-| Comment                                                     | `issue_comment`                                      | New trigger type                                           | Text filter; an automation's own comments would trigger it again, so it needs actor filters (rejected today as `UNSUPPORTED_ACTOR_FILTER`) or self-exclusion                                                   |
-| Review or review comment                                    | `pull_request_review`, `pull_request_review_comment` | New trigger type                                           | Same loop risk; overlaps [PR monitoring](../../src/backend/orchestration/pull-requests/AGENTS.md), which already delivers review feedback and CI failures to sessions that own the PR                          |
-| CI                                                          | `check_suite`, `check_run` or `workflow_run`         | New trigger type                                           | Conclusion filter; same overlap with PR monitoring                                                                                                                                                             |
+| Trigger                                                     | Webhook event                                        | Trigger schema                                             | Matcher and other needs                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Issue opened                                                | `issues.opened`                                      | Already allowed in `GITHUB_ISSUE.actions`                  | Label filter means labels at open time, like `reopened`. The natural first target, mainly for issues opened without a label; a labeled new issue is already caught by `labeled` (see authoring guidance above)                                                                                      |
+| Issue edited                                                | `issues.edited`                                      | Already allowed                                            | Each edit is a separate event and could start a run. Needs a "what changed" filter (title or body) and probably a debounce rule before it is safe                                                                                                                                                   |
+| Pull request (opened, labeled, ready for review, and so on) | `pull_request`                                       | New `GITHUB_PULL_REQUEST` trigger type and payload variant | New matcher and starting prompt; polling's PR rows remain control anchors                                                                                                                                                                                                                           |
+| Comment                                                     | `issue_comment`                                      | New trigger type                                           | Text filter; an automation's own comments would trigger it again, so it needs actor filters (rejected today as `UNSUPPORTED_ACTOR_FILTER`) or self-exclusion                                                                                                                                        |
+| Review or review comment                                    | `pull_request_review`, `pull_request_review_comment` | New trigger type                                           | Same loop risk; overlaps [PR monitoring](https://github.com/purplefish-ai/factory-factory/blob/083d1c4a073fe5f1b088e746cbcad0a3e3655c61/src/backend/orchestration/pull-requests/AGENTS.md) (guide at 083d1c4a0), which already delivers review feedback and CI failures to sessions that own the PR |
+| CI                                                          | `check_suite`, `check_run` or `workflow_run`         | New trigger type                                           | Conclusion filter; same overlap with PR monitoring                                                                                                                                                                                                                                                  |
 
 ## Recommendation
 

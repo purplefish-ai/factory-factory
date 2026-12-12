@@ -1,5 +1,5 @@
-// Memoize a context value or split state from commands
-// (docs/architecture/client-state.md#context-values). Enabled for src/client,
+// Memoize a context value or split state from commands, so consumers do not
+// re-render on every render of the provider. Enabled for src/client,
 // src/components and src/hooks outside tests.
 import { isIdentifier, memberName, staticKeyName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
@@ -92,7 +92,7 @@ export default {
       context.report({
         node,
         message:
-          'A context value built while rendering is a new reference on every render, so every consumer re-renders. Memoize it (useMemo, useStableCallback) or split state from commands (docs/architecture/client-state.md).',
+          'A context value built while rendering is a new reference on every render, so every consumer re-renders. Memoize it (useMemo, useStableCallback) or split state from commands.',
       });
     return {
       JSXOpeningElement(node) {

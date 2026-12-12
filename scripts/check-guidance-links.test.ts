@@ -5,12 +5,7 @@ import {
   parseTopLevelTree,
   topLevelNames,
 } from './check-guidance';
-import {
-  checkCodeAnchors,
-  checkIndexes,
-  checkPnpmCommands,
-  pnpmScriptName,
-} from './check-guidance-links';
+import { checkCodeAnchors, checkPnpmCommands, pnpmScriptName } from './check-guidance-links';
 import { removeTemporaryRepositories, repositoryWith } from './check-guidance.test-support';
 
 afterEach(removeTemporaryRepositories);
@@ -136,53 +131,17 @@ describe('pnpm commands in Markdown', () => {
   });
 });
 
-describe('indexes', () => {
-  const recipe = '# R\n';
-
-  test('accepts notes and recipes their README links, with or without ./ and anchors', () => {
-    const repository = repositoryWith({
-      'docs/architecture/README.md': '[a](./a.md) and [b](b.md#part)\n',
-      'docs/architecture/a.md': '# A\n',
-      'docs/architecture/b.md': '# B\n',
-      'docs/recipes/README.md': '| [run](run.md) | when |\n',
-      'docs/recipes/run.md': recipe,
-    });
-
-    expect(checkIndexes(repository)).toEqual([]);
-  });
-
-  test('rejects a note or recipe its README does not link', () => {
-    const repository = repositoryWith({
-      'docs/architecture/README.md': '[a](./a.md); `b.md` is only named.\n',
-      'docs/architecture/a.md': '# A\n',
-      'docs/architecture/b.md': '# B\n',
-      'docs/recipes/README.md': '| Recipe | Use when |\n',
-      'docs/recipes/run.md': recipe,
-      'docs/recipes/Upper.md': recipe,
-    });
-
-    expect(checkIndexes(repository).map(formatGuidanceViolation)).toEqual([
-      'docs/architecture/b.md: indexes: is not linked from docs/architecture/README.md. Fix: add a row linking it to the table in docs/architecture/README.md, saying what it covers or when to use it.',
-      'docs/recipes/run.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
-      'docs/recipes/Upper.md: indexes: is not linked from docs/recipes/README.md. Fix: add a row linking it to the table in docs/recipes/README.md, saying what it covers or when to use it.',
-    ]);
-  });
-});
-
 describe('wiring', () => {
-  test('the guidance check runs the anchor, command and index rules', () => {
+  test('the guidance check runs the anchor and command rules', () => {
     const repository = repositoryWith({
       'package.json': JSON.stringify({ scripts: {} }),
       'docs/guide.md': '# Guide\n\nRun `pnpm gone`.\n',
-      'docs/architecture/README.md': '# Notes\n',
-      'docs/architecture/orphan.md': '# Orphan\n',
       'scripts/tool.ts': '// docs/guide.md#gone\n',
     });
 
     expect(checkGuidance(repository, {}).map((violation) => violation.rule)).toEqual([
       'anchors',
       'commands',
-      'indexes',
     ]);
   });
 });

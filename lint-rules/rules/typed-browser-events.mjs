@@ -9,7 +9,7 @@
 // custom-named event given as a literal (one with `-` or `:` in its name;
 // standard DOM event names have neither). Enabled for src/client,
 // src/components, src/hooks and src/lib; tests, test helpers and stories may
-// dispatch directly. Guide: docs/architecture/client-state.md#window-events.
+// dispatch directly.
 import { isIdentifier, memberName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './typed-browser-events.exceptions.json' with { type: 'json' };

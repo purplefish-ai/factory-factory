@@ -1,5 +1,5 @@
-// Refs are written in effects and handlers, not while rendering
-// (docs/architecture/client-state.md). Enabled for src/client, src/components
+// Refs are written in effects and handlers, not while rendering: React may
+// render without committing, or render twice. Enabled for src/client, src/components
 // and src/hooks outside tests.
 import { isFunction, isIdentifier, memberName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';

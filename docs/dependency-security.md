@@ -55,8 +55,7 @@ the same review.
 ## Upgrade compatibility
 
 - If an upgrade fails `src/client/data/query-core-commit-contract.test.ts`,
-  adapt the workspace cache reconciler and the
-  [client data layer guide](../src/client/data/AGENTS.md), not the assertions.
+  adapt the workspace cache reconciler, not the assertions.
 - The workspace side-panel closing animation needs fractional flex growth, which
   `react-resizable-panels` 4.27.0 lacked: the chat panel kept its open share as
   the sidebar closed, then jumped to full width. 4.27.0 shipped in #3475 without

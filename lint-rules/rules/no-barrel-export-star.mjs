@@ -1,6 +1,6 @@
 // A feature's index.ts is its public API, so it names each export: `export *`
 // would make every symbol of a module public, internals included, and hide what
-// other features actually use (src/client/features/AGENTS.md#public-api).
+// other features actually use.
 // `.oxlintrc.json` enables it for feature barrels only.
 export default {
   meta: {

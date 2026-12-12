@@ -6,8 +6,8 @@
 import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url)).replaceAll('\\', '/');
-const TEST_SUPPORT_DIRECTORY = /(?:^|\/)(?:testing|test-utils)\//u;
-const TEST_SUPPORT_FILE =
+export const TEST_SUPPORT_DIRECTORY = /(?:^|\/)(?:testing|test-utils)\//u;
+export const TEST_SUPPORT_FILE =
   /\.(?:test|spec|stories|test-helpers|test-support|test-harness|story-fixtures|fixture)\.[cm]?[jt]sx?$/u;
 
 /**

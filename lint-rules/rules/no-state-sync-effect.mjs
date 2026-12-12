@@ -1,6 +1,6 @@
 // State known while rendering is derived, reset with `key` or adjusted during
-// render, not synced in an effect (docs/architecture/client-state.md). Enabled
-// for src/client, src/components and src/hooks outside tests and stories.
+// render, not synced in an effect, which shows the previous value for one
+// commit. Enabled for src/client, src/components and src/hooks outside tests and stories.
 import { isFunction, memberName } from '../lib/ast.mjs';
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './no-state-sync-effect.exceptions.json' with { type: 'json' };
@@ -101,7 +101,7 @@ export default {
         context.report({
           node,
           message:
-            'This effect only sets state from values known while rendering, so the previous state shows for one commit. Derive the value, reset with `key`, or adjust state during render (docs/architecture/client-state.md).',
+            'This effect only sets state from values known while rendering, so the previous state shows for one commit. Derive the value, reset with `key`, or adjust state during render.',
         });
       },
     };

@@ -44,11 +44,10 @@ tab to another control after choosing a color. Linear credentials and their
 validated team are submitted together with Save.
 
 Scheduled automations are managed from **Automations** in the sidebar. The
-management page replaces the former Periodic Tasks settings editor. See the
-[periodic-task capsule guide](../src/backend/services/periodic-task/AGENTS.md)
-for schedule and run behavior. Event automations created from chat are listed on
-the Automations page too, start paused, and run only after you select Enable;
-see [current limits](#current-event-automation-limits).
+management page replaces the former Periodic Tasks settings editor. Event
+automations created from chat are listed on the Automations page too, start
+paused, and run only after you select Enable; see
+[current limits](#current-event-automation-limits).
 
 ## Slack automations
 
@@ -257,8 +256,7 @@ retain their legacy behavior and report no versioned coverage declaration.
 Archived workspaces no longer keep their original attachments or a successful
 setup log, so their exports normally omit them. Rows not yet cleaned up still
 export both, and archived rows imported from an older backup lose them on a
-later cleanup run (see
-[data backup guide](../src/backend/orchestration/data-backup/AGENTS.md)).
+later cleanup run.
 
 The current-session result and its exact JSON download include partial-coverage
 warnings and, for v8, the file's manifest. Four numeric primary counters and the
