@@ -15,18 +15,12 @@ import { IdentifiedPlanPanels, TodoPanel } from './todo-panel';
 import type { TranscriptDisplayProps } from './transcript-display.types';
 import { useTodoTracker } from './use-todo-tracker';
 
-function lastThinkingId(messages: GroupedMessageItem[]) {
-  let lastThinkingMessageId: string | null = null;
-  for (const item of messages) {
-    if (isToolSequence(item) || !item.message || !isStreamEventMessage(item.message)) {
-      continue;
-    }
-    const event = item.message.event;
-    if (event?.type === 'content_block_start' && event.content_block.type === 'thinking') {
-      lastThinkingMessageId = item.id;
-    }
+function isThinkingStart(item: GroupedMessageItem) {
+  if (isToolSequence(item) || !item.message || !isStreamEventMessage(item.message)) {
+    return false;
   }
-  return lastThinkingMessageId;
+  const event = item.message.event;
+  return event?.type === 'content_block_start' && event.content_block.type === 'thinking';
 }
 
 function classifyPRUpdate(item: GroupedMessageItem, queuedIds?: ReadonlySet<string>) {
@@ -45,25 +39,39 @@ function classifyPRUpdate(item: GroupedMessageItem, queuedIds?: ReadonlySet<stri
 export function useTranscriptLayout(props: TranscriptDisplayProps, hasHeader: boolean) {
   return useMemo(() => {
     let queuedPRUpdate: GroupedMessageItem | undefined;
-    const messages = props.messages.filter((item) => {
+    const messages: GroupedMessageItem[] = [];
+    const keys = hasHeader ? ['transcript:header'] : [];
+    let lastThinkingMessageId: string | null = null;
+    // Track only the small set of outstanding sends. Even history hidden
+    // during hydration can confirm one, so reconcile before filtering.
+    const pendingMessageIds = new Set(props.pendingMessages?.keys());
+    for (const item of props.messages) {
+      if (pendingMessageIds.size) {
+        pendingMessageIds.delete(item.id);
+      }
       if (props.loadingSession && !props.queuedMessageIds?.has(item.id)) {
-        return false;
+        continue;
       }
       const prState = classifyPRUpdate(item, props.queuedMessageIds);
       if (prState === 'queued') {
         queuedPRUpdate ??= item;
       }
-      return prState === null;
-    });
-    // Keep unconfirmed sends separate from authoritative transcript state. Snapshots
-    // and replay can replace history without hiding a send still in flight.
-    const confirmedIds = new Set(props.messages.map((item) => item.id));
-    const pendingMessageIds = new Set<string>();
-    for (const [id, content] of props.pendingMessages ?? []) {
-      if (confirmedIds.has(id) || (content.sessionId && content.sessionId !== props.sessionId)) {
+      if (prState !== null) {
         continue;
       }
-      pendingMessageIds.add(id);
+      if (isThinkingStart(item)) {
+        lastThinkingMessageId = item.id;
+      }
+      messages.push(item);
+      keys.push(item.id);
+    }
+    for (const id of pendingMessageIds) {
+      const content = props.pendingMessages?.get(id);
+      if (!content || (content.sessionId && content.sessionId !== props.sessionId)) {
+        pendingMessageIds.delete(id);
+        continue;
+      }
+      keys.push(id);
       messages.push({
         id,
         source: 'user',
@@ -73,10 +81,8 @@ export function useTranscriptLayout(props: TranscriptDisplayProps, hasHeader: bo
         order: QUEUED_MESSAGE_ORDER_BASE + messages.length,
       });
     }
-    const lastThinkingMessageId = lastThinkingId(messages);
-    const keys = messages.length ? messages.map((item) => item.id) : ['transcript:status'];
-    if (hasHeader) {
-      keys.unshift('transcript:header');
+    if (!messages.length) {
+      keys.push('transcript:status');
     }
     return {
       messages,

@@ -1,6 +1,7 @@
 import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import type { VirtualItem } from '@tanstack/react-virtual';
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
+import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { type ChatMessage, type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import { getInboxNotification } from './agent-activity/message-renderers/workspace-inbox-notification';
 
@@ -32,21 +33,26 @@ export function StickyUserMessage({
   enabled,
   onJump,
 }: Props) {
-  const prompts = useMemo(
-    () =>
-      messages.flatMap((item, index) =>
+  const prompts = useMemo(() => {
+    const result: { message: ChatMessage; index: number }[] = [];
+    if (!enabled) {
+      return result;
+    }
+    messages.forEach((item, index) => {
+      if (
         !isToolSequence(item) &&
         item.source === 'user' &&
-        !getInboxNotification(item) &&
         !queuedMessageIds?.has(item.id) &&
-        !pendingMessageIds.has(item.id)
-          ? [{ message: item, index: index + headerOffset }]
-          : []
-      ),
-    [messages, headerOffset, queuedMessageIds, pendingMessageIds]
-  );
+        !pendingMessageIds.has(item.id) &&
+        !getInboxNotification(item)
+      ) {
+        result.push({ message: item, index: index + headerOffset });
+      }
+    });
+    return result;
+  }, [enabled, messages, headerOffset, queuedMessageIds, pendingMessageIds]);
   const [message, setMessage] = useState<ChatMessage | null>(null);
-  const update = useCallback(() => {
+  const update = useStableCallback(() => {
     if (!(enabled && viewport)) {
       setMessage(null);
       return;
@@ -63,16 +69,16 @@ export function StickyUserMessage({
       (prompt.index < clearedRow.index ||
         (prompt.index === clearedRow.index && clearedRow.end <= top - PIN_CLEARANCE));
     setMessage(passed ? prompt.message : null);
-  }, [viewport, engine, enabled, prompts]);
+  });
   // Recheck after measurements, history prepends, and newly sent messages, too.
   useLayoutEffect(update);
   useLayoutEffect(() => {
-    if (!viewport) {
+    if (!enabled || !viewport) {
       return;
     }
     viewport.addEventListener('scroll', update, { passive: true });
     return () => viewport.removeEventListener('scroll', update);
-  }, [viewport, update]);
+  }, [enabled, viewport, update]);
   if (!(enabled && message)) {
     return null;
   }
