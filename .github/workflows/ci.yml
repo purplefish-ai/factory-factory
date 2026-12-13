@@ -1,17 +1,23 @@
 name: CI
 
+# Pull requests and the merge queue gate merges. Pushes to main run no CI: the
+# queue already tested the exact commit that lands. A nightly run on main runs
+# every job instead, refreshes the main-scoped caches and test timing snapshot
+# that pull requests restore, and opens an issue when it fails.
+# warm-caches.yml refreshes the dependency caches when a merge changes them.
 on:
   pull_request:
-  push:
-    branches: [main]
   merge_group:
     types: [checks_requested]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
-# Supersede older revisions of each PR only. Every other run (push to main, merge
-# queue) has its own group and is never cancelled, so each commit on main gets a
-# verdict.
+# Supersede older revisions of each PR only. Every other run (merge queue,
+# nightly, manual dispatch) has its own group and is never cancelled, so each
+# queue entry and each nightly run gets a verdict.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -85,15 +91,22 @@ jobs:
       - name: Check generated Prisma client is committed
         run: pnpm check:prisma-generated
 
-      # The same command contributors run locally: lint (including the inline
-      # suppression policy), format, file lengths, environment access, relative
-      # imports, ownership, FK indexes, migration drift, dependencies, Knip and
-      # unused code. Add new local checks to the package script, not here.
+      # The type checker's incremental build info from the latest run on this
+      # branch or the base branch. It records each file's content hash, so a
+      # stale copy only saves work: changed files are checked again. Each run
+      # saves its own copy under a new key.
+      - name: Restore type-check build info
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/tsc/typecheck.tsbuildinfo
+          key: ff-typecheck-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ff-typecheck-v1-
+
+      # The same command contributors and the pre-push hook run: every check
+      # in package.json's `check` script, type check included, at once. Add new
+      # local checks to that script, not here.
       - name: Run verification checks
         run: pnpm check
-
-      - name: Run TypeScript check
-        run: pnpm typecheck
 
   build:
     name: Build work
@@ -286,7 +299,15 @@ jobs:
   # The browser-driven sandbox specs, split by Playwright project
   # (playwright.sandbox.config.ts): `restart` runs the restart and crash specs,
   # `general` every other spec, a new file included. Each shard starts its own
-  # sandbox. `Smoke` joins them. Nothing else waits for them.
+  # sandbox. They run on pull requests and nightly runs, not in the merge queue,
+  # and CI does not wait for them.
+  #
+  # Not yet blocking. The bar for making them block: 20 consecutive nightly runs
+  # of CI on main (scheduled, or dispatched by hand on main), counted from the
+  # first nightly run, in which every smoke shard passed. A run whose
+  # conclusion is cancelled counts neither way. To promote them, add
+  # `smoke-shards` to the CI job's `needs` and BLOCKING (selected by `sandbox`)
+  # and stop select-ci.mjs skipping them in the merge queue.
   smoke-shards:
     name: Smoke shard (${{ matrix.shard }})
     needs: changes
@@ -351,9 +372,9 @@ jobs:
 
   # The other Playwright suites, one leg per playwright.<suite>.config.ts. A
   # pull request runs the suites whose files it changes (browserSuites in
-  # .github/scripts/select-ci.mjs); a push to main runs every one. Each starts
-  # its own frontend-only Vite or Storybook server. Not a required check, and
-  # nothing waits for it.
+  # .github/scripts/select-ci.mjs); a nightly run runs every one, and the merge
+  # queue none. Each starts its own frontend-only Vite or Storybook server. Not
+  # blocking: CI does not wait for it.
   browser-suites:
     name: Browser suite (${{ matrix.suite }})
     needs: changes
@@ -557,113 +578,92 @@ jobs:
       - name: Report Coverage
         if: always() && github.event_name == 'pull_request'
         uses: davelosert/vitest-coverage-report-action@74c2d9210b4fc44c84d8213f61d7ec99837b7aa0 # v2.13.2
-  require-build:
-    name: Build
+
+  # The one required check. It passes only when `changes` succeeded and every
+  # blocking job either succeeded or was skipped because the selection said it
+  # was irrelevant; anything else, a cancelled job included, fails it. To make a
+  # job block merges, add it to both `needs` and BLOCKING; scripts/ci-gate.test.ts
+  # keeps them in step. The smoke shards and browser suites are deliberately
+  # absent: they report on pull requests and nightly runs but never block.
+  ci:
+    name: CI
     if: always()
-    needs: [changes, build, minimum-node]
+    needs: [changes, checks, build, minimum-node, storybook, storybook-tests, test]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
       - name: Require successful work or an explicit irrelevant-change decision
         env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.app }}
-          WORK_RESULT: ${{ needs.build.result }}
+          NEEDS: ${{ toJSON(needs) }}
+          # Each blocking job, then the `changes` output that selects it, or
+          # `always` for a job that runs on every change. `test` joins the
+          # test shards and fails unless every shard passed.
+          BLOCKING: |
+            checks always
+            build app
+            minimum-node app
+            storybook storybook
+            storybook-tests storybook
+            test app
         run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
+          selection=$(jq -r '.changes.result // "missing"' <<<"$NEEDS")
+          if [ "$selection" != success ]; then
+            echo "::error::Select CI jobs concluded $selection, not success"
+            exit 1
+          fi
+          status=0
+          while read -r job selector; do
+            [ -n "$job" ] || continue
+            result=$(jq -r --arg job "$job" '.[$job].result // "missing"' <<<"$NEEDS")
+            if [ "$selector" = always ]; then
+              selected=true
+            else
+              selected=$(jq -r --arg key "$selector" '.changes.outputs[$key] // "missing"' <<<"$NEEDS")
+            fi
+            case "$selected:$result" in
+              true:success | false:skipped) echo "$job: selected=$selected result=$result" ;;
+              *)
+                echo "::error::Unexpected CI result for $job: selected=$selected result=$result"
+                status=1
+                ;;
+            esac
+          done <<<"$BLOCKING"
+          exit "$status"
 
-      - name: Require minimum runtime compatibility
-        env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.app }}
-          WORK_RESULT: ${{ needs.minimum-node.result }}
-        run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
-
-  require-storybook:
-    name: Storybook Build
-    if: always()
-    needs: [changes, storybook]
+  # A failed scheduled run notifies only whoever last edited the cron line, so a
+  # failing nightly run opens one labelled issue, or comments on the open one,
+  # and a later passing nightly run closes it. The smoke shards and browser
+  # suites count here, though not in CI.
+  nightly-report:
+    name: Report the nightly run
+    needs: [ci, smoke-shards, browser-suites]
+    # Forks with schedules enabled skip this rather than open issues.
+    if: ${{ !cancelled() && github.event_name == 'schedule' && github.repository == 'purplefish-ai/factory-factory' }}
     runs-on: ubuntu-latest
-    permissions: {}
+    timeout-minutes: 5
+    permissions:
+      issues: write
     steps:
-      - name: Require successful work or an explicit irrelevant-change decision
+      - name: Open, update or close the nightly failure issue
         env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.storybook }}
-          WORK_RESULT: ${{ needs.storybook.result }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+          RESULTS: 'CI: ${{ needs.ci.result }}, smoke shards: ${{ needs.smoke-shards.result }}, browser suites: ${{ needs.browser-suites.result }}'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
         run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
-
-  require-storybook-tests:
-    name: Storybook Tests
-    if: always()
-    needs: [changes, storybook-tests]
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Require successful work or an explicit irrelevant-change decision
-        env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.storybook }}
-          WORK_RESULT: ${{ needs.storybook-tests.result }}
-        run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
-
-  require-test:
-    name: Test
-    if: always()
-    needs: [changes, test]
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Require successful work or an explicit irrelevant-change decision
-        env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.app }}
-          WORK_RESULT: ${{ needs.test.result }}
-        run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
-
-  # Not yet a required check. The bar for requiring it: 20 consecutive push
-  # runs of CI on main, counted from the merge that added this job, whose
-  # `Smoke` passed. A run whose conclusion is cancelled counts neither way (its
-  # `Smoke` job concludes failure, so read the run's conclusion, not the job's).
-  require-smoke:
-    name: Smoke
-    if: always()
-    needs: [changes, smoke-shards]
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - name: Require successful work or an explicit irrelevant-change decision
-        env:
-          SELECTION_RESULT: ${{ needs.changes.result }}
-          SELECTED: ${{ needs.changes.outputs.sandbox }}
-          WORK_RESULT: ${{ needs.smoke-shards.result }}
-        run: |
-          test "$SELECTION_RESULT" = success
-          case "$SELECTED:$WORK_RESULT" in
-            true:success|false:skipped) ;;
-            *) echo "Unexpected CI result: selected=$SELECTED result=$WORK_RESULT"; exit 1 ;;
-          esac
+          set -euo pipefail
+          label=nightly-ci-failure
+          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ "$FAILED" = true ]; then
+            body="The nightly CI run on main failed at $SHA ($RESULTS): $RUN_URL"
+            if [ -n "$number" ]; then
+              gh issue comment "$number" --body "$body"
+            else
+              gh label create "$label" --color B60205 --description 'The nightly CI run on main failed' --force
+              gh issue create --title 'Nightly CI is failing on main' --label "$label" --body "$body"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --comment "The nightly CI run on main passed at $SHA: $RUN_URL"
+          fi

@@ -9,6 +9,7 @@ import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import { IssueCard } from './issue-card';
 
 const mocks = vi.hoisted(() => ({
+  cardRender: vi.fn(),
   listForProjectInvalidateMock: vi.fn(),
   getSetDataMock: vi.fn(),
   createWorkspaceRequest: vi.fn(),
@@ -80,8 +81,10 @@ vi.mock('@/client/data/trpc', () => ({
 }));
 
 vi.mock('@/components/ui/card', () => ({
-  Card: ({ children, ...props }: import('react').HTMLAttributes<HTMLDivElement>) =>
-    createElement('div', props, children),
+  Card: ({ children, ...props }: import('react').HTMLAttributes<HTMLDivElement>) => {
+    mocks.cardRender();
+    return createElement('div', props, children);
+  },
   CardContent: ({ children, ...props }: import('react').HTMLAttributes<HTMLDivElement>) =>
     createElement('div', props, children),
   CardHeader: ({ children, ...props }: import('react').HTMLAttributes<HTMLDivElement>) =>
@@ -182,6 +185,32 @@ afterEach(() => {
 });
 
 describe('IssueCard', () => {
+  it('skips unchanged issues on board updates and shows edits', () => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const issue: NormalizedIssue = {
+      id: 'github-42',
+      provider: 'github',
+      title: 'Fix login',
+      displayId: '#42',
+      url: 'https://github.com/acme/repo/issues/42',
+      author: 'octocat',
+      createdAt: '2026-03-14T12:00:00.000Z',
+      githubIssueNumber: 42,
+    };
+    const render = (value: NormalizedIssue) =>
+      actFlushSync(() => root.render(<IssueCard projectId="project-1" issue={value} />));
+    render(issue);
+    mocks.cardRender.mockClear();
+    render(issue);
+    // A provider refresh normalizes every issue into a new object.
+    render({ ...issue });
+    render({ ...issue, title: 'Updated title' });
+    expect(container.textContent).toContain('Updated title');
+    expect(mocks.cardRender).toHaveBeenCalledTimes(1);
+    actFlushSync(() => root.unmount());
+  });
+
   it('keeps the title clickable without a link underline on hover', () => {
     const { container, root } = renderCard();
     const title = container.querySelector('button[aria-label="Start Fix login redirect"]');

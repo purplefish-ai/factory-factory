@@ -54,7 +54,7 @@ test('wires the file length commands into package guardrails', () => {
 
   expect(scripts['check:file-length']).toBe('tsx scripts/check-file-length.ts');
   expect(scripts['check:file-length:update']).toBe('tsx scripts/check-file-length.ts --update');
-  expect(scripts.check).toContain('pnpm check:file-length');
+  expect(scripts.check.split(' ')).toContain('check:file-length');
 });
 
 afterEach(() => {

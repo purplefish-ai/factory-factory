@@ -53,7 +53,7 @@ describe('wiring', () => {
       .parse(JSON.parse(readFileSync('package.json', 'utf8')));
 
     expect(scripts['check:guidance']).toBe('tsx scripts/check-guidance.ts');
-    expect(scripts.check.split(' && ')).toContain('pnpm check:guidance');
+    expect(scripts.check.split(' ')).toContain('check:guidance');
   });
 
   test('gives the CI checks job the merge parents it compares ceilings against', () => {

@@ -3,6 +3,7 @@ import { type Virtualizer, type VirtualizerOptions } from '@tanstack/react-virtu
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { ScrollToBottom } from './chat-transcript';
 import { createTranscriptPositioner } from './transcript-scroll-position';
 import type { TranscriptScrollState } from './transcript-scroll.types';
 import { useTranscriptScroll } from './use-transcript-scroll';
@@ -33,20 +34,26 @@ let container: HTMLDivElement;
 let viewport: HTMLDivElement;
 let engine: Virtualizer<HTMLDivElement, HTMLDivElement>;
 let width: number;
-let hasContentBelow: boolean;
+function buttonVisible() {
+  return container.querySelector('button') !== null;
+}
 
+const scrollRender = vi.fn();
 function Probe() {
-  ({ engine, hasContentBelow } = useTranscriptScroll(viewport, ['row'], {
+  scrollRender();
+  const scroll = useTranscriptScroll(viewport, ['row'], {
     identity: 'test',
     active: false,
     ready: true,
     initialIntent: 'reading',
     initialPosition: null,
-  }));
-  return null;
+  });
+  engine = scroll.engine;
+  return <ScrollToBottom viewport={viewport} jumpToLatest={scroll.jumpToLatest} />;
 }
 
 function KeysProbe({ keys }: { keys: string[] }) {
+  scrollRender();
   ({ engine } = useTranscriptScroll(viewport, keys, {
     identity: 'keys',
     active: true,
@@ -153,37 +160,57 @@ it('waits for remeasurement when a mounted row changes height', () => {
   expect(measured()).toBe(true);
 });
 
+it('renders once per row append or replacement', async () => {
+  await act(() => root.render(<KeysProbe keys={['a']} />));
+  scrollRender.mockClear();
+  await act(() => root.render(<KeysProbe keys={['a', 'b']} />));
+  await act(() => root.render(<KeysProbe keys={['a', 'c']} />));
+  expect(scrollRender).toHaveBeenCalledTimes(2);
+});
+
+it('keeps scroll button visibility changes local to the button', async () => {
+  Object.defineProperty(viewport, 'clientHeight', { value: 200 });
+  Object.defineProperty(viewport, 'scrollHeight', { value: 600 });
+  scrollRender.mockClear();
+  for (const top of [0, 400, 100, 400]) {
+    viewport.scrollTop = top;
+    await act(() => viewport.dispatchEvent(new Event('scroll')));
+    expect(buttonVisible()).toBe(top < 400);
+  }
+  expect(scrollRender).toHaveBeenCalledTimes(0);
+});
+
 it('tracks content below the viewport through scrolling and layout changes', async () => {
   let height = 200;
   let contentHeight = 200;
   Object.defineProperty(viewport, 'clientHeight', { get: () => height });
   Object.defineProperty(viewport, 'scrollHeight', { get: () => contentHeight });
   await act(() => root.render(<Probe />));
-  expect(hasContentBelow).toBe(false);
+  expect(buttonVisible()).toBe(false);
 
   contentHeight = 600;
   await act(() => root.render(<Probe />));
-  expect(hasContentBelow).toBe(true);
+  expect(buttonVisible()).toBe(true);
 
   viewport.scrollTop = 400;
   await act(() => viewport.dispatchEvent(new Event('scroll')));
-  expect(hasContentBelow).toBe(false);
+  expect(buttonVisible()).toBe(false);
 
   viewport.scrollTop = 100;
   await act(() => viewport.dispatchEvent(new Event('scroll')));
-  expect(hasContentBelow).toBe(true);
+  expect(buttonVisible()).toBe(true);
 
   height = 600;
   await act(() => root.render(<Probe />));
-  expect(hasContentBelow).toBe(false);
+  expect(buttonVisible()).toBe(false);
 
   height = 200;
   viewport.scrollTop = 0;
   await act(() => root.render(<Probe />));
-  expect(hasContentBelow).toBe(true);
+  expect(buttonVisible()).toBe(true);
   contentHeight = 200;
   await act(() => root.render(<Probe />));
-  expect(hasContentBelow).toBe(false);
+  expect(buttonVisible()).toBe(false);
 });
 
 it('keeps virtualizer key callbacks stable until the row keys change', async () => {

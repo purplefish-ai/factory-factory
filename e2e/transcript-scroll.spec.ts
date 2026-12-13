@@ -7,6 +7,25 @@ function gap(viewport: Locator) {
   );
 }
 
+// Wheel input and the virtualizer's row measurements can finish on different
+// frames. Take the baseline for a resize or prepend only after both settle.
+async function waitForStableGeometry(viewport: Locator) {
+  await viewport.evaluate(async (element) => {
+    let previous = '';
+    let stableFrames = 0;
+    for (let frame = 0; frame < 120; frame++) {
+      await new Promise(requestAnimationFrame);
+      const current = `${element.scrollTop}:${element.scrollHeight}`;
+      stableFrames = current === previous ? stableFrames + 1 : 0;
+      previous = current;
+      if (stableFrames >= 6) {
+        return;
+      }
+    }
+    throw new Error('Reading geometry did not settle');
+  });
+}
+
 test('the first populated frame follows the measured tail', async ({ page }) => {
   await recordFirstMessageFrame(page);
   await page.goto('/__transcript-scroll');
@@ -434,6 +453,7 @@ test('header image sizing and text wrapping preserve follow or keyed reading int
   await viewport.hover();
   await page.mouse.wheel(0, -700);
   await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeVisible();
+  await waitForStableGeometry(viewport);
   const anchor = await readingAnchor(viewport);
   const readingExtent = await spacer.evaluate((element) => element.getBoundingClientRect().height);
   await page.getByRole('button', { name: 'Resize image header', exact: true }).click();
@@ -513,22 +533,7 @@ test('thinking wrapping and completion do not move the conversation', async ({ p
   await viewport.hover();
   await page.mouse.wheel(0, -500);
   await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeVisible();
-  // Wheel input and newly mounted row measurements can finish on later frames.
-  // Capture only once both have settled, before applying thinking updates.
-  await viewport.evaluate(async (element) => {
-    let previous = '';
-    let stableFrames = 0;
-    for (let frame = 0; frame < 120; frame++) {
-      await new Promise(requestAnimationFrame);
-      const current = `${element.scrollTop}:${element.scrollHeight}`;
-      stableFrames = current === previous ? stableFrames + 1 : 0;
-      previous = current;
-      if (stableFrames >= 6) {
-        return;
-      }
-    }
-    throw new Error('Reading geometry did not settle');
-  });
+  await waitForStableGeometry(viewport);
   const reading = await geometry();
   await page.getByRole('button', { name: 'Change thinking', exact: true }).click();
   await expect.poll(geometry).toEqual(reading);
@@ -618,6 +623,7 @@ test('failed older history stays visible until an explicit retry', async ({ page
   await expect.poll(() => gap(viewport)).toBeLessThanOrEqual(1);
   await viewport.hover();
   await page.mouse.wheel(0, -100_000);
+  await expect(page.getByRole('button', { name: 'Scroll to bottom', exact: true })).toBeVisible();
   await viewport.evaluate((element) => {
     // Pair the synthetic movement with user input, as a wheel/scrollbar would.
     element.dispatchEvent(new WheelEvent('wheel', { deltaY: -1 }));
@@ -652,22 +658,7 @@ test('paging adjacent tools preserves the expanded existing group and its anchor
   const toggle = group.locator('button[aria-expanded]').first();
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  // Expansion and the wheel interaction can finish on later frames. Capture
-  // the anchor only after the original content has settled.
-  await viewport.evaluate(async (element) => {
-    let previous = '';
-    let stable = 0;
-    for (let frame = 0; frame < 120; frame++) {
-      await new Promise(requestAnimationFrame);
-      const current = `${element.scrollTop}:${element.scrollHeight}`;
-      stable = current === previous ? stable + 1 : 0;
-      previous = current;
-      if (stable >= 6) {
-        return;
-      }
-    }
-    throw new Error('Expanded tool geometry did not settle');
-  });
+  await waitForStableGeometry(viewport);
   const relativeTop = () =>
     group.evaluate(
       (element) =>

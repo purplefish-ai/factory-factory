@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { normalizeGitHubIssue } from '@/client/lib/issue-normalization';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
-import { filterBoardWorkspaces, sortBoardWorkspaces } from './board-view';
+import {
+  filterBoardIssues,
+  filterBoardWorkspaces,
+  groupBoardWorkspaces,
+  sortBoardWorkspaces,
+} from './board-view';
 
 const workspace = (id: string, waitingSince: string | null, createdAt: string) => ({
   ...createOptimisticWorkspaceSummary({ id, name: id, projectId: 'p', ratchetEnabled: false }),
@@ -9,6 +15,39 @@ const workspace = (id: string, waitingSince: string | null, createdAt: string) =
   createdAt: new Date(createdAt),
 });
 describe('board view', () => {
+  it('preserves issue identity and matches titles and display IDs', () => {
+    const issues = [
+      normalizeGitHubIssue({
+        number: 42,
+        title: 'Repair Login',
+        url: 'https://github.com/acme/repo/issues/42',
+        createdAt: '2026-03-14T12:00:00.000Z',
+        author: { login: 'octocat' },
+      }),
+    ];
+    expect(filterBoardIssues(issues, '  ')).toBe(issues);
+    expect(filterBoardIssues(issues, ' LOGIN ')[0]).toBe(issues[0]);
+    expect(filterBoardIssues(issues, '#42')).toEqual(issues);
+    expect(filterBoardIssues(issues, 'missing')).toEqual([]);
+  });
+
+  it('groups only visible, assigned workspaces without changing the snapshot', () => {
+    const first = workspace('task 1', null, '2026-11-01');
+    const second = workspace('task 2', null, '2026-11-02');
+    const rows = [
+      first,
+      second,
+      { ...first, kanbanColumn: null },
+      workspace('other', null, '2026-11-03'),
+    ];
+    expect(groupBoardWorkspaces(rows, 'task', 'created')).toEqual({
+      WORKING: [],
+      WAITING: [second, first],
+      DONE: [],
+    });
+    expect(rows[0]).toBe(first);
+  });
+
   it('sorts Waiting by latest activity by default, falling back to creation', () => {
     const rows = [
       { ...workspace('newest-created', null, '2026-11-03'), lastActivityAt: null },

@@ -1,5 +1,5 @@
 import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
-import { memo, type ReactNode, useState, useEffect } from 'react';
+import { memo, type ReactNode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import type { SessionHookActivity } from '@/shared/acp-protocol/runtime-observation';
 import type { PendingRequestType } from '@/shared/pending-request-types';
@@ -61,20 +61,13 @@ function TranscriptInstance({
     banner
   );
   const layout = useTranscriptLayout(display, Boolean(header));
-  const {
-    engine,
-    totalSize,
-    state,
-    initialPositionResolved,
-    hasContentBelow,
-    jumpToLatest,
-    jumpToMessage,
-  } = useTranscriptScroll(
-    viewport,
-    layout.keys,
-    { ...scroll, ready: !display.loadingSession },
-    Boolean(history)
-  );
+  const { engine, totalSize, state, initialPositionResolved, jumpToLatest, jumpToMessage } =
+    useTranscriptScroll(
+      viewport,
+      layout.keys,
+      { ...scroll, ready: !display.loadingSession },
+      Boolean(history)
+    );
   const positioningInitialRows =
     !display.loadingSession && layout.messages.length > 0 && !initialPositionResolved;
   useEffect(() => {
@@ -136,22 +129,9 @@ function TranscriptInstance({
           }
           onJump={jumpToMessage}
         />
-        {state.intent === 'reading' &&
-          scroll.ready &&
-          !positioningInitialRows &&
-          hasContentBelow && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={jumpToLatest}
-                className="pointer-events-auto rounded-full"
-              >
-                <ArrowDownIcon />
-                Scroll to bottom
-              </Button>
-            </div>
-          )}
+        {state.intent === 'reading' && scroll.ready && !positioningInitialRows && viewport && (
+          <ScrollToBottom viewport={viewport} jumpToLatest={jumpToLatest} />
+        )}
       </div>
       {thinkingInFooter && (
         <ThinkingFooter
@@ -170,3 +150,38 @@ function TranscriptInstance({
 export const ChatTranscript = memo(function ChatTranscript(props: ChatTranscriptProps) {
   return <TranscriptInstance key={props.scroll.identity} {...props} />;
 });
+
+// Only this control depends on the distance to the bottom. A clamped scroll
+// position after a resize must not change the transcript's reading intent.
+export function ScrollToBottom({
+  viewport,
+  jumpToLatest,
+}: {
+  viewport: HTMLDivElement;
+  jumpToLatest: () => void;
+}) {
+  const [visible, setVisible] = useState(false);
+  const update = useCallback(() => {
+    const height = viewport.clientHeight;
+    setVisible(height > 0 && viewport.scrollHeight - height - Math.max(0, viewport.scrollTop) > 1);
+  }, [viewport]);
+  // Recheck after the virtual rows have committed, including height-only changes.
+  useLayoutEffect(update);
+  useLayoutEffect(() => {
+    viewport.addEventListener('scroll', update, { passive: true });
+    return () => viewport.removeEventListener('scroll', update);
+  }, [viewport, update]);
+  return visible ? (
+    <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center">
+      <Button
+        variant="secondary"
+        size="sm"
+        onClick={jumpToLatest}
+        className="pointer-events-auto rounded-full"
+      >
+        <ArrowDownIcon />
+        Scroll to bottom
+      </Button>
+    </div>
+  ) : null;
+}

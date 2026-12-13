@@ -1,3 +1,5 @@
+import type { NormalizedIssue } from '@/client/lib/issue-normalization';
+import type { KanbanColumn } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
 
 /** Every board column, its loading skeleton included: stacked on phones, side by side from `md`. */
@@ -38,4 +40,37 @@ export function sortBoardWorkspaces(
     }
     return createdDifference;
   });
+}
+
+export function filterBoardIssues(issues: NormalizedIssue[], search: string) {
+  const query = search.trim().toLocaleLowerCase();
+  if (!query) {
+    return issues;
+  }
+  return issues.filter((issue) =>
+    `${issue.title} ${issue.displayId}`.toLocaleLowerCase().includes(query)
+  );
+}
+
+/** The board sorts visible rows independently of the shared workspace snapshot. */
+export function groupBoardWorkspaces(
+  workspaces: WorkspaceWithKanban[],
+  search: string,
+  waitingSortOrder: WaitingSortOrder
+) {
+  const grouped: Record<KanbanColumn, WorkspaceWithKanban[]> = {
+    WORKING: [],
+    WAITING: [],
+    DONE: [],
+  };
+  for (const workspace of filterBoardWorkspaces(workspaces, search)) {
+    const column = workspace.kanbanColumn;
+    if (column) {
+      grouped[column]?.push(workspace);
+    }
+  }
+  for (const column of Object.keys(grouped) as KanbanColumn[]) {
+    grouped[column] = sortBoardWorkspaces(grouped[column], waitingSortOrder);
+  }
+  return grouped;
 }

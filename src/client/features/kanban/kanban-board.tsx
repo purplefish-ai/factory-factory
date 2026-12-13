@@ -17,7 +17,7 @@ import {
   toggleColumnSelection,
 } from './board-selection';
 import { BoardSelectionBar } from './board-selection-bar';
-import { filterBoardWorkspaces, KANBAN_COLUMN_CLASS_NAME, sortBoardWorkspaces } from './board-view';
+import { filterBoardIssues, groupBoardWorkspaces, KANBAN_COLUMN_CLASS_NAME } from './board-view';
 import { BoardViewControls } from './board-view-controls';
 import { IssuesColumn } from './issues-column';
 import type { WorkspaceWithKanban } from './kanban-card';
@@ -32,12 +32,6 @@ import {
 import { KanbanFamilyProvider } from './kanban-family-highlight';
 import { MobileBoardSections } from './mobile-board-sections';
 import { useWaitingSortOrder } from './use-waiting-sort-order';
-
-interface WorkspacesByColumn {
-  WORKING: WorkspaceWithKanban[];
-  WAITING: WorkspaceWithKanban[];
-  DONE: WorkspaceWithKanban[];
-}
 
 const EMPTY_WORKSPACES: WorkspaceWithKanban[] = [];
 const SELECTABLE_COLUMNS = ['WORKING', 'WAITING', 'DONE'] as const;
@@ -135,35 +129,16 @@ function KanbanBoardContent() {
     setArchiveDialogOpen(true);
   };
 
-  // Keep snapshot order untouched; filtering and sorting affect this view only.
-  const workspacesByColumn = useMemo<WorkspacesByColumn>(() => {
-    const grouped: WorkspacesByColumn = {
-      WORKING: [],
-      WAITING: [],
-      DONE: [],
-    };
-
-    if (workspaces) {
-      for (const workspace of filterBoardWorkspaces(workspaces, search)) {
-        const column = workspace.kanbanColumn as KanbanColumnType;
-        if (column in grouped) {
-          grouped[column].push(workspace);
-        }
-      }
-    }
-
-    for (const column of Object.keys(grouped) as KanbanColumnType[]) {
-      grouped[column] = sortBoardWorkspaces(grouped[column], waitingSortOrder);
-    }
-
-    return grouped;
-  }, [workspaces, search, waitingSortOrder]);
+  const workspacesByColumn = useMemo(
+    () => groupBoardWorkspaces(workspaces ?? EMPTY_WORKSPACES, search, waitingSortOrder),
+    [workspaces, search, waitingSortOrder]
+  );
+  const visibleIssues = useMemo(() => filterBoardIssues(issues ?? [], search), [issues, search]);
 
   const [selection, setSelection] = useState<BoardSelection>(EMPTY_BOARD_SELECTION);
-  const [selectionFor, setSelectionFor] = useState(isSelecting);
-  if (selectionFor !== isSelecting) {
-    // Entering or leaving selection mode starts from nothing selected.
-    setSelectionFor(isSelecting);
+  // Clear the range anchor as well as checked cards when leaving selection.
+  // Entering selection mode already starts with an empty selection.
+  if (!isSelecting && selection !== EMPTY_BOARD_SELECTION) {
     setSelection(EMPTY_BOARD_SELECTION);
   }
   const [selectionArchives, setSelectionArchives] = useState(0);
@@ -175,10 +150,12 @@ function KanbanBoardContent() {
   const archiveSelectionRef = useRef<HTMLButtonElement>(null);
   // Only cards on the board count: hidden or archived cards stay out of the
   // count and the archive, even if they were selected earlier.
-  const selectedIds = selectedBoardIds(
-    selection,
-    SELECTABLE_COLUMNS.flatMap((column) => workspacesByColumn[column].map(({ id }) => id))
-  );
+  const selectedIds = selection.selectedIds.size
+    ? selectedBoardIds(
+        selection,
+        SELECTABLE_COLUMNS.flatMap((column) => workspacesByColumn[column].map(({ id }) => id))
+      )
+    : [];
 
   const toggleSelected = useStableCallback((workspaceId: string, range: boolean) => {
     const column = SELECTABLE_COLUMNS.find((candidate) =>
@@ -264,11 +241,6 @@ function KanbanBoardContent() {
     );
   };
 
-  const visibleIssues = (issues ?? []).filter((issue) =>
-    `${issue.title} ${issue.displayId}`
-      .toLocaleLowerCase()
-      .includes(search.trim().toLocaleLowerCase())
-  );
   const getColumnCount = (columnId: string) => {
     if (columnId === 'ISSUES') {
       return visibleIssues.length;

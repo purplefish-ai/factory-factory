@@ -71,10 +71,15 @@ This is the shared verification policy for contributors and agents. Command
 behavior lives in [package scripts](package.json); the
 [CI workflow](.github/workflows/ci.yml) defines the enforced CI pipeline.
 
-Before handing changes back, run `pnpm check:fix`, `pnpm typecheck`, the
-applicable tests below, then `pnpm check`. `pnpm check:fix` edits files across
-the repository, including Markdown; inspect its diff and keep unrelated changes
-out of the PR.
+Before handing changes back, run `pnpm check:fix`, the applicable tests below,
+then `pnpm check`. `pnpm check:fix` edits files across the repository, including
+Markdown; inspect its diff and keep unrelated changes out of the PR.
+
+`pnpm check` runs the package scripts its `check` script lists, the type check
+included, in parallel, then prints each failure's output and every check's time.
+The pre-push hook and CI's checks job run the same command, so add a new check
+to that list, not to a hook or the workflow. A check that writes files another
+check reads cannot join the list; run it before `pnpm check` instead.
 
 | Change             | Additional verification                                                                                                                                                                                                                                         |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -105,13 +110,35 @@ Inspect the final diff, report failed or unavailable checks, and never weaken
 assertions or guardrails to pass. Repeat successful checks only after edits or
 new evidence.
 
-The [pre-commit hook](.husky/pre-commit) runs a subset of these checks on staged
-files. A new worktree runs no hook until `pnpm install` has run in it, and Git
-runs the hook with the `PATH` it was started with, so `pnpm` and `node` must be
-on it outside an interactive shell too. Branch protection requires `Build`,
-`Test`, `Lint, Type Check, Dependencies & Dead Code` and Socket Security; the
-Storybook and `Smoke` jobs are not required. Hooks and CI supplement the
-verification above; report any local skips rather than assuming CI ran.
+The [pre-commit hook](.husky/pre-commit) runs lint-staged, which lints and
+formats the staged files and stages its fixes. The
+[pre-push hook](.husky/pre-push) runs `pnpm check` unless the push only deletes
+refs; it checks the working tree, not the pushed commits, and warns when they
+differ. `git push --no-verify` skips it. A worktree runs no hook until
+`pnpm install` has run in it, and a worktree installed before the pre-push hook
+existed needs `pnpm install` again to get it. Git runs hooks with the `PATH` it
+was started with, so `pnpm` and `node` must be on it outside an interactive
+shell too. Hooks and CI supplement the verification above; report any local
+skips rather than assuming CI ran.
+
+### CI structure
+
+Branch protection requires two checks: `CI` and
+`Socket Security: Pull Request Alerts`. `CI` joins the blocking jobs listed in
+the [CI workflow](.github/workflows/ci.yml): lint and type check, build, the
+minimum Node runtime, the Storybook build and tests, and the test shards with
+coverage. It passes when each either passed or was skipped because the pull
+request's changes cannot affect it. The `Smoke shard` and `Browser suite` jobs
+run on pull requests but never block a merge. Changing which jobs block is a
+reviewed edit to that workflow.
+
+The merge queue runs only the blocking jobs. Pushes to `main` run no CI, since
+the queue already tested the commit that lands. A nightly run on `main` runs
+every job, refreshes the caches pull requests restore, and opens an issue
+labelled `nightly-ci-failure` when it fails. A merge that changes dependencies
+also refreshes the dependency caches
+([warm-caches.yml](.github/workflows/warm-caches.yml)). CodeQL runs on pull
+requests, on pushes to `main` and weekly, and is not required.
 
 ## Pull Request Process
 
