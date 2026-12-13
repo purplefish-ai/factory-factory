@@ -343,6 +343,8 @@ export function runScriptRow(sandbox: Sandbox, workspaceId: string) {
   );
 }
 
+const RUN_SCRIPT_ANSWER_TIMEOUT_MS = 10_000;
+
 /**
  * The page the seeded run script in `run` serves. When the run script does not answer, the error
  * says why the fetch failed, whether its process is still in the process table, and what the run
@@ -353,7 +355,11 @@ export async function fetchRunScript(
   run: { pid: number | null; port: number | null }
 ): Promise<string> {
   try {
-    return await (await fetch(`http://127.0.0.1:${run.port}/`)).text();
+    // Bounded, so that a run script that accepts the connection and never answers reports too.
+    const response = await fetch(`http://127.0.0.1:${run.port}/`, {
+      signal: AbortSignal.timeout(RUN_SCRIPT_ANSWER_TIMEOUT_MS),
+    });
+    return await response.text();
   } catch (error) {
     const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
     const row = readProcessTable().find((entry) => entry.pid === run.pid);

@@ -130,18 +130,23 @@ export function checkScenario(codexPath, env) {
 /**
  * The run script: one page on the port the application gives it. It outlives a killed backend,
  * and nothing reads its output after that, so it records how it ends in its own log
- * (FF_SANDBOX_RUN_SCRIPT_LOG): a signal, an uncaught exception or its exit code. A record that
- * stops at "listening" while the process is gone means SIGKILL.
+ * (FF_SANDBOX_RUN_SCRIPT_LOG): SIGTERM, SIGINT or SIGHUP, an uncaught exception or its exit code.
+ * A record that stops at "listening" while the process is gone means it ended in a way it cannot
+ * record: SIGKILL (the OOM killer's too), another signal it does not handle, or a native crash.
  */
 const SEED_SERVER = `import { appendFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 
 const port = Number(process.argv[2]);
 const log = process.env.FF_SANDBOX_RUN_SCRIPT_LOG;
+// Best effort: a failed write must not change how the process ends.
 const record = (event) => {
-  if (log) {
-    appendFileSync(log, \`\${new Date().toISOString()} pid \${process.pid} port \${port}: \${event}\\n\`);
+  if (!log) {
+    return;
   }
+  try {
+    appendFileSync(log, \`\${new Date().toISOString()} pid \${process.pid} port \${port}: \${event}\\n\`);
+  } catch {}
 };
 for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
   // Recorded, then raised again: with no listener left, the signal ends the process as before.
