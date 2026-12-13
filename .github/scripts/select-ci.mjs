@@ -3,8 +3,13 @@ import { execFileSync } from 'node:child_process';
 // Only explicit prose paths and backend TypeScript may omit browser work.
 // Unknown paths (including dependencies, shared code, styles and config) run all.
 // The sandbox smoke test drives the whole application, its launcher and the
-// scripted provider, so it runs whenever application work does.
+// scripted provider, so it runs whenever application work does, except in the
+// merge queue: it cannot block a merge, so the queue runs only blocking work.
+// Nightly and manual runs run everything.
 export function selectJobs(event, files) {
+  if (event === 'merge_group') {
+    return { app: true, storybook: true, sandbox: false };
+  }
   if (event !== 'pull_request' || files.length === 0) {
     return { app: true, storybook: true, sandbox: true };
   }
@@ -81,8 +86,14 @@ export const browserSuites = {
   ],
 };
 
-/** The browser suites to run: every one outside pull requests, else those whose files changed. */
+/**
+ * The browser suites to run: none in the merge queue, since they cannot block a merge; every one
+ * on nightly and manual runs; on a pull request, those whose files changed.
+ */
 export function selectBrowserSuites(event, files) {
+  if (event === 'merge_group') {
+    return [];
+  }
   return Object.entries(browserSuites)
     .filter(
       ([, patterns]) =>

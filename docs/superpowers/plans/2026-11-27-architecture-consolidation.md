@@ -170,6 +170,11 @@ and exit with no drain. The same job passed one commit earlier.
 
 - [ ] Runs for pushes to `main` are not cancelled by later pushes.
 
+Superseded once the merge queue was on: pushes to `main` no longer run CI. Each
+commit that lands on `main` gets its verdict from the merge-queue run that
+tested that exact commit, never cancelled, and a nightly run re-checks the head
+of `main`.
+
 ### Task 0.3: Merge queue (after D4)
 
 **Files:** branch protection for `main`, changed by Martin or with his say-so.
@@ -340,12 +345,13 @@ The workflow's bar is 50 consecutive green runs, earned so far by one echo
 scenario: of the last 70 runs on `main`, 52 were green, 15 cancelled and none
 failed.
 
-- [ ] The bar is 20 consecutive completed runs of the smoke job on `main`,
-      counted from the merge of task 2.5. Runs dispatched by hand on the head of
-      `main` count, so the bar measures flakiness and does not wait for merges.
-      Cancelled runs do not count either way.
-- [ ] A "Smoke" aggregate job, like `Build` and `Test`, joins the required
-      checks and the merge queue.
+- [ ] The bar is 20 consecutive completed nightly runs of CI on `main` in which
+      every smoke shard passed. Pushes to `main` no longer run CI, so the count
+      starts from the first nightly run. Runs dispatched by hand on the head of
+      `main` count, so the bar measures flakiness and does not wait for the
+      schedule. Cancelled runs do not count either way.
+- [ ] `smoke-shards` joins the blocking jobs of the required `CI` check, and the
+      merge queue runs it again (`.github/scripts/select-ci.mjs`).
 - [ ] Wave 2 does not start before this.
 
 ### Task 2.9: Recorded upstream contracts (after D6; two pull requests)
