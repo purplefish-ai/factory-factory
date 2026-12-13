@@ -176,6 +176,20 @@ describe('stopping a process group', () => {
     ).rejects.toThrow('Processes still running after SIGKILL: 10, 12');
   });
 
+  it('names the processes left at the SIGKILL deadline when they exit just after it', async () => {
+    const { system } = fakeSystem(server, exitOn([]));
+    // Listings after the deadline's own find the group gone: what a stalled machine does.
+    let afterDeadline = 0;
+    const late = {
+      ...system,
+      listProcesses: () =>
+        system.now() >= 2000 && ++afterDeadline > 1 ? [] : system.listProcesses(),
+    };
+    await expect(
+      stopProcessGroup(10, { system: late, leaderStartedAt: T1, graceMs: 1000, killGraceMs: 1000 })
+    ).rejects.toThrow(/^Processes still running after SIGKILL: 10, 12$/);
+  });
+
   it('leaves a group alone when its leader number now belongs to another process', async () => {
     // The recorded leader started at T1; pid 10 is now a different process.
     const reused = fakeSystem(
@@ -338,6 +352,24 @@ describe('stopping what a killed backend left behind', () => {
       stopProcessesWithEnvironment(entry, { system: racing, exclude: [50] })
     ).resolves.toEqual([31]);
     expect(events).toEqual(['SIGTERM 30', 'SIGTERM 31']);
+  });
+
+  it('names the processes left at the SIGKILL deadline when they exit just after it', async () => {
+    const { system } = fakeSystem(orphans, exitOn([]), environments);
+    let afterDeadline = 0;
+    const late = {
+      ...system,
+      listProcesses: () =>
+        system.now() >= 2000 && ++afterDeadline > 1 ? [] : system.listProcesses(),
+    };
+    await expect(
+      stopProcessesWithEnvironment(entry, {
+        system: late,
+        exclude: [50],
+        graceMs: 1000,
+        killGraceMs: 1000,
+      })
+    ).rejects.toThrow(/^Processes still running after SIGKILL: 30, 31$/);
   });
 
   it('signals nothing once a tracked pid belongs to another process', async () => {

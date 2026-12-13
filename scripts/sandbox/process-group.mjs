@@ -256,16 +256,7 @@ export async function stopProcessesWithEnvironment(
     }
     return [...tracked.keys()];
   };
-  const waitForExit = async (timeoutMs) => {
-    const deadline = system.now() + timeoutMs;
-    while (remaining().length > 0) {
-      if (system.now() >= deadline) {
-        return false;
-      }
-      await system.sleep(pollMs);
-    }
-    return true;
-  };
+  let survivors = [];
   for (const signal of ['SIGTERM', 'SIGKILL']) {
     scan();
     for (const pid of remaining()) {
@@ -273,11 +264,36 @@ export async function stopProcessesWithEnvironment(
         stopped.add(pid);
       }
     }
-    if (await waitForExit(signal === 'SIGTERM' ? graceMs : killGraceMs)) {
+    survivors = await waitForNone(remaining, signal === 'SIGTERM' ? graceMs : killGraceMs, {
+      system,
+      pollMs,
+    });
+    if (survivors.length === 0) {
       return [...stopped];
     }
   }
-  throw new Error(`Processes still running after SIGKILL: ${remaining().join(', ')}`);
+  throw new Error(`Processes still running after SIGKILL: ${survivors.join(', ')}`);
+}
+
+/**
+ * Polls `remaining` until it is empty or `timeoutMs` has passed; resolves with what it last
+ * listed. The caller reports that listing: one read after the deadline can be empty, when the
+ * processes exited just after it, and would name none of them.
+ *
+ * @param {() => number[]} remaining
+ * @param {number} timeoutMs
+ * @param {{ system: Pick<ProcessSystem, 'now' | 'sleep'>, pollMs: number }} options
+ * @returns {Promise<number[]>}
+ */
+async function waitForNone(remaining, timeoutMs, { system, pollMs }) {
+  const deadline = system.now() + timeoutMs;
+  for (;;) {
+    const left = remaining();
+    if (left.length === 0 || system.now() >= deadline) {
+      return left;
+    }
+    await system.sleep(pollMs);
+  }
 }
 
 /**
@@ -342,26 +358,18 @@ export async function stopProcessGroup(
       system.signal(pid, signal);
     }
   };
-  const waitForExit = async (timeoutMs) => {
-    const deadline = system.now() + timeoutMs;
-    while (remaining().length > 0) {
-      if (system.now() >= deadline) {
-        return false;
-      }
-      await system.sleep(pollMs);
-    }
-    return true;
-  };
+  const waitForExit = (timeoutMs) => waitForNone(remaining, timeoutMs, { system, pollMs });
   if (remaining().length === 0) {
     return { owned: groupOwned };
   }
   signalAll('SIGTERM');
-  if (await waitForExit(graceMs)) {
+  if ((await waitForExit(graceMs)).length === 0) {
     return { owned: true };
   }
   signalAll('SIGKILL');
-  if (!(await waitForExit(killGraceMs))) {
-    throw new Error(`Processes still running after SIGKILL: ${remaining().join(', ')}`);
+  const survivors = await waitForExit(killGraceMs);
+  if (survivors.length > 0) {
+    throw new Error(`Processes still running after SIGKILL: ${survivors.join(', ')}`);
   }
   return { owned: true };
 }
