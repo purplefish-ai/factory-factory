@@ -203,7 +203,8 @@ describe('IssueCard', () => {
     render(issue);
     mocks.cardRender.mockClear();
     render(issue);
-    render(issue);
+    // A provider refresh normalizes every issue into a new object.
+    render({ ...issue });
     render({ ...issue, title: 'Updated title' });
     expect(container.textContent).toContain('Updated title');
     expect(mocks.cardRender).toHaveBeenCalledTimes(1);

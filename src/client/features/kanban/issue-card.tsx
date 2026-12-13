@@ -15,6 +15,22 @@ interface IssueCardProps {
   projectId: string;
 }
 
+// Refreshing the provider list normalizes every issue again. Compare all
+// fields, including the provider identifiers used only by the launch sheet.
+function sameIssueCard(previous: IssueCardProps, next: IssueCardProps) {
+  if (previous.projectId !== next.projectId) {
+    return false;
+  }
+  if (previous.issue === next.issue) {
+    return true;
+  }
+  const keys = Object.keys(previous.issue) as (keyof NormalizedIssue)[];
+  return (
+    keys.length === Object.keys(next.issue).length &&
+    keys.every((key) => Object.hasOwn(next.issue, key) && previous.issue[key] === next.issue[key])
+  );
+}
+
 export const IssueCard = memo(function IssueCard({ issue, projectId }: IssueCardProps) {
   const [launchSheetOpen, setLaunchSheetOpen] = useState(false);
 
@@ -101,4 +117,4 @@ export const IssueCard = memo(function IssueCard({ issue, projectId }: IssueCard
       ) : null}
     </>
   );
-});
+}, sameIssueCard);
