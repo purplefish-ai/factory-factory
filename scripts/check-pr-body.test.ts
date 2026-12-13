@@ -211,7 +211,7 @@ describe('pull request body workflow', () => {
   });
 
   it('stays out of the required checks and can only read', () => {
-    const required = ['Build', 'Test', 'Lint, Type Check, Dependencies & Dead Code'];
+    const required = ['CI', 'Socket Security: Pull Request Alerts'];
     expect(jobs.map((job) => job.name)).toEqual(['Pull request body']);
     expect(required).not.toContain(jobs[0]?.name);
     expect(jobs.map((job) => job.permissions)).toEqual([{ contents: 'read' }]);

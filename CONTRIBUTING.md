@@ -118,10 +118,27 @@ differ. `git push --no-verify` skips it. A worktree runs no hook until
 `pnpm install` has run in it, and a worktree installed before the pre-push hook
 existed needs `pnpm install` again to get it. Git runs hooks with the `PATH` it
 was started with, so `pnpm` and `node` must be on it outside an interactive
-shell too. Branch protection requires `Build`, `Test`,
-`Lint, Type Check, Dependencies & Dead Code` and Socket Security; the Storybook
-and `Smoke` jobs are not required. Hooks and CI supplement the verification
-above; report any local skips rather than assuming CI ran.
+shell too. Hooks and CI supplement the verification above; report any local
+skips rather than assuming CI ran.
+
+### CI structure
+
+Branch protection requires two checks: `CI` and
+`Socket Security: Pull Request Alerts`. `CI` joins the blocking jobs listed in
+the [CI workflow](.github/workflows/ci.yml): lint and type check, build, the
+minimum Node runtime, the Storybook build and tests, and the test shards with
+coverage. It passes when each either passed or was skipped because the pull
+request's changes cannot affect it. The `Smoke shard` and `Browser suite` jobs
+run on pull requests but never block a merge. Changing which jobs block is a
+reviewed edit to that workflow.
+
+The merge queue runs only the blocking jobs. Pushes to `main` run no CI, since
+the queue already tested the commit that lands. A nightly run on `main` runs
+every job, refreshes the caches pull requests restore, and opens an issue
+labelled `nightly-ci-failure` when it fails. A merge that changes dependencies
+also refreshes the dependency caches
+([warm-caches.yml](.github/workflows/warm-caches.yml)). CodeQL runs on pull
+requests, on pushes to `main` and weekly, and is not required.
 
 ## Pull Request Process
 

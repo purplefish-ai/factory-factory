@@ -16,58 +16,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { z } from 'zod';
 import { browserSuites, selectBrowserSuites, selectJobs } from '../.github/scripts/select-ci.mjs';
-
-const stepSchema = z.object({
-  env: z.record(z.string(), z.string()).optional(),
-  if: z.string().optional(),
-  uses: z.string().optional(),
-  with: z.record(z.string(), z.unknown()).optional(),
-  name: z.string().optional(),
-  run: z.string().optional(),
-});
-const workflowSchema = z.object({
-  concurrency: z.object({
-    group: z.string(),
-    'cancel-in-progress': z.union([z.boolean(), z.string()]),
-  }),
-  jobs: z.record(
-    z.string(),
-    z.object({
-      name: z.string().optional(),
-      if: z.string().optional(),
-      needs: z.union([z.string(), z.array(z.string())]).optional(),
-      'runs-on': z.string().optional(),
-      strategy: z
-        .object({
-          'fail-fast': z.boolean().optional(),
-          matrix: z
-            .object({
-              os: z.array(z.string()).optional(),
-              'node-version': z.array(z.string()).optional(),
-              shard: z.array(z.union([z.string(), z.number()])).optional(),
-              suite: z.string().optional(),
-              include: z.array(z.record(z.string(), z.string())).optional(),
-            })
-            .optional(),
-        })
-        .optional(),
-      steps: z.array(stepSchema).optional(),
-      outputs: z.record(z.string(), z.string()).optional(),
-      container: z.object({ image: z.string() }).optional(),
-      env: z.record(z.string(), z.string()).optional(),
-    })
-  ),
-});
-const ci = workflowSchema.parse(parse(readFileSync('.github/workflows/ci.yml', 'utf8')));
-const gates = ci.jobs['require-build'];
-const gateCommand = z.string().parse(gates?.steps?.[0]?.run);
-
-function runGate(selected: string, work: string, selection = 'success') {
-  return spawnSync('bash', ['-e', '-c', gateCommand], {
-    env: { SELECTION_RESULT: selection, SELECTED: selected, WORK_RESULT: work },
-    encoding: 'utf8',
-  }).status;
-}
+import { blocking, ci, stepSchema } from './ci-workflow.test-support';
 
 interface ListedSuite {
   file: string;
@@ -211,8 +160,17 @@ describe('conservative CI selection', () => {
     });
   });
 
-  it.each(['push', 'merge_group', 'schedule', 'workflow_dispatch'])('runs all on %s', (event) => {
+  it.each(['schedule', 'workflow_dispatch', 'push'])('runs all on %s', (event) => {
     expect(selectJobs(event, ['README.md'])).toEqual({ app: true, storybook: true, sandbox: true });
+  });
+
+  it('runs only the blocking work in the merge queue', () => {
+    expect(selectJobs('merge_group', ['README.md'])).toEqual({
+      app: true,
+      storybook: true,
+      sandbox: false,
+    });
+    expect(selectBrowserSuites('merge_group', ['src/client/main.tsx'])).toEqual([]);
   });
 
   it('runs all for empty change lists', () => {
@@ -303,7 +261,7 @@ describe('sandbox smoke test', () => {
     expect(selectJobs('pull_request', ['docs/testing.md', file]).sandbox).toBe(true);
   });
 
-  it('runs the shards in parallel beside the required jobs, joined only by Smoke', () => {
+  it('runs the shards in parallel beside the blocking jobs; only the nightly report waits for them', () => {
     expect(ci.jobs.changes?.outputs?.sandbox).toBe('${{ steps.select.outputs.sandbox }}');
     const job = ci.jobs['smoke-shards'];
     expect(job?.needs).toBe('changes');
@@ -311,26 +269,12 @@ describe('sandbox smoke test', () => {
     expect(job?.strategy?.['fail-fast']).toBe(false);
     expect(job?.strategy?.matrix?.shard).toEqual(sandboxListing.projects);
     for (const [name, other] of Object.entries(ci.jobs)) {
-      const needs = [other.needs ?? []].flat();
-      if (name !== 'require-smoke') {
-        expect(needs, name).not.toContain('smoke-shards');
+      if (name !== 'nightly-report') {
+        expect([other.needs ?? []].flat(), name).not.toContain('smoke-shards');
       }
-      expect(needs, name).not.toContain('require-smoke');
     }
-  });
-
-  it('aggregates the shards as Smoke the way Build and Test aggregate their work', () => {
-    const gate = ci.jobs['require-smoke'];
-    expect(gate?.name).toBe('Smoke');
-    expect(gate?.if).toBe('always()');
-    expect(gate?.needs).toEqual(['changes', 'smoke-shards']);
-    expect(gate?.steps).toHaveLength(1);
-    expect(gate?.steps?.[0]?.run).toBe(gateCommand);
-    expect(gate?.steps?.[0]?.env).toEqual({
-      SELECTION_RESULT: '${{ needs.changes.result }}',
-      SELECTED: '${{ needs.changes.outputs.sandbox }}',
-      WORK_RESULT: '${{ needs.smoke-shards.result }}',
-    });
+    // Not blocking until it meets the bar in the comment above the job in ci.yml.
+    expect(Object.keys(blocking)).not.toContain('smoke-shards');
   });
 
   it('runs every sandbox spec file in exactly one shard: restart and crash specs apart', () => {
@@ -449,10 +393,10 @@ describe('Playwright browser suites', () => {
   });
 
   it.each(Object.keys(suites))(
-    'CI runs the %s suite on every push to main, and on pull requests that change its config, the lockfile or public assets',
+    'CI runs the %s suite every night, and on pull requests that change its config, the lockfile or public assets',
     (suite) => {
       expect(existsSync(`playwright.${suite}.config.ts`)).toBe(true);
-      for (const event of ['push', 'merge_group']) {
+      for (const event of ['schedule', 'workflow_dispatch']) {
         expect(selectBrowserSuites(event, ['README.md'])).toContain(suite);
       }
       expect(selectBrowserSuites('pull_request', [`playwright.${suite}.config.ts`])).toEqual([
@@ -489,7 +433,7 @@ describe('Playwright browser suites', () => {
     ).toEqual([]);
   });
 
-  it('runs the selected suites as legs of one job in the Storybook image that nothing waits for', () => {
+  it('runs the selected suites as legs of one job in the Storybook image that only the nightly report waits for', () => {
     expect(ci.jobs.changes?.outputs?.['browser-suites']).toBe(
       '${{ steps.select.outputs.browser-suites }}'
     );
@@ -507,57 +451,11 @@ describe('Playwright browser suites', () => {
       'pnpm exec playwright test --config="playwright.$SUITE.config.ts"',
     ]);
     for (const [name, other] of Object.entries(ci.jobs)) {
-      expect([other.needs ?? []].flat(), name).not.toContain('browser-suites');
+      if (name !== 'nightly-report') {
+        expect([other.needs ?? []].flat(), name).not.toContain('browser-suites');
+      }
     }
-  });
-});
-
-describe('required CI gates', () => {
-  it('requires the minimum runtime to pass the Build gate', () => {
-    const step = ci.jobs['require-build']?.steps?.[1];
-    expect(step?.run).toBe(gateCommand);
-    expect(step?.name).toBe('Require minimum runtime compatibility');
-    expect(step?.env).toEqual({
-      SELECTION_RESULT: '${{ needs.changes.result }}',
-      SELECTED: '${{ needs.changes.outputs.app }}',
-      WORK_RESULT: '${{ needs.minimum-node.result }}',
-    });
-  });
-
-  it('accepts successful selected work and explicitly omitted work', () => {
-    expect(runGate('true', 'success')).toBe(0);
-    expect(runGate('false', 'skipped')).toBe(0);
-  });
-
-  it.each(['failure', 'cancelled', 'skipped', ''])('rejects failed selection: %s', (result) => {
-    expect(runGate('false', 'skipped', result)).not.toBe(0);
-  });
-
-  it.each([
-    ['true', 'failure'],
-    ['true', 'cancelled'],
-    ['true', 'skipped'],
-    ['false', 'success'],
-    ['false', 'failure'],
-    ['', 'skipped'],
-    ['invalid', 'success'],
-  ])('rejects unexpected selection/work status %s/%s', (selected, work) => {
-    expect(runGate(selected, work)).not.toBe(0);
-  });
-
-  it.each([
-    ['build', 'Build'],
-    ['storybook', 'Storybook Build'],
-    ['storybook-tests', 'Storybook Tests'],
-    ['test', 'Test'],
-  ])('evaluates required %s independently of unrelated workers', (worker, name) => {
-    const gate = ci.jobs[`require-${worker}`];
-    expect(gate?.name).toBe(name);
-    expect(gate?.if).toBe('always()');
-    expect(gate?.needs).toEqual(
-      worker === 'build' ? ['changes', worker, 'minimum-node'] : ['changes', worker]
-    );
-    expect(gate?.steps?.[0]?.run).toBe(gateCommand);
+    expect(Object.keys(blocking)).not.toContain('browser-suites');
   });
 });
 
@@ -583,22 +481,6 @@ it('pins the prebuilt Playwright image to the locked package version and a diges
   expect(storyTests?.env?.PLAYWRIGHT_IMAGE_VERSION).toBe(version);
   expect(storyTests?.env?.PLAYWRIGHT_BROWSERS_PATH).toBe('/ms-playwright');
   expect(storyTests?.steps?.some((step) => step.run?.includes('install --with-deps'))).toBe(false);
-});
-
-it('supersedes only pull request revisions: pushes to main, queues and schedules each run to a verdict', () => {
-  const codeql = workflowSchema.parse(parse(readFileSync('.github/workflows/codeql.yml', 'utf8')));
-  for (const workflow of [ci, codeql]) {
-    // A pull request shares one group per workflow and number, so a newer revision replaces
-    // the older one. Any other event falls through to its own run id: a later push to main
-    // neither cancels nor replaces the run for an earlier commit, and merge_group runs stay
-    // independent. Grouping on the ref would drop a pending run even without cancellation.
-    expect(workflow.concurrency.group).toBe(
-      "${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}"
-    );
-    expect(workflow.concurrency['cancel-in-progress']).toBe(
-      "${{ github.event_name == 'pull_request' }}"
-    );
-  }
 });
 
 it('installs only browser prerequisites in the compiler-free Storybook image', () => {
