@@ -67,6 +67,8 @@ export function sandboxPaths(baseDir) {
     // One JSON line per fake Claude CLI invocation and control request (FF_SANDBOX_CLAUDE_LOG).
     claudeLog: join(baseDir, 'claude-calls.log'),
     egressLog: join(baseDir, 'egress-calls.log'),
+    // How each seeded run script ended (FF_SANDBOX_RUN_SCRIPT_LOG): see SEED_SERVER in prepare.mjs.
+    runScriptLog: join(baseDir, 'run-script.log'),
     serverOutput: join(baseDir, 'server-output.log'),
     portFile: join(baseDir, '.factory-factory-port'),
     sandboxJson: join(baseDir, 'sandbox.json'),

@@ -127,11 +127,33 @@ export function checkScenario(codexPath, env) {
   }
 }
 
-/** The run script: one page on the port the application gives it. */
-const SEED_SERVER = `import { createServer } from 'node:http';
+/**
+ * The run script: one page on the port the application gives it. It outlives a killed backend,
+ * and nothing reads its output after that, so it records how it ends in its own log
+ * (FF_SANDBOX_RUN_SCRIPT_LOG): a signal, an uncaught exception or its exit code. A record that
+ * stops at "listening" while the process is gone means SIGKILL.
+ */
+const SEED_SERVER = `import { appendFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 
 const port = Number(process.argv[2]);
+const log = process.env.FF_SANDBOX_RUN_SCRIPT_LOG;
+const record = (event) => {
+  if (log) {
+    appendFileSync(log, \`\${new Date().toISOString()} pid \${process.pid} port \${port}: \${event}\\n\`);
+  }
+};
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
+  // Recorded, then raised again: with no listener left, the signal ends the process as before.
+  process.once(signal, () => {
+    record(\`received \${signal}\`);
+    process.kill(process.pid, signal);
+  });
+}
+process.on('uncaughtExceptionMonitor', (error) => record(\`uncaught \${error?.stack ?? error}\`));
+process.on('exit', (code) => record(\`exit \${code}\`));
 createServer((_request, response) => response.end('Sandbox run script\\n')).listen(port, () => {
+  record('listening');
   process.stdout.write(\`Sandbox run script listening on port \${port}\\n\`);
 });
 `;
