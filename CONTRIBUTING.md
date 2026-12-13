@@ -123,13 +123,14 @@ skips rather than assuming CI ran.
 
 ### CI structure
 
-Branch protection requires two checks: `CI` and Socket Security. `CI` joins the
-blocking jobs listed in the [CI workflow](.github/workflows/ci.yml): lint and
-type check, build, the minimum Node runtime, the Storybook build and tests, and
-the test shards with coverage. It passes when each either passed or was skipped
-because the pull request's changes cannot affect it. The `Smoke shard` and
-`Browser suite` jobs run on pull requests but never block a merge. Changing
-which jobs block is a reviewed edit to that workflow.
+Branch protection requires two checks: `CI` and
+`Socket Security: Pull Request Alerts`. `CI` joins the blocking jobs listed in
+the [CI workflow](.github/workflows/ci.yml): lint and type check, build, the
+minimum Node runtime, the Storybook build and tests, and the test shards with
+coverage. It passes when each either passed or was skipped because the pull
+request's changes cannot affect it. The `Smoke shard` and `Browser suite` jobs
+run on pull requests but never block a merge. Changing which jobs block is a
+reviewed edit to that workflow.
 
 The merge queue runs only the blocking jobs. Pushes to `main` run no CI, since
 the queue already tested the commit that lands. A nightly run on `main` runs
