@@ -65,6 +65,8 @@ it('keeps existing authoring paused and initializes revision and launch fences',
   });
 });
 
+// This case rebuilds the pre-ledger database from every earlier migration
+// inside the test, so give it the same time budget as database setup.
 it('upgrades existing saved definitions and run snapshots without changing their contents', () => {
   const tempDir = mkdtempSync(join(tmpdir(), 'ff-ledger-upgrade-'));
   const migrationsPath = join(tempDir, 'migrations');
@@ -129,4 +131,4 @@ it('upgrades existing saved definitions and run snapshots without changing their
     database?.close();
     rmSync(tempDir, { recursive: true, force: true });
   }
-});
+}, 30_000);
