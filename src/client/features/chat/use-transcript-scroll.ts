@@ -6,7 +6,7 @@ import {
   useVirtualizer,
   type Virtualizer,
 } from '@tanstack/react-virtual';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
 import {
   createTranscriptScrollController,
@@ -33,14 +33,17 @@ function sameKeys(left: string[], right: string[]) {
   return left.length === right.length && left.every((key, index) => right[index] === key);
 }
 
-/** Returns the previous array while the row key values are unchanged. */
-function useSameKeys(keys: string[]) {
-  const [previous, setPrevious] = useState(keys);
-  if (previous !== keys && !sameKeys(previous, keys)) {
-    setPrevious(keys);
-    return keys;
-  }
-  return previous;
+// A one-entry cache per transcript. This only reuses equal immutable arrays.
+// Eviction (including by an abandoned render) can cost a cache hit, but each
+// getItemKey callback still closes over the keys for its own render.
+function createRowKeySelector() {
+  let cached: string[] = [];
+  return (keys: string[]) => {
+    if (cached !== keys && !sameKeys(cached, keys)) {
+      cached = keys;
+    }
+    return cached;
+  };
 }
 
 export function useTranscriptScroll(
@@ -58,7 +61,6 @@ export function useTranscriptScroll(
   const measurements = useRef(new WeakMap<HTMLDivElement, Measurement>());
   const committedTotal = useRef(-1);
   const livePosition = useRef<TranscriptPosition | null>(null);
-  const [hasContentBelow, setHasContentBelow] = useState(false);
   const [initialPositionResolved, setInitialPositionResolved] = useState(false);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [state, setState] = useState<TranscriptScrollState>({
@@ -110,13 +112,15 @@ export function useTranscriptScroll(
         cancelFrame: (handle) => cancelAnimationFrame(handle),
       },
       onChange: (next) => {
+        const previous = stateRef.current;
+        if (previous.intent === next.intent && previous.phase === next.phase) {
+          return;
+        }
         stateRef.current = next;
         if (next.phase === 'ready') {
           setInitialPositionResolved(true);
         }
-        setState((previous) =>
-          previous.intent === next.intent && previous.phase === next.phase ? previous : next
-        );
+        setState(next);
       },
       onPositionChange: (position) => {
         livePosition.current = position;
@@ -155,7 +159,8 @@ export function useTranscriptScroll(
   // `rangeExtractor` change identity. Tie them to the row key values so
   // unrelated renders and streamed content edits keep the cache, while a new
   // row structure still invalidates it.
-  const rowKeys = useSameKeys(keys);
+  const selectRowKeys = useMemo(createRowKeySelector, []);
+  const rowKeys = useMemo(() => selectRowKeys(keys), [selectRowKeys, keys]);
   const getItemKey = useCallback(
     (index: number) => rowKeys[index] ?? `missing-${index}`,
     [rowKeys]
@@ -272,16 +277,17 @@ export function useTranscriptScroll(
     const previous = previousLayout.current;
     const width = viewport?.clientWidth ?? 0;
     const height = viewport?.clientHeight ?? 0;
-    previousLayout.current = { keys, size: totalSize, width, height };
+    previousLayout.current = { keys: rowKeys, size: totalSize, width, height };
     if (!enabled) {
       return;
     }
-    const changedKeys =
-      !previous ||
-      previous.keys.length !== keys.length ||
-      previous.keys.some((key, index) => keys[index] !== key);
-    const appended = previous?.keys.every((key, index) => keys[index] === key);
-    if (changedKeys && !appended && livePosition.current && stateRef.current.phase === 'ready') {
+    const changedKeys = previous?.keys !== rowKeys;
+    if (
+      changedKeys &&
+      livePosition.current &&
+      stateRef.current.phase === 'ready' &&
+      !previous?.keys.every((key, index) => rowKeys[index] === key)
+    ) {
       controller.current?.structureChanged(livePosition.current);
     }
     if (
@@ -305,29 +311,11 @@ export function useTranscriptScroll(
     }
   }, [enabled, options.followRequest]);
 
-  const updateContentBelow = useCallback(() => {
-    setHasContentBelow(
-      !!viewport &&
-        viewport.clientHeight > 0 &&
-        viewport.scrollHeight - viewport.clientHeight - Math.max(0, viewport.scrollTop) > 1
-    );
-  }, [viewport]);
-  // Measure the committed DOM after virtual rows resize, expand, or collapse.
-  // Reading intent is independent of geometry and must survive a clamped bottom.
-  useLayoutEffect(updateContentBelow);
-  useLayoutEffect(() => {
-    if (!viewport) {
-      return;
-    }
-    viewport.addEventListener('scroll', updateContentBelow, { passive: true });
-    return () => viewport.removeEventListener('scroll', updateContentBelow);
-  }, [viewport, updateContentBelow]);
   return {
     engine,
     totalSize,
     state,
     initialPositionResolved,
-    hasContentBelow,
     jumpToLatest: () => controller.current?.jumpToLatest(),
     jumpToMessage: (key: string) => controller.current?.jumpToMessage(key),
   };

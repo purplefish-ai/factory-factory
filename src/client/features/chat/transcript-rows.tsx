@@ -1,5 +1,5 @@
 import type { Virtualizer } from '@tanstack/react-virtual';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { ChatImageWorkspaceContext } from '@/client/features/markdown';
 import { type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import { GroupedMessageItemRenderer } from './agent-activity';
@@ -34,6 +34,12 @@ function TranscriptMessage({
   typeof useWorkspaceToolExpansionState
 >) {
   const queued = display.queuedMessageIds?.has(item.id) ?? false;
+  const { onSteerQueuedMessage, onRemoveQueuedMessage } = display;
+  const steer = useCallback(() => onSteerQueuedMessage?.(item.id), [onSteerQueuedMessage, item.id]);
+  const remove = useCallback(
+    () => onRemoveQueuedMessage?.(item.id),
+    [onRemoveQueuedMessage, item.id]
+  );
   return (
     <GroupedMessageItemRenderer
       item={item}
@@ -51,16 +57,8 @@ function TranscriptMessage({
             ].join(':')
           : undefined
       }
-      onSteer={
-        queued && display.onSteerQueuedMessage
-          ? () => display.onSteerQueuedMessage?.(item.id)
-          : undefined
-      }
-      onRemove={
-        queued && display.onRemoveQueuedMessage
-          ? () => display.onRemoveQueuedMessage?.(item.id)
-          : undefined
-      }
+      onSteer={queued && onSteerQueuedMessage ? steer : undefined}
+      onRemove={queued && onRemoveQueuedMessage ? remove : undefined}
       resolveWorkspaceFileLink={display.resolveWorkspaceFileLink}
       onWorkspaceFileLink={display.onWorkspaceFileLink}
       onDraftFollowup={display.onDraftFollowup}
