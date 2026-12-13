@@ -2,7 +2,7 @@ import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Timestamp } from '@/client/components/timestamp';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,23 @@ interface IssueCardProps {
   projectId: string;
 }
 
-export function IssueCard({ issue, projectId }: IssueCardProps) {
+// Refreshing the provider list normalizes every issue again. Compare all
+// fields, including the provider identifiers used only by the launch sheet.
+function sameIssueCard(previous: IssueCardProps, next: IssueCardProps) {
+  if (previous.projectId !== next.projectId) {
+    return false;
+  }
+  if (previous.issue === next.issue) {
+    return true;
+  }
+  const keys = Object.keys(previous.issue) as (keyof NormalizedIssue)[];
+  return (
+    keys.length === Object.keys(next.issue).length &&
+    keys.every((key) => Object.hasOwn(next.issue, key) && previous.issue[key] === next.issue[key])
+  );
+}
+
+export const IssueCard = memo(function IssueCard({ issue, projectId }: IssueCardProps) {
   const [launchSheetOpen, setLaunchSheetOpen] = useState(false);
 
   const handleStart = (e: React.MouseEvent) => {
@@ -101,4 +117,4 @@ export function IssueCard({ issue, projectId }: IssueCardProps) {
       ) : null}
     </>
   );
-}
+}, sameIssueCard);
