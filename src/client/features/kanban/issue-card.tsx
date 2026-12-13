@@ -2,7 +2,7 @@ import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/csr/GithubLogo';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { UserIcon } from '@phosphor-icons/react/dist/csr/User';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Timestamp } from '@/client/components/timestamp';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ interface IssueCardProps {
   projectId: string;
 }
 
-export function IssueCard({ issue, projectId }: IssueCardProps) {
+export const IssueCard = memo(function IssueCard({ issue, projectId }: IssueCardProps) {
   const [launchSheetOpen, setLaunchSheetOpen] = useState(false);
 
   const handleStart = (e: React.MouseEvent) => {
@@ -101,4 +101,4 @@ export function IssueCard({ issue, projectId }: IssueCardProps) {
       ) : null}
     </>
   );
-}
+});
