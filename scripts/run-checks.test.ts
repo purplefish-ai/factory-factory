@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -37,13 +37,18 @@ function run(names: string[], githubActions = 'false') {
 }
 
 describe('run-checks', () => {
-  it('runs the checks at the same time and passes when all pass', () => {
-    const result = run(['first', 'second', 'pass']);
-    expect(result.status, result.stdout).toBe(0);
-    expect(result.stdout).toContain('All 3 checks passed');
-    // Output of passing checks stays out of a local run.
-    expect(result.stdout).not.toContain('passing output');
-  });
+  // The runner runs one check at a time on a single-core machine, where the two would wait
+  // for each other until they time out.
+  it.skipIf(availableParallelism() < 2)(
+    'runs the checks at the same time and passes when all pass',
+    () => {
+      const result = run(['first', 'second', 'pass']);
+      expect(result.status, result.stdout).toBe(0);
+      expect(result.stdout).toContain('All 3 checks passed');
+      // Output of passing checks stays out of a local run.
+      expect(result.stdout).not.toContain('passing output');
+    }
+  );
 
   it('fails when any check fails, and prints its output and every timing', () => {
     const result = run(['pass', 'fail']);
@@ -59,7 +64,7 @@ describe('run-checks', () => {
   it('groups passing output in GitHub Actions', () => {
     const result = run(['pass'], 'true');
     expect(result.status).toBe(0);
-    expect(result.stdout).toMatch(/::group::pass output\n[\s\S]*passing output[\s\S]*::endgroup::/);
+    expect(result.stdout).toMatch(/::group::pass output\n[\s\S]*passing output\n::endgroup::\n/);
   });
 
   it('refuses to run nothing', () => {

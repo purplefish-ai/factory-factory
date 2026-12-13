@@ -39,6 +39,8 @@ const environment =
     : process.env;
 const limit = Math.max(1, Math.min(names.length, availableParallelism()));
 
+// A workflow command such as `::endgroup::` counts only at the start of a line.
+const withNewline = (text) => (text === '' || text.endsWith('\n') ? text : `${text}\n`);
 const seconds = (milliseconds) => `${(milliseconds / 1000).toFixed(1)}s`;
 const width = Math.max(...names.map((name) => name.length));
 const running = new Set();
@@ -109,13 +111,13 @@ const failed = results.filter((result) => result.code !== 0);
 if (inGitHubActions) {
   for (const result of results.filter((entry) => entry.code === 0)) {
     console.log(`::group::${result.name} output`);
-    process.stdout.write(result.output);
+    process.stdout.write(withNewline(result.output));
     console.log('::endgroup::');
   }
 }
 for (const result of failed) {
   console.log(`\n===== FAIL: pnpm ${result.name} (exit ${result.code}) =====`);
-  process.stdout.write(result.output.endsWith('\n') ? result.output : `${result.output}\n`);
+  process.stdout.write(withNewline(result.output));
 }
 
 console.log('\nTimings (slowest first):');

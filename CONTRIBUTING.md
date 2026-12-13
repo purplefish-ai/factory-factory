@@ -112,15 +112,16 @@ new evidence.
 
 The [pre-commit hook](.husky/pre-commit) runs lint-staged, which lints and
 formats the staged files and stages its fixes. The
-[pre-push hook](.husky/pre-push) runs `pnpm check`; it checks the working tree,
-not the pushed commits, and warns when they differ. `git push --no-verify` skips
-it. A worktree runs no hook until `pnpm install` has run in it, and a worktree
-installed before the pre-push hook existed needs `pnpm install` again to get it.
-Git runs hooks with the `PATH` it was started with, so `pnpm` and `node` must be
-on it outside an interactive shell too. Branch protection requires `Build`,
-`Test`, `Lint, Type Check, Dependencies & Dead Code` and Socket Security; the
-Storybook and `Smoke` jobs are not required. Hooks and CI supplement the
-verification above; report any local skips rather than assuming CI ran.
+[pre-push hook](.husky/pre-push) runs `pnpm check` unless the push only deletes
+refs; it checks the working tree, not the pushed commits, and warns when they
+differ. `git push --no-verify` skips it. A worktree runs no hook until
+`pnpm install` has run in it, and a worktree installed before the pre-push hook
+existed needs `pnpm install` again to get it. Git runs hooks with the `PATH` it
+was started with, so `pnpm` and `node` must be on it outside an interactive
+shell too. Branch protection requires `Build`, `Test`,
+`Lint, Type Check, Dependencies & Dead Code` and Socket Security; the Storybook
+and `Smoke` jobs are not required. Hooks and CI supplement the verification
+above; report any local skips rather than assuming CI ran.
 
 ## Pull Request Process
 
