@@ -12,6 +12,7 @@ import {
   type BackendTree,
   cancelSetupHold,
   expectHolds,
+  fetchRunScript,
   holdNextSetup,
   launchWithoutWaiting,
   readBackendTree,
@@ -262,9 +263,10 @@ test('work in flight when the server is killed, and what the restarted server ma
     await onHeron();
     expect(runScriptRow(sandbox, heron)).toEqual(run);
     await expect(stopDevServer).toBeVisible();
-    expect(await (await fetch(`http://127.0.0.1:${run.port}/`)).text()).toBe(
-      'Sandbox run script\n'
-    );
+    // Now and then in CI (Linux) the run script no longer answers here, though it outlived the
+    // kill and the restarted server found its pid alive, and nothing in the server's log says why.
+    // The failure then says whether it still runs and how it ended.
+    expect(await fetchRunScript(sandbox, run)).toBe('Sandbox run script\n');
     await page.getByRole('tab', { name: 'Logs', exact: true }).click();
     await devLog.click();
     // A new page's log shows what the server kept: only its own greeting.

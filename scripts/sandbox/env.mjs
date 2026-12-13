@@ -112,5 +112,6 @@ export function buildServerEnv({
     FF_SANDBOX_SCENARIO: scenario,
     FF_SANDBOX_GATE_DIR: paths.gateDir,
     FF_SANDBOX_CRASH_POINT_DIR: paths.crashPointDir,
+    FF_SANDBOX_RUN_SCRIPT_LOG: paths.runScriptLog,
   };
 }

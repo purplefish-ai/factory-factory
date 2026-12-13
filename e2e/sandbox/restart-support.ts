@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -340,6 +341,37 @@ export function runScriptRow(sandbox: Sandbox, workspaceId: string) {
         .get(workspaceId)
     )
   );
+}
+
+const RUN_SCRIPT_ANSWER_TIMEOUT_MS = 10_000;
+
+/**
+ * The page the seeded run script in `run` serves. When the run script does not answer, the error
+ * says why the fetch failed, whether its process is still in the process table, and what the run
+ * script recorded about how it ended (SEED_SERVER in scripts/sandbox/prepare.mjs).
+ */
+export async function fetchRunScript(
+  sandbox: Sandbox,
+  run: { pid: number | null; port: number | null }
+): Promise<string> {
+  try {
+    // Bounded, so that a run script that accepts the connection and never answers reports too.
+    const response = await fetch(`http://127.0.0.1:${run.port}/`, {
+      signal: AbortSignal.timeout(RUN_SCRIPT_ANSWER_TIMEOUT_MS),
+    });
+    return await response.text();
+  } catch (error) {
+    const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+    const row = readProcessTable().find((entry) => entry.pid === run.pid);
+    const state = row ? `${row.zombie ? 'a zombie' : 'running'}: ${row.command}` : 'gone';
+    const log = sandboxPaths(sandbox.baseDir).runScriptLog;
+    const record = existsSync(log) ? readFileSync(log, 'utf8').trim() : '(none)';
+    throw new Error(
+      `The run script on port ${run.port} did not answer (${String(cause)}). ` +
+        `Process ${run.pid} is ${state}. What run scripts recorded:\n${record}`,
+      { cause: error }
+    );
+  }
 }
 
 export function sessionRows(sandbox: Sandbox, workspaceId: string) {

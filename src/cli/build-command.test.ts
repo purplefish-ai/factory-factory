@@ -29,12 +29,13 @@ function checkout(exitCode = 0): void {
   writeFileSync(join(root, 'tsconfig.backend.json'), '{}');
   writeFileSync(join(root, 'vite.config.ts'), '');
   // A real package script witnesses both package-script selection and cwd.
+  // No packageManager pin: a pin that differs from the running pnpm makes pnpm
+  // download that version from the registry before running the script.
   writeFileSync(
     join(root, 'package.json'),
     JSON.stringify({
       name: 'ff-build-fixture',
       private: true,
-      packageManager: 'pnpm@12.15.0',
       scripts: { build: `node build.cjs` },
     })
   );
