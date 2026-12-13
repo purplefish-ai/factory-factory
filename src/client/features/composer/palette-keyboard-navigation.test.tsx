@@ -8,6 +8,7 @@ import {
   usePaletteKeyboardNavigation,
 } from './palette-keyboard-navigation';
 
+const rendered = vi.fn();
 const committed: number[] = [];
 const noop = () => undefined;
 
@@ -24,6 +25,7 @@ function Palette({
   paletteRef: React.RefObject<PaletteKeyboardHandle | null>;
   onOpenChange?: (open: boolean) => void;
 }) {
+  rendered();
   const anchorRef = useRef<HTMLElement>(null);
   const { selectedIndex } = usePaletteKeyboardNavigation({
     open,
@@ -46,6 +48,22 @@ afterEach(() => {
 });
 
 describe('usePaletteKeyboardNavigation', () => {
+  it('renders once per filter change while the first item is selected', () => {
+    const root = createRoot(document.createElement('div'));
+    const paletteRef = { current: null };
+    rendered.mockClear();
+    for (const resetKey of ['', 'a', 'ab', 'a']) {
+      flushSync(() =>
+        root.render(
+          <Palette open resetKey={resetKey} onSelectByIndex={() => true} paletteRef={paletteRef} />
+        )
+      );
+    }
+    flushSync(() => root.unmount());
+    expect(committed).toEqual([0, 0, 0, 0]);
+    expect(rendered).toHaveBeenCalledTimes(4);
+  });
+
   it('selects the first item in the first commit after the filter changes or it reopens', () => {
     const root = createRoot(document.createElement('div'));
     const paletteRef: React.RefObject<PaletteKeyboardHandle | null> = { current: null };

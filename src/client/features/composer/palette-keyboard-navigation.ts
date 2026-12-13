@@ -43,15 +43,27 @@ export function usePaletteKeyboardNavigation({
 }: UsePaletteKeyboardNavigationOptions): UsePaletteKeyboardNavigationReturn {
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  // Select the first item when the palette opens or its input filter changes.
-  const [selectionScope, setSelectionScope] = useState({ open, resetKey });
-  if (selectionScope.open !== open || selectionScope.resetKey !== resetKey) {
-    setSelectionScope({ open, resetKey });
-    if (open) {
-      setSelectedIndex(0);
-    }
+  // The first item is the default for every filter. Only remember a filter
+  // when the user moves away from it, so typing needn't reset state per key.
+  const [selection, setSelection] = useState<{ resetKey: string; index: number } | null>(null);
+  if (selection && (!open || selection.resetKey !== resetKey)) {
+    setSelection(null);
   }
+  const selectedIndex = selection?.index ?? 0;
+  const setSelectedIndex = useCallback(
+    (next: React.SetStateAction<number>) => {
+      setSelection((current) => {
+        const index = typeof next === 'function' ? next(current?.index ?? 0) : next;
+        if (index === 0) {
+          return null;
+        }
+        return current?.index === index && current.resetKey === resetKey
+          ? current
+          : { resetKey, index };
+      });
+    },
+    [resetKey]
+  );
 
   // Keep refs array in sync with current item count.
   useEffect(() => {
@@ -92,14 +104,14 @@ export function usePaletteKeyboardNavigation({
       setSelectedIndex((prev) => Math.min(prev + 1, itemCount - 1));
     }
     return 'handled' as const;
-  }, [itemCount]);
+  }, [itemCount, setSelectedIndex]);
 
   const handleArrowUp = useCallback(() => {
     if (itemCount > 0) {
       setSelectedIndex((prev) => Math.max(prev - 1, 0));
     }
     return 'handled' as const;
-  }, [itemCount]);
+  }, [itemCount, setSelectedIndex]);
 
   const selectCurrentItem = useCallback(() => {
     if (itemCount <= 0) {
