@@ -358,7 +358,9 @@ describe('KanbanBoard', () => {
     act(() => root.render(createElement(BoardWithHeader)));
     expect(container.textContent).not.toContain('Create your first workspace');
     const creationButtons = [...container.querySelectorAll('button')].filter(
-      (button) => button.textContent === 'New workspace'
+      (button) =>
+        button.textContent === 'New workspace' ||
+        button.getAttribute('aria-label') === 'New workspace'
     );
     expect(creationButtons).toHaveLength(1);
     click('New workspace');
@@ -470,7 +472,7 @@ describe('KanbanBoard', () => {
     mocks.isMobile = true;
     act(() => root.render(createElement(BoardWithHeader)));
     const mobileButton = findButton(container, 'New workspace');
-    expect(mobileButton?.textContent).toBe('New workspace');
+    expect(mobileButton?.textContent).toBe('New');
     expect(mobileButton).not.toBeNull();
   });
 
