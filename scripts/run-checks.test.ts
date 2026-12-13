@@ -57,7 +57,10 @@ describe('run-checks', () => {
       /===== FAIL: pnpm fail \(exit \d+\) =====\n[\s\S]*failing output/
     );
     expect(result.stdout).not.toContain('passing output');
-    expect(result.stdout).toMatch(/Timings[\s\S]*pass {2}pass {2}\d+\.\ds[\s\S]*FAIL {2}fail/);
+    // The table is sorted by duration, which ties or swaps for checks this quick.
+    const timings = result.stdout.split('Timings (slowest first):\n')[1] ?? '';
+    expect(timings).toMatch(/^ {2}pass {2}pass {2}\d+\.\ds$/m);
+    expect(timings).toMatch(/^ {2}FAIL {2}fail {2}\d+\.\ds$/m);
     expect(result.stdout).toContain('1 of 2 checks failed');
   });
 
