@@ -170,6 +170,11 @@ and exit with no drain. The same job passed one commit earlier.
 
 - [ ] Runs for pushes to `main` are not cancelled by later pushes.
 
+Superseded once the merge queue was on: pushes to `main` no longer run CI. Each
+commit that lands on `main` gets its verdict from the merge-queue run that
+tested that exact commit, never cancelled, and a nightly run re-checks the head
+of `main`.
+
 ### Task 0.3: Merge queue (after D4)
 
 **Files:** branch protection for `main`, changed by Martin or with his say-so.
