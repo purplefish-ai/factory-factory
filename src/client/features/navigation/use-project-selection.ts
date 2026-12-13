@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { getProjectSlugFromPath, isProjectSettingsPath } from '@/client/lib/project-navigation';
 import { readSelectedProjectSlug, writeSelectedProjectSlug } from '@/client/lib/project-selection';
 
@@ -8,8 +9,8 @@ function getSelectingProjectSlug(pathname: string): string | null {
 }
 
 interface Selection {
-  /** The path the selection was last adjusted for. */
-  pathname: string;
+  /** A manual choice takes precedence over the URL until navigation. */
+  overridePath?: string;
   slug: string;
 }
 
@@ -25,17 +26,17 @@ export function useProjectSelection(
 ) {
   const routeSlug = getSelectingProjectSlug(pathname);
   const [selection, setSelection] = useState<Selection>(() => ({
-    pathname,
     slug: routeSlug ?? readSelectedProjectSlug() ?? '',
   }));
 
-  let slug = selection.pathname === pathname ? selection.slug : (routeSlug ?? selection.slug);
+  const overriding = selection.overridePath === pathname;
+  let slug = overriding ? selection.slug : (routeSlug ?? selection.slug);
   const firstSlug = projects?.[0]?.slug;
   if (!routeSlug && firstSlug && !projects?.some((project) => project.slug === slug)) {
     slug = firstSlug;
   }
-  if (selection.pathname !== pathname || selection.slug !== slug) {
-    setSelection({ pathname, slug });
+  if (selection.slug !== slug || (selection.overridePath !== undefined && !overriding)) {
+    setSelection({ slug });
   }
 
   // Storage is outside React; the next visit starts from this selection.
@@ -45,9 +46,16 @@ export function useProjectSelection(
     }
   }, [slug]);
 
-  const selectProjectSlug = useCallback((next: string) => {
-    setSelection((current) => ({ ...current, slug: next }));
-  }, []);
+  const selectProjectSlug = useStableCallback((next: string) => {
+    setSelection((current) => {
+      if (next === current.slug) {
+        return current;
+      }
+      return routeSlug && next !== routeSlug
+        ? { slug: next, overridePath: pathname }
+        : { slug: next };
+    });
+  });
 
   return { selectedProjectSlug: slug, selectProjectSlug };
 }
