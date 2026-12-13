@@ -77,7 +77,7 @@ export const Mobile: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   play: async ({ canvasElement, args }) => {
     const button = within(canvasElement).getByRole('button', { name: 'New workspace' });
-    await expect(button).toHaveTextContent('New workspace');
+    await expect(button).toHaveTextContent(/^New$/);
     await userEvent.click(button);
     await expect(args.onNewWorkspace).toHaveBeenCalledOnce();
   },
