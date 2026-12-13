@@ -1,0 +1,107 @@
+name: Warm dependency caches
+
+# Pull requests can restore caches saved on main but not those saved in the
+# merge queue, and pushes to main no longer run CI (the nightly run in ci.yml
+# refreshes everything once a day). When a merge changes the dependencies, this
+# saves the dependency caches ci.yml restores, in main's scope and under the
+# exact keys ci.yml uses, so pull requests opened before the next nightly run do
+# not install cold. scripts/ci-gate.test.ts keeps the steps in step with
+# ci.yml.
+on:
+  push:
+    branches: [main]
+    paths:
+      - pnpm-lock.yaml
+      - package.json
+      - pnpm-workspace.yaml
+      - .pnpmfile.mjs
+      - .node-version
+      - .github/workflows/warm-caches.yml
+  workflow_dispatch:
+
+# A newer dependency change supersedes the caches an older one would save.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # setup-node's pnpm store, which the build, checks, test and smoke jobs
+  # restore, and the Chromium download the smoke shards restore.
+  pnpm-store:
+    name: Warm the pnpm store and Chromium caches
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      DATABASE_URL: 'file:./test.db'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # Its post step saves the store when the lockfile's key is not yet cached.
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium
+        id: chromium
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ff-playwright-chromium-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
+
+      # The browser only: the operating system packages live outside the cache.
+      - name: Download Playwright Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --only-shell chromium
+
+  # The store the Storybook tests and browser suites restore inside the
+  # Playwright image.
+  browser-test-store:
+    name: Warm the browser-test pnpm store cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.node-version'
+          package-manager-cache: false
+
+      - name: Cache browser-test dependencies
+        id: store
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /__w/.pnpm-store/v11
+          key: ff-storybook-pnpm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install browser-test dependencies
+        if: steps.store.outputs.cache-hit != 'true'
+        run: pnpm install --frozen-lockfile --ignore-scripts --store-dir /__w/.pnpm-store

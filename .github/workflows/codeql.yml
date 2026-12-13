@@ -1,18 +1,18 @@
 name: CodeQL
 
+# Not a required check, so it does not run in the merge queue. Pushes to main
+# keep the default-branch baseline that pull request results are compared with.
 on:
   push:
     branches: [main]
   pull_request:
-  merge_group:
-    types: [checks_requested]
   schedule:
     - cron: '30 1 * * 1'
 
-# Supersede older revisions of each PR only. Every other run (push to main, merge
-# queue, schedule) has its own group and is never cancelled.
+# Supersede older revisions of each PR only. Every other run (push to main,
+# schedule) has its own group and is never cancelled.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
