@@ -1,13 +1,5 @@
 #!/bin/sh
-# Git runs this directly: `pnpm install` points core.hooksPath at .husky.
-# Stop at the first failing check.
-set -e
-
+# Git runs this through the shim `pnpm install` writes to `.husky/_`. lint-staged lints
+# and formats only the staged files and stages its fixes; the full `pnpm check` runs in
+# the pre-push hook.
 pnpm exec lint-staged
-pnpm run typecheck
-pnpm run check:migrations
-node scripts/check-single-writer.mjs
-pnpm run check:imports
-pnpm run deps:check
-pnpm run knip
-pnpm run check:unused-code

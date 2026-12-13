@@ -8,7 +8,8 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "noEmit": false
+    "noEmit": false,
+    "incremental": false
   },
   "include": ["src/backend/**/*", "src/cli/**/*", "prisma/generated/**/*"],
   "exclude": [

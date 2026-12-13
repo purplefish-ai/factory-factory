@@ -82,15 +82,22 @@ jobs:
       - name: Check generated Prisma client is committed
         run: pnpm check:prisma-generated
 
-      # The same command contributors run locally: lint (including the inline
-      # suppression policy), format, file lengths, environment access, relative
-      # imports, ownership, FK indexes, migration drift, dependencies, Knip and
-      # unused code. Add new local checks to the package script, not here.
+      # The type checker's incremental build info from the latest run on this
+      # branch or the base branch. It records each file's content hash, so a
+      # stale copy only saves work: changed files are checked again. Each run
+      # saves its own copy under a new key.
+      - name: Restore type-check build info
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.cache/tsc/typecheck.tsbuildinfo
+          key: ff-typecheck-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ff-typecheck-v1-
+
+      # The same command contributors and the pre-push hook run: every check
+      # in package.json's `check` script, type check included, at once. Add new
+      # local checks to that script, not here.
       - name: Run verification checks
         run: pnpm check
-
-      - name: Run TypeScript check
-        run: pnpm typecheck
 
   build:
     name: Build work
