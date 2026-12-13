@@ -3,6 +3,7 @@ import {
   appendSamples,
   createHistorySnapshot,
   historyDigest,
+  normalizeShardSpeeds,
   parseHistory,
   validateReports,
 } from './timings.ts';
@@ -17,7 +18,7 @@ const found = readdirSync('.vitest/results').filter((name) => /^timings-\d+\.jso
 if (found.length !== count || expected.some((name) => !found.includes(name))) {
   throw new Error(`Expected timing reports ${expected.join(', ')}; found ${found.join(', ')}`);
 }
-const { durations, history } = validateReports(
+const { shards, history } = validateReports(
   expected.map((name) => JSON.parse(readFileSync(`.vitest/results/${name}`, 'utf8'))),
   count
 );
@@ -30,10 +31,12 @@ const previous = historyDigest(raw) === history ? parseHistory(raw ?? '') : {};
 if (history !== 'none' && raw === undefined) {
   process.stdout.write('Planned duration history is unavailable; recording this run only\n');
 }
+const { durations, speeds } = normalizeShardSpeeds(shards, previous);
 writeFileSync(
   historyPath,
   JSON.stringify(createHistorySnapshot(appendSamples(previous, durations)))
 );
 process.stdout.write(
-  `Validated ${count} shards: ${Object.keys(durations).length} unique test files\n`
+  `Validated ${count} shards: ${Object.keys(durations).length} unique test files\n` +
+    `Recorded durations relative to shard runner speeds ${speeds.map((speed) => speed.toFixed(2)).join(', ')}\n`
 );

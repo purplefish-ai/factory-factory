@@ -63,6 +63,7 @@ describe('coverage timing reporter contract', () => {
     input.reporter(1).onTestRunEnd([input.module()], [], 'passed');
     expect(validateReports([input.read(1), input.read(2)], 2)).toEqual({
       durations: { 'isolated:first.test.ts': 15, 'isolated:second.test.ts': 15 },
+      shards: [{ 'isolated:first.test.ts': 15 }, { 'isolated:second.test.ts': 15 }],
       history: 'none',
     });
   });

@@ -458,6 +458,11 @@ jobs:
         if: needs.changes.outputs.timings != '' && steps.shard-timings.outputs.cache-matched-key != needs.changes.outputs.timings
         run: exit 1
 
+      # Runner speed varies between the shards of one run; the merge reports
+      # each shard's speed relative to the run.
+      - name: Describe runner CPU
+        run: lscpu | grep -E '^(Model name|CPU\(s\)):'
+
       - name: Run tests with coverage
         run: pnpm test --config vitest.shard.config.ts --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 

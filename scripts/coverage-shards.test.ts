@@ -12,6 +12,7 @@ import {
   estimateDurations,
   historyDigest,
   MAX_DURATION_SAMPLES,
+  normalizeShardSpeeds,
   parseHistory,
   validateReports,
 } from '../.github/coverage-merge/timings';
@@ -135,6 +136,29 @@ describe('duration history', () => {
     expect(historyDigest(undefined)).toBe('none');
     expect(historyDigest('{}')).toMatch(/^[0-9a-f]{64}$/);
     expect(historyDigest('{}')).not.toBe(historyDigest('{ }'));
+  });
+
+  it('removes each shard runner speed relative to the run', () => {
+    const previous: Record<string, number[]> = {};
+    const fast: Record<string, number> = {};
+    const slow: Record<string, number> = {};
+    for (let index = 0; index < 20; index++) {
+      previous[`fast:${index}`] = [1000];
+      previous[`slow:${index}`] = [1000];
+      fast[`fast:${index}`] = 500;
+      slow[`slow:${index}`] = 2000;
+    }
+    // Too few files with history to measure: speed 1, durations unchanged.
+    const unknown = { 'new:a': 300, 'new:b': 700 };
+    const { durations, speeds } = normalizeShardSpeeds([fast, slow, unknown], previous);
+    expect(speeds).toEqual([0.5, 2, 1]);
+    expect(durations['fast:0']).toBe(1000);
+    expect(durations['slow:0']).toBe(1000);
+    expect(durations['new:a']).toBe(300);
+    // A run slower everywhere keeps its scale.
+    const slower = normalizeShardSpeeds([slow, slow], previous);
+    expect(slower.speeds).toEqual([1, 1]);
+    expect(slower.durations['slow:0']).toBe(2000);
   });
 });
 

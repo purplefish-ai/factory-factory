@@ -239,12 +239,13 @@ function sameTests(expected: string[], actual: string[]): void {
 /**
  * Requires one successful report from each of `count` shards, planned from the
  * same discovery and the same history snapshot, that together ran every file
- * exactly once. Returns the measured durations and the shared snapshot digest.
+ * exactly once. Returns the measured durations, also by shard in index order,
+ * and the shared snapshot digest.
  */
 export function validateReports(
   input: unknown,
   count: number
-): { durations: Record<string, number>; history: string } {
+): { durations: Record<string, number>; shards: Record<string, number>[]; history: string } {
   const reports = z.array(reportSchema).length(count).parse(input);
   const [first] = reports;
   if (!first) {
@@ -276,10 +277,57 @@ export function validateReports(
   if (!first.all.length) {
     throw new Error('No tests discovered');
   }
+  const shardDurations = [...reports]
+    .sort((a, b) => a.shard - b.shard)
+    .map((report) => Object.fromEntries(report.tests.map((test) => [test.id, test.duration])));
   return {
-    durations: Object.fromEntries(
-      reports.flatMap((report) => report.tests.map((test) => [test.id, test.duration]))
-    ),
+    durations: Object.assign({}, ...shardDurations),
+    shards: shardDurations,
     history: first.history,
+  };
+}
+
+// Files below this estimate mostly measure worker start-up, not runner speed.
+const MIN_SPEED_SAMPLE_MS = 100;
+const MIN_SPEED_SAMPLES = 20;
+
+/**
+ * Removes each shard runner's speed from its measurements. Shards of one run
+ * land on runners up to ~1.5x apart, which moves every file on a runner
+ * alike. A shard's speed is the median of measured/estimated over its files
+ * with history, relative to the run's geometric mean, so the run as a whole
+ * keeps its own scale. Shards with too few estimated files keep speed 1.
+ */
+export function normalizeShardSpeeds(
+  shards: Record<string, number>[],
+  previous: DurationHistory
+): { durations: Record<string, number>; speeds: number[] } {
+  const raw = shards.map((measured) => {
+    const ratios = Object.entries(measured).flatMap(([id, value]) => {
+      const estimate = median(previous[id] ?? []);
+      return estimate !== undefined && estimate >= MIN_SPEED_SAMPLE_MS
+        ? [Math.log(value / estimate)]
+        : [];
+    });
+    return ratios.length >= MIN_SPEED_SAMPLES ? Math.exp(median(ratios) ?? 0) : undefined;
+  });
+  const known = raw.filter((speed): speed is number => speed !== undefined);
+  const scale = known.length
+    ? Math.exp(known.reduce((sum, speed) => sum + Math.log(speed), 0) / known.length)
+    : 1;
+  const speeds = raw.map((speed) => (speed === undefined ? 1 : speed / scale));
+  return {
+    durations: Object.assign(
+      {},
+      ...shards.map((measured, index) =>
+        Object.fromEntries(
+          Object.entries(measured).map(([id, value]) => [
+            id,
+            Math.min(MAX_RECORDED_DURATION_MS, value / (speeds[index] ?? 1)),
+          ])
+        )
+      )
+    ),
+    speeds,
   };
 }
