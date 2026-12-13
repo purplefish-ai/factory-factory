@@ -167,10 +167,7 @@ function WorkspacePrMenuRow({
         <CiStatusChip ciState={getPrCiState(pr)} prState={pr.state} size="sm" />
       </DropdownMenuSubTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuSubContent
-          collisionPadding={8}
-          className="max-sm:data-[side=right]:-translate-x-full max-sm:data-[side=left]:translate-x-full"
-        >
+        <DropdownMenuSubContent>
           {isWebUrl(pr.url) && (
             <DropdownMenuItem asChild>
               <a href={pr.url} target="_blank" rel="noopener noreferrer">

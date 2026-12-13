@@ -220,9 +220,20 @@ function DropdownMenuSubTrigger({
   );
 }
 
+/**
+ * Radix places a submenu beside its trigger and only flips it between left and
+ * right; it never shifts it horizontally. When neither side has room (a phone,
+ * or a parent menu that already fills the screen), the submenu would hang off
+ * the edge. These classes pull it back over the parent menu by exactly the
+ * overflow, which Radix exposes as the space left on the chosen side. When the
+ * submenu fits, the shift is zero.
+ */
+const SUBMENU_VIEWPORT_CLAMP =
+  'data-[side=right]:translate-x-[min(0px,calc(var(--radix-dropdown-menu-content-available-width)_-_100%))] data-[side=left]:translate-x-[max(0px,calc(100%_-_var(--radix-dropdown-menu-content-available-width)))]';
+
 function DropdownMenuSubContent({
   className,
-  collisionPadding,
+  collisionPadding = 8,
   sticky,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
@@ -232,6 +243,7 @@ function DropdownMenuSubContent({
       {...positioning}
       data-slot="dropdown-menu-sub-content"
       className={cn(
+        SUBMENU_VIEWPORT_CLAMP,
         'z-50 max-w-[calc(100vw-2rem)] min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
         className
       )}
