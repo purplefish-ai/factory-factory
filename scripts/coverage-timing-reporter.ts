@@ -34,11 +34,16 @@ export default class CoverageTimingReporter implements Reporter {
       throw new Error('Reporter was not initialized');
     }
     const { root, shard } = this.context.config;
-    if (shard?.count !== 2) {
-      throw new Error('Coverage CI requires exactly two shards');
+    if (!shard) {
+      throw new Error('Coverage CI requires --shard');
     }
     const plan = z
-      .object({ all: z.array(z.string()), assigned: z.array(z.string()) })
+      .object({
+        count: z.literal(shard.count),
+        history: z.string(),
+        all: z.array(z.string()),
+        assigned: z.array(z.string()),
+      })
       .parse(
         JSON.parse(
           readFileSync(path.join(root, `.vitest/results/plan-${shard.index}.json`), 'utf8')

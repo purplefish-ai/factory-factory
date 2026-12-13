@@ -46,8 +46,11 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .vitest/timings-history.json
-          key: ff-test-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: ff-test-timings-v1-
+          key: ff-test-timings-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          # The single-sample v1 snapshot seeds v2 until main has saved one.
+          restore-keys: |
+            ff-test-timings-v2-
+            ff-test-timings-v1-
           lookup-only: true
 
   checks:
@@ -406,15 +409,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+  # The shard count is the matrix size; the Test coverage job's TEST_SHARDS
+  # must match it. Four shards run about two minutes each, near the floor set
+  # by the slowest test file (scripts/sandbox/launch.test.ts, ~105s).
   test-shards:
     needs: changes
     if: needs.changes.outputs.app == 'true'
-    name: Test shard (${{ matrix.shard }}/2)
+    name: Test shard (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     permissions:
       contents: read
     env:
@@ -443,7 +449,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .vitest/timings-history.json
-          # Both shards MUST restore this exact key, not independently look up
+          # Every shard MUST restore this exact key, not independently look up
           # latest history: different snapshots could duplicate or omit tests.
           key: ${{ needs.changes.outputs.timings }}
           fail-on-cache-miss: true
@@ -453,7 +459,7 @@ jobs:
         run: exit 1
 
       - name: Run tests with coverage
-        run: pnpm test --config vitest.shard.config.ts --coverage --shard=${{ matrix.shard }}/2
+        run: pnpm test --config vitest.shard.config.ts --coverage --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Upload test and coverage results
         if: always()
@@ -477,6 +483,7 @@ jobs:
       pull-requests: write
     env:
       DATABASE_URL: 'file:./test.db'
+      TEST_SHARDS: '4'
     steps:
       - name: Require every test shard to pass
         if: always() && needs.test-shards.result != 'success'
@@ -514,11 +521,24 @@ jobs:
           path: .vitest/
           merge-multiple: true
 
-      - name: Require both shard reports
-        run: test -f .vitest/blob/blob-1-2.json && test -f .vitest/blob/blob-2-2.json
+      - name: Require every shard report
+        run: |
+          for shard in $(seq 1 "$TEST_SHARDS"); do
+            test -f ".vitest/blob/blob-$shard-$TEST_SHARDS.json"
+          done
+          test "$(find .vitest/blob -name '*.json' | wc -l)" -eq "$TEST_SHARDS"
+
+      # The snapshot the shards planned from; this run's measurements are
+      # appended to its recent samples.
+      - name: Restore planned test duration snapshot
+        if: needs.changes.outputs.timings != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .vitest/timings-history.json
+          key: ${{ needs.changes.outputs.timings }}
 
       - name: Require complete and unique test results
-        run: node .github/coverage-merge/validate-reports.mjs
+        run: node .github/coverage-merge/validate-reports.mjs "$TEST_SHARDS"
 
       - name: Merge coverage and enforce thresholds
         run: node .github/coverage-merge/node_modules/vitest/vitest.mjs run --config .github/coverage-merge/vitest.config.ts --merge-reports=.vitest/blob --coverage && node scripts/check-critical-coverage.mjs
@@ -527,7 +547,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .vitest/timings-history.json
-          key: ff-test-timings-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ff-test-timings-v2-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Report Coverage
         if: always() && github.event_name == 'pull_request'
