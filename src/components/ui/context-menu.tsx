@@ -58,9 +58,14 @@ function ContextMenuSubTrigger({
   );
 }
 
+// Radix only flips submenus between sides; this pulls one that fits on neither
+// back over its parent by the overflow. See DropdownMenuSubContent.
+const SUBMENU_VIEWPORT_CLAMP =
+  'data-[side=right]:translate-x-[min(0px,calc(var(--radix-context-menu-content-available-width)_-_100%))] data-[side=left]:translate-x-[max(0px,calc(100%_-_var(--radix-context-menu-content-available-width)))]';
+
 function ContextMenuSubContent({
   className,
-  collisionPadding,
+  collisionPadding = 8,
   sticky,
   ...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
@@ -70,7 +75,8 @@ function ContextMenuSubContent({
       {...positioning}
       data-slot="context-menu-sub-content"
       className={cn(
-        'z-50 min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
+        SUBMENU_VIEWPORT_CLAMP,
+        'z-50 max-w-[calc(100vw-2rem)] min-w-[8rem] origin-(--radix-context-menu-content-transform-origin) overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
         className
       )}
       {...props}

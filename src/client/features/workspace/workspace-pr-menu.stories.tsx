@@ -43,6 +43,25 @@ export const Many: Story = {
 export const Mobile: Story = {
   ...Multiple,
   globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: /PRs/ }));
+    const body = within(canvasElement.ownerDocument.body);
+    const item = await body.findByRole('menuitem', { name: /#43/ });
+    item.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await body.findByRole('menuitem', { name: 'Run review' });
+    const submenu = canvasElement.ownerDocument.querySelector<HTMLElement>(
+      '[data-slot="dropdown-menu-sub-content"]'
+    );
+    if (!submenu) {
+      throw new Error('PR submenu did not open');
+    }
+    await waitFor(async () => {
+      const bounds = submenu.getBoundingClientRect();
+      await expect(bounds.left).toBeGreaterThanOrEqual(0);
+      await expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+    });
+  },
 };
 export const Pending: Story = { ...Multiple, args: { ...Multiple.args, pending: true } };
 export const Compact: Story = { ...Multiple, args: { ...Multiple.args, compact: true } };

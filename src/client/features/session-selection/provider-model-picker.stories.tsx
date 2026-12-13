@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { ChatProvider } from '@/shared/chat-capabilities';
 import { ProviderModelPicker } from './provider-model-picker';
 
@@ -110,6 +110,40 @@ export const NewConversation: Story = {
         }}
       />
     );
+  },
+};
+
+/** The model submenu has no room beside the provider menu on a phone; it must stay on screen. */
+export const PhoneModelSubmenu: Story = {
+  ...NewConversation,
+  parameters: { layout: 'fullscreen' },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+  decorators: [
+    (Story) => (
+      <div className="flex min-h-svh items-end p-2">
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button'));
+    const body = within(canvasElement.ownerDocument.body);
+    const codex = await body.findByRole('menuitem', { name: /Codex/ });
+    codex.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await body.findByRole('menuitemradio', { name: /6 Luna/ });
+    const submenu = canvasElement.ownerDocument.querySelector<HTMLElement>(
+      '[data-slot="dropdown-menu-sub-content"]'
+    );
+    if (!submenu) {
+      throw new Error('Model submenu did not open');
+    }
+    await waitFor(async () => {
+      const bounds = submenu.getBoundingClientRect();
+      await expect(bounds.width).toBeGreaterThan(200);
+      await expect(bounds.left).toBeGreaterThanOrEqual(0);
+      await expect(bounds.right).toBeLessThanOrEqual(window.innerWidth);
+    });
   },
 };
 
