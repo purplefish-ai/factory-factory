@@ -48,9 +48,10 @@ export function KanbanControlsView({
   }, [isSelecting]);
 
   const newWorkspaceButton = (
-    <Button className="shrink-0" onClick={onNewWorkspace}>
+    // Phones are short on header width, so the visible label is just "New".
+    <Button className="shrink-0" aria-label="New workspace" onClick={onNewWorkspace}>
       <PlusIcon />
-      New workspace
+      New
     </Button>
   );
 
