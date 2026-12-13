@@ -1,0 +1,28 @@
+#!/bin/sh
+# Git runs this through the shim `pnpm install` writes to `.husky/_`. Runs `pnpm check`,
+# the same verification as the CI checks job, before anything is pushed. Skip it with
+# `git push --no-verify`.
+
+# Git writes one line per ref: <local ref> <local object> <remote ref> <remote object>.
+head="$(git rev-parse --verify --quiet HEAD)"
+updates=0
+other=0
+while read -r _ local_object _ _; do
+  case "$local_object" in
+    *[!0]*) ;;
+    *) continue ;; # Deleting a remote ref pushes no code.
+  esac
+  updates=$((updates + 1))
+  [ "$local_object" = "$head" ] || other=1
+done
+[ "$updates" -gt 0 ] || exit 0
+
+# `pnpm check` reads the working tree, which is the pushed code only when the push is of
+# HEAD and nothing is uncommitted.
+if [ -n "$(git status --porcelain)" ]; then
+  echo 'pre-push: uncommitted changes; pnpm check verifies the working tree, not the pushed commits.' >&2
+fi
+if [ "$other" -ne 0 ]; then
+  echo 'pre-push: pushing a commit other than HEAD; pnpm check verifies the working tree, not the pushed commits.' >&2
+fi
+exec pnpm check

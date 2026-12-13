@@ -21,7 +21,7 @@
   },
   "ignoreDependencies": ["@prisma/client", "@openai/codex"],
   "husky": {
-    "config": [".husky/pre-commit"]
+    "config": [".husky/pre-commit", ".husky/pre-push"]
   },
   "vitest": {
     "entry": [

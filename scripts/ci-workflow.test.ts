@@ -630,34 +630,51 @@ it('keeps the CI checks job to `pnpm check` plus the steps that only make sense 
     .object({ scripts: z.record(z.string(), z.string()) })
     .parse(JSON.parse(readFileSync('package.json', 'utf8'))).scripts;
   const runs = (ci.jobs.checks?.steps ?? []).flatMap((step) => (step.run ? [step.run] : []));
-  // Local verification runs `pnpm check` and `pnpm typecheck`. The generated
-  // client drift check needs a clean checkout, so it stays CI-only.
+  // `pnpm check` is what contributors and the pre-push hook run, type check included. The
+  // generated client drift check needs a clean checkout, so it stays CI-only.
   expect(runs).toEqual([
     'pnpm install --frozen-lockfile',
     'pnpm db:generate',
     'pnpm check:prisma-generated',
     'pnpm check',
-    'pnpm typecheck',
   ]);
-  expect((scripts.check ?? '').split(' && ')).toEqual([
-    'pnpm lint',
-    'pnpm check:format',
-    'pnpm check:file-length',
-    'pnpm check:env',
-    'pnpm check:imports',
-    'pnpm check:ownership',
-    'pnpm check:fk-indexes',
-    'pnpm check:migrations',
-    'pnpm deps:check',
-    'pnpm knip',
-    'pnpm check:unused-code',
-    'pnpm check:guidance',
+  expect((scripts.check ?? '').split(' ')).toEqual([
+    'node',
+    'scripts/run-checks.mjs',
+    'lint',
+    'typecheck',
+    'check:unused-code',
+    'knip',
+    'deps:check',
+    'check:ownership',
+    'check:format',
+    'check:file-length',
+    'check:env',
+    'check:imports',
+    'check:fk-indexes',
+    'check:migrations',
+    'check:guidance',
   ]);
   expect(scripts.lint).toContain('pnpm check:lint-suppressions');
   expect(scripts.knip).toBe('knip --include files,dependencies,unlisted');
   expect(scripts['check:migrations']).toBe(
     'prisma migrate diff --from-schema prisma/schema.prisma --to-migrations prisma/migrations --exit-code'
   );
+});
+
+it('restores the type-check build info in the CI checks job and saves a fresh copy', () => {
+  const tsconfig = z
+    .object({ compilerOptions: z.object({ tsBuildInfoFile: z.string() }) })
+    .parse(JSON.parse(readFileSync('tsconfig.json', 'utf8')));
+  const steps = ci.jobs.checks?.steps ?? [];
+  const cache = steps.find((step) => step.uses?.startsWith('actions/cache@'));
+  expect(cache?.with).toEqual({
+    path: tsconfig.compilerOptions.tsBuildInfoFile.replace(/^\.\//, ''),
+    key: 'ff-typecheck-v1-${{ github.run_id }}-${{ github.run_attempt }}',
+    'restore-keys': 'ff-typecheck-v1-',
+  });
+  const index = (step: (typeof steps)[number] | undefined) => (step ? steps.indexOf(step) : -1);
+  expect(index(cache)).toBeLessThan(index(steps.find((step) => step.run === 'pnpm check')));
 });
 
 describe('weekly agent metrics workflow', () => {
