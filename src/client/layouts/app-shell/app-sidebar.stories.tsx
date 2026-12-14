@@ -35,8 +35,11 @@ function AtRoute({ path, children }: { path: string; children: ReactNode }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   useEffect(() => {
-    void navigate(path, { replace: true });
-  }, [navigate, path]);
+    // A second navigation to the same path closes the newly opened phone drawer.
+    if (pathname !== path) {
+      void navigate(path, { replace: true });
+    }
+  }, [navigate, path, pathname]);
   return pathname === path ? children : null;
 }
 

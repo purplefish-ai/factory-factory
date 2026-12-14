@@ -46,6 +46,20 @@ describe('workspace action validation', () => {
       validateWorkspaceAction({ ...decision, evidence: reply, text: 'Generate a chart?' }, reply)
     ).toBeNull();
   });
+  it.each([
+    { ...decision, text: 'a'.repeat(121) },
+    { ...decision, evidence: '' },
+  ])('preserves a valid summary when the provider suggests an unusable action %#', (action) => {
+    const response = WorkspaceMetadataResultSchema.required({ action: true }).parse({
+      title: 'Export',
+      branch: 'export',
+      summary: 'Created export',
+      sidebarSummary: 'Export',
+      action,
+    });
+    expect(response.summary).toBe('Created export');
+    expect(validateWorkspaceAction(response.action, final)).toBeNull();
+  });
   it('keeps legacy summaries valid and never serializes proposed actions as general metadata', () => {
     const metadata = {
       title: 'Export',

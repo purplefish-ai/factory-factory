@@ -40,7 +40,12 @@ export function validateWorkspaceAction(
 }
 
 export const WorkspaceMetadataResultSchema = z.object({
-  action: ProposedActionSchema.nullable().optional(),
+  // Constrain the provider's output shape here. Validate the display limits
+  // independently so a bad suggestion cannot discard a useful summary.
+  action: z
+    .object({ kind: WorkspaceActionSchema.shape.kind, text: z.string(), evidence: z.string() })
+    .nullable()
+    .optional(),
   title: z.string().trim().min(1).max(100),
   branch: z
     .string()
