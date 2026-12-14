@@ -1,5 +1,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
+import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { ColumnConfig } from './kanban-column';
@@ -7,6 +9,8 @@ import type { ColumnConfig } from './kanban-column';
 interface MobileBoardSection {
   column: ColumnConfig;
   count: number;
+  /** From `summarizePendingRequests`: marks a section holding work blocked on the user. */
+  pending?: string | null;
   visible: boolean;
   content: ReactNode;
 }
@@ -161,7 +165,7 @@ export function MobileBoardSections({
         aria-label="Board sections"
         className="sticky top-0 z-10 grid grid-cols-4 border-b bg-background"
       >
-        {sections.map(({ column, count, visible }) => (
+        {sections.map(({ column, count, pending, visible }) => (
           <a
             key={column.id}
             href={`#${id}-${column.id}`}
@@ -181,10 +185,15 @@ export function MobileBoardSections({
               !visible && 'opacity-50'
             )}
           >
-            {column.shortLabel ?? column.label}{' '}
-            <Badge variant="outline" size="count" className="text-inherit">
+            {/* The label gives way before the badge, so a cell never spills into the next. */}
+            <span className="min-w-0 truncate">{column.shortLabel ?? column.label}</span>{' '}
+            <Badge variant="outline" size="count" className="shrink-0 text-inherit">
+              {pending && <PendingRequestIcon type={pending} className="size-3" />}
               {count}
             </Badge>
+            {pending && (
+              <span className="sr-only">{getPendingRequestPresentation(pending).description}</span>
+            )}
           </a>
         ))}
       </nav>

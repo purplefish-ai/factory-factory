@@ -20,6 +20,10 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Loading } from '@/client/components/loading';
+import {
+  PendingRequestIcon,
+  PendingRequestIndicator,
+} from '@/client/components/pending-request-icon';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { WorkspaceCreationImageDropZone } from '@/client/features/kanban/workspace-creation-image-drop-zone';
@@ -38,6 +42,10 @@ import {
 } from '@/client/features/project-issues';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
+import {
+  getPendingRequestPresentation,
+  summarizePendingRequests,
+} from '@/client/lib/pending-request-presentation';
 import {
   getProjectSection,
   getProjectSectionPath,
@@ -175,6 +183,7 @@ function EmptyPlaceholder({ text }: { text: string }) {
 
 function WorkspaceGroup({
   label,
+  indicator,
   workspaces,
   projectSlug,
   currentWorkspaceId,
@@ -183,6 +192,8 @@ function WorkspaceGroup({
 }: {
   unreadMailCounts?: Record<string, number>;
   label: string;
+  /** Beside the label, such as Waiting's needs-you icon. */
+  indicator?: ReactNode;
   workspaces: ServerWorkspace[];
   projectSlug: string;
   currentWorkspaceId: string | undefined;
@@ -190,7 +201,10 @@ function WorkspaceGroup({
 }) {
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      <SidebarGroupLabel className="gap-1.5">
+        {label}
+        {indicator}
+      </SidebarGroupLabel>
       <SidebarGroupContent>
         {workspaces.length === 0 ? (
           <EmptyPlaceholder text={emptyText} />
@@ -219,6 +233,7 @@ function WorkspaceGroups({
   selectedProjectSlug,
   working,
   waiting,
+  waitingPending,
   done,
 }: {
   workspaces: NavigationWorkspacesState;
@@ -226,6 +241,8 @@ function WorkspaceGroups({
   selectedProjectSlug: string;
   working: ServerWorkspace[];
   waiting: ServerWorkspace[];
+  /** From `summarizePendingRequests`, marking the group when a workspace needs the user. */
+  waitingPending: string | null;
   done: ServerWorkspace[];
 }) {
   const error = workspaces.serverWorkspacesError;
@@ -266,6 +283,7 @@ function WorkspaceGroups({
       />
       <WorkspaceGroup
         label="Waiting"
+        indicator={<PendingRequestIndicator pending={waitingPending} />}
         workspaces={waiting}
         emptyText="No waiting workspaces"
         {...groupProps}
@@ -364,6 +382,7 @@ function ProjectFooterLinks({
   navigationSummary,
   workingCount,
   waitingCount,
+  waitingPending,
   onNavigate,
 }: {
   selectedProjectId: string | undefined;
@@ -371,6 +390,8 @@ function ProjectFooterLinks({
   navigationSummary: NavigationSummary;
   workingCount: number;
   waitingCount: number;
+  /** From `summarizePendingRequests`, so a question shows from any page. */
+  waitingPending: string | null;
   onNavigate?: () => void;
 }) {
   const { pathname } = useLocation();
@@ -387,6 +408,11 @@ function ProjectFooterLinks({
 
   // Board is active only on the board itself; on workspace detail routes the
   // workspace row carries the active state instead.
+  const boardCountParts = [`Working ${workingCount}`, `Waiting ${waitingCount}`];
+  if (waitingPending) {
+    boardCountParts.push(getPendingRequestPresentation(waitingPending).label);
+  }
+
   const isActive = (section: ProjectSection) =>
     section === 'workspaces' ? isProjectBoardPath(pathname) : activeSection === section;
   const badges: Partial<Record<ProjectSection, ReactNode>> = {
@@ -397,11 +423,14 @@ function ProjectFooterLinks({
             {workingCount}
           </Badge>
           <Badge aria-hidden="true" variant="warning" size="count">
+            {waitingPending ? (
+              <PendingRequestIcon type={waitingPending} className="size-3" />
+            ) : null}
             {waitingCount}
           </Badge>
         </span>
         <span id={boardDescriptionId} className="sr-only">
-          Working {workingCount} Waiting {waitingCount}
+          {boardCountParts.join(' ')}
         </span>
       </>
     ) : null,
@@ -456,9 +485,7 @@ function ProjectFooterLinks({
         {section === 'workspaces' && showBoardCounts ? (
           <Tooltip disableHoverableContent>
             <TooltipTrigger asChild>{button}</TooltipTrigger>
-            <TooltipContent>
-              Working {workingCount} · Waiting {waitingCount}
-            </TooltipContent>
+            <TooltipContent>{boardCountParts.join(' · ')}</TooltipContent>
           </Tooltip>
         ) : (
           button
@@ -510,6 +537,7 @@ function SidebarInner({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [launchIssue, setLaunchIssue] = useState<NormalizedIssue | null>(null);
+  const waitingPending = summarizePendingRequests(waiting.map((ws) => ws.pendingRequestType));
 
   return (
     <WorkspaceCreationImageDropZone
@@ -585,6 +613,7 @@ function SidebarInner({
           selectedProjectSlug={selectedProjectSlug}
           working={working}
           waiting={waiting}
+          waitingPending={waitingPending}
           done={done}
         />
         <IssueGroup
@@ -624,6 +653,7 @@ function SidebarInner({
             navigationSummary={navigationSummary}
             workingCount={working.length}
             waitingCount={waiting.length}
+            waitingPending={waitingPending}
             onNavigate={onNavigate}
           />
           <SidebarMenuItem>

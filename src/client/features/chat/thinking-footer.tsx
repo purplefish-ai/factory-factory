@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StatusIcon } from '@/client/components/status-indicators';
+import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -27,7 +27,7 @@ function WaitingForUser({ type }: { type: PendingRequestType }) {
           getStatusToneStyle('attention').text
         )}
       >
-        <StatusIcon tone="attention" icon={request.icon} className="size-4" />
+        <PendingRequestIcon type={type} className="size-4" />
         <span className="truncate">{request.waitingText}</span>
       </div>
     </div>

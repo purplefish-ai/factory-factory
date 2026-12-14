@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import type {
   WorkspaceStatusReason,
   WorkspaceStatusReasonTone,
@@ -44,4 +45,28 @@ describe('KanbanStatusChip', () => {
       expect(markup).toContain(expectedClass);
     }
   );
+
+  it.each([
+    ['NEEDS_ANSWER', 'user_question'],
+    ['NEEDS_PERMISSION', 'permission_request'],
+    ['NEEDS_PLAN_APPROVAL', 'plan_approval'],
+  ] as const)('shows the %s request icon used by the prompt and sidebar', (code, type) => {
+    const markup = renderChip({ code, label: 'Needs you', tone: 'attention', needsUser: true });
+    const icon = renderToStaticMarkup(
+      createElement(PendingRequestIcon, { type, className: 'size-2.5' })
+    );
+    const path = /<path d="([^"]+)"/.exec(icon)?.[1];
+    expect(path).toBeDefined();
+    expect(markup).toContain(path);
+  });
+
+  it('shows no icon for reasons that do not wait on a request', () => {
+    const markup = renderChip({
+      code: 'READY_TO_MERGE',
+      label: 'Ready to merge',
+      tone: 'success',
+      needsUser: true,
+    });
+    expect(markup).not.toContain('<svg');
+  });
 });

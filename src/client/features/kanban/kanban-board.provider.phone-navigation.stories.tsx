@@ -93,6 +93,63 @@ export const PhoneShortViewport: Story = {
   ),
 };
 
+/**
+ * The narrowest phone with a question in Waiting: the needs-you icon rides in
+ * the count badge, and every section link keeps its content inside its cell.
+ */
+export const PhoneNarrowPendingQuestion: Story = {
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  parameters: {
+    trpc: {
+      handlers: {
+        ...handlers,
+        'workspace.listForProject': () => ({
+          workspaces: workspaces.map((workspace) =>
+            workspace.kanbanColumn === 'WAITING'
+              ? {
+                  ...workspace,
+                  pendingRequestType: 'user_question' as const,
+                  statusReason: {
+                    code: 'NEEDS_ANSWER' as const,
+                    label: 'Needs your answer',
+                    tone: 'attention' as const,
+                    needsUser: true,
+                  },
+                }
+              : workspace
+          ),
+          reviewCount: 0,
+        }),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText('Update dependencies');
+    const navigation = canvas.getByRole('navigation', { name: 'Board sections' });
+    const waiting = await within(navigation).findByRole('link', {
+      name: 'Waiting 1 Waiting for your answer to a question',
+    });
+    await expect(
+      waiting.querySelector('[data-slot="badge"] svg[data-status-tone="attention"]')
+    ).not.toBeNull();
+    for (const link of within(navigation).getAllByRole('link')) {
+      const bounds = link.getBoundingClientRect();
+      for (const child of link.querySelectorAll(':scope > :not(.sr-only)')) {
+        const box = child.getBoundingClientRect();
+        await expect(box.left).toBeGreaterThanOrEqual(bounds.left - 0.5);
+        await expect(box.right).toBeLessThanOrEqual(bounds.right + 0.5);
+      }
+    }
+    // The column header leaves the phone's announcement to the section link.
+    await expect(
+      within(canvas.getByRole('region', { name: 'Waiting' })).queryByRole('img', {
+        name: 'Waiting for your answer to a question',
+      })
+    ).toBeNull();
+  },
+};
+
 export const PhoneEmptyDone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   parameters: {

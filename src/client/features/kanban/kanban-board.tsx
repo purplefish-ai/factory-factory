@@ -4,6 +4,7 @@ import { QueryErrorState, QueryRefreshError } from '@/client/components/query-er
 import { ArchiveGitLockDialog } from '@/client/features/workspace';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
+import { summarizePendingRequests } from '@/client/lib/pending-request-presentation';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { KanbanColumn as KanbanColumnType } from '@/shared/core';
@@ -347,6 +348,12 @@ function KanbanBoardContent() {
           sections={columns.map((column) => ({
             column,
             count: getColumnCount(column.id),
+            pending:
+              column.id === 'WAITING'
+                ? summarizePendingRequests(
+                    workspacesByColumn.WAITING.map((workspace) => workspace.pendingRequestType)
+                  )
+                : null,
             visible:
               !search.trim() ||
               getColumnCount(column.id) > 0 ||
