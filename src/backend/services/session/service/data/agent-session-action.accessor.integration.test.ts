@@ -363,6 +363,9 @@ it.each(['reference', 'main delivery', 'merge question'] as const)(
           },
         },
       });
+      // The bridge skips the PR delivery card, so the previous prompt still
+      // supplies #2 even though the current turn belongs to the batch for #1.
+      sessionDomainService.injectCommittedUserMessage('one', 'Review PR #2.');
       sessionDomainService.appendClaudeEvent('one', {
         type: 'pr_update',
         text: '<!-- factory-factory-pr-event:batch -->\nCI failed.',
@@ -376,7 +379,10 @@ it.each(['reference', 'main delivery', 'merge question'] as const)(
           : 'Approve the fix?';
     const source = {
       ...first,
-      ...actionPRReferences([{ type: 'assistant', content: text, timestamp: action.timestamp }]),
+      ...actionPRReferences([
+        ...services.sessionInterceptorBridge.getSessionConversationHistory('one', ''),
+        { type: 'assistant', content: text, timestamp: action.timestamp },
+      ]),
     };
     try {
       expect(await sessionDataService.reserveAction('one', source)).toBe(true);

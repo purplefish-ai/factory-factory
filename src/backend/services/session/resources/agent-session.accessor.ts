@@ -471,8 +471,8 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       ), related AS (
         SELECT id, state FROM linked WHERE CASE
           WHEN workspacePrId IS NOT NULL THEN id = workspacePrId
-          WHEN EXISTS (SELECT 1 FROM linked WHERE mentioned) THEN mentioned
           WHEN EXISTS (SELECT 1 FROM linked WHERE delivered) THEN delivered
+          WHEN EXISTS (SELECT 1 FROM linked WHERE mentioned) THEN mentioned
           ELSE ${source.prRelated ?? false} AND (state NOT IN ('MERGED', 'CLOSED')
             OR NOT EXISTS (SELECT 1 FROM linked WHERE state NOT IN ('MERGED', 'CLOSED')))
         END
