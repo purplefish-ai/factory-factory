@@ -26,10 +26,10 @@ draft, press `Esc` first to leave it intact.
   or **Review changes without a PR**. They clear once a PR opens, the changes
   reach the base branch or you discard them. A merged or closed PR moves the
   workspace to Done even with leftover edits, so check before archiving. After a
-  follow-up on a merged PR, only new uncommitted edits count. The card moves
-  when a turn ends. Other changes, such as discarding files yourself, can take
-  up to a minute to show. There is no way to dismiss this status, so files a
-  setup script creates outside `.gitignore` keep a workspace here.
+  follow-up on a merged or closed PR, only uncommitted edits count. The card
+  moves when a turn ends. Other changes, such as discarding files yourself, can
+  take up to a minute to show. There is no way to dismiss this status, so files
+  a setup script creates outside `.gitignore` keep a workspace here.
 
 A question or an approval can need you during a turn. Once the foreground turn
 finishes, a decision, a recovery step or a PR that needs review can take

@@ -105,6 +105,24 @@ describe('gitOpsService', () => {
     expect(mockGetStats).toHaveBeenCalledWith(snapshot);
   });
 
+  it('invalidates the worktree cache before recomputing refreshed stats', async () => {
+    const stats = { total: 1, additions: 4, deletions: 0, hasUncommitted: true };
+    mockGetSnapshot.mockResolvedValue({ base: { stats } });
+    mockGetStats.mockReturnValue(stats);
+
+    await expect(gitOpsService.refreshWorkspaceGitStats('/repo/w1', 'main')).resolves.toEqual(
+      stats
+    );
+    expect(mockGitStateInvalidate).toHaveBeenCalledExactlyOnceWith('/repo/w1');
+    expect(mockGetSnapshot).toHaveBeenCalledExactlyOnceWith({
+      worktreePath: '/repo/w1',
+      defaultBranch: 'main',
+    });
+    expect(mockGitStateInvalidate.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGetSnapshot.mock.invocationCallOrder[0] ?? 0
+    );
+  });
+
   describe('snapshotForArchive', () => {
     const head = 'a'.repeat(40);
     const committed = 'b'.repeat(40);
