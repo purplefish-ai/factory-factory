@@ -53,6 +53,7 @@ import {
   isProjectBoardPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
+import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -122,7 +123,7 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
         isActive={isActive}
         className={cn(
           'relative h-auto py-1.5 px-2',
-          workspace.pendingRequestType && 'border-warning/30 bg-warning/5'
+          visiblePendingRequestType(workspace) && 'border-warning/30 bg-warning/5'
         )}
       >
         <div>
@@ -276,16 +277,16 @@ function WorkspaceGroups({
         />
       ) : null}
       <WorkspaceGroup
-        label="Working"
-        workspaces={working}
-        emptyText="No active workspaces"
+        label="Needs attention"
+        indicator={<PendingRequestIndicator pending={waitingPending} />}
+        workspaces={waiting}
+        emptyText="Nothing needs attention"
         {...groupProps}
       />
       <WorkspaceGroup
-        label="Waiting"
-        indicator={<PendingRequestIndicator pending={waitingPending} />}
-        workspaces={waiting}
-        emptyText="No waiting workspaces"
+        label="Working"
+        workspaces={working}
+        emptyText="No active workspaces"
         {...groupProps}
       />
       <WorkspaceGroup
@@ -408,7 +409,7 @@ function ProjectFooterLinks({
 
   // Board is active only on the board itself; on workspace detail routes the
   // workspace row carries the active state instead.
-  const boardCountParts = [`Working ${workingCount}`, `Waiting ${waitingCount}`];
+  const boardCountParts = [`Needs attention ${waitingCount}`, `Working ${workingCount}`];
   if (waitingPending) {
     boardCountParts.push(getPendingRequestPresentation(waitingPending).label);
   }
@@ -419,14 +420,14 @@ function ProjectFooterLinks({
     workspaces: showBoardCounts ? (
       <>
         <span className="ml-auto flex shrink-0 gap-1">
-          <Badge aria-hidden="true" variant="secondary" size="count">
-            {workingCount}
-          </Badge>
           <Badge aria-hidden="true" variant="warning" size="count">
             {waitingPending ? (
               <PendingRequestIcon type={waitingPending} className="size-3" />
             ) : null}
             {waitingCount}
+          </Badge>
+          <Badge aria-hidden="true" variant="secondary" size="count">
+            {workingCount}
           </Badge>
         </span>
         <span id={boardDescriptionId} className="sr-only">
@@ -537,7 +538,7 @@ function SidebarInner({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [launchIssue, setLaunchIssue] = useState<NormalizedIssue | null>(null);
-  const waitingPending = summarizePendingRequests(waiting.map((ws) => ws.pendingRequestType));
+  const waitingPending = summarizePendingRequests(waiting.map(visiblePendingRequestType));
 
   return (
     <WorkspaceCreationImageDropZone

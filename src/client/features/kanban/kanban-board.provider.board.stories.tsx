@@ -24,7 +24,7 @@ export const Desktop: Story = {
     const createButton = within(todo).getByRole('button', { name: 'New workspace' });
     const firstItems = [
       createButton,
-      ...['ws-1', 'ws-3', 'ws-4'].map((id) => {
+      ...['ws-3', 'ws-1', 'ws-4'].map((id) => {
         const card = canvasElement.querySelector<HTMLElement>(`[data-workspace-id="${id}"]`);
         if (!card) {
           throw new Error(`Missing card ${id}`);

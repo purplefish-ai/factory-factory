@@ -10,7 +10,11 @@ import {
   updateTokenStatsFromResult,
 } from '@/lib/chat-protocol';
 import { createDebugLogger, DEBUG_CHAT_WS } from '@/lib/debug';
-import { getAskUserQuestions, isUserQuestionRequest } from '@/shared/pending-request-types';
+import {
+  isAsyncQuestionForm,
+  getAskUserQuestions,
+  isUserQuestionRequest,
+} from '@/shared/pending-request-types';
 import { resolveRendererTranscript } from './renderer-indexes';
 import type { ChatAction, ChatState, PendingRequest } from './types';
 
@@ -526,6 +530,7 @@ export function convertPendingRequest(
         requestId: req.requestId,
         toolName: req.toolName,
         questions: getAskUserQuestions(req.input),
+        ...(isAsyncQuestionForm(req.elicitation, req.input) ? { delivery: 'async' as const } : {}),
         ...(Array.isArray(req.acpOptions) ? { acpOptions: req.acpOptions } : {}),
         timestamp: req.timestamp,
       },

@@ -1,6 +1,7 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
 import { PendingRequestIndicator } from '@/client/components/pending-request-icon';
 import { summarizePendingRequests } from '@/client/lib/pending-request-presentation';
+import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -30,9 +31,14 @@ export function getKanbanColumns(issueProvider: string): ColumnConfig[] {
       shortLabel: 'Todo',
       description: 'Issues assigned to you',
     },
-    { id: 'WORKING', label: 'Working', description: 'Agent is working' },
-    { id: 'WAITING', label: 'Waiting', description: 'Waiting for input' },
-    { id: 'DONE', label: 'Done', description: 'PR merged or closed' },
+    {
+      id: 'WAITING',
+      label: 'Needs attention',
+      shortLabel: 'Attention',
+      description: 'Your input is needed',
+    },
+    { id: 'WORKING', label: 'Working', description: 'Work in progress' },
+    { id: 'DONE', label: 'Done', description: 'No action needed' },
   ];
 }
 
@@ -89,7 +95,7 @@ export function KanbanColumn({
           column.id === 'WAITING' && (
             <span className="hidden md:inline-flex">
               <PendingRequestIndicator
-                pending={summarizePendingRequests(workspaces.map((w) => w.pendingRequestType))}
+                pending={summarizePendingRequests(workspaces.map(visiblePendingRequestType))}
               />
             </span>
           )

@@ -62,6 +62,7 @@ function createUserQuestionAction(message: MessageOf<'user_question'>): ChatActi
       requestId: message.requestId,
       ...(message.toolName !== undefined ? { toolName: message.toolName } : {}),
       questions: message.questions,
+      ...(message.delivery ? { delivery: message.delivery } : {}),
       ...(message.acpOptions ? { acpOptions: message.acpOptions } : {}),
       timestamp: new Date().toISOString(),
     },

@@ -242,6 +242,10 @@ export const ChatContent = memo(function ChatContent({
   const request = pendingRequest.request;
   const permissionRequestId = request.type === 'permission' ? request.request.requestId : null;
   const pendingRequestType = getChatPendingRequestType(request, runtime);
+  const asyncQuestion =
+    request.type === 'question' &&
+    request.request.delivery === 'async' &&
+    pendingRequestType === 'user_question';
   const isPlanApproval = pendingRequestType === 'plan_approval';
 
   const { inputRef } = composer;
@@ -262,7 +266,7 @@ export const ChatContent = memo(function ChatContent({
     displayStartingState,
     running,
     promptInFlight,
-    pendingRequestType,
+    pendingRequestType: asyncQuestion ? null : pendingRequestType,
     sessionPhase: status.phase,
     sessionRuntime: runtime,
     messageCount: transcript.messages.length,
@@ -314,6 +318,7 @@ export const ChatContent = memo(function ChatContent({
         sessionId={sessionId}
         thinkingInFooter
         activeHook={runtime.activeHook}
+        asyncQuestion={asyncQuestion}
         pendingRequestType={runtime.phase === 'running' ? pendingRequestType : null}
         header={header}
         workspaceId={workspace.workspaceId}

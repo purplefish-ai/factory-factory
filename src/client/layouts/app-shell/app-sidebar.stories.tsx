@@ -14,6 +14,7 @@ import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
 
 type State =
+  | 'async-question'
   | 'board-counts'
   | 'healthy'
   | 'failed'
@@ -70,6 +71,12 @@ function getLinkedStoryWorkspaces() {
     {
       ...base('workspace-1', 'Fix login redirect'),
       branchName: 'fix-login-redirect',
+      statusReason: {
+        code: 'NEEDS_ANSWER' as const,
+        label: 'Review the login redirect',
+        tone: 'attention' as const,
+        needsUser: true,
+      },
       githubIssueNumber: 42,
       githubIssueUrl: 'https://github.com/acme/repo/issues/42',
       prs: [
@@ -92,6 +99,12 @@ function getLinkedStoryWorkspaces() {
       // Both providers set: the label and the link are both Linear's.
       ...base('workspace-2', 'Add SSO configuration'),
       branchName: 'add-sso',
+      statusReason: {
+        code: 'NEEDS_ANSWER' as const,
+        label: 'Choose a sign-in provider',
+        tone: 'attention' as const,
+        needsUser: true,
+      },
       githubIssueNumber: 1905,
       githubIssueUrl: 'https://github.com/acme/repo/issues/1905',
       linearIssueId: 'linear-42',
@@ -105,12 +118,83 @@ function getStoryWorkspaces(state: State) {
   if (state === 'loading' || state === 'load-error') {
     return undefined;
   }
+  if (state === 'async-question') {
+    const updatedAt = '2026-12-01T10:00:00.000Z';
+    return [
+      {
+        ...createOptimisticWorkspaceSummary({
+          id: 'workspace-async',
+          projectId: 'factory',
+          name: 'Release notes',
+          ratchetEnabled: true,
+        }),
+        kanbanColumn: 'WAITING' as const,
+        isWorking: true,
+        pendingRequestType: 'user_question' as const,
+        sessionSummaries: [
+          {
+            sessionId: 'session',
+            name: null,
+            model: null,
+            workflow: null,
+            lastExit: null,
+            persistedStatus: 'RUNNING' as const,
+            runtimePhase: 'running' as const,
+            processState: 'alive' as const,
+            activity: 'WORKING' as const,
+            updatedAt,
+            pendingRequestType: 'user_question' as const,
+            pendingTarget: {
+              requestId: 'question',
+              timestamp: updatedAt,
+              delivery: 'async' as const,
+              preview: 'Include migration examples?',
+            },
+          },
+        ],
+        statusReason: {
+          code: 'NEEDS_ANSWER' as const,
+          label: 'Needs your answer',
+          tone: 'attention' as const,
+          needsUser: true,
+        },
+      },
+      ...getStoryWorkspacesForCounts()
+        .filter((row) => row.kanbanColumn !== 'WAITING')
+        .map((row, index) => {
+          const name = ['Sign-in redirect', 'Database migration', 'Webhook retries'][index]!;
+          const summary = [
+            'Testing expired sessions',
+            'Checking existing records',
+            'Fixed duplicate delivery',
+          ][index]!;
+          return {
+            ...row,
+            name,
+            isWorking: row.kanbanColumn === 'WORKING',
+            conversationSummary: {
+              title: name,
+              branch: 'feature',
+              summary,
+              sidebarSummary: summary,
+              generatedAt: updatedAt,
+              sourceSessionId: row.id,
+              sourceMessageId: 'reply',
+            },
+          };
+        }),
+    ];
+  }
   if (state === 'workspace-links') {
     return getLinkedStoryWorkspaces();
   }
   if (state !== 'board-counts' && state !== 'refresh-error') {
     return [];
   }
+  return getStoryWorkspacesForCounts();
+}
+
+function getStoryWorkspacesForCounts() {
   return (['WORKING', 'WORKING', 'WAITING', 'DONE'] as const).map((kanbanColumn, index) => ({
     ...createOptimisticWorkspaceSummary({
       id: `workspace-${index}`,
@@ -228,6 +312,7 @@ const meta = {
     state: {
       control: 'select',
       options: [
+        'async-question',
         'board-counts',
         'healthy',
         'failed',
@@ -287,6 +372,21 @@ export const NewWorkspaceImageDrop: Story = {
 const boardHref = '/projects/factory/workspaces';
 
 /** Board is the project landing page and the first project link in the footer. */
+export const AsyncQuestion: Story = {
+  args: { state: 'async-question', path: boardHref },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await expect(await screen.findByText('Include migration examples?')).toBeVisible();
+    await expect(screen.getByRole('img', { name: 'Question open, still working' })).toBeVisible();
+    await expect(screen.getAllByRole('link', { name: 'Release notes' })).toHaveLength(1);
+  },
+};
+export const AsyncQuestionPhone: Story = {
+  ...AsyncQuestion,
+  args: { ...AsyncQuestion.args, mobileOpen: true },
+  globals: { viewport: { value: 'phone', isRotated: false } },
+};
+
 export const BoardActive: Story = {
   args: { path: boardHref },
   play: async ({ canvasElement }) => {
@@ -294,7 +394,7 @@ export const BoardActive: Story = {
     await expect(board).toHaveAttribute('href', boardHref);
     await expect(board).toHaveAttribute('aria-current', 'page');
     await expect(board).toHaveAttribute('data-active', 'true');
-    await expect(board).toHaveAccessibleDescription('Working 0 Waiting 0');
+    await expect(board).toHaveAccessibleDescription('Needs attention 0 Working 0');
   },
 };
 
@@ -302,20 +402,24 @@ export const BoardCounts: Story = {
   args: { path: boardHref, state: 'board-counts' },
   play: async ({ canvasElement }) => {
     const board = await within(canvasElement).findByRole('link', { name: 'Board' });
-    await expect(board).toHaveAccessibleDescription('Working 2 Waiting 1');
+    await expect(board).toHaveAccessibleDescription('Needs attention 1 Working 2');
     const chips = board.querySelectorAll('[data-variant]');
-    await expect(chips[0]).toHaveTextContent(/^2$/);
-    await expect(chips[1]).toHaveTextContent(/^1$/);
+    await expect(chips[0]).toHaveTextContent(/^1$/);
+    await expect(chips[1]).toHaveTextContent(/^2$/);
     await userEvent.hover(board);
     const page = within(document.body);
-    await expect(await page.findByRole('tooltip')).toHaveTextContent('Working 2 · Waiting 1');
+    await expect(await page.findByRole('tooltip')).toHaveTextContent(
+      'Needs attention 1 · Working 2'
+    );
     await userEvent.unhover(board);
     await waitFor(async () => {
       await expect(page.queryByRole('tooltip')).not.toBeInTheDocument();
     });
     board.focus();
     await expect(board).toHaveFocus();
-    await expect(await page.findByRole('tooltip')).toHaveTextContent('Working 2 · Waiting 1');
+    await expect(await page.findByRole('tooltip')).toHaveTextContent(
+      'Needs attention 1 · Working 2'
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(async () => {
       await expect(page.queryByRole('tooltip')).not.toBeInTheDocument();
@@ -362,11 +466,11 @@ export const WorkspaceRowLinks: Story = {
     const canvas = within(canvasElement);
     const row = await canvas.findByRole('link', { name: 'Fix login redirect' });
     await expect(row).toHaveAttribute('href', `${boardHref}/workspace-1`);
-    // The name link covers the row: a click on the branch text lands on it.
-    const branch = canvas.getByText('fix-login-redirect').getBoundingClientRect();
+    // The name link covers the row: a click on the action text lands on it.
+    const detail = canvas.getByText('Review the login redirect').getBoundingClientRect();
     await expect(
       canvasElement.ownerDocument
-        .elementFromPoint(branch.left + branch.width / 2, branch.top + branch.height / 2)
+        .elementFromPoint(detail.left + detail.width / 2, detail.top + detail.height / 2)
         ?.closest('a')
     ).toBe(row);
     await expect(canvas.getByRole('link', { name: 'Open issue #42' })).toHaveAttribute(
@@ -396,7 +500,7 @@ export const MobileSheet: Story = {
   play: async ({ canvasElement }) => {
     const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
     await expect(within(sheet).getByRole('link', { name: 'Board' })).toHaveAccessibleDescription(
-      'Working 2 Waiting 1'
+      'Needs attention 1 Working 2'
     );
     await expect(within(sheet).getByRole('link', { name: 'Board' })).toHaveAttribute(
       'href',
@@ -415,7 +519,7 @@ export const TodoLaunch: Story = {
       [...canvasElement.querySelectorAll('[data-sidebar="group-label"]')].map(
         (label) => label.textContent
       )
-    ).toEqual(['Working', 'Waiting', 'Done', 'Todo']);
+    ).toEqual(['Needs attention', 'Working', 'Done', 'Todo']);
     await expect(canvas.getByRole('link', { name: 'Open #42 externally' })).toHaveAttribute(
       'target',
       '_blank'

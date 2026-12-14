@@ -71,6 +71,16 @@ describe('buildWorkspaceSessionSummaries', () => {
     expect(JSON.stringify(summary)).not.toContain('field?');
   });
 
+  it('keeps the preview valid when an emoji straddles the limit', () => {
+    const prefix = 'a'.repeat(119);
+    const [summary] = buildWorkspaceSessionSummaries(
+      [session('chat')],
+      () => runtime,
+      new Map([['chat', { ...form, input: { questions: [{ question: `${prefix}📦` }] } }]])
+    );
+    expect(summary?.pendingTarget?.preview).toBe(prefix);
+  });
+
   it('only exposes bounded single-line question text from a sync form', () => {
     const [summary] = buildWorkspaceSessionSummaries(
       [session('chat')],

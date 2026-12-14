@@ -21,6 +21,7 @@ import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
+import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle } from '@/client/lib/workspace-links';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -125,7 +126,7 @@ function CardArchiveButton({
 }
 
 /**
- * Archives a done or merged workspace at once; any other asks first, warning
+ * Only completed PRs qualify for direct archive. Otherwise ask first, warning
  * about the children a parent still has.
  */
 function CardArchiveControl({
@@ -452,6 +453,11 @@ export const KanbanCard = memo(function KanbanCard({
     onRename,
   });
 
+  const { text: action, question, pendingRequestType } = workspaceAction(workspace);
+  const description = action ?? workspace.conversationSummary?.summary;
+  const chip = question
+    ? { ...workspace.statusReason, label: question.label }
+    : workspace.statusReason;
   return (
     <Card
       {...familyEvents}
@@ -461,8 +467,10 @@ export const KanbanCard = memo(function KanbanCard({
       className={cn(
         'group cursor-pointer hover:border-primary/50 transition-colors overflow-hidden relative',
         sessionRuntimeError && 'border-destructive/40 bg-destructive/5 hover:border-destructive/60',
-        workspace.isWorking && 'border-running-accent/80 dark:border-running/50 dark:bg-running/5',
-        workspace.pendingRequestType && 'border-warning/40 bg-warning/5 hover:border-warning/60',
+        workspace.isWorking &&
+          !pendingRequestType &&
+          'border-running-accent/80 dark:border-running/50 dark:bg-running/5',
+        pendingRequestType && 'border-warning/40 bg-warning/5 hover:border-warning/60',
         isArchived && 'opacity-60 border-dashed',
         highlighted && 'ring-2 ring-info/70 ring-inset',
         selectableCardClassName(selectionMode, selected)
@@ -503,15 +511,19 @@ export const KanbanCard = memo(function KanbanCard({
         </div>
       </CardHeader>
       <CardContent className="space-y-1">
-        {workspace.conversationSummary && (
+        {description && description !== chip.label && (
           <p
             className="line-clamp-2 text-xs text-muted-foreground"
-            title={getConversationSummaryTitle(workspace.conversationSummary)}
+            title={
+              !action && workspace.conversationSummary
+                ? getConversationSummaryTitle(workspace.conversationSummary)
+                : description
+            }
           >
-            {workspace.conversationSummary.summary}
+            {description}
           </p>
         )}
-        <KanbanStatusChip statusReason={workspace.statusReason} />
+        <KanbanStatusChip statusReason={chip} />
         {isWorkspaceArchiveIncomplete(workspace) && (
           <p className="text-2xs text-muted-foreground">
             The last archive stopped partway. Archive again to finish.

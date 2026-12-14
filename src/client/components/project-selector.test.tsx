@@ -177,6 +177,6 @@ it('shows each project count only inside the menu, including zero counts', async
       ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
   );
   expect(menuOpen).toHaveBeenCalledOnce();
-  expect(item('Alpha').textContent).toContain('Working 3 Waiting 2');
-  expect(item('Beta').textContent).toContain('Working 0 Waiting 0');
+  expect(item('Alpha').textContent).toContain('Needs attention 2 Working 3');
+  expect(item('Beta').textContent).toContain('Needs attention 0 Working 0');
 });

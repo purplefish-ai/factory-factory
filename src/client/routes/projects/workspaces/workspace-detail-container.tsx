@@ -125,6 +125,7 @@ export function WorkspaceDetailContainer() {
     selectedSessionId: selectedDbSessionId,
     liveRuntime: chat.sessionRuntime,
     livePendingRequestType: chat.pendingRequestType,
+    livePendingRequestId: chat.pendingRequestId,
     runtimeSessionId: chat.runtimeSessionId,
     chatConnected: chat.connected,
   });

@@ -135,11 +135,11 @@ export const BoardCounts: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByLabelText('Working 4 Waiting 2')).not.toBeInTheDocument();
+    await expect(canvas.queryByLabelText('Needs attention 2 Working 4')).not.toBeInTheDocument();
     await openMenu(canvasElement);
     await expect(within(document.body).getByRole('menuitem', { name: /Beta/ })).toBeVisible();
-    await expect(within(document.body).getByLabelText('Working 4 Waiting 2')).toBeVisible();
-    await expect(within(document.body).getByLabelText('Working 0 Waiting 0')).toBeVisible();
+    await expect(within(document.body).getByLabelText('Needs attention 2 Working 4')).toBeVisible();
+    await expect(within(document.body).getByLabelText('Needs attention 0 Working 0')).toBeVisible();
     await expect(args.onCurrentProjectSelect).not.toHaveBeenCalled();
   },
 };

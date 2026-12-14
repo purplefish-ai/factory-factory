@@ -20,20 +20,21 @@ export function WaitingSortMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon-compact" aria-label="Waiting sort order">
+        <Button variant="ghost" size="icon-compact" aria-label="Needs attention sort order">
           <SortDescendingIcon />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLabel>Sort by · newest first</DropdownMenuLabel>
+        <DropdownMenuLabel>Sort by</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={value}
           onValueChange={(order) => {
-            if (order === 'latest-message' || order === 'created') {
+            if (order === 'attention' || order === 'latest-message' || order === 'created') {
               onChange(order);
             }
           }}
         >
+          <DropdownMenuRadioItem value="attention">Priority</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="latest-message">Latest message</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="created">Created</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>

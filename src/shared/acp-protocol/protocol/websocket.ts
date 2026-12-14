@@ -125,6 +125,7 @@ interface WebSocketMessagePayloadByType {
     acpOptions?: AcpPermissionOption[];
   };
   user_question: {
+    delivery?: 'async';
     requestId: string;
     toolName?: string;
     rawToolName?: string;

@@ -26,6 +26,7 @@ export interface ChatSessionSummary {
   sessionRuntime: SessionRuntimeState;
   /** The open request without lifecycle precedence; consumers apply it. */
   pendingRequestType: PendingRequestType | null;
+  pendingRequestId?: string;
   queuedMessageCount: number;
   loadingSession: boolean;
   isRestartingSession: boolean;
@@ -64,6 +65,8 @@ function summarize(session: UseChatWebSocketReturn): ChatSessionSummary {
     runtimeSessionId: session.runtimeSessionId,
     sessionRuntime: session.sessionRuntime,
     pendingRequestType: getChatPendingRequestType(session.pendingRequest),
+    pendingRequestId:
+      session.pendingRequest.type === 'none' ? undefined : session.pendingRequest.request.requestId,
     queuedMessageCount: session.queuedMessages.length,
     loadingSession: session.sessionStatus.phase === 'loading',
     isRestartingSession: session.isRestartingSession,
@@ -77,6 +80,7 @@ function sameSummary(a: ChatSessionSummary, b: ChatSessionSummary): boolean {
     a.runtimeSessionId === b.runtimeSessionId &&
     a.sessionRuntime === b.sessionRuntime &&
     a.pendingRequestType === b.pendingRequestType &&
+    a.pendingRequestId === b.pendingRequestId &&
     a.queuedMessageCount === b.queuedMessageCount &&
     a.loadingSession === b.loadingSession &&
     a.isRestartingSession === b.isRestartingSession

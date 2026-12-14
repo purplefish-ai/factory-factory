@@ -79,3 +79,23 @@ describe('session-tab-runtime', () => {
     expect(result.description).toBe('Failed to start agent: spawn failed');
   });
 });
+
+it.each([
+  ['async', true, 'Question open, still working'],
+  ['blocking', false, 'Waiting for your answer'],
+] as const)('shows continued work only for %s questions', (delivery, isRunning, label) => {
+  const status = deriveSessionTabRuntime(
+    createSummary({
+      activity: 'WORKING',
+      runtimePhase: 'running',
+      pendingRequestType: 'user_question',
+      pendingTarget: {
+        requestId: 'request',
+        preview: null,
+        delivery,
+        timestamp: '2026-11-01T12:00:00Z',
+      },
+    })
+  );
+  expect(status).toMatchObject({ label, isRunning, awaitingInput: true });
+});

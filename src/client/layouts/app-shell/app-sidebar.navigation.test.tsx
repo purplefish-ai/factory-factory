@@ -117,11 +117,11 @@ it('shows working and waiting board counts by column, excluding completed worksp
   try {
     const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
     expect([...board!.querySelectorAll('[data-variant]')].map((chip) => chip.textContent)).toEqual([
-      '1',
       '2',
+      '1',
     ]);
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Working 1 Waiting 2'
+      'Needs attention 2 Working 1'
     );
   } finally {
     await view.dispose();
@@ -141,7 +141,7 @@ it('marks Waiting in the sidebar and Board link while a workspace needs an answe
   const view = await render('/admin', { ...navData, serverWorkspaces });
   try {
     const waitingLabel = [...view.container.querySelectorAll('[data-sidebar="group-label"]')].find(
-      (label) => label.textContent === 'Waiting'
+      (label) => label.textContent === 'Needs attention'
     );
     expect(
       waitingLabel
@@ -153,7 +153,7 @@ it('marks Waiting in the sidebar and Board link while a workspace needs an answe
       board?.querySelector('[data-variant="warning"] svg[data-status-tone="attention"]')
     ).not.toBeNull();
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Working 0 Waiting 2 Needs answer'
+      'Needs attention 2 Working 0 Needs answer'
     );
   } finally {
     await view.dispose();

@@ -105,7 +105,7 @@ function workspace(
     name: `Task ${id}`,
     kanbanColumn,
     branchName: null,
-    // Waiting sorts by latest message; this keeps the board order w1, w2, w3, w4.
+    // Requests with no known start sort by stable ID; this keeps the board order w1, w2, w3, w4.
     lastActivityAt: new Date(Date.UTC(2026, 10, 1, 12, 60 - minutesAgo)).toISOString(),
     createdAt: new Date(Date.UTC(2026, 10, 1, 12, 60 - minutesAgo)),
     ...overrides,
@@ -244,10 +244,10 @@ describe('KanbanBoard selection mode', () => {
 
     expect(mocks.selection.get()).toBe(true);
     expect(container.querySelectorAll('[data-board-selection-checkbox]')).toHaveLength(6);
-    expect(checkbox('Select all in Waiting')).toHaveProperty('ariaChecked', 'false');
+    expect(checkbox('Select all in Needs attention')).toHaveProperty('ariaChecked', 'false');
     expect(container.querySelector('a[href^="/projects/project/workspaces/"]')).toBeNull();
     expect(selectionStatus()).toContain('0 selected');
-    expect(document.activeElement).toBe(checkbox('Select Task r1'));
+    expect(document.activeElement).toBe(checkbox('Select Task w1'));
   });
 
   it('toggles a card on click instead of opening it', async () => {
@@ -279,12 +279,12 @@ describe('KanbanBoard selection mode', () => {
   it('selects all of one column and clears it when everything is selected', async () => {
     await enterSelectionMode();
     clickElement(card('w2'));
-    expect(checkbox('Select all in Waiting').getAttribute('aria-checked')).toBe('mixed');
-    clickElement(checkbox('Select all in Waiting'));
+    expect(checkbox('Select all in Needs attention').getAttribute('aria-checked')).toBe('mixed');
+    clickElement(checkbox('Select all in Needs attention'));
     expect(selectedCardIds()).toEqual(['w1', 'w2', 'w3', 'w4']);
-    expect(checkbox('Select all in Waiting').getAttribute('aria-checked')).toBe('true');
+    expect(checkbox('Select all in Needs attention').getAttribute('aria-checked')).toBe('true');
     expect(selectionStatus()).toContain('4 selected');
-    clickElement(checkbox('Select all in Waiting'));
+    clickElement(checkbox('Select all in Needs attention'));
     expect(selectedCardIds()).toEqual([]);
   });
 
@@ -309,7 +309,7 @@ describe('KanbanBoard selection mode', () => {
 
   it('counts only cards the filter shows', async () => {
     await enterSelectionMode();
-    clickElement(checkbox('Select all in Waiting'));
+    clickElement(checkbox('Select all in Needs attention'));
     const filter = document.querySelector<HTMLInputElement>('input[aria-label="Filter board"]')!;
     act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(

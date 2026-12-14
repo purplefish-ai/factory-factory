@@ -7,7 +7,11 @@ import {
   resolveSelectedModel,
   trimTranscriptForRenderer,
 } from '@/shared/acp-protocol';
-import { getAskUserQuestions, isUserQuestionRequest } from '@/shared/pending-request-types';
+import {
+  isAsyncQuestionForm,
+  getAskUserQuestions,
+  isUserQuestionRequest,
+} from '@/shared/pending-request-types';
 import { visibleQueue } from './session-queue';
 import type { SessionStore } from './session-store.types';
 import { rejectionEvent } from './session-submission';
@@ -141,6 +145,12 @@ export function buildReplayEvents(store: SessionStore): ReplayEventMessage[] {
     if (isUserQuestionRequest(store.pendingInteractiveRequest)) {
       replayEvents.push({
         type: 'user_question',
+        ...(isAsyncQuestionForm(
+          store.pendingInteractiveRequest.elicitation,
+          store.pendingInteractiveRequest.input
+        )
+          ? { delivery: 'async' as const }
+          : {}),
         requestId: store.pendingInteractiveRequest.requestId,
         toolName: store.pendingInteractiveRequest.toolName,
         questions: getAskUserQuestions(store.pendingInteractiveRequest.input),

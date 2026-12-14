@@ -105,19 +105,16 @@ async function selectWaitingCards({ canvasElement }: PlayContext) {
   );
   await expect(status).toHaveTextContent('0 selected');
   await waitFor(() =>
-    expect(canvasElement.ownerDocument.activeElement).toHaveAccessibleName(
-      'Select Agent still running'
-    )
+    expect(canvasElement.ownerDocument.activeElement).toHaveAccessibleName('Select Waiting task A')
   );
 
-  await userEvent.click(canvas.getByRole('checkbox', { name: 'Select all in Waiting' }));
+  await userEvent.click(canvas.getByRole('checkbox', { name: 'Select all in Needs attention' }));
   await expect(status).toHaveTextContent('4 selected');
   await userEvent.click(canvas.getByText('Waiting task A'));
   await expect(canvas.getByRole('checkbox', { name: 'Select Waiting task A' })).not.toBeChecked();
-  await expect(canvas.getByRole('checkbox', { name: 'Select all in Waiting' })).toHaveAttribute(
-    'aria-checked',
-    'mixed'
-  );
+  await expect(
+    canvas.getByRole('checkbox', { name: 'Select all in Needs attention' })
+  ).toHaveAttribute('aria-checked', 'mixed');
   await expect(status).toHaveTextContent('3 selected');
 }
 

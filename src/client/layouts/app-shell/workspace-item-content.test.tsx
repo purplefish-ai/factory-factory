@@ -267,3 +267,50 @@ it.each(['PERIODIC_TASK', 'MANUAL'] as const)(
     container.remove();
   }
 );
+
+it('replaces stale focus with the question from the owning chat', () => {
+  const { container, root } = renderContent({
+    ...baseWorkspace,
+    kanbanColumn: 'WAITING',
+    pendingRequestType: 'user_question',
+    isWorking: true,
+    conversationSummary: {
+      title: 'Release',
+      branch: 'release',
+      summary: 'Old activity',
+      sidebarSummary: 'Preparing release',
+      generatedAt: '2026-11-01T00:00:00Z',
+      sourceSessionId: 'a',
+      sourceMessageId: 'm',
+    },
+    statusReason: {
+      code: 'NEEDS_ANSWER',
+      label: 'Needs your answer',
+      tone: 'attention',
+      needsUser: true,
+    },
+    sessionSummaries: [
+      {
+        sessionId: 'b',
+        name: null,
+        workflow: null,
+        model: null,
+        persistedStatus: 'RUNNING',
+        runtimePhase: 'running',
+        processState: 'alive',
+        activity: 'WORKING',
+        updatedAt: '2026-11-01T00:00:00Z',
+        lastExit: null,
+        pendingRequestType: 'user_question',
+        pendingTarget: {
+          requestId: 'q',
+          delivery: 'async',
+          timestamp: '2026-11-01T00:00:00Z',
+          preview: 'Ship today?',
+        },
+      },
+    ],
+  });
+  expect(container.textContent).toBe('WorkspaceShip today?');
+  actFlushSync(() => root.unmount());
+});

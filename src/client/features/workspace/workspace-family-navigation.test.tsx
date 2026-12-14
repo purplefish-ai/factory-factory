@@ -135,7 +135,7 @@ it('loads members only on open, retains independent statuses and marks the curre
     expect(document.querySelector('[role="menu"]')?.textContent).toContain('Done')
   );
   const menu = document.querySelector('[role="menu"]')!;
-  expect(menu.textContent).toContain('Waiting');
+  expect(menu.textContent).toContain('Needs attention');
   expect(menu.textContent).toContain('Working');
   expect(menu.querySelector('[aria-current="page"]')?.textContent).toContain('Token refresh');
   expect(menu.querySelector('a[href="/projects/api/workspaces/sibling"]')).not.toBeNull();

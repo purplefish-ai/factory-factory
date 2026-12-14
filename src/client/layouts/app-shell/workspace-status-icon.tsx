@@ -6,6 +6,7 @@ import { getPendingRequestPresentation } from '@/client/lib/pending-request-pres
 interface WorkspaceStatusIconProps {
   pendingRequestType?: 'permission_request' | 'plan_approval' | 'user_question' | null;
   isWorking?: boolean;
+  question?: { label: string; continuing: boolean } | null;
   sessionRuntimeErrorMessage?: string | null;
 }
 
@@ -19,6 +20,7 @@ const PENDING_REQUEST_ICON_NAMES = {
 export function WorkspaceStatusIcon({
   pendingRequestType,
   isWorking,
+  question,
   sessionRuntimeErrorMessage,
 }: WorkspaceStatusIconProps) {
   if (pendingRequestType) {
@@ -27,11 +29,18 @@ export function WorkspaceStatusIcon({
     return (
       <span
         role="img"
-        aria-label={presentation.label}
+        aria-label={question?.label ?? presentation.label}
+        title={question?.label ?? presentation.description}
         data-icon={name}
-        className="inline-flex shrink-0"
+        className="relative inline-flex shrink-0"
       >
         <PendingRequestIcon type={pendingRequestType} />
+        {question?.continuing && (
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-running ring-1 ring-background"
+          />
+        )}
       </span>
     );
   }

@@ -5,6 +5,7 @@ import { ArchiveGitLockDialog } from '@/client/features/workspace';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
 import { summarizePendingRequests } from '@/client/lib/pending-request-presentation';
+import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { KanbanColumn as KanbanColumnType } from '@/shared/core';
@@ -35,7 +36,7 @@ import { MobileBoardSections } from './mobile-board-sections';
 import { useWaitingSortOrder } from './use-waiting-sort-order';
 
 const EMPTY_WORKSPACES: WorkspaceWithKanban[] = [];
-const SELECTABLE_COLUMNS = ['WORKING', 'WAITING', 'DONE'] as const;
+const SELECTABLE_COLUMNS = ['WAITING', 'WORKING', 'DONE'] as const;
 
 interface ArchiveTarget {
   source: 'column' | 'selection';
@@ -351,7 +352,7 @@ function KanbanBoardContent() {
             pending:
               column.id === 'WAITING'
                 ? summarizePendingRequests(
-                    workspacesByColumn.WAITING.map((workspace) => workspace.pendingRequestType)
+                    workspacesByColumn.WAITING.map(visiblePendingRequestType)
                   )
                 : null,
             visible:

@@ -66,7 +66,7 @@ function familyStatus(workspace: Pick<FamilyWorkspace, 'status' | 'kanbanColumn'
   if (!workspace.kanbanColumn) {
     return 'Unavailable';
   }
-  return { WORKING: 'Working', WAITING: 'Waiting', DONE: 'Done' }[workspace.kanbanColumn];
+  return { WORKING: 'Working', WAITING: 'Needs attention', DONE: 'Done' }[workspace.kanbanColumn];
 }
 
 function FamilyMember({

@@ -58,10 +58,49 @@ describe('groupWorkspacesForSidebar', () => {
     const grouped = groupWorkspacesForSidebar(workspaces);
 
     expect(grouped.waiting.map((workspace) => workspace.id)).toEqual([
-      'waiting-only',
       'waiting-and-working',
+      'waiting-only',
     ]);
     expect(grouped.working.map((workspace) => workspace.id)).toEqual(['working-only']);
     expect(grouped.done.map((workspace) => workspace.id)).toEqual(['done-and-working']);
   });
+});
+
+it('places blocking first, then continuing questions by request age, then decisions', () => {
+  const row = (id: string, delivery: 'async' | 'blocking', timestamp: string) =>
+    makeWorkspace({
+      id,
+      name: id,
+      createdAt: '2026-11-01',
+      isWorking: true,
+      pendingRequestType: 'user_question',
+      sessionSummaries: [
+        {
+          sessionId: id,
+          name: null,
+          workflow: null,
+          model: null,
+          persistedStatus: 'RUNNING',
+          runtimePhase: 'running',
+          processState: 'alive',
+          activity: 'WORKING',
+          updatedAt: '2026-12-01T00:00:00Z',
+          lastExit: null,
+          pendingRequestType: 'user_question',
+          pendingTarget: { requestId: id, delivery, timestamp, preview: 'Which target?' },
+        },
+      ],
+    });
+  const early = '2026-11-02T00:00:00Z';
+  const late = '2026-11-04T00:00:00Z';
+  const rows = [
+    makeWorkspace({ id: 'decision', name: 'Merge?', createdAt: '2026-11-10' }),
+    row('c', 'async', late),
+    row('b', 'async', early),
+    row('a', 'async', early),
+    row('sync', 'blocking', late),
+  ];
+  const groups = groupWorkspacesForSidebar(rows);
+  expect(groups.waiting.map((w) => w.id)).toEqual(['sync', 'a', 'b', 'c', 'decision']);
+  expect(groups.working).toEqual([]);
 });

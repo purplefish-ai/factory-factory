@@ -167,7 +167,16 @@ export class SessionPermissionService {
       : toolInput;
 
     const delta: SessionDeltaEvent = isUserQuestion
-      ? { type: 'user_question', requestId, toolName, questions, acpOptions }
+      ? {
+          type: 'user_question',
+          requestId,
+          toolName,
+          questions,
+          acpOptions,
+          ...(isAsyncQuestionForm(event.elicitation, toolInput)
+            ? { delivery: 'async' as const }
+            : {}),
+        }
       : {
           type: 'permission_request',
           requestId,

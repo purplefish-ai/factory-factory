@@ -57,7 +57,7 @@ export function WorkspaceSwitcherDropdown({
     () => groupWorkspaceSwitcherItems((projectState?.workspaces ?? []) as ServerWorkspace[]),
     [projectState?.workspaces]
   );
-  const queueSummaryLabel = `${grouped.working.length} working · ${grouped.waiting.length} waiting`;
+  const queueSummaryLabel = `Needs attention ${grouped.waiting.length} · Working ${grouped.working.length}`;
 
   const handleValueChange = (workspaceId: string) => {
     if (!workspaceId || workspaceId === currentWorkspaceId) {
@@ -82,7 +82,7 @@ export function WorkspaceSwitcherDropdown({
         </span>
         <span className={cn('shrink-0', compact && 'hidden')} aria-hidden>
           <span className="ml-1 hidden text-2xs font-normal text-muted-foreground tabular-nums @[72rem]/header:block">
-            {grouped.working.length} wk · {grouped.waiting.length} wait
+            {queueSummaryLabel}
           </span>
         </span>
         <span
@@ -101,8 +101,8 @@ export function WorkspaceSwitcherDropdown({
         </SelectItem>
         {(
           [
+            ['waiting', 'Needs attention'],
             ['working', 'Working'],
-            ['waiting', 'Waiting'],
             ['done', 'Done'],
           ] as const
         ).map(([group, label]) => (

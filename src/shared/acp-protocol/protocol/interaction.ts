@@ -31,6 +31,7 @@ export interface AskUserQuestion {
  * User question request for approval UI (Phase 11).
  */
 export interface UserQuestionRequest {
+  delivery?: 'async';
   requestId: string;
   questions: AskUserQuestion[];
   /** Originating tool name (for targeted flows like ExitPlanMode). */

@@ -121,15 +121,15 @@ describe('WorkspaceSwitcherDropdown', () => {
     });
     const labels = Array.from(container.querySelectorAll('[data-testid="group-label"]'));
     expect(labels.map((node) => node.textContent)).toEqual([
+      'Needs attention · 2',
       'Working · 1',
-      'Waiting · 2',
       'Done · 1',
     ]);
-    expect(labels[1]?.parentElement?.textContent).toBe(
-      'Waiting · 2Review requestedReady for prompt'
+    expect(labels[0]?.parentElement?.textContent).toBe(
+      'Needs attention · 2Review requestedReady for prompt'
     );
     expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Open workspace menu (1 working · 2 waiting)'
+      'Open workspace menu (Needs attention 2 · Working 1)'
     );
   });
 

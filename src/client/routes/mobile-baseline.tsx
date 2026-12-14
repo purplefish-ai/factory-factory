@@ -281,8 +281,8 @@ function GeneralMobileBaselinePage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
+              <SelectItem value="waiting">Needs attention</SelectItem>
               <SelectItem value="working">Working</SelectItem>
-              <SelectItem value="waiting">Waiting</SelectItem>
               <SelectItem value="done">Done</SelectItem>
             </SelectContent>
           </Select>

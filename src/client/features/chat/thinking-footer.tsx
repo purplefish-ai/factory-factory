@@ -16,7 +16,13 @@ import { formatThinkingText, getLatestThinkingParagraph } from './thinking-previ
 const footerClassName = 'h-8 min-h-[var(--touch-target-size,2rem)] shrink-0 min-w-0 px-4';
 
 /** Replaces the spinner while the agent is blocked on the user. */
-function WaitingForUser({ type }: { type: PendingRequestType }) {
+function WaitingForUser({
+  type,
+  asyncQuestion,
+}: {
+  type: PendingRequestType;
+  asyncQuestion?: boolean;
+}) {
   const request = getPendingRequestPresentation(type);
   return (
     <div data-testid="thinking-footer" data-waiting-for={type} className={footerClassName}>
@@ -28,7 +34,9 @@ function WaitingForUser({ type }: { type: PendingRequestType }) {
         )}
       >
         <PendingRequestIcon type={type} className="size-4" />
-        <span className="truncate">{request.waitingText}</span>
+        <span className="truncate">
+          {asyncQuestion ? 'Question open, still working' : request.waitingText}
+        </span>
       </div>
     </div>
   );
@@ -63,6 +71,7 @@ export function ThinkingFooter({
   latestThinking,
   activeHook,
   waitingFor = null,
+  asyncQuestion,
 }: {
   active: boolean;
   isCompacting?: boolean;
@@ -70,6 +79,7 @@ export function ThinkingFooter({
   activeHook?: SessionHookActivity;
   /** The request the agent is blocked on; shown instead of "Agent is working". */
   waitingFor?: PendingRequestType | null;
+  asyncQuestion?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   if ((!active || isCompacting || waitingFor || activeHook) && open) {
@@ -86,7 +96,7 @@ export function ThinkingFooter({
     );
   }
   if (active && waitingFor) {
-    return <WaitingForUser type={waitingFor} />;
+    return <WaitingForUser type={waitingFor} asyncQuestion={asyncQuestion} />;
   }
   if (activeHook) {
     return <RunningHook key={activeHook.startedAtMs} hook={activeHook} />;

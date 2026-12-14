@@ -36,7 +36,11 @@ function pendingTarget(
   const question = type === 'user_question';
   const preview =
     question && input && !isSecretQuestion(input) && !hasSecretQuestion(input)
-      ? getAskUserQuestions(input)[0]?.question.trim().replace(/\s+/g, ' ').slice(0, 120)
+      ? getAskUserQuestions(input)[0]
+          ?.question.trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 120)
+          .replace(/[\uD800-\uDBFF]$/, '')
       : null;
   return {
     requestId,
