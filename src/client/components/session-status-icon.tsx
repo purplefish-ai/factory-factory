@@ -17,28 +17,21 @@ export function SessionStatusIcon({ status, isAgent = false }: SessionStatusIcon
     pulse && 'animate-pulse motion-reduce:animate-none',
     spin && 'animate-spin motion-reduce:animate-none'
   );
-  if (status.awaitingInput && status.isRunning) {
+  const continuing = status.awaitingInput && status.isRunning;
+  if (isAgent || continuing) {
+    // The async question label already announces "still working" while the waveform is visible.
     return (
       <span
         role="img"
         aria-label={isAgent ? `Agent: ${label}` : label}
-        className={cn('inline-flex items-center gap-0.5', color)}
-      >
-        {isAgent && <RobotIcon aria-hidden="true" className="size-3.5" />}
-        <Icon aria-hidden="true" className="size-3.5" />
-        <StatusIcon tone="working" className="size-3" />
-      </span>
-    );
-  }
-  if (isAgent) {
-    return (
-      <span
-        role="img"
-        aria-label={`Agent: ${label}`}
         className={cn('inline-flex shrink-0 items-center gap-0.5', color)}
       >
-        <RobotIcon aria-hidden="true" className="size-3.5 shrink-0" />
-        <Icon aria-hidden="true" className={cn('size-2.5 shrink-0', motion)} />
+        {isAgent && <RobotIcon aria-hidden="true" className="size-3.5 shrink-0" />}
+        <Icon
+          aria-hidden="true"
+          className={cn('shrink-0', isAgent ? 'size-2.5' : 'size-3.5', motion)}
+        />
+        {continuing && <StatusIcon tone="working" className="size-3" />}
       </span>
     );
   }

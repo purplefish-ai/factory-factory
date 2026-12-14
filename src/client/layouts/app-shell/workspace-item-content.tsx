@@ -84,7 +84,7 @@ export function WorkspaceItemContent({
         <WorkspaceStatusIcon
           pendingRequestType={pendingRequestType}
           question={question}
-          isWorking={workspace.kanbanColumn === 'WORKING' || workspace.isWorking}
+          isWorking={workspace.isWorking}
           done={workspace.kanbanColumn === 'DONE'}
           needsUser={workspace.statusReason?.needsUser}
           sessionRuntimeErrorMessage={

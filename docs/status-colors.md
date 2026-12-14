@@ -32,18 +32,25 @@ block, because a light-block declaration outranks `.dark`.
 | `working`   | Live agent or setup work (the only pulse) |
 | `waiting`   | CI running, checking a PR, queued updates |
 | `attention` | User actions, including PR decisions      |
-| `success`   | Passing CI, approvals, ready to merge     |
+| `success`   | Passing CI and granted approvals          |
 | `warning`   | Caution messages                          |
 | `danger`    | Failures, errors, changes requested       |
 | `info`      | Informational messages                    |
 | `merged`    | Merged pull requests                      |
 
+Board chips show `attention` when a PR needs a review, a merge decision, resumed
+updates or action on feedback or failing checks. A delivery failure keeps its
+`danger` tone. Passive CI checks and queued updates use `waiting`. The Board
+badge counts every workspace in Needs attention. Only a pending question,
+permission request or plan approval highlights that count.
+
 Reserve the neutral row background for selection. Factory uses yellow for a
 decision or request, with a darker gold for readable light-mode text. Other
 schemes supply their own `attention` colors. Use orange for a caution and red
-for a failure. Live work uses a muted waveform. Done uses a muted check in the
-sidebar. Compact indicators use distinct icons with accessible labels, so their
-meaning survives monochrome display. Review surfaces never show raw GitHub
+for a failure. The sidebar shows a muted waveform only while an agent works.
+Setup, passive CI checks and queued delivery alone show no waveform. Done uses a
+muted check. Compact indicators use distinct icons with accessible labels, so
+their meaning survives monochrome display. Review surfaces never show raw GitHub
 enums.
 
 A session blocked on the user shows the same icon, from

@@ -29,8 +29,9 @@ After a completed reply, these jobs can coexist with a recovery step, a PR
 decision or a supported action from that reply. Show the action first. A
 provider limit can require recovery before the remaining jobs stop. A queued PR
 update still takes precedence over stale PR facts. Passive checks and queued
-delivery cannot hide a separate decision from a completed reply. A model can
-summarize the decision. It cannot approve it or start work.
+delivery never create a request on their own or hide a separate decision from a
+completed reply. A model can summarize the decision. It cannot approve it, send
+a reply or start work.
 
 Closing or merging a PR retires PR-specific work. Other requests, session errors
 and actions keep their place. With no action left, ongoing agent jobs stay in

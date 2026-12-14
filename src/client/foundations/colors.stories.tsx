@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react';
+import { expect, within } from 'storybook/test';
 import { contrastRatio, mixOver, type Rgb } from '@/client/lib/color-contrast';
 import { type RenderedToken, useRenderedTokens } from './rendered-colors';
 
@@ -51,8 +52,8 @@ const TOKEN_GROUPS: TokenGroup[] = [
     description:
       'Base tokens are text colors on the background and their own tint; *-foreground is text on a solid fill.',
     tokens: [
-      { name: 'running', on: 'background' },
-      { name: 'running-foreground', on: 'running' },
+      { name: 'attention', on: 'background' },
+      { name: 'attention-foreground', on: 'attention' },
       { name: 'success', on: 'background' },
       { name: 'success-foreground', on: 'success' },
       { name: 'warning', on: 'background' },
@@ -213,6 +214,12 @@ function ColorTokens({ dark = false }: { dark?: boolean }) {
 const meta = {
   title: 'Foundations/Colors',
   component: ColorTokens,
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole('heading', { name: 'Status' });
+    const style = getComputedStyle(heading);
+    const missing = ALL_TOKENS.filter((name) => !style.getPropertyValue(`--${name}`).trim());
+    await expect(missing).toEqual([]);
+  },
   parameters: {
     layout: 'fullscreen',
     docs: {

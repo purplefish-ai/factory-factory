@@ -422,6 +422,8 @@ it('projects one decision across chats until a structured request arrives', () =
   const background = {
     ...idle,
     sessionId: 'worker',
+    runtimePhase: 'running' as const,
+    backgroundTaskCount: 1,
     activity: 'WORKING' as const,
     backgroundOnly: true,
   };
@@ -441,7 +443,12 @@ it('projects one decision across chats until a structured request arrives', () =
   });
   store.upsert(
     'decisions',
-    { sessionSummaries: [...concurrent, { ...idle, sessionId: 'live', activity: 'WORKING' }] },
+    {
+      sessionSummaries: [
+        ...concurrent,
+        { ...idle, sessionId: 'live', runtimePhase: 'running', activity: 'WORKING' },
+      ],
+    },
     'session',
     140
   );

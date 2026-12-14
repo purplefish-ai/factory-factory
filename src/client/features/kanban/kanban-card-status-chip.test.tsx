@@ -29,7 +29,7 @@ describe('KanbanStatusChip', () => {
     ['neutral', 'bg-muted'],
     ['working', 'bg-muted'],
     ['waiting', 'bg-info/10'],
-    ['attention', 'bg-attention/10'],
+    ['attention', 'bg-attention-accent/15'],
     ['success', 'bg-success/10'],
     ['danger', 'bg-destructive/10'],
   ] satisfies [WorkspaceStatusReasonTone, string][])(
@@ -68,6 +68,7 @@ describe('KanbanStatusChip', () => {
       needsUser: true,
     });
     expect(markup).toContain('text-attention');
+    expect(markup).toContain('dark:bg-attention/10');
     expect(markup).toContain('<svg');
   });
 });

@@ -426,7 +426,11 @@ function ProjectFooterLinks({
     workspaces: showBoardCounts ? (
       <>
         <span className="ml-auto flex shrink-0 gap-1">
-          <Badge aria-hidden="true" variant={waitingCount ? 'attention' : 'secondary'} size="count">
+          <Badge
+            aria-hidden="true"
+            variant={waitingPending ? 'attention' : 'secondary'}
+            size="count"
+          >
             {waitingPending ? (
               <PendingRequestIcon type={waitingPending} className="size-3" />
             ) : null}

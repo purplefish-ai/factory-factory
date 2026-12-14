@@ -264,6 +264,28 @@ it.each(['PERIODIC_TASK', 'MANUAL'] as const)(
   }
 );
 
+it.each(['WAITING_FOR_CI', 'SETTING_UP', 'PR_UPDATE_QUEUED'] as const)(
+  'does not show agent activity for %s alone',
+  (code) => {
+    const { container, root } = renderContent({
+      ...baseWorkspace,
+      kanbanColumn: 'WORKING',
+      statusReason: {
+        code,
+        label: code,
+        tone: code === 'SETTING_UP' ? 'working' : 'waiting',
+        needsUser: false,
+      },
+    });
+    try {
+      expect(container.querySelector('[data-status-tone="working"]')).toBeNull();
+    } finally {
+      actFlushSync(() => root.unmount());
+      container.remove();
+    }
+  }
+);
+
 it('replaces stale focus with the question from the owning chat', () => {
   const { container, root } = renderContent({
     ...baseWorkspace,
