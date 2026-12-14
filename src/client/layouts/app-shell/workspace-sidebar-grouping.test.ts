@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
@@ -84,7 +84,7 @@ it('places blocking first, then continuing questions by request age, then decisi
           runtimePhase: 'running',
           processState: 'alive',
           activity: 'WORKING',
-          updatedAt: '2026-12-01T00:00:00Z',
+          updatedAt: timestamp,
           lastExit: null,
           pendingRequestType: 'user_question',
           pendingTarget: { requestId: id, delivery, timestamp, preview: 'Which target?' },
@@ -103,4 +103,27 @@ it('places blocking first, then continuing questions by request age, then decisi
   const groups = groupWorkspacesForSidebar(rows);
   expect(groups.waiting.map((w) => w.id)).toEqual(['sync', 'a', 'b', 'c', 'decision']);
   expect(groups.working).toEqual([]);
+  vi.useFakeTimers({ now: new Date(late) });
+  try {
+    vi.advanceTimersByTime(31_000);
+    const progressed = rows.map((workspace) =>
+      workspace.id === 'a'
+        ? {
+            ...workspace,
+            lastActivityAt: new Date().toISOString(),
+            sessionSummaries: workspace.sessionSummaries?.map((session) => ({
+              ...session,
+              updatedAt: new Date().toISOString(),
+            })),
+          }
+        : workspace
+    );
+    const updated = groupWorkspacesForSidebar(progressed);
+    expect(updated.waiting.map((workspace) => workspace.id)).toEqual(
+      groups.waiting.map((workspace) => workspace.id)
+    );
+    expect(updated.working).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

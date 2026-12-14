@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { getWorkspacePath, getWorkspaceTarget } from '@/client/lib/workspace-navigation';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { SessionSummary } from '@/shared/session-runtime';
@@ -25,7 +25,7 @@ function session(sessionId: string, delivery: 'async' | 'blocking'): SessionSumm
     runtimePhase: 'running',
     processState: 'alive',
     activity: 'WORKING',
-    updatedAt: '2026-01-01T00:01:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
     lastExit: null,
     pendingRequestType: 'user_question',
     pendingTarget: {
@@ -81,4 +81,23 @@ it('links to the owning chat and request without leaking the preview or losing a
       statusReason: { ...workspace.statusReason, code: 'SETUP_FAILED' },
     })
   ).toEqual({ workspaceId: 'a' });
+});
+
+it('keeps a continuing question as the shortcut target through progress and elapsed time', () => {
+  vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
+  try {
+    const question = session('active', 'async');
+    const target = { workspaceId: 'a', sessionId: 'active', requestId: 'request-active' };
+    const workspace = { ...waiting, sessionSummaries: [question] };
+    expect(getNextWorkspaceNeedingInput([workspace], 'a', 'other')).toEqual(target);
+    vi.advanceTimersByTime(31_000);
+    const update = {
+      ...workspace,
+      lastActivityAt: new Date().toISOString(),
+      sessionSummaries: [{ ...question, updatedAt: new Date().toISOString() }],
+    };
+    expect(getNextWorkspaceNeedingInput([update], 'a', 'other')).toEqual(target);
+  } finally {
+    vi.useRealTimers();
+  }
 });

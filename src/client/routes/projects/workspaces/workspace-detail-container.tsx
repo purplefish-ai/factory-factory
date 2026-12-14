@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { trpc } from '@/client/data/trpc';
 import {
   ChatSessionProvider,
   useChatSessionStore,
@@ -106,10 +107,10 @@ export function WorkspaceDetailContainer() {
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [archiveGitLockDialogOpen, setArchiveGitLockDialogOpen] = useState(false);
 
-  const isDoneOrMergedWorkspace = isWorkspaceDoneOrMerged(workspace);
+  const utils = trpc.useUtils();
   const childCount = useArchiveChildCount(
     { id: workspaceId, creationSource: workspace?.creationSource },
-    !isDoneOrMergedWorkspace && archiveDialogOpen
+    archiveDialogOpen
   );
 
   // The chat session lives in ChatSessionProvider below. This component reads
@@ -179,13 +180,17 @@ export function WorkspaceDetailContainer() {
     );
   };
   const handleArchiveRequest = () => {
-    // If workspace is done/merged, skip confirmation and archive immediately.
-    if (isDoneOrMergedWorkspace) {
-      handleArchive();
-      return;
+    if (workspace && !workspaceRunning && isWorkspaceDoneOrMerged(workspace)) {
+      // Only the project list receives live Git stats. Read them on click so
+      // later edits or missing stats cannot bypass the archive warning.
+      const summary = utils.workspace.listForProject
+        .getData({ projectId: workspace.projectId })
+        ?.workspaces.find((row) => row.id === workspaceId);
+      if (summary?.gitStats?.hasUncommitted === false) {
+        handleArchive();
+        return;
+      }
     }
-
-    // Otherwise show confirmation dialog
     setArchiveDialogOpen(true);
   };
 
