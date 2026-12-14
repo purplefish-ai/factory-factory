@@ -199,6 +199,15 @@ export const sessionRouter = router({
 
   ...providerHistoryProcedures,
 
+  dismissInferredAction: publicProcedure
+    .input(z.object({ sessionId: z.string().min(1), turnId: z.string().min(1) }))
+    .mutation(({ ctx, input }) =>
+      ctx.appContext.services.sessionDataService.dismissInferredAction(
+        input.sessionId,
+        input.turnId
+      )
+    ),
+
   // List sessions for a workspace
   listSessions: publicProcedure
     .input(

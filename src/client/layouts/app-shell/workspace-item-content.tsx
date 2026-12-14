@@ -1,6 +1,8 @@
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure';
 import { Link } from 'react-router';
+import { AttentionIndicator } from '@/client/components/attention-indicator';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
@@ -88,6 +90,7 @@ export function WorkspaceItemContent({
         />
         <CreationSourceIcon creationSource={workspace.creationSource} />
         <WorkspaceName name={workspace.name} to={to} isCurrent={isCurrent} />
+        {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
         <UnreadMailBadge count={unreadCount} />
         {showLinks && (
           <WorkspaceLinksRow
@@ -105,6 +108,7 @@ export function WorkspaceItemContent({
           >
             {detail}
           </p>
+          {to && <MarkAttentionDone workspace={workspace} />}
           {showStats && workspace.gitStats && (
             <span className="flex shrink-0 gap-1">
               <span className={DIFF_STAT_CLASS_NAMES.added}>+{workspace.gitStats.additions}</span>

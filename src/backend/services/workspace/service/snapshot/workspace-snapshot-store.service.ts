@@ -581,11 +581,11 @@ export class WorkspaceSnapshotStore extends EventEmitter {
 
   private updateWaitingSince(
     entry: WorkspaceSnapshotEntry,
-    previousColumn: WorkspaceSnapshotEntry['kanbanColumn'],
+    previousReason: WorkspaceSnapshotEntry['statusReason']['code'],
     isNewEntry: boolean,
     timestamp: number
   ): void {
-    if (isNewEntry || entry.kanbanColumn !== previousColumn) {
+    if (isNewEntry || entry.statusReason.code !== previousReason) {
       entry.waitingSince =
         !isNewEntry && entry.kanbanColumn === 'WAITING' ? new Date(timestamp).toISOString() : null;
     }
@@ -660,9 +660,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     // on every upsert because it writes the entry's derived fields as a side
     // effect (not just this boolean); `derivedChanged` stays in the guard
     // below as a defensive fallback rather than a load-bearing case.
-    const previousColumn = entry.kanbanColumn;
+    const previousReason = entry.statusReason.code;
     const derivedChanged = this.recomputeDerivedState(entry);
-    this.updateWaitingSince(entry, previousColumn, isNewEntry, ts);
+    this.updateWaitingSince(entry, previousReason, isNewEntry, ts);
     const summaryChanged = this.updateSummaryCompleteness(entry);
     if (!(isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged)) {
       logger.debug('Snapshot update accepted without value changes', { workspaceId, source });
@@ -756,9 +756,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
       return { accepted: true, changed: false, emitted: false };
     }
     entry.initQueuePosition = position;
-    const previousColumn = entry.kanbanColumn;
+    const previousReason = entry.statusReason.code;
     this.recomputeDerivedState(entry);
-    this.updateWaitingSince(entry, previousColumn, false, Date.now());
+    this.updateWaitingSince(entry, previousReason, false, Date.now());
     this.publishEntry(workspaceId, entry, 'init_queue', entry.projectId);
     return { accepted: true, changed: true, emitted: true };
   }

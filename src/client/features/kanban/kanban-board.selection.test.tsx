@@ -105,9 +105,13 @@ function workspace(
     name: `Task ${id}`,
     kanbanColumn,
     branchName: null,
-    // Requests with no known start sort by stable ID; this keeps the board order w1, w2, w3, w4.
+    // w1 needed attention first, even though it has the latest activity.
+    waitingSince:
+      kanbanColumn === 'WAITING'
+        ? new Date(Date.UTC(2026, 10, 1, 12, minutesAgo)).toISOString()
+        : null,
     lastActivityAt: new Date(Date.UTC(2026, 10, 1, 12, 60 - minutesAgo)).toISOString(),
-    createdAt: new Date(Date.UTC(2026, 10, 1, 12, 60 - minutesAgo)),
+    createdAt: new Date(Date.UTC(2026, 10, 1, 11, 60 - minutesAgo)),
     ...overrides,
   };
 }

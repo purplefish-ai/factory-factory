@@ -116,12 +116,12 @@ describe('board view', () => {
     }
   );
 
-  it('keeps Working newest-created and breaks Waiting activity ties by creation', () => {
+  it('keeps Working newest-created and uses oldest creation for unknown attention times', () => {
     const rows = [
       { ...workspace('old', null, '2026-11-01'), lastActivityAt: '2026-11-04T00:00:00Z' },
       { ...workspace('new', null, '2026-11-02'), lastActivityAt: '2026-11-04T00:00:00Z' },
     ];
-    expect(sortBoardWorkspaces(rows).map((row) => row.id)).toEqual(['new', 'old']);
+    expect(sortBoardWorkspaces(rows).map((row) => row.id)).toEqual(['old', 'new']);
     expect(
       sortBoardWorkspaces(
         rows.map((row, index) => ({
@@ -135,7 +135,7 @@ describe('board view', () => {
       sortBoardWorkspaces(rows.map((row) => ({ ...row, lastActivityAt: 'invalid' }))).map(
         (row) => row.id
       )
-    ).toEqual(['new', 'old']);
+    ).toEqual(['old', 'new']);
   });
   it('filters names, branches and summary text case insensitively', () => {
     const row = {

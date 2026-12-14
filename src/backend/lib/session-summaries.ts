@@ -25,6 +25,7 @@ interface SessionLike {
   codexAccountId?: string | null;
   claudeAccountId?: string | null;
   status: DbSessionStatus;
+  actionTurnId?: string | null;
   inferredAction?: unknown;
 }
 
@@ -86,7 +87,9 @@ export function buildWorkspaceSessionSummaries(
       lastExit: runtime.lastExit ?? null,
       errorMessage: runtime.errorMessage ?? null,
       pendingRequestType,
-      ...(inferredAction ? { inferredAction } : {}),
+      ...(inferredAction
+        ? { inferredAction: { ...inferredAction, turnId: session.actionTurnId ?? undefined } }
+        : {}),
       pendingTarget: pendingTarget(pendingRequest, pendingRequestType),
       ...(backgroundTaskCount > 0 ? { backgroundTaskCount } : {}),
     };

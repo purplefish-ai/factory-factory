@@ -31,7 +31,13 @@ test('a phone shows compact question choices and accepts a tap on the answer tex
   await expect(page).toHaveURL(/\/workspaces$/);
   await toggle.tap();
   await expect(drawer.getByText('Needs attention', { exact: true })).toBeVisible();
-  await drawer.getByRole('link', { name: /Previewrobin/i }).tap();
+  const questionRow = drawer
+    .getByRole('listitem')
+    .filter({ has: page.getByRole('link', { name: /Previewrobin/i }) });
+  const unread = questionRow.getByRole('img', { name: 'Unread request' });
+  await expect(unread).toBeVisible();
+  await expect(questionRow.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
+  await questionRow.getByRole('link', { name: /Previewrobin/i }).tap();
   await expect(drawer).toHaveCount(0);
   await expect(page).toHaveURL(/\?session=[^&]+&request=.+/);
   const target = page.url();
@@ -41,6 +47,11 @@ test('a phone shows compact question choices and accepts a tap on the answer tex
   await expect(
     page.getByRole('status').filter({ hasText: 'Question open, still working' })
   ).toBeVisible();
+  await toggle.tap();
+  await expect(questionRow).toBeVisible();
+  await expect(unread).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'Close sidebar' }).tap();
+  await expect(drawer).toHaveCount(0);
   await expect(choice).toHaveCSS('width', '16px');
   await expect(choice).toHaveCSS('height', '16px');
   expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(36);

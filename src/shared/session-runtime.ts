@@ -47,7 +47,9 @@ export interface SessionSummary {
   /** The session's currently presented request, even while work continues. */
   pendingRequestType?: PendingRequestType | null;
   /** Validated final-turn request. The supporting excerpt stays in the transcript. */
-  inferredAction?: (WorkspaceAction & { sourceMessageId: string; timestamp: string }) | null;
+  inferredAction?:
+    | (WorkspaceAction & { turnId?: string; sourceMessageId: string; timestamp: string })
+    | null;
   pendingTarget?: {
     requestId: string;
     timestamp: string;
@@ -68,12 +70,6 @@ function pendingTimestamp(summary: SessionSummary): number {
 }
 
 function comparePendingSessions(left: SessionSummary, right: SessionSummary): number {
-  const delivery =
-    Number(left.pendingTarget?.delivery === 'async') -
-    Number(right.pendingTarget?.delivery === 'async');
-  if (delivery) {
-    return delivery;
-  }
   const leftTime = pendingTimestamp(left);
   const rightTime = pendingTimestamp(right);
   if (leftTime !== rightTime) {

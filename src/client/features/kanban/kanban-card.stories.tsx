@@ -755,7 +755,10 @@ export const KeyboardFocus: Story = {
   },
 };
 
+const dismissDecision = fn(() => true);
+
 export const DecisionAfterTurn: Story = {
+  parameters: { trpc: { handlers: { 'session.dismissInferredAction': dismissDecision } } },
   args: {
     projectSlug: 'demo',
     workspace: {
@@ -783,6 +786,7 @@ export const DecisionAfterTurn: Story = {
           inferredAction: {
             kind: 'decision',
             text: 'Use customer billing addresses or shipping addresses for international invoices?',
+            turnId: 'invoice-turn',
             sourceMessageId: 'invoice-options',
             timestamp: '2026-12-01T10:00:00Z',
           },
@@ -809,6 +813,19 @@ export const DecisionAfterTurn: Story = {
     ).toHaveAttribute(
       'href',
       '/projects/demo/workspaces/ws-1?session=billing&message=invoice-options'
+    );
+    await expect(canvas.getByRole('img', { name: 'Unread request' })).toBeVisible();
+    const done = canvas.getByRole('button', { name: 'Mark done' });
+    await expect(done).toBeVisible();
+    await expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right
+    );
+    await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+      done.getBoundingClientRect().left
+    );
+    await userEvent.click(done);
+    await waitFor(() =>
+      expect(dismissDecision).toHaveBeenCalledWith({ sessionId: 'billing', turnId: 'invoice-turn' })
     );
   },
 };

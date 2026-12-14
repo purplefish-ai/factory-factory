@@ -6,7 +6,7 @@ import {
 } from '@/shared/session-runtime';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 
-type Row = Pick<
+export type AttentionRow = Pick<
   WorkspaceSummary<string | Date>,
   'id' | 'createdAt' | 'kanbanColumn' | 'pendingRequestType' | 'waitingSince' | 'statusReason'
 > &
@@ -24,14 +24,14 @@ export function questionStatus(session: SessionSummary | undefined | null) {
 }
 
 /** During setup and archive the row follows the lifecycle, even if a chat retains a request. */
-export function visiblePendingRequestType(row: Row) {
+export function visiblePendingRequestType(row: AttentionRow) {
   const code = row.statusReason?.code;
   return row.kanbanColumn !== 'WAITING' || code === 'SETUP_FAILED' || code === 'ARCHIVE_INCOMPLETE'
     ? null
     : row.pendingRequestType;
 }
 
-export function workspaceAction(row: Row) {
+export function workspaceAction(row: AttentionRow) {
   const pendingRequestType = visiblePendingRequestType(row);
   const session = pendingRequestType ? selectPendingSession(row.sessionSummaries ?? []) : null;
   const preview = session?.pendingTarget?.preview;
@@ -47,31 +47,27 @@ function time(value: string | Date | null | undefined, fallback: number) {
   return Number.isFinite(ms) ? ms : fallback;
 }
 
-export function compareCreated(a: Row, b: Row) {
+export function compareCreated(a: AttentionRow, b: AttentionRow) {
   return time(b.createdAt, 0) - time(a.createdAt, 0) || a.id.localeCompare(b.id);
 }
 
-export function compareActivity(a: Row, b: Row) {
-  const activity = (row: Row) => time(row.lastActivityAt, time(row.createdAt, 0));
+export function compareActivity(a: AttentionRow, b: AttentionRow) {
+  const activity = (row: AttentionRow) => time(row.lastActivityAt, time(row.createdAt, 0));
   return activity(b) - activity(a) || compareCreated(a, b);
 }
 
-function priority(row: Row) {
+function attentionTime(row: AttentionRow) {
   const pending = visiblePendingRequestType(row);
   const request = pending ? selectPendingSession(row.sessionSummaries ?? [])?.pendingTarget : null;
-  const rank = pending ? (request?.delivery === 'async' ? 1 : 0) : 2;
   const actionTime =
     row.statusReason?.code === 'TURN_ACTION'
       ? selectActionSession(row.sessionSummaries ?? [])?.inferredAction?.timestamp
       : undefined;
-  return {
-    rank,
-    since: time(request?.timestamp ?? actionTime ?? row.waitingSince, Number.MAX_SAFE_INTEGER),
-  };
+  // On a cold start an older status may have no observed transition. Creation
+  // time is stable, even as new progress messages and Git updates arrive.
+  return time(request?.timestamp ?? actionTime ?? row.waitingSince, time(row.createdAt, 0));
 }
 
-export function compareAttention(a: Row, b: Row) {
-  const left = priority(a);
-  const right = priority(b);
-  return left.rank - right.rank || left.since - right.since || a.id.localeCompare(b.id);
+export function compareAttention(a: AttentionRow, b: AttentionRow) {
+  return attentionTime(a) - attentionTime(b) || a.id.localeCompare(b.id);
 }

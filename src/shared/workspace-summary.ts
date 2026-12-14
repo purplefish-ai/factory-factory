@@ -56,6 +56,7 @@ export const WorkspaceSessionSummarySchema = z.object({
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
   inferredAction: WorkspaceActionSchema.extend({
+    turnId: z.string().min(1).optional(),
     sourceMessageId: z.string().min(1),
     timestamp: z.string().datetime({ offset: true }),
   })
@@ -145,7 +146,7 @@ export const WorkspaceSummarySchema = z.object({
   pendingRequestType: z.enum(WORKSPACE_PENDING_REQUEST_TYPES).nullable(),
   gitStats: WorkspaceGitStatsSchema.nullable(),
   lastActivityAt: z.string().nullable(),
-  /** Observed WAITING transition; unknown on server hydration/restart. */
+  /** Observed start of this WAITING reason; unknown on server hydration/restart. */
   waitingSince: z.string().datetime({ offset: true }).nullable().optional(),
   /**
    * Initializations ahead of this one in the provisioning queue (0 = next); null

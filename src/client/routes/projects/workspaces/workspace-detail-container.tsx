@@ -15,6 +15,7 @@ import {
   useWorkspacePanel,
 } from '@/client/features/workspace';
 import { getNewChatUnavailableReason } from '@/client/features/workspace/session-limit';
+import { useAttentionVisit } from '@/client/hooks/use-attention-visit';
 import { runInBackground } from '@/client/lib/background-task';
 import {
   isWorkspaceArchiveIncomplete,
@@ -198,6 +199,13 @@ export function WorkspaceDetailContainer() {
   const persistence = useChatTranscriptPersistence({ workspaceId, sessionId: selectedDbSessionId });
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
   const chatTabActive = !activeMainTab || activeMainTab.type === 'chat';
+  const linkedSession = searchParams.get('session');
+  useAttentionVisit(
+    workspace,
+    selectedDbSessionId,
+    navigationKey,
+    chatTabActive && (!linkedSession || linkedSession === selectedDbSessionId)
+  );
   const activeChat = useActiveChatRef();
   useLayoutEffect(() => {
     if (!activeChat || !chatTabActive) {
@@ -285,6 +293,7 @@ export function WorkspaceDetailContainer() {
     <>
       {workspace && (
         <WorkspaceDetailHeaderSlot
+          attentionChatId={chatTabActive ? selectedDbSessionId : null}
           workspace={workspace}
           workspaceId={workspaceId}
           availableIdes={availableIdes}

@@ -6,7 +6,9 @@ import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { memo, type RefObject, useState } from 'react';
 import { Link } from 'react-router';
+import { AttentionIndicator } from '@/client/components/attention-indicator';
 import { IconButton } from '@/client/components/icon-button';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
@@ -369,6 +371,7 @@ function CardName({
           {workspace.name}
         </Link>
       )}
+      {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
       <UnreadMailBadge count={unreadCount} />
     </CardTitle>
   );
@@ -525,7 +528,14 @@ export const KanbanCard = memo(function KanbanCard({
             {description}
           </p>
         )}
-        <KanbanStatusChip statusReason={chip} />
+        {chip.code === 'TURN_ACTION' && !selectionMode ? (
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <KanbanStatusChip statusReason={chip} />
+            <MarkAttentionDone workspace={workspace} />
+          </div>
+        ) : (
+          <KanbanStatusChip statusReason={chip} />
+        )}
         {isWorkspaceArchiveIncomplete(workspace) && (
           <p className="text-2xs text-muted-foreground">
             The last archive stopped partway. Archive again to finish.

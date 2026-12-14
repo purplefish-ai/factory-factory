@@ -20,6 +20,19 @@ function createStore() {
 }
 
 describe('observed waiting interval', () => {
+  it('starts a fresh interval when one required action replaces another without leaving the column', () => {
+    const store = createStore();
+    store.upsert('ws', { projectId: 'p', status: 'READY', isWorking: false }, 'seed', 100);
+    store.upsert('ws', { pendingRequestType: 'user_question' }, 'question', 200);
+    store.upsert('ws', { pendingRequestType: null, status: 'FAILED' }, 'setup', 300);
+    expect(store.getByWorkspaceId('ws')).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'SETUP_FAILED' },
+      waitingSince: new Date(300).toISOString(),
+    });
+    store.clear();
+  });
+
   it('keeps seeded Waiting unknown until an accepted exit and reentry', () => {
     const store = createStore();
     store.upsert(

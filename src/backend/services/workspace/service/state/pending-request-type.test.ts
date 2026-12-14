@@ -25,7 +25,7 @@ const plan = { toolName: 'Review Proposed Plan', input: { type: 'ExitPlanMode' }
 const permission = { toolName: 'ReadFile' };
 
 describe('computePendingRequestType', () => {
-  it('reports the type of the selected chat, even ahead of a newer plan', () => {
+  it('keeps the oldest async question ahead of newer blocking requests', () => {
     const chats = summaries([
       ['plan', { ...plan, requestId: 'new', timestamp: '2026-12-04T10:02:00Z' }],
       [
@@ -41,8 +41,8 @@ describe('computePendingRequestType', () => {
       ['permission', { ...permission, requestId: 'old', timestamp: '2026-12-04T10:01:00Z' }],
     ]);
     for (const order of [chats, [...chats].reverse()]) {
-      expect(selectPendingSession(order)?.pendingTarget?.requestId).toBe('old');
-      expect(computePendingRequestType(order)).toBe('permission_request');
+      expect(selectPendingSession(order)?.pendingTarget?.requestId).toBe('async');
+      expect(computePendingRequestType(order)).toBe('user_question');
     }
   });
 

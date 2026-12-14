@@ -34,7 +34,7 @@ export function WaitingSortMenu({
             }
           }}
         >
-          <DropdownMenuRadioItem value="attention">Priority</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="attention">Oldest first</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="latest-message">Latest message</DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="created">Created</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>

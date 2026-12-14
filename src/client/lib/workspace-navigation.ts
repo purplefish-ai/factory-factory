@@ -3,15 +3,8 @@ import {
   selectActionSession,
   selectPendingSession,
 } from '@/shared/session-runtime';
-import type { WorkspaceSummary } from '@/shared/workspace-summary';
 import { getProjectSectionPath } from './project-navigation';
-import { visiblePendingRequestType } from './workspace-attention';
-
-type WorkspaceRow = Pick<
-  WorkspaceSummary<string | Date>,
-  'id' | 'createdAt' | 'kanbanColumn' | 'statusReason' | 'pendingRequestType'
-> &
-  Partial<Pick<WorkspaceSummary, 'sessionSummaries'>>;
+import { type AttentionRow, visiblePendingRequestType } from './workspace-attention';
 
 export interface WorkspaceTarget {
   workspaceId: string;
@@ -20,7 +13,7 @@ export interface WorkspaceTarget {
   messageId?: string;
 }
 
-export function getWorkspaceTarget(workspace: WorkspaceRow): WorkspaceTarget {
+export function getWorkspaceTarget(workspace: AttentionRow): WorkspaceTarget {
   const { id: workspaceId, sessionSummaries } = workspace;
   if (workspace.kanbanColumn === 'WAITING') {
     if (visiblePendingRequestType(workspace)) {
@@ -68,6 +61,6 @@ export function workspaceTargetPath(
   return `${path}?${query}`;
 }
 
-export function getWorkspacePath(slug: string, workspace: WorkspaceRow) {
+export function getWorkspacePath(slug: string, workspace: AttentionRow) {
   return workspaceTargetPath(slug, getWorkspaceTarget(workspace));
 }

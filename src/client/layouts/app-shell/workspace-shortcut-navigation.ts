@@ -29,7 +29,7 @@ export function getAdjacentWorkspaceId(
   return next === currentId ? null : (next ?? null);
 }
 
-/** Keep a single row in the UI, but let the shortcut reach each chat in priority order. */
+/** Keep a single row in the UI, but let the shortcut reach each chat in oldest-first order. */
 export function getNextWorkspaceNeedingInput(
   ordered: readonly ServerWorkspace[],
   currentId: string | undefined,

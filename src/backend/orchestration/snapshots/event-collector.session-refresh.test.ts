@@ -151,7 +151,7 @@ describe('event collector session refreshes', () => {
     return store;
   }
 
-  it('keeps an async question through streaming and returns to it after another chat unblocks', async () => {
+  it('keeps an older async question first through streaming and newer blocking requests', async () => {
     const store = createStore();
     const {
       collector,
@@ -202,8 +202,14 @@ describe('event collector session refreshes', () => {
     });
     sessionDomainService.emit('pending_request_changed', { sessionId: 'two', hasPending: true });
     await vi.advanceTimersByTimeAsync(150);
-    expect(read().pendingRequestType).toBe('permission_request');
-    expect(selected()).toMatchObject({ sessionId: 'two', pendingTarget: { requestId: 'run' } });
+    expect(read().pendingRequestType).toBe('user_question');
+    expect(selected()).toEqual(original);
+    expect(read().sessionSummaries).toContainEqual(
+      expect.objectContaining({
+        sessionId: 'two',
+        pendingTarget: expect.objectContaining({ requestId: 'run' }),
+      })
+    );
 
     pendingRequests.delete('two');
     sessionDomainService.emit('pending_request_changed', { sessionId: 'two', hasPending: false });

@@ -9,6 +9,7 @@ export type WorkspaceHeaderWorkspace = NonNullable<
 export type WorkspaceSessionManagement = ReturnType<typeof useSessionManagement>;
 
 export interface WorkspaceHeaderProps {
+  attentionChatId?: string | null;
   workspace: WorkspaceHeaderWorkspace;
   workspaceId: string;
   availableIdes: WorkspaceSessionManagement['availableIdes'];

@@ -64,6 +64,7 @@ function toAgentSessionSummaryRecord(
     workspaceId: session.workspaceId,
     name: session.name,
     workflow: session.workflow,
+    actionTurnId: session.actionTurnId,
     inferredAction: session.inferredAction,
     workspacePrId: session.workspacePrId,
     model: session.model,
@@ -213,6 +214,14 @@ class SessionDataImplementation {
       sessionDomainService.emit('inferred_action_changed', { sessionId: id });
     }
     return changed;
+  }
+
+  async dismissInferredAction(sessionId: string, turnId: string) {
+    const dismissed = await agentSessionAccessor.dismissInferredAction(sessionId, turnId);
+    if (dismissed) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId });
+    }
+    return dismissed;
   }
 
   async reconcileAction(id: string, target?: SessionActionTarget) {

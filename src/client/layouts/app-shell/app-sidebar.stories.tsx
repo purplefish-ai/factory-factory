@@ -382,6 +382,8 @@ export const AsyncQuestion: Story = {
     await expect(await screen.findByText('Include migration examples?')).toBeVisible();
     await expect(screen.getByRole('img', { name: 'Question open, still working' })).toBeVisible();
     await expect(screen.getAllByRole('link', { name: 'Release notes' })).toHaveLength(1);
+    await expect(screen.getByRole('img', { name: 'Unread request' })).toBeVisible();
+    await expect(screen.queryByRole('button', { name: 'Mark done' })).not.toBeInTheDocument();
   },
 };
 export const AsyncQuestionPhone: Story = {

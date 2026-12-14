@@ -24,6 +24,15 @@ decisions come first. Only a supported action from the current final reply can
 add another reason to step in. A model may summarize the action. It cannot
 approve it, send a reply or start work.
 
+Order the visible needs by when they arose. Reading or streaming progress does
+not reorder them. If an older status has no recorded start time, use workspace
+creation time as a stable fallback. Read state belongs to the browser and tracks
+each request independently of transcript or mail activity.
+
+Mark done retires a specific model suggestion by chat and turn ID. This lets
+someone correct a false positive without sending a message or clearing a
+different turn's request. A new turn can still raise a new suggestion.
+
 ## Consequences
 
 Done includes completed conversations without PRs. It says nothing about whether

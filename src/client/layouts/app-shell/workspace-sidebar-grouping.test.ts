@@ -66,7 +66,7 @@ describe('groupWorkspacesForSidebar', () => {
   });
 });
 
-it('places blocking first, then continuing questions by request age, then decisions', () => {
+it('orders all requests by age even when an older request is nonblocking', () => {
   const row = (id: string, delivery: 'async' | 'blocking', timestamp: string) =>
     makeWorkspace({
       id,
@@ -94,14 +94,19 @@ it('places blocking first, then continuing questions by request age, then decisi
   const early = '2026-11-02T00:00:00Z';
   const late = '2026-11-04T00:00:00Z';
   const rows = [
-    makeWorkspace({ id: 'decision', name: 'Merge?', createdAt: '2026-11-10' }),
+    makeWorkspace({
+      id: 'decision',
+      name: 'Merge?',
+      createdAt: '2026-11-01',
+      waitingSince: '2026-11-03T00:00:00Z',
+    }),
     row('c', 'async', late),
     row('b', 'async', early),
     row('a', 'async', early),
     row('sync', 'blocking', late),
   ];
   const groups = groupWorkspacesForSidebar(rows);
-  expect(groups.waiting.map((w) => w.id)).toEqual(['sync', 'a', 'b', 'c', 'decision']);
+  expect(groups.waiting.map((w) => w.id)).toEqual(['a', 'b', 'decision', 'c', 'sync']);
   expect(groups.working).toEqual([]);
   vi.useFakeTimers({ now: new Date(late) });
   try {

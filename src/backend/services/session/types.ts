@@ -38,6 +38,7 @@ export interface AgentSessionRecord {
   providerProjectPath: string | null;
   providerProcessPid: number | null;
   providerMetadata: unknown;
+  actionTurnId?: string | null;
   inferredAction?: unknown;
   createdAt: Date;
   updatedAt: Date;

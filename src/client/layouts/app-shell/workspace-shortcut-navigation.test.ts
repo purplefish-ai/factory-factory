@@ -60,20 +60,26 @@ it('keeps retained requests out of the preview during setup', () => {
 it('steps through durable attention targets including another chat in the same workspace', () => {
   const working = { ...waiting, id: 'working', kanbanColumn: 'WORKING' as const };
   const done = { ...waiting, id: 'done', kanbanColumn: 'DONE' as const };
-  const recovery = { ...waiting, id: 'recovery', pendingRequestType: null, sessionSummaries: [] };
+  const recovery = {
+    ...waiting,
+    id: 'recovery',
+    waitingSince: '2026-01-03T00:00:00Z',
+    pendingRequestType: null,
+    sessionSummaries: [],
+  };
   const items = getSidebarWorkspaceOrder([working, done, recovery, waiting]);
   expect(items.map((item) => item.id)).toEqual(['a', 'recovery', 'working', 'done']);
   expect(getNextWorkspaceNeedingInput(items, 'working', null)).toEqual({
     workspaceId: 'a',
-    sessionId: 'c',
-    requestId: 'request-c',
-  });
-  expect(getNextWorkspaceNeedingInput(items, 'a', 'c')).toEqual({
-    workspaceId: 'a',
     sessionId: 'b',
     requestId: 'request-b',
   });
-  expect(getNextWorkspaceNeedingInput(items, 'a', 'b')).toEqual({ workspaceId: 'recovery' });
+  expect(getNextWorkspaceNeedingInput(items, 'a', 'b')).toEqual({
+    workspaceId: 'a',
+    sessionId: 'c',
+    requestId: 'request-c',
+  });
+  expect(getNextWorkspaceNeedingInput(items, 'a', 'c')).toEqual({ workspaceId: 'recovery' });
   expect(getNextWorkspaceNeedingInput([working, done], 'working', null)).toBeNull();
   expect(getNextWorkspaceNeedingInput([recovery], 'recovery', null)).toBeNull();
 });

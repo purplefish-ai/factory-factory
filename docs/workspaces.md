@@ -7,10 +7,10 @@ line shows the question or action. Select the workspace to go to the chat that
 needs you. Answer there. The workspace moves as soon as the request clears and
 your chat stays open. Use `Alt+Shift+↓` to visit the next request.
 
-- **Needs attention** puts blocking questions, permissions and plan approvals
-  first, then async questions, then recovery actions and decisions. The oldest
-  outstanding request comes first within each group. A dot beside a question
-  means the agent is still working. Private forms keep their questions in chat.
+- **Needs attention** shows the oldest outstanding request first. Opening a
+  request clears its blue dot in this browser without moving it. A new request
+  gets a fresh dot. The small amber dot on a question icon means the agent is
+  still working. Private forms keep their questions in chat.
 - **Working** includes work in progress and scheduled continuations. Questions
   in ordinary progress messages stay here. A running dev server alone does not
   count as ongoing work.
@@ -23,8 +23,13 @@ that reply. Opening the row takes you to the original message. A model can miss
 a request or misread an offer. Explicit forms work even when summaries are
 disabled or unavailable.
 
+If a suggested action is already complete, use the checkmark on the row or
+**More actions → Mark done** in its chat. This dismisses only that suggestion
+across devices. It leaves the transcript in place. If another request remains,
+you’ll see it next. Real questions and approvals still need a response.
+
 The board also has Todo for unstarted issues. Its sort menu lets you choose
-Priority, Latest message or Created for Needs attention.
+Oldest first, Latest message or Created for Needs attention.
 
 ## Glossary
 

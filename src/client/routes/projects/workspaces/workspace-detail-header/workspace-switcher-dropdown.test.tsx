@@ -74,11 +74,11 @@ afterEach(() => {
 });
 
 describe('WorkspaceSwitcherDropdown', () => {
-  it('shows board column headers and combines idle and pending Waiting workspaces', () => {
+  it('uses oldest-first order across recovery actions and requests', () => {
     queryState.workspaces = [
       {
         id: 'idle',
-        name: 'Ready for prompt',
+        name: 'Retry provider',
         createdAt: '2026-01-01',
         kanbanColumn: 'WAITING',
         pendingRequestType: null,
@@ -88,7 +88,7 @@ describe('WorkspaceSwitcherDropdown', () => {
         name: 'Review requested',
         createdAt: '2026-01-02',
         kanbanColumn: 'WAITING',
-        pendingRequestType: 'REVIEW',
+        pendingRequestType: 'plan_approval',
       },
       {
         id: 'working',
@@ -126,7 +126,7 @@ describe('WorkspaceSwitcherDropdown', () => {
       'Done · 1',
     ]);
     expect(labels[0]?.parentElement?.textContent).toBe(
-      'Needs attention · 2Review requestedReady for prompt'
+      'Needs attention · 2Retry providerReview requested'
     );
     expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Open workspace menu (Needs attention 2 · Working 1)'

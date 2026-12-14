@@ -214,6 +214,7 @@ export interface AgentSessionAccessor {
   ): Promise<void>;
   rollbackProviderHistorySession(id: string): Promise<boolean>;
   reserveAction(id: string, source: SessionActionSource): Promise<boolean>;
+  dismissInferredAction(id: string, turnId: string): Promise<boolean>;
   reconcileAction(id: string, target?: SessionActionTarget): Promise<boolean>;
   acceptAction(
     id: string,
@@ -483,6 +484,17 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
           'prIds', json((SELECT json_group_array(id) FROM related)))
       WHERE id = ${id} AND ${actionEligible}
         AND NOT EXISTS (SELECT 1 FROM related WHERE state IN ('MERGED','CLOSED'))
+    `;
+    return written === 1;
+  }
+
+  // Only retire the published turn the person saw. Reloading a transcript can
+  // change the message ID, and a later turn may ask exactly the same question.
+  async dismissInferredAction(id: string, turnId: string) {
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET actionTurnId = NULL, actionSourceHash = NULL,
+        actionContext = NULL, inferredAction = NULL
+      WHERE id = ${id} AND actionTurnId = ${turnId} AND inferredAction IS NOT NULL
     `;
     return written === 1;
   }

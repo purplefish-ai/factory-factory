@@ -92,7 +92,10 @@ it('checks both source and turn without changing session order or retaining exce
     new Map()
   );
   expect(summaries.find((s) => s.sessionId === 'one')?.inferredAction).toBeUndefined();
-  expect(summaries.find((s) => s.sessionId === 'two')?.inferredAction).toEqual(action);
+  expect(summaries.find((s) => s.sessionId === 'two')?.inferredAction).toEqual({
+    ...action,
+    turnId: first.turnId,
+  });
   expect(await reconcileAction('two')).toBe(true);
   expect(await acceptAction('two', first, action)).toBe(false);
 });
@@ -141,7 +144,10 @@ it.each(['MERGED', 'CLOSED'] as const)(
           'w',
           expect.objectContaining({
             sessionSummaries: expect.arrayContaining([
-              expect.objectContaining({ sessionId: 'two', inferredAction: unrelated }),
+              expect.objectContaining({
+                sessionId: 'two',
+                inferredAction: { ...unrelated, turnId: first.turnId },
+              }),
             ]),
           }),
           'event:pr_completion',
@@ -181,7 +187,10 @@ it('refreshes subscribers after acceptance and retires the action on submission 
         'w',
         expect.objectContaining({
           sessionSummaries: expect.arrayContaining([
-            expect.objectContaining({ sessionId: 'one', inferredAction: action }),
+            expect.objectContaining({
+              sessionId: 'one',
+              inferredAction: { ...action, turnId: first.turnId },
+            }),
           ]),
         }),
         expect.stringContaining('inferred_action_changed'),
@@ -406,3 +415,29 @@ it.each(['reference', 'main delivery', 'merge question'] as const)(
     }
   }
 );
+
+it('marks only the displayed inference done, even after a transcript reload or later turn', async () => {
+  const {
+    services: { sessionDataService: data },
+  } = createDefaultApplicationDependencies();
+  await data.reserveAction('one', first);
+  await data.acceptAction('one', first, action);
+  await data.reserveAction('two', next);
+  await data.acceptAction('two', next, action);
+  const get = (id: string) => agentSessionAccessor.findById(id);
+  const original = await get('one');
+  await data.reconcileAction('one', { ...first, sourceMessageId: 'reloaded' });
+  expect(await data.dismissInferredAction('one', first.turnId)).toBe(true);
+  expect(await get('one')).toMatchObject({
+    inferredAction: null,
+    actionTurnId: null,
+    updatedAt: original?.updatedAt,
+  });
+  expect(await agentSessionAccessor.acceptAction('one', first, action)).toBe(false);
+  expect((await get('two'))?.inferredAction).toEqual(action);
+  await data.reserveAction('one', next);
+  expect(await data.dismissInferredAction('one', next.turnId)).toBe(false);
+  await data.acceptAction('one', next, action);
+  expect(await data.dismissInferredAction('one', first.turnId)).toBe(false);
+  expect((await get('one'))?.inferredAction).toEqual(action);
+});

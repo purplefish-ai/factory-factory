@@ -28,7 +28,7 @@ function mountPreference() {
   return { container, unmount: () => act(() => root.unmount()) };
 }
 
-it('defaults to priority and remembers either explicit time sort across remounts', () => {
+it('defaults to oldest first and remembers either explicit time sort across remounts', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const first = mountPreference();
   expect(first.container.textContent).toBe('attention');

@@ -79,7 +79,7 @@ export const WaitingSort: Story = {
     await expect(canvas.queryByText(/Waiting since/)).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Needs attention sort order' }));
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.getByRole('menuitemradio', { name: 'Priority' })).toHaveAttribute(
+    await expect(body.getByRole('menuitemradio', { name: 'Oldest first' })).toHaveAttribute(
       'aria-checked',
       'true'
     );
