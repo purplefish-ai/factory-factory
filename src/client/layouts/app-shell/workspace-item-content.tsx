@@ -85,6 +85,8 @@ export function WorkspaceItemContent({
           pendingRequestType={pendingRequestType}
           question={question}
           isWorking={workspace.isWorking}
+          done={workspace.kanbanColumn === 'DONE'}
+          needsUser={workspace.statusReason?.needsUser}
           sessionRuntimeErrorMessage={
             workspace.statusReason?.needsUser && workspace.statusReason.tone === 'danger'
               ? workspace.statusReason.label
@@ -104,7 +106,7 @@ export function WorkspaceItemContent({
         )}
       </div>
       {(detail || showStats) && (
-        <div className="flex min-w-0 items-center gap-2 pl-4 text-2xs text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2 pl-5.5 text-2xs text-muted-foreground">
           <p
             className={cn('min-w-0 flex-1 truncate', action && 'text-foreground')}
             title={summary ? getConversationSummaryTitle(summary) : detail}

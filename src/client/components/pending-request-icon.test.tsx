@@ -15,7 +15,7 @@ describe('PendingRequestIcon', () => {
     (type) => {
       const markup = renderToStaticMarkup(<PendingRequestIcon type={type} className="size-5" />);
       expect(markup).toContain('data-status-tone="attention"');
-      expect(markup).toContain('text-warning');
+      expect(markup).toContain('text-attention');
       expect(markup).toContain('size-5');
       expect(markup).not.toContain('size-3.5');
       // Same path data as the presentation's icon, so every surface matches.

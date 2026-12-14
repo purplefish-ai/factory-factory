@@ -24,7 +24,7 @@ describeRuleFixtures('no-raw-palette-classes', {
     'const className = "text-[RebeccaPurple]";',
   ],
   accepted: [
-    'const className = "bg-success/10 text-running border-destructive/30";',
+    'const className = "bg-success/10 text-attention border-destructive/30";',
     'const className = "bg-black/60 text-white";',
     'const className = "bg-background top-[var(--overlay-dialog-top,50%)] w-[calc(100%-2rem)]";',
     'const className = "max-h-[var(--radix-popover-content-available-height)] bg-[var(--shell)]";',

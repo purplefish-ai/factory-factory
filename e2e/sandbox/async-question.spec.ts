@@ -36,6 +36,9 @@ test('a phone shows compact question choices and accepts a tap on the answer tex
     .filter({ has: page.getByRole('link', { name: /Previewrobin/i }) });
   const unread = questionRow.getByRole('img', { name: 'Unread request' });
   await expect(unread).toBeVisible();
+  const activity = questionRow.getByRole('img', { name: 'Still working', exact: true });
+  await expect(activity).toBeVisible();
+  await expect(questionRow.locator('[data-status-tone="attention"]')).toBeVisible();
   await expect(questionRow.getByRole('button', { name: 'Mark done' })).toHaveCount(0);
   await questionRow.getByRole('link', { name: /Previewrobin/i }).tap();
   await expect(drawer).toHaveCount(0);
@@ -50,6 +53,7 @@ test('a phone shows compact question choices and accepts a tap on the answer tex
   await toggle.tap();
   await expect(questionRow).toBeVisible();
   await expect(unread).toHaveCount(0);
+  await expect(activity).toBeVisible();
   await drawer.getByRole('button', { name: 'Close sidebar' }).tap();
   await expect(drawer).toHaveCount(0);
   await expect(choice).toHaveCSS('width', '16px');

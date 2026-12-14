@@ -126,14 +126,7 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
     <SidebarMenuItem>
       {/* The row is styled as a menu button, but its link is the stretched
           workspace name, so the issue and PR links are not nested inside it. */}
-      <SidebarMenuButton
-        asChild
-        isActive={isActive}
-        className={cn(
-          'relative h-auto py-1.5 px-2',
-          visiblePendingRequestType(workspace) && 'border-warning/30 bg-warning/5'
-        )}
-      >
+      <SidebarMenuButton asChild isActive={isActive} className="relative h-auto py-1.5 px-2">
         <div ref={row}>
           <WorkspaceItemContent
             workspace={workspace}
@@ -433,7 +426,11 @@ function ProjectFooterLinks({
     workspaces: showBoardCounts ? (
       <>
         <span className="ml-auto flex shrink-0 gap-1">
-          <Badge aria-hidden="true" variant="warning" size="count">
+          <Badge
+            aria-hidden="true"
+            variant={waitingPending ? 'attention' : 'secondary'}
+            size="count"
+          >
             {waitingPending ? (
               <PendingRequestIcon type={waitingPending} className="size-3" />
             ) : null}
@@ -451,7 +448,7 @@ function ProjectFooterLinks({
     agents: <AgentNavigationBadge summary={summary} descriptionId={descriptionId} />,
     reviews:
       projectSlug && navigationSummary.reviewCount > 0 ? (
-        <Badge variant="warning" size="count" className="ml-auto">
+        <Badge variant="attention" size="count" className="ml-auto">
           {navigationSummary.reviewCount}
         </Badge>
       ) : null,

@@ -14,7 +14,7 @@ const COLOR_UTILITY =
 // (`bg-[hsl(var(--primary))]`) pass.
 // A class must start the string or follow whitespace, a quote, a `:` variant
 // separator or the `!` important prefix, so paths like `/api/text-red-500`
-// are not mistaken for classes. Theme tokens (`text-success`, `bg-running/10`)
+// are not mistaken for classes. Theme tokens (`text-success`, `bg-attention/10`)
 // pass.
 const RAW_PALETTE_CLASS = new RegExp(
   `(?<=^|[\\s'"\`:!])${COLOR_UTILITY}-(?:(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-(?:50|[1-9]00|950)(?![\\w-])|\\[(?![^\\]\\s]*var\\()(?:#|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\\()[^\\]\\s]*\\])`

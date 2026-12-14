@@ -10,7 +10,7 @@
  * (for example the terminal's disconnect banner) gets the selected scheme's
  * dark palette rather than the base Factory one.
  *
- * Status colors (running, success, warning, destructive, info, merged) use
+ * Status colors (attention, success, warning, destructive, info, merged) use
  * each palette's own hues, adjusted where needed so that text meets WCAG AA
  * on the preset's backgrounds and tints. Declare them in both the light and
  * the dark block: `:root[...]` outranks `.dark`, so a light-only declaration
@@ -55,19 +55,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #0969da;
   /* Status */
-  --running: #8c5a00;
+  --attention: #8c5a00;
   --success: #167130;
   --warning: #a84200;
   --destructive: #bb192b;
   --info: #0860c8;
   --merged: #7445cc;
-  --running-foreground: #ffffff;
+  --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
-  --running-accent: #d29922;
+  --attention-accent: #d29922;
   --success-accent: #3fb950;
   --warning-accent: #db6d28;
   --destructive-accent: #f85149;
@@ -106,19 +106,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #4493f8;
   /* Status */
-  --running: #d29922;
+  --attention: #d29922;
   --success: #3fb950;
   --warning: #db6d28;
   --destructive: #f85149;
   --info: #4493f8;
   --merged: #ab7df8;
-  --running-foreground: #0d1117;
+  --attention-foreground: #0d1117;
   --success-foreground: #0d1117;
   --warning-foreground: #0d1117;
   --destructive-foreground: #ffffff;
   --info-foreground: #0d1117;
   --merged-foreground: #0d1117;
-  --running-accent: var(--running);
+  --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
@@ -160,19 +160,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #4078f2;
   /* Status */
-  --running: #8a6200;
+  --attention: #8a6200;
   --success: #336a33;
   --warning: #a14a12;
   --destructive: #b33328;
   --info: #2a5ac6;
   --merged: #9020a0;
-  --running-foreground: #ffffff;
+  --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
-  --running-accent: #e5c07b;
+  --attention-accent: #e5c07b;
   --success-accent: #98c379;
   --warning-accent: #d19a66;
   --destructive-accent: #ef8a92;
@@ -211,19 +211,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #61afef;
   /* Status */
-  --running: #e5c07b;
+  --attention: #e5c07b;
   --success: #98c379;
   --warning: #d19a66;
   --destructive: #ef8a92;
   --info: #61afef;
   --merged: #d293e6;
-  --running-foreground: #282c34;
+  --attention-foreground: #282c34;
   --success-foreground: #282c34;
   --warning-foreground: #282c34;
   --destructive-foreground: #ffffff;
   --info-foreground: #282c34;
   --merged-foreground: #282c34;
-  --running-accent: var(--running);
+  --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
@@ -265,19 +265,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #268bd2;
   /* Status */
-  --running: #7d5e00;
+  --attention: #7d5e00;
   --success: #5c6a00;
   --warning: #a83c0f;
   --destructive: #c0282a;
   --info: #1a639c;
   --merged: #5a5fb0;
-  --running-foreground: #ffffff;
+  --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
-  --running-accent: #e0aa1a;
+  --attention-accent: #e0aa1a;
   --success-accent: #a8bb10;
   --warning-accent: #f58a5c;
   --destructive-accent: #ff8580;
@@ -316,19 +316,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #268bd2;
   /* Status */
-  --running: #e0aa1a;
+  --attention: #e0aa1a;
   --success: #a8bb10;
   --warning: #f58a5c;
   --destructive: #ff8580;
   --info: #6ab8f4;
   --merged: #aaaef0;
-  --running-foreground: #002b36;
+  --attention-foreground: #002b36;
   --success-foreground: #002b36;
   --warning-foreground: #002b36;
   --destructive-foreground: #ffffff;
   --info-foreground: #002b36;
   --merged-foreground: #002b36;
-  --running-accent: var(--running);
+  --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
@@ -370,19 +370,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #0000cc;
   /* Status */
-  --running: #5c4a00;
+  --attention: #5c4a00;
   --success: #005f1a;
   --warning: #8a3300;
   --destructive: #b00000;
   --info: #0000cc;
   --merged: #5b1a99;
-  --running-foreground: #ffffff;
+  --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
-  --running-accent: #ffff00;
+  --attention-accent: #ffff00;
   --success-accent: #4dff88;
   --warning-accent: #ffa94d;
   --destructive-accent: #ff6666;
@@ -421,19 +421,19 @@
   --sidebar-border: var(--border);
   --sidebar-ring: #ffff00;
   /* Status */
-  --running: #ffff00;
+  --attention: #ffff00;
   --success: #4dff88;
   --warning: #ffa94d;
   --destructive: #ff6666;
   --info: #7ab8ff;
   --merged: #d6a8ff;
-  --running-foreground: #000000;
+  --attention-foreground: #000000;
   --success-foreground: #000000;
   --warning-foreground: #000000;
   --destructive-foreground: #ffffff;
   --info-foreground: #000000;
   --merged-foreground: #000000;
-  --running-accent: var(--running);
+  --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);

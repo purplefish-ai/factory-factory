@@ -42,7 +42,7 @@ const IDLE_STATUS: SessionTabRuntimeInfo = {
 function getFallbackStatusInfo(persistedStatus?: DbSessionStatus): SessionTabRuntimeInfo {
   if (persistedStatus === 'RUNNING') {
     return {
-      color: 'text-running',
+      color: getStatusToneStyle('working').text,
       pulse: true,
       spin: false,
       label: 'Running',
@@ -124,7 +124,7 @@ export function deriveSessionTabRuntime(
 
     case 'stopping':
       return {
-        color: 'text-running',
+        color: getStatusToneStyle('working').text,
         pulse: false,
         spin: true,
         label: 'Stopping',
@@ -188,7 +188,7 @@ export function deriveSessionTabRuntime(
 
     case 'working':
       return {
-        color: 'text-running',
+        color: getStatusToneStyle('working').text,
         pulse: true,
         spin: false,
         label: 'Running',

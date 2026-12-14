@@ -116,7 +116,7 @@
   --accent: oklch(0.96 0 0);
   --accent-foreground: oklch(0.145 0 0);
   /*
-   * Light mode brand: a deep amber for readable text. The separate running accent
+   * Light mode brand: a deep amber for readable text. The separate attention accent
    * carries bright Factory Yellow on borders and tinted surfaces.
    */
   --brand: oklch(0.48 0.11 75);
@@ -130,8 +130,8 @@
    * text on the background, cards and its own 10% tint; every *-foreground is
    * the text color for a solid fill of its token, in both modes.
    */
-  --running: var(--brand);
-  --running-foreground: var(--brand-foreground);
+  --attention: var(--brand);
+  --attention-foreground: var(--brand-foreground);
   --success: oklch(0.5 0.14 148);
   --success-foreground: oklch(0.98 0 0);
   --warning: oklch(0.52 0.15 50);
@@ -142,7 +142,7 @@
   --info-foreground: oklch(0.98 0 0);
   --merged: oklch(0.5 0.2 300);
   --merged-foreground: oklch(0.98 0 0);
-  --running-accent: #f4c430;
+  --attention-accent: #f4c430;
   --success-accent: #22c55e;
   --warning-accent: #f97316;
   --destructive-accent: #ef4444;
@@ -222,9 +222,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-running: var(--running);
-  --color-running-accent: var(--running-accent);
-  --color-running-foreground: var(--running-foreground);
+  --color-attention: var(--attention);
+  --color-attention-accent: var(--attention-accent);
+  --color-attention-foreground: var(--attention-foreground);
   --color-merged: var(--merged);
   --color-merged-accent: var(--merged-accent);
   --color-merged-foreground: var(--merged-foreground);
@@ -290,9 +290,9 @@
   --border: oklch(1 0 0 / 22%);
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.7 0 0);
-  /* Warning is amber, a distinct hue from the yellow brand/running color. */
-  --running: var(--brand);
-  --running-foreground: var(--brand-foreground);
+  /* Warning is amber, a distinct hue from the yellow brand/attention color. */
+  --attention: var(--brand);
+  --attention-foreground: var(--brand-foreground);
   --success: oklch(0.75 0.16 150);
   --success-foreground: oklch(0.145 0 0);
   --warning: oklch(0.77 0.15 60);
@@ -307,7 +307,7 @@
   --info-foreground: oklch(0.145 0 0);
   --merged: oklch(0.72 0.15 300);
   --merged-foreground: oklch(0.145 0 0);
-  --running-accent: var(--running);
+  --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);

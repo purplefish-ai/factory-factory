@@ -45,7 +45,7 @@ describe('CiStatusChip', () => {
     ['RUNNING', 'bg-info/10'],
     ['MERGED', 'bg-merged/10'],
     ['CLOSED', 'bg-destructive/10'],
-    ['CONFLICT', 'bg-warning/10'],
+    ['CONFLICT', 'bg-attention/10'],
     ['UNKNOWN', 'bg-muted'],
   ] as const)('uses theme tokens for %s', (ciState, expected) => {
     const markup = renderToStaticMarkup(<CiStatusChip ciState={ciState} />);

@@ -19,15 +19,24 @@ activity and PR state inside a ready workspace. A request keeps its chat,
 identity and timestamp across progress updates. The provider determines whether
 work can continue while the request is open.
 
-Without an explicit request, starting or running sessions stay in Working even
-if the PR closes or merges. At rest, a session error or a supported action from
-the current final reply keeps the workspace in Needs attention after a merge or
-closure. Otherwise the workspace goes to Done, even with background processes
-running. A ready workspace without a chat or other action also belongs in Done.
+Starting a session or running a foreground prompt keeps the workspace in Working
+unless it has an explicit request. Treat a running chat as background work only
+when the provider confirms the prompt is over and still reports an active goal,
+subagent or non-shell task. Require this evidence for every running chat. Older
+snapshots with missing details retain foreground priority.
 
-For open PRs, concrete recovery steps and PR decisions take precedence over
-inferred actions. A model may summarize an action. It cannot approve it, send a
-reply or start work.
+After a completed reply, these jobs can coexist with a recovery step, a PR
+decision or a supported action from that reply. Show the action first. A
+provider limit can require recovery before the remaining jobs stop. A queued PR
+update still takes precedence over stale PR facts. Passive checks and queued
+delivery never create a request on their own or hide a separate decision from a
+completed reply. A model can summarize the decision. It cannot approve it, send
+a reply or start work.
+
+Closing or merging a PR retires PR-specific work. Other requests, session errors
+and actions keep their place. With no action left, ongoing agent jobs stay in
+Working. A live preview server or shell alone allows Done, including after a
+merge. A ready workspace without a chat or other action also belongs in Done.
 
 Order the visible needs by when they arose. Reading or streaming progress does
 not reorder them. If an older status has no recorded start time, use workspace

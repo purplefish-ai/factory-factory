@@ -421,12 +421,12 @@ export const AwaitingInput: Story = {
     const approval = canvas.getAllByRole('img', { name: 'Needs approval' });
     await expect(approval).toHaveLength(2);
     for (const icon of approval) {
-      await expect(icon).toHaveClass('text-warning');
+      await expect(icon).toHaveClass('text-attention');
       await expect(icon).not.toHaveClass('animate-pulse');
     }
-    await expect(canvas.getByRole('img', { name: 'Needs answer' })).toHaveClass('text-warning');
+    await expect(canvas.getByRole('img', { name: 'Needs answer' })).toHaveClass('text-attention');
     await expect(canvas.getByRole('img', { name: 'Needs plan review' })).toHaveClass(
-      'text-warning'
+      'text-attention'
     );
     await expect(canvas.getByRole('img', { name: 'Running' })).toHaveClass('animate-pulse');
     await expect(canvas.getByRole('img', { name: 'Idle' })).toBeInTheDocument();

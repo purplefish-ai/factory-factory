@@ -451,9 +451,28 @@ it.each([
   [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
   [{ prState: 'MERGED' }, 'TURN_ACTION'],
   [{ prState: 'CLOSED' }, 'TURN_ACTION'],
-  [{ flowPhase: 'CI_WAIT' }, 'WAITING_FOR_CI'],
+  [{ flowPhase: 'CI_WAIT' }, 'TURN_ACTION'],
+  [{ flowPhase: 'RATCHET_VERIFY' }, 'TURN_ACTION'],
+  [{ onlyBackgroundWork: true, isWorking: true }, 'TURN_ACTION'],
+  [{ onlyBackgroundWork: true, isWorking: true, isSessionStarting: true }, 'STARTING_SESSION'],
+  [{ onlyBackgroundWork: true, isWorking: true, prState: 'MERGED' }, 'TURN_ACTION'],
+  [{ onlyBackgroundWork: true, isWorking: true, hasSessionRuntimeError: true }, 'SESSION_ERROR'],
+  [{ onlyBackgroundWork: true, isWorking: true, inferredAction: null }, 'AGENT_WORKING'],
+  [
+    { onlyBackgroundWork: true, isWorking: true, inferredAction: null, prState: 'MERGED' },
+    'AGENT_WORKING',
+  ],
+  [
+    {
+      onlyBackgroundWork: true,
+      isWorking: true,
+      flowPhase: 'READY',
+      ciObservation: 'CHECKS_PASSED',
+    },
+    'READY_TO_MERGE',
+  ],
   [{ inferredAction: '  ' }, 'IDLE'],
-] as const)('only applies inferred actions to idle workspaces %o', (overrides, code) => {
+] as const)('prioritizes actions over background activity %o', (overrides, code) => {
   const reason = deriveWorkspaceStatusReason(
     makeInput({ inferredAction: 'Choose a region', ...overrides })
   );

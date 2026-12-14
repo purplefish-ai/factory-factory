@@ -115,6 +115,7 @@ it('shows working and waiting board counts by column, excluding completed worksp
   const view = await render('/admin', { ...navData, serverWorkspaces });
   try {
     const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
+    expect(board?.querySelector('[data-variant="attention"]')).toBeNull();
     expect([...board!.querySelectorAll('[data-variant]')].map((chip) => chip.textContent)).toEqual([
       '2',
       '1',
@@ -149,7 +150,7 @@ it('marks Waiting in the sidebar and Board link while a workspace needs an answe
     ).toBe('Waiting for your answer to a question');
     const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
     expect(
-      board?.querySelector('[data-variant="warning"] svg[data-status-tone="attention"]')
+      board?.querySelector('[data-variant="attention"] svg[data-status-tone="attention"]')
     ).not.toBeNull();
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
       'Needs attention 2 Working 0 Needs answer'

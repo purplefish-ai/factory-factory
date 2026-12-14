@@ -112,8 +112,8 @@ function SessionTabStatus({
               animated={status.isRunning}
               className="size-3.5 shrink-0"
               iconClassName={cn(
-                status.isRunning && 'animate-pulse text-running motion-reduce:animate-none',
-                !status.isRunning && 'text-warning'
+                'text-muted-foreground',
+                status.isRunning && 'animate-pulse motion-reduce:animate-none'
               )}
             />
           </span>

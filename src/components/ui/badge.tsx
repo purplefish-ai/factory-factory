@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils';
 
 // Tinted variants reuse the status tone chip classes, so a count badge and a
 // StatusChip of the same tone always match (docs/status-colors.md).
-function toneVariant(tone: 'success' | 'warning' | 'info' | 'danger') {
+function toneVariant(tone: 'attention' | 'success' | 'warning' | 'info' | 'danger') {
   return `${getStatusToneStyle(tone).chip} [a&]:hover:underline`;
 }
 
@@ -22,6 +22,7 @@ const badgeVariants = cva(
         outline:
           'border-border text-foreground [a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
         ghost: '[a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
+        attention: toneVariant('attention'),
         success: toneVariant('success'),
         warning: toneVariant('warning'),
         info: toneVariant('info'),

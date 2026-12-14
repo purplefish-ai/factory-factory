@@ -30,7 +30,7 @@ describe('session-tab-runtime', () => {
     const result = deriveSessionTabRuntime(undefined, 'RUNNING');
 
     expect(result.label).toBe('Running');
-    expect(result.color).toBe('text-running');
+    expect(result.color).toBe('text-muted-foreground');
     expect(result.pulse).toBe(true);
     expect(result.isRunning).toBe(true);
   });
@@ -59,7 +59,7 @@ describe('session-tab-runtime', () => {
     expect(result).toMatchObject({
       label,
       icon,
-      color: 'text-warning',
+      color: 'text-attention',
       pulse: false,
       spin: false,
       isRunning: false,

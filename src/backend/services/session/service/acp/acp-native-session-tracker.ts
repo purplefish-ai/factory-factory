@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { SessionStopTarget, AcpBackgroundTask } from '@/shared/acp-protocol/subagents';
+import type { SessionStopTarget, AcpBackgroundWork } from '@/shared/acp-protocol/subagents';
 import {
   type SubagentListResult,
   type SubagentReadResult,
@@ -8,6 +8,7 @@ import {
   type SubagentsChangedParams,
   subagentTranscriptUpdateSchema,
   getSubagentThreadId,
+  hasAgentBackgroundWork,
 } from '@/shared/acp-protocol/subagents';
 import { isAcpHistoryReplayEnd } from './acp-history-replay';
 import {
@@ -20,12 +21,6 @@ import { traceNativeToolCompletion } from './acp-native-tool-trace';
 import { AcpSubagentBrowseError } from './acp-runtime-errors';
 import { normalizeSessionUpdateMessage } from './acp-stream-normalizer';
 import { AcpTargetedStopControls, type AcpStopDispatch } from './acp-targeted-stop-controls';
-
-export interface AcpBackgroundWork {
-  backgroundTasks: AcpBackgroundTask[];
-  runningSubagents: number;
-  activeGoals: number;
-}
 
 const spawnedSchema = z.object({
   subagentSessionId: z.string().min(1),
@@ -964,10 +959,7 @@ export class AcpNativeSessionTracker {
     const activityKey = JSON.stringify(work);
     // Shells may be permanent preview servers; retain their details without
     // treating them as agent work after the prompt finishes.
-    const active =
-      work.activeGoals > 0 ||
-      work.backgroundTasks.some((task) => task.kind !== 'shell') ||
-      work.runningSubagents > 0;
+    const active = hasAgentBackgroundWork(work);
     if (activityKey === this.activityKey) {
       return;
     }

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { configService } from '@/backend/services/config.service';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
-import { buildWorkspaceSessionSummaries } from './session-summaries';
+import { buildWorkspaceSessionSummaries, canInferTurnAction } from './session-summaries';
 
 const runtime: SessionRuntimeState = {
   phase: 'running',
@@ -15,7 +15,48 @@ function session(id: string) {
   return { id, name: id, workflow: 'followup', model: 'opus', status: 'RUNNING' as const };
 }
 
+it('allows inference after a reply only when no foreground prompt is active', () => {
+  const work = { promptInFlight: false, activeGoals: 1, runningSubagents: 0, backgroundTasks: [] };
+  expect(canInferTurnAction({ phase: 'running', work })).toBe(true);
+  expect(canInferTurnAction({ phase: 'idle', work: { ...work, promptInFlight: true } })).toBe(
+    false
+  );
+  expect(canInferTurnAction({ phase: 'running', work: { ...work, promptInFlight: true } })).toBe(
+    false
+  );
+  expect(canInferTurnAction({ phase: 'running' })).toBe(false);
+  expect(canInferTurnAction({ phase: 'error', work })).toBe(false);
+  expect(canInferTurnAction({ phase: 'idle' })).toBe(true);
+});
+
 describe('buildWorkspaceSessionSummaries', () => {
+  it.each([
+    [false, 'task', 0, 0, true],
+    [false, 'turn', 0, 0, true],
+    [false, 'shell', 0, 0, false],
+    [false, 'shell', 1, 0, true],
+    [false, 'shell', 0, 1, true],
+    [true, 'task', 1, 1, false],
+  ] as const)(
+    'distinguishes prompt=%s task=%s agents=%i goals=%i',
+    (promptInFlight, kind, runningSubagents, activeGoals, expected) => {
+      const work = {
+        promptInFlight,
+        backgroundTasks: [{ id: 'bg', name: 'job', kind }],
+        runningSubagents,
+        activeGoals,
+      };
+      const [row] = buildWorkspaceSessionSummaries(
+        [session('chat')],
+        () => ({ ...runtime, work }),
+        new Map()
+      );
+      const parsed = WorkspaceSessionSummarySchema.parse(row);
+      expect(Boolean(parsed.backgroundOnly)).toBe(expected);
+      expect(parsed.backgroundTaskCount).toBe(1);
+    }
+  );
+
   const identity = { requestId: 'req-1', timestamp: '2026-11-03T23:00:00.000Z' };
   const form = {
     ...identity,

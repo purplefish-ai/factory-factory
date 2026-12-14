@@ -5,6 +5,7 @@ import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import {
   selectActionSession,
   findWorkspaceSessionRuntimeError,
+  hasOnlyBackgroundWork,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
 } from '@/shared/session-runtime';
@@ -115,6 +116,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             entry.statusReason.code === 'STARTING_SESSION' ||
             hasStartingSessionSummary(entry.sessionSummaries),
           pendingRequestType: entry.pendingRequestType,
+          onlyBackgroundWork: hasOnlyBackgroundWork(entry.sessionSummaries),
           inferredAction: selectActionSession(entry.sessionSummaries)?.inferredAction?.text,
           hasSessionRuntimeError:
             entry.statusReason.code === 'SESSION_ERROR' ||

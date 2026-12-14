@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { AcpProcessHandle } from '@/backend/services/session/service/acp/acp-process-handle';
 import type { AcpRuntimeManager } from '@/backend/services/session/service/acp/acp-runtime-manager';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { hasAgentBackgroundWork } from '@/shared/acp-protocol/subagents';
 import type {
   InitialAttempt,
   ProviderSource,
@@ -142,9 +143,7 @@ export class EventOwnedWork {
     return (
       (stopped || !window.handle.isPromptInFlight) &&
       !this.domain.getPendingInteractiveRequest(window.attempt.sessionId) &&
-      facts.work.activeGoals === 0 &&
-      facts.work.runningSubagents === 0 &&
-      !facts.work.backgroundTasks.some((task) => task.kind !== 'shell')
+      !hasAgentBackgroundWork(facts.work)
     );
   }
   observe(attempt: InitialAttempt, source: ProviderSource, stop?: RuntimeStopEvidence) {
