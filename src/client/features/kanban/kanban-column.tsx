@@ -85,10 +85,13 @@ export function KanbanColumn({
         label={column.label}
         count={workspaces.length}
         indicator={
+          // Phones mark the sticky section link instead, so it is announced once.
           column.id === 'WAITING' && (
-            <PendingRequestIndicator
-              pending={summarizePendingRequests(workspaces.map((w) => w.pendingRequestType))}
-            />
+            <span className="hidden md:inline-flex">
+              <PendingRequestIndicator
+                pending={summarizePendingRequests(workspaces.map((w) => w.pendingRequestType))}
+              />
+            </span>
           )
         }
         leading={

@@ -185,17 +185,14 @@ export function MobileBoardSections({
               !visible && 'opacity-50'
             )}
           >
-            {column.shortLabel ?? column.label}{' '}
-            <Badge variant="outline" size="count" className="text-inherit">
+            {/* The label gives way before the badge, so a cell never spills into the next. */}
+            <span className="min-w-0 truncate">{column.shortLabel ?? column.label}</span>{' '}
+            <Badge variant="outline" size="count" className="shrink-0 text-inherit">
+              {pending && <PendingRequestIcon type={pending} className="size-3" />}
               {count}
             </Badge>
             {pending && (
-              <>
-                <PendingRequestIcon type={pending} />
-                <span className="sr-only">
-                  {getPendingRequestPresentation(pending).description}
-                </span>
-              </>
+              <span className="sr-only">{getPendingRequestPresentation(pending).description}</span>
             )}
           </a>
         ))}
