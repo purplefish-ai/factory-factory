@@ -9,6 +9,8 @@ const COLUMN_HEADER_BOX = 'h-13 shrink-0 rounded-t-lg';
 interface KanbanColumnHeaderProps {
   label: string;
   count: number;
+  /** After the count, such as the Waiting column's needs-you icon. */
+  indicator?: ReactNode;
   /** Before the label, such as selection mode's "Select all" checkbox. */
   leading?: ReactNode;
   /** At the trailing edge, such as the Waiting sort menu or Archive All. */
@@ -21,7 +23,13 @@ interface KanbanColumnHeaderProps {
  * panel's bar from its content. It stays visible as the section heading in the
  * stacked phone list.
  */
-export function KanbanColumnHeader({ label, count, leading, actions }: KanbanColumnHeaderProps) {
+export function KanbanColumnHeader({
+  label,
+  count,
+  indicator,
+  leading,
+  actions,
+}: KanbanColumnHeaderProps) {
   return (
     <div
       data-slot="kanban-column-header"
@@ -33,6 +41,7 @@ export function KanbanColumnHeader({ label, count, leading, actions }: KanbanCol
         <Badge variant="secondary" size="count">
           {count}
         </Badge>
+        {indicator}
       </div>
       {actions}
     </div>

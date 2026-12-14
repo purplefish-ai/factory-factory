@@ -437,6 +437,23 @@ describe('KanbanBoard', () => {
     expect(container.querySelector('[data-column="WAITING"]')?.textContent).toContain('New task');
   });
 
+  it('marks the Waiting section link while a workspace needs an answer', () => {
+    const waitingLink = () =>
+      [...container.querySelectorAll('nav[aria-label="Board sections"] a')].find((link) =>
+        link.textContent?.startsWith('Waiting')
+      );
+    act(() => root.render(createElement(BoardWithHeader)));
+    expect(waitingLink()?.querySelector('svg[data-status-tone="attention"]')).toBeNull();
+
+    mocks.workspaces = mocks.workspaces.map((workspace) => ({
+      ...workspace,
+      pendingRequestType: 'user_question',
+    }));
+    act(() => root.render(createElement(BoardWithHeader)));
+    expect(waitingLink()?.querySelector('svg[data-status-tone="attention"]')).not.toBeNull();
+    expect(waitingLink()?.textContent).toContain('Waiting for your answer to a question');
+  });
+
   it('keeps every section mounted when task creation is cancelled', () => {
     act(() => root.render(createElement(BoardWithHeader)));
     click('New workspace');

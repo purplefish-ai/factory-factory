@@ -127,6 +127,58 @@ it('shows working and waiting board counts by column, excluding completed worksp
     await view.dispose();
   }
 });
+it('marks Waiting in the sidebar and Board link while a workspace needs an answer', async () => {
+  const serverWorkspaces = (['WAITING', 'WAITING'] as const).map((kanbanColumn, index) => ({
+    ...createOptimisticWorkspaceSummary({
+      id: `workspace-${index}`,
+      projectId: 'stale-id',
+      name: `Workspace ${index}`,
+      ratchetEnabled: true,
+    }),
+    kanbanColumn,
+    pendingRequestType: index === 0 ? ('user_question' as const) : null,
+  }));
+  const view = await render('/admin', { ...navData, serverWorkspaces });
+  try {
+    const waitingLabel = [...view.container.querySelectorAll('[data-sidebar="group-label"]')].find(
+      (label) => label.textContent === 'Waiting'
+    );
+    expect(
+      waitingLabel
+        ?.querySelector('[data-slot="pending-request-indicator"]')
+        ?.getAttribute('aria-label')
+    ).toBe('Waiting for your answer to a question');
+    const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
+    expect(
+      board?.querySelector('[data-variant="warning"] svg[data-status-tone="attention"]')
+    ).not.toBeNull();
+    expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
+      'Working 0 Waiting 2 Needs answer'
+    );
+  } finally {
+    await view.dispose();
+  }
+});
+it('leaves Waiting unmarked when no workspace needs the user', async () => {
+  const serverWorkspaces = [
+    {
+      ...createOptimisticWorkspaceSummary({
+        id: 'workspace-0',
+        projectId: 'stale-id',
+        name: 'Workspace 0',
+        ratchetEnabled: true,
+      }),
+      kanbanColumn: 'WAITING' as const,
+    },
+  ];
+  const view = await render('/admin', { ...navData, serverWorkspaces });
+  try {
+    expect(view.container.querySelector('[data-slot="pending-request-indicator"]')).toBeNull();
+    expect(view.container.querySelector('svg[data-status-tone="attention"]')).toBeNull();
+  } finally {
+    await view.dispose();
+  }
+});
 it.each([
   ['/admin', { ...navData, serverWorkspaces: undefined }],
   ['/projects/other/settings', navData],

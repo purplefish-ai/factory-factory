@@ -164,6 +164,49 @@ export const WaitingColumn: Story = {
   },
 };
 
+/** A question among other waiting cards marks the header, so it isn't missed. */
+export const WaitingWithQuestion: Story = {
+  args: {
+    column: waitingColumn,
+    workspaces: [
+      {
+        ...baseWorkspace,
+        id: 'ws-question',
+        name: 'Choose a migration strategy',
+        kanbanColumn: 'WAITING',
+        pendingRequestType: 'user_question',
+        statusReason: {
+          code: 'NEEDS_ANSWER',
+          label: 'Needs your answer',
+          tone: 'attention',
+          needsUser: true,
+        },
+      },
+      {
+        ...baseWorkspace,
+        id: 'ws-ready',
+        name: 'Feature B',
+        kanbanColumn: 'WAITING',
+        statusReason: {
+          code: 'READY_TO_MERGE',
+          label: 'Ready to merge',
+          tone: 'success',
+          needsUser: true,
+        },
+      },
+    ],
+    projectSlug: 'my-project',
+  },
+  play: async ({ canvasElement }) => {
+    const header = canvasElement.querySelector('[data-slot="kanban-column-header"]');
+    await expect(
+      within(header as HTMLElement).getByRole('img', {
+        name: 'Waiting for your answer to a question',
+      })
+    ).toBeVisible();
+  },
+};
+
 export const DoneColumn: Story = {
   args: {
     column: doneColumn,

@@ -1,5 +1,5 @@
-import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { useRef, useState } from 'react';
+import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { Button } from '@/components/ui/button';
 import type { AskUserQuestion, UserQuestionRequest } from '@/lib/chat-protocol';
 import { usePromptAutoFocus } from './prompt-auto-focus';
@@ -104,7 +104,7 @@ function QuestionPromptForm({
   return (
     <div ref={containerRef}>
       <PromptCard
-        icon={<QuestionIcon className="size-4 text-warning" aria-hidden="true" />}
+        icon={<PendingRequestIcon type="user_question" className="size-4" />}
         role="form"
         label={steps.length > 1 ? 'Agent questions' : 'Agent question'}
         hideIconOnMobile

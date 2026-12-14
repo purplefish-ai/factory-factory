@@ -1,4 +1,6 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
+import { PendingRequestIndicator } from '@/client/components/pending-request-icon';
+import { summarizePendingRequests } from '@/client/lib/pending-request-presentation';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -82,6 +84,13 @@ export function KanbanColumn({
       <KanbanColumnHeader
         label={column.label}
         count={workspaces.length}
+        indicator={
+          column.id === 'WAITING' && (
+            <PendingRequestIndicator
+              pending={summarizePendingRequests(workspaces.map((w) => w.pendingRequestType))}
+            />
+          )
+        }
         leading={
           selection &&
           !isEmpty && (

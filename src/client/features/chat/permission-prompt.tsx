@@ -1,8 +1,7 @@
-import { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText';
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/csr/ShieldCheck';
 import { ShieldSlashIcon } from '@phosphor-icons/react/dist/csr/ShieldSlash';
-import { TerminalIcon } from '@phosphor-icons/react/dist/csr/Terminal';
 import { useRef, useState } from 'react';
+import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { MarkdownRenderer } from '@/client/features/markdown';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -119,7 +118,7 @@ function PermissionDecisionCard({
 }: PermissionDecisionCardProps) {
   return (
     <PromptCard
-      icon={<TerminalIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
+      icon={<PendingRequestIcon type="permission_request" className="size-5" />}
       label={`Permission request for ${toolName}`}
       className={className}
       actionsPlacement="below"
@@ -281,7 +280,7 @@ function PlanApprovalPrompt({ permission, onApprove, className }: PermissionProm
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileTextIcon className="size-5 shrink-0 text-warning" aria-hidden="true" />
+            <PendingRequestIcon type="plan_approval" className="size-5" />
             <span className="text-sm font-medium">Review Plan</span>
           </div>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -381,7 +380,7 @@ function AcpPermissionPrompt({ permission, onApprove, className }: PermissionPro
 
   return (
     <PromptCard
-      icon={<TerminalIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
+      icon={<PendingRequestIcon type="permission_request" className="size-5" />}
       label={`Permission request for ${toolName}`}
       className={className}
       actionsPlacement="below"

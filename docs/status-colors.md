@@ -40,8 +40,15 @@ block, because a light-block declaration outranks `.dark`.
 
 `attention` shares the warning token, since both ask the user to act; icons and
 labels tell them apart. Compact indicators use distinct icons with accessible
-labels, so their meaning survives monochrome display. Review surfaces never show
-raw GitHub enums.
+labels, so their meaning survives monochrome display.
+
+A session blocked on the user draws `PendingRequestIcon`
+(`src/client/components/pending-request-icon.tsx`) everywhere: the prompt that
+asks, the session tab, the thinking footer, the workspace's card and sidebar
+row, and the Waiting column and sidebar headers and Board link, which mark
+themselves while any workspace in them is waiting. Each request kind keeps one
+icon; a mix of kinds uses the `attention` tone's own bell. Review surfaces never
+show raw GitHub enums.
 
 ## Callouts and chips
 
