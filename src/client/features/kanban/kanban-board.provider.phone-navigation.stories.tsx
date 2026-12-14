@@ -32,6 +32,13 @@ export const PhoneSectionNavigation: Story = {
     const navigation = canvas.getByRole('navigation', { name: 'Board sections' });
     const links = within(navigation).getAllByRole('link');
     await expect(links).toHaveLength(4);
+    // The board opens on the work waiting for the user.
+    await waitFor(() =>
+      expect(links.find((link) => link.textContent?.startsWith('Attention'))).toHaveAttribute(
+        'aria-current',
+        'location'
+      )
+    );
     const widths = links.map((link) => link.getBoundingClientRect().width);
     for (const width of widths) {
       await expect(Math.abs(width - widths[0]!)).toBeLessThan(1);
