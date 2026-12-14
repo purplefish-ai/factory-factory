@@ -85,7 +85,9 @@ export function WorkspaceItemContent({
           question={question}
           isWorking={workspace.isWorking}
           sessionRuntimeErrorMessage={
-            workspace.statusReason?.tone === 'danger' ? workspace.statusReason.label : null
+            workspace.statusReason?.needsUser && workspace.statusReason.tone === 'danger'
+              ? workspace.statusReason.label
+              : null
           }
         />
         <CreationSourceIcon creationSource={workspace.creationSource} />

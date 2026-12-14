@@ -14,7 +14,7 @@ type TestWorkspace = {
 };
 
 describe('groupWorkspaceSwitcherItems', () => {
-  it('groups workspaces by Kanban column regardless of pending status, newest first', () => {
+  it('matches the sidebar with explicit requests before other decisions', () => {
     const workspaces: TestWorkspace[] = [
       {
         id: 'waiting-old',
@@ -32,7 +32,7 @@ describe('groupWorkspaceSwitcherItems', () => {
         id: 'waiting',
         createdAt: '2025-03-01T00:00:00.000Z',
         kanbanColumn: 'WAITING',
-        pendingRequestType: 'REVIEW',
+        pendingRequestType: 'user_question',
       },
       {
         id: 'working',
@@ -50,7 +50,7 @@ describe('groupWorkspaceSwitcherItems', () => {
 
     const grouped = groupWorkspaceSwitcherItems(workspaces as never[]);
 
-    expect(Object.keys(grouped)).toEqual(['working', 'waiting', 'done']);
+    expect(Object.keys(grouped)).toEqual(['waiting', 'working', 'done']);
     expect(grouped.waiting.map((workspace) => workspace.id)).toEqual([
       'waiting',
       'waiting-new',

@@ -106,7 +106,7 @@ const workingColumn = {
 };
 const waitingColumn = {
   id: 'WAITING' as const,
-  label: 'Waiting',
+  label: 'Needs attention',
   description: 'Waiting for input',
 };
 const doneColumn = { id: 'DONE' as const, label: 'Done', description: 'PR merged' };
