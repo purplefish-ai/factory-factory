@@ -416,10 +416,38 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it('archives a merged PR at once without asking or counting children', () => {
+  it.each(['MERGED', 'CLOSED'] as const)(
+    'asks before archiving a %s PR while Git stats are unavailable',
+    (prState) => {
+      const onArchive = vi.fn();
+      const { container, root } = renderCard(
+        { ...baseWorkspace, kanbanColumn: 'DONE', prState, gitStats: null },
+        undefined,
+        undefined,
+        onArchive
+      );
+      actFlushSync(() =>
+        container
+          .querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')
+          ?.click()
+      );
+      expect(onArchive).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('archive dialog');
+
+      actFlushSync(() => root.unmount());
+      container.remove();
+    }
+  );
+
+  it('archives a clean merged PR at once without asking or counting children', () => {
     const onArchive = vi.fn();
     const { container, root } = renderCard(
-      { ...baseWorkspace, kanbanColumn: 'DONE', prState: 'MERGED' },
+      {
+        ...baseWorkspace,
+        kanbanColumn: 'DONE',
+        prState: 'MERGED',
+        gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false },
+      },
       undefined,
       undefined,
       onArchive

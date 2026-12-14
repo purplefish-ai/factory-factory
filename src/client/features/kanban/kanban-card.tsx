@@ -127,8 +127,8 @@ function CardArchiveButton({
 }
 
 /**
- * Only completed PRs qualify for direct archive. Otherwise ask first, warning
- * about the children a parent still has.
+ * Git stats can be missing until the project cache warms. Only skip confirmation
+ * for a completed PR with a known clean worktree.
  */
 function CardArchiveControl({
   workspace,
@@ -138,7 +138,8 @@ function CardArchiveControl({
   onArchive: (workspaceId: string) => void;
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const requiresConfirmation = !isWorkspaceDoneOrMerged(workspace);
+  const requiresConfirmation =
+    workspace.gitStats?.hasUncommitted !== false || !isWorkspaceDoneOrMerged(workspace);
   // Archiving again is the only way forward, so the button stays visible.
   const archiveIncomplete = isWorkspaceArchiveIncomplete(workspace);
   const childCount = useArchiveChildCount(workspace, requiresConfirmation && dialogOpen);

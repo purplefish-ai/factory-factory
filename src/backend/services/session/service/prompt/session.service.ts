@@ -31,6 +31,18 @@ import { turnLimitMs, turnLimitMessage } from '@/shared/turn-limit';
 import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 
 const logger = createLogger('session');
+
+function providerLimitMessage(stopReason: string): string | undefined {
+  switch (stopReason) {
+    case 'max_tokens':
+      return 'The agent reached the token limit. Ask it to continue.';
+    case 'max_turn_requests':
+      return 'The agent reached the request limit for this turn. Ask it to continue.';
+    default:
+      return undefined;
+  }
+}
+
 export type SessionServiceDependencies = {
   eventAuthority?: EventSessionAuthority;
   ownedWork?: EventOwnedWork;
@@ -318,7 +330,7 @@ export class SessionService {
       const result = await this.sendRuntimePrompt(sessionId, prompt, timeoutMs, observed, guard);
       promptCompleted = true;
       completedReply = result.stopReason === 'end_turn';
-      this.completeSuccessfulPromptTurn({
+      this.completeResolvedPromptTurn({
         sessionId,
         stopGeneration,
         stopReason: result.stopReason,
@@ -458,7 +470,7 @@ export class SessionService {
     }
   }
 
-  private completeSuccessfulPromptTurn({
+  private completeResolvedPromptTurn({
     sessionId,
     stopGeneration,
     stopReason,
@@ -468,12 +480,16 @@ export class SessionService {
     stopReason: string;
   }): void {
     const isWorking = this.runtimeManager.isSessionWorking(sessionId);
+    // A provider limit resolves the prompt normally for dispatch, but the
+    // assignment needs recovery once any remaining work finishes.
+    const errorMessage = providerLimitMessage(stopReason);
     this.completePromptTurnIfCurrent(
       sessionId,
       stopGeneration,
       `stop_reason:${stopReason}`,
       {
-        phase: isWorking ? 'running' : 'idle',
+        phase: isWorking ? 'running' : errorMessage ? 'error' : 'idle',
+        ...(errorMessage && { errorMessage }),
         processState: 'alive',
         activity: isWorking ? 'WORKING' : 'IDLE',
         ...getAcpWorkState(this.runtimeManager.getClient(sessionId)),

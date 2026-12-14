@@ -224,11 +224,16 @@ export class AcpEventProcessor {
   ): void {
     this.thoughts.flush(sid);
     if (event.type === 'acp_task_status_changed') {
-      // Keep terminal prompt errors visible until an explicit retry starts.
+      // Preserve terminal errors until retry. A provider limit can also be
+      // pending while other work runs. Surface it when that work finishes.
       const runtime = this.sessionDomainService.getRuntimeSnapshot(sid);
-      if (runtime.phase === 'error') {
+      const pendingRecovery = runtime.phase === 'running' && runtime.errorMessage;
+      if (runtime.phase === 'error' || pendingRecovery) {
+        const finished =
+          pendingRecovery && !event.active && !this.runtimeManager.isSessionWorking(sid);
         this.sessionDomainService.setRuntimeSnapshot(sid, {
           ...runtime,
+          ...(finished && { phase: 'error', activity: 'IDLE' }),
           work: getAcpWorkState(this.runtimeManager.getClient(sid)).work,
           updatedAt: new Date().toISOString(),
         });

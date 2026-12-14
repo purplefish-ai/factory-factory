@@ -10,6 +10,7 @@ import { AcpEventProcessor } from '@/backend/services/session/service/events/acp
 import { SessionLifecycleEventService } from '@/backend/services/session/service/lifecycle/session-lifecycle-event.service';
 import { createDeferredCall } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
 import { userSettingsService } from '@/backend/services/settings';
+import { getSessionRuntimeErrorMessage } from '@/shared/session-runtime';
 import { SessionPromptNotSentError } from './session-prompt-not-sent-error';
 import { SessionService } from './session.service';
 
@@ -249,6 +250,46 @@ function createLifecyclePromptHarness() {
 }
 
 describe('SessionService prompt coordination', () => {
+  it.each([
+    ['max_tokens', 'token limit'],
+    ['max_turn_requests', 'request limit'],
+    ['cancelled', null],
+    ['end_turn', null],
+  ] as const)('reports recovery only for provider limits after %s', async (stopReason, limit) => {
+    const { service, runtimeManager, sessionDomainService, lifecycleEvents } =
+      createLifecyclePromptHarness();
+    runtimeManager.isSessionWorking.mockReturnValue(false);
+    runtimeManager.sendPrompt.mockResolvedValue({ stopReason });
+    await service.sendSessionMessage('session-1', 'Investigate');
+
+    const runtime = sessionDomainService.getRuntimeSnapshot('session-1');
+    expect(runtime).toMatchObject({ activity: 'IDLE', processState: 'alive' });
+    expect(getSessionRuntimeErrorMessage(runtime)).toEqual(
+      limit ? expect.stringContaining(limit) : null
+    );
+    expect(lifecycleEvents).toHaveLength(0);
+  });
+
+  it('defers recovery until ongoing work finishes and clears it on retry', async () => {
+    const { service, runtimeManager, sessionDomainService, acpEventProcessor } =
+      createLifecyclePromptHarness();
+    const { onAcpEvent } = acpEventProcessor.createRuntimeEventHandler('session-1');
+    const runtime = () => sessionDomainService.getRuntimeSnapshot('session-1');
+    runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'max_tokens' });
+    await service.sendSessionMessage('session-1', 'Investigate');
+    onAcpEvent?.('session-1', { type: 'acp_task_status_changed', active: true });
+    expect(runtime()).toMatchObject({ phase: 'running', activity: 'WORKING' });
+    expect(getSessionRuntimeErrorMessage(runtime())).toBeNull();
+
+    runtimeManager.isSessionWorking.mockReturnValue(false);
+    onAcpEvent?.('session-1', { type: 'acp_task_status_changed', active: false });
+    expect(getSessionRuntimeErrorMessage(runtime())).toContain('token limit');
+
+    runtimeManager.sendPrompt.mockResolvedValueOnce({ stopReason: 'end_turn' });
+    await service.sendSessionMessage('session-1', 'Continue');
+    expect(getSessionRuntimeErrorMessage(runtime())).toBeNull();
+  });
+
   it('keeps fresh background work when a prompt fails while its runtime remains alive', async () => {
     const { service, runtimeManager, sessionDomainService } = createLifecyclePromptHarness();
     const tracker = new AcpNativeSessionTracker();
