@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { createConcurrencyLimit } from '@/backend/lib/concurrency-limit';
 import {
   buildWorkspaceMetadataInput,
+  workspaceActionTarget,
+  actionPRReferences,
   metadataMessageId,
 } from '@/backend/prompts/workspace-metadata';
 import { SERVICE_INTERVAL_MS, SERVICE_LIMITS } from '@/backend/services/constants';
@@ -148,12 +150,12 @@ export class WorkspaceMetadataOrchestrator {
   }
 
   private actionSource(sessionId: string, snapshot?: HistoryMessage[]) {
-    const final = snapshot?.at(-1);
-    return final?.type === 'assistant' &&
-      final.content.trim() &&
-      snapshot?.some((m) => m.type === 'user') &&
-      this.dependencies.canInfer(sessionId)
-      ? { turnId: randomUUID(), sourceHash: metadataMessageId(final) }
+    if (!snapshot || !this.dependencies.canInfer(sessionId)) {
+      return;
+    }
+    const target = workspaceActionTarget(snapshot);
+    return target
+      ? { turnId: randomUUID(), ...target, ...actionPRReferences(snapshot) }
       : undefined;
   }
 
@@ -391,8 +393,9 @@ export class WorkspaceMetadataOrchestrator {
     if (final?.type !== 'assistant' || !this.dependencies.canInfer(entry.sessionId)) {
       return;
     }
-    const latest = this.dependencies.history(entry.sessionId).at(-1);
-    if (latest && metadataMessageId(latest) !== source.sourceHash) {
+    const current = this.dependencies.history(entry.sessionId);
+    const latest = workspaceActionTarget(current);
+    if (current.length && latest?.sourceHash !== source.sourceHash) {
       return;
     }
     const action = validateWorkspaceAction(candidate, final.content);
@@ -400,7 +403,7 @@ export class WorkspaceMetadataOrchestrator {
       const timestamp = Date.parse(final.timestamp);
       await this.dependencies.acceptAction(entry.sessionId, source, {
         ...action,
-        sourceMessageId: final.uuid || source.sourceHash,
+        sourceMessageId: latest?.sourceMessageId ?? source.sourceMessageId,
         timestamp: new Date(Number.isFinite(timestamp) ? timestamp : this.now()).toISOString(),
       });
     }

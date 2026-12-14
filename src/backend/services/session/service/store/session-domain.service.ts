@@ -786,7 +786,7 @@ export class SessionDomainService extends EventEmitter {
       nowIso: this.nowIso,
       nowMs: () => Date.now(),
     });
-    this.emit('action_source_changed', { sessionId });
+    // ACP injects historical user chunks during replay. Only enqueue and commit supersede a live turn.
     this.publisher.forwardSnapshot(store, { reason: 'inject_user_message' });
     return id;
   }

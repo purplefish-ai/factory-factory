@@ -1,9 +1,15 @@
 import type { SessionProvider, SessionStatus, WorkspaceStatus } from '@/shared/core';
 import type { PRTarget } from '@/shared/pr-monitoring';
 
-export interface SessionActionSource {
-  turnId: string;
+export interface SessionActionTarget {
   sourceHash: string;
+  sourceMessageId: string;
+}
+export interface SessionActionSource extends SessionActionTarget {
+  turnId: string;
+  prNumbers?: number[];
+  prRelated?: boolean;
+  deliveryId?: string;
 }
 
 /** A provider history reservation remains hidden until its first attach commits. */

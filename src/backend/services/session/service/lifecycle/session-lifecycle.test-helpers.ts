@@ -448,6 +448,7 @@ export function createLifecycleTestSession(
   return {
     inferredAction: null,
     actionSourceHash: null,
+    actionContext: null,
     actionTurnId: null,
     id: 'session-1',
     workspaceId: 'workspace-1',

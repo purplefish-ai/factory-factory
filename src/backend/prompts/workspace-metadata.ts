@@ -19,6 +19,42 @@ export function metadataMessageId(message: HistoryMessage): string {
   return createHash('sha256').update(JSON.stringify(message)).digest('hex');
 }
 
+/** The provider rebuilds row IDs and timestamps on reload. Bind only the
+ * final reply and its prompt, independently of the workspace summary cursor. */
+export function workspaceActionTarget(history: readonly HistoryMessage[]) {
+  const reply = history.at(-1);
+  if (reply?.type !== 'assistant' || !reply.content.trim()) {
+    return;
+  }
+  const prompt = history.findLast((message) => message.type === 'user');
+  if (!prompt) {
+    return;
+  }
+  const sourceHash = createHash('sha256')
+    .update(JSON.stringify([prompt.content.trim(), reply.content.trim()]))
+    .digest('hex');
+  return { sourceHash, sourceMessageId: reply.uuid || metadataMessageId(reply) };
+}
+
+/** These hints can only narrow which display actions a PR completion retires.
+ * Persistence verifies each reference against this workspace's linked PRs. */
+export function actionPRReferences(history: readonly HistoryMessage[]) {
+  const reply = history.at(-1);
+  if (reply?.type !== 'assistant') {
+    return {};
+  }
+  const prompt = history.findLast((message) => message.type === 'user');
+  const text = reply.content;
+  const numbers = (value: string) =>
+    Array.from(value.matchAll(/(?:#|\/pull\/|\bPR\s+)(\d+)\b/giu), (match) => Number(match[1]));
+  const mentioned = numbers(text);
+  const prNumbers = mentioned.length ? mentioned : numbers(prompt?.content ?? '');
+  const prRelated = /\b(?:PRs?|pull requests?|merg(?:e|ing)|rebas(?:e|ing))\b/iu.test(
+    `${text} ${prompt?.content ?? ''}`
+  );
+  return { prNumbers, prRelated };
+}
+
 function boundedText(text: string, limit: number): string {
   return text.length <= limit
     ? text

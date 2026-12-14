@@ -502,3 +502,25 @@ describe('completed-turn actions', () => {
     expect(dependencies.acceptAction).not.toHaveBeenCalled();
   });
 });
+
+it('accepts a delayed action against its rehydrated transcript row', async () => {
+  const { service, history, dependencies, result, pauseGeneration } = setup();
+  history.push(finalReply);
+  const generation = pauseGeneration();
+  await service.schedule('s');
+  const work = service.run(signal());
+  await generation.started;
+  history.splice(-1, 1, {
+    ...finalReply,
+    uuid: 'provider-123',
+    timestamp: '2026-12-14T10:01:01.000Z',
+  });
+  const response = { ...result, action: proposal };
+  generation.finish(response);
+  await work;
+  expect(dependencies.acceptAction).toHaveBeenCalledWith(
+    's',
+    expect.anything(),
+    expect.objectContaining({ sourceMessageId: 'provider-123', timestamp: finalReply.timestamp })
+  );
+});

@@ -369,8 +369,9 @@ class WorkspacePRAccessor {
       // transaction. Dismissing a completed PR must never revive its turn.
       if (completion.terminalObservedAt) {
         await tx.$executeRaw`UPDATE "AgentSession"
-          SET "inferredAction" = NULL, "actionSourceHash" = NULL, "actionTurnId" = NULL
-          WHERE "workspaceId" = ${row.workspaceId} AND "actionTurnId" IS NOT NULL`;
+          SET "inferredAction" = NULL, "actionSourceHash" = NULL, "actionTurnId" = NULL, "actionContext" = NULL
+          WHERE "workspaceId" = ${row.workspaceId} AND "actionTurnId" IS NOT NULL
+            AND ${row.id} IN (SELECT value FROM json_each("actionContext", '$.prIds'))`;
       }
       if (!config.enabled) {
         return { applied: true, eventIds: [], unreadable };

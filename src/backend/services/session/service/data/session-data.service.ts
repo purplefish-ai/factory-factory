@@ -37,6 +37,7 @@ import {
   type AgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord,
   type SessionActionSource,
+  type SessionActionTarget,
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
@@ -198,15 +199,24 @@ class SessionDataImplementation {
   // Agent sessions
 
   async reserveAction(id: string, source: SessionActionSource) {
-    const changed = await agentSessionAccessor.reserveAction(id, source);
+    // A MAIN chat can receive a batch for several PRs. Resolve only the last
+    // delivery card, and verify its session and membership in the database.
+    const input = sessionDomainService
+      .getTranscriptSnapshot(id)
+      .findLast((row) => row.source === 'user' || row.message?.type === 'pr_update');
+    const deliveryId =
+      input?.message?.type === 'pr_update'
+        ? /^<!-- factory-factory-pr-event:([^\s]+) -->/.exec(input.message.text ?? '')?.[1]
+        : undefined;
+    const changed = await agentSessionAccessor.reserveAction(id, { ...source, deliveryId });
     if (changed) {
       sessionDomainService.emit('inferred_action_changed', { sessionId: id });
     }
     return changed;
   }
 
-  async invalidateAction(id: string, retainedHash?: string) {
-    if (await agentSessionAccessor.invalidateAction(id, retainedHash)) {
+  async reconcileAction(id: string, target?: SessionActionTarget) {
+    if (await agentSessionAccessor.reconcileAction(id, target)) {
       sessionDomainService.emit('inferred_action_changed', { sessionId: id });
     }
   }

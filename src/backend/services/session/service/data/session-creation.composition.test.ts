@@ -30,6 +30,7 @@ function persisted(input: CreateAgentSessionInput): AgentSession {
     id: 'session',
     inferredAction: null,
     actionSourceHash: null,
+    actionContext: null,
     actionTurnId: null,
     workspaceId: input.workspaceId,
     name: input.name ?? null,

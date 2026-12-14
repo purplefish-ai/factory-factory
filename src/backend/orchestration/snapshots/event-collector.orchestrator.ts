@@ -33,7 +33,7 @@ import {
 } from '@/backend/orchestration/pull-requests/ratchet.service';
 import type { InitializationSlotPool } from '@/backend/orchestration/workspace-lifecycle/init-queue/workspace-init-slots';
 import type { fireLifecycleNotification } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
-import { metadataMessageId } from '@/backend/prompts/workspace-metadata';
+import { workspaceActionTarget } from '@/backend/prompts/workspace-metadata';
 import { SERVICE_LIMITS } from '@/backend/services/constants';
 import {
   PR_DETACHED,
@@ -349,7 +349,8 @@ function removeWorkspaceWithState(state: EventCollectorState, workspaceId: strin
 function refreshWorkspaceSessionSummaries(
   state: EventCollectorState,
   workspaceId: string,
-  source: string
+  source: string,
+  immediate = false
 ): void {
   const existing = state.sessionRefreshes.get(workspaceId);
   const refresh: SessionSummaryRefresh = existing ?? { sources: new Set() };
@@ -359,7 +360,12 @@ function refreshWorkspaceSessionSummaries(
       loadWorkspaceSessionSummaries(state, workspaceId, refresh)
     );
   };
-  if (!existing) {
+  if (immediate) {
+    clearTimeout(refresh.timer);
+    refresh.timer = undefined;
+    state.sessionRefreshes.set(workspaceId, refresh);
+    read();
+  } else if (!existing) {
     state.sessionRefreshes.set(workspaceId, refresh);
     refresh.timer = setTimeout(() => {
       refresh.timer = undefined;
@@ -685,7 +691,7 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       (event.prState === 'MERGED' || event.prState === 'CLOSED') &&
       event.prState !== event.previousPrState
     ) {
-      refreshWorkspaceSessionSummaries(state, event.workspaceId, 'event:pr_completion');
+      refreshWorkspaceSessionSummaries(state, event.workspaceId, 'event:pr_completion', true);
     }
     if (event.prEventsCreated) {
       void dependencies.ratchetService.wakePendingEvents(event.workspaceId).catch((error) => {
@@ -863,11 +869,12 @@ function startEventCollectorWithState(state: EventCollectorState): void {
     checkTranscript?: boolean;
   }) => {
     // Hydration and tool backfills can replace a transcript without changing its final reply.
-    const final = checkTranscript
-      ? dependencies.sessionInterceptorBridge.getSessionConversationHistory(sessionId, '').at(-1)
+    const target = checkTranscript
+      ? workspaceActionTarget(
+          dependencies.sessionInterceptorBridge.getSessionConversationHistory(sessionId, '')
+        )
       : undefined;
-    const retainedHash = final?.type === 'assistant' ? metadataMessageId(final) : undefined;
-    void dependencies.sessionDataService.invalidateAction(sessionId, retainedHash).catch(() => {
+    void dependencies.sessionDataService.reconcileAction(sessionId, target).catch(() => {
       state.logger.warn('Failed to retire inferred action', { sessionId });
     });
   };
