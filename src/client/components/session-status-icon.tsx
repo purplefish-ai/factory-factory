@@ -1,6 +1,7 @@
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import type { SessionTabRuntimeInfo } from '@/client/lib/session-tab-runtime';
 import { cn } from '@/lib/utils';
+import { StatusIcon } from './status-indicators';
 
 interface SessionStatusIconProps {
   /** From `deriveSessionTabRuntime`, the one session status → icon and color map. */
@@ -16,6 +17,19 @@ export function SessionStatusIcon({ status, isAgent = false }: SessionStatusIcon
     pulse && 'animate-pulse motion-reduce:animate-none',
     spin && 'animate-spin motion-reduce:animate-none'
   );
+  if (status.awaitingInput && status.isRunning) {
+    return (
+      <span
+        role="img"
+        aria-label={isAgent ? `Agent: ${label}` : label}
+        className={cn('inline-flex items-center gap-0.5', color)}
+      >
+        {isAgent && <RobotIcon aria-hidden="true" className="size-3.5" />}
+        <Icon aria-hidden="true" className="size-3.5" />
+        <StatusIcon tone="working" className="size-3" />
+      </span>
+    );
+  }
   if (isAgent) {
     return (
       <span

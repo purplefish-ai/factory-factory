@@ -224,7 +224,7 @@ function CardTitleIcons({
           <TooltipTrigger asChild>
             <span>
               <PlayIcon
-                className="size-3 text-running animate-pulse motion-reduce:animate-none"
+                className="size-3 text-muted-foreground animate-pulse motion-reduce:animate-none"
                 weight="fill"
               />
             </span>
@@ -458,7 +458,7 @@ export const KanbanCard = memo(function KanbanCard({
     onRename,
   });
 
-  const { text: action, question, pendingRequestType } = workspaceAction(workspace);
+  const { text: action, question } = workspaceAction(workspace);
   const description =
     question && action === workspace.statusReason.label
       ? null
@@ -475,10 +475,6 @@ export const KanbanCard = memo(function KanbanCard({
       className={cn(
         'group cursor-pointer hover:border-primary/50 transition-colors overflow-hidden relative',
         sessionRuntimeError && 'border-destructive/40 bg-destructive/5 hover:border-destructive/60',
-        workspace.isWorking &&
-          !pendingRequestType &&
-          'border-running-accent/80 dark:border-running/50 dark:bg-running/5',
-        pendingRequestType && 'border-warning/40 bg-warning/5 hover:border-warning/60',
         isArchived && 'opacity-60 border-dashed',
         highlighted && 'ring-2 ring-info/70 ring-inset',
         selectableCardClassName(selectionMode, selected)

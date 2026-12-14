@@ -33,8 +33,8 @@ describe('status tones', () => {
     expect(style.surface).toContain(`text-${style.token}`);
   });
 
-  it('uses the brand-backed running token for live work and animates only it', () => {
-    expect(getStatusToneStyle('working')).toMatchObject({ token: 'running', pulse: true });
+  it('uses the muted foreground for live work and animates only it', () => {
+    expect(getStatusToneStyle('working')).toMatchObject({ token: 'muted-foreground', pulse: true });
     expect(STATUS_TONES.filter((tone) => getStatusToneStyle(tone).pulse)).toEqual(['working']);
   });
 
@@ -45,8 +45,8 @@ describe('status tones', () => {
     expect(new Set(tokens).size).toBe(tokens.length);
   });
 
-  it('shares the warning token between attention and warning messages', () => {
-    expect(getStatusToneStyle('attention').token).toBe('warning');
+  it('reserves the warning token for cautions', () => {
+    expect(getStatusToneStyle('attention').token).toBe('attention');
     expect(getStatusToneStyle('attention').icon).not.toBe(getStatusToneStyle('warning').icon);
   });
 

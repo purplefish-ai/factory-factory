@@ -7,7 +7,7 @@ import { StatusChip, StatusDot, StatusIcon } from './status-indicators';
 describe('StatusDot', () => {
   it('uses the tone token and pulses only for live work by default', () => {
     const working = renderToStaticMarkup(createElement(StatusDot, { tone: 'working' }));
-    expect(working).toContain('bg-running');
+    expect(working).toContain('bg-muted-foreground');
     expect(working).toContain('animate-pulse');
     expect(working).toContain('motion-reduce:animate-none');
 
@@ -75,7 +75,7 @@ describe('StatusIcon', () => {
     const markup = renderToStaticMarkup(
       createElement(StatusIcon, { tone: 'attention', icon: ShieldWarningIcon })
     );
-    expect(markup).toContain('text-warning');
+    expect(markup).toContain('text-attention');
     expect(markup).toContain('data-status-tone="attention"');
   });
 });

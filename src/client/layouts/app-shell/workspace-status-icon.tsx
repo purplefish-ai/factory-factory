@@ -1,3 +1,4 @@
+import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { StatusDot, StatusIcon } from '@/client/components/status-indicators';
@@ -6,6 +7,8 @@ import { getPendingRequestPresentation } from '@/client/lib/pending-request-pres
 interface WorkspaceStatusIconProps {
   pendingRequestType?: 'permission_request' | 'plan_approval' | 'user_question' | null;
   isWorking?: boolean;
+  needsUser?: boolean;
+  done?: boolean;
   question?: { label: string; continuing: boolean } | null;
   sessionRuntimeErrorMessage?: string | null;
 }
@@ -20,6 +23,8 @@ const PENDING_REQUEST_ICON_NAMES = {
 export function WorkspaceStatusIcon({
   pendingRequestType,
   isWorking,
+  done,
+  needsUser,
   question,
   sessionRuntimeErrorMessage,
 }: WorkspaceStatusIconProps) {
@@ -35,12 +40,6 @@ export function WorkspaceStatusIcon({
         className="relative inline-flex shrink-0"
       >
         <PendingRequestIcon type={pendingRequestType} />
-        {question?.continuing && (
-          <span
-            aria-hidden="true"
-            className="absolute -bottom-0.5 -right-0.5 size-1.5 rounded-full bg-running ring-1 ring-background"
-          />
-        )}
       </span>
     );
   }
@@ -53,5 +52,26 @@ export function WorkspaceStatusIcon({
     );
   }
 
-  return <StatusDot tone={isWorking ? 'working' : 'neutral'} />;
+  if (needsUser) {
+    return (
+      <span role="img" aria-label="Needs attention">
+        <StatusIcon tone="attention" />
+      </span>
+    );
+  }
+  if (isWorking) {
+    return (
+      <span role="img" aria-label="Working">
+        <StatusIcon tone="working" />
+      </span>
+    );
+  }
+  if (done) {
+    return (
+      <span role="img" aria-label="Done">
+        <StatusIcon tone="neutral" icon={CheckIcon} />
+      </span>
+    );
+  }
+  return <StatusDot tone="neutral" />;
 }

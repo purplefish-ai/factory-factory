@@ -27,9 +27,9 @@ describe('KanbanStatusChip', () => {
 
   it.each([
     ['neutral', 'bg-muted'],
-    ['working', 'bg-running/10'],
+    ['working', 'bg-muted'],
     ['waiting', 'bg-info/10'],
-    ['attention', 'bg-warning/10'],
+    ['attention', 'bg-attention/10'],
     ['success', 'bg-success/10'],
     ['danger', 'bg-destructive/10'],
   ] satisfies [WorkspaceStatusReasonTone, string][])(
@@ -60,13 +60,14 @@ describe('KanbanStatusChip', () => {
     expect(markup).toContain(path);
   });
 
-  it('shows no icon for reasons that do not wait on a request', () => {
+  it('shows the action icon even for a successful PR needing a decision', () => {
     const markup = renderChip({
       code: 'READY_TO_MERGE',
       label: 'Ready to merge',
       tone: 'success',
       needsUser: true,
     });
-    expect(markup).not.toContain('<svg');
+    expect(markup).toContain('text-attention');
+    expect(markup).toContain('<svg');
   });
 });

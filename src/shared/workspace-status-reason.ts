@@ -49,6 +49,8 @@ export interface WorkspaceStatusReasonInput {
   isSessionStarting: boolean;
   pendingRequestType: WorkspacePendingRequestType | null;
   hasSessionRuntimeError?: boolean;
+  /** Every active chat has finished its prompt and is running only background jobs. */
+  onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
   flowPhase: WorkspaceFlowPhase;
   ciObservation: WorkspaceCiObservation;
@@ -82,25 +84,28 @@ export function deriveWorkspaceStatusReason(
     derivePendingRequestReason(input) ??
     deriveActiveReason(input) ??
     deriveSessionErrorReason(input) ??
-    deriveIdleReason(input)
+    deriveRemainingReason(input)
   );
 }
 
-function deriveIdleReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
+function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
   const action = input.inferredAction?.trim()
     ? reason('TURN_ACTION', input.inferredAction, 'attention')
     : null;
   const terminal = deriveTerminalPrReason(input);
-  if (terminal) {
-    // PR completion retires its own actions at the source. Another chat may
-    // still need a decision unrelated to the completed PR.
-    return action ?? terminal;
-  }
-  return (
+  // A concrete decision or recovery step wins over passive checks and background jobs.
+  const pr =
+    terminal ??
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
-    derivePrFlowReason(input) ??
+    derivePrFlowReason(input);
+  if (pr?.needsUser) {
+    return pr;
+  }
+  return (
     action ??
+    (input.isWorking ? reason('AGENT_WORKING', 'Background work in progress', 'working') : null) ??
+    pr ??
     reason('IDLE', 'No action needed', 'neutral')
   );
 }
@@ -184,7 +189,7 @@ function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorks
 }
 
 function deriveActiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
-  if (input.isWorking) {
+  if (input.isWorking && !input.onlyBackgroundWork) {
     return reason('AGENT_WORKING', 'Agent working', 'working');
   }
 

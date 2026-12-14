@@ -20,10 +20,6 @@ vi.mock('@phosphor-icons/react/dist/csr/GitPullRequest', () => ({
 }));
 vi.mock('@phosphor-icons/react/dist/csr/TreeStructure', () => ({ TreeStructureIcon: () => null }));
 
-vi.mock('@/client/layouts/app-shell/workspace-status-icon', () => ({
-  WorkspaceStatusIcon: () => createElement('span', null),
-}));
-
 const baseWorkspace: ServerWorkspace = {
   ...createOptimisticWorkspaceSummary({
     id: 'ws-1',
@@ -312,5 +308,7 @@ it('replaces stale focus with the question from the owning chat', () => {
     ],
   });
   expect(container.textContent).toBe('WorkspaceShip today?');
+  expect(container.querySelector('[data-status-tone="attention"]')).toBeTruthy();
+  expect(container.querySelector('[data-status-tone="working"]')).toBeTruthy();
   actFlushSync(() => root.unmount());
 });

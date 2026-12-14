@@ -38,7 +38,7 @@ export type StatusTone = (typeof STATUS_TONES)[number];
 export interface StatusToneStyle {
   /** Human-readable tone name, for stories and accessible fallbacks. */
   name: string;
-  /** Theme token backing the tone, e.g. `running` for `text-running`. */
+  /** Theme token backing the tone, e.g. `attention` for `text-attention`. */
   token: string;
   /** Text and icon color. */
   text: string;
@@ -55,12 +55,7 @@ export interface StatusToneStyle {
   pulse: boolean;
 }
 
-/*
- * Class strings are written out in full so Tailwind can find them. Attention
- * ("needs you") deliberately shares the warning token: both ask the user to act,
- * and the remaining distinct hues are taken by running (brand yellow), danger,
- * success, waiting/info and merged. Icons and labels tell them apart.
- */
+// Write out complete classes so Tailwind discovers them in every theme.
 const STATUS_TONE_STYLES: Record<StatusTone, StatusToneStyle> = {
   neutral: {
     name: 'Neutral',
@@ -75,13 +70,12 @@ const STATUS_TONE_STYLES: Record<StatusTone, StatusToneStyle> = {
   },
   working: {
     name: 'Running',
-    token: 'running',
-    text: 'text-running',
-    dot: 'bg-running',
-    chip: 'border-transparent bg-running-accent/15 text-running dark:bg-running/10',
-    surface:
-      'border-running-accent/50 bg-running-accent/15 dark:border-running/30 text-running dark:bg-running/10',
-    border: 'border-running-accent/70 dark:border-running/40',
+    token: 'muted-foreground',
+    text: 'text-muted-foreground',
+    dot: 'bg-muted-foreground',
+    chip: 'border-transparent bg-muted text-muted-foreground',
+    surface: 'border-border bg-muted/50 text-muted-foreground',
+    border: 'border-border',
     icon: PulseIcon,
     pulse: true,
   },
@@ -99,13 +93,13 @@ const STATUS_TONE_STYLES: Record<StatusTone, StatusToneStyle> = {
   },
   attention: {
     name: 'Needs you',
-    token: 'warning',
-    text: 'text-warning',
-    dot: 'bg-warning',
-    chip: 'border-transparent bg-warning-accent/15 text-warning dark:bg-warning/10',
+    token: 'attention',
+    text: 'text-attention',
+    dot: 'bg-attention',
+    chip: 'border-transparent bg-attention-accent/15 text-attention dark:bg-attention/10',
     surface:
-      'border-warning-accent/50 bg-warning-accent/15 dark:border-warning/30 text-warning dark:bg-warning/10',
-    border: 'border-warning-accent/70 dark:border-warning/40',
+      'border-attention-accent/50 bg-attention-accent/15 dark:border-attention/30 text-attention dark:bg-attention/10',
+    border: 'border-attention-accent/70 dark:border-attention/40',
     icon: BellRingingIcon,
     pulse: false,
   },

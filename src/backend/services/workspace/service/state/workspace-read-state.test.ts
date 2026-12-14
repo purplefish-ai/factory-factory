@@ -419,6 +419,34 @@ it('projects one decision across chats until a structured request arrives', () =
     flowState,
   });
   expect(read.inferredAction).toBe('Choose region 1');
+  const background = {
+    ...idle,
+    sessionId: 'worker',
+    activity: 'WORKING' as const,
+    backgroundOnly: true,
+  };
+  const concurrent = [...sessionSummaries, background];
+  const backgroundRead = toWorkspaceDerivedStateInput(raw, {
+    sessionSummaries: concurrent,
+    sessionIsWorking: true,
+    pendingRequestType: null,
+    flowState,
+  });
+  expect(backgroundRead.onlyBackgroundWork).toBe(true);
+  store.upsert('decisions', { sessionSummaries: concurrent, isWorking: true }, 'session', 120);
+  expect(store.getByWorkspaceId('decisions')).toMatchObject({
+    kanbanColumn: 'WAITING',
+    isWorking: true,
+    statusReason: { code: 'TURN_ACTION' },
+  });
+  store.upsert(
+    'decisions',
+    { sessionSummaries: [...concurrent, { ...idle, sessionId: 'live', activity: 'WORKING' }] },
+    'session',
+    140
+  );
+  expect(store.getByWorkspaceId('decisions')?.statusReason.code).toBe('AGENT_WORKING');
+  store.upsert('decisions', { sessionSummaries, isWorking: false }, 'session', 160);
   expect(store.getByWorkspaceId('decisions')?.statusReason).toMatchObject({
     code: 'TURN_ACTION',
     label: 'Choose region 1',

@@ -3,6 +3,7 @@ import type { RunScriptStatus } from '@/shared/core';
 import {
   selectActionSession,
   findWorkspaceSessionRuntimeError,
+  hasOnlyBackgroundWork,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
   type SessionSummary,
@@ -57,6 +58,7 @@ export function toWorkspaceDerivedStateInput(
     hasHadSessions: source.hasHadSessions,
     sessionIsWorking: runtime.sessionIsWorking,
     pendingRequestType: runtime.pendingRequestType,
+    onlyBackgroundWork: hasOnlyBackgroundWork(runtime.sessionSummaries),
     inferredAction: selectActionSession(runtime.sessionSummaries)?.inferredAction?.text,
     hasSessionRuntimeError: Boolean(findWorkspaceSessionRuntimeError(runtime.sessionSummaries)),
     isSessionStarting: hasStartingSessionSummary(runtime.sessionSummaries),

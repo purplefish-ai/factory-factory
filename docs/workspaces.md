@@ -15,13 +15,19 @@ draft, press `Esc` first to leave it intact.
 
 - **Needs attention** shows the oldest outstanding request first. Opening a
   request clears its blue dot in this browser without moving it. A new request
-  gets a fresh dot. The small amber dot on a question icon means the agent is
-  still working. Private forms keep their questions in chat.
+  gets a fresh dot. A gray waveform beside an action means work continues in the
+  background. Private forms keep their questions in chat.
 - **Working** includes work in progress and scheduled continuations. Questions
   in ordinary progress messages stay here. A running dev server alone does not
   count as ongoing work.
 - **Done** means there is no current work or action for you. A research answer
   can land here without a pull request. Check local changes before archiving.
+
+A question or an approval can need you during a turn. Once the foreground turn
+finishes, a decision, a recovery step or a PR that needs review can take
+priority while background jobs continue. When you resolve the last action, the
+workspace returns to Working if jobs remain. Opening it only clears the unread
+dot.
 
 When workspace summaries are enabled, the same model can flag a decision or
 recovery step in the final reply. The app checks the supporting quote against

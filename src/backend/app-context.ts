@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { canInferTurnAction } from '@/backend/lib/session-summaries';
 import { createWorkspacePrMcpGrants } from '@/backend/lib/workspace-pr-mcp-grant';
 import { createAgentAuthoring } from '@/backend/orchestration/agents/agent-authoring.orchestrator';
 import { createAgentManagement } from '@/backend/orchestration/agents/agent-management.orchestrator';
@@ -750,7 +751,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
         return (
           !domain.getPendingInteractiveRequest(id) &&
           domain.getQueueLength(id, { includeDispatching: true }) === 0 &&
-          domain.getRuntimeSnapshot(id).phase === 'idle'
+          canInferTurnAction(domain.getRuntimeSnapshot(id))
         );
       },
       releaseAction: (id, turn) => services.sessionDataService.releaseAction(id, turn),

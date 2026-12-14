@@ -56,6 +56,7 @@ export const WorkspaceSessionSummarySchema = z.object({
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
   ...WorkspaceSessionRequestSchema.shape,
+  backgroundOnly: z.boolean().optional(),
   backgroundTaskCount: z.number().int().nonnegative().optional(),
 });
 

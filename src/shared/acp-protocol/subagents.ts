@@ -28,6 +28,20 @@ export interface AcpBackgroundTask {
   stopControl?: SessionStopControl;
 }
 
+export interface AcpBackgroundWork {
+  backgroundTasks: AcpBackgroundTask[];
+  runningSubagents: number;
+  activeGoals: number;
+}
+
+export function hasAgentBackgroundWork(work: AcpBackgroundWork): boolean {
+  return (
+    work.activeGoals > 0 ||
+    work.runningSubagents > 0 ||
+    work.backgroundTasks.some((task) => task.kind !== 'shell')
+  );
+}
+
 /** Codex ACP uses a generation suffix when an existing child thread resumes. */
 export function getSubagentThreadId(sessionId: string): string {
   return sessionId.replace(/:generation:[1-9]\d*$/, '');

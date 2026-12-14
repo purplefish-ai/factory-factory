@@ -3,7 +3,7 @@
 import { EXCEPTIONS_SCHEMA, isExceptedFile } from '../lib/exceptions.mjs';
 import exceptions from './use-status-callout.exceptions.json' with { type: 'json' };
 
-const STATUS_TOKENS = '(destructive|warning|success|info|running|merged)(?:-accent)?';
+const STATUS_TOKENS = '(destructive|warning|success|info|attention|merged)(?:-accent)?';
 const STATUS_BACKGROUND_TINT = new RegExp(`^bg-${STATUS_TOKENS}/\\d+$`);
 const STATUS_BORDER = new RegExp(`^border(?:-[trblxyse])?-${STATUS_TOKENS}(?:/\\d+)?$`);
 

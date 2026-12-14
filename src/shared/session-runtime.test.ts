@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findWorkspaceSessionRuntimeError,
   deriveSessionUiStatusKind,
   getSessionRuntimeErrorMessage,
   getSessionSummaryErrorMessage,
@@ -12,6 +13,27 @@ import {
   type SessionUiStatusInput,
   sessionUiStatusKindFromSummary,
 } from './session-runtime';
+
+it('exposes a provider limit while jobs continue, without treating a foreground message as a failure', () => {
+  const row = {
+    sessionId: 'limited',
+    runtimePhase: 'running' as const,
+    persistedStatus: 'RUNNING' as const,
+    activity: 'WORKING' as const,
+    processState: 'alive' as const,
+    errorMessage: 'Provider limit',
+    name: null,
+    model: null,
+    workflow: null,
+    updatedAt: '2026-12-14T13:00:00Z',
+    lastExit: null,
+  };
+  expect(findWorkspaceSessionRuntimeError([row])).toBeNull();
+  expect(findWorkspaceSessionRuntimeError([{ ...row, backgroundOnly: true }])).toEqual({
+    sessionId: 'limited',
+    message: 'Provider limit',
+  });
+});
 
 interface RuntimeErrorCase {
   name: string;

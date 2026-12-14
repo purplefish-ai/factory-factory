@@ -41,7 +41,7 @@ describe('WorkspaceStatusIcon', () => {
         <WorkspaceStatusIcon pendingRequestType={pendingRequestType} />
       );
       expect(markup).toContain('data-status-tone="attention"');
-      expect(markup).toContain('text-warning');
+      expect(markup).toContain('text-attention');
     }
   );
 
@@ -50,9 +50,17 @@ describe('WorkspaceStatusIcon', () => {
     expect(markup).toContain('text-destructive');
   });
 
-  it('pulses the running dot only while working', () => {
+  it('distinguishes a decision from activity and a completed workspace', () => {
+    const decision = renderToStaticMarkup(<WorkspaceStatusIcon needsUser />);
+    expect(decision).toContain('text-attention');
+    expect(decision).not.toContain('animate-pulse');
+    const done = renderToStaticMarkup(<WorkspaceStatusIcon done />);
+    expect(done).toContain('aria-label="Done"');
+  });
+
+  it('pulses the waveform only while working', () => {
     const working = renderToStaticMarkup(<WorkspaceStatusIcon isWorking />);
-    expect(working).toContain('bg-running');
+    expect(working).toContain('text-muted-foreground');
     expect(working).toContain('animate-pulse');
     const idle = renderToStaticMarkup(<WorkspaceStatusIcon />);
     expect(idle).toContain('bg-muted-foreground/50');

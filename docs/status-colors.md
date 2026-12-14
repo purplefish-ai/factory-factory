@@ -9,13 +9,13 @@ checks them in every preset and mode.
 
 | Token         | Meaning                                    |
 | ------------- | ------------------------------------------ |
-| `running`     | An agent or process is actively working    |
+| `attention`   | A decision or action for the user          |
 | `success`     | Passed, approved, ready, open PR           |
-| `warning`     | Caution and "needs you"                    |
+| `warning`     | Caution                                    |
 | `destructive` | Failed, error, changes requested, closed   |
 | `info`        | Waiting on something else, informational   |
 | `merged`      | Merged pull requests                       |
-| `brand`       | Factory Yellow accent (not a status)       |
+| `brand`       | Brand accent for the selected scheme       |
 | `ring`        | Focus rings; neutral so it is never status |
 
 `*-foreground` is the text color on a solid fill of its token only; text on a
@@ -31,17 +31,20 @@ block, because a light-block declaration outranks `.dark`.
 | `neutral`   | Idle, draft, unknown, archived            |
 | `working`   | Live agent or setup work (the only pulse) |
 | `waiting`   | CI running, checking a PR, queued updates |
-| `attention` | Permission, plan approval, questions      |
+| `attention` | User actions, including PR decisions      |
 | `success`   | Passing CI, approvals, ready to merge     |
 | `warning`   | Caution messages                          |
 | `danger`    | Failures, errors, changes requested       |
 | `info`      | Informational messages                    |
 | `merged`    | Merged pull requests                      |
 
-`attention` shares the warning token, since both ask the user to act; icons and
-labels tell them apart. Compact indicators use distinct icons with accessible
-labels, so their meaning survives monochrome display. Review surfaces never show
-raw GitHub enums.
+Reserve the neutral row background for selection. Factory uses yellow for a
+decision or request, with a darker gold for readable light-mode text. Other
+schemes supply their own `attention` colors. Use orange for a caution and red
+for a failure. Live work uses a muted waveform. Done uses a muted check in the
+sidebar. Compact indicators use distinct icons with accessible labels, so their
+meaning survives monochrome display. Review surfaces never show raw GitHub
+enums.
 
 A session blocked on the user shows the same icon, from
 `getPendingRequestPresentation`, wherever it appears: the prompt that asks, the
@@ -53,13 +56,13 @@ has a pending request, not while it waits on CI or a merge. `PendingRequestIcon`
 tone where no status component does already. Each request kind keeps one icon; a
 mix of kinds or an unknown kind uses the `attention` tone's own bell.
 
-An async question keeps the amber icon. A small running dot indicates that the
-same chat is still working. It disappears when work ends, even if the question
-remains open. A blocking request never shows that dot. A separate blue dot
-beside the workspace name uses the `info` token (`bg-info`) for an unread chat
-request, model-suggested action (`TURN_ACTION`), or session error. Opening the
-chat clears only the blue dot. Workspace and PR statuses alone never show an
-unread dot.
+An async question keeps the request icon alongside a muted waveform while the
+same chat works. The waveform disappears independently when the work finishes. A
+blocking prompt alone never shows it. A separate blue dot beside the workspace
+name uses the `info` token (`bg-info`) for an unread chat request,
+model-suggested action (`TURN_ACTION`), or session error. Opening the chat
+clears only the blue dot. Workspace and PR statuses alone never show an unread
+dot.
 
 ## Callouts and chips
 

@@ -55,7 +55,7 @@ describe('ThinkingFooter', () => {
       );
       const status = host.querySelector('[role="status"]');
       expect(status?.textContent).toBe(text);
-      expect(status?.classList.contains('text-warning')).toBe(true);
+      expect(status?.classList.contains('text-attention')).toBe(true);
       expect(host.textContent).not.toContain('Checking CI');
       expect(host.querySelector('button')).toBeNull();
       expect(host.querySelector('[data-testid="thinking-footer"]')?.className).toContain('h-8');

@@ -356,7 +356,9 @@ it('labels only legacy agent defaults and keeps agent identity with runtime stat
     expect(tabs[1]?.textContent).toBe('Dependency review');
     expect(tabs[2]?.textContent).toBe('Periodic task');
     expect(
-      tabs[0]?.querySelector('[aria-label="Agent: Running"]')?.classList.contains('text-running')
+      tabs[0]
+        ?.querySelector('[aria-label="Agent: Running"]')
+        ?.classList.contains('text-muted-foreground')
     ).toBe(true);
     expect(
       tabs[1]?.querySelector('[aria-label="Agent: Failed"]')?.classList.contains('text-destructive')
@@ -491,7 +493,7 @@ describe('sessions awaiting input', () => {
       );
       const view = within(container);
       const blocked = view.getByRole('img', { name: 'Needs approval' });
-      expect(blocked.classList.contains('text-warning')).toBe(true);
+      expect(blocked.classList.contains('text-attention')).toBe(true);
       expect(blocked.classList.contains('animate-pulse')).toBe(false);
       expect(view.getByRole('img', { name: 'Running' }).classList.contains('animate-pulse')).toBe(
         true

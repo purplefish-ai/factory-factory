@@ -35,6 +35,8 @@ export interface WorkspaceDerivedStateInput {
   ratchetState: RatchetState;
   hasHadSessions: boolean;
   sessionIsWorking: boolean;
+  /** Every active chat has finished its prompt and is running only background jobs. */
+  onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
   pendingRequestType: WorkspacePendingRequestType | null;
   hasSessionRuntimeError?: boolean;
@@ -86,6 +88,7 @@ export function assembleWorkspaceDerivedState(
     isWorking,
     isSessionStarting: input.isSessionStarting,
     pendingRequestType: input.pendingRequestType,
+    onlyBackgroundWork: input.onlyBackgroundWork,
     inferredAction: input.inferredAction,
     hasSessionRuntimeError: input.hasSessionRuntimeError,
     flowPhase: input.flowState.phase,

@@ -1,5 +1,6 @@
 import { configService } from '@/backend/services/config.service';
 import { hasSecretQuestion, isSecretQuestion } from '@/shared/acp-protocol/question-input';
+import { hasAgentBackgroundWork } from '@/shared/acp-protocol/subagents';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import {
   getAskUserQuestions,
@@ -15,6 +16,17 @@ import {
   type SessionSummary,
 } from '@/shared/session-runtime';
 import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
+
+type TurnRuntime = Pick<SessionRuntimeState, 'phase' | 'work'>;
+
+function isBackgroundOnly({ phase, work }: TurnRuntime): boolean {
+  return phase === 'running' && work?.promptInFlight === false && hasAgentBackgroundWork(work);
+}
+
+/** Called for completed replies. Live jobs can keep the runtime running between prompts. */
+export function canInferTurnAction(runtime: TurnRuntime): boolean {
+  return (runtime.phase === 'idle' && !runtime.work?.promptInFlight) || isBackgroundOnly(runtime);
+}
 
 interface SessionLike {
   id: string;
@@ -91,6 +103,7 @@ export function buildWorkspaceSessionSummaries(
         ? { inferredAction: { ...inferredAction, turnId: session.actionTurnId ?? undefined } }
         : {}),
       pendingTarget: pendingTarget(pendingRequest, pendingRequestType),
+      ...(isBackgroundOnly(runtime) ? { backgroundOnly: true } : {}),
       ...(backgroundTaskCount > 0 ? { backgroundTaskCount } : {}),
     };
   });

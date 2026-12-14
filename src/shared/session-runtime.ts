@@ -1,6 +1,6 @@
 import type { RunScriptStatus, SessionStatus } from '@/shared/core';
 import type { SessionHookActivity } from './acp-protocol/runtime-observation';
-import type { AcpBackgroundTask } from './acp-protocol/subagents';
+import type { AcpBackgroundWork } from './acp-protocol/subagents';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import type { WorkspaceSessionRequestFields } from './workspace-conversation-summary';
 
@@ -55,6 +55,8 @@ export interface SessionSummary {
    * processes the workspace owns.
    */
   backgroundTaskCount?: number;
+  /** Positive runtime evidence that only agent-owned jobs remain after the prompt. */
+  backgroundOnly?: boolean;
 }
 
 function pendingTimestamp(summary: SessionSummary): number {
@@ -116,12 +118,15 @@ export function selectActionSession(summaries: readonly SessionSummary[]): Sessi
   return selected;
 }
 
-export interface SessionWorkState {
+export interface SessionWorkState extends AcpBackgroundWork {
   controlRuntimeId?: string;
   promptInFlight: boolean;
-  backgroundTasks: AcpBackgroundTask[];
-  runningSubagents: number;
-  activeGoals: number;
+}
+
+/** Missing work details on any active chat keep foreground precedence. */
+export function hasOnlyBackgroundWork(summaries: readonly SessionSummary[]): boolean {
+  const active = summaries.filter(isSessionSummaryWorking);
+  return active.length > 0 && active.every((session) => session.backgroundOnly === true);
 }
 
 export interface SessionRuntimeState {
@@ -307,7 +312,10 @@ export function findWorkspaceSessionRuntimeError(
   }
 
   for (const summary of summaries) {
-    const message = getSessionSummaryErrorMessage(summary);
+    // A provider limit can leave the runtime running while the prompt has already failed.
+    const message =
+      (summary.backgroundOnly && summary.errorMessage?.trim()) ||
+      getSessionSummaryErrorMessage(summary);
     if (message) {
       return {
         sessionId: summary.sessionId,

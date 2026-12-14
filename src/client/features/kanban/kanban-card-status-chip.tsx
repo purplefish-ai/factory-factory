@@ -22,15 +22,21 @@ function getKanbanStatusLabel(statusReason: WorkspaceStatusReason): string {
 
 export function KanbanStatusChip({ statusReason }: { statusReason: WorkspaceStatusReason }) {
   const pendingRequestType = PENDING_REQUEST_TYPE_BY_STATUS_CODE[statusReason.code];
+  const tone =
+    statusReason.needsUser && statusReason.tone !== 'danger' ? 'attention' : statusReason.tone;
   return (
     <StatusChip
-      tone={statusReason.tone}
+      tone={tone}
       className={
         statusReason.code === 'TURN_ACTION'
           ? 'min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]'
           : undefined
       }
-      icon={pendingRequestType ? getPendingRequestPresentation(pendingRequestType).icon : false}
+      icon={
+        pendingRequestType
+          ? getPendingRequestPresentation(pendingRequestType).icon
+          : tone === 'working' || tone === 'attention'
+      }
       data-testid="kanban-status-chip"
     >
       {getKanbanStatusLabel(statusReason)}
