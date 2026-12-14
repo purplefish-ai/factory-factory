@@ -179,7 +179,7 @@ export function deriveSessionTabRuntime(
         pulse: false,
         spin: false,
         label: question?.label ?? request.label,
-        description: question?.label ?? request.description,
+        description: request.description,
         icon: request.icon,
         isRunning: question?.continuing ?? false,
         awaitingInput: true,

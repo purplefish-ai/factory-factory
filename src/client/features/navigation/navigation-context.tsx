@@ -42,7 +42,6 @@ export interface NavigationWorkspacesState {
   serverWorkspacesError?: NavigationWorkspacesError;
   unreadMailCounts?: Record<string, number>;
   currentWorkspaceId: string | undefined;
-  needsAttention: (workspaceId: string) => boolean;
 }
 
 export interface AgentsSummary {
@@ -149,7 +148,6 @@ export function AppNavigationDataProvider({
     serverWorkspacesError,
     unreadMailCounts,
     currentWorkspaceId,
-    needsAttention,
     reviewCount,
     agentsSummary,
   } = value;
@@ -181,7 +179,6 @@ export function AppNavigationDataProvider({
           }),
       ...(unreadMailCounts ? { unreadMailCounts } : {}),
       currentWorkspaceId,
-      needsAttention,
     }),
     [
       serverWorkspaces,
@@ -190,7 +187,6 @@ export function AppNavigationDataProvider({
       workspacesErrorRetry,
       unreadMailCounts,
       currentWorkspaceId,
-      needsAttention,
     ]
   );
   const counts = countBoard(serverWorkspaces);

@@ -29,12 +29,21 @@ describe('workspace action validation', () => {
     {},
     { ...decision, evidence: ' ' },
     { ...decision, evidence: '?' },
+    { ...decision, evidence: 'e' },
+    { ...decision, text: 'Want me to make a chart?' },
+    { ...decision, text: 'Would you like to see a demo?' },
+    { ...decision, text: 'Confirm password example' },
+    { ...decision, text: 'Use ghp_exampleOnly123?' },
     { ...decision, text: 'more than ten words in this very long request for a choice' },
     { ...decision, text: 'a'.repeat(121) },
     { ...decision, text: 'Line one\nLine two' },
     { ...decision, text: 'Run `git status`' },
   ])('rejects unsupported or unsafe suggestions %o', (value) => {
     expect(validateWorkspaceAction(value, final)).toBeNull();
+  });
+  it('keeps conditional confirmation requests', () => {
+    const evidence = 'If you want to proceed, confirm the branch name.';
+    expect(validateWorkspaceAction({ ...decision, evidence }, evidence)).toBeTruthy();
   });
   it('keeps a choice between two options', () => {
     const evidence = 'Do you want a CSV or PDF export?';

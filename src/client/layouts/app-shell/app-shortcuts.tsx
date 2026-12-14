@@ -62,7 +62,7 @@ function useWorkspaceShortcuts() {
         activeChat?.current ?? null
       );
       if (!next) {
-        toast('No other workspace needs input');
+        toast('No other chat needs input');
         return;
       }
       void navigate(workspaceTargetPath(slug, next));

@@ -459,7 +459,10 @@ export const KanbanCard = memo(function KanbanCard({
   });
 
   const { text: action, question, pendingRequestType } = workspaceAction(workspace);
-  const description = action ?? workspace.conversationSummary?.summary;
+  const description =
+    question && action === workspace.statusReason.label
+      ? null
+      : (action ?? workspace.conversationSummary?.summary);
   const chip = question
     ? { ...workspace.statusReason, label: question.label }
     : workspace.statusReason;

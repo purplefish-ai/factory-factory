@@ -33,6 +33,7 @@ function setup() {
       conversationSummary: null,
     }),
     canInfer: vi.fn(() => true),
+    releaseAction: vi.fn().mockResolvedValue(undefined),
     reserveAction: vi.fn().mockResolvedValue(true),
     acceptAction: vi.fn().mockResolvedValue(true),
     reserve: vi.fn().mockResolvedValue(true),
@@ -403,6 +404,37 @@ const proposal = {
 };
 
 describe('completed-turn actions', () => {
+  it.each(['generate', 'acceptAction'] as const)(
+    'retries a failed %s against the original turn',
+    async (method) => {
+      const { service, history, dependencies, result, advance } = setup();
+      history.push(finalReply);
+      dependencies.generate.mockResolvedValue({ ...result, action: proposal });
+      dependencies[method].mockRejectedValueOnce(new Error('offline'));
+      await service.schedule('s');
+      await service.run(signal());
+      advance(120_001);
+      await service.run(signal());
+      expect(dependencies.acceptAction).toHaveBeenLastCalledWith(
+        's',
+        dependencies.reserveAction.mock.calls[0]?.[1],
+        expect.objectContaining({ text: proposal.text })
+      );
+      expect(dependencies.accept).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('releases an unqueued turn without touching a later one', async () => {
+    const { service, history, dependencies } = setup();
+    history.push(finalReply);
+    dependencies.findSession.mockResolvedValue(null);
+    await service.schedule('s');
+    expect(dependencies.releaseAction).toHaveBeenCalledWith(
+      's',
+      dependencies.reserveAction.mock.calls[0]?.[1].turnId
+    );
+  });
+
   it('classifies concurrent chats immediately, coalesces naming and discards evidence', async () => {
     const { service, history, dependencies, result, advance } = setup();
     await service.schedule('s', true);

@@ -220,7 +220,7 @@ describe('WorkspaceItemContent', () => {
     container.remove();
   });
 
-  it('shows an idle fallback without a conversation summary', () => {
+  it('hides the idle fallback without a conversation summary', () => {
     const { container, root } = renderContent({
       ...baseWorkspace,
       statusReason: {
@@ -232,7 +232,7 @@ describe('WorkspaceItemContent', () => {
     });
 
     expect(container.textContent).toContain('Workspace');
-    expect(container.textContent).toContain('No action needed');
+    expect(container.textContent).not.toContain('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();

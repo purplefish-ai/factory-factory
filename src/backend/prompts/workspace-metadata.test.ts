@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { WorkspaceMetadataResultSchema } from '@/shared/workspace-conversation-summary';
-import { buildWorkspaceMetadataInput, WORKSPACE_METADATA_INSTRUCTIONS } from './workspace-metadata';
+import {
+  validateWorkspaceAction,
+  WorkspaceMetadataResultSchema,
+} from '@/shared/workspace-conversation-summary';
+import {
+  actionPRReferences,
+  metadataMessageId,
+  buildWorkspaceMetadataInput,
+  WORKSPACE_METADATA_INSTRUCTIONS,
+} from './workspace-metadata';
 
 describe('workspace metadata input', () => {
   it('bounds serialized input even for thousands of tiny messages', () => {
@@ -109,6 +117,7 @@ it.each([
   );
   expect(input.messages.at(-1)).toEqual({ role: 'assistant', content });
   const action = kind ? { kind, text: content, evidence: content } : null;
+  expect(validateWorkspaceAction(action, content)).toEqual(kind ? { kind, text: content } : null);
   expect(
     WorkspaceMetadataResultSchema.parse({
       title: 'Rollout',
@@ -118,4 +127,14 @@ it.each([
       action,
     })
   ).toHaveProperty('action', action);
+});
+
+it('ignores rebuilt row IDs for summaries and issue numbers for PR attribution', () => {
+  const message = {
+    type: 'assistant' as const,
+    content: 'See issue #2, PR #4 and /pull/6',
+    timestamp: '1',
+  };
+  expect(metadataMessageId({ ...message, uuid: 'row' })).toBe(metadataMessageId(message));
+  expect(actionPRReferences([message]).prNumbers).toEqual([4, 6]);
 });

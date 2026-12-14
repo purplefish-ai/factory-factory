@@ -256,7 +256,7 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'SETTING_UP' });
   });
 
-  it('reports a conflict needing input when monitoring is enabled but idle', () => {
+  it('reports a conflict needing input when the ratchet is enabled but idle', () => {
     expect(
       deriveWorkspaceStatusReason(
         makeInput({
@@ -318,7 +318,7 @@ describe('deriveWorkspaceStatusReason', () => {
           prState: 'OPEN',
         })
       )
-    ).toMatchObject({ code: 'PR_DELIVERY_ERROR', tone: 'attention', needsUser: true });
+    ).toMatchObject({ code: 'PR_DELIVERY_ERROR', tone: 'danger', needsUser: true });
   });
 
   // A merged PR used to outrank a pending request, which put a card in Done

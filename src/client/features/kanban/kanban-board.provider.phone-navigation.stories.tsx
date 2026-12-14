@@ -10,7 +10,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Issues stay loading until the Waiting link has been clicked, so they arrive
+// Issues stay loading until the Attention link has been clicked, so they arrive
 // after a jump to a section that shares the clamped bottom with Done.
 let releaseIssues: () => void = () => undefined;
 export const PhoneSectionNavigation: Story = {

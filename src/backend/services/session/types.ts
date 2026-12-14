@@ -9,7 +9,6 @@ export interface SessionActionSource extends SessionActionTarget {
   turnId: string;
   prNumbers?: number[];
   prRelated?: boolean;
-  deliveryId?: string;
 }
 
 /** A provider history reservation remains hidden until its first attach commits. */

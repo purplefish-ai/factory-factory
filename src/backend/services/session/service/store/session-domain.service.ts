@@ -709,7 +709,7 @@ export class SessionDomainService extends EventEmitter {
   }
 
   clearQueuedWork(sessionId: string, options?: { emitSnapshot?: boolean }): void {
-    this.emit('action_source_changed', { sessionId });
+    this.emit('action_source_changed', { sessionId, cancelPending: true });
     this.initialMessages.delete(sessionId);
     // Cleanup must not revive a deleted or preservation-only session.
     const store = this.registry.getExisting(sessionId);

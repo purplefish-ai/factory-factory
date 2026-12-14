@@ -29,7 +29,7 @@ import {
   WORKSPACE_STATUS_REASON_TONES,
 } from '@/shared/workspace-status-reason';
 import {
-  WorkspaceActionSchema,
+  WorkspaceSessionRequestSchema,
   WorkspaceConversationSummarySchema,
 } from './workspace-conversation-summary';
 
@@ -55,21 +55,7 @@ export const WorkspaceSessionSummarySchema = z.object({
   lastExit: SessionRuntimeLastExitSchema.nullable(),
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
-  inferredAction: WorkspaceActionSchema.extend({
-    turnId: z.string().min(1).optional(),
-    sourceMessageId: z.string().min(1),
-    timestamp: z.string().datetime({ offset: true }),
-  })
-    .nullable()
-    .optional(),
-  pendingTarget: z
-    .object({
-      requestId: z.string(),
-      timestamp: z.string(),
-      delivery: z.enum(['blocking', 'async']),
-      preview: z.string().max(120).nullable(),
-    })
-    .nullish(),
+  ...WorkspaceSessionRequestSchema.shape,
   backgroundTaskCount: z.number().int().nonnegative().optional(),
 });
 

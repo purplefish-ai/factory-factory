@@ -229,6 +229,18 @@ it('refreshes subscribers after acceptance and retires the action on submission 
   }
 });
 
+it('keeps a published suggestion when stopping and protects a later reservation', async () => {
+  expect(await agentSessionAccessor.reserveAction('two', first)).toBe(true);
+  expect(await agentSessionAccessor.acceptAction('two', first, action)).toBe(true);
+  await agentSessionAccessor.releaseAction('two');
+  expect((await agentSessionAccessor.findById('two'))?.inferredAction).toMatchObject({
+    text: action.text,
+  });
+  expect(await agentSessionAccessor.reserveAction('two', next)).toBe(true);
+  await agentSessionAccessor.releaseAction('two', first.turnId);
+  expect(await agentSessionAccessor.acceptAction('two', next, action)).toBe(true);
+});
+
 it.each(['rewrite', 'stop', 'request replacement'] as const)(
   'rejects a late result after %s',
   async (change) => {
@@ -237,7 +249,7 @@ it.each(['rewrite', 'stop', 'request replacement'] as const)(
     const collector = lifecycle.eventCollector;
     try {
       collector.start();
-      await agentSessionAccessor.reserveAction('two', first);
+      expect(await agentSessionAccessor.reserveAction('two', first)).toBe(true);
       if (change === 'rewrite') {
         domain.replaceTranscript('two', []);
       } else if (change === 'stop') {

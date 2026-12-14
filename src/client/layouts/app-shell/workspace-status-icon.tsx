@@ -30,7 +30,7 @@ export function WorkspaceStatusIcon({
       <span
         role="img"
         aria-label={question?.label ?? presentation.label}
-        title={question?.label ?? presentation.description}
+        title={question ? undefined : presentation.description}
         data-icon={name}
         className="relative inline-flex shrink-0"
       >

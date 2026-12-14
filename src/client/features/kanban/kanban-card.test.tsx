@@ -416,12 +416,16 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it.each(['MERGED', 'CLOSED'] as const)(
-    'asks before archiving a %s PR while Git stats are unavailable',
-    (prState) => {
+  it.each([
+    ['MERGED', null],
+    ['CLOSED', null],
+    ['MERGED', { total: 1, additions: 1, deletions: 0, hasUncommitted: true }],
+  ] as const)(
+    'asks before archiving a %s PR without a confirmed clean worktree %#',
+    (prState, gitStats) => {
       const onArchive = vi.fn();
       const { container, root } = renderCard(
-        { ...baseWorkspace, kanbanColumn: 'DONE', prState, gitStats: null },
+        { ...baseWorkspace, kanbanColumn: 'DONE', prState, gitStats },
         undefined,
         undefined,
         onArchive
@@ -439,29 +443,34 @@ describe('KanbanCard', () => {
     }
   );
 
-  it('archives a clean merged PR at once without asking or counting children', () => {
-    const onArchive = vi.fn();
-    const { container, root } = renderCard(
-      {
-        ...baseWorkspace,
-        kanbanColumn: 'DONE',
-        prState: 'MERGED',
-        gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false },
-      },
-      undefined,
-      undefined,
-      onArchive
-    );
-    actFlushSync(() =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')?.click()
-    );
-    expect(onArchive).toHaveBeenCalledExactlyOnceWith('ws-1');
-    expect(archiveChildCountMock).not.toHaveBeenCalledWith(expect.anything(), true);
-    expect(container.textContent).not.toContain('archive dialog');
+  it.each(['MERGED', 'CLOSED'] as const)(
+    'archives a clean %s PR at once without asking or counting children',
+    (prState) => {
+      const onArchive = vi.fn();
+      const { container, root } = renderCard(
+        {
+          ...baseWorkspace,
+          kanbanColumn: 'DONE',
+          prState,
+          gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false },
+        },
+        undefined,
+        undefined,
+        onArchive
+      );
+      actFlushSync(() =>
+        container
+          .querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')
+          ?.click()
+      );
+      expect(onArchive).toHaveBeenCalledExactlyOnceWith('ws-1');
+      expect(archiveChildCountMock).not.toHaveBeenCalledWith(expect.anything(), true);
+      expect(container.textContent).not.toContain('archive dialog');
 
-    actFlushSync(() => root.unmount());
-    container.remove();
-  });
+      actFlushSync(() => root.unmount());
+      container.remove();
+    }
+  );
 
   it('links a GitHub issue in a new tab without the card acting on the click', () => {
     const onCardClick = vi.fn();

@@ -240,7 +240,7 @@ function deriveRatchetTroubleReason(
   // HTTP and live reads also set dispatchStalled for every pause. The explicit
   // pause above already determines whether there is anything to resume.
   if (input.ratchetEnabled && input.dispatchStalled && !input.prMonitoring?.pauseReason) {
-    return reason('PR_DELIVERY_ERROR', 'Review failed PR delivery', 'attention');
+    return reason('PR_DELIVERY_ERROR', 'Review failed PR delivery', 'danger');
   }
 
   if (input.hasMergeConflict) {

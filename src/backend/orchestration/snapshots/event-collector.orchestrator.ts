@@ -864,9 +864,11 @@ function startEventCollectorWithState(state: EventCollectorState): void {
   const sourceChanged = ({
     sessionId,
     checkTranscript,
+    cancelPending,
   }: {
     sessionId: string;
     checkTranscript?: boolean;
+    cancelPending?: boolean;
   }) => {
     // Hydration and tool backfills can replace a transcript without changing its final reply.
     const target = checkTranscript
@@ -874,8 +876,14 @@ function startEventCollectorWithState(state: EventCollectorState): void {
           dependencies.sessionInterceptorBridge.getSessionConversationHistory(sessionId, '')
         )
       : undefined;
-    void dependencies.sessionDataService.reconcileAction(sessionId, target).catch(() => {
-      state.logger.warn('Failed to retire inferred action', { sessionId });
+    const change = cancelPending
+      ? dependencies.sessionDataService.releaseAction(sessionId)
+      : dependencies.sessionDataService.reconcileAction(sessionId, target);
+    void change.catch((error) => {
+      state.logger.warn('Failed to retire inferred action', {
+        sessionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     });
   };
   const actionChanged = ({ sessionId }: { sessionId: string }) => {

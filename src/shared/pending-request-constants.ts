@@ -1,5 +1,5 @@
 /**
- * Kinds of interactive request in legacy workspace display order.
+ * Tie-break order for legacy pending sessions without request timestamps.
  */
 export const PENDING_REQUEST_TYPES = [
   'plan_approval',

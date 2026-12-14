@@ -67,7 +67,7 @@ function TranscriptInstance({
     useTranscriptScroll(
       viewport,
       layout.keys,
-      { ...scroll, ready: !display.loadingSession },
+      { ...scroll, history, ready: !display.loadingSession },
       Boolean(history),
       layout.messages
     );

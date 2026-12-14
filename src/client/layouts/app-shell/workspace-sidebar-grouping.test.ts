@@ -23,6 +23,24 @@ function makeWorkspace(
 }
 
 describe('groupWorkspacesForSidebar', () => {
+  it('orders done workspaces by most recent activity', () => {
+    const first = makeWorkspace({
+      id: '1',
+      name: 'First',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-01',
+      lastActivityAt: '2026-03-05',
+    });
+    const second = makeWorkspace({
+      id: '2',
+      name: 'Second',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-02',
+      lastActivityAt: '2026-03-03',
+    });
+    expect(groupWorkspacesForSidebar([second, first]).done).toEqual([first, second]);
+  });
+
   it('groups strictly by kanbanColumn', () => {
     const workspaces = [
       makeWorkspace({

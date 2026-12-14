@@ -77,7 +77,7 @@ export const LongTitles: Story = {
 };
 
 const mockWorkspaces: WorkspaceWithKanban[] = [
-  baseWorkspace,
+  { ...baseWorkspace, kanbanColumn: 'WORKING' },
   {
     ...baseWorkspace,
     id: 'ws-2',

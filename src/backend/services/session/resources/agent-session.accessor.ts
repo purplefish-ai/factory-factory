@@ -213,7 +213,11 @@ export interface AgentSessionAccessor {
     assertCurrent: () => void
   ): Promise<void>;
   rollbackProviderHistorySession(id: string): Promise<boolean>;
-  reserveAction(id: string, source: SessionActionSource): Promise<boolean>;
+  reserveAction(
+    id: string,
+    source: SessionActionSource & { deliveryId?: string }
+  ): Promise<boolean>;
+  releaseAction(id: string, turnId?: string): Promise<void>;
   dismissInferredAction(id: string, turnId: string): Promise<boolean>;
   reconcileAction(id: string, target?: SessionActionTarget): Promise<boolean>;
   acceptAction(
@@ -457,7 +461,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
 
   // Display metadata must not advance updatedAt: session ordering and provider
   // identity compare-and-swap both depend on that clock.
-  async reserveAction(id: string, source: SessionActionSource) {
+  async reserveAction(id: string, source: SessionActionSource & { deliveryId?: string }) {
     // Freeze the PR membership in the same statement as the turn reservation.
     // Never link a general chat just because a sibling is discussing a PR.
     const written = await prisma.$executeRaw`
@@ -486,6 +490,16 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         AND NOT EXISTS (SELECT 1 FROM related WHERE state IN ('MERGED','CLOSED'))
     `;
     return written === 1;
+  }
+
+  // Stop cancels pending classification. A discarded job can release only its
+  // own reservation. Neither can erase an action already shown to the user.
+  async releaseAction(id: string, turnId?: string) {
+    await prisma.$executeRaw`
+      UPDATE AgentSession SET actionTurnId = NULL, actionSourceHash = NULL, actionContext = NULL
+      WHERE id = ${id} AND inferredAction IS NULL AND actionTurnId IS NOT NULL
+        AND actionTurnId = COALESCE(${turnId ?? null}, actionTurnId)
+    `;
   }
 
   // Only retire the published turn the person saw. Reloading a transcript can

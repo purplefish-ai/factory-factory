@@ -364,12 +364,15 @@ it('anchors only after hydration and only once per navigation, including repeate
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => undefined);
   Object.defineProperty(viewport, 'clientHeight', { value: 400 });
+  const loadOlder = vi.fn();
   function Navigation({
     visit,
+    history,
     ready = true,
     send,
   }: {
     visit: string;
+    history?: 'idle' | 'loading' | 'complete';
     ready?: boolean;
     send?: object;
   }) {
@@ -383,7 +386,10 @@ it('anchors only after hydration and only once per navigation, including repeate
         ready,
         initialIntent: 'following',
         initialPosition: null,
-        requestAnchor: { navigationKey: visit, requestId: 'request' },
+        history: history ? { status: history, loadOlder } : undefined,
+        requestAnchor: history
+          ? { navigationKey: visit, messageId: 'older' }
+          : { navigationKey: visit, requestId: 'request' },
         followRequest: send,
       },
       false,
@@ -400,6 +406,13 @@ it('anchors only after hydration and only once per navigation, including repeate
   expect(state?.intent).toBe('following');
   await act(() => root.render(<Navigation visit="first" send={send} />));
   expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="older" send={send} history="idle" />));
+  expect(loadOlder).toHaveBeenCalledOnce();
+  await act(() => root.render(<Navigation visit="older" send={send} history="loading" />));
+  expect(loadOlder).toHaveBeenCalledOnce();
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="older" send={send} history="complete" />));
+  expect(state?.intent).toBe('reading');
   await act(() => root.render(<Navigation visit="second" send={send} />));
   expect(state?.intent).toBe('reading');
 });

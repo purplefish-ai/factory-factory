@@ -338,19 +338,34 @@ export function useTranscriptScroll(
     }
   });
   const anchoredNavigation = useRef<string | null>(null);
-  const { requestAnchor } = options;
+  const { requestAnchor, history } = options;
   useLayoutEffect(() => {
     if (!enabled || !requestAnchor || anchoredNavigation.current === requestAnchor.navigationKey) {
       return;
     }
-    anchoredNavigation.current = requestAnchor.navigationKey;
     const key = requestRowKey(messages, requestAnchor);
+    // An inferred action links to a specific reply. Wait for older pages before
+    // falling back to the latest row when the source has disappeared.
+    if (
+      requestAnchor.messageId &&
+      key !== requestAnchor.messageId &&
+      messages.length &&
+      history &&
+      history.enabled !== false &&
+      (history.status === 'idle' || history.status === 'loading')
+    ) {
+      if (history.status === 'idle') {
+        history.loadOlder();
+      }
+      return;
+    }
+    anchoredNavigation.current = requestAnchor.navigationKey;
     if (key) {
       controller.current?.jumpToMessage(key);
     } else {
       controller.current?.jumpToLatest();
     }
-  }, [enabled, requestAnchor, messages]);
+  }, [enabled, requestAnchor, messages, history]);
 
   const handledFollowRequest = useRef(options.followRequest);
   useLayoutEffect(() => {

@@ -41,7 +41,7 @@ import {
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
-import type { PRTarget } from '@/shared/pr-monitoring';
+import { prEventDeliveryId, type PRTarget } from '@/shared/pr-monitoring';
 import type { SessionSummary } from '@/shared/session-runtime';
 import type { Prisma, SessionProvider } from '@prisma-gen/client';
 import { claudeSessionHistoryLoaderService } from './session-history-loader.service';
@@ -206,14 +206,16 @@ class SessionDataImplementation {
       .getTranscriptSnapshot(id)
       .findLast((row) => row.source === 'user' || row.message?.type === 'pr_update');
     const deliveryId =
-      input?.message?.type === 'pr_update'
-        ? /^<!-- factory-factory-pr-event:([^\s]+) -->/.exec(input.message.text ?? '')?.[1]
-        : undefined;
+      input?.message?.type === 'pr_update' ? prEventDeliveryId(input.message.text) : undefined;
     const changed = await agentSessionAccessor.reserveAction(id, { ...source, deliveryId });
     if (changed) {
       sessionDomainService.emit('inferred_action_changed', { sessionId: id });
     }
     return changed;
+  }
+
+  releaseAction(id: string, turnId?: string) {
+    return agentSessionAccessor.releaseAction(id, turnId);
   }
 
   async dismissInferredAction(sessionId: string, turnId: string) {

@@ -251,7 +251,6 @@ function SidebarStory({
     ...getStoryWorkspacesError(state),
     reviewCount: 0,
     agentsSummary: summary,
-    needsAttention: () => false,
     currentWorkspaceId: undefined,
   };
   const content = (
@@ -374,7 +373,6 @@ export const NewWorkspaceImageDrop: Story = {
 
 const boardHref = '/projects/factory/workspaces';
 
-/** Board is the project landing page and the first project link in the footer. */
 export const AsyncQuestion: Story = {
   args: { state: 'async-question', path: boardHref },
   play: async ({ canvasElement }) => {
@@ -392,6 +390,7 @@ export const AsyncQuestionPhone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 
+/** Board is the project landing page and the first project link in the footer. */
 export const BoardActive: Story = {
   args: { path: boardHref },
   play: async ({ canvasElement }) => {

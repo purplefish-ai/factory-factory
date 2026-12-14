@@ -48,7 +48,7 @@ describe('board view', () => {
     expect(rows[0]).toBe(first);
   });
 
-  it('prioritizes the oldest outstanding request by default', () => {
+  it('orders by waitingSince by default when there is no explicit request', () => {
     const recent = workspace('recent', '2026-11-04T12:00:00Z', '2026-11-03');
     const first = workspace('first', '2026-11-03T12:00:00Z', '2026-11-02');
     expect(sortBoardWorkspaces([recent, first])).toEqual([first, recent]);

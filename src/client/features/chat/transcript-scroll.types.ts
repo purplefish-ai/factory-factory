@@ -1,3 +1,5 @@
+import type { TranscriptHistoryControls } from './use-transcript-history';
+
 export type TranscriptIntent = 'following' | 'reading';
 
 export interface TranscriptPosition {
@@ -16,6 +18,7 @@ export interface TranscriptScrollOptions {
   initialPosition: TranscriptPosition | null;
   /** A new token resumes following after a local message submission. */
   followRequest?: object;
+  history?: TranscriptHistoryControls;
   /** Applied once after this navigation's chat hydrates. */
   requestAnchor?: {
     navigationKey: string;

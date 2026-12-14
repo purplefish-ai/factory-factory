@@ -753,6 +753,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
           domain.getRuntimeSnapshot(id).phase === 'idle'
         );
       },
+      releaseAction: (id, turn) => services.sessionDataService.releaseAction(id, turn),
       reserveAction: (id, source) => services.sessionDataService.reserveAction(id, source),
       acceptAction: (id, source, action) =>
         services.sessionDataService.acceptAction(id, source, action),

@@ -63,7 +63,6 @@ const navigation: AppNavigationData = {
   serverWorkspaces: [],
   reviewCount: 2,
   agentsSummary: undefined,
-  needsAttention: () => false,
   currentWorkspaceId: undefined,
 };
 function previousRuns(periodicTaskId: string): AgentRun[] {

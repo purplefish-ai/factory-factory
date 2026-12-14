@@ -33,7 +33,6 @@ const mocks = vi.hoisted(() => ({
   resetReviews: vi.fn(),
   projectListQuery: vi.fn(),
   refetchProjectList: vi.fn(async () => ({ data: [] })),
-  needsAttention: () => false,
   // React Query keeps one data reference until the data changes.
   projects: [
     {
@@ -96,10 +95,6 @@ vi.mock('@/client/data/trpc', () => ({
   },
 }));
 vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('./use-workspace-attention', () => ({
-  // The real hook keeps its callback until the attention set changes.
-  useWorkspaceAttention: () => mocks.needsAttention,
-}));
 
 import { AppNavigationProvider } from './app-navigation-provider';
 import {

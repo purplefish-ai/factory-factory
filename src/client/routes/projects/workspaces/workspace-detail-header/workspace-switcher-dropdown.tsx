@@ -72,7 +72,9 @@ export function WorkspaceSwitcherDropdown({
 
   // Radix suppresses onValueChange when a selected item is picked again.
   // A request can point to another chat even in the current workspace.
-  const canReselect = grouped.waiting.some((item) => item.id === currentWorkspaceId);
+  const canReselect = grouped.waiting.some(
+    (item) => item.id === currentWorkspaceId && getWorkspaceTarget(item).sessionId
+  );
   return (
     <Select value={canReselect ? '' : currentWorkspaceId} onValueChange={handleValueChange}>
       <SelectTrigger

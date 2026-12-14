@@ -71,7 +71,10 @@ export function WorkspaceItemContent({
 }) {
   const { text: action, question, pendingRequestType } = workspaceAction(workspace);
   const summary = action ? null : workspace.conversationSummary;
-  const detail = action ?? summary?.sidebarSummary ?? workspace.statusReason?.label;
+  const reason = workspace.statusReason;
+  const fallback =
+    reason?.code === 'IDLE' || reason?.code === 'SETTING_UP' ? undefined : reason?.label;
+  const detail = action ?? summary?.sidebarSummary ?? fallback;
   const showLinks = hasWorkspaceLinks(workspace);
   const showStats =
     workspace.gitStats && (workspace.gitStats.additions > 0 || workspace.gitStats.deletions > 0);

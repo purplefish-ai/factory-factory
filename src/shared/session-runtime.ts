@@ -2,7 +2,7 @@ import type { RunScriptStatus, SessionStatus } from '@/shared/core';
 import type { SessionHookActivity } from './acp-protocol/runtime-observation';
 import type { AcpBackgroundTask } from './acp-protocol/subagents';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
-import type { WorkspaceAction } from './workspace-conversation-summary';
+import type { WorkspaceSessionRequestFields } from './workspace-conversation-summary';
 
 export const SESSION_RUNTIME_PHASES = [
   'loading',
@@ -47,15 +47,8 @@ export interface SessionSummary {
   /** The session's currently presented request, even while work continues. */
   pendingRequestType?: PendingRequestType | null;
   /** Validated final-turn request. The supporting excerpt stays in the transcript. */
-  inferredAction?:
-    | (WorkspaceAction & { turnId?: string; sourceMessageId: string; timestamp: string })
-    | null;
-  pendingTarget?: {
-    requestId: string;
-    timestamp: string;
-    delivery: 'blocking' | 'async';
-    preview: string | null;
-  } | null;
+  inferredAction?: WorkspaceSessionRequestFields['inferredAction'];
+  pendingTarget?: WorkspaceSessionRequestFields['pendingTarget'];
   /**
    * Background tasks the agent started that are still running, shells
    * included. Shells never make a session working, but they are still

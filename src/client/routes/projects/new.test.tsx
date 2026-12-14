@@ -195,7 +195,6 @@ function renderPage(options: { projects: typeof projects | undefined } = { proje
       issueProvider: 'GITHUB',
       serverWorkspaces: undefined,
       reviewCount: 0,
-      needsAttention: () => false,
       currentWorkspaceId: undefined,
     } as unknown as AppNavigationData;
 

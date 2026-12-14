@@ -867,7 +867,7 @@ describe('configureDomainBridges', () => {
       await expect(bridge.archiveTranscript?.hydrate('s1')).resolves.toBeUndefined();
     });
 
-    it('prompt completion service delegates queue dispatch to the dispatcher', async () => {
+    it('prompt completion dispatches both sessions and schedules metadata for a completed turn', async () => {
       const workspaceMetadata = { schedule: vi.fn(), start: vi.fn(), stop: vi.fn() };
       configureDomainBridges(createBridgeServices({ workspaceMetadata }));
       const onPromptTurnComplete = vi.mocked(sessionPromptTurnCompletionService.setHandler).mock
@@ -878,6 +878,9 @@ describe('configureDomainBridges', () => {
       expect(workspaceMetadata.schedule).not.toHaveBeenCalled();
       await onPromptTurnComplete?.('s2', true);
       expect(workspaceMetadata.schedule).toHaveBeenCalledExactlyOnceWith('s2');
+      expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s2', {
+        bypassTurnInProgressBackoff: true,
+      });
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s1', {
         bypassTurnInProgressBackoff: true,
       });

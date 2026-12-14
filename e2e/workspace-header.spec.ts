@@ -306,6 +306,9 @@ for (const width of [375, 768, 810, 1024, 1280]) {
     await expect(
       page.getByRole('combobox', { name: 'Search metadata', exact: true })
     ).toBeFocused();
+    // The PR trigger regains focus when its menu closes. Its tooltip can
+    // still be exiting behind Search when the input first receives focus.
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.keyboard.press('Control+k');

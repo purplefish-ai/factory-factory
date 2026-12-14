@@ -43,7 +43,6 @@ const navigation: AppNavigationData = {
   serverWorkspaces: [],
   reviewCount: 0,
   agentsSummary: undefined,
-  needsAttention: () => false,
   currentWorkspaceId: 'workspace',
 };
 

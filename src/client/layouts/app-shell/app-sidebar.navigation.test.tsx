@@ -29,7 +29,6 @@ const navData: AppNavigationData = {
   serverWorkspaces: [],
   reviewCount: 3,
   agentsSummary: undefined,
-  needsAttention: () => false,
   currentWorkspaceId: undefined,
 };
 beforeEach(() => {
@@ -389,7 +388,7 @@ it('marks the current workspace row as the current page', async () => {
   }
 });
 
-it('closes the mobile drawer on a same-workspace request and stays on that chat after an answer', async () => {
+it('closes the mobile drawer on a same-workspace request and stays on that chat when the request clears', async () => {
   viewport.isMobile = true;
   const workspace = {
     ...createOptimisticWorkspaceSummary({

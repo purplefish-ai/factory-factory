@@ -74,7 +74,6 @@ export function assembleWorkspaceDerivedState(
   fns: WorkspaceDerivedStateFns
 ): WorkspaceDerivedState {
   // Preserve the provider signal even while a prompt waits for input.
-  // Only the owning chat's delivery mode can indicate continued progress.
   const isWorking = input.sessionIsWorking;
 
   // The reason is computed first and the column read off it, so there is no
