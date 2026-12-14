@@ -8,7 +8,7 @@ import type { WorkspaceSummary } from '@/shared/workspace-summary';
 
 type Row = Pick<
   WorkspaceSummary<string | Date>,
-  'id' | 'createdAt' | 'pendingRequestType' | 'waitingSince' | 'statusReason'
+  'id' | 'createdAt' | 'kanbanColumn' | 'pendingRequestType' | 'waitingSince' | 'statusReason'
 > &
   Partial<Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries'>>;
 
@@ -23,10 +23,12 @@ export function questionStatus(session: SessionSummary | undefined | null) {
   return { label: continuing ? 'Question open, still working' : 'Question open', continuing };
 }
 
-/** A setup or archive failure can supersede a retained question. */
+/** During setup and archive the row follows the lifecycle, even if a chat retains a request. */
 export function visiblePendingRequestType(row: Row) {
   const code = row.statusReason?.code;
-  return code === 'SETUP_FAILED' || code === 'ARCHIVE_INCOMPLETE' ? null : row.pendingRequestType;
+  return row.kanbanColumn !== 'WAITING' || code === 'SETUP_FAILED' || code === 'ARCHIVE_INCOMPLETE'
+    ? null
+    : row.pendingRequestType;
 }
 
 export function workspaceAction(row: Row) {

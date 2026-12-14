@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getWorkspacePath, getWorkspaceTarget } from '@/client/lib/workspace-navigation';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { SessionSummary } from '@/shared/session-runtime';
@@ -48,6 +49,13 @@ const waiting: ServerWorkspace = {
   pendingRequestType: 'user_question',
   sessionSummaries: [session('b', 'async'), session('c', 'blocking')],
 };
+
+it('keeps retained requests out of the preview during setup', () => {
+  const setup = { ...waiting, kanbanColumn: 'WORKING' as const };
+  expect(workspaceAction(setup)).toEqual({ pendingRequestType: null, question: null, text: null });
+  expect(getWorkspaceTarget(setup)).toEqual({ workspaceId: setup.id });
+  expect(workspaceAction(waiting).text).toBe('Which action?');
+});
 
 it('steps through durable attention targets including another chat in the same workspace', () => {
   const working = { ...waiting, id: 'working', kanbanColumn: 'WORKING' as const };
