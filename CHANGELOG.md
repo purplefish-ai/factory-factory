@@ -8,9 +8,50 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [0.5.18] - 2026-12-14
+
 ### Added
 
-- Show GPT-6.3 Astra in the Codex model picker.
+- Show GPT-6.3 Astra in the Codex model picker (#3553).
+- Open existing Claude and Codex conversations from workspace history, with a
+  read-only preview of saved conversation text (#3526, #3529).
+- Show cumulative session cost in the chat usage popover, show provider session
+  notices as chat toasts, and sync chat renames to providers that support it
+  (#3527, #3528, #3532).
+- Show the pending request's icon on the Waiting column, section and sidebar
+  labels while a workspace needs an answer (#3568).
+- Add Workspace MCP tools for agents to link pull requests, and recover missing
+  PR links from workspace sessions (#3534, #3535).
+- Suspend idle agent sessions to free their processes; the next message, mail or
+  PR update resumes them (#3520, #3521).
+
+### Changed
+
+- Turn PR updates on by default for new workspaces (#3523).
+- Open the board from the project name in the desktop header (#3517).
+- Keep merged or closed workspaces with running background processes in Waiting
+  (#3519).
+- Support ACP v1 subagent lifecycle events, identified checklist and Markdown
+  plans, and session options for launch settings (#3525, #3530, #3533).
+- Shorten the phone board's new-workspace button to "New", use border-only hover
+  for issue cards, and show every character in monospace text without ligatures
+  (#3518, #3522, #3565).
+- Reduce renders in the chat transcript, Kanban board, and project and
+  autocomplete selection (#3562, #3563, #3564).
+- Update Claude ACP to 0.116.0 with the Claude Agent SDK 0.3.337, Codex ACP to
+  2.14.1 with Codex 0.177.3, and other eligible dependencies, including tRPC and
+  React Router (#3552, #3553, #3556, #3557).
+
+### Fixed
+
+- Keep nested menu submenus on screen on narrow viewports (#3558).
+- Keep cached refreshes from delaying PR check updates (#3524).
+
+### Security
+
+- Stop sending `Access-Control-Allow-Credentials` from the CORS middleware
+  (#3536).
+- Update ws to 8.23.2 to address denial-of-service advisories (#3554).
 
 ## [0.5.17] - 2026-12-08
 
