@@ -220,19 +220,19 @@ describe('WorkspaceItemContent', () => {
     container.remove();
   });
 
-  it('hides default idle status reasons', () => {
+  it('shows an idle fallback without a conversation summary', () => {
     const { container, root } = renderContent({
       ...baseWorkspace,
       statusReason: {
-        code: 'READY_FOR_NEXT_PROMPT',
-        label: 'Ready for next prompt',
+        code: 'IDLE',
+        label: 'No action needed',
         tone: 'neutral',
-        needsUser: true,
+        needsUser: false,
       },
     });
 
     expect(container.textContent).toContain('Workspace');
-    expect(container.textContent).not.toContain('Ready for next prompt');
+    expect(container.textContent).toContain('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();

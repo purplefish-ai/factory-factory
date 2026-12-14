@@ -1,4 +1,11 @@
-import type { KanbanColumn, PRState, RatchetState, WorkspaceSidebarCiState } from '@/shared/core';
+import type {
+  KanbanColumn,
+  PRState,
+  RatchetState,
+  RunScriptStatus,
+  WorkspaceSidebarCiState,
+} from '@/shared/core';
+import { hasWorkspaceBackgroundProcesses, type SessionSummary } from '@/shared/session-runtime';
 import { hasArchiveIncompleteMarker } from '@/shared/workspace-archive-incomplete';
 import type { WorkspaceRetryAvailability } from '@/shared/workspace-init-retry';
 import type { WorkspaceStatusReasonCode } from '@/shared/workspace-status-reason';
@@ -8,6 +15,8 @@ interface ArchiveWorkspaceStateLike {
   prState?: PRState | null;
   ratchetState?: RatchetState | null;
   kanbanColumn?: KanbanColumn | null;
+  runScriptStatus?: RunScriptStatus | null;
+  sessionSummaries?: Pick<SessionSummary, 'backgroundTaskCount'>[];
   sidebarStatus?: {
     ciState?: WorkspaceSidebarCiState | null;
   } | null;
@@ -53,8 +62,8 @@ export function isInitArchiveIncomplete(
 }
 
 /**
- * Treat completed PRs and DONE kanban workspaces as safe-to-archive without
- * showing commit-before-archive warnings.
+ * Only completed PRs can skip confirmation. Idle work can still have edits,
+ * and archiving stops any dev server or shell left running after a merge.
  */
 export function isWorkspaceDoneOrMerged(
   workspace: ArchiveWorkspaceStateLike | null | undefined
@@ -63,7 +72,13 @@ export function isWorkspaceDoneOrMerged(
     return false;
   }
 
-  if (workspace.prSummary?.hasNonterminal) {
+  if (
+    workspace.prSummary?.hasNonterminal ||
+    hasWorkspaceBackgroundProcesses({
+      sessionSummaries: workspace.sessionSummaries ?? [],
+      runScriptStatus: workspace.runScriptStatus,
+    })
+  ) {
     return false;
   }
   return (
@@ -71,7 +86,6 @@ export function isWorkspaceDoneOrMerged(
     workspace.prState === 'CLOSED' ||
     workspace.ratchetState === 'MERGED' ||
     workspace.sidebarStatus?.ciState === 'MERGED' ||
-    workspace.sidebarStatus?.ciState === 'CLOSED' ||
-    workspace.kanbanColumn === 'DONE'
+    workspace.sidebarStatus?.ciState === 'CLOSED'
   );
 }

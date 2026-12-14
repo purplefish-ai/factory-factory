@@ -1,10 +1,6 @@
 import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 
-const HIDDEN_WORKSPACE_STATUS_REASON_CODES = new Set<WorkspaceStatusReason['code']>([
-  'SETTING_UP',
-  'NO_SESSION_STARTED',
-  'READY_FOR_NEXT_PROMPT',
-]);
+const HIDDEN_WORKSPACE_STATUS_REASON_CODES = new Set<WorkspaceStatusReason['code']>(['SETTING_UP']);
 
 export function shouldShowWorkspaceStatusReason(
   statusReason: WorkspaceStatusReason | null | undefined

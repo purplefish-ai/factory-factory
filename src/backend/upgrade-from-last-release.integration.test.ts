@@ -115,7 +115,7 @@ interface DerivedWorkspace {
 const DERIVED_WORKSPACES: Record<string, DerivedWorkspace> = {
   // READY, a monitored OPEN PR with passing CI and an update queued for the main session.
   'seed-workspace-manual': {
-    kanbanColumn: 'WAITING',
+    kanbanColumn: 'WORKING',
     sidebarStatus: { activityState: 'IDLE', ciState: 'PASSING' },
     flowPhase: 'READY',
     ciObservation: 'CHECKS_PASSED',

@@ -105,6 +105,40 @@ describe('observeChildRest', () => {
     expect(mocks.findAgentSessionsByWorkspaceId).not.toHaveBeenCalledWith('deleted');
   });
 
+  it.each([
+    ['async', true, 'WORKING'],
+    ['async', false, 'WAITING_ON_PERSON'],
+    ['blocking', true, 'WAITING_ON_PERSON'],
+  ] as const)(
+    'checks %s questions with busy=%s before declaring rest',
+    async (delivery, busy, state) => {
+      mocks.findChildRestFacts.mockResolvedValue({
+        workspaces: [{ id: 'child', ...ready }],
+        retainedChildIds: [],
+      });
+      mocks.findAgentSessionsByWorkspaceId.mockResolvedValue([{ id: 'session' }]);
+      mocks.getRuntimeSnapshot.mockReturnValue(
+        runtime(busy ? { phase: 'running', activity: 'WORKING' } : {})
+      );
+      mocks.getAllPendingRequests.mockReturnValue(
+        new Map([
+          [
+            'session',
+            {
+              toolName: 'AskUserQuestion',
+              elicitation: 'form',
+              input: { delivery, questions: [{ question: 'Continue?' }] },
+            },
+          ],
+        ])
+      );
+      await expect(observeChildRest('parent')).resolves.toEqual({
+        atRest: state !== 'WORKING',
+        children: [{ workspaceId: 'child', state }],
+      });
+    }
+  );
+
   it('treats queued input as unfinished work and an empty family as at rest', async () => {
     mocks.findChildRestFacts.mockResolvedValueOnce({
       workspaces: [{ id: 'child', status: 'READY', hasHadSessions: true }],

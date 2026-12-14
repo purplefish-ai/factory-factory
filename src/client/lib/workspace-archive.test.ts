@@ -47,8 +47,29 @@ describe('isWorkspaceDoneOrMerged', () => {
     ).toBe(true);
   });
 
-  it('returns true when live kanban column is done', () => {
-    expect(isWorkspaceDoneOrMerged({ kanbanColumn: 'DONE' })).toBe(true);
+  it('still confirms a Done workspace with local edits and no PR', () => {
+    const workspace = {
+      kanbanColumn: 'DONE',
+      prState: 'NONE',
+      gitStats: { hasUncommitted: true },
+    } as const;
+    expect(isWorkspaceDoneOrMerged(workspace)).toBe(false);
+  });
+
+  it('confirms before stopping a server or shell even after merge', () => {
+    expect(isWorkspaceDoneOrMerged({ prState: 'MERGED', runScriptStatus: 'RUNNING' })).toBe(false);
+    expect(
+      isWorkspaceDoneOrMerged({ prState: 'MERGED', sessionSummaries: [{ backgroundTaskCount: 1 }] })
+    ).toBe(false);
+  });
+
+  it('still confirms when another PR is open', () => {
+    expect(
+      isWorkspaceDoneOrMerged({
+        prSummary: { totalCount: 2, hasNonterminal: true },
+        prState: 'MERGED',
+      })
+    ).toBe(false);
   });
 
   it('returns false for non-merged non-done workspaces', () => {

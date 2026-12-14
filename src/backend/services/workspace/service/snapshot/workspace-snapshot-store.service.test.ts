@@ -698,7 +698,7 @@ describe('WorkspaceSnapshotStore', () => {
 
       const entry = store.getByWorkspaceId('ws-1');
       expect(entry!.flowPhase).toBe('NO_PR');
-      expect(entry!.kanbanColumn).toBe('WAITING');
+      expect(entry!.kanbanColumn).toBe('DONE');
       expect(entry!.sidebarStatus.ciState).toBe('NONE');
     });
 
@@ -814,7 +814,7 @@ describe('WorkspaceSnapshotStore', () => {
       const entry = store.getByWorkspaceId('ws-1');
       expect(entry!.isWorking).toBe(false);
       expect(entry!.sidebarStatus.activityState).toBe('IDLE');
-      expect(entry!.kanbanColumn).toBe('WAITING');
+      expect(entry!.kanbanColumn).toBe('DONE');
     });
 
     it('emits when only the time-sensitive derived candidate changes', () => {

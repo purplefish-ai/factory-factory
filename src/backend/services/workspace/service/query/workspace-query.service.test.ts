@@ -191,30 +191,14 @@ describe('WorkspaceQueryService', () => {
 
   it('listForProject applies runtime-derived reasons, newest first', async () => {
     mockFindByProjectIdWithSessions.mockResolvedValue([
+      { ...makeWorkspaceRow('w1', null), hasHadSessions: false },
       {
-        id: 'w1',
-        status: WorkspaceStatus.READY,
-        prUrl: null,
-        prs: [],
-        prState: 'NONE',
-        prCiStatus: 'UNKNOWN',
-        ratchetState: 'IDLE',
-        runScriptStatus: 'IDLE',
-        hasHadSessions: false,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        agentSessions: [],
-      },
-      {
-        id: 'w2',
-        status: WorkspaceStatus.READY,
-        worktreePath: '/tmp/w2',
+        ...makeWorkspaceRow('w2', '/tmp/w2'),
         prUrl: 'https://github.com/o/r/pull/2',
         prs: [{ id: 'pr', url: 'https://github.com/o/r/pull/2' }],
         prState: 'OPEN',
         prCiStatus: 'PENDING',
         ratchetState: 'REVIEW_PENDING',
-        runScriptStatus: 'IDLE',
-        hasHadSessions: true,
         createdAt: new Date('2026-01-02T00:00:00.000Z'),
         agentSessions: [{ id: 'chat', name: null, workflow: null, model: null, status: 'IDLE' }],
       },
@@ -222,8 +206,8 @@ describe('WorkspaceQueryService', () => {
 
     mockDeriveWorkspaceRuntimeState.mockImplementation((workspace: { id: string }) => ({
       sessionIds: [workspace.id],
-      isSessionWorking: false,
-      isWorking: false,
+      isSessionWorking: workspace.id === 'w2',
+      isWorking: workspace.id === 'w2',
       flowState: {
         hasActivePr: workspace.id === 'w2',
         isWorking: false,
@@ -232,6 +216,12 @@ describe('WorkspaceQueryService', () => {
         ciObservation: 'CHECKS_UNKNOWN',
       },
     }));
+    mockGetRuntimeSnapshot.mockReturnValue({
+      phase: 'running',
+      processState: 'alive',
+      activity: 'WORKING',
+      updatedAt: '2026-01-02T00:00:00Z',
+    });
     mockGetAllPendingRequests.mockReturnValue(
       new Map([
         [
@@ -247,11 +237,17 @@ describe('WorkspaceQueryService', () => {
       ])
     );
 
-    const { workspaces: result } = await workspaceQueryService.listForProject('proj-1');
+    const { workspaces: result } = await workspaceQueryService.listForProject('p1');
 
     expect(result).toHaveLength(2);
+    await expect(workspaceQueryService.boardCountsForProject('p1')).resolves.toEqual({
+      working: 0,
+      waiting: 1,
+    });
+    expect((await workspaceQueryService.listForProject('p1')).workspaces).toEqual(result);
     expect(result[0]).toMatchObject({
       id: 'w2',
+      isWorking: true,
       worktreePath: '/tmp/w2',
       kanbanColumn: 'WAITING',
       pendingRequestType: 'user_question',
@@ -267,10 +263,10 @@ describe('WorkspaceQueryService', () => {
     });
     expect(result[1]).toMatchObject({
       id: 'w1',
-      kanbanColumn: 'WAITING',
+      kanbanColumn: 'DONE',
       statusReason: {
-        code: 'NO_SESSION_STARTED',
-        label: 'No session started',
+        code: 'IDLE',
+        label: 'No action needed',
       },
     });
   });
@@ -552,7 +548,7 @@ describe('WorkspaceQueryService', () => {
 
     expect(workspaces[0]?.statusReason).toMatchObject({
       code: 'SESSION_ERROR',
-      label: 'Session error',
+      label: 'Retry after session error',
     });
   });
 

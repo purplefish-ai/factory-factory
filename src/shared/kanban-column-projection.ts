@@ -10,10 +10,8 @@ import type { WorkspaceStatusReasonCode } from '@/shared/workspace-status-reason
  * total `Record` over the code union makes an unmapped code a compile error, so
  * the two cannot drift apart again.
  *
- * WAITING covers user action and queued/background monitoring without an
- * active turn. Monitoring facts alone must not claim that the agent is working.
- * Every status reason has an explicit mapping so new states need a deliberate
- * choice rather than inheriting a misleading activity claim.
+ * WAITING always requires a user action. WORKING includes automated continuations
+ * like CI or queued delivery and does not imply a running agent.
  */
 export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   WorkspaceStatusReasonCode,
@@ -28,17 +26,14 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   FIXING_CI_FAILURES: KanbanColumn.WORKING,
   FIXING_REVIEW_COMMENTS: KanbanColumn.WORKING,
   FIXING_MERGE_CONFLICT: KanbanColumn.WORKING,
-  // This legacy flow fallback does not establish an active verification turn.
-  CHECKING_PR: KanbanColumn.WAITING,
+  CHECKING_PR: KanbanColumn.WORKING,
+  PR_UPDATE_QUEUED: KanbanColumn.WORKING,
+
+  // A user owns the next action.
   PR_RECIPIENT_REQUIRED: KanbanColumn.WAITING,
   PR_UPDATES_PAUSED: KanbanColumn.WAITING,
-  PR_UPDATE_QUEUED: KanbanColumn.WAITING,
   PR_DELIVERY_ERROR: KanbanColumn.WAITING,
   PR_NEEDS_ATTENTION: KanbanColumn.WAITING,
-  // A merged or closed PR whose workspace still runs processes the user owns.
-  BACKGROUND_PROCESSES_RUNNING: KanbanColumn.WAITING,
-
-  // Waiting for user action or another prompt.
   NEEDS_PERMISSION: KanbanColumn.WAITING,
   NEEDS_PLAN_APPROVAL: KanbanColumn.WAITING,
   NEEDS_ANSWER: KanbanColumn.WAITING,
@@ -49,10 +44,9 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   RATCHET_STALLED: KanbanColumn.WAITING,
   READY_TO_MERGE: KanbanColumn.WAITING,
   READY_FOR_REVIEW: KanbanColumn.WAITING,
-  NO_SESSION_STARTED: KanbanColumn.WAITING,
-  READY_FOR_NEXT_PROMPT: KanbanColumn.WAITING,
 
-  // Finished.
+  // No outstanding action. Archive safety is checked separately.
+  IDLE: KanbanColumn.DONE,
   MERGED: KanbanColumn.DONE,
   PR_CLOSED: KanbanColumn.DONE,
 

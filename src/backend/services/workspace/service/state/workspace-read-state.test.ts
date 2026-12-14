@@ -193,7 +193,7 @@ describe('toWorkspaceDerivedStateInput', () => {
     };
     expect(derive(formatArchiveIncompleteMessage('worktree is locked'), true)).toMatchObject({
       kanbanColumn: 'WAITING',
-      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Archive incomplete' },
+      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Finish archiving workspace' },
     });
     expect(derive('Setup script exited with code 1').statusReason.code).toBe('SETUP_FAILED');
     expect(derive('Archive incomplete: setup command failed').statusReason.code).toBe(
@@ -227,7 +227,7 @@ describe('toWorkspaceDerivedStateInput', () => {
       'seed',
       100
     );
-    expect(store.getByWorkspaceId('ws')?.statusReason.code).toBe('READY_FOR_NEXT_PROMPT');
+    expect(store.getByWorkspaceId('ws')?.statusReason.code).toBe('IDLE');
 
     store.upsert(
       'ws',
@@ -300,10 +300,10 @@ describe('toWorkspaceDerivedStateInput', () => {
       expect(entry).toMatchObject(http);
       expect(http).toMatchObject({
         isWorking: busy,
-        kanbanColumn: busy ? 'WORKING' : 'WAITING',
+        kanbanColumn: busy ? 'WORKING' : 'DONE',
         sidebarStatus: { activityState: busy ? 'WORKING' : 'IDLE', ciState: 'NONE' },
         ratchetButtonAnimated: false,
-        statusReason: { code: busy ? 'AGENT_WORKING' : 'READY_FOR_NEXT_PROMPT' },
+        statusReason: { code: busy ? 'AGENT_WORKING' : 'IDLE' },
       });
       // Re-derivation keeps raw busy through a later PR-only update.
       store.upsert('ws', { prCiStatus: 'UNKNOWN' }, 'PR refresh', 400);
@@ -318,7 +318,7 @@ describe('toWorkspaceDerivedStateInput', () => {
       runScriptStatus: 'IDLE' as const,
     },
     { label: 'a running dev server', summary: idle, runScriptStatus: 'RUNNING' as const },
-  ])('keeps a merged PR with $label in Waiting on both paths', ({ summary, runScriptStatus }) => {
+  ])('keeps a merged PR with $label in Done on both paths', ({ summary, runScriptStatus }) => {
     const source: WorkspaceDerivedStateSource = {
       ...raw,
       prUrl: 'https://github.com/o/r/pull/1',
@@ -336,8 +336,8 @@ describe('toWorkspaceDerivedStateInput', () => {
       { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
     );
     expect(http).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING', needsUser: true },
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'MERGED', needsUser: false },
     });
 
     const store = new WorkspaceSnapshotStore();
@@ -362,12 +362,9 @@ describe('toWorkspaceDerivedStateInput', () => {
       'seed',
       100
     );
-    expect(store.getByWorkspaceId('ws')).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING' },
-    });
+    expect(store.getByWorkspaceId('ws')).toMatchObject(http);
 
-    // Once the shell ends and the dev server stops, the card moves to Done.
+    // Stopping background processes leaves placement unchanged.
     store.upsert(
       'ws',
       { sessionSummaries: [idle], runScriptStatus: 'IDLE' },

@@ -36,7 +36,7 @@ describe('KanbanStatusChip', () => {
     'maps the %s tone to the shared status chip treatment',
     (tone, expectedClass) => {
       const markup = renderChip({
-        code: 'READY_FOR_NEXT_PROMPT',
+        code: 'IDLE',
         label: 'Ready',
         tone,
         needsUser: false,

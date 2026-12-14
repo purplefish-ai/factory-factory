@@ -99,7 +99,7 @@ const baseWorkspace = {
   prState: 'NONE',
   prCiStatus: 'UNKNOWN',
   status: 'READY',
-  kanbanColumn: 'WAITING',
+  kanbanColumn: 'DONE',
   isWorking: false,
   initErrorMessage: null,
   ratchetEnabled: true,
@@ -109,10 +109,10 @@ const baseWorkspace = {
   sessionSummaries: [],
   pendingRequestType: null,
   statusReason: {
-    code: 'READY_FOR_NEXT_PROMPT',
-    label: 'Ready for next prompt',
+    code: 'IDLE',
+    label: 'No action needed',
     tone: 'neutral',
-    needsUser: true,
+    needsUser: false,
   },
 } as unknown as WorkspaceWithKanban;
 
@@ -202,7 +202,7 @@ describe('KanbanCard', () => {
     const chips = container.querySelectorAll('[data-testid="kanban-status-chip"]');
 
     expect(chips).toHaveLength(1);
-    expect(chips[0]?.textContent).toBe('Ready for next prompt');
+    expect(chips[0]?.textContent).toBe('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -416,10 +416,10 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it('archives a done workspace at once without asking or counting children', () => {
+  it('archives a merged PR at once without asking or counting children', () => {
     const onArchive = vi.fn();
     const { container, root } = renderCard(
-      { ...baseWorkspace, kanbanColumn: 'DONE' },
+      { ...baseWorkspace, kanbanColumn: 'DONE', prState: 'MERGED' },
       undefined,
       undefined,
       onArchive

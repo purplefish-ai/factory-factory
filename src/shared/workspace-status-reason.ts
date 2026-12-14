@@ -1,5 +1,6 @@
 import type { CIStatus, PRState, RatchetState, WorkspaceStatus } from '@/shared/core';
 import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
+import { kanbanColumnForStatusReason } from './kanban-column-projection';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
@@ -47,11 +48,9 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'CHECKING_PR',
   'MERGED',
   'PR_CLOSED',
-  'BACKGROUND_PROCESSES_RUNNING',
   'READY_TO_MERGE',
   'READY_FOR_REVIEW',
-  'NO_SESSION_STARTED',
-  'READY_FOR_NEXT_PROMPT',
+  'IDLE',
 ] as const;
 
 export type WorkspaceStatusReasonCode = (typeof WORKSPACE_STATUS_REASON_CODES)[number];
@@ -85,11 +84,7 @@ export interface WorkspaceStatusReasonInput {
   hasMergeConflict: boolean;
   dispatchStalled: boolean;
   prMonitoring?: PRMonitoringProjection;
-  /**
-   * Agent background tasks (shells included) or the workspace dev server are
-   * still running. Only a merged or closed PR reads this: it keeps the card out
-   * of Done while something the workspace started is still alive.
-   */
+  /** A live server or shell matters for archive warnings, never for placement. */
   hasBackgroundProcesses: boolean;
 }
 
@@ -98,10 +93,9 @@ type OptionalWorkspaceStatusReason = WorkspaceStatusReason | null;
 function reason(
   code: WorkspaceStatusReasonCode,
   label: string,
-  tone: WorkspaceStatusReasonTone,
-  needsUser = false
+  tone: WorkspaceStatusReasonTone
 ): WorkspaceStatusReason {
-  return { code, label, tone, needsUser };
+  return { code, label, tone, needsUser: kanbanColumnForStatusReason(code) === 'WAITING' };
 }
 
 export function deriveWorkspaceStatusReason(
@@ -109,32 +103,29 @@ export function deriveWorkspaceStatusReason(
 ): WorkspaceStatusReason {
   return (
     deriveArchiveReason(input) ??
-    derivePendingRequestReason(input) ??
-    deriveTerminalPrReason(input) ??
-    deriveSessionErrorReason(input) ??
     deriveLifecycleReason(input) ??
+    derivePendingRequestReason(input) ??
     deriveActiveReason(input) ??
+    deriveSessionErrorReason(input) ??
+    deriveTerminalPrReason(input) ??
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input) ??
-    deriveIdleReason(input)
+    reason('IDLE', 'No action needed', 'neutral')
   );
 }
 
-/**
- * A request the agent is blocked on. It outranks a merged or closed PR: the
- * agent is still waiting on the user, so the card must not sit in Done.
- */
+/** An outstanding request can coexist with work, even after a merge. */
 function derivePendingRequestReason(
   input: WorkspaceStatusReasonInput
 ): OptionalWorkspaceStatusReason {
   switch (input.pendingRequestType) {
     case 'permission_request':
-      return reason('NEEDS_PERMISSION', 'Needs permission', 'attention', true);
+      return reason('NEEDS_PERMISSION', 'Needs permission', 'attention');
     case 'plan_approval':
-      return reason('NEEDS_PLAN_APPROVAL', 'Needs plan approval', 'attention', true);
+      return reason('NEEDS_PLAN_APPROVAL', 'Needs plan approval', 'attention');
     case 'user_question':
-      return reason('NEEDS_ANSWER', 'Needs your answer', 'attention', true);
+      return reason('NEEDS_ANSWER', 'Needs your answer', 'attention');
   }
 
   return null;
@@ -144,7 +135,7 @@ function deriveSessionErrorReason(
   input: WorkspaceStatusReasonInput
 ): OptionalWorkspaceStatusReason {
   if (input.hasSessionRuntimeError) {
-    return reason('SESSION_ERROR', 'Session error', 'danger', true);
+    return reason('SESSION_ERROR', 'Retry after session error', 'danger');
   }
 
   return null;
@@ -163,7 +154,7 @@ function deriveSessionErrorReason(
  */
 function deriveArchiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
   if (input.lifecycle === 'FAILED' && input.archiveIncomplete) {
-    return reason('ARCHIVE_INCOMPLETE', 'Archive incomplete', 'danger', true);
+    return reason('ARCHIVE_INCOMPLETE', 'Finish archiving workspace', 'danger');
   }
   if (input.lifecycle === 'ARCHIVING') {
     return reason('ARCHIVING', 'Archiving', 'working');
@@ -196,7 +187,7 @@ function deriveLifecycleReason(input: WorkspaceStatusReasonInput): OptionalWorks
     return reason('SETTING_UP', 'Setting up workspace', 'working');
   }
   if (input.lifecycle === 'FAILED') {
-    return reason('SETUP_FAILED', 'Setup failed', 'danger', true);
+    return reason('SETUP_FAILED', 'Review setup failure', 'danger');
   }
 
   return null;
@@ -214,20 +205,13 @@ function deriveActiveReason(input: WorkspaceStatusReasonInput): OptionalWorkspac
   return null;
 }
 
-/**
- * The two PR states the automation cannot make progress on by itself.
- *
- * Split out of `derivePrFlowReason` only to keep that function under the
- * cognitive-complexity limit; it runs immediately before it, so the precedence
- * is the same as if these were its first two branches.
- */
 function deriveMonitoringReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
   const config = input.prMonitoring;
-  if (!config?.enabled) {
+  if (!config?.enabled || input.flowPhase === 'NO_PR') {
     return null;
   }
   if ((config.deliveryMode ?? 'MAIN') === 'MAIN' && !config.recipientSessionId) {
-    return reason('PR_RECIPIENT_REQUIRED', 'Choose main conversation', 'attention', true);
+    return reason('PR_RECIPIENT_REQUIRED', 'Choose main conversation', 'attention');
   }
   if (config.pauseReason) {
     return [
@@ -237,8 +221,8 @@ function deriveMonitoringReason(input: WorkspaceStatusReasonInput): OptionalWork
       'LEGACY_FIXER',
       PR_DELIVERY_BLOCKED_PAUSE_REASON,
     ].includes(config.pauseReason)
-      ? reason('PR_DELIVERY_ERROR', 'PR update delivery needs attention', 'danger', true)
-      : reason('PR_UPDATES_PAUSED', 'PR updates paused', 'waiting', true);
+      ? reason('PR_DELIVERY_ERROR', 'Review failed PR delivery', 'danger')
+      : reason('PR_UPDATES_PAUSED', 'Resume PR updates', 'waiting');
   }
   if (config.pendingEventCount) {
     return reason('PR_UPDATE_QUEUED', 'PR update queued for next turn', 'waiting');
@@ -261,59 +245,27 @@ function deriveRatchetTroubleReason(
   }
 
   if (input.ratchetEnabled && input.dispatchStalled) {
-    return reason('PR_DELIVERY_ERROR', 'PR update delivery needs attention', 'attention', true);
+    return reason('PR_DELIVERY_ERROR', 'Review failed PR delivery', 'attention');
   }
 
   if (input.hasMergeConflict) {
-    return reason('MERGE_CONFLICT', 'Merge conflict', 'attention', true);
+    return reason('MERGE_CONFLICT', 'Resolve merge conflict', 'attention');
   }
 
   return null;
 }
 
-/**
- * Terminal PRs describe an idle workspace, but a new chat can still do work.
- *
- * Split out of `derivePrFlowReason`, and run ahead of the rest of the chain
- * except archive state and pending requests, so an idle merged or closed PR is
- * reported as such even when a session error or FAILED lifecycle would
- * otherwise win. Starting or active sessions use the normal
- * lifecycle/activity rules. Background processes keep a terminal PR in
- * Waiting, because the user still owns stopping them.
- */
 function deriveTerminalPrReason(input: WorkspaceStatusReasonInput): OptionalWorkspaceStatusReason {
-  if (input.isWorking || input.isSessionStarting) {
-    return null;
-  }
-
   if (
     input.flowPhase === 'MERGED' ||
     input.prState === 'MERGED' ||
     input.ratchetState === 'MERGED'
   ) {
-    return input.hasBackgroundProcesses
-      ? reason(
-          'BACKGROUND_PROCESSES_RUNNING',
-          'Merged · background processes running',
-          'waiting',
-          true
-        )
-      : reason('MERGED', 'Merged', 'merged');
+    return reason('MERGED', 'Merged', 'merged');
   }
-
   if (input.prState === 'CLOSED') {
-    if (input.hasBackgroundProcesses) {
-      return reason(
-        'BACKGROUND_PROCESSES_RUNNING',
-        'PR closed · background processes running',
-        'waiting',
-        true
-      );
-    }
-    // Closed (unmerged) PRs read as red, matching GitHub and the PR state chips.
     return reason('PR_CLOSED', 'PR closed', 'danger');
   }
-
   return null;
 }
 
@@ -322,11 +274,14 @@ function derivePrFlowReason(input: WorkspaceStatusReasonInput): OptionalWorkspac
     return reason('WAITING_FOR_CI', 'Waiting for CI', 'waiting');
   }
 
-  if (input.flowPhase === 'RATCHET_FIXING') {
+  if (
+    input.flowPhase === 'RATCHET_FIXING' ||
+    (input.flowPhase !== 'NO_PR' && input.ciObservation === 'CHECKS_FAILED')
+  ) {
     if (input.ratchetState === 'REVIEW_PENDING') {
-      return reason('PR_NEEDS_ATTENTION', 'Review feedback awaiting action', 'waiting', true);
+      return reason('PR_NEEDS_ATTENTION', 'Address review feedback', 'waiting');
     }
-    return reason('PR_NEEDS_ATTENTION', 'CI failure awaiting action', 'waiting', true);
+    return reason('PR_NEEDS_ATTENTION', 'Review failing checks', 'waiting');
   }
 
   if (input.flowPhase === 'RATCHET_VERIFY') {
@@ -334,20 +289,12 @@ function derivePrFlowReason(input: WorkspaceStatusReasonInput): OptionalWorkspac
   }
 
   if (input.flowPhase === 'READY' && input.ciObservation === 'CHECKS_PASSED') {
-    return reason('READY_TO_MERGE', 'Ready to merge', 'success', true);
+    return reason('READY_TO_MERGE', 'Ready to merge', 'success');
   }
 
   if (input.flowPhase === 'READY') {
-    return reason('READY_FOR_REVIEW', 'Ready for review', 'neutral', true);
+    return reason('READY_FOR_REVIEW', 'Ready for review', 'neutral');
   }
 
   return null;
-}
-
-function deriveIdleReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
-  if (!input.hasHadSessions) {
-    return reason('NO_SESSION_STARTED', 'No session started', 'neutral', true);
-  }
-
-  return reason('READY_FOR_NEXT_PROMPT', 'Ready for next prompt', 'neutral', true);
 }

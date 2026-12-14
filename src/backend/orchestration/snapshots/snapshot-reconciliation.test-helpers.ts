@@ -117,9 +117,9 @@ export function createSnapshotEntry(
     ciObservation: 'NOT_FETCHED',
     ratchetButtonAnimated: false,
     statusReason: {
-      code: 'READY_FOR_NEXT_PROMPT',
-      label: 'Ready for next prompt',
-      tone: 'neutral',
+      code: 'PR_DELIVERY_ERROR',
+      label: 'Review failed PR delivery',
+      tone: 'danger',
       needsUser: true,
     },
     fieldTimestamps: {

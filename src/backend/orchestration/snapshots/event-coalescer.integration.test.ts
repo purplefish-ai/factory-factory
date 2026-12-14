@@ -8,7 +8,7 @@ describe('authoritative Ratchet projection integration', () => {
     vi.useRealTimers();
   });
 
-  it('keeps a resumed queued PR update waiting until a session starts working', () => {
+  it('shows resumed PR delivery as Working without claiming agent activity', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(1000));
 
@@ -71,6 +71,10 @@ describe('authoritative Ratchet projection integration', () => {
       { immediate: true }
     );
 
-    expect(store.getByWorkspaceId('ws-1')?.kanbanColumn).toBe('WAITING');
+    expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+      kanbanColumn: 'WORKING',
+      isWorking: false,
+      statusReason: { code: 'PR_UPDATE_QUEUED', needsUser: false },
+    });
   });
 });
