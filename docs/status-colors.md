@@ -56,8 +56,9 @@ mix of kinds or an unknown kind uses the `attention` tone's own bell.
 An async question keeps the amber icon. A small running dot indicates that the
 same chat is still working. It disappears when work ends, even if the question
 remains open. A blocking request never shows that dot. A separate blue dot
-beside the workspace name marks an unread request. Opening the request clears
-only the blue dot.
+beside the workspace name uses the `info` token (`bg-info`) for an unread chat
+request or session error. Opening the chat clears only the blue dot. Workspace
+and PR statuses alone never show an unread dot.
 
 ## Callouts and chips
 

@@ -352,7 +352,7 @@ export function useTranscriptScroll(
       messages.length &&
       history &&
       history.enabled !== false &&
-      (history.status === 'idle' || history.status === 'loading')
+      history.status !== 'complete'
     ) {
       if (history.status === 'idle') {
         history.loadOlder();

@@ -433,7 +433,7 @@ it('marks only the displayed inference done, even after a transcript reload or l
     services: { sessionDataService: data },
   } = createDefaultApplicationDependencies();
   await data.reserveAction('one', first);
-  await data.acceptAction('one', first, action);
+  expect(await data.acceptAction('one', first, action)).toBe(true);
   await data.reserveAction('two', next);
   await data.acceptAction('two', next, action);
   const get = (id: string) => agentSessionAccessor.findById(id);
@@ -445,7 +445,7 @@ it('marks only the displayed inference done, even after a transcript reload or l
     actionTurnId: null,
     updatedAt: original?.updatedAt,
   });
-  expect(await agentSessionAccessor.acceptAction('one', first, action)).toBe(false);
+  expect(await data.acceptAction('one', first, action)).toBe(false);
   expect((await get('two'))?.inferredAction).toEqual(action);
   await data.reserveAction('one', next);
   expect(await data.dismissInferredAction('one', next.turnId)).toBe(false);

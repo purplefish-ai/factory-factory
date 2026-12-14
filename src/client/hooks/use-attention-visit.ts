@@ -35,9 +35,9 @@ function receipt(row: AttentionRow | undefined, chat?: string | null) {
       ? { owner: session.sessionId, id: ['action', action.turnId ?? action.timestamp] }
       : null;
   }
-  const owner =
-    code === 'SESSION_ERROR' ? findWorkspaceSessionRuntimeError(sessions)?.sessionId : undefined;
-  if (owner && chat !== undefined && chat !== owner) {
+  // Workspace and PR statuses can require attention without a chat to read.
+  const owner = code === 'SESSION_ERROR' && findWorkspaceSessionRuntimeError(sessions)?.sessionId;
+  if (!owner || (chat !== undefined && chat !== owner)) {
     return null;
   }
   return { owner, id: [code, row.waitingSince] };
@@ -46,7 +46,7 @@ function receipt(row: AttentionRow | undefined, chat?: string | null) {
 const schema = z.string();
 function useReceipt(row: AttentionRow | undefined, chat?: string | null) {
   const request = receipt(row, chat);
-  const key = request ? `workspace-attention-seen:${row?.id}:${request.owner ?? ''}` : null;
+  const key = request ? `workspace-attention-seen:${row?.id}:${request.owner}` : null;
   const [seen, setSeen] = usePersistedState(key, schema, '', { format: 'text', crossTab: true });
   return { seen, setSeen, id: request ? JSON.stringify(request.id) : null };
 }

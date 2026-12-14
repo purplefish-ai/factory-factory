@@ -237,9 +237,11 @@ class SessionDataImplementation {
     source: SessionActionSource,
     action: NonNullable<SessionSummary['inferredAction']>
   ) {
-    if (await agentSessionAccessor.acceptAction(id, source, action)) {
+    const accepted = await agentSessionAccessor.acceptAction(id, source, action);
+    if (accepted) {
       sessionDomainService.emit('inferred_action_changed', { sessionId: id });
     }
+    return accepted;
   }
 
   findWorkspaceMetadataContext(id: string) {

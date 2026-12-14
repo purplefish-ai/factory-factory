@@ -29,7 +29,6 @@ describe('workspace action validation', () => {
     {},
     { ...decision, evidence: ' ' },
     { ...decision, evidence: '?' },
-    { ...decision, evidence: 'e' },
     { ...decision, text: 'Want me to make a chart?' },
     { ...decision, text: 'Would you like to see a demo?' },
     { ...decision, text: 'Confirm password example' },
@@ -40,6 +39,10 @@ describe('workspace action validation', () => {
     { ...decision, text: 'Run `git status`' },
   ])('rejects unsupported or unsafe suggestions %o', (value) => {
     expect(validateWorkspaceAction(value, final)).toBeNull();
+  });
+  it('rejects a long enough excerpt without enough letters or digits', () => {
+    const evidence = '... A? ...';
+    expect(validateWorkspaceAction({ ...decision, evidence }, evidence)).toBeNull();
   });
   it('keeps conditional confirmation requests', () => {
     const evidence = 'If you want to proceed, confirm the branch name.';

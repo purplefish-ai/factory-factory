@@ -19,13 +19,15 @@ activity and PR state inside a ready workspace. A request keeps its chat,
 identity and timestamp across progress updates. The provider determines whether
 work can continue while the request is open.
 
-Starting or running sessions stay in Working even if the PR closes or merges.
-With no active session or outstanding request, a closed or merged PR goes to
-Done even when background processes are running. A ready workspace without a
-chat or other action also belongs in Done. At rest, concrete recovery steps and
-PR decisions come first. Only a supported action from the current final reply
-can add another reason to step in. A model may summarize the action. It cannot
-approve it, send a reply or start work.
+Without an explicit request, starting or running sessions stay in Working even
+if the PR closes or merges. At rest, a session error or a supported action from
+the current final reply keeps the workspace in Needs attention after a merge or
+closure. Otherwise the workspace goes to Done, even with background processes
+running. A ready workspace without a chat or other action also belongs in Done.
+
+For open PRs, concrete recovery steps and PR decisions take precedence over
+inferred actions. A model may summarize an action. It cannot approve it, send a
+reply or start work.
 
 Order the visible needs by when they arose. Reading or streaming progress does
 not reorder them. If an older status has no recorded start time, use workspace

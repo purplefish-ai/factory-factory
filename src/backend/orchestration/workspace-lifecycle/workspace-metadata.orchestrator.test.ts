@@ -424,7 +424,7 @@ describe('completed-turn actions', () => {
     }
   );
 
-  it('releases an unqueued turn without touching a later one', async () => {
+  it('releases a reservation when the session lookup returns no chat', async () => {
     const { service, history, dependencies } = setup();
     history.push(finalReply);
     dependencies.findSession.mockResolvedValue(null);
@@ -433,6 +433,46 @@ describe('completed-turn actions', () => {
       's',
       dependencies.reserveAction.mock.calls[0]?.[1].turnId
     );
+  });
+
+  it.each([true, false])(
+    'retires the replaced turn when its replacement reserves an action: %s',
+    async (reserved) => {
+      const { service, history, dependencies, result } = setup();
+      history.push(finalReply);
+      await service.schedule('s');
+      dependencies.reserveAction.mockResolvedValueOnce(reserved);
+      dependencies.generate.mockResolvedValue({ ...result, action: proposal });
+      history.push({ ...finalReply, uuid: 'new-reply' });
+      await service.schedule('s');
+      await service.run(signal());
+      const [previous, current] = dependencies.reserveAction.mock.calls;
+      expect(dependencies.releaseAction).toHaveBeenCalledExactlyOnceWith('s', previous?.[1].turnId);
+      if (reserved) {
+        expect(dependencies.acceptAction).toHaveBeenCalledExactlyOnceWith(
+          's',
+          current?.[1],
+          expect.objectContaining({ sourceMessageId: 'new-reply' })
+        );
+      } else {
+        expect(dependencies.acceptAction).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('releases a validated action if its conditional write is rejected', async () => {
+    const { service, history, dependencies, result } = setup();
+    history.push(finalReply);
+    dependencies.generate.mockResolvedValue({ ...result, action: proposal });
+    dependencies.acceptAction.mockResolvedValueOnce(false);
+    await service.schedule('s');
+    await service.run(signal());
+    expect(dependencies.acceptAction).toHaveBeenCalledOnce();
+    expect(dependencies.releaseAction).toHaveBeenCalledExactlyOnceWith(
+      's',
+      dependencies.reserveAction.mock.calls[0]?.[1].turnId
+    );
+    expect(dependencies.accept).toHaveBeenCalledOnce();
   });
 
   it('classifies concurrent chats immediately, coalesces naming and discards evidence', async () => {

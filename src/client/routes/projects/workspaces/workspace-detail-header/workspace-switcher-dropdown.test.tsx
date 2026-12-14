@@ -5,6 +5,8 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
+import type { SessionSummary } from '@/shared/session-runtime';
+import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 import { WorkspaceSwitcherDropdown } from './workspace-switcher-dropdown';
 
 const queryState = vi.hoisted(() => ({
@@ -14,6 +16,11 @@ const queryState = vi.hoisted(() => ({
     createdAt: string;
     kanbanColumn: 'WAITING' | 'WORKING' | 'DONE';
     pendingRequestType: string | null;
+    statusReason?: WorkspaceStatusReason;
+    sessionSummaries?: Pick<
+      SessionSummary,
+      'sessionId' | 'pendingTarget' | 'pendingRequestType' | 'inferredAction'
+    >[];
   }[],
 }));
 
@@ -77,11 +84,28 @@ describe('WorkspaceSwitcherDropdown', () => {
   it('uses oldest-first order across recovery actions and requests', () => {
     queryState.workspaces = [
       {
-        id: 'idle',
+        id: 'recovery',
         name: 'Retry provider',
         createdAt: '2026-01-01',
         kanbanColumn: 'WAITING',
         pendingRequestType: null,
+        statusReason: {
+          code: 'TURN_ACTION',
+          label: 'Retry provider',
+          tone: 'attention',
+          needsUser: true,
+        },
+        sessionSummaries: [
+          {
+            sessionId: 'failed',
+            inferredAction: {
+              kind: 'recovery',
+              text: 'Retry provider',
+              sourceMessageId: 'reply',
+              timestamp: '2026-01-05T12:00:00Z',
+            },
+          },
+        ],
       },
       {
         id: 'pending',
@@ -89,6 +113,18 @@ describe('WorkspaceSwitcherDropdown', () => {
         createdAt: '2026-01-02',
         kanbanColumn: 'WAITING',
         pendingRequestType: 'plan_approval',
+        sessionSummaries: [
+          {
+            sessionId: 'review',
+            pendingRequestType: 'plan_approval',
+            pendingTarget: {
+              requestId: 'plan',
+              delivery: 'blocking',
+              preview: null,
+              timestamp: '2026-01-04T12:00:00Z',
+            },
+          },
+        ],
       },
       {
         id: 'working',
@@ -113,7 +149,7 @@ describe('WorkspaceSwitcherDropdown', () => {
         <WorkspaceSwitcherDropdown
           projectSlug="factory-factory"
           projectId="project-1"
-          currentWorkspaceId="idle"
+          currentWorkspaceId="recovery"
           currentWorkspaceName="Workspace"
           currentBranchName="feature/idle"
         />
@@ -126,7 +162,7 @@ describe('WorkspaceSwitcherDropdown', () => {
       'Done · 1',
     ]);
     expect(labels[0]?.parentElement?.textContent).toBe(
-      'Needs attention · 2Retry providerReview requested'
+      'Needs attention · 2Review requestedRetry provider'
     );
     expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Open workspace menu (Needs attention 2 · Working 1)'

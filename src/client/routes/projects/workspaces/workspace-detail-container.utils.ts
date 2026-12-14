@@ -49,8 +49,7 @@ function liveRequest(
   options: BuildSessionSummariesOptions,
   existing: WorkspaceSessionRuntimeSummary | undefined
 ) {
-  // A replacement form is available live before its snapshot preview arrives.
-  // Show a generic question briefly rather than link to the previous form.
+  // Keep the live request type and clear the old link until the snapshot catches up.
   return {
     pendingTarget:
       options.livePendingRequestType === undefined ||

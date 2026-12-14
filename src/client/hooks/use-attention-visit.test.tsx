@@ -109,9 +109,41 @@ it('keys a decision by turn even if its transcript message is rehydrated', () =>
   unmount();
 });
 
-it('keeps the same recovery seen until the next occurrence', () => {
+it.each(['PR_UPDATES_PAUSED', 'READY_TO_MERGE', 'READY_FOR_REVIEW'] as const)(
+  'does not mark a workspace status as an unread request for %s',
+  (code) => {
+    const { render, unmount } = renderVisit();
+    const item: AttentionRow = {
+      ...row,
+      pendingRequestType: null,
+      waitingSince: timestamp,
+      statusReason: { code, label: 'Review PR', tone: 'attention', needsUser: true },
+    };
+    expect(render(item)).toBe('seen');
+    expect(localStorage.length).toBe(0);
+    expect(render({ ...item, waitingSince: '2026-12-02T00:00:00Z' })).toBe('seen');
+    unmount();
+  }
+);
+
+it('keeps a chat error seen until its next occurrence', () => {
   const { render, unmount } = renderVisit();
-  const item = { ...row, pendingRequestType: null, waitingSince: timestamp };
+  const item: AttentionRow = {
+    ...row,
+    pendingRequestType: null,
+    waitingSince: timestamp,
+    statusReason: { code: 'SESSION_ERROR', label: 'Retry', tone: 'danger', needsUser: true },
+    sessionSummaries: [
+      {
+        ...request('one'),
+        pendingRequestType: null,
+        pendingTarget: null,
+        runtimePhase: 'error',
+        errorMessage: 'Provider unavailable',
+      },
+    ],
+  };
+  expect(render(item, 'other')).toBe('unread');
   expect(render(item)).toBe('seen');
   expect(render({ ...item, waitingSince: '2026-12-02T00:00:00Z' })).toBe('unread');
   unmount();

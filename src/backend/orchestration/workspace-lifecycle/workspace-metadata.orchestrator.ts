@@ -211,6 +211,10 @@ export class WorkspaceMetadataOrchestrator {
       if (!latest || latest.sequence < sequence) {
         this.latestSchedules.set(session.workspaceId, { sequence, sessionId, at: this.now() });
       }
+      const previous = this.pending.get(sessionId);
+      if (previous) {
+        this.discard(previous);
+      }
       this.pending.set(sessionId, {
         workspaceId: session.workspaceId,
         actionSource,
@@ -419,16 +423,15 @@ export class WorkspaceMetadataOrchestrator {
       return false;
     }
     const action = validateWorkspaceAction(candidate, final.content);
-    if (action) {
-      const timestamp = Date.parse(final.timestamp);
-      await this.dependencies.acceptAction(entry.sessionId, source, {
-        ...action,
-        sourceMessageId: latest?.sourceMessageId ?? source.sourceMessageId,
-        timestamp: new Date(Number.isFinite(timestamp) ? timestamp : this.now()).toISOString(),
-      });
-      return true;
+    if (!action) {
+      return false;
     }
-    return false;
+    const timestamp = Date.parse(final.timestamp);
+    return this.dependencies.acceptAction(entry.sessionId, source, {
+      ...action,
+      sourceMessageId: latest?.sourceMessageId ?? source.sourceMessageId,
+      timestamp: new Date(Number.isFinite(timestamp) ? timestamp : this.now()).toISOString(),
+    });
   }
 
   private hasCapturedSource(sessionId: string, sourceMessageId: string): boolean {
