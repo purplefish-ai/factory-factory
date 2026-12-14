@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import type { ProjectIssuesStatus } from '@/client/features/project-issues/use-project-issues';
@@ -222,8 +222,18 @@ async function renderSidebar(data: AppNavigationData) {
 
 it('reveals the same active workspace after a row is inserted above it', async () => {
   const scroll = vi.fn();
-  const previous = HTMLElement.prototype.scrollIntoView;
-  HTMLElement.prototype.scrollIntoView = scroll;
+  const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+  onTestFinished(() => {
+    if (previous) {
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scroll,
+  });
   const active = { ...workspaces[0]!, kanbanColumn: 'DONE' as const };
   const data = { ...navData, currentWorkspaceId: active.id, serverWorkspaces: [active] };
   const view = await renderSidebar(data);
@@ -236,7 +246,6 @@ it('reveals the same active workspace after a row is inserted above it', async (
     expect(scroll).toHaveBeenCalledTimes(2);
   } finally {
     await view.unmount();
-    HTMLElement.prototype.scrollIntoView = previous;
   }
 });
 
