@@ -1,6 +1,16 @@
 import type { SessionProvider, SessionStatus, WorkspaceStatus } from '@/shared/core';
 import type { PRTarget } from '@/shared/pr-monitoring';
 
+export interface SessionActionTarget {
+  sourceHash: string;
+  sourceMessageId: string;
+}
+export interface SessionActionSource extends SessionActionTarget {
+  turnId: string;
+  prNumbers?: number[];
+  prRelated?: boolean;
+}
+
 /** A provider history reservation remains hidden until its first attach commits. */
 export const PENDING_PROVIDER_HISTORY_WORKFLOW = 'provider-history-pending';
 
@@ -27,6 +37,8 @@ export interface AgentSessionRecord {
   providerProjectPath: string | null;
   providerProcessPid: number | null;
   providerMetadata: unknown;
+  actionTurnId?: string | null;
+  inferredAction?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }

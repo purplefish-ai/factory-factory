@@ -242,9 +242,41 @@ export const ChatContent = memo(function ChatContent({
   const request = pendingRequest.request;
   const permissionRequestId = request.type === 'permission' ? request.request.requestId : null;
   const pendingRequestType = getChatPendingRequestType(request, runtime);
+  const asyncQuestion =
+    request.type === 'question' &&
+    request.request.delivery === 'async' &&
+    pendingRequestType === 'user_question';
   const isPlanApproval = pendingRequestType === 'plan_approval';
 
   const { inputRef } = composer;
+  const promptArea = useRef<HTMLDivElement>(null);
+  const focusedNavigation = useRef<string | null>(null);
+  const { requestAnchor, ready, active } = transcript.scroll;
+  const presentedId = request.type === 'none' ? null : request.request.requestId;
+  useEffect(() => {
+    if (
+      !active ||
+      !ready ||
+      loadingSession ||
+      !requestAnchor ||
+      requestAnchor.requestId !== presentedId ||
+      focusedNavigation.current === requestAnchor.navigationKey
+    ) {
+      return;
+    }
+    // Focus the card itself. A subsequent Enter must never approve a tool.
+    const frame = requestAnimationFrame(() => {
+      const card = promptArea.current?.querySelector<HTMLElement>(
+        '[role="form"], [role="alertdialog"]'
+      );
+      if (card) {
+        focusedNavigation.current = requestAnchor.navigationKey;
+        card.focus({ preventScroll: true });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [active, ready, loadingSession, requestAnchor, presentedId]);
+
   useEffect(() => {
     if (!(isPlanApproval && permissionRequestId)) {
       return;
@@ -262,7 +294,7 @@ export const ChatContent = memo(function ChatContent({
     displayStartingState,
     running,
     promptInFlight,
-    pendingRequestType,
+    pendingRequestType: asyncQuestion ? null : pendingRequestType,
     sessionPhase: status.phase,
     sessionRuntime: runtime,
     messageCount: transcript.messages.length,
@@ -314,6 +346,7 @@ export const ChatContent = memo(function ChatContent({
         sessionId={sessionId}
         thinkingInFooter
         activeHook={runtime.activeHook}
+        asyncQuestion={asyncQuestion}
         pendingRequestType={runtime.phase === 'running' ? pendingRequestType : null}
         header={header}
         workspaceId={workspace.workspaceId}
@@ -350,7 +383,10 @@ export const ChatContent = memo(function ChatContent({
         onDraftFollowup={onDraftFollowup}
         initBanner={workspace.initBanner}
       />
-      <div className="z-20 flex max-h-full min-h-0 flex-col border-t bg-background pb-safe">
+      <div
+        ref={promptArea}
+        className="z-20 flex max-h-full min-h-0 flex-col border-t bg-background pb-safe"
+      >
         {agentError && <AgentErrorStrip className="shrink-0" {...agentError} />}
         <PermissionPrompt
           permission={request.type === 'permission' ? request.request : null}

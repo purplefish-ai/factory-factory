@@ -6,7 +6,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScrollToBottom } from './chat-transcript';
 import { createTranscriptPositioner } from './transcript-scroll-position';
 import type { TranscriptScrollState } from './transcript-scroll.types';
-import { useTranscriptScroll } from './use-transcript-scroll';
+import type { TranscriptHistoryControls } from './use-transcript-history';
+import { requestRowKey, useTranscriptScroll } from './use-transcript-scroll';
 
 // Keep the real engine's options and element cache, without mounting its own
 // observers: these tests drive row measurements explicitly.
@@ -267,7 +268,7 @@ function SendProbe({
   return null;
 }
 
-it('resumes following on a send request, but preserves reading on ordinary renders', async () => {
+function stubAnimationFrames() {
   const frames = new Map<number, FrameRequestCallback>();
   let frameId = 0;
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
@@ -275,13 +276,17 @@ it('resumes following on a send request, but preserves reading on ordinary rende
     return frameId;
   });
   vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
-  const flushFrame = () => {
+  return () => {
     const callbacks = [...frames.values()];
     frames.clear();
     for (const callback of callbacks) {
       callback(0);
     }
   };
+}
+
+it('resumes following on a send request, but preserves reading on ordinary renders', async () => {
+  const flushFrame = stubAnimationFrames();
   Object.defineProperty(viewport, 'scrollHeight', { get: () => 1200 });
   Object.defineProperty(viewport, 'clientHeight', { get: () => 400 });
   await act(() => root.render(<SendProbe />));
@@ -316,3 +321,141 @@ it('keeps the scroll controller active when history anchoring changes', async ()
   await act(() => root.render(<SendProbe anchorHeaderToContent request={{}} />));
   expect(state?.intent).toBe('following');
 });
+
+it('finds the linked tool or recorded answer before falling back to the last agent result', () => {
+  const anchor = { navigationKey: 'visit', requestId: 'question' };
+  const result = { id: 'result', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+  const rows = [
+    {
+      id: 'sequence',
+      type: 'tool_sequence' as const,
+      pairedCalls: [{ id: 'call', name: 'ask', input: {}, status: 'pending' as const }],
+    },
+    result,
+    { ...result, id: 'queued', source: 'user' as const },
+  ];
+  expect(requestRowKey(rows, { ...anchor, toolUseId: 'call' })).toBe('sequence');
+  expect(requestRowKey(rows, anchor)).toBe('result');
+  expect(
+    requestRowKey([...rows, { ...result, id: 'newer' }], {
+      navigationKey: 'visit',
+      messageId: 'result',
+    })
+  ).toBe('result');
+  expect(
+    requestRowKey(
+      [
+        {
+          ...result,
+          id: 'answer',
+          message: {
+            type: 'question_response',
+            questionResponse: {
+              requestId: 'question',
+              toolUseId: 'call',
+              status: 'answered',
+              questions: [],
+            },
+          },
+        },
+        ...rows,
+      ],
+      anchor
+    )
+  ).toBe('answer');
+});
+
+it('anchors only after hydration and only once per navigation, including repeated links', async () => {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  Object.defineProperty(viewport, 'clientHeight', { value: 400 });
+  function Navigation({
+    visit,
+    ready = true,
+    send,
+  }: {
+    visit: string;
+    ready?: boolean;
+    send?: object;
+  }) {
+    const result = { id: 'result', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+    ({ state } = useTranscriptScroll(
+      viewport,
+      ['result'],
+      {
+        identity: 'chat',
+        active: true,
+        ready,
+        initialIntent: 'following',
+        initialPosition: null,
+        requestAnchor: { navigationKey: visit, requestId: 'request' },
+        followRequest: send,
+      },
+      false,
+      [result]
+    ));
+    return null;
+  }
+  await act(() => root.render(<Navigation visit="first" ready={false} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="first" />));
+  expect(state?.intent).toBe('reading');
+  const send = {};
+  await act(() => root.render(<Navigation visit="first" send={send} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="first" send={send} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="second" send={send} />));
+  expect(state?.intent).toBe('reading');
+});
+
+it.each([true, false])(
+  'retries the same navigation before falling back when history is exhausted (found: %s)',
+  async (found) => {
+    const flushFrame = stubAnimationFrames();
+    Object.defineProperty(viewport, 'clientHeight', { value: 400 });
+    const loadOlder = vi.fn();
+    const requestAnchor = { navigationKey: 'visit', messageId: 'older' };
+    const latest = { id: 'latest', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+    const initial = [latest];
+    const loaded = found ? [{ ...latest, id: 'older', order: 1 }, latest] : initial;
+    function Navigation({ history }: { history: TranscriptHistoryControls }) {
+      const rows = history.status === 'complete' ? loaded : initial;
+      ({ state } = useTranscriptScroll(
+        viewport,
+        rows.map((item) => item.id),
+        {
+          identity: 'chat',
+          active: true,
+          ready: true,
+          initialIntent: 'following',
+          initialPosition: null,
+          history,
+          requestAnchor,
+        },
+        false,
+        rows
+      ));
+      return null;
+    }
+    const renderHistory = (status: TranscriptHistoryControls['status']) =>
+      act(() => root.render(<Navigation history={{ status, loadOlder, enabled: true }} />));
+    await renderHistory('idle');
+    expect(loadOlder).toHaveBeenCalledOnce();
+    await renderHistory('loading');
+    await renderHistory('error');
+    expect(loadOlder).toHaveBeenCalledOnce();
+    expect(state?.intent).toBe('following');
+    await renderHistory('loading');
+    await renderHistory('complete');
+    expect(loadOlder).toHaveBeenCalledOnce();
+    const positioner = vi.mocked(createTranscriptPositioner).mock.results.at(-1)?.value;
+    const restore = vi
+      .spyOn(positioner, 'restore')
+      .mockReturnValue({ measured: true, reached: true });
+    await act(flushFrame);
+    expect(restore).toHaveBeenCalledWith(
+      expect.objectContaining({ anchor: { key: found ? 'older' : 'latest', offset: 0 } })
+    );
+  }
+);

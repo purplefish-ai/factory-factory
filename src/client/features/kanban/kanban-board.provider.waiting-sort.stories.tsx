@@ -27,6 +27,7 @@ export const WaitingSort: Story = {
               ...baseWorkspace,
               kanbanColumn: 'WAITING',
               id: 'older-created',
+              waitingSince: '2026-11-03T12:00:00Z',
               name: 'Recent message',
               createdAt: new Date('2026-11-01'),
               lastActivityAt: '2026-11-04T12:00:00Z',
@@ -35,6 +36,7 @@ export const WaitingSort: Story = {
               ...baseWorkspace,
               kanbanColumn: 'WAITING',
               id: 'newer-created',
+              waitingSince: '2026-11-04T12:00:00Z',
               name: 'Recent creation',
               createdAt: new Date('2026-11-03'),
               lastActivityAt: '2026-11-03T12:00:00Z',
@@ -75,9 +77,9 @@ export const WaitingSort: Story = {
     await expect(doneIds()).toEqual(['done-latest-message', 'done-newer-created']);
     await expect(ids()).toEqual(['older-created', 'newer-created']);
     await expect(canvas.queryByText(/Waiting since/)).not.toBeInTheDocument();
-    await userEvent.click(canvas.getByRole('button', { name: 'Waiting sort order' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Needs attention sort order' }));
     const body = within(canvasElement.ownerDocument.body);
-    await expect(body.getByRole('menuitemradio', { name: 'Latest message' })).toHaveAttribute(
+    await expect(body.getByRole('menuitemradio', { name: 'Oldest first' })).toHaveAttribute(
       'aria-checked',
       'true'
     );
@@ -85,7 +87,7 @@ export const WaitingSort: Story = {
     await expect(ids()).toEqual(['newer-created', 'older-created']);
     await expect(doneIds()).toEqual(['done-latest-message', 'done-newer-created']);
     await expect(readStorageItem('kanban-waiting-sort-order')).toBe('created');
-    await userEvent.click(canvas.getByRole('button', { name: 'Waiting sort order' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Needs attention sort order' }));
     await expect(body.getByRole('menuitemradio', { name: 'Created' })).toHaveAttribute(
       'aria-checked',
       'true'
@@ -101,10 +103,12 @@ export const PhoneWaitingSort: Story = {
   play: async (context) => {
     await WaitingSort.play?.(context);
     const canvas = within(context.canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Waiting sort order' })).toBeVisible();
-    await expect(canvas.getByRole('heading', { name: 'Waiting' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Needs attention sort order' })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Needs attention' })).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: /Working/ }));
-    await expect(canvas.getByRole('button', { name: 'Waiting sort order' })).toBeInTheDocument();
+    await expect(
+      canvas.getByRole('button', { name: 'Needs attention sort order' })
+    ).toBeInTheDocument();
   },
 };
 
@@ -120,7 +124,7 @@ export const NarrowPhoneWaitingSort: Story = {
   play: async (context) => {
     await WaitingSort.play?.(context);
     const canvas = within(context.canvasElement);
-    const sort = canvas.getByRole('button', { name: 'Waiting sort order' });
+    const sort = canvas.getByRole('button', { name: 'Needs attention sort order' });
     const row = sort.parentElement!;
     const bounds = row.getBoundingClientRect();
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);

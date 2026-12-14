@@ -53,7 +53,6 @@ const navData: AppNavigationData = {
   serverWorkspaces: workspaces,
   reviewCount: 0,
   agentsSummary: undefined,
-  needsAttention: () => false,
   currentWorkspaceId: undefined,
 };
 
@@ -125,7 +124,7 @@ it('re-renders only the workspace row whose snapshot changed', async () => {
     [...container.querySelectorAll('[data-sidebar="group-label"]')].map(
       (label) => label.textContent
     )
-  ).toEqual(['Working', 'Waiting', 'Done']);
+  ).toEqual(['Needs attention', 'Working', 'Done']);
   rowRenders.mockClear();
 
   // A workspace snapshot replaces one row object and keeps the others.
@@ -169,7 +168,7 @@ it('keeps workspace groups above Todo when assigned issues are present', async (
       [...container.querySelectorAll('[data-sidebar="group-label"]')].map(
         (label) => label.textContent
       )
-    ).toEqual(['Working', 'Waiting', 'Done', 'Todo']);
+    ).toEqual(['Needs attention', 'Working', 'Done', 'Todo']);
   } finally {
     await act(() => root.unmount());
   }

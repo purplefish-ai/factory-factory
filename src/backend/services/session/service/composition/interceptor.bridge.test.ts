@@ -40,6 +40,7 @@ describe('sessionInterceptorBridge', () => {
       },
       {
         source: 'assistant',
+        id: 'source-reply',
         timestamp: '2026-02-27T00:01:00.000Z',
         message: {
           type: 'assistant',
@@ -79,6 +80,7 @@ describe('sessionInterceptorBridge', () => {
       },
       {
         type: 'assistant',
+        uuid: 'source-reply',
         content: 'chunk one\nchunk two',
         timestamp: '2026-02-27T00:01:00.000Z',
       },
@@ -89,4 +91,57 @@ describe('sessionInterceptorBridge', () => {
       },
     ]);
   });
+});
+
+it('keeps interactive fields, answers and tool output out of metadata input', () => {
+  const timestamp = '2026-10-02T12:00:00Z';
+  mocks.getTranscriptSnapshot.mockReturnValue([
+    {
+      source: 'agent',
+      id: 'tool',
+      timestamp,
+      message: {
+        type: 'assistant',
+        message: {
+          content: [
+            {
+              type: 'tool_use',
+              name: 'AskUserQuestion',
+              input: { questions: [{ question: 'Private prompt', isSecret: true }] },
+            },
+          ],
+        },
+      },
+    },
+    {
+      source: 'agent',
+      id: 'answer',
+      timestamp,
+      message: {
+        type: 'question_response',
+        questionResponse: { questions: [{ answers: ['private answer'] }] },
+      },
+    },
+    {
+      source: 'agent',
+      id: 'tool-output',
+      timestamp,
+      message: {
+        type: 'user',
+        message: { content: [{ type: 'tool_result', content: 'private output' }] },
+      },
+    },
+    {
+      source: 'agent',
+      id: 'final',
+      timestamp,
+      message: {
+        type: 'assistant',
+        message: { content: [{ type: 'text', text: 'Report delivered.' }] },
+      },
+    },
+  ]);
+  expect(sessionInterceptorBridge.getSessionConversationHistory('s', '')).toEqual([
+    { type: 'assistant', uuid: 'final', timestamp, content: 'Report delivered.' },
+  ]);
 });

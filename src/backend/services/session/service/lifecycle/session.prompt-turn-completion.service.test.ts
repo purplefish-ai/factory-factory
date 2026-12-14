@@ -21,11 +21,11 @@ describe('SessionPromptTurnCompletionService', () => {
       const service = new SessionPromptTurnCompletionService();
       service.setHandler(handler);
 
-      service.schedule('session-1');
+      service.schedule('session-1', true);
 
       expect(handler).not.toHaveBeenCalled();
       await vi.runOnlyPendingTimersAsync();
-      expect(handler).toHaveBeenCalledWith('session-1');
+      expect(handler).toHaveBeenCalledWith('session-1', true);
     } finally {
       vi.useRealTimers();
     }
@@ -38,7 +38,7 @@ describe('SessionPromptTurnCompletionService', () => {
       const service = new SessionPromptTurnCompletionService();
       service.setHandler(handler);
 
-      service.schedule('session-1');
+      service.schedule('session-1', true);
       service.clearSession('session-1');
 
       await vi.runOnlyPendingTimersAsync();
@@ -55,8 +55,8 @@ describe('SessionPromptTurnCompletionService', () => {
       const service = new SessionPromptTurnCompletionService();
       service.setHandler(handler);
 
-      service.schedule('session-1');
-      service.schedule('session-2');
+      service.schedule('session-1', true);
+      service.schedule('session-2', false);
       service.setHandler(null);
 
       await vi.runOnlyPendingTimersAsync();
@@ -72,7 +72,7 @@ describe('SessionPromptTurnCompletionService', () => {
       const service = new SessionPromptTurnCompletionService();
       service.setHandler(vi.fn().mockRejectedValue(new Error('dispatch failed')));
 
-      service.schedule('session-1');
+      service.schedule('session-1', true);
       await vi.runOnlyPendingTimersAsync();
 
       expect(mockWarn).toHaveBeenCalledWith(

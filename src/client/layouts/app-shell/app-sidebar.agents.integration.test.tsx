@@ -18,9 +18,6 @@ vi.mock('@/client/data/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({}),
 }));
 vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
-  useWorkspaceAttention: () => () => false,
-}));
 vi.mock('@/client/features/project-issues/use-project-issues', () => ({
   useProjectIssues: () => ({ issues: [] }),
 }));

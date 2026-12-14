@@ -29,7 +29,7 @@ export const WorkspaceFamily: Story = {
   play: async ({ canvas, canvasElement }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Navigate workspace family' }));
     const menu = await within(canvasElement.ownerDocument.body).findByRole('menu');
-    await within(menu).findByText('Waiting');
+    await within(menu).findByText('Needs attention');
     await expect(menu).toHaveTextContent('Working');
   },
 };

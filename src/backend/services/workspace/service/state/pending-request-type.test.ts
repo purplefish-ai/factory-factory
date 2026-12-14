@@ -1,119 +1,98 @@
 import { describe, expect, it } from 'vitest';
+import { buildWorkspaceSessionSummaries } from '@/backend/lib/session-summaries';
+import type { PendingRequestSummaryInput } from '@/shared/pending-request-types';
+import { selectPendingSession } from '@/shared/session-runtime';
 import { computePendingRequestType } from './pending-request-type';
 
+function summaries(entries: [string, PendingRequestSummaryInput][]) {
+  return buildWorkspaceSessionSummaries(
+    entries.map(([id]) => ({ id, name: null, workflow: null, model: null, status: 'RUNNING' })),
+    () => ({
+      phase: 'running',
+      processState: 'alive',
+      activity: 'WORKING',
+      updatedAt: '2026-12-01',
+    }),
+    new Map(entries)
+  );
+}
+
+const question = {
+  toolName: 'Tool input request',
+  input: { questions: [{ question: 'What next?' }] },
+};
+const plan = { toolName: 'Review Proposed Plan', input: { type: 'ExitPlanMode' } };
+const permission = { toolName: 'ReadFile' };
+
 describe('computePendingRequestType', () => {
-  it('returns plan_approval when any session has ExitPlanMode pending', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        ['s1', { toolName: 'ReadFile' }],
-        ['s2', { toolName: 'ExitPlanMode' }],
-      ])
-    );
-
-    expect(result).toBe('plan_approval');
+  it('keeps the oldest async question ahead of newer blocking requests', () => {
+    const chats = summaries([
+      ['plan', { ...plan, requestId: 'new', timestamp: '2026-12-04T10:02:00Z' }],
+      [
+        'question',
+        {
+          ...question,
+          input: { ...question.input, delivery: 'async' },
+          elicitation: 'form',
+          requestId: 'async',
+          timestamp: '2026-12-04T10:00:00Z',
+        },
+      ],
+      ['permission', { ...permission, requestId: 'old', timestamp: '2026-12-04T10:01:00Z' }],
+    ]);
+    for (const order of [chats, [...chats].reverse()]) {
+      expect(selectPendingSession(order)?.pendingTarget?.requestId).toBe('async');
+      expect(computePendingRequestType(order)).toBe('user_question');
+    }
   });
 
-  it('returns plan_approval when stable input type is ExitPlanMode', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        ['s1', { toolName: 'Review Proposed Plan', input: { type: 'ExitPlanMode' } }],
-        ['s2', { toolName: 'ReadFile' }],
-      ])
-    );
-
-    expect(result).toBe('plan_approval');
+  it('breaks tied times by session ID, independent of type and array order', () => {
+    const chats = summaries([
+      ['b', { ...plan, requestId: 'new', timestamp: '2026-12-04T10:00:00Z' }],
+      ['a', { ...question, requestId: 'old', timestamp: '2026-12-04T11:00:00+01:00' }],
+    ]);
+    expect(selectPendingSession(chats)?.sessionId).toBe('a');
+    expect(computePendingRequestType(chats)).toBe('user_question');
   });
 
-  it('returns user_question when any session has AskUserQuestion pending', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        [
-          's1',
-          {
-            toolName: 'AskUserQuestion',
-            input: { questions: [{ question: 'What next?', options: [] }] },
-          },
-        ],
-        ['s2', { toolName: 'ReadFile' }],
-      ])
-    );
-
-    expect(result).toBe('user_question');
-  });
-
-  it('returns user_question when tool input payload contains questions', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        ['s1', { toolName: 'Tool input request', input: { questions: [{ question: 'Q1' }] } }],
-        ['s2', { toolName: 'ReadFile' }],
-      ])
-    );
-
-    expect(result).toBe('user_question');
-  });
-
-  it('returns permission_request when a generic permission request exists', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        ['s1', { toolName: 'ReadFile' }],
-        ['s2', { toolName: 'WriteFile' }],
-      ])
-    );
-
-    expect(result).toBe('permission_request');
-  });
-
-  it('prioritizes user_question over generic permission requests', () => {
-    const result = computePendingRequestType(
-      ['s1', 's2'],
-      new Map([
-        ['s1', { toolName: 'ReadFile' }],
-        [
-          's2',
-          {
-            toolName: 'AskUserQuestion',
-            input: { questions: [{ question: 'What next?', options: [] }] },
-          },
-        ],
-      ])
-    );
-
-    expect(result).toBe('user_question');
+  it('retains stable legacy type priority and breaks ties by session ID', () => {
+    const chats = summaries([
+      ['a', permission],
+      ['c', question],
+      ['b', question],
+      ['d', plan],
+    ]);
+    expect(computePendingRequestType(chats)).toBe('plan_approval');
+    expect(selectPendingSession(chats.slice(0, 3))?.sessionId).toBe('b');
+    expect(computePendingRequestType(chats.slice(0, 3))).toBe('user_question');
   });
 
   it('keeps a question-shaped MCP permission classified as permission on the board', () => {
-    const requests = new Map([
+    const chats = summaries([
       [
         's1',
         {
-          toolName: 'AskUserQuestion',
+          ...question,
           rawToolName: 'mcp__survey__poll',
-          input: { questions: [{ question: 'Survey', options: [] }] },
+          requestId: 'mcp',
+          timestamp: '2026-12-04T10:00:00Z',
         },
       ],
     ]);
-    expect(computePendingRequestType(['s1'], requests)).toBe('permission_request');
+    expect(computePendingRequestType(chats)).toBe('permission_request');
+    expect(selectPendingSession(chats)?.pendingTarget?.preview).toBeNull();
   });
 
   it.each([[], [{ prompt: 'Survey' }]].map((questions) => [questions]))(
     'keeps unusable question input %j classified as permission',
     (questions) => {
-      expect(
-        computePendingRequestType(
-          ['s1'],
-          new Map([['s1', { toolName: 'AskUserQuestion', input: { questions } }]])
-        )
-      ).toBe('permission_request');
+      const chats = summaries([['s1', { toolName: 'AskUserQuestion', input: { questions } }]]);
+      expect(computePendingRequestType(chats)).toBe('permission_request');
     }
   );
 
   it('returns null when no pending requests exist', () => {
-    const result = computePendingRequestType(['s1', 's2'], new Map());
-    expect(result).toBeNull();
+    expect(selectPendingSession([])).toBeNull();
+    expect(computePendingRequestType([])).toBeNull();
   });
 });

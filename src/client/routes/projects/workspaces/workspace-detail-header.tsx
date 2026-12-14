@@ -5,6 +5,7 @@ import {
   HeaderRightEndSlot,
   useAppHeader,
 } from '@/client/components/app-header-context';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { useProjectBySlug } from '@/client/data/project-queries';
 import {
   RunScriptButton,
@@ -39,6 +40,7 @@ import {
  * width.
  */
 export function WorkspaceDetailHeaderSlot({
+  attentionChatId,
   workspace,
   workspaceId,
   availableIdes,
@@ -158,6 +160,9 @@ export function WorkspaceDetailHeaderSlot({
             onArchiveRequest={onArchiveRequest}
             statusContent={(isInline) => (
               <>
+                {attentionChatId && (
+                  <MarkAttentionDone workspace={workspace} chat={attentionChatId} />
+                )}
                 {!isInline('create-pr') && prAction(true)}
                 {!isInline('issue') && (
                   <WorkspaceIssueLink workspace={workspace} renderAsMenuItem />

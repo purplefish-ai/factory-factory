@@ -50,7 +50,9 @@ test('a user archives a workspace: it leaves the board, search still finds it, i
   // is the server's state, not only the page's.
   await openBoard(page, sandbox);
   // The board has loaded once its columns have headings (it shows placeholders until then).
-  await expect(main.getByRole('heading', { name: 'Waiting' })).toBeVisible({ timeout: 60_000 });
+  await expect(main.getByRole('heading', { name: 'Needs attention' })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.getByRole('link', { name: /archiveibis/ })).toHaveCount(0);
 
   // Search lists it, marked archived, once the dialog is told to include archived workspaces, and

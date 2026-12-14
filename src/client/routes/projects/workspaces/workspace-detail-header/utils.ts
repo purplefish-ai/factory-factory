@@ -1,30 +1,5 @@
-import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
-import type { WorkspaceHeaderWorkspace, WorkspaceSwitchGroups } from './types';
-
-export function getCreatedAtMs(value: string | Date): number {
-  if (value instanceof Date) {
-    return value.getTime();
-  }
-
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? 0 : parsed;
-}
-
-export function byNewest(a: ServerWorkspace, b: ServerWorkspace): number {
-  return getCreatedAtMs(b.createdAt) - getCreatedAtMs(a.createdAt);
-}
-
-export function groupWorkspaceSwitcherItems(workspaces: ServerWorkspace[]): WorkspaceSwitchGroups {
-  const waiting = workspaces
-    .filter((workspace) => workspace.kanbanColumn === 'WAITING')
-    .sort(byNewest);
-  const working = workspaces
-    .filter((workspace) => workspace.kanbanColumn === 'WORKING')
-    .sort(byNewest);
-  const done = workspaces.filter((workspace) => workspace.kanbanColumn === 'DONE').sort(byNewest);
-
-  return { working, waiting, done };
-}
+import type { WorkspaceHeaderWorkspace } from './types';
+export { groupWorkspacesForSidebar as groupWorkspaceSwitcherItems } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 
 export function isWorkspaceMerged(
   workspace: Pick<WorkspaceHeaderWorkspace, 'prState' | 'ratchetState' | 'sidebarStatus'>

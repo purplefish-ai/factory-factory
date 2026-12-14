@@ -5,6 +5,7 @@ export {
   AppNavigationDataProvider,
   type NavigationSummary,
   type NavigationWorkspacesState,
+  useActiveChatRef,
   useNavigationActions,
   useNavigationProjects,
   useNavigationSummary,

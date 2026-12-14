@@ -252,7 +252,7 @@ describe('configureDomainBridges', () => {
       .mocked(sessionPromptTurnCompletionService.setHandler)
       .mock.calls.at(-1)?.[0];
     await firstLifecycle?.messageQueue?.tryDispatchNextMessage('first-session');
-    await firstCompletion?.('first-session');
+    await firstCompletion?.('first-session', true);
 
     configureDomainBridges(createBridgeServices({ sessionDispatchService: second }));
     const secondLifecycle = vi.mocked(sessionLifecycleService.configure).mock.calls.at(-1)?.[0];
@@ -260,9 +260,9 @@ describe('configureDomainBridges', () => {
       .mocked(sessionPromptTurnCompletionService.setHandler)
       .mock.calls.at(-1)?.[0];
     await secondLifecycle?.messageQueue?.tryDispatchNextMessage('second-session');
-    await secondCompletion?.('second-session');
+    await secondCompletion?.('second-session', true);
     await firstLifecycle?.messageQueue?.tryDispatchNextMessage('first-after-reconfigure');
-    await firstCompletion?.('first-after-reconfigure');
+    await firstCompletion?.('first-after-reconfigure', true);
 
     expect(first.configure).toHaveBeenCalledOnce();
     expect(second.configure).toHaveBeenCalledOnce();
@@ -867,13 +867,20 @@ describe('configureDomainBridges', () => {
       await expect(bridge.archiveTranscript?.hydrate('s1')).resolves.toBeUndefined();
     });
 
-    it('prompt completion service delegates queue dispatch to the dispatcher', async () => {
-      configureDomainBridges(createBridgeServices());
+    it('prompt completion dispatches both sessions and schedules metadata for a completed turn', async () => {
+      const workspaceMetadata = { schedule: vi.fn(), start: vi.fn(), stop: vi.fn() };
+      configureDomainBridges(createBridgeServices({ workspaceMetadata }));
       const onPromptTurnComplete = vi.mocked(sessionPromptTurnCompletionService.setHandler).mock
         .calls[0]?.[0];
 
       expect(onPromptTurnComplete).toBeTypeOf('function');
-      await onPromptTurnComplete?.('s1');
+      await onPromptTurnComplete?.('s1', false);
+      expect(workspaceMetadata.schedule).not.toHaveBeenCalled();
+      await onPromptTurnComplete?.('s2', true);
+      expect(workspaceMetadata.schedule).toHaveBeenCalledExactlyOnceWith('s2');
+      expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s2', {
+        bypassTurnInProgressBackoff: true,
+      });
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s1', {
         bypassTurnInProgressBackoff: true,
       });

@@ -7,7 +7,7 @@ import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { createWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
 
 it.each(['MERGED', 'CLOSED'] as const)(
-  'publishes a durable %s follow-up as Waiting and retains Working precedence',
+  'publishes a durable %s follow-up as idle and retains Working precedence',
   async (state) => {
     const store = new WorkspaceSnapshotStore();
     store.configure({
@@ -73,8 +73,8 @@ it.each(['MERGED', 'CLOSED'] as const)(
       await followUp('any-conversation', acceptedAt);
       expect(dismissCompletedPRs).toHaveBeenCalledWith('ws', acceptedAt);
       expect(store.getByWorkspaceId('ws')).toMatchObject({
-        kanbanColumn: 'WAITING',
-        statusReason: { code: 'READY_FOR_NEXT_PROMPT' },
+        kanbanColumn: 'DONE',
+        statusReason: { code: 'IDLE' },
         prs: [expect.objectContaining({ state, completionDismissed: true })],
       });
       // A projection read before admission can complete afterwards with a later clock.
@@ -89,11 +89,11 @@ it.each(['MERGED', 'CLOSED'] as const)(
         'projection:pr_authoritative',
         Date.now() + 1
       );
-      expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('WAITING');
+      expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
       store.upsert('ws', { isWorking: true }, 'active', Date.now() + 10);
       expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('WORKING');
       store.upsert('ws', { isWorking: false }, 'idle', Date.now() + 20);
-      expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('WAITING');
+      expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
       workspace.status = 'ARCHIVED';
       const publish = vi.spyOn(store, 'upsert');
       await followUp('any-conversation', acceptedAt);

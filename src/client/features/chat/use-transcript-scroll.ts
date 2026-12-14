@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-virtual';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLatestRef } from '@/client/hooks/use-stable-callback';
+import { extractToolInfo, type GroupedMessageItem, isToolSequence } from '@/lib/chat-protocol';
 import {
   createTranscriptScrollController,
   type TranscriptScrollController,
@@ -46,11 +47,47 @@ function createRowKeySelector() {
   };
 }
 
+// Pending forms live above the composer. Link the transcript to their tool,
+// a recorded answer, or the last agent result when the request has expired.
+export function requestRowKey(
+  messages: readonly GroupedMessageItem[],
+  { requestId, toolUseId, messageId }: NonNullable<TranscriptScrollOptions['requestAnchor']>
+) {
+  let latest: string | undefined;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const item = messages[index];
+    if (!item) {
+      continue;
+    }
+    if (messageId && item.id === messageId) {
+      return item.id;
+    }
+    if (isToolSequence(item)) {
+      if (toolUseId && item.pairedCalls.some((call) => call.id === toolUseId)) {
+        return item.id;
+      }
+      latest ??= item.id;
+    } else if (item.source === 'agent') {
+      const message = item.message;
+      if (
+        (message?.type === 'question_response' &&
+          message.questionResponse.requestId === requestId) ||
+        (toolUseId && message && extractToolInfo(message)?.id === toolUseId)
+      ) {
+        return item.id;
+      }
+      latest ??= item.id;
+    }
+  }
+  return latest;
+}
+
 export function useTranscriptScroll(
   viewport: HTMLDivElement | null,
   keys: string[],
   options: TranscriptScrollOptions,
-  anchorHeaderToContent = false
+  anchorHeaderToContent = false,
+  messages: readonly GroupedMessageItem[] = []
 ) {
   const headerAnchoring = useLatestRef(anchorHeaderToContent);
   const latest = useLatestRef(options);
@@ -300,6 +337,36 @@ export function useTranscriptScroll(
       controller.current?.measurementReady();
     }
   });
+  const anchoredNavigation = useRef<string | null>(null);
+  const { requestAnchor, history } = options;
+  useLayoutEffect(() => {
+    if (!enabled || !requestAnchor || anchoredNavigation.current === requestAnchor.navigationKey) {
+      return;
+    }
+    const key = requestRowKey(messages, requestAnchor);
+    // An inferred action links to a specific reply. Wait for older pages before
+    // falling back to the latest row when the source has disappeared.
+    if (
+      requestAnchor.messageId &&
+      key !== requestAnchor.messageId &&
+      messages.length &&
+      history &&
+      history.enabled !== false &&
+      history.status !== 'complete'
+    ) {
+      if (history.status === 'idle') {
+        history.loadOlder();
+      }
+      return;
+    }
+    anchoredNavigation.current = requestAnchor.navigationKey;
+    if (key) {
+      controller.current?.jumpToMessage(key);
+    } else {
+      controller.current?.jumpToLatest();
+    }
+  }, [enabled, requestAnchor, messages, history]);
+
   const handledFollowRequest = useRef(options.followRequest);
   useLayoutEffect(() => {
     if (!enabled || handledFollowRequest.current === options.followRequest) {

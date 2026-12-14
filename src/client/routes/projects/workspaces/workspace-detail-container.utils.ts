@@ -37,11 +37,30 @@ export interface BuildSessionSummariesOptions {
   sessions: SessionForRuntimeOverlay[] | undefined;
   selectedSessionId: string | null;
   liveRuntime: SessionRuntimeState;
+  livePendingRequestId?: string;
   /** Undefined preserves the snapshot; null authoritatively clears a resolved request. */
   livePendingRequestType?: WorkspaceSessionRuntimeSummary['pendingRequestType'];
   /** The session the live runtime was hydrated for (null before hydration). */
   runtimeSessionId: string | null;
   chatConnected: boolean;
+}
+
+function liveRequest(
+  options: BuildSessionSummariesOptions,
+  existing: WorkspaceSessionRuntimeSummary | undefined
+) {
+  // Keep the live request type and clear the old link until the snapshot catches up.
+  return {
+    pendingTarget:
+      options.livePendingRequestType === undefined ||
+      existing?.pendingTarget?.requestId === options.livePendingRequestId
+        ? existing?.pendingTarget
+        : null,
+    pendingRequestType:
+      options.livePendingRequestType === undefined
+        ? (existing?.pendingRequestType ?? null)
+        : options.livePendingRequestType,
+  };
 }
 
 /**
@@ -82,10 +101,7 @@ export function buildSessionSummariesById(
     model: existing?.model ?? session.model ?? null,
     provider: existing?.provider ?? session.provider,
     persistedStatus: existing?.persistedStatus ?? session.status,
-    pendingRequestType:
-      options.livePendingRequestType === undefined
-        ? (existing?.pendingRequestType ?? null)
-        : options.livePendingRequestType,
+    ...liveRequest(options, existing),
     runtimePhase: liveRuntime.phase,
     processState: liveRuntime.processState,
     activity: liveRuntime.activity,

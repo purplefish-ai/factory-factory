@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { isProcessRunning } from '@/backend/lib/process-liveness';
-import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
+import {
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
+  type SessionActionSource,
+  type SessionActionTarget,
+} from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
+import type { SessionSummary } from '@/shared/session-runtime';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
@@ -208,6 +213,18 @@ export interface AgentSessionAccessor {
     assertCurrent: () => void
   ): Promise<void>;
   rollbackProviderHistorySession(id: string): Promise<boolean>;
+  reserveAction(
+    id: string,
+    source: SessionActionSource & { deliveryId?: string }
+  ): Promise<boolean>;
+  releaseAction(id: string, turnId?: string): Promise<void>;
+  dismissInferredAction(id: string, turnId: string): Promise<boolean>;
+  reconcileAction(id: string, target?: SessionActionTarget): Promise<boolean>;
+  acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ): Promise<boolean>;
   findWorkspaceMetadataContext(
     id: string
   ): Promise<Pick<
@@ -240,6 +257,11 @@ export interface AgentSessionAccessor {
   findBusiestWorkspaceSlots(): Promise<BusiestWorkspaceSlots | null>;
   recoverStaleRunning(): Promise<number>;
 }
+
+const actionEligible = Prisma.sql`
+    EXISTS (SELECT 1 FROM "Workspace" WHERE "id" = "AgentSession"."workspaceId"
+      AND "status" NOT IN ('ARCHIVING', 'ARCHIVED'))
+  `;
 
 class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   /** Serialises per-workspace acquisition to prevent count-then-create races. */
@@ -437,6 +459,97 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     }
   }
 
+  // Display metadata must not advance updatedAt: session ordering and provider
+  // identity compare-and-swap both depend on that clock.
+  async reserveAction(id: string, source: SessionActionSource & { deliveryId?: string }) {
+    // Freeze the PR membership in the same statement as the turn reservation.
+    // Never link a general chat just because a sibling is discussing a PR.
+    const written = await prisma.$executeRaw`
+      WITH linked AS (
+        SELECT pr.id, pr.state, s.workspacePrId,
+          pr.number IN (SELECT value FROM json_each(${JSON.stringify(source.prNumbers ?? [])})) AS mentioned,
+          EXISTS (SELECT 1 FROM WorkspacePRDelivery d JOIN WorkspacePREvent e ON e.batchId = d.id
+            WHERE d.id = ${source.deliveryId ?? null} AND d.sessionId = s.id AND d.workspaceId = s.workspaceId
+              AND e.prId = pr.id) AS delivered
+        FROM AgentSession s JOIN WorkspacePR pr ON pr.workspaceId = s.workspaceId
+        WHERE s.id = ${id} AND pr.detachedAt IS NULL
+      ), related AS (
+        SELECT id, state FROM linked WHERE CASE
+          WHEN workspacePrId IS NOT NULL THEN id = workspacePrId
+          WHEN EXISTS (SELECT 1 FROM linked WHERE delivered) THEN delivered
+          WHEN EXISTS (SELECT 1 FROM linked WHERE mentioned) THEN mentioned
+          ELSE ${source.prRelated ?? false} AND (state NOT IN ('MERGED', 'CLOSED')
+            OR NOT EXISTS (SELECT 1 FROM linked WHERE state NOT IN ('MERGED', 'CLOSED')))
+        END
+      )
+      UPDATE AgentSession SET actionTurnId = ${source.turnId},
+        actionSourceHash = ${source.sourceHash}, inferredAction = NULL,
+        actionContext = json_object('sourceMessageId', ${source.sourceMessageId},
+          'prIds', json((SELECT json_group_array(id) FROM related)))
+      WHERE id = ${id} AND ${actionEligible}
+        AND NOT EXISTS (SELECT 1 FROM related WHERE state IN ('MERGED','CLOSED'))
+    `;
+    return written === 1;
+  }
+
+  // Stop cancels pending classification. A discarded job can release only its
+  // own reservation. Neither can erase an action already shown to the user.
+  async releaseAction(id: string, turnId?: string) {
+    await prisma.$executeRaw`
+      UPDATE AgentSession SET actionTurnId = NULL, actionSourceHash = NULL, actionContext = NULL
+      WHERE id = ${id} AND inferredAction IS NULL AND actionTurnId IS NOT NULL
+        AND actionTurnId = COALESCE(${turnId ?? null}, actionTurnId)
+    `;
+  }
+
+  // Only retire the published turn the person saw. Reloading a transcript can
+  // change the message ID, and a later turn may ask exactly the same question.
+  async dismissInferredAction(id: string, turnId: string) {
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET actionTurnId = NULL, actionSourceHash = NULL,
+        actionContext = NULL, inferredAction = NULL
+      WHERE id = ${id} AND actionTurnId = ${turnId} AND inferredAction IS NOT NULL
+    `;
+    return written === 1;
+  }
+
+  async reconcileAction(id: string, target?: SessionActionTarget) {
+    // On matching rehydration retarget both the pending write and a published
+    // action. A different prompt or reply retires the nonce irreversibly.
+    const hash = target?.sourceHash ?? null;
+    const messageId = target?.sourceMessageId ?? null;
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET
+        actionTurnId = CASE WHEN actionSourceHash = ${hash} THEN actionTurnId END,
+        actionSourceHash = CASE WHEN actionSourceHash = ${hash} THEN actionSourceHash END,
+        actionContext = CASE WHEN actionSourceHash = ${hash}
+          THEN json_set(actionContext, '$.sourceMessageId', ${messageId}) END,
+        inferredAction = CASE WHEN actionSourceHash = ${hash} AND inferredAction IS NOT NULL
+          THEN json_set(inferredAction, '$.sourceMessageId', ${messageId}) END
+      WHERE id = ${id} AND actionTurnId IS NOT NULL
+        AND (actionSourceHash IS NOT ${hash} OR json_extract(actionContext,'$.sourceMessageId') IS NOT ${messageId})
+    `;
+    return written === 1;
+  }
+
+  async acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ) {
+    const { kind, text, timestamp } = action;
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET inferredAction = json_object('kind', ${kind}, 'text', ${text},
+        'sourceMessageId', json_extract(actionContext,'$.sourceMessageId'), 'timestamp', ${timestamp})
+      WHERE id = ${id} AND actionTurnId = ${source.turnId} AND actionSourceHash = ${source.sourceHash}
+        AND inferredAction IS NULL AND ${actionEligible}
+        AND NOT EXISTS (SELECT 1 FROM WorkspacePR WHERE workspaceId = AgentSession.workspaceId
+          AND id IN (SELECT value FROM json_each(AgentSession.actionContext, '$.prIds'))
+          AND state IN ('MERGED','CLOSED'))
+    `;
+    return written === 1;
+  }
+
   findWorkspaceMetadataContext(id: string) {
     return prisma.agentSession.findUnique({
       where: { id },
@@ -594,6 +707,10 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       data: {
         providerSessionId: input.providerSessionId,
         providerMetadata: input.providerMetadata,
+        actionTurnId: null,
+        actionSourceHash: null,
+        actionContext: Prisma.DbNull,
+        inferredAction: Prisma.DbNull,
       },
     });
     return result.count;

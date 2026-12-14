@@ -609,14 +609,19 @@ describe('SnapshotReconciliationService', () => {
       });
       mockFindAllNonArchived.mockResolvedValue([ws]);
 
-      // Set up pending requests with ExitPlanMode
-      const pendingRequests = new Map([['cs-1', { toolName: 'ExitPlanMode' }]]);
+      const identity = { requestId: 'review', timestamp: '2026-01-02T00:00:00Z' };
+      const pendingRequests = new Map([['cs-1', { ...identity, toolName: 'ExitPlanMode' }]]);
       vi.mocked(bridges.session.getAllPendingRequests).mockReturnValue(pendingRequests);
 
       await service.reconcile();
 
       const upsertFields = mockUpsert.mock.calls[0]![1] as SnapshotUpdateInput;
       expect(upsertFields.pendingRequestType).toBe('plan_approval');
+      expect(upsertFields.sessionSummaries?.[0]?.pendingTarget).toEqual({
+        ...identity,
+        delivery: 'blocking',
+        preview: null,
+      });
     });
 
     it('maps non-question permissions to permission_request', async () => {

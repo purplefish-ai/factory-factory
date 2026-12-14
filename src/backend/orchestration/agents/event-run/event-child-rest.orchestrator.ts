@@ -10,6 +10,7 @@ import {
   type EventChildRest,
   type EventChildRestState,
 } from '@/shared/event-child-rest';
+import { getPendingRequestType, isAsyncQuestionForm } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 
 type ChildSessionFacts = { working: boolean; queued: boolean; waitingOnPerson: boolean };
@@ -63,11 +64,18 @@ export async function observeChildRest(parentWorkspaceId: string): Promise<Event
     const workspace = live.get(workspaceId) ?? null;
     const sessions =
       workspace?.status === 'READY'
-        ? (await sessionDataService.findAgentSessionsByWorkspaceId(workspaceId)).map((session) => ({
-            working: turnRunning(sessionLifecycleService.getRuntimeSnapshot(session.id)),
-            queued: sessionDomainService.getQueueLength(session.id) > 0,
-            waitingOnPerson: pending.has(session.id),
-          }))
+        ? (await sessionDataService.findAgentSessionsByWorkspaceId(workspaceId)).map(({ id }) => {
+            const working = turnRunning(sessionLifecycleService.getRuntimeSnapshot(id));
+            const queued = sessionDomainService.getQueueLength(id) > 0;
+            const request = pending.get(id);
+            // Only a provider-declared async question can coexist with ongoing work.
+            const continuing =
+              request &&
+              (working || queued) &&
+              isAsyncQuestionForm(request.elicitation, request.input) &&
+              getPendingRequestType(request) === 'user_question';
+            return { working, queued, waitingOnPerson: Boolean(request && !continuing) };
+          })
         : [];
     children.push({ workspaceId, state: childRestState(workspace, sessions) });
   }

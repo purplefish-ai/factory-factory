@@ -48,7 +48,13 @@ describe('board view', () => {
     expect(rows[0]).toBe(first);
   });
 
-  it('sorts Waiting by latest activity by default, falling back to creation', () => {
+  it('orders by waitingSince by default when there is no explicit request', () => {
+    const recent = workspace('recent', '2026-11-04T12:00:00Z', '2026-11-03');
+    const first = workspace('first', '2026-11-03T12:00:00Z', '2026-11-02');
+    expect(sortBoardWorkspaces([recent, first])).toEqual([first, recent]);
+  });
+
+  it('respects the explicit latest activity order, falling back to creation', () => {
     const rows = [
       { ...workspace('newest-created', null, '2026-11-03'), lastActivityAt: null },
       {
@@ -57,7 +63,7 @@ describe('board view', () => {
       },
       { ...workspace('older-message', null, '2026-11-02'), lastActivityAt: '2026-11-02T12:00:00Z' },
     ];
-    expect(sortBoardWorkspaces(rows).map((row) => row.id)).toEqual([
+    expect(sortBoardWorkspaces(rows, 'latest-message').map((row) => row.id)).toEqual([
       'latest-message',
       'newest-created',
       'older-message',
@@ -110,12 +116,12 @@ describe('board view', () => {
     }
   );
 
-  it('keeps Working newest-created and breaks Waiting activity ties by creation', () => {
+  it('keeps Working newest-created and uses oldest creation for unknown attention times', () => {
     const rows = [
       { ...workspace('old', null, '2026-11-01'), lastActivityAt: '2026-11-04T00:00:00Z' },
       { ...workspace('new', null, '2026-11-02'), lastActivityAt: '2026-11-04T00:00:00Z' },
     ];
-    expect(sortBoardWorkspaces(rows).map((row) => row.id)).toEqual(['new', 'old']);
+    expect(sortBoardWorkspaces(rows).map((row) => row.id)).toEqual(['old', 'new']);
     expect(
       sortBoardWorkspaces(
         rows.map((row, index) => ({
@@ -129,7 +135,7 @@ describe('board view', () => {
       sortBoardWorkspaces(rows.map((row) => ({ ...row, lastActivityAt: 'invalid' }))).map(
         (row) => row.id
       )
-    ).toEqual(['new', 'old']);
+    ).toEqual(['old', 'new']);
   });
   it('filters names, branches and summary text case insensitively', () => {
     const row = {

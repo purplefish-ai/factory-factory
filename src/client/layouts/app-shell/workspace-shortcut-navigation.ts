@@ -1,12 +1,12 @@
+import { compareAttention, visiblePendingRequestType } from '@/client/lib/workspace-attention';
+import { getWorkspaceTarget, type WorkspaceTarget } from '@/client/lib/workspace-navigation';
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
 
-type NavigableWorkspace = Pick<ServerWorkspace, 'id' | 'pendingRequestType'>;
-
-/** Workspaces in sidebar order (Working, Waiting, Done), which ⌥↑/⌥↓ step through. */
+/** Workspaces in sidebar order (Needs attention, Working, Done), which ⌥↑/⌥↓ step through. */
 export function getSidebarWorkspaceOrder(workspaces: ServerWorkspace[]): ServerWorkspace[] {
   const { waiting, working, done } = groupWorkspacesForSidebar(workspaces);
-  return [...working, ...waiting, ...done];
+  return [...waiting, ...working, ...done];
 }
 
 /**
@@ -29,22 +29,39 @@ export function getAdjacentWorkspaceId(
   return next === currentId ? null : (next ?? null);
 }
 
-/** The next workspace after the current one, in sidebar order, that is waiting on the user. */
+/** Keep a single row in the UI, but let the shortcut reach each chat in oldest-first order. */
 export function getNextWorkspaceNeedingInput(
-  ordered: readonly NavigableWorkspace[],
+  ordered: readonly ServerWorkspace[],
   currentId: string | undefined,
-  needsAttention: (workspaceId: string) => boolean
-): string | null {
-  const start = currentId ? ordered.findIndex((workspace) => workspace.id === currentId) : -1;
-  for (let offset = 1; offset <= ordered.length; offset++) {
-    const workspace = ordered[(start + offset) % ordered.length];
-    if (
-      workspace &&
-      workspace.id !== currentId &&
-      (workspace.pendingRequestType || needsAttention(workspace.id))
-    ) {
-      return workspace.id;
-    }
+  sessionId: string | null
+): WorkspaceTarget | null {
+  const targets = ordered
+    .filter((workspace) => workspace.kanbanColumn === 'WAITING')
+    .flatMap((workspace) => {
+      const explicit = visiblePendingRequestType(workspace);
+      const sessions = workspace.sessionSummaries?.filter((session) =>
+        explicit
+          ? session.pendingRequestType
+          : workspace.statusReason?.code === 'TURN_ACTION' && session.inferredAction
+      );
+      return sessions?.length
+        ? sessions.map((session) => ({ ...workspace, sessionSummaries: [session] }))
+        : [workspace];
+    })
+    .sort(
+      (a, b) =>
+        compareAttention(a, b) ||
+        (a.sessionSummaries?.[0]?.sessionId ?? '').localeCompare(
+          b.sessionSummaries?.[0]?.sessionId ?? ''
+        )
+    )
+    .map(getWorkspaceTarget);
+  const index = targets.findIndex(
+    (target) =>
+      target.workspaceId === currentId && (!target.sessionId || target.sessionId === sessionId)
+  );
+  if (index === -1) {
+    return targets[0] ?? null;
   }
-  return null;
+  return targets.length > 1 ? (targets[(index + 1) % targets.length] ?? null) : null;
 }

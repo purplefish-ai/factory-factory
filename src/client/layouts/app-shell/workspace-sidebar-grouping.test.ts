@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
@@ -23,6 +23,24 @@ function makeWorkspace(
 }
 
 describe('groupWorkspacesForSidebar', () => {
+  it('orders done workspaces by most recent activity', () => {
+    const first = makeWorkspace({
+      id: '1',
+      name: 'First',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-01',
+      lastActivityAt: '2026-03-05',
+    });
+    const second = makeWorkspace({
+      id: '2',
+      name: 'Second',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-02',
+      lastActivityAt: '2026-03-03',
+    });
+    expect(groupWorkspacesForSidebar([second, first]).done).toEqual([first, second]);
+  });
+
   it('groups strictly by kanbanColumn', () => {
     const workspaces = [
       makeWorkspace({
@@ -58,10 +76,77 @@ describe('groupWorkspacesForSidebar', () => {
     const grouped = groupWorkspacesForSidebar(workspaces);
 
     expect(grouped.waiting.map((workspace) => workspace.id)).toEqual([
-      'waiting-only',
       'waiting-and-working',
+      'waiting-only',
     ]);
     expect(grouped.working.map((workspace) => workspace.id)).toEqual(['working-only']);
     expect(grouped.done.map((workspace) => workspace.id)).toEqual(['done-and-working']);
   });
+});
+
+it('orders all requests by age even when an older request is nonblocking', () => {
+  const row = (id: string, delivery: 'async' | 'blocking', timestamp: string) =>
+    makeWorkspace({
+      id,
+      name: id,
+      createdAt: '2026-11-01',
+      isWorking: true,
+      pendingRequestType: 'user_question',
+      sessionSummaries: [
+        {
+          sessionId: id,
+          name: null,
+          workflow: null,
+          model: null,
+          persistedStatus: 'RUNNING',
+          runtimePhase: 'running',
+          processState: 'alive',
+          activity: 'WORKING',
+          updatedAt: timestamp,
+          lastExit: null,
+          pendingRequestType: 'user_question',
+          pendingTarget: { requestId: id, delivery, timestamp, preview: 'Which target?' },
+        },
+      ],
+    });
+  const early = '2026-11-02T00:00:00Z';
+  const late = '2026-11-04T00:00:00Z';
+  const rows = [
+    makeWorkspace({
+      id: 'decision',
+      name: 'Merge?',
+      createdAt: '2026-11-01',
+      waitingSince: '2026-11-03T00:00:00Z',
+    }),
+    row('c', 'async', late),
+    row('b', 'async', early),
+    row('a', 'async', early),
+    row('sync', 'blocking', late),
+  ];
+  const groups = groupWorkspacesForSidebar(rows);
+  expect(groups.waiting.map((w) => w.id)).toEqual(['a', 'b', 'decision', 'c', 'sync']);
+  expect(groups.working).toEqual([]);
+  vi.useFakeTimers({ now: new Date(late) });
+  try {
+    vi.advanceTimersByTime(31_000);
+    const progressed = rows.map((workspace) =>
+      workspace.id === 'a'
+        ? {
+            ...workspace,
+            lastActivityAt: new Date().toISOString(),
+            sessionSummaries: workspace.sessionSummaries?.map((session) => ({
+              ...session,
+              updatedAt: new Date().toISOString(),
+            })),
+          }
+        : workspace
+    );
+    const updated = groupWorkspacesForSidebar(progressed);
+    expect(updated.waiting.map((workspace) => workspace.id)).toEqual(
+      groups.waiting.map((workspace) => workspace.id)
+    );
+    expect(updated.working).toEqual([]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -53,6 +53,8 @@ import {
   isProjectBoardPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
+import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
+import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -122,14 +124,14 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
         isActive={isActive}
         className={cn(
           'relative h-auto py-1.5 px-2',
-          workspace.pendingRequestType && 'border-warning/30 bg-warning/5'
+          visiblePendingRequestType(workspace) && 'border-warning/30 bg-warning/5'
         )}
       >
         <div>
           <WorkspaceItemContent
             workspace={workspace}
             unreadCount={unreadCount}
-            to={`/projects/${projectSlug}/workspaces/${workspace.id}`}
+            to={getWorkspacePath(projectSlug, workspace)}
             isCurrent={isActive}
           />
         </div>
@@ -276,16 +278,16 @@ function WorkspaceGroups({
         />
       ) : null}
       <WorkspaceGroup
-        label="Working"
-        workspaces={working}
-        emptyText="No active workspaces"
+        label="Needs attention"
+        indicator={<PendingRequestIndicator pending={waitingPending} />}
+        workspaces={waiting}
+        emptyText="Nothing needs attention"
         {...groupProps}
       />
       <WorkspaceGroup
-        label="Waiting"
-        indicator={<PendingRequestIndicator pending={waitingPending} />}
-        workspaces={waiting}
-        emptyText="No waiting workspaces"
+        label="Working"
+        workspaces={working}
+        emptyText="No active workspaces"
         {...groupProps}
       />
       <WorkspaceGroup
@@ -408,7 +410,7 @@ function ProjectFooterLinks({
 
   // Board is active only on the board itself; on workspace detail routes the
   // workspace row carries the active state instead.
-  const boardCountParts = [`Working ${workingCount}`, `Waiting ${waitingCount}`];
+  const boardCountParts = [`Needs attention ${waitingCount}`, `Working ${workingCount}`];
   if (waitingPending) {
     boardCountParts.push(getPendingRequestPresentation(waitingPending).label);
   }
@@ -419,14 +421,14 @@ function ProjectFooterLinks({
     workspaces: showBoardCounts ? (
       <>
         <span className="ml-auto flex shrink-0 gap-1">
-          <Badge aria-hidden="true" variant="secondary" size="count">
-            {workingCount}
-          </Badge>
           <Badge aria-hidden="true" variant="warning" size="count">
             {waitingPending ? (
               <PendingRequestIcon type={waitingPending} className="size-3" />
             ) : null}
             {waitingCount}
+          </Badge>
+          <Badge aria-hidden="true" variant="secondary" size="count">
+            {workingCount}
           </Badge>
         </span>
         <span id={boardDescriptionId} className="sr-only">
@@ -537,7 +539,7 @@ function SidebarInner({
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [launchIssue, setLaunchIssue] = useState<NormalizedIssue | null>(null);
-  const waitingPending = summarizePendingRequests(waiting.map((ws) => ws.pendingRequestType));
+  const waitingPending = summarizePendingRequests(waiting.map(visiblePendingRequestType));
 
   return (
     <WorkspaceCreationImageDropZone
@@ -696,8 +698,8 @@ export const AppSidebar = memo(function AppSidebar() {
   const workspaces = useNavigationWorkspaces();
   const navigationSummary = useNavigationSummary();
   const { serverWorkspaces } = workspaces;
-  const { pathname } = useLocation();
-  const prevPathnameRef = useRef(pathname);
+  const { key: navigationKey } = useLocation();
+  const previousNavigation = useRef(navigationKey);
   const { open, openMobile, setOpenMobile, isMobile } = useSidebar();
   const { width: sidebarWidth, isResizing, onResizePointerDown } = useSidebarResize(open);
 
@@ -712,11 +714,11 @@ export const AppSidebar = memo(function AppSidebar() {
   // Auto-close the mobile sheet on route navigation. The sheet's state belongs
   // to SidebarProvider, so this cannot happen while rendering.
   useEffect(() => {
-    if (pathname !== prevPathnameRef.current) {
+    if (navigationKey !== previousNavigation.current) {
       setOpenMobile(false);
     }
-    prevPathnameRef.current = pathname;
-  }, [pathname, setOpenMobile]);
+    previousNavigation.current = navigationKey;
+  }, [navigationKey, setOpenMobile]);
 
   // Fetch issues for the Todo section
   const {
@@ -729,7 +731,7 @@ export const AppSidebar = memo(function AppSidebar() {
     workspaceIssueLinks: serverWorkspaces,
   });
 
-  // Group workspaces by kanban column, sorted by createdAt descending (newest first)
+  // Share group order across the desktop sidebar and mobile sheet.
   const { waiting, working, done } = useMemo(() => {
     return groupWorkspacesForSidebar(serverWorkspaces ?? []);
   }, [serverWorkspaces]);

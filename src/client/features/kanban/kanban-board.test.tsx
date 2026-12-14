@@ -283,7 +283,16 @@ describe('KanbanBoard', () => {
         name,
         ratchetEnabled: true,
       }),
+      status: 'READY' as const,
+      isWorking: false,
       kanbanColumn: 'DONE' as const,
+      statusReason: {
+        code: 'IDLE' as const,
+        label: 'No action needed',
+        tone: 'neutral' as const,
+        needsUser: false,
+      },
+      gitStats: { total: 1, additions: 1, deletions: 0, hasUncommitted: index === 1 },
     }));
     act(() => root.render(createElement(BoardWithHeader)));
     typeFilter('Visible');
@@ -294,6 +303,9 @@ describe('KanbanBoard', () => {
     expect(document.body.textContent).toContain(
       'This archives every workspace in Done, including any hidden by filters.'
     );
+    expect(document.body.textContent).toContain('Uncommitted changes (1): Hidden done');
+    expect(document.body.textContent).toContain('Uncommitted changes will be committed');
+    expect(mocks.archiveWorkspaces).not.toHaveBeenCalled();
     const confirm = findButton(document.body, 'Archive 2');
     await act(async () => confirm!.click());
     expect(mocks.archiveWorkspaces).toHaveBeenCalledExactlyOnceWith(['done-0', 'done-1']);

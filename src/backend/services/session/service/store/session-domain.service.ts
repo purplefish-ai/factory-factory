@@ -369,6 +369,7 @@ export class SessionDomainService extends EventEmitter {
     if ('error' in result) {
       return result;
     }
+    this.emit('action_source_changed', { sessionId });
     if (message.source) {
       // Background enqueue can replace a prior PR outcome entry in the transcript.
       this.publisher.forwardSnapshot(store, { reason: 'enqueue' });
@@ -497,6 +498,7 @@ export class SessionDomainService extends EventEmitter {
     if (optionsAtAdmission) {
       this.submittedOptions.set(committed, optionsAtAdmission);
     }
+    this.emit('action_source_changed', { sessionId: store.sessionId });
     this.emit('user_message_committed', { sessionId: store.sessionId });
 
     if (options?.publish !== false) {
@@ -515,6 +517,7 @@ export class SessionDomainService extends EventEmitter {
     }
     const removed = removeTranscriptMessageById(store, messageId, options);
     if (removed && options?.emitSnapshot !== false) {
+      this.emit('action_source_changed', { sessionId, checkTranscript: true });
       this.publisher.forwardSnapshot(store, {
         reason: 'remove_transcript_message',
         removedMessageIds: [messageId],
@@ -617,6 +620,7 @@ export class SessionDomainService extends EventEmitter {
   setPendingInteractiveRequest(sessionId: string, request: PendingInteractiveRequest): void {
     const store = this.registry.getOrCreateActive(sessionId);
     setPendingInteractiveRequest(store, request);
+    this.emit('action_source_changed', { sessionId });
     this.publisher.forwardPendingRequest(store);
     this.emit('pending_request_changed', {
       sessionId,
@@ -705,6 +709,7 @@ export class SessionDomainService extends EventEmitter {
   }
 
   clearQueuedWork(sessionId: string, options?: { emitSnapshot?: boolean }): void {
+    this.emit('action_source_changed', { sessionId, cancelPending: true });
     this.initialMessages.delete(sessionId);
     // Cleanup must not revive a deleted or preservation-only session.
     const store = this.registry.getExisting(sessionId);
@@ -781,6 +786,7 @@ export class SessionDomainService extends EventEmitter {
       nowIso: this.nowIso,
       nowMs: () => Date.now(),
     });
+    // ACP injects historical user chunks during replay. Only enqueue and commit supersede a live turn.
     this.publisher.forwardSnapshot(store, { reason: 'inject_user_message' });
     return id;
   }
@@ -977,6 +983,7 @@ export class SessionDomainService extends EventEmitter {
     store.transcript = [...transcript].sort(messageSort);
     rebuildTranscriptIndex(store);
     setNextOrderFromTranscript(store);
+    this.emit('action_source_changed', { sessionId, checkTranscript: true });
 
     if (options?.historySource) {
       this.markHistoryHydrated(sessionId, options.historySource, {

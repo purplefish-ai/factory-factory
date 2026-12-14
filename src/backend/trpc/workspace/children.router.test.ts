@@ -185,7 +185,7 @@ describe('workspaceChildrenRouter', () => {
         projectId: 'child-project-1',
         projectName: 'Child Project',
         projectSlug: 'child-project',
-        kanbanColumn: 'WAITING',
+        kanbanColumn: 'DONE',
         createdAt,
       },
     ]);
@@ -235,7 +235,7 @@ describe('workspaceChildrenRouter', () => {
       fields: { mode: 'AUTO_ITERATION', autoIterationStatus: 'RUNNING' },
       runtime: {},
       pending: false,
-      column: 'WAITING',
+      column: 'DONE',
     },
     {
       name: 'permission blocking an active loop',

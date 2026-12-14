@@ -41,6 +41,7 @@ vi.mock('@/backend/services/config.service', () => ({
   },
 }));
 const result = {
+  action: null,
   title: 'Login race',
   branch: 'login-race',
   summary: 'Testing a login fix.',
@@ -122,7 +123,7 @@ describe('disposable metadata inference', () => {
             type: 'json_schema',
             schema: expect.objectContaining({
               $schema: 'http://json-schema.org/draft-07/schema#',
-              required: ['title', 'branch', 'summary', 'sidebarSummary'],
+              required: ['action', 'title', 'branch', 'summary', 'sidebarSummary'],
               additionalProperties: false,
             }),
           },

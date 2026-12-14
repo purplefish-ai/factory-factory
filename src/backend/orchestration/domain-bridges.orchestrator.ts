@@ -253,8 +253,10 @@ export function configureDomainBridges(services: BridgeServices): void {
       getWorkspaceInitPolicy: (input) => getWorkspaceInitPolicy(input as WorkspaceInitPolicyInput),
     },
   });
-  sessionPromptTurnCompletionService.setHandler((sessionId) => {
-    void services.workspaceMetadata?.schedule(sessionId);
+  sessionPromptTurnCompletionService.setHandler((sessionId, completedReply) => {
+    if (completedReply) {
+      void services.workspaceMetadata?.schedule(sessionId);
+    }
     return sessionDispatchService.tryDispatchNextMessage(sessionId, {
       bypassTurnInProgressBackoff: true,
     });

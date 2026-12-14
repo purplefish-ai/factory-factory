@@ -28,7 +28,6 @@ import {
   jobRunner as sharedJobRunner,
 } from '@/backend/services/job-runner.service';
 import type { createLogger } from '@/backend/services/logger.service';
-import type { sessionLifecycleService } from '@/backend/services/session';
 import {
   computePendingRequestType,
   deriveLastActivityAt,
@@ -37,6 +36,7 @@ import {
   sessionSummariesEqual,
   workspacePullRequestsEqual,
   type WorkspaceSnapshotEntry,
+  type WorkspaceSessionBridge,
   type workspaceMaintenanceService,
   type workspaceSnapshotStore,
 } from '@/backend/services/workspace';
@@ -57,12 +57,7 @@ const SNAPSHOT_RECONCILIATION_JOB = 'snapshot-reconciliation';
 // ---------------------------------------------------------------------------
 
 export interface ReconciliationBridges {
-  session: {
-    getRuntimeSnapshot(
-      sessionId: string
-    ): ReturnType<typeof sessionLifecycleService.getRuntimeSnapshot>;
-    getAllPendingRequests(): Map<string, { toolName: string; input?: Record<string, unknown> }>;
-  };
+  session: WorkspaceSessionBridge;
 }
 
 export interface SnapshotReconciliationDependencies extends ReconciliationBridges {
@@ -204,16 +199,15 @@ export class SnapshotReconciliationService {
         SnapshotReconciliationDependencies['workspaceMaintenanceService']['findActiveWithSessionsAndProject']
       >
     >[number],
-    allPendingRequests: Map<string, { toolName: string; input?: Record<string, unknown> }>
+    allPendingRequests: ReturnType<WorkspaceSessionBridge['getAllPendingRequests']>
   ): SnapshotUpdateInput {
-    const sessionIds = [...(ws.agentSessions?.map((s) => s.id) ?? [])];
     const sessionSummaries = buildWorkspaceSessionSummaries(
       ws.agentSessions ?? [],
       (sessionId) => this.dependencies.session.getRuntimeSnapshot(sessionId),
       allPendingRequests
     );
     const isWorking = hasWorkingSessionSummary(sessionSummaries);
-    const pendingRequestType = computePendingRequestType(sessionIds, allPendingRequests);
+    const pendingRequestType = computePendingRequestType(sessionSummaries);
 
     return {
       ...projectWorkspaceSnapshotMetadata(ws),

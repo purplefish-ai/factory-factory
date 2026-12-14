@@ -226,16 +226,17 @@ export function ProjectSelectorDropdown({
                     <span
                       role="img"
                       className="flex shrink-0 gap-1"
-                      aria-label={`Working ${project.boardCounts.working} Waiting ${project.boardCounts.waiting}`}
+                      aria-label={`Needs attention ${project.boardCounts.waiting} Working ${project.boardCounts.working}`}
                     >
                       <span className="sr-only">
-                        Working {project.boardCounts.working} Waiting {project.boardCounts.waiting}
-                      </span>
-                      <Badge aria-hidden="true" variant="secondary" size="count">
+                        Needs attention {project.boardCounts.waiting} Working{' '}
                         {project.boardCounts.working}
-                      </Badge>
+                      </span>
                       <Badge aria-hidden="true" variant="warning" size="count">
                         {project.boardCounts.waiting}
+                      </Badge>
+                      <Badge aria-hidden="true" variant="secondary" size="count">
+                        {project.boardCounts.working}
                       </Badge>
                     </span>
                   ) : null}

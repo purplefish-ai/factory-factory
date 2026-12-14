@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { PendingRequestIcon } from '@/client/components/pending-request-icon';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
@@ -133,7 +133,23 @@ export function MobileBoardSections({
     setActiveId(columnId);
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Todo can finish loading after a jump. Keep the requested heading in
+    // place until the reader scrolls away, without refocusing the section.
+    const target = navigationTarget.current;
+    const scroll = scrollRef.current;
+    const section = target && sectionRefs.current.get(target.columnId);
+    if (scroll && section && target && scroll.scrollTop === target.scrollTop) {
+      const top = revealScrollTop(scroll, section, navigationRef.current?.offsetHeight ?? 0);
+      const destination = Math.min(Math.max(0, top), scroll.scrollHeight - scroll.clientHeight);
+      if (
+        scroll.scrollHeight > scroll.clientHeight &&
+        Math.abs(destination - scroll.scrollTop) >= 1
+      ) {
+        scroll.scrollTo?.({ top: destination, behavior: 'instant' });
+        target.scrollTop = scroll.scrollTop;
+      }
+    }
     updateActiveSection(sections);
   }, [sections, updateActiveSection]);
 

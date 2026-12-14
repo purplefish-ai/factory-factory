@@ -11,7 +11,7 @@ test.afterEach(async () => {
   await ensureBackendRunning();
 });
 
-/** The workspace's card in one section of the sidebar's board ("Working", "Waiting"). */
+/** The workspace's card in one section of the sidebar's board ("Working", "Done"). */
 const sidebarCard = (page: Page, section: string) =>
   page
     .locator('[data-sidebar="group"]')
@@ -24,7 +24,7 @@ test('the page waits out a crashed server and recovers when it restarts', async 
   const sandbox = readSandbox();
   await openBoard(page, sandbox);
   const conversation = await launchWorkspace(page, 'Bannerwren waits out an outage', /bannerwren/);
-  await expect(sidebarCard(page, 'Waiting')).toBeVisible({ timeout: 30_000 });
+  await expect(sidebarCard(page, 'Done')).toBeVisible({ timeout: 30_000 });
 
   const sockets = trackSockets(page);
   const marker = await markPage(page);
@@ -40,13 +40,13 @@ test('the page waits out a crashed server and recovers when it restarts', async 
   await expect(banner).toHaveCount(0, { timeout: 60_000 });
 
   // The chat sends a turn and shows it streaming; the board shows the workspace at work, then
-  // waiting again once the turn ends. Both arrive over the reconnected sockets.
+  // done again once the turn ends. Both arrive over the reconnected sockets.
   const gate = 'bannerwren';
   await sendMessage(page, `Bannerwren is back ff-scenario:gated-stream:${gate}`);
   await expect(conversation.getByText(`Waiting at gate ${gate}.`)).toBeVisible({ timeout: 60_000 });
   await expect(sidebarCard(page, 'Working')).toBeVisible({ timeout: 30_000 });
   releaseGate(sandbox, gate);
   await expect(conversation.getByText(`Gate ${gate} released.`)).toBeVisible({ timeout: 60_000 });
-  await expect(sidebarCard(page, 'Waiting')).toBeVisible({ timeout: 30_000 });
+  await expect(sidebarCard(page, 'Done')).toBeVisible({ timeout: 30_000 });
   await expectNoReload(page, marker);
 });

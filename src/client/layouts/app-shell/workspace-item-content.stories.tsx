@@ -33,7 +33,13 @@ const meta = {
       gitStats: { total: 317, additions: 317, deletions: 0, hasUncommitted: false },
       prs: [pr],
       isWorking: false,
-      kanbanColumn: null,
+      kanbanColumn: 'WORKING',
+      statusReason: {
+        code: 'WAITING_FOR_CI',
+        label: 'Waiting for CI',
+        tone: 'waiting',
+        needsUser: false,
+      },
     },
   },
   decorators: [
@@ -80,10 +86,13 @@ export const PullRequestWithChangeCounts: Story = {
     const deletions = canvas.getByText('-0').getBoundingClientRect();
     const trigger = canvas.getByRole('button', { name: 'PRs (1)' });
     const triggerBounds = trigger.getBoundingClientRect();
-    const branch = canvas.getByText(pr.headRefName!);
-    await expect(branch.getBoundingClientRect().right).toBeLessThan(additions.left);
+    const title = canvas.getByText(meta.args.workspace.name).getBoundingClientRect();
+    await expect(title.right).toBeLessThan(triggerBounds.left);
+    const detail = canvas.getByText('Waiting for CI').getBoundingClientRect();
+    await expect(detail.right).toBeLessThan(additions.left);
+    await expect(detail.top).toBeGreaterThanOrEqual(title.bottom);
     await expect(additions.right).toBeLessThan(deletions.left);
-    await expect(deletions.right).toBeLessThan(triggerBounds.left);
+    await expect(deletions.right).toBeLessThanOrEqual(containerBounds.right);
     await expect(triggerBounds.right).toBeLessThanOrEqual(containerBounds.right);
     await userEvent.click(trigger);
     const menu = await within(canvasElement.ownerDocument.body).findByRole('menu');
@@ -114,7 +123,7 @@ export const LegacyPullRequest: Story = {
   },
 };
 
-/** The issue link and PR menu share the right side of the branch line. */
+/** The issue link and PR menu share the right side of the title line. */
 export const IssueAndPullRequest: Story = {
   args: {
     workspace: {

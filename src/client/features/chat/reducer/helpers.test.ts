@@ -64,6 +64,24 @@ describe('convertPendingRequest', () => {
     }
   );
 
+  it.each(['blocking', 'async'] as const)('restores %s form delivery', (delivery) => {
+    const result = convertPendingRequest({
+      requestId: 'ask',
+      toolName: 'AskUserQuestion',
+      toolUseId: 'tool',
+      planContent: null,
+      timestamp: '1',
+      elicitation: 'form',
+      input: { delivery, questions: [{ question: 'Pick one' }] },
+    });
+    expect(result.type).toBe('question');
+    if (delivery === 'async') {
+      expect(result).toHaveProperty('request.delivery', 'async');
+    } else {
+      expect(result).not.toHaveProperty('request.delivery');
+    }
+  });
+
   it('maps AskUserQuestion tool requests to question prompts', () => {
     const acpOptions = [{ optionId: 'answer_0', name: 'A', kind: 'allow_once' as const }];
     const request: PendingInteractiveRequest = {
@@ -121,6 +139,7 @@ describe('convertPendingRequest', () => {
       type: 'permission',
       request: {
         requestId: 'mcp-question',
+        toolUseId: request.toolUseId,
         toolName: 'AskUserQuestion',
         rawToolName: request.rawToolName,
         toolInput: { questions },

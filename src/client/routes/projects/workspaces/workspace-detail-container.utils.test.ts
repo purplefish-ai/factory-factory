@@ -137,6 +137,33 @@ describe('buildSessionSummariesById', () => {
     );
   });
 
+  it.each([
+    ['same', 'user_question', true],
+    ['new', 'user_question', false],
+    ['new', undefined, true],
+  ] as const)(
+    'uses the matching target for %s and %s',
+    (livePendingRequestId, livePendingRequestType, keep) => {
+      const pendingTarget = {
+        requestId: 'same',
+        timestamp: '1',
+        delivery: 'async' as const,
+        preview: 'Choose',
+      };
+      const result = buildSessionSummariesById({
+        workspaceSummaries: [makeSummary({ pendingRequestType: 'user_question', pendingTarget })],
+        sessions: [makeSession()],
+        selectedSessionId: 'session-1',
+        runtimeSessionId: 'session-1',
+        liveRuntime: makeLiveRuntime(),
+        chatConnected: true,
+        livePendingRequestType,
+        livePendingRequestId,
+      });
+      expect(result.get('session-1')?.pendingTarget).toEqual(keep ? pendingTarget : null);
+    }
+  );
+
   it.each(['user_question', null] as const)(
     'uses authoritative live pending type %s instead of a stale snapshot',
     (livePendingRequestType) => {

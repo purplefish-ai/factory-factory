@@ -35,6 +35,7 @@ export interface WorkspaceDerivedStateInput {
   ratchetState: RatchetState;
   hasHadSessions: boolean;
   sessionIsWorking: boolean;
+  inferredAction?: string | null;
   pendingRequestType: WorkspacePendingRequestType | null;
   hasSessionRuntimeError?: boolean;
   isSessionStarting: boolean;
@@ -72,6 +73,7 @@ export function assembleWorkspaceDerivedState(
   input: WorkspaceDerivedStateInput,
   fns: WorkspaceDerivedStateFns
 ): WorkspaceDerivedState {
+  // Preserve the provider signal even while a prompt waits for input.
   const isWorking = input.sessionIsWorking;
 
   // The reason is computed first and the column read off it, so there is no
@@ -84,6 +86,7 @@ export function assembleWorkspaceDerivedState(
     isWorking,
     isSessionStarting: input.isSessionStarting,
     pendingRequestType: input.pendingRequestType,
+    inferredAction: input.inferredAction,
     hasSessionRuntimeError: input.hasSessionRuntimeError,
     flowPhase: input.flowState.phase,
     ciObservation: input.flowState.ciObservation,

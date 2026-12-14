@@ -75,12 +75,26 @@ describe('assembleWorkspaceDerivedState', () => {
     }
   );
 
+  it('keeps raw activity independent of an outstanding question and terminal PR', () => {
+    for (const sessionIsWorking of [true, false]) {
+      const result = assembleWorkspaceDerivedState(
+        makeInput({ pendingRequestType: 'user_question', sessionIsWorking, prState: 'MERGED' }),
+        { deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'MERGED' }) }
+      );
+      expect(result).toMatchObject({
+        isWorking: sessionIsWorking,
+        kanbanColumn: 'WAITING',
+        statusReason: { code: 'NEEDS_ANSWER', needsUser: true, label: 'Needs your answer' },
+      });
+    }
+  });
+
   it('projects the kanban column from the status reason it just computed', () => {
     const idle = assembleWorkspaceDerivedState(makeInput(), {
       deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
     });
-    expect(idle.statusReason.code).toBe('READY_FOR_NEXT_PROMPT');
-    expect(idle.kanbanColumn).toBe(KanbanColumn.WAITING);
+    expect(idle.statusReason.code).toBe('IDLE');
+    expect(idle.kanbanColumn).toBe(KanbanColumn.DONE);
 
     const working = assembleWorkspaceDerivedState(makeInput({ sessionIsWorking: true }), {
       deriveSidebarStatus: () => ({ activityState: 'WORKING', ciState: 'NONE' }),
@@ -89,7 +103,7 @@ describe('assembleWorkspaceDerivedState', () => {
     expect(working.kanbanColumn).toBe(KanbanColumn.WORKING);
   });
 
-  it('keeps an incomplete archive with a merged PR on the board in Waiting', () => {
+  it('prioritizes setup and archive recovery over a merged PR', () => {
     const derive = (archiveIncomplete: boolean) =>
       assembleWorkspaceDerivedState(
         makeInput({
@@ -108,11 +122,11 @@ describe('assembleWorkspaceDerivedState', () => {
 
     expect(derive(true)).toMatchObject({
       kanbanColumn: KanbanColumn.WAITING,
-      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Archive incomplete' },
+      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Finish archiving workspace' },
     });
     expect(derive(false)).toMatchObject({
-      kanbanColumn: KanbanColumn.DONE,
-      statusReason: { code: 'MERGED' },
+      kanbanColumn: KanbanColumn.WAITING,
+      statusReason: { code: 'SETUP_FAILED' },
     });
   });
 

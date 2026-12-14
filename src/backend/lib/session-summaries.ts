@@ -1,7 +1,12 @@
+import { configService } from '@/backend/services/config.service';
+import { hasSecretQuestion, isSecretQuestion } from '@/shared/acp-protocol/question-input';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import {
+  getAskUserQuestions,
   getPendingRequestType,
-  type PendingRequestClassificationInput,
+  isAsyncQuestionForm,
+  type PendingRequestSummaryInput,
+  type PendingRequestType,
 } from '@/shared/pending-request-types';
 import {
   hasWorkingSessionSummary as hasWorkingRuntimeSessionSummary,
@@ -9,6 +14,7 @@ import {
   type SessionRuntimeState,
   type SessionSummary,
 } from '@/shared/session-runtime';
+import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
 
 interface SessionLike {
   id: string;
@@ -19,21 +25,51 @@ interface SessionLike {
   codexAccountId?: string | null;
   claudeAccountId?: string | null;
   status: DbSessionStatus;
+  actionTurnId?: string | null;
+  inferredAction?: unknown;
 }
 
-/**
- * Builds the tab/board session summaries. `pendingRequests` is the live
- * session-id → pending interactive request map (`getAllPendingRequests()`), so
- * each summary says whether that session is blocked on the user.
- */
+function pendingTarget(
+  request: PendingRequestSummaryInput | undefined,
+  type: PendingRequestType | null
+): SessionSummary['pendingTarget'] {
+  if (!request?.requestId || !request.timestamp) {
+    return null;
+  }
+  const { requestId, timestamp, input, elicitation } = request;
+  const question = type === 'user_question';
+  const preview =
+    question && input && !isSecretQuestion(input) && !hasSecretQuestion(input)
+      ? getAskUserQuestions(input)[0]
+          ?.question.trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 120)
+          .replace(/[\uD800-\uDBFF]$/, '')
+      : null;
+  return {
+    requestId,
+    timestamp,
+    delivery: question && isAsyncQuestionForm(elicitation, input) ? 'async' : 'blocking',
+    preview: preview ?? null,
+  };
+}
+
+/** The live request and runtime are independent, including during streaming. */
 export function buildWorkspaceSessionSummaries(
   sessions: SessionLike[],
   getRuntimeSnapshot: (sessionId: string) => SessionRuntimeState,
-  pendingRequests: ReadonlyMap<string, PendingRequestClassificationInput>
+  pendingRequests: ReadonlyMap<string, PendingRequestSummaryInput>
 ): SessionSummary[] {
   return sessions.map((session) => {
     const runtime = getRuntimeSnapshot(session.id);
     const pendingRequest = pendingRequests.get(session.id);
+    const pendingRequestType = pendingRequest ? getPendingRequestType(pendingRequest) : null;
+    const inferredAction =
+      session.inferredAction &&
+      !pendingRequest &&
+      configService.getWorkspaceMetadataConfig().enabled
+        ? WorkspaceSessionSummarySchema.shape.inferredAction.safeParse(session.inferredAction).data
+        : null;
     const backgroundTaskCount = runtime.work?.backgroundTasks.length ?? 0;
     return {
       sessionId: session.id,
@@ -50,7 +86,11 @@ export function buildWorkspaceSessionSummaries(
       updatedAt: runtime.updatedAt,
       lastExit: runtime.lastExit ?? null,
       errorMessage: runtime.errorMessage ?? null,
-      pendingRequestType: pendingRequest ? getPendingRequestType(pendingRequest) : null,
+      pendingRequestType,
+      ...(inferredAction
+        ? { inferredAction: { ...inferredAction, turnId: session.actionTurnId ?? undefined } }
+        : {}),
+      pendingTarget: pendingTarget(pendingRequest, pendingRequestType),
       ...(backgroundTaskCount > 0 ? { backgroundTaskCount } : {}),
     };
   });

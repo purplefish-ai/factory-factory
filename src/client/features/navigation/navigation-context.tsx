@@ -1,5 +1,13 @@
 import type { inferRouterOutputs } from '@trpc/server';
-import { type Context, createContext, type ReactNode, useContext, useMemo } from 'react';
+import {
+  type Context,
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useMemo,
+  useRef,
+} from 'react';
 import type { AppRouter } from '@/client/data/trpc';
 import type { IssueProvider } from '@/shared/core';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
@@ -34,7 +42,6 @@ export interface NavigationWorkspacesState {
   serverWorkspacesError?: NavigationWorkspacesError;
   unreadMailCounts?: Record<string, number>;
   currentWorkspaceId: string | undefined;
-  needsAttention: (workspaceId: string) => boolean;
 }
 
 export interface AgentsSummary {
@@ -64,6 +71,14 @@ export type AppNavigationData = NavigationProjectsState &
 const ProjectsContext = createContext<NavigationProjectsState | null>(null);
 const ActionsContext = createContext<NavigationActions | null>(null);
 const WorkspacesContext = createContext<NavigationWorkspacesState | null>(null);
+// Shortcuts need the visible chat at invocation time. A URL or stored tab can
+// be stale, and changing chats shouldn't re-render the workspace list.
+const ActiveChatContext = createContext<RefObject<string | null> | null>(null);
+
+export function useActiveChatRef() {
+  return useContext(ActiveChatContext);
+}
+
 const SummaryContext = createContext<NavigationSummary | null>(null);
 
 function useRequiredContext<T>(context: Context<T | null>, hook: string): T {
@@ -133,10 +148,10 @@ export function AppNavigationDataProvider({
     serverWorkspacesError,
     unreadMailCounts,
     currentWorkspaceId,
-    needsAttention,
     reviewCount,
     agentsSummary,
   } = value;
+  const activeChat = useRef<string | null>(null);
   const projectsState = useMemo(
     () => ({ projects, projectsError, selectedProjectSlug, selectedProjectId, issueProvider }),
     [projects, projectsError, selectedProjectSlug, selectedProjectId, issueProvider]
@@ -164,7 +179,6 @@ export function AppNavigationDataProvider({
           }),
       ...(unreadMailCounts ? { unreadMailCounts } : {}),
       currentWorkspaceId,
-      needsAttention,
     }),
     [
       serverWorkspaces,
@@ -173,7 +187,6 @@ export function AppNavigationDataProvider({
       workspacesErrorRetry,
       unreadMailCounts,
       currentWorkspaceId,
-      needsAttention,
     ]
   );
   const counts = countBoard(serverWorkspaces);
@@ -192,7 +205,9 @@ export function AppNavigationDataProvider({
     <ActionsContext value={actions}>
       <ProjectsContext value={projectsState}>
         <SummaryContext value={summary}>
-          <WorkspacesContext value={workspaces}>{children}</WorkspacesContext>
+          <WorkspacesContext value={workspaces}>
+            <ActiveChatContext value={activeChat}>{children}</ActiveChatContext>
+          </WorkspacesContext>
         </SummaryContext>
       </ProjectsContext>
     </ActionsContext>

@@ -220,19 +220,19 @@ describe('WorkspaceItemContent', () => {
     container.remove();
   });
 
-  it('hides default idle status reasons', () => {
+  it('hides the idle fallback without a conversation summary', () => {
     const { container, root } = renderContent({
       ...baseWorkspace,
       statusReason: {
-        code: 'READY_FOR_NEXT_PROMPT',
-        label: 'Ready for next prompt',
+        code: 'IDLE',
+        label: 'No action needed',
         tone: 'neutral',
-        needsUser: true,
+        needsUser: false,
       },
     });
 
     expect(container.textContent).toContain('Workspace');
-    expect(container.textContent).not.toContain('Ready for next prompt');
+    expect(container.textContent).not.toContain('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -267,3 +267,50 @@ it.each(['PERIODIC_TASK', 'MANUAL'] as const)(
     container.remove();
   }
 );
+
+it('replaces stale focus with the question from the owning chat', () => {
+  const { container, root } = renderContent({
+    ...baseWorkspace,
+    kanbanColumn: 'WAITING',
+    pendingRequestType: 'user_question',
+    isWorking: true,
+    conversationSummary: {
+      title: 'Release',
+      branch: 'release',
+      summary: 'Old activity',
+      sidebarSummary: 'Preparing release',
+      generatedAt: '2026-11-01T00:00:00Z',
+      sourceSessionId: 'a',
+      sourceMessageId: 'm',
+    },
+    statusReason: {
+      code: 'NEEDS_ANSWER',
+      label: 'Needs your answer',
+      tone: 'attention',
+      needsUser: true,
+    },
+    sessionSummaries: [
+      {
+        sessionId: 'b',
+        name: null,
+        workflow: null,
+        model: null,
+        persistedStatus: 'RUNNING',
+        runtimePhase: 'running',
+        processState: 'alive',
+        activity: 'WORKING',
+        updatedAt: '2026-11-01T00:00:00Z',
+        lastExit: null,
+        pendingRequestType: 'user_question',
+        pendingTarget: {
+          requestId: 'q',
+          delivery: 'async',
+          timestamp: '2026-11-01T00:00:00Z',
+          preview: 'Ship today?',
+        },
+      },
+    ],
+  });
+  expect(container.textContent).toBe('WorkspaceShip today?');
+  actFlushSync(() => root.unmount());
+});

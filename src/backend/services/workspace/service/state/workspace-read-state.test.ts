@@ -193,7 +193,7 @@ describe('toWorkspaceDerivedStateInput', () => {
     };
     expect(derive(formatArchiveIncompleteMessage('worktree is locked'), true)).toMatchObject({
       kanbanColumn: 'WAITING',
-      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Archive incomplete' },
+      statusReason: { code: 'ARCHIVE_INCOMPLETE', label: 'Finish archiving workspace' },
     });
     expect(derive('Setup script exited with code 1').statusReason.code).toBe('SETUP_FAILED');
     expect(derive('Archive incomplete: setup command failed').statusReason.code).toBe(
@@ -227,7 +227,7 @@ describe('toWorkspaceDerivedStateInput', () => {
       'seed',
       100
     );
-    expect(store.getByWorkspaceId('ws')?.statusReason.code).toBe('READY_FOR_NEXT_PROMPT');
+    expect(store.getByWorkspaceId('ws')?.statusReason.code).toBe('IDLE');
 
     store.upsert(
       'ws',
@@ -300,10 +300,10 @@ describe('toWorkspaceDerivedStateInput', () => {
       expect(entry).toMatchObject(http);
       expect(http).toMatchObject({
         isWorking: busy,
-        kanbanColumn: busy ? 'WORKING' : 'WAITING',
+        kanbanColumn: busy ? 'WORKING' : 'DONE',
         sidebarStatus: { activityState: busy ? 'WORKING' : 'IDLE', ciState: 'NONE' },
         ratchetButtonAnimated: false,
-        statusReason: { code: busy ? 'AGENT_WORKING' : 'READY_FOR_NEXT_PROMPT' },
+        statusReason: { code: busy ? 'AGENT_WORKING' : 'IDLE' },
       });
       // Re-derivation keeps raw busy through a later PR-only update.
       store.upsert('ws', { prCiStatus: 'UNKNOWN' }, 'PR refresh', 400);
@@ -318,7 +318,7 @@ describe('toWorkspaceDerivedStateInput', () => {
       runScriptStatus: 'IDLE' as const,
     },
     { label: 'a running dev server', summary: idle, runScriptStatus: 'RUNNING' as const },
-  ])('keeps a merged PR with $label in Waiting on both paths', ({ summary, runScriptStatus }) => {
+  ])('keeps a merged PR with $label in Done on both paths', ({ summary, runScriptStatus }) => {
     const source: WorkspaceDerivedStateSource = {
       ...raw,
       prUrl: 'https://github.com/o/r/pull/1',
@@ -336,8 +336,8 @@ describe('toWorkspaceDerivedStateInput', () => {
       { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
     );
     expect(http).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING', needsUser: true },
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'MERGED', needsUser: false },
     });
 
     const store = new WorkspaceSnapshotStore();
@@ -362,12 +362,9 @@ describe('toWorkspaceDerivedStateInput', () => {
       'seed',
       100
     );
-    expect(store.getByWorkspaceId('ws')).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING' },
-    });
+    expect(store.getByWorkspaceId('ws')).toMatchObject(http);
 
-    // Once the shell ends and the dev server stops, the card moves to Done.
+    // Stopping background processes leaves placement unchanged.
     store.upsert(
       'ws',
       { sessionSummaries: [idle], runScriptStatus: 'IDLE' },
@@ -379,4 +376,67 @@ describe('toWorkspaceDerivedStateInput', () => {
       statusReason: { code: 'MERGED' },
     });
   });
+});
+
+it('projects one decision across chats until a structured request arrives', () => {
+  const sessionSummaries = ['2026-01-02', '2026-01-01'].map((date, i) => ({
+    ...idle,
+    sessionId: String(i),
+    inferredAction: {
+      kind: 'decision' as const,
+      text: `Choose region ${i}`,
+      sourceMessageId: `m${i}`,
+      timestamp: `${date}T12:00:00Z`,
+    },
+  }));
+  const store = new WorkspaceSnapshotStore();
+  stores.push(store);
+  store.configure({
+    deriveFlowState: (input) =>
+      deriveWorkspaceFlowState({
+        ...input,
+        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
+      }),
+    deriveSidebarStatus: deriveWorkspaceSidebarStatus,
+  });
+  store.upsert(
+    'decisions',
+    {
+      ...raw,
+      projectId: 'project',
+      name: 'Select region',
+      sessionSummaries,
+      isWorking: false,
+      pendingRequestType: null,
+    },
+    'session',
+    100
+  );
+  const read = toWorkspaceDerivedStateInput(raw, {
+    sessionSummaries,
+    sessionIsWorking: false,
+    pendingRequestType: null,
+    flowState,
+  });
+  expect(read.inferredAction).toBe('Choose region 1');
+  expect(store.getByWorkspaceId('decisions')?.statusReason).toMatchObject({
+    code: 'TURN_ACTION',
+    label: 'Choose region 1',
+  });
+  store.upsert(
+    'decisions',
+    { isWorking: true, pendingRequestType: 'user_question' },
+    'session',
+    200
+  );
+  expect(store.getByWorkspaceId('decisions')?.statusReason.code).toBe('NEEDS_ANSWER');
+  store.upsert('decisions', { isWorking: true, pendingRequestType: null }, 'session', 300);
+  expect(store.getByWorkspaceId('decisions')?.statusReason.code).toBe('AGENT_WORKING');
+  store.upsert(
+    'decisions',
+    { isWorking: false, sessionSummaries: sessionSummaries.slice(0, 1) },
+    'session',
+    400
+  );
+  expect(store.getByWorkspaceId('decisions')?.statusReason.label).toBe('Choose region 0');
 });

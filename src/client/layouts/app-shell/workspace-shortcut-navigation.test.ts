@@ -1,7 +1,13 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
+import { workspaceAction } from '@/client/lib/workspace-attention';
+import { getWorkspacePath, getWorkspaceTarget } from '@/client/lib/workspace-navigation';
+import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
+import type { SessionSummary } from '@/shared/session-runtime';
+import type { ServerWorkspace } from './sidebar-workspace';
 import {
   getAdjacentWorkspaceId,
   getNextWorkspaceNeedingInput,
+  getSidebarWorkspaceOrder,
 } from './workspace-shortcut-navigation';
 it('steps and wraps workspaces without redirecting a single-item list to itself', () => {
   expect(getAdjacentWorkspaceId(['a', 'b'], 'b', 1)).toBe('a');
@@ -9,13 +15,141 @@ it('steps and wraps workspaces without redirecting a single-item list to itself'
   expect(getAdjacentWorkspaceId(['a'], 'a', 1)).toBeNull();
   expect(getAdjacentWorkspaceId([], undefined, 1)).toBeNull();
 });
-it('finds the next blocking request or unread workspace and excludes the current one', () => {
-  const items = [
-    { id: 'a', pendingRequestType: null },
-    { id: 'b', pendingRequestType: 'permission_request' as const },
-    { id: 'c', pendingRequestType: null },
-  ];
-  expect(getNextWorkspaceNeedingInput(items, 'a', () => false)).toBe('b');
-  expect(getNextWorkspaceNeedingInput(items, 'b', (id) => id === 'c')).toBe('c');
-  expect(getNextWorkspaceNeedingInput(items, 'b', () => false)).toBeNull();
+
+function session(sessionId: string, delivery: 'async' | 'blocking'): SessionSummary {
+  return {
+    sessionId,
+    name: null,
+    workflow: null,
+    model: null,
+    persistedStatus: 'RUNNING',
+    runtimePhase: 'running',
+    processState: 'alive',
+    activity: 'WORKING',
+    updatedAt: '2026-01-01T00:00:00Z',
+    lastExit: null,
+    pendingRequestType: 'user_question',
+    pendingTarget: {
+      delivery,
+      timestamp: '2026-01-01T00:00:00Z',
+      requestId: `request-${sessionId}`,
+      preview: 'Which action?',
+    },
+  };
+}
+
+const waiting: ServerWorkspace = {
+  ...createOptimisticWorkspaceSummary({
+    id: 'a',
+    projectId: 'project',
+    name: 'A',
+    ratchetEnabled: true,
+  }),
+  kanbanColumn: 'WAITING',
+  pendingRequestType: 'user_question',
+  sessionSummaries: [session('b', 'async'), session('c', 'blocking')],
+};
+
+it('keeps retained requests out of the preview during setup', () => {
+  const setup = { ...waiting, kanbanColumn: 'WORKING' as const };
+  expect(workspaceAction(setup)).toEqual({ pendingRequestType: null, question: null, text: null });
+  expect(getWorkspaceTarget(setup)).toEqual({ workspaceId: setup.id });
+  expect(workspaceAction(waiting).text).toBe('Which action?');
+});
+
+it('steps through durable attention targets including another chat in the same workspace', () => {
+  const working = { ...waiting, id: 'working', kanbanColumn: 'WORKING' as const };
+  const done = { ...waiting, id: 'done', kanbanColumn: 'DONE' as const };
+  const recovery = {
+    ...waiting,
+    id: 'recovery',
+    waitingSince: '2026-01-03T00:00:00Z',
+    pendingRequestType: null,
+    sessionSummaries: [],
+  };
+  const items = getSidebarWorkspaceOrder([working, done, recovery, waiting]);
+  expect(items.map((item) => item.id)).toEqual(['a', 'recovery', 'working', 'done']);
+  expect(getNextWorkspaceNeedingInput(items, 'working', null)).toEqual({
+    workspaceId: 'a',
+    sessionId: 'b',
+    requestId: 'request-b',
+  });
+  expect(getNextWorkspaceNeedingInput(items, 'a', 'b')).toEqual({
+    workspaceId: 'a',
+    sessionId: 'c',
+    requestId: 'request-c',
+  });
+  expect(getNextWorkspaceNeedingInput(items, 'a', 'c')).toEqual({ workspaceId: 'recovery' });
+  expect(getNextWorkspaceNeedingInput([working, done], 'working', null)).toBeNull();
+  expect(getNextWorkspaceNeedingInput([recovery], 'recovery', null)).toBeNull();
+});
+
+it('links to the owning chat and request without leaking the preview or losing a late request', () => {
+  const workspace = { ...waiting, sessionSummaries: [session('a/b&c', 'async')] };
+  expect(getWorkspacePath('slug', workspace)).toBe(
+    '/projects/slug/workspaces/a?session=a%2Fb%26c&request=request-a%2Fb%26c'
+  );
+  expect(
+    getWorkspaceTarget({
+      ...workspace,
+      statusReason: { ...workspace.statusReason, code: 'SETUP_FAILED' },
+    })
+  ).toEqual({ workspaceId: 'a' });
+});
+
+it('keeps a continuing question as the shortcut target through progress and elapsed time', () => {
+  vi.useFakeTimers({ now: new Date('2026-01-01T00:00:00Z') });
+  try {
+    const question = session('active', 'async');
+    const target = { workspaceId: 'a', sessionId: 'active', requestId: 'request-active' };
+    const workspace = { ...waiting, sessionSummaries: [question] };
+    expect(getNextWorkspaceNeedingInput([workspace], 'a', 'other')).toEqual(target);
+    vi.advanceTimersByTime(31_000);
+    const update = {
+      ...workspace,
+      lastActivityAt: new Date().toISOString(),
+      sessionSummaries: [{ ...question, updatedAt: new Date().toISOString() }],
+    };
+    expect(getNextWorkspaceNeedingInput([update], 'a', 'other')).toEqual(target);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('links to the source reply without embedding its contents', () => {
+  const row: ServerWorkspace = {
+    ...waiting,
+    pendingRequestType: null,
+    isWorking: false,
+    statusReason: {
+      code: 'TURN_ACTION',
+      label: 'Select a region',
+      needsUser: true,
+      tone: 'attention',
+    },
+    sessionSummaries: ['second', 'first'].map((id, index) => ({
+      ...session(id, 'async'),
+      pendingRequestType: null,
+      pendingTarget: null,
+      runtimePhase: 'idle',
+      activity: 'IDLE',
+      inferredAction: {
+        kind: 'decision',
+        text: 'Select a region',
+        timestamp: index ? '2026-01-01T12:00:00Z' : '2026-01-02T12:00:00Z',
+        sourceMessageId: `m/${id}`,
+      },
+    })),
+  };
+  expect(getWorkspacePath('slug', row)).toBe(
+    '/projects/slug/workspaces/a?session=first&message=m%2Ffirst'
+  );
+  expect(getNextWorkspaceNeedingInput([row], 'a', 'first')).toEqual({
+    workspaceId: 'a',
+    sessionId: 'second',
+    messageId: 'm/second',
+  });
+  expect(getWorkspacePath('slug', { ...row, kanbanColumn: 'WORKING' })).toBe(
+    '/projects/slug/workspaces/a'
+  );
 });

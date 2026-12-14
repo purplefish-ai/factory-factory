@@ -1,35 +1,16 @@
-import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { TreeStructureIcon } from '@phosphor-icons/react/dist/csr/TreeStructure';
 import { Link } from 'react-router';
+import { AttentionIndicator } from '@/client/components/attention-indicator';
+import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceStatusIcon } from '@/client/layouts/app-shell/workspace-status-icon';
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
+import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
-import { getVisibleWorkspaceStatusReason } from '@/client/lib/workspace-status-reason-display';
 import { cn } from '@/lib/utils';
-
-/**
- * Indents detail rows past the status dot (size-2) and the name row's gap-2, so
- * they line up with the name when the dot is its only leading icon.
- */
-const DETAIL_ROW_INDENT = 'pl-[calc(0.5rem+8px)]';
-
-function ConversationFocus({ summary }: { summary: ServerWorkspace['conversationSummary'] }) {
-  if (!summary) {
-    return null;
-  }
-  return (
-    <p
-      className={cn(DETAIL_ROW_INDENT, 'truncate text-2xs text-muted-foreground')}
-      title={getConversationSummaryTitle(summary)}
-    >
-      {summary.sidebarSummary}
-    </p>
-  );
-}
 
 function CreationSourceIcon({ creationSource }: { creationSource?: string | null }) {
   if (creationSource === 'PERIODIC_TASK') {
@@ -88,60 +69,55 @@ export function WorkspaceItemContent({
   to?: string;
   isCurrent?: boolean;
 }) {
-  const showBranch = Boolean(workspace.branchName);
+  const { text: action, question, pendingRequestType } = workspaceAction(workspace);
+  const summary = action ? null : workspace.conversationSummary;
+  const reason = workspace.statusReason;
+  const fallback =
+    reason?.code === 'IDLE' || reason?.code === 'SETTING_UP' ? undefined : reason?.label;
+  const detail = action ?? summary?.sidebarSummary ?? fallback;
   const showLinks = hasWorkspaceLinks(workspace);
   const showStats =
     workspace.gitStats && (workspace.gitStats.additions > 0 || workspace.gitStats.deletions > 0);
-  const hasMetaRow = showBranch || showLinks || showStats;
-  const statusReason = getVisibleWorkspaceStatusReason(workspace.statusReason);
-
   return (
     <div className="flex flex-col gap-0.5 min-w-0 w-full">
       <div className="flex items-center gap-2 min-w-0">
         <WorkspaceStatusIcon
-          pendingRequestType={workspace.pendingRequestType}
+          pendingRequestType={pendingRequestType}
+          question={question}
           isWorking={workspace.isWorking}
+          sessionRuntimeErrorMessage={
+            workspace.statusReason?.needsUser && workspace.statusReason.tone === 'danger'
+              ? workspace.statusReason.label
+              : null
+          }
         />
         <CreationSourceIcon creationSource={workspace.creationSource} />
         <WorkspaceName name={workspace.name} to={to} isCurrent={isCurrent} />
+        {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
         <UnreadMailBadge count={unreadCount} />
-      </div>
-      <ConversationFocus summary={workspace.conversationSummary} />
-      {hasMetaRow && (
-        <div
-          className={cn(
-            DETAIL_ROW_INDENT,
-            'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-2 text-2xs text-muted-foreground min-w-0'
-          )}
-        >
-          <span className="flex items-center gap-1 min-w-0 truncate">
-            {showBranch && (
-              <>
-                <GitBranchIcon className="size-2.5 shrink-0" />
-                <span className="font-mono truncate">{workspace.branchName}</span>
-              </>
-            )}
-          </span>
-          <span className="flex items-center gap-1 shrink-0 justify-end">
-            {showStats && workspace.gitStats && (
-              <>
-                <span className={DIFF_STAT_CLASS_NAMES.added}>+{workspace.gitStats.additions}</span>
-                <span className={DIFF_STAT_CLASS_NAMES.removed}>
-                  -{workspace.gitStats.deletions}
-                </span>
-              </>
-            )}
-          </span>
+        {showLinks && (
           <WorkspaceLinksRow
             workspace={workspace}
             dense
-            className="flex-nowrap gap-x-2 justify-self-end"
+            className="ml-auto shrink-0 flex-nowrap gap-x-2 text-2xs"
           />
-        </div>
-      )}
-      {statusReason && (
-        <div className={cn(DETAIL_ROW_INDENT, 'text-2xs text-muted-foreground truncate')}>
-          {statusReason.label}
+        )}
+      </div>
+      {(detail || showStats) && (
+        <div className="flex min-w-0 items-center gap-2 pl-4 text-2xs text-muted-foreground">
+          <p
+            className={cn('min-w-0 flex-1 truncate', action && 'text-foreground')}
+            title={summary ? getConversationSummaryTitle(summary) : detail}
+          >
+            {detail}
+          </p>
+          {to && <MarkAttentionDone workspace={workspace} />}
+          {showStats && workspace.gitStats && (
+            <span className="flex shrink-0 gap-1">
+              <span className={DIFF_STAT_CLASS_NAMES.added}>+{workspace.gitStats.additions}</span>
+              <span className={DIFF_STAT_CLASS_NAMES.removed}>-{workspace.gitStats.deletions}</span>
+            </span>
+          )}
         </div>
       )}
     </div>

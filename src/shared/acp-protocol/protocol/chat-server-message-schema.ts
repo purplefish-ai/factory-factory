@@ -227,6 +227,8 @@ export const SessionDeltaEventSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('user_question'),
+    toolUseId: z.string().optional(),
+    delivery: z.literal('async').optional(),
     requestId: z.string().min(1),
     toolName: z.string().optional(),
     rawToolName: z.string().optional(),

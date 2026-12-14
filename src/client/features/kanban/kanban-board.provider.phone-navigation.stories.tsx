@@ -10,7 +10,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Issues stay loading until the Waiting link has been clicked, so they arrive
+// Issues stay loading until the Attention link has been clicked, so they arrive
 // after a jump to a section that shares the clamped bottom with Done.
 let releaseIssues: () => void = () => undefined;
 export const PhoneSectionNavigation: Story = {
@@ -46,7 +46,7 @@ export const PhoneSectionNavigation: Story = {
     });
     for (const link of links) {
       await userEvent.click(link);
-      if (link.textContent?.startsWith('Waiting')) {
+      if (link.textContent?.startsWith('Attention')) {
         releaseIssues();
         await canvas.findByText('Support keyboard shortcuts on the board');
       }
@@ -128,7 +128,7 @@ export const PhoneNarrowPendingQuestion: Story = {
     await canvas.findByText('Update dependencies');
     const navigation = canvas.getByRole('navigation', { name: 'Board sections' });
     const waiting = await within(navigation).findByRole('link', {
-      name: 'Waiting 1 Waiting for your answer to a question',
+      name: 'Attention 1 Waiting for your answer to a question',
     });
     await expect(
       waiting.querySelector('[data-slot="badge"] svg[data-status-tone="attention"]')
@@ -143,7 +143,7 @@ export const PhoneNarrowPendingQuestion: Story = {
     }
     // The column header leaves the phone's announcement to the section link.
     await expect(
-      within(canvas.getByRole('region', { name: 'Waiting' })).queryByRole('img', {
+      within(canvas.getByRole('region', { name: 'Attention' })).queryByRole('img', {
         name: 'Waiting for your answer to a question',
       })
     ).toBeNull();

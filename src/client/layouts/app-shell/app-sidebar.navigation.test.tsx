@@ -29,7 +29,6 @@ const navData: AppNavigationData = {
   serverWorkspaces: [],
   reviewCount: 3,
   agentsSummary: undefined,
-  needsAttention: () => false,
   currentWorkspaceId: undefined,
 };
 beforeEach(() => {
@@ -117,11 +116,11 @@ it('shows working and waiting board counts by column, excluding completed worksp
   try {
     const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
     expect([...board!.querySelectorAll('[data-variant]')].map((chip) => chip.textContent)).toEqual([
-      '1',
       '2',
+      '1',
     ]);
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Working 1 Waiting 2'
+      'Needs attention 2 Working 1'
     );
   } finally {
     await view.dispose();
@@ -141,7 +140,7 @@ it('marks Waiting in the sidebar and Board link while a workspace needs an answe
   const view = await render('/admin', { ...navData, serverWorkspaces });
   try {
     const waitingLabel = [...view.container.querySelectorAll('[data-sidebar="group-label"]')].find(
-      (label) => label.textContent === 'Waiting'
+      (label) => label.textContent === 'Needs attention'
     );
     expect(
       waitingLabel
@@ -153,7 +152,7 @@ it('marks Waiting in the sidebar and Board link while a workspace needs an answe
       board?.querySelector('[data-variant="warning"] svg[data-status-tone="attention"]')
     ).not.toBeNull();
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
-      'Working 0 Waiting 2 Needs answer'
+      'Needs attention 2 Working 0 Needs answer'
     );
   } finally {
     await view.dispose();
@@ -258,7 +257,13 @@ function OpenMobileSidebar() {
   return null;
 }
 function CurrentPath() {
-  return <output>{useLocation().pathname}</output>;
+  const { pathname, search } = useLocation();
+  return (
+    <output>
+      {pathname}
+      {search}
+    </output>
+  );
 }
 it('offers Board in the mobile sheet and closes the sheet after navigating to it', async () => {
   viewport.isMobile = true;
@@ -380,5 +385,77 @@ it('marks the current workspace row as the current page', async () => {
     expect(row?.closest('[data-sidebar="menu-button"]')?.getAttribute('data-active')).toBe('true');
   } finally {
     await view.dispose();
+  }
+});
+
+it('closes the mobile drawer on a same-workspace request and stays on that chat when the request clears', async () => {
+  viewport.isMobile = true;
+  const workspace = {
+    ...createOptimisticWorkspaceSummary({
+      id: 'ws',
+      projectId: 'stale-id',
+      name: 'Review',
+      ratchetEnabled: true,
+    }),
+    kanbanColumn: 'WAITING' as const,
+    pendingRequestType: 'user_question' as const,
+    sessionSummaries: [
+      {
+        sessionId: 'owning-chat',
+        name: null,
+        workflow: null,
+        model: null,
+        persistedStatus: 'RUNNING' as const,
+        runtimePhase: 'running' as const,
+        processState: 'alive' as const,
+        activity: 'WORKING' as const,
+        updatedAt: '2026-02-01T00:01:00Z',
+        lastExit: null,
+        pendingRequestType: 'user_question' as const,
+        pendingTarget: {
+          timestamp: '2026-02-01T00:00:00Z',
+          delivery: 'async' as const,
+          requestId: 'pending',
+          preview: 'Ready?',
+        },
+      },
+    ],
+  };
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  const path = '/projects/stale/workspaces/ws';
+  const update = (serverWorkspaces: AppNavigationData['serverWorkspaces']) =>
+    act(() =>
+      root.render(
+        <MemoryRouter initialEntries={[`${path}?session=other`]}>
+          <SidebarProvider>
+            <OpenMobileSidebar />
+            <CurrentPath />
+            <AppNavigationDataProvider
+              value={{ ...navData, currentWorkspaceId: 'ws', serverWorkspaces }}
+            >
+              <AppSidebar />
+            </AppNavigationDataProvider>
+          </SidebarProvider>
+        </MemoryRouter>
+      )
+    );
+  try {
+    await update([workspace]);
+    const link = document.body.querySelector<HTMLAnchorElement>(
+      '[role="dialog"] a[aria-current="page"]'
+    );
+    const target = `${path}?session=owning-chat&request=pending`;
+    expect(link?.getAttribute('href')).toBe(target);
+    await act(() => link?.click());
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    expect(container.querySelector('output')?.textContent).toBe(target);
+    await update([
+      { ...workspace, kanbanColumn: 'WORKING', pendingRequestType: null, sessionSummaries: [] },
+    ]);
+    expect(container.querySelector('output')?.textContent).toBe(target);
+  } finally {
+    await act(() => root.unmount());
   }
 });

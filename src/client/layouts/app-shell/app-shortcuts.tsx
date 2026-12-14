@@ -1,13 +1,18 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { useNavigationProjects, useNavigationWorkspaces } from '@/client/features/navigation';
+import {
+  useActiveChatRef,
+  useNavigationProjects,
+  useNavigationWorkspaces,
+} from '@/client/features/navigation';
 import { KeyboardShortcutsDialog, useShortcut } from '@/client/features/shortcuts';
 import {
   getProjectNewWorkspacePath,
   getProjectSectionPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
+import { getWorkspacePath, workspaceTargetPath } from '@/client/lib/workspace-navigation';
 import {
   getAdjacentWorkspaceId,
   getNextWorkspaceNeedingInput,
@@ -21,19 +26,19 @@ const PROJECTS_PATH = '/projects';
 function useWorkspaceShortcuts() {
   const navigate = useNavigate();
   const { selectedProjectId, selectedProjectSlug } = useNavigationProjects();
-  const { serverWorkspaces, currentWorkspaceId, needsAttention } = useNavigationWorkspaces();
+  const activeChat = useActiveChatRef();
+  const { serverWorkspaces, currentWorkspaceId } = useNavigationWorkspaces();
   const slug = selectedProjectId ? selectedProjectSlug : '';
   const ordered = useMemo(
     () => getSidebarWorkspaceOrder(serverWorkspaces ?? []),
     [serverWorkspaces]
   );
   const openWorkspace = (workspaceId: string | null) => {
-    if (!workspaceId) {
+    const workspace = ordered.find((item) => item.id === workspaceId);
+    if (!workspace) {
       return false;
     }
-    void navigate(
-      `${getProjectSectionPath(slug, 'workspaces')}/${encodeURIComponent(workspaceId)}`
-    );
+    void navigate(getWorkspacePath(slug, workspace));
     return true;
   };
   const step = (direction: 1 | -1) =>
@@ -51,12 +56,16 @@ function useWorkspaceShortcuts() {
   useShortcut(
     'workspace.nextNeedsInput',
     () => {
-      const next = getNextWorkspaceNeedingInput(ordered, currentWorkspaceId, needsAttention);
+      const next = getNextWorkspaceNeedingInput(
+        ordered,
+        currentWorkspaceId,
+        activeChat?.current ?? null
+      );
       if (!next) {
-        toast('No other workspace needs input');
+        toast('No other chat needs input');
         return;
       }
-      openWorkspace(next);
+      void navigate(workspaceTargetPath(slug, next));
     },
     hasWorkspaces
   );

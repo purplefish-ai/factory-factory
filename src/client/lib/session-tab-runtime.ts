@@ -7,6 +7,7 @@ import { XCircleIcon } from '@phosphor-icons/react/dist/csr/XCircle';
 import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import { getPendingRequestPresentation } from '@/client/lib/pending-request-presentation';
 import { getStatusToneStyle } from '@/client/lib/status-tones';
+import { questionStatus } from '@/client/lib/workspace-attention';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import {
   getSessionSummaryErrorMessage,
@@ -169,6 +170,7 @@ export function deriveSessionTabRuntime(
 
     case 'awaiting-input': {
       // The derivation only returns awaiting-input when a type is present.
+      const question = questionStatus(summary);
       const request = getPendingRequestPresentation(
         summary.pendingRequestType ?? 'permission_request'
       );
@@ -176,10 +178,10 @@ export function deriveSessionTabRuntime(
         color: getStatusToneStyle('attention').text,
         pulse: false,
         spin: false,
-        label: request.label,
+        label: question?.label ?? request.label,
         description: request.description,
         icon: request.icon,
-        isRunning: false,
+        isRunning: question?.continuing ?? false,
         awaitingInput: true,
       };
     }

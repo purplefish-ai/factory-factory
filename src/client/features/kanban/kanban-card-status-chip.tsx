@@ -25,6 +25,11 @@ export function KanbanStatusChip({ statusReason }: { statusReason: WorkspaceStat
   return (
     <StatusChip
       tone={statusReason.tone}
+      className={
+        statusReason.code === 'TURN_ACTION'
+          ? 'min-w-0 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]'
+          : undefined
+      }
       icon={pendingRequestType ? getPendingRequestPresentation(pendingRequestType).icon : false}
       data-testid="kanban-status-chip"
     >

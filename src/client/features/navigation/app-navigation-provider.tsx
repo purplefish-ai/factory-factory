@@ -16,7 +16,6 @@ import { AppNavigationDataProvider, type NavigationProject } from './navigation-
 import { useCombinedAgentSummary } from './use-combined-agent-summary';
 import { usePRStatusSync } from './use-pr-status-sync';
 import { useProjectSelection } from './use-project-selection';
-import { useWorkspaceAttention } from './use-workspace-attention';
 
 /**
  * Review requests for the URL project, or the selected one off project routes.
@@ -90,7 +89,6 @@ export function AppNavigationProvider({ children }: { children?: ReactNode }) {
   useProjectSnapshotSync(selectedProjectId);
 
   const currentWorkspaceId = pathname.match(/\/workspaces\/([^/]+)/)?.[1];
-  const needsAttention = useWorkspaceAttention(currentWorkspaceId);
 
   const refetchProjects = useStableCallback(() => refetchProjectList());
   const retryWorkspaces = useStableCallback(() => {
@@ -119,7 +117,6 @@ export function AppNavigationProvider({ children }: { children?: ReactNode }) {
           : {}),
         ...(unreadMailCounts.data ? { unreadMailCounts: unreadMailCounts.data } : {}),
         currentWorkspaceId,
-        needsAttention,
         reviewCount,
         agentsSummary,
       }}

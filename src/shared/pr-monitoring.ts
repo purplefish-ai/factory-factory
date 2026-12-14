@@ -51,8 +51,15 @@ export function canResumePRMonitoring(reason: string | null | undefined): boolea
 }
 export const PR_EVENT_MESSAGE_ID_PREFIX = 'pr-event-';
 export const PR_UPDATE_QUEUED_TEXT = 'PR update queued for the next turn';
+const markerPrefix = '<!-- factory-factory-pr-event:';
 export function prEventMarker(deliveryId: string): string {
-  return `<!-- factory-factory-pr-event:${deliveryId} -->`;
+  return `${markerPrefix}${deliveryId} -->`;
+}
+export function prEventDeliveryId(text = '') {
+  if (!text.startsWith(markerPrefix)) {
+    return;
+  }
+  return /^(\S+) -->/.exec(text.slice(markerPrefix.length))?.[1];
 }
 export function isPRMonitoringRecipient(session: {
   workflow?: string | null;

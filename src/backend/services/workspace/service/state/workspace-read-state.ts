@@ -1,6 +1,7 @@
 import type { WorkspaceDerivedStateInput } from '@/backend/lib/workspace-derived-state';
 import type { RunScriptStatus } from '@/shared/core';
 import {
+  selectActionSession,
   findWorkspaceSessionRuntimeError,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
@@ -56,6 +57,7 @@ export function toWorkspaceDerivedStateInput(
     hasHadSessions: source.hasHadSessions,
     sessionIsWorking: runtime.sessionIsWorking,
     pendingRequestType: runtime.pendingRequestType,
+    inferredAction: selectActionSession(runtime.sessionSummaries)?.inferredAction?.text,
     hasSessionRuntimeError: Boolean(findWorkspaceSessionRuntimeError(runtime.sessionSummaries)),
     isSessionStarting: hasStartingSessionSummary(runtime.sessionSummaries),
     ratchetEnabled: source.ratchetEnabled,

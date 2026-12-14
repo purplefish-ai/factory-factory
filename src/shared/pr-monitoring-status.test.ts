@@ -40,6 +40,30 @@ it('reports a queued update as waiting until the recipient is actually working',
     tone: 'working',
   });
 });
+it.each([false, true])(
+  'keeps pending CI automated after a deliberate stop with no queued event (dispatchStalled=%s)',
+  (dispatchStalled) => {
+    expect(
+      deriveWorkspaceStatusReason({
+        ...base,
+        flowPhase: 'CI_WAIT',
+        ciObservation: 'CHECKS_PENDING',
+        prCiStatus: 'PENDING',
+        ratchetState: 'CI_RUNNING',
+        dispatchStalled,
+        prMonitoring: {
+          deliveryMode: 'MAIN',
+          enabled: true,
+          recipientSessionId: 'main',
+          bindingRevision: 1,
+          pauseReason: 'USER_STOPPED',
+          pendingEventCount: 0,
+        },
+      })
+    ).toMatchObject({ code: 'WAITING_FOR_CI', needsUser: false });
+  }
+);
+
 it('reports a stopped recipient and an absent recipient without promising work', () => {
   expect(
     deriveWorkspaceStatusReason({

@@ -1,5 +1,36 @@
 # Workspaces
 
+## Where to pick up work
+
+Start at **Needs attention** in the sidebar, phone drawer or board. The second
+line shows the question or action. Select the workspace to go to the chat that
+needs you. Answer there. The workspace moves as soon as the request clears and
+your chat stays open. Use `Alt+Shift+↓` to visit the next request.
+
+- **Needs attention** shows the oldest outstanding request first. Opening a
+  request clears its blue dot in this browser without moving it. A new request
+  gets a fresh dot. The small amber dot on a question icon means the agent is
+  still working. Private forms keep their questions in chat.
+- **Working** includes work in progress and scheduled continuations. Questions
+  in ordinary progress messages stay here. A running dev server alone does not
+  count as ongoing work.
+- **Done** means there is no current work or action for you. A research answer
+  can land here without a pull request. Check local changes before archiving.
+
+When workspace summaries are enabled, the same model can flag a decision or
+recovery step in the final reply. The app checks the supporting quote against
+that reply. Opening the row takes you to the original message. A model can miss
+a request or misread an offer. Explicit forms work even when summaries are
+disabled or unavailable.
+
+If a suggested action is already complete, use the checkmark on the row or
+**More actions → Mark done** in its chat. This dismisses only that suggestion
+across devices. It leaves the transcript in place. If another request remains,
+you’ll see it next. Real questions and approvals still need a response.
+
+The board also has Todo for unstarted issues. Its sort menu lets you choose
+Oldest first, Latest message or Created for Needs attention.
+
 ## Glossary
 
 UI labels use these terms. Code identifiers, APIs and database fields keep their
@@ -7,8 +38,8 @@ existing names, shown in parentheses where they differ.
 
 - **Project**: a repository Factory Factory manages. Each project has one board.
 - **Board**: the project's landing page (`/projects/:slug/workspaces`), with
-  Todo, Working, Waiting and Done columns. Open it from **Board** in the sidebar
-  or the current project in the header menu. The sidebar lists the same
+  Todo, Needs attention, Working and Done columns. Open it from **Board** in the
+  sidebar or the current project in the header menu. The sidebar lists the same
   workspaces and preserves its open/closed preference across navigation.
 - **Workspace**: one isolated Git worktree and branch, with its chats, terminals
   and pull requests. A workspace is what moves across the board. **New
@@ -60,7 +91,7 @@ support opening a project in another tab. On desktop, clicking the project name
 opens its board and the chevron opens the menu; until a project is selected, the
 name opens the menu instead. On phones, the name or chevron opens the menu.
 Selecting the current project in the menu opens its board. The opened menu shows
-Working and Waiting counts beside every active project, including zeros,
+Needs attention and Working counts beside every active project, including zeros,
 matching the sidebar. Counts appear once project data loads and refresh when the
 menu opens; breadcrumbs show only the project name. On phones, names stay
 expanded when they fit and use initials when space is limited. The following

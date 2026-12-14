@@ -1,3 +1,4 @@
+import type { PendingRequestSummaryInput } from '@/shared/pending-request-types';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 
 /**
@@ -8,7 +9,7 @@ import type { SessionRuntimeState } from '@/shared/session-runtime';
 
 /** Session capabilities needed by workspace domain */
 export interface WorkspaceSessionBridge {
-  getAllPendingRequests(): Map<string, { toolName: string; input?: Record<string, unknown> }>;
+  getAllPendingRequests(): ReadonlyMap<string, PendingRequestSummaryInput>;
   getRuntimeSnapshot(sessionId: string): SessionRuntimeState;
 }
 

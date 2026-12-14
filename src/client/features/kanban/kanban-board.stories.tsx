@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { expect, userEvent } from 'storybook/test';
 import type { KanbanColumn as KanbanColumnType } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
-import { baseWorkspace } from './kanban-card.stories';
+import { baseWorkspace } from './kanban-card.story-fixtures';
 import { getKanbanColumns, KanbanColumn } from './kanban-column';
 import { KanbanFamilyProvider } from './kanban-family-highlight';
 

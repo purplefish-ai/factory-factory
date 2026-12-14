@@ -148,8 +148,7 @@ export const workspaceCoreRouter = router({
       (id) => sessionLifecycleService.getRuntimeSnapshot(id),
       pendingRequests
     );
-    const sessionIds = workspace.agentSessions?.map((session) => session.id) ?? [];
-    const pendingRequestType = computePendingRequestType(sessionIds, pendingRequests);
+    const pendingRequestType = computePendingRequestType(sessionSummaries);
     const derivedState = assembleWorkspaceDerivedState(
       toWorkspaceDerivedStateInput(
         { ...workspace, hasMergeConflict: workspace.prHasMergeConflict },

@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
-import { baseWorkspace } from './kanban-card.story-fixtures';
-export { baseWorkspace } from './kanban-card.story-fixtures';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { KanbanCard } from './kanban-card';
+import { baseWorkspace } from './kanban-card.story-fixtures';
 
 const meta = {
   title: 'Board/KanbanCard',
@@ -238,12 +237,12 @@ export const MergedWithBackgroundProcesses: Story = {
       prNumber: 48,
       prState: 'MERGED',
       runScriptStatus: 'RUNNING',
-      kanbanColumn: 'WAITING',
+      kanbanColumn: 'DONE',
       statusReason: {
-        code: 'BACKGROUND_PROCESSES_RUNNING',
-        label: 'Merged · background processes running',
-        tone: 'waiting',
-        needsUser: true,
+        code: 'MERGED',
+        label: 'Merged',
+        tone: 'merged',
+        needsUser: false,
       },
     }),
     projectSlug: 'my-project',
@@ -257,7 +256,8 @@ export const Closed: Story = {
       prUrl: 'https://github.com/example/repo/pull/47',
       prNumber: 47,
       prState: 'CLOSED',
-      kanbanColumn: 'WAITING',
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'PR_CLOSED', label: 'PR closed', tone: 'danger', needsUser: false },
     }),
     projectSlug: 'my-project',
   },
@@ -752,5 +752,80 @@ export const KeyboardFocus: Story = {
     await expect(after.boxShadow).toContain('inset');
     await expect(after.outlineStyle).toBe('solid');
     await expect(after.outlineOffset).toBe('-2px');
+  },
+};
+
+const dismissDecision = fn(() => true);
+
+export const DecisionAfterTurn: Story = {
+  parameters: { trpc: { handlers: { 'session.dismissInferredAction': dismissDecision } } },
+  args: {
+    projectSlug: 'demo',
+    workspace: {
+      ...baseWorkspace,
+      name: 'Update international invoices',
+      kanbanColumn: 'WAITING',
+      statusReason: {
+        code: 'TURN_ACTION',
+        tone: 'attention',
+        needsUser: true,
+        label: 'Use customer billing addresses or shipping addresses for international invoices?',
+      },
+      sessionSummaries: [
+        {
+          sessionId: 'billing',
+          name: null,
+          model: null,
+          workflow: null,
+          persistedStatus: 'IDLE',
+          runtimePhase: 'idle',
+          activity: 'IDLE',
+          processState: 'alive',
+          updatedAt: '2026-12-01T10:00:00Z',
+          lastExit: null,
+          inferredAction: {
+            kind: 'decision',
+            text: 'Use customer billing addresses or shipping addresses for international invoices?',
+            turnId: 'invoice-turn',
+            sourceMessageId: 'invoice-options',
+            timestamp: '2026-12-01T10:00:00Z',
+          },
+        },
+      ],
+    },
+  },
+  render: (args) => (
+    <div style={{ width: 260 }}>
+      <KanbanCard {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const action = canvas.getByText(
+      'Use customer billing addresses or shipping addresses for international invoices?'
+    );
+    const card = canvasElement.querySelector('[data-workspace-id]')!;
+    await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Update international invoices' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/demo/workspaces/ws-1?session=billing&message=invoice-options'
+    );
+    await expect(canvas.getByRole('img', { name: 'Unread request' })).toBeVisible();
+    const done = canvas.getByRole('button', { name: 'Mark done' });
+    await expect(done).toBeVisible();
+    await expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right
+    );
+    await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+      done.getBoundingClientRect().left
+    );
+    await userEvent.click(done);
+    await waitFor(() =>
+      expect(dismissDecision).toHaveBeenCalledWith({ sessionId: 'billing', turnId: 'invoice-turn' })
+    );
   },
 };

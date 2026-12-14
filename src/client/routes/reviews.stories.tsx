@@ -80,7 +80,6 @@ function ReviewsStoryNavigation() {
         serverWorkspaces: [],
         reviewCount: reviews.prs.filter((pr) => pr.reviewDecision !== 'APPROVED').length,
         agentsSummary: undefined,
-        needsAttention: () => false,
         currentWorkspaceId: undefined,
       }}
     >

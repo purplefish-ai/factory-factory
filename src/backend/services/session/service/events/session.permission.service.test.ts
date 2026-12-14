@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { buildWorkspaceSessionSummaries } from '@/backend/lib/session-summaries';
 import { AcpClientHandler } from '@/backend/services/session/service/acp/acp-client-handler';
 import { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
@@ -764,6 +765,54 @@ describe('permission response pending state', () => {
       await expect(response).resolves.toEqual({ outcome: { outcome: 'selected', optionId } });
     }
   );
+
+  it('retains private async form routing through replacement, answer failure and cancellation by ID', async () => {
+    const { domain, service, bridge, request } = setup();
+    const handler = new AcpClientHandler(
+      'session-1',
+      (sessionId, event) => {
+        if (event.type === 'acp_permission_request') {
+          service.handlePermissionRequest(sessionId, event);
+        }
+      },
+      bridge
+    );
+    const first = request('old');
+    const response = handler.createElicitation({
+      mode: 'form',
+      sessionId: 'session-1',
+      message: 'Private form',
+      _meta: { codex: { delivery: 'async' } },
+      requestedSchema: {
+        properties: {
+          name: { type: 'string', title: 'Private name?' },
+          token: { type: 'string', title: 'Private token?', writeOnly: true },
+        },
+      },
+    });
+    const { requestId, timestamp } = domain.getPendingInteractiveRequest('session-1')!;
+    const target = () =>
+      buildWorkspaceSessionSummaries(
+        [{ id: 'session-1', name: null, model: null, workflow: null, status: 'RUNNING' }],
+        () => ({
+          phase: 'running',
+          activity: 'WORKING',
+          processState: 'alive',
+          updatedAt: timestamp,
+        }),
+        domain.getAllPendingRequests()
+      )[0]?.pendingTarget;
+    const expected = { requestId, timestamp, delivery: 'async', preview: null };
+    expect(target()).toEqual(expected);
+    expect(service.respondToPermission('session-1', requestId, 'invalid')).toBe(false);
+    expect(target()).toEqual(expected);
+    bridge.cancelPermission('old');
+    await expect(first).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(target()).toEqual(expected);
+    bridge.cancelPermission(requestId);
+    await expect(response).resolves.toEqual({ action: 'cancel' });
+    expect(target()).toBeNull();
+  });
 
   it.each(['unknown-request', 'invalid-option'])(
     'preserves the pending request when resolution fails for %s',

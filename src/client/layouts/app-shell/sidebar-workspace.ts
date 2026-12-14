@@ -30,4 +30,5 @@ export type ServerWorkspace = Pick<
   | 'linearIssueUrl'
   | 'creationSource'
   | 'statusReason'
->;
+> &
+  Partial<Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries' | 'waitingSince'>>;

@@ -22,6 +22,12 @@ export const workspaces: WorkspaceWithKanban[] = [
     id: 'ws-3',
     kanbanColumn: 'WAITING',
     name: 'Update dependencies',
+    statusReason: {
+      code: 'READY_TO_MERGE',
+      tone: 'success',
+      label: 'Ready to merge',
+      needsUser: true,
+    },
     waitingSince: '2026-11-04T12:00:00.000Z',
     prNumber: 42,
     prUrl: '#',

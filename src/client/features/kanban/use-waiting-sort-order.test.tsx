@@ -28,10 +28,10 @@ function mountPreference() {
   return { container, unmount: () => act(() => root.unmount()) };
 }
 
-it('persists both choices across remounts', () => {
+it('defaults to oldest first and remembers either explicit time sort across remounts', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const first = mountPreference();
-  expect(first.container.textContent).toBe('latest-message');
+  expect(first.container.textContent).toBe('attention');
   act(() => first.container.querySelector('button')!.click());
   expect(localStorage.getItem('kanban-waiting-sort-order')).toBe('created');
   first.unmount();
@@ -49,7 +49,7 @@ it('ignores invalid stored values and tolerates unavailable storage', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   localStorage.setItem('kanban-waiting-sort-order', 'oldest-waiting');
   const invalid = mountPreference();
-  expect(invalid.container.textContent).toBe('latest-message');
+  expect(invalid.container.textContent).toBe('attention');
   invalid.unmount();
 
   vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
@@ -59,7 +59,7 @@ it('ignores invalid stored values and tolerates unavailable storage', () => {
     throw new Error('blocked');
   });
   const blocked = mountPreference();
-  expect(blocked.container.textContent).toBe('latest-message');
+  expect(blocked.container.textContent).toBe('attention');
   act(() => blocked.container.querySelector('button')!.click());
   expect(blocked.container.textContent).toBe('created');
   blocked.unmount();
@@ -73,7 +73,7 @@ it('syncs other-tab changes and storage clears while ignoring unrelated keys', (
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated' }));
   });
-  expect(preference.container.textContent).toBe('latest-message');
+  expect(preference.container.textContent).toBe('attention');
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key }));
   });
@@ -82,6 +82,6 @@ it('syncs other-tab changes and storage clears while ignoring unrelated keys', (
   act(() => {
     window.dispatchEvent(new StorageEvent('storage', { key: null }));
   });
-  expect(preference.container.textContent).toBe('latest-message');
+  expect(preference.container.textContent).toBe('attention');
   preference.unmount();
 });

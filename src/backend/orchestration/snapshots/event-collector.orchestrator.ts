@@ -33,6 +33,7 @@ import {
 } from '@/backend/orchestration/pull-requests/ratchet.service';
 import type { InitializationSlotPool } from '@/backend/orchestration/workspace-lifecycle/init-queue/workspace-init-slots';
 import type { fireLifecycleNotification } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
+import { workspaceActionTarget } from '@/backend/prompts/workspace-metadata';
 import { SERVICE_LIMITS } from '@/backend/services/constants';
 import {
   PR_DETACHED,
@@ -54,6 +55,7 @@ import type {
   chatEventForwarderService,
   sessionDataService,
   sessionDomainService,
+  sessionInterceptorBridge,
   sessionLifecycleService,
 } from '@/backend/services/session';
 import type { terminalService } from '@/backend/services/terminal';
@@ -147,6 +149,7 @@ export type EventCollectorDependencies = {
   runScriptStateMachine: typeof runScriptStateMachine;
   sessionDataService: typeof sessionDataService;
   sessionDomainService: typeof sessionDomainService;
+  sessionInterceptorBridge: Pick<typeof sessionInterceptorBridge, 'getSessionConversationHistory'>;
   sessionLifecycleService: typeof sessionLifecycleService;
   terminalService: typeof terminalService;
   workspaceActivityService: typeof workspaceActivityService;
@@ -346,7 +349,8 @@ function removeWorkspaceWithState(state: EventCollectorState, workspaceId: strin
 function refreshWorkspaceSessionSummaries(
   state: EventCollectorState,
   workspaceId: string,
-  source: string
+  source: string,
+  immediate = false
 ): void {
   const existing = state.sessionRefreshes.get(workspaceId);
   const refresh: SessionSummaryRefresh = existing ?? { sources: new Set() };
@@ -356,7 +360,12 @@ function refreshWorkspaceSessionSummaries(
       loadWorkspaceSessionSummaries(state, workspaceId, refresh)
     );
   };
-  if (!existing) {
+  if (immediate) {
+    clearTimeout(refresh.timer);
+    refresh.timer = undefined;
+    state.sessionRefreshes.set(workspaceId, refresh);
+    read();
+  } else if (!existing) {
     state.sessionRefreshes.set(workspaceId, refresh);
     refresh.timer = setTimeout(() => {
       refresh.timer = undefined;
@@ -396,10 +405,7 @@ async function loadWorkspaceSessionSummaries(
       (sessionId) => state.dependencies.sessionLifecycleService.getRuntimeSnapshot(sessionId),
       pendingRequests
     );
-    const pendingRequestType = state.dependencies.computePendingRequestType(
-      sessions.map((s) => s.id),
-      pendingRequests
-    );
+    const pendingRequestType = state.dependencies.computePendingRequestType(sessionSummaries);
     store.upsert(
       workspaceId,
       {
@@ -681,6 +687,12 @@ function startEventCollectorWithState(state: EventCollectorState): void {
 
   // 2. PR snapshot updates
   const prSnapshotUpdatedHandler = (event: PRSnapshotUpdatedEvent) => {
+    if (
+      (event.prState === 'MERGED' || event.prState === 'CLOSED') &&
+      event.prState !== event.previousPrState
+    ) {
+      refreshWorkspaceSessionSummaries(state, event.workspaceId, 'event:pr_completion', true);
+    }
     if (event.prEventsCreated) {
       void dependencies.ratchetService.wakePendingEvents(event.workspaceId).catch((error) => {
         state.logger.warn('PR delivery wake deferred after observation', {
@@ -849,6 +861,45 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       'event:session_runtime_changed'
     );
   };
+  const sourceChanged = ({
+    sessionId,
+    checkTranscript,
+    cancelPending,
+  }: {
+    sessionId: string;
+    checkTranscript?: boolean;
+    cancelPending?: boolean;
+  }) => {
+    // Hydration and tool backfills can replace a transcript without changing its final reply.
+    const target = checkTranscript
+      ? workspaceActionTarget(
+          dependencies.sessionInterceptorBridge.getSessionConversationHistory(sessionId, '')
+        )
+      : undefined;
+    const change = cancelPending
+      ? dependencies.sessionDataService.releaseAction(sessionId)
+      : dependencies.sessionDataService.reconcileAction(sessionId, target);
+    void change.catch((error) => {
+      state.logger.warn('Failed to retire inferred action', {
+        sessionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
+  };
+  const actionChanged = ({ sessionId }: { sessionId: string }) => {
+    void refreshWorkspaceSessionSummariesForSession(
+      state,
+      coalescer,
+      sessionId,
+      'event:inferred_action_changed'
+    );
+  };
+  dependencies.sessionDomainService.on('action_source_changed', sourceChanged);
+  dependencies.sessionDomainService.on('inferred_action_changed', actionChanged);
+  state.teardownListeners.push(() => {
+    dependencies.sessionDomainService.off('action_source_changed', sourceChanged);
+    dependencies.sessionDomainService.off('inferred_action_changed', actionChanged);
+  });
   dependencies.sessionDomainService.on('runtime_changed', runtimeChangedHandler);
   const userMessageCommittedHandler = ({ sessionId }: { sessionId: string }) => {
     void dependencies.workspaceMetadata?.schedule(sessionId, true);

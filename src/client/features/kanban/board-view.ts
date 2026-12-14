@@ -1,4 +1,9 @@
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
+import {
+  compareActivity,
+  compareAttention,
+  compareCreated,
+} from '@/client/lib/workspace-attention';
 import type { KanbanColumn } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
 
@@ -18,27 +23,25 @@ export function filterBoardWorkspaces(rows: WorkspaceWithKanban[], search: strin
   );
 }
 
-export type WaitingSortOrder = 'latest-message' | 'created';
+export type WaitingSortOrder = 'attention' | 'latest-message' | 'created';
 
 export function sortBoardWorkspaces(
   rows: WorkspaceWithKanban[],
-  waitingSortOrder: WaitingSortOrder = 'latest-message'
+  waitingSortOrder: WaitingSortOrder = 'attention'
 ) {
   return [...rows].sort((a, b) => {
-    const createdDifference = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    if (
-      (a.kanbanColumn === 'DONE' && b.kanbanColumn === 'DONE') ||
-      (waitingSortOrder === 'latest-message' &&
-        a.kanbanColumn === 'WAITING' &&
-        b.kanbanColumn === 'WAITING')
-    ) {
-      const timestamp = (row: WorkspaceWithKanban) => {
-        const activity = row.lastActivityAt ? Date.parse(row.lastActivityAt) : Number.NaN;
-        return Number.isFinite(activity) ? activity : new Date(row.createdAt).getTime();
-      };
-      return timestamp(b) - timestamp(a) || createdDifference;
+    if (a.kanbanColumn === 'DONE' && b.kanbanColumn === 'DONE') {
+      return compareActivity(a, b);
     }
-    return createdDifference;
+    if (a.kanbanColumn === 'WAITING' && b.kanbanColumn === 'WAITING') {
+      if (waitingSortOrder === 'attention') {
+        return compareAttention(a, b);
+      }
+      if (waitingSortOrder === 'latest-message') {
+        return compareActivity(a, b);
+      }
+    }
+    return compareCreated(a, b);
   });
 }
 

@@ -213,6 +213,16 @@ function renderPositionedBoard(layout: { working: number }) {
   return { scroll, scrolled, active };
 }
 
+it('realigns the requested heading after Todo finishes loading without browser scroll anchoring', async () => {
+  const layout = { working: 500 };
+  const { scroll, active } = renderPositionedBoard(layout);
+  await act(() => container.querySelectorAll('a')[1]!.click());
+  layout.working -= 6;
+  render({ done: true });
+  expect(scroll.scrollTop).toBe(442);
+  expect(active()).toBe('Working 1');
+});
+
 it('keeps an unclamped navigation selection when content above it changes height', async () => {
   const layout = { working: 500 };
   const { scroll, scrolled, active } = renderPositionedBoard(layout);

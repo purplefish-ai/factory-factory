@@ -67,10 +67,7 @@ export const workspaceChildrenRouter = router({
             {
               sessionSummaries,
               sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
-              pendingRequestType: computePendingRequestType(
-                child.agentSessions.map((session) => session.id),
-                pendingRequests
-              ),
+              pendingRequestType: computePendingRequestType(sessionSummaries),
               flowState: deriveWorkspaceFlowStateFromWorkspace(child),
             }
           ),

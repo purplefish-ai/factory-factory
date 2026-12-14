@@ -14,6 +14,9 @@ describe('kanbanColumnForStatusReason', () => {
 
   it('puts every state where automation owns the next action in WORKING', () => {
     for (const code of [
+      'WAITING_FOR_SETUP',
+      'CHECKING_PR',
+      'PR_UPDATE_QUEUED',
       'SETTING_UP',
       'STARTING_SESSION',
       'AGENT_WORKING',
@@ -35,22 +38,20 @@ describe('kanbanColumnForStatusReason', () => {
       'SETUP_FAILED',
       'MERGE_CONFLICT',
       'RATCHET_STALLED',
-      'CHECKING_PR',
-      'PR_UPDATE_QUEUED',
+      'ARCHIVE_INCOMPLETE',
+      'PR_NEEDS_ATTENTION',
       'PR_UPDATES_PAUSED',
       'PR_RECIPIENT_REQUIRED',
       'PR_DELIVERY_ERROR',
       'READY_TO_MERGE',
       'READY_FOR_REVIEW',
-      'NO_SESSION_STARTED',
-      'READY_FOR_NEXT_PROMPT',
-      'BACKGROUND_PROCESSES_RUNNING',
     ] as const) {
       expect(kanbanColumnForStatusReason(code)).toBe('WAITING');
     }
   });
 
-  it('puts terminal pull requests in DONE and archiving workspaces off the board', () => {
+  it('puts idle workspaces and terminal pull requests in DONE and archiving workspaces off the board', () => {
+    expect(kanbanColumnForStatusReason('IDLE')).toBe('DONE');
     expect(kanbanColumnForStatusReason('MERGED')).toBe('DONE');
     expect(kanbanColumnForStatusReason('PR_CLOSED')).toBe('DONE');
     expect(kanbanColumnForStatusReason('ARCHIVING')).toBeNull();

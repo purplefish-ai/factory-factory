@@ -1,6 +1,5 @@
 /**
- * Kinds of interactive request that block an agent until the user responds,
- * in the order a workspace reports them when several sessions are blocked.
+ * Tie-break order for legacy pending sessions without request timestamps.
  */
 export const PENDING_REQUEST_TYPES = [
   'plan_approval',

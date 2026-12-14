@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { trpc } from '@/client/data/trpc';
 import {
   ChatSessionProvider,
   useChatSessionStore,
   useChatSessionSummary,
 } from '@/client/features/chat';
+import { useActiveChatRef } from '@/client/features/navigation';
 import { getLiveSessionControlId } from '@/client/features/session-controls';
 import {
   ArchiveGitLockDialog,
@@ -13,6 +15,7 @@ import {
   useWorkspacePanel,
 } from '@/client/features/workspace';
 import { getNewChatUnavailableReason } from '@/client/features/workspace/session-limit';
+import { useAttentionVisit } from '@/client/hooks/use-attention-visit';
 import { runInBackground } from '@/client/lib/background-task';
 import {
   isWorkspaceArchiveIncomplete,
@@ -95,6 +98,8 @@ export function WorkspaceDetailContainer() {
         (previous) => {
           const next = new URLSearchParams(previous);
           next.delete('session');
+          next.delete('request');
+          next.delete('message');
           return next;
         },
         { replace: true }
@@ -104,10 +109,10 @@ export function WorkspaceDetailContainer() {
   const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
   const [archiveGitLockDialogOpen, setArchiveGitLockDialogOpen] = useState(false);
 
-  const isDoneOrMergedWorkspace = isWorkspaceDoneOrMerged(workspace);
+  const utils = trpc.useUtils();
   const childCount = useArchiveChildCount(
     { id: workspaceId, creationSource: workspace?.creationSource },
-    !isDoneOrMergedWorkspace && archiveDialogOpen
+    archiveDialogOpen
   );
 
   // The chat session lives in ChatSessionProvider below. This component reads
@@ -125,6 +130,7 @@ export function WorkspaceDetailContainer() {
     selectedSessionId: selectedDbSessionId,
     liveRuntime: chat.sessionRuntime,
     livePendingRequestType: chat.pendingRequestType,
+    livePendingRequestId: chat.pendingRequestId,
     runtimeSessionId: chat.runtimeSessionId,
     chatConnected: chat.connected,
   });
@@ -176,19 +182,40 @@ export function WorkspaceDetailContainer() {
     );
   };
   const handleArchiveRequest = () => {
-    // If workspace is done/merged, skip confirmation and archive immediately.
-    if (isDoneOrMergedWorkspace) {
-      handleArchive();
-      return;
+    if (workspace && !workspaceRunning && isWorkspaceDoneOrMerged(workspace)) {
+      // Only the project list receives live Git stats. Read them on click so
+      // later edits or missing stats cannot bypass the archive warning.
+      const summary = utils.workspace.listForProject
+        .getData({ projectId: workspace.projectId })
+        ?.workspaces.find((row) => row.id === workspaceId);
+      if (summary?.gitStats?.hasUncommitted === false) {
+        handleArchive();
+        return;
+      }
     }
-
-    // Otherwise show confirmation dialog
     setArchiveDialogOpen(true);
   };
 
   const persistence = useChatTranscriptPersistence({ workspaceId, sessionId: selectedDbSessionId });
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
   const chatTabActive = !activeMainTab || activeMainTab.type === 'chat';
+  const linkedSession = searchParams.get('session');
+  useAttentionVisit(
+    workspace,
+    selectedDbSessionId,
+    navigationKey,
+    chatTabActive && (!linkedSession || linkedSession === selectedDbSessionId)
+  );
+  const activeChat = useActiveChatRef();
+  useLayoutEffect(() => {
+    if (!activeChat || !chatTabActive) {
+      return;
+    }
+    activeChat.current = selectedDbSessionId;
+    return () => {
+      activeChat.current = null;
+    };
+  }, [activeChat, chatTabActive, selectedDbSessionId]);
   const selectedSession = sessions?.find((session) => session.id === selectedDbSessionId);
 
   // The memoized chat content compares its view models by identity and the
@@ -266,6 +293,7 @@ export function WorkspaceDetailContainer() {
     <>
       {workspace && (
         <WorkspaceDetailHeaderSlot
+          attentionChatId={chatTabActive ? selectedDbSessionId : null}
           workspace={workspace}
           workspaceId={workspaceId}
           availableIdes={availableIdes}
@@ -337,6 +365,17 @@ export function WorkspaceDetailContainer() {
               issueAutoStart={workspace?.creationSource === 'GITHUB_ISSUE'}
               active={chatTabActive}
               position={persistence}
+              navigationKey={navigationKey}
+              messageId={
+                searchParams.get('session') === selectedDbSessionId
+                  ? searchParams.get('message')
+                  : null
+              }
+              requestId={
+                searchParams.get('session') === selectedDbSessionId
+                  ? searchParams.get('request')
+                  : null
+              }
             />
           }
           resumeQueuedMessages={chatSession.resumeQueuedMessages}

@@ -21,9 +21,6 @@ vi.mock('@/client/data/use-project-workspace-query', () => ({
   useProjectWorkspaceQuery: () => ({ data: undefined }),
 }));
 vi.mock('@/client/data/use-project-snapshot-sync', () => ({ useProjectSnapshotSync: vi.fn() }));
-vi.mock('@/client/features/navigation/use-workspace-attention', () => ({
-  useWorkspaceAttention: () => () => false,
-}));
 
 const projects = [
   { id: 'first', slug: 'first-active', name: 'First active project', issueProvider: 'GITHUB' },

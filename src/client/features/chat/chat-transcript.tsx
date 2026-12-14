@@ -22,6 +22,7 @@ export interface ChatTranscriptProps extends TranscriptDisplayProps {
   activeHook?: SessionHookActivity;
   /** A request blocking the agent on the user; the footer says so instead of "working". */
   pendingRequestType?: PendingRequestType | null;
+  asyncQuestion?: boolean;
   header?: ReactNode;
   history?: TranscriptHistoryControls;
   label?: string;
@@ -34,6 +35,7 @@ function TranscriptInstance({
   isCompacting = false,
   activeHook,
   pendingRequestType = null,
+  asyncQuestion,
   header: banner,
   history,
   label = 'Conversation',
@@ -65,8 +67,9 @@ function TranscriptInstance({
     useTranscriptScroll(
       viewport,
       layout.keys,
-      { ...scroll, ready: !display.loadingSession },
-      Boolean(history)
+      { ...scroll, history, ready: !display.loadingSession },
+      Boolean(history),
+      layout.messages
     );
   const positioningInitialRows =
     !display.loadingSession && layout.messages.length > 0 && !initialPositionResolved;
@@ -140,6 +143,7 @@ function TranscriptInstance({
           isCompacting={isCompacting && !display.loadingSession}
           latestThinking={props.latestThinking}
           waitingFor={pendingRequestType}
+          asyncQuestion={asyncQuestion}
         />
       )}
     </div>

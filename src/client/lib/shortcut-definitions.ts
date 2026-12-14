@@ -111,11 +111,11 @@ export const SHORTCUTS = [
   {
     id: 'workspace.nextNeedsInput',
     scope: 'navigation',
-    description: 'Next workspace that needs input',
+    description: 'Next chat that needs input',
     chords: [{ key: 'ArrowDown', alt: true, shift: true }],
     context: 'outside-text',
     command: {
-      label: 'Next workspace that needs input',
+      label: 'Next chat that needs input',
       section: 'Go to',
       keywords: ['waiting', 'attention', 'question', 'permission', 'approval'],
     },

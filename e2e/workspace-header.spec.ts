@@ -212,7 +212,7 @@ for (const width of [375, 768, 810, 1024, 1280]) {
     ).toBeGreaterThan(24);
     await expectHeaderFits(page);
     await page.getByRole('button', { name: 'Navigate workspace family' }).click();
-    await expect(page.getByRole('menu')).toContainText('Waiting');
+    await expect(page.getByRole('menu')).toContainText('Needs attention');
     await expect(page.getByRole('menu')).toContainText('Working');
     await expect(page.getByRole('menu').locator('[aria-current="page"]')).toBeVisible();
   });
@@ -239,7 +239,7 @@ for (const width of [375, 768, 810, 1024, 1280]) {
       await expect(page.getByRole('tooltip')).toHaveCount(0);
     }
     await page.getByRole('combobox', { name: /Open workspace menu/ }).click();
-    await expect(page.getByText('Waiting · 0')).toBeVisible();
+    await expect(page.getByText('Needs attention · 0')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /Pull requests and updates/ }).click();
     await expect(page.getByRole('menuitem', { name: /Compact workspace header/ })).toBeVisible();
@@ -306,6 +306,9 @@ for (const width of [375, 768, 810, 1024, 1280]) {
     await expect(
       page.getByRole('combobox', { name: 'Search metadata', exact: true })
     ).toBeFocused();
+    // The PR trigger regains focus when its menu closes. Its tooltip can
+    // still be exiting behind Search when the input first receives focus.
+    await expect(page.getByRole('tooltip', { includeHidden: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
     await page.keyboard.press('Control+k');
@@ -354,7 +357,7 @@ for (const width of [375, 810]) {
       await expectHeaderFits(page);
       if (variant === 'workspace') {
         await page.getByRole('combobox', { name: /Open workspace menu/ }).click();
-        await expect(page.getByText('Waiting · 0')).toBeVisible();
+        await expect(page.getByText('Needs attention · 0')).toBeVisible();
         await page.keyboard.press('Escape');
       }
       await page.getByRole('button', { name: /Open project menu/ }).click();

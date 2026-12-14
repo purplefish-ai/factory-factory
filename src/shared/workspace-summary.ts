@@ -28,7 +28,10 @@ import {
   WORKSPACE_STATUS_REASON_CODES,
   WORKSPACE_STATUS_REASON_TONES,
 } from '@/shared/workspace-status-reason';
-import { WorkspaceConversationSummarySchema } from './workspace-conversation-summary';
+import {
+  WorkspaceSessionRequestSchema,
+  WorkspaceConversationSummarySchema,
+} from './workspace-conversation-summary';
 
 const SessionRuntimeLastExitSchema = z.object({
   code: z.number().nullable(),
@@ -52,6 +55,7 @@ export const WorkspaceSessionSummarySchema = z.object({
   lastExit: SessionRuntimeLastExitSchema.nullable(),
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
+  ...WorkspaceSessionRequestSchema.shape,
   backgroundTaskCount: z.number().int().nonnegative().optional(),
 });
 
@@ -128,7 +132,7 @@ export const WorkspaceSummarySchema = z.object({
   pendingRequestType: z.enum(WORKSPACE_PENDING_REQUEST_TYPES).nullable(),
   gitStats: WorkspaceGitStatsSchema.nullable(),
   lastActivityAt: z.string().nullable(),
-  /** Observed WAITING transition; unknown on server hydration/restart. */
+  /** Observed start of this WAITING reason; unknown on server hydration/restart. */
   waitingSince: z.string().datetime({ offset: true }).nullable().optional(),
   /**
    * Initializations ahead of this one in the provisioning queue (0 = next); null

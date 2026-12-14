@@ -39,12 +39,16 @@ describe('workspace read-state pure import boundary', () => {
     ).toEqual(['@/shared/session-runtime']);
   });
 
-  it.each(['src/shared/session-runtime.ts', 'src/shared/workspace-archive-incomplete.ts'])(
-    'keeps the permitted shared predicates in %s free of runtime dependencies',
-    (file) => {
-      expect(importsFrom(file)).toEqual([]);
-    }
-  );
+  it('only depends on the request order constants at runtime for session selection', () => {
+    expect(importsFrom('src/shared/session-runtime.ts')).toEqual(['./pending-request-constants']);
+  });
+
+  it.each([
+    'src/shared/pending-request-constants.ts',
+    'src/shared/workspace-archive-incomplete.ts',
+  ])('keeps the permitted shared predicates in %s free of runtime dependencies', (file) => {
+    expect(importsFrom(file)).toEqual([]);
+  });
 
   it('ignores erased DTO/Prisma types while detecting runtime and side-effect imports', () => {
     const source = `

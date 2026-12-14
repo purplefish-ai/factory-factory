@@ -36,10 +36,13 @@ import {
   type AgentSessionRecord,
   type AgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord,
+  type SessionActionSource,
+  type SessionActionTarget,
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
-import type { PRTarget } from '@/shared/pr-monitoring';
+import { prEventDeliveryId, type PRTarget } from '@/shared/pr-monitoring';
+import type { SessionSummary } from '@/shared/session-runtime';
 import type { Prisma, SessionProvider } from '@prisma-gen/client';
 import { claudeSessionHistoryLoaderService } from './session-history-loader.service';
 import {
@@ -61,6 +64,8 @@ function toAgentSessionSummaryRecord(
     workspaceId: session.workspaceId,
     name: session.name,
     workflow: session.workflow,
+    actionTurnId: session.actionTurnId,
+    inferredAction: session.inferredAction,
     workspacePrId: session.workspacePrId,
     model: session.model,
     status: session.status,
@@ -193,6 +198,51 @@ class SessionDataImplementation {
   }
 
   // Agent sessions
+
+  async reserveAction(id: string, source: SessionActionSource) {
+    // A MAIN chat can receive a batch for several PRs. Resolve only the last
+    // delivery card, and verify its session and membership in the database.
+    const input = sessionDomainService
+      .getTranscriptSnapshot(id)
+      .findLast((row) => row.source === 'user' || row.message?.type === 'pr_update');
+    const deliveryId =
+      input?.message?.type === 'pr_update' ? prEventDeliveryId(input.message.text) : undefined;
+    const changed = await agentSessionAccessor.reserveAction(id, { ...source, deliveryId });
+    if (changed) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+    return changed;
+  }
+
+  releaseAction(id: string, turnId?: string) {
+    return agentSessionAccessor.releaseAction(id, turnId);
+  }
+
+  async dismissInferredAction(sessionId: string, turnId: string) {
+    const dismissed = await agentSessionAccessor.dismissInferredAction(sessionId, turnId);
+    if (dismissed) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId });
+    }
+    return dismissed;
+  }
+
+  async reconcileAction(id: string, target?: SessionActionTarget) {
+    if (await agentSessionAccessor.reconcileAction(id, target)) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+  }
+
+  async acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ) {
+    const accepted = await agentSessionAccessor.acceptAction(id, source, action);
+    if (accepted) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+    return accepted;
+  }
 
   findWorkspaceMetadataContext(id: string) {
     return agentSessionAccessor.findWorkspaceMetadataContext(id);

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { WorkspaceMetadataResultSchema } from '@/shared/workspace-conversation-summary';
-import { buildWorkspaceMetadataInput, WORKSPACE_METADATA_INSTRUCTIONS } from './workspace-metadata';
+import {
+  validateWorkspaceAction,
+  WorkspaceMetadataResultSchema,
+} from '@/shared/workspace-conversation-summary';
+import {
+  actionPRReferences,
+  metadataMessageId,
+  buildWorkspaceMetadataInput,
+  WORKSPACE_METADATA_INSTRUCTIONS,
+} from './workspace-metadata';
 
 describe('workspace metadata input', () => {
   it('bounds serialized input even for thousands of tiny messages', () => {
@@ -83,4 +91,50 @@ describe('workspace metadata input', () => {
       WorkspaceMetadataResultSchema.safeParse({ ...good, summary: 'x'.repeat(501) }).success
     ).toBe(false);
   });
+});
+
+it('directs the provider to consider only required actions and supply verbatim evidence', () => {
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('last assistant message');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('Copy evidence verbatim');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('optional offers');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('rhetorical questions');
+});
+
+it.each([
+  ['Approve the retention policy before I apply it.', 'decision'],
+  ['The registry rejected the upload. Restore write access.', 'recovery'],
+  ['Who knew? That resolves the problem.', null],
+  ['I can also write a guide if useful.', null],
+  ['The latency report is attached.', null],
+  ['I will check the rollout later.', null],
+] as const)('accepts final-message metadata for %s', (content, kind) => {
+  const input = buildWorkspaceMetadataInput(
+    [
+      { type: 'user', content: 'Check the rollout', timestamp: '1' },
+      { type: 'assistant', content, timestamp: '2' },
+    ],
+    null
+  );
+  expect(input.messages.at(-1)).toEqual({ role: 'assistant', content });
+  const action = kind ? { kind, text: content, evidence: content } : null;
+  expect(validateWorkspaceAction(action, content)).toEqual(kind ? { kind, text: content } : null);
+  expect(
+    WorkspaceMetadataResultSchema.parse({
+      title: 'Rollout',
+      branch: 'rollout',
+      summary: 'Checked the rollout',
+      sidebarSummary: 'Rollout',
+      action,
+    })
+  ).toHaveProperty('action', action);
+});
+
+it('ignores rebuilt row IDs for summaries and issue numbers for PR attribution', () => {
+  const message = {
+    type: 'assistant' as const,
+    content: 'See issue #2, PR #4 and /pull/6',
+    timestamp: '1',
+  };
+  expect(metadataMessageId({ ...message, uuid: 'row' })).toBe(metadataMessageId(message));
+  expect(actionPRReferences([message]).prNumbers).toEqual([4, 6]);
 });

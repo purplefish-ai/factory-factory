@@ -99,7 +99,7 @@ const baseWorkspace = {
   prState: 'NONE',
   prCiStatus: 'UNKNOWN',
   status: 'READY',
-  kanbanColumn: 'WAITING',
+  kanbanColumn: 'DONE',
   isWorking: false,
   initErrorMessage: null,
   ratchetEnabled: true,
@@ -109,10 +109,10 @@ const baseWorkspace = {
   sessionSummaries: [],
   pendingRequestType: null,
   statusReason: {
-    code: 'READY_FOR_NEXT_PROMPT',
-    label: 'Ready for next prompt',
+    code: 'IDLE',
+    label: 'No action needed',
     tone: 'neutral',
-    needsUser: true,
+    needsUser: false,
   },
 } as unknown as WorkspaceWithKanban;
 
@@ -202,7 +202,7 @@ describe('KanbanCard', () => {
     const chips = container.querySelectorAll('[data-testid="kanban-status-chip"]');
 
     expect(chips).toHaveLength(1);
-    expect(chips[0]?.textContent).toBe('Ready for next prompt');
+    expect(chips[0]?.textContent).toBe('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -416,24 +416,61 @@ describe('KanbanCard', () => {
     container.remove();
   });
 
-  it('archives a done workspace at once without asking or counting children', () => {
-    const onArchive = vi.fn();
-    const { container, root } = renderCard(
-      { ...baseWorkspace, kanbanColumn: 'DONE' },
-      undefined,
-      undefined,
-      onArchive
-    );
-    actFlushSync(() =>
-      container.querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')?.click()
-    );
-    expect(onArchive).toHaveBeenCalledExactlyOnceWith('ws-1');
-    expect(archiveChildCountMock).not.toHaveBeenCalledWith(expect.anything(), true);
-    expect(container.textContent).not.toContain('archive dialog');
+  it.each([
+    ['MERGED', null],
+    ['CLOSED', null],
+    ['MERGED', { total: 1, additions: 1, deletions: 0, hasUncommitted: true }],
+  ] as const)(
+    'asks before archiving a %s PR without a confirmed clean worktree %#',
+    (prState, gitStats) => {
+      const onArchive = vi.fn();
+      const { container, root } = renderCard(
+        { ...baseWorkspace, kanbanColumn: 'DONE', prState, gitStats },
+        undefined,
+        undefined,
+        onArchive
+      );
+      actFlushSync(() =>
+        container
+          .querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')
+          ?.click()
+      );
+      expect(onArchive).not.toHaveBeenCalled();
+      expect(container.textContent).toContain('archive dialog');
 
-    actFlushSync(() => root.unmount());
-    container.remove();
-  });
+      actFlushSync(() => root.unmount());
+      container.remove();
+    }
+  );
+
+  it.each(['MERGED', 'CLOSED'] as const)(
+    'archives a clean %s PR at once without asking or counting children',
+    (prState) => {
+      const onArchive = vi.fn();
+      const { container, root } = renderCard(
+        {
+          ...baseWorkspace,
+          kanbanColumn: 'DONE',
+          prState,
+          gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false },
+        },
+        undefined,
+        undefined,
+        onArchive
+      );
+      actFlushSync(() =>
+        container
+          .querySelector<HTMLButtonElement>('button[aria-label="Archive workspace"]')
+          ?.click()
+      );
+      expect(onArchive).toHaveBeenCalledExactlyOnceWith('ws-1');
+      expect(archiveChildCountMock).not.toHaveBeenCalledWith(expect.anything(), true);
+      expect(container.textContent).not.toContain('archive dialog');
+
+      actFlushSync(() => root.unmount());
+      container.remove();
+    }
+  );
 
   it('links a GitHub issue in a new tab without the card acting on the click', () => {
     const onCardClick = vi.fn();

@@ -198,6 +198,7 @@ import {
 import { workspaceGitStateService } from './services/workspace-git-state.service';
 
 export type ApplicationServices = BridgeServices & {
+  sessionInterceptorBridge: typeof sessionInterceptorBridge;
   workspacePrRecovery: ReturnType<typeof createWorkspacePrRecovery>;
   workspaceInitQueue: typeof workspaceInitQueue;
   getWorkspaceInitQueuePosition: typeof getWorkspaceInitQueuePosition;
@@ -619,6 +620,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     sessionBackgroundDeliveryService,
     findPRDeliveryReceipt,
     sessionDomainService,
+    sessionInterceptorBridge,
     sessionEventBus,
     sessionFileLogger,
     sessionIdleActivity,
@@ -742,7 +744,19 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
   if (configService.getWorkspaceMetadataConfig().enabled) {
     services.workspaceMetadata = new WorkspaceMetadataOrchestrator({
       findSession: (id) => services.sessionDataService.findWorkspaceMetadataContext(id),
-      history: (id) => sessionInterceptorBridge.getSessionConversationHistory(id, ''),
+      history: (id) => services.sessionInterceptorBridge.getSessionConversationHistory(id, ''),
+      canInfer: (id) => {
+        const domain = services.sessionDomainService;
+        return (
+          !domain.getPendingInteractiveRequest(id) &&
+          domain.getQueueLength(id, { includeDispatching: true }) === 0 &&
+          domain.getRuntimeSnapshot(id).phase === 'idle'
+        );
+      },
+      releaseAction: (id, turn) => services.sessionDataService.releaseAction(id, turn),
+      reserveAction: (id, source) => services.sessionDataService.reserveAction(id, source),
+      acceptAction: (id, source, action) =>
+        services.sessionDataService.acceptAction(id, source, action),
       findWorkspace: (id) => services.workspaceDataService.findMetadataContext(id),
       reserve: (id, requestId) => services.workspaceDataService.reserveMetadata(id, requestId),
       accept: (input) => services.workspaceDataService.acceptMetadata(input),

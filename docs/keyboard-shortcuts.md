@@ -6,7 +6,8 @@ Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
 - `Alt+↑` / `Alt+↓`: previous / next workspace in sidebar order.
-- `Alt+Shift+↓`: next workspace that needs input or attention.
+- `Alt+Shift+↓`: next request in Needs attention order, including other chats in
+  the current workspace.
 - `Alt+[` / `Alt+]`: previous / next chat.
 - In a focused terminal on macOS, Option+Left and Option+Right move by a word in
   shells that bind Meta+B and Meta+F to word movement.

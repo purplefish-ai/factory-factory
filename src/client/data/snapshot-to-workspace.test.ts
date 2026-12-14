@@ -215,7 +215,7 @@ describe('workspace snapshot cache projections', () => {
         ],
       },
     },
-  ])('keeps a legacy merged PR with $label in Waiting when re-deriving', ({ overrides }) => {
+  ])('keeps a legacy merged PR with $label in Done when re-deriving', ({ overrides }) => {
     const entry = makeEntry({
       prs: [],
       prState: 'MERGED',
@@ -224,8 +224,8 @@ describe('workspace snapshot cache projections', () => {
       ...overrides,
     });
     expect(projectSnapshotToWorkspace(entry)).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'BACKGROUND_PROCESSES_RUNNING' },
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'MERGED' },
     });
   });
 
@@ -540,7 +540,7 @@ describe('workspace snapshot cache projections', () => {
     expect(detail).toMatchObject({
       prHasMergeConflict: true,
       statusReason: { code: 'PR_UPDATE_QUEUED' },
-      kanbanColumn: 'WAITING',
+      kanbanColumn: 'WORKING',
     });
   });
 

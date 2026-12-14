@@ -9,7 +9,8 @@ import type { MainViewTab } from '@/client/features/workspace';
 // hook below is called once per render of the component that owns it.
 const probes = vi.hoisted(() => ({
   container: vi.fn(),
-  header: vi.fn((_props: { running: boolean }) => null),
+  header: vi.fn((_props: { running: boolean; onArchiveRequest: () => void }) => null),
+  archiveDialog: vi.fn((_props: { open: boolean }) => null),
   tabBar: vi.fn((_props: { sessionSummariesById: ReadonlyMap<string, unknown> }) => null),
   rightPanel: vi.fn(),
   chat: vi.fn((_props: { transcript: { messages: unknown[] } }) => null),
@@ -88,7 +89,7 @@ const persistence = vi.hoisted(() => ({
 const sessionManagement = vi.hoisted(() => ({
   createSession: { isPending: false },
   deleteSession: { isPending: false },
-  archiveWorkspace: { isPending: false, mutate: () => undefined },
+  archiveWorkspace: { isPending: false, mutate: vi.fn() },
   openInIde: { isPending: false, mutate: () => undefined },
   availableIdes: [],
   preferredIde: 'cursor',
@@ -101,7 +102,9 @@ const selection = vi.hoisted(() => ({
   selectedDbSessionId: 'session-a',
   setSelectedDbSessionId: () => undefined,
 }));
-const utils = vi.hoisted(() => ({}));
+const utils = vi.hoisted(() => ({
+  workspace: { listForProject: { getData: vi.fn() } },
+}));
 const initStatus = vi.hoisted(() => ({
   workspaceInitStatus: null,
   isScriptFailed: false,
@@ -109,7 +112,14 @@ const initStatus = vi.hoisted(() => ({
   dismissSetupWarning: () => undefined,
 }));
 const workspaceData = vi.hoisted(() => ({
-  workspace: { id: 'workspace-one', creationSource: 'MANUAL', worktreePath: '/workspace' },
+  workspace: {
+    id: 'workspace-one',
+    projectId: 'project-id',
+    creationSource: 'MANUAL',
+    worktreePath: '/workspace',
+    kanbanColumn: 'DONE',
+    prState: 'MERGED',
+  },
   workspaceLoading: false,
   workspaceError: null,
   isFetchingWorkspace: false,
@@ -144,7 +154,7 @@ vi.mock('@/client/features/workspace', () => ({
   useWorkspacePanel: () => panel,
   useChatTranscriptPersistence: () => persistence,
   ArchiveGitLockDialog: () => null,
-  ArchiveWorkspaceDialog: () => null,
+  ArchiveWorkspaceDialog: probes.archiveDialog,
   useArchiveChildCount: () => ({
     activeChildCount: 0,
     childCountStatus: 'ready',
@@ -276,3 +286,29 @@ it('updates the header and tab bar when the selected session starts working', as
     activity: 'WORKING',
   });
 });
+
+it.each([
+  { gitStats: { hasUncommitted: true }, requiresConfirmation: true },
+  { gitStats: null, requiresConfirmation: true },
+  { gitStats: { hasUncommitted: false }, requiresConfirmation: false },
+])(
+  'checks current project Git stats on header archive after a merge: %j',
+  async ({ gitStats, requiresConfirmation }) => {
+    // The detail query has no gitStats. Updates flow into the project list even
+    // while the workspace header stays mounted.
+    utils.workspace.listForProject.getData.mockReturnValue({
+      workspaces: [
+        { id: 'other', gitStats: { hasUncommitted: false } },
+        { id: 'workspace-one', gitStats },
+      ],
+    });
+    await act(() => probes.header.mock.lastCall?.[0].onArchiveRequest());
+    expect(utils.workspace.listForProject.getData).toHaveBeenCalledWith({
+      projectId: 'project-id',
+    });
+    expect(probes.archiveDialog.mock.lastCall?.[0].open).toBe(requiresConfirmation);
+    expect(sessionManagement.archiveWorkspace.mutate).toHaveBeenCalledTimes(
+      requiresConfirmation ? 0 : 1
+    );
+  }
+);

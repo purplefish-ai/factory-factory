@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { expect, fn, within } from 'storybook/test';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { WorkspaceWithKanban } from './kanban-card';
-import { baseWorkspace } from './kanban-card.stories';
+import { baseWorkspace } from './kanban-card.story-fixtures';
 import { getKanbanColumns, KanbanColumn } from './kanban-column';
 import { KanbanColumnHeaderSkeleton } from './kanban-column-header';
 
@@ -77,7 +77,7 @@ export const LongTitles: Story = {
 };
 
 const mockWorkspaces: WorkspaceWithKanban[] = [
-  baseWorkspace,
+  { ...baseWorkspace, kanbanColumn: 'WORKING' },
   {
     ...baseWorkspace,
     id: 'ws-2',
@@ -106,7 +106,7 @@ const workingColumn = {
 };
 const waitingColumn = {
   id: 'WAITING' as const,
-  label: 'Waiting',
+  label: 'Needs attention',
   description: 'Waiting for input',
 };
 const doneColumn = { id: 'DONE' as const, label: 'Done', description: 'PR merged' };

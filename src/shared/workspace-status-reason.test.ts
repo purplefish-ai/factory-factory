@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { kanbanColumnForStatusReason } from './kanban-column-projection';
 import {
   deriveWorkspaceStatusReason,
   type WorkspaceStatusReasonInput,
@@ -114,12 +115,12 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'NEEDS_ANSWER', needsUser: true });
   });
 
-  it('reports a session runtime error ahead of a pending PR flow state', () => {
+  it('lets an active retry outrank a session runtime error', () => {
     expect(
       deriveWorkspaceStatusReason(
         makeInput({ hasSessionRuntimeError: true, isWorking: true, flowPhase: 'CI_WAIT' })
       )
-    ).toMatchObject({ code: 'SESSION_ERROR', needsUser: true });
+    ).toMatchObject({ code: 'AGENT_WORKING', needsUser: false });
   });
 
   it('reports each lifecycle state that outranks PR flow', () => {
@@ -166,19 +167,45 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'CHECKING_PR', tone: 'waiting', needsUser: false });
   });
 
-  it('falls back to awaiting the next prompt for an idle workspace with sessions', () => {
-    expect(deriveWorkspaceStatusReason(makeInput())).toMatchObject({
-      code: 'READY_FOR_NEXT_PROMPT',
-      needsUser: true,
+  it.each([true, false])('needs no action at rest with hasHadSessions=%s', (hasHadSessions) => {
+    expect(deriveWorkspaceStatusReason(makeInput({ hasHadSessions }))).toEqual({
+      code: 'IDLE',
+      label: 'No action needed',
+      tone: 'neutral',
+      needsUser: false,
     });
   });
 
-  it('labels idle empty workspaces as no session started', () => {
-    expect(deriveWorkspaceStatusReason(makeInput({ hasHadSessions: false }))).toMatchObject({
-      code: 'NO_SESSION_STARTED',
-      label: 'No session started',
-      needsUser: true,
-    });
+  it('ignores monitoring preferences left behind without a PR', () => {
+    const prMonitoring = {
+      enabled: true,
+      deliveryMode: 'MAIN',
+      recipientSessionId: null,
+      bindingRevision: 0,
+      pauseReason: null,
+      pendingEventCount: 0,
+    } as const;
+    expect(deriveWorkspaceStatusReason(makeInput({ prMonitoring })).code).toBe('IDLE');
+  });
+
+  it('requires a labeled user action for every visible waiting reason', () => {
+    for (const overrides of [
+      { pendingRequestType: 'user_question' },
+      { pendingRequestType: 'permission_request' },
+      { pendingRequestType: 'plan_approval' },
+      { hasSessionRuntimeError: true },
+      { lifecycle: 'FAILED' },
+      { lifecycle: 'FAILED', archiveIncomplete: true },
+      { flowPhase: 'READY', hasMergeConflict: true },
+      { flowPhase: 'READY', ciObservation: 'CHECKS_PASSED' },
+      { flowPhase: 'READY', ciObservation: 'CHECKS_FAILED' },
+      { flowPhase: 'RATCHET_FIXING' },
+    ] as const) {
+      const result = deriveWorkspaceStatusReason(makeInput(overrides));
+      expect(kanbanColumnForStatusReason(result.code)).toBe('WAITING');
+      expect(result.needsUser).toBe(true);
+      expect(result.label.trim()).not.toBe('');
+    }
   });
 
   it('explains PR automation states', () => {
@@ -189,7 +216,7 @@ describe('deriveWorkspaceStatusReason', () => {
       deriveWorkspaceStatusReason(
         makeInput({ flowPhase: 'RATCHET_FIXING', ratchetState: 'REVIEW_PENDING' })
       ).label
-    ).toBe('Review feedback awaiting action');
+    ).toBe('Address review feedback');
   });
 
   it('shows active agent work before passive PR state', () => {
@@ -229,7 +256,7 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'SETTING_UP' });
   });
 
-  it('reports a conflicted PR as being fixed when the ratchet is on', () => {
+  it('reports a conflict needing input when the ratchet is enabled but idle', () => {
     expect(
       deriveWorkspaceStatusReason(
         makeInput({
@@ -265,7 +292,7 @@ describe('deriveWorkspaceStatusReason', () => {
       deriveWorkspaceStatusReason(
         makeInput({ flowPhase: 'NO_PR', hasMergeConflict: true, prState: 'NONE' })
       )
-    ).toMatchObject({ code: 'READY_FOR_NEXT_PROMPT' });
+    ).toMatchObject({ code: 'IDLE' });
 
     expect(
       deriveWorkspaceStatusReason(
@@ -277,7 +304,7 @@ describe('deriveWorkspaceStatusReason', () => {
           hasHadSessions: false,
         })
       )
-    ).toMatchObject({ code: 'NO_SESSION_STARTED' });
+    ).toMatchObject({ code: 'IDLE' });
   });
 
   it('reports a stalled auto-fix ahead of the fixing states', () => {
@@ -291,7 +318,7 @@ describe('deriveWorkspaceStatusReason', () => {
           prState: 'OPEN',
         })
       )
-    ).toMatchObject({ code: 'PR_DELIVERY_ERROR', tone: 'attention', needsUser: true });
+    ).toMatchObject({ code: 'PR_DELIVERY_ERROR', tone: 'danger', needsUser: true });
   });
 
   // A merged PR used to outrank a pending request, which put a card in Done
@@ -311,41 +338,19 @@ describe('deriveWorkspaceStatusReason', () => {
     }
   );
 
-  it('keeps a merged or closed PR with background processes out of Done', () => {
+  it.each([
+    ['MERGED', 'MERGED'],
+    ['CLOSED', 'PR_CLOSED'],
+    ['NONE', 'IDLE'],
+  ] as const)('does not promote a live server alone with PR %s', (prState, code) => {
     expect(
-      deriveWorkspaceStatusReason(makeInput({ prState: 'MERGED', hasBackgroundProcesses: true }))
-    ).toEqual({
-      code: 'BACKGROUND_PROCESSES_RUNNING',
-      label: 'Merged · background processes running',
-      tone: 'waiting',
-      needsUser: true,
-    });
-    expect(
-      deriveWorkspaceStatusReason(makeInput({ flowPhase: 'MERGED', hasBackgroundProcesses: true }))
-    ).toMatchObject({ code: 'BACKGROUND_PROCESSES_RUNNING' });
-    expect(
-      deriveWorkspaceStatusReason(makeInput({ prState: 'CLOSED', hasBackgroundProcesses: true }))
-    ).toEqual({
-      code: 'BACKGROUND_PROCESSES_RUNNING',
-      label: 'PR closed · background processes running',
-      tone: 'waiting',
-      needsUser: true,
-    });
-  });
-
-  it('keeps background processes ahead of a stale session error on a terminal PR', () => {
-    for (const prState of ['MERGED', 'CLOSED'] as const) {
-      expect(
-        deriveWorkspaceStatusReason(
-          makeInput({ prState, hasSessionRuntimeError: true, hasBackgroundProcesses: true })
-        )
-      ).toMatchObject({ code: 'BACKGROUND_PROCESSES_RUNNING', tone: 'waiting' });
-    }
+      deriveWorkspaceStatusReason(makeInput({ prState, hasBackgroundProcesses: true }))
+    ).toMatchObject({ code, needsUser: false });
   });
 
   it('ignores background processes before a PR is merged or closed', () => {
     expect(deriveWorkspaceStatusReason(makeInput({ hasBackgroundProcesses: true }))).toMatchObject({
-      code: 'READY_FOR_NEXT_PROMPT',
+      code: 'IDLE',
     });
     expect(
       deriveWorkspaceStatusReason(
@@ -367,16 +372,18 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'AGENT_WORKING' });
   });
 
-  it('lets a merged PR outrank a FAILED lifecycle', () => {
+  it('lets a setup failure outrank a merged PR and stale request', () => {
     expect(
-      deriveWorkspaceStatusReason(makeInput({ prState: 'MERGED', lifecycle: 'FAILED' }))
-    ).toMatchObject({ code: 'MERGED' });
+      deriveWorkspaceStatusReason(
+        makeInput({ prState: 'MERGED', lifecycle: 'FAILED', pendingRequestType: 'user_question' })
+      )
+    ).toMatchObject({ code: 'SETUP_FAILED' });
   });
 
-  it('lets a merged PR outrank a session runtime error', () => {
+  it('reports a failed turn even after merge', () => {
     expect(
       deriveWorkspaceStatusReason(makeInput({ prState: 'MERGED', hasSessionRuntimeError: true }))
-    ).toMatchObject({ code: 'MERGED' });
+    ).toMatchObject({ code: 'SESSION_ERROR' });
   });
 
   it('lets archiving outrank a merged PR', () => {
@@ -390,7 +397,7 @@ describe('deriveWorkspaceStatusReason', () => {
       deriveWorkspaceStatusReason(makeInput({ lifecycle: 'FAILED', archiveIncomplete: true }))
     ).toEqual({
       code: 'ARCHIVE_INCOMPLETE',
-      label: 'Archive incomplete',
+      label: 'Finish archiving workspace',
       tone: 'danger',
       needsUser: true,
     });
@@ -414,7 +421,7 @@ describe('deriveWorkspaceStatusReason', () => {
   it('ignores the archive-incomplete flag outside FAILED', () => {
     expect(
       deriveWorkspaceStatusReason(makeInput({ lifecycle: 'READY', archiveIncomplete: true }))
-    ).toMatchObject({ code: 'READY_FOR_NEXT_PROMPT' });
+    ).toMatchObject({ code: 'IDLE' });
     expect(
       deriveWorkspaceStatusReason(makeInput({ lifecycle: 'ARCHIVING', archiveIncomplete: true }))
     ).toMatchObject({ code: 'ARCHIVING' });
@@ -431,6 +438,27 @@ describe('deriveWorkspaceStatusReason', () => {
       deriveWorkspaceStatusReason(
         makeInput({ flowPhase: 'READY', ciObservation: 'CHECKS_FAILED', prState: 'OPEN' })
       )
-    ).toMatchObject({ code: 'READY_FOR_REVIEW', needsUser: true });
+    ).toMatchObject({ code: 'PR_NEEDS_ATTENTION', needsUser: true });
   });
+});
+
+it.each([
+  [{}, 'TURN_ACTION'],
+  [{ isWorking: true }, 'AGENT_WORKING'],
+  [{ pendingRequestType: 'user_question', isWorking: true }, 'NEEDS_ANSWER'],
+  [{ isSessionStarting: true }, 'STARTING_SESSION'],
+  [{ pendingRequestType: 'permission_request' }, 'NEEDS_PERMISSION'],
+  [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
+  [{ prState: 'MERGED' }, 'TURN_ACTION'],
+  [{ prState: 'CLOSED' }, 'TURN_ACTION'],
+  [{ flowPhase: 'CI_WAIT' }, 'WAITING_FOR_CI'],
+  [{ inferredAction: '  ' }, 'IDLE'],
+] as const)('only applies inferred actions to idle workspaces %o', (overrides, code) => {
+  const reason = deriveWorkspaceStatusReason(
+    makeInput({ inferredAction: 'Choose a region', ...overrides })
+  );
+  expect(reason.code).toBe(code);
+  if (code === 'TURN_ACTION') {
+    expect(reason).toMatchObject({ needsUser: true, label: 'Choose a region' });
+  }
 });

@@ -46,12 +46,20 @@ raw GitHub enums.
 A session blocked on the user shows the same icon, from
 `getPendingRequestPresentation`, wherever it appears: the prompt that asks, the
 session tab, the thinking footer, the workspace's card chip and sidebar row, and
-the Waiting column header, phone section link, sidebar label and Board link. The
-last four mark themselves only while a workspace in Waiting has a pending
-request, not while it waits on CI or a merge. `PendingRequestIcon`
+the Needs attention column header, phone section link, sidebar label and Board
+link. The last four mark themselves only while a workspace in Needs attention
+has a pending request, not while it waits on CI or a merge. `PendingRequestIcon`
 (`src/client/components/pending-request-icon.tsx`) draws it in the `attention`
 tone where no status component does already. Each request kind keeps one icon; a
 mix of kinds or an unknown kind uses the `attention` tone's own bell.
+
+An async question keeps the amber icon. A small running dot indicates that the
+same chat is still working. It disappears when work ends, even if the question
+remains open. A blocking request never shows that dot. A separate blue dot
+beside the workspace name uses the `info` token (`bg-info`) for an unread chat
+request, model-suggested action (`TURN_ACTION`), or session error. Opening the
+chat clears only the blue dot. Workspace and PR statuses alone never show an
+unread dot.
 
 ## Callouts and chips
 

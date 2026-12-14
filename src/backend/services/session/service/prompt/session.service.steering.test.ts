@@ -125,7 +125,7 @@ describe('SessionService steering conversion', () => {
       await original;
     }
     expect(processor.finishPromptTurn).toHaveBeenCalledExactlyOnceWith('session', 'end_turn');
-    expect(completion.schedule).toHaveBeenCalledExactlyOnceWith('session');
+    expect(completion.schedule).toHaveBeenCalledExactlyOnceWith('session', true);
   });
 });
 

@@ -101,3 +101,21 @@ describe('describeSessionCloseRisk', () => {
     });
   });
 });
+
+it('warns about continuing work when closing a chat with an async question', () => {
+  const risk = getSessionCloseRisk({
+    summary: summary({
+      runtimePhase: 'running',
+      activity: 'WORKING',
+      pendingRequestType: 'user_question',
+      pendingTarget: {
+        delivery: 'async',
+        timestamp: '2026-11-03T00:00:00Z',
+        requestId: 'q',
+        preview: null,
+      },
+    }),
+  });
+  expect(risk).not.toBeNull();
+  expect(describeSessionCloseRisk('Chat', risk!).description).toContain('still working');
+});

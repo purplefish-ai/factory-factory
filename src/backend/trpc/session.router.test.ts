@@ -13,6 +13,7 @@ import { SessionProvider } from '@prisma-gen/client';
 import type { RequestTrustInfo } from './trpc';
 
 const mockSessionDataService = vi.hoisted(() => ({
+  dismissInferredAction: vi.fn(),
   listProviderHistory: vi.fn(),
   readProviderHistoryPreview: vi.fn(),
   acquireProviderHistorySession: vi.fn(),
@@ -166,6 +167,21 @@ describe('sessionRouter', () => {
       outcome: 'created',
       session: { id: 's-new', workspaceId: 'w1' },
     });
+  });
+
+  it('dismisses just the identified chat turn', async () => {
+    const { caller } = createCaller();
+    mockSessionDataService.dismissInferredAction.mockResolvedValueOnce(true);
+    await expect(caller.dismissInferredAction({ sessionId: 's', turnId: 'turn' })).resolves.toBe(
+      true
+    );
+    expect(mockSessionDataService.dismissInferredAction).toHaveBeenCalledExactlyOnceWith(
+      's',
+      'turn'
+    );
+    await expect(
+      caller.dismissInferredAction({ sessionId: 's', turnId: '' })
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   describe('opening provider history', () => {
