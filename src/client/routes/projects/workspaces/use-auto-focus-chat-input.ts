@@ -79,8 +79,13 @@ export function useAutoFocusChatInput({
     let fired = false;
     const timer = setTimeout(() => {
       fired = true;
-      if (focusStillWanted(focusRequest)) {
-        inputRef.current?.focus();
+      const input = inputRef.current;
+      if (input && focusStillWanted(focusRequest)) {
+        input.focus();
+        // The draft is the textarea's default value, which leaves the caret at
+        // the start; continue typing where the draft ends.
+        const end = input.value.length;
+        input.setSelectionRange(end, end);
       }
     }, 0);
     return () => {
