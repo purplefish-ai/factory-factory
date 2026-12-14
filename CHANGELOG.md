@@ -39,8 +39,8 @@ and this project adheres to
 - Reduce renders in the chat transcript, Kanban board, and project and
   autocomplete selection (#3562, #3563, #3564).
 - Update Claude ACP to 0.116.0 with the Claude Agent SDK 0.3.337, Codex ACP to
-  2.13.0 with Codex 0.172.0, and other eligible dependencies, including tRPC and
-  React Router (#3552, #3556, #3557).
+  2.14.1 with Codex 0.177.3, and other eligible dependencies, including tRPC and
+  React Router (#3552, #3553, #3556, #3557).
 
 ### Fixed
 
