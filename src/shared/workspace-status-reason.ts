@@ -68,6 +68,12 @@ export interface WorkspaceStatusReasonInput {
    * Null or absent when not computed yet: unknown changes never move a card.
    */
   gitStats?: WorkspaceStatusGitStats | null;
+  /**
+   * The workspace has had a PR, even one whose completion a follow-up
+   * dismissed. Its branch may differ from the merge base only because the
+   * base branch squash-merged it, so committed changes alone prove nothing.
+   */
+  hasPrHistory?: boolean;
 }
 
 /** The slice of `WorkspaceGitStats` placement reads; computed off the read path. */
@@ -129,7 +135,9 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
  * commits the base branch lacks, with no PR to carry them still need the user
  * to review, ship or discard them, so the workspace is not Done. A merged or
  * closed PR already settled its branch and is handled ahead of this, as is any
- * open PR, whose own state says what it needs.
+ * open PR, whose own state says what it needs. After a dismissed merge or close
+ * only uncommitted edits count: a squash merge leaves the branch's commits
+ * absent from the base branch, so the diff alone cannot tell shipped from new.
  */
 function deriveUnmergedChangesReason(
   input: WorkspaceStatusReasonInput
@@ -141,7 +149,7 @@ function deriveUnmergedChangesReason(
   if (stats.hasUncommitted) {
     return reason('UNMERGED_CHANGES', 'Review uncommitted changes', 'attention');
   }
-  if (stats.total > 0) {
+  if (stats.total > 0 && !input.hasPrHistory) {
     return reason('UNMERGED_CHANGES', 'Review changes without a PR', 'attention');
   }
   return null;

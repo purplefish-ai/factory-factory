@@ -125,6 +125,19 @@ class GitOpsService {
   }
 
   /**
+   * Stats recomputed from the worktree as it is now. The watcher invalidates
+   * the cache only after a debounce, and some platforms rely on a TTL, so a
+   * caller that knows the worktree just changed must not trust the cache.
+   */
+  refreshWorkspaceGitStats(
+    worktreePath: string,
+    defaultBranch: string
+  ): Promise<WorkspaceGitStats | null> {
+    workspaceGitStateService.invalidate(worktreePath);
+    return this.getWorkspaceGitStats(worktreePath, defaultBranch);
+  }
+
+  /**
    * Already-computed stats for a worktree, or null when none are cached.
    *
    * Never spawns `git`. For callers that must answer without waiting on a

@@ -506,6 +506,16 @@ describe('unmerged changes at rest', () => {
     ).toMatchObject({ code: 'UNMERGED_CHANGES', label: 'Review uncommitted changes' });
   });
 
+  it('after a follow-up dismissed a merged PR, counts only uncommitted edits', () => {
+    // A squash merge leaves the branch's commits absent from the base branch.
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ gitStats: committed, hasPrHistory: true }))
+    ).toMatchObject({ code: 'IDLE' });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ gitStats: uncommitted, hasPrHistory: true }))
+    ).toMatchObject({ code: 'UNMERGED_CHANGES', label: 'Review uncommitted changes' });
+  });
+
   it.each([
     ['no changes', { gitStats: clean }],
     ['unknown stats', { gitStats: null }],

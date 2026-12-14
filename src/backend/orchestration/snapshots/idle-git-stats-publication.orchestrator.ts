@@ -7,7 +7,7 @@ import type {
 
 export interface IdleGitStatsPublicationDependencies {
   /** Absent in graphs without worktrees; reconciliation then owns every refresh. */
-  gitOpsService?: Pick<typeof gitOpsService, 'getWorkspaceGitStats'>;
+  gitOpsService?: Pick<typeof gitOpsService, 'refreshWorkspaceGitStats'>;
   workspaceDataService: Pick<typeof workspaceDataService, 'findWorktreeContext'>;
   workspaceSnapshotStore: Pick<typeof workspaceSnapshotStore, 'getByWorkspaceId' | 'upsert'>;
   logger: Pick<ReturnType<typeof createLogger>, 'debug'>;
@@ -20,9 +20,10 @@ export interface IdleGitStatsPublicationDependencies {
  *
  * Placement reads unmerged changes from the snapshot's Git stats, which
  * reconciliation otherwise refreshes only once a minute. The turn that just
- * ended may have edited, committed or pushed, so read the watcher-backed Git
- * cache now rather than leave the card in the wrong column until the next
- * poll. Timestamped before the read so a poll that started later still wins.
+ * ended may have edited, committed or pushed, so recompute the stats now,
+ * past a cache the watcher may not have invalidated yet, rather than leave the
+ * card in the wrong column until the next poll. Timestamped before the read so
+ * a poll that started later still wins.
  */
 export function publishGitStatsOnIdle(
   dependencies: IdleGitStatsPublicationDependencies,
@@ -40,7 +41,7 @@ export function publishGitStatsOnIdle(
       if (!context?.worktreePath) {
         return;
       }
-      const gitStats = await git.getWorkspaceGitStats(
+      const gitStats = await git.refreshWorkspaceGitStats(
         context.worktreePath,
         context.project.defaultBranch
       );

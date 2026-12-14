@@ -42,10 +42,15 @@ Work at rest without a PR is not Done while its worktree differs from the base
 branch. Uncommitted edits, untracked files or commits the base branch lacks need
 someone to review, ship or discard them, so the workspace goes to Needs
 attention. A reply's own action, a session error and running jobs still come
-first. A merged or closed PR settles its branch, and an open PR reports its own
-state. Placement reads only cached Git stats: reconciliation refreshes them, and
-so does the end of every turn. Stats not yet computed leave the workspace in
-Done, since a guess would move cards on every cold start.
+first; a foreground working or starting session outranks even a merged or closed
+PR. Otherwise a merged or closed PR settles its branch, and an open PR reports
+its own state. A follow-up that dismisses a merged or closed PR does not reopen
+the question for its commits: a squash merge leaves them absent from the base
+branch, so after any PR only uncommitted edits count. Placement reads Git stats
+from the snapshot and never spawns `git` on a read. Reconciliation refreshes
+them, and the end of every turn recomputes them past a cache the watcher may not
+have invalidated yet. Stats not yet computed leave the workspace in Done, since
+a guess would move cards on every cold start.
 
 Order the visible needs by when they arose. Reading or streaming progress does
 not reorder them. If an older status has no recorded start time, use workspace

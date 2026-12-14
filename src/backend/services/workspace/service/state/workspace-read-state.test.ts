@@ -5,6 +5,7 @@ import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import type { SessionSummary } from '@/shared/session-runtime';
 import { formatArchiveIncompleteMessage } from '@/shared/workspace-archive-incomplete';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
+import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   deriveLastActivityAt,
   toWorkspaceDerivedStateInput,
@@ -431,6 +432,42 @@ describe('toWorkspaceDerivedStateInput', () => {
     expect(store.getByWorkspaceId('ws')).toMatchObject({
       kanbanColumn: 'DONE',
       statusReason: { code: 'IDLE' },
+    });
+  });
+
+  it('leaves a squash-merged branch in Done after a follow-up dismissed its PR', () => {
+    // A follow-up dismisses the merged PR's completion, so the summary reads
+    // NONE, yet the squash-merged commits still differ from the merge base.
+    const prSummary = deriveWorkspacePRSummary(
+      [
+        {
+          state: 'MERGED',
+          ciStatus: 'SUCCESS',
+          hasMergeConflict: false,
+          reviewState: null,
+          completionDismissed: true,
+        },
+      ],
+      false
+    );
+    expect(prSummary.state).toBe('NONE');
+    const derive = (gitStats: WorkspaceDerivedStateSource['gitStats']) =>
+      assembleWorkspaceDerivedState(
+        toWorkspaceDerivedStateInput(
+          { ...raw, prSummary, gitStats },
+          { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+        ),
+        { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+      );
+
+    expect(derive({ total: 4, additions: 9, deletions: 2, hasUncommitted: false })).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'IDLE' },
+    });
+    // New edits after the merge are still unshipped work.
+    expect(derive({ total: 4, additions: 9, deletions: 2, hasUncommitted: true })).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'UNMERGED_CHANGES', label: 'Review uncommitted changes' },
     });
   });
 });

@@ -105,6 +105,7 @@ export function assembleWorkspaceDerivedState(
     prMonitoring: input.prMonitoring,
     hasBackgroundProcesses: input.hasBackgroundProcesses,
     gitStats: input.gitStats,
+    hasPrHistory: (input.prSummary?.totalCount ?? 0) > 0 || input.prUrl !== null,
   });
 
   return {

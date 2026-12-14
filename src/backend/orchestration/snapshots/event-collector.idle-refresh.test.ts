@@ -94,6 +94,10 @@ describe('idle PR refresh cooldown under capacity pressure', () => {
 });
 
 describe('idle Git stats refresh', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const stats = { total: 2, additions: 3, deletions: 1, hasUncommitted: true };
 
   function createGitCollector(options: {
@@ -108,13 +112,13 @@ describe('idle Git stats refresh', () => {
       worktreePath: options.worktreePath === undefined ? '/tmp/ws-1' : options.worktreePath,
       project: { defaultBranch: 'trunk' },
     });
-    const getWorkspaceGitStats = vi.fn().mockResolvedValue(options.gitStats ?? null);
+    const refreshWorkspaceGitStats = vi.fn().mockResolvedValue(options.gitStats ?? null);
     const dependencies = {
       createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
       prSnapshotService: Object.assign(new EventEmitter(), {
         refreshWorkspace: vi.fn().mockResolvedValue({ success: true }),
       }),
-      gitOpsService: { getWorkspaceGitStats },
+      gitOpsService: { refreshWorkspaceGitStats },
       workspaceActivityService: activity,
       workspaceStateMachine: new EventEmitter(),
       ratchetService: new EventEmitter(),
@@ -129,7 +133,7 @@ describe('idle Git stats refresh', () => {
     } as unknown as EventCollectorDependencies;
     const collector = createEventCollectorOrchestrator(dependencies);
     const gitUpserts = () => upsert.mock.calls.filter(([, fields]) => 'gitStats' in fields);
-    return { collector, activity, getWorkspaceGitStats, gitUpserts };
+    return { collector, activity, refreshWorkspaceGitStats, gitUpserts };
   }
 
   async function settle() {
@@ -141,17 +145,16 @@ describe('idle Git stats refresh', () => {
   it('publishes the worktree stats when a turn ends, timestamped before the read', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(5000);
-    const { collector, activity, getWorkspaceGitStats, gitUpserts } = createGitCollector({
+    const { collector, activity, refreshWorkspaceGitStats, gitUpserts } = createGitCollector({
       gitStats: stats,
     });
     collector.start();
     activity.emit('workspace_idle', { workspaceId: 'ws-1' });
     vi.setSystemTime(9000);
     await settle();
-    expect(getWorkspaceGitStats).toHaveBeenCalledExactlyOnceWith('/tmp/ws-1', 'trunk');
+    expect(refreshWorkspaceGitStats).toHaveBeenCalledExactlyOnceWith('/tmp/ws-1', 'trunk');
     expect(gitUpserts()).toEqual([['ws-1', { gitStats: stats }, 'event:workspace_idle', 5000]]);
     collector.stop();
-    vi.useRealTimers();
   });
 
   it.each([

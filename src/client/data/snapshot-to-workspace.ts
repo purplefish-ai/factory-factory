@@ -135,6 +135,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             runScriptStatus: entry.runScriptStatus,
           }),
           gitStats: entry.gitStats,
+          hasPrHistory: prSummary.totalCount > 0 || prUrl !== null,
         });
   return {
     prSummary,
