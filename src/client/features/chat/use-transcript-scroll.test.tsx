@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScrollToBottom } from './chat-transcript';
 import { createTranscriptPositioner } from './transcript-scroll-position';
 import type { TranscriptScrollState } from './transcript-scroll.types';
+import type { TranscriptHistoryControls } from './use-transcript-history';
 import { requestRowKey, useTranscriptScroll } from './use-transcript-scroll';
 
 // Keep the real engine's options and element cache, without mounting its own
@@ -414,10 +415,12 @@ it.each([true, false])(
     const flushFrame = stubAnimationFrames();
     Object.defineProperty(viewport, 'clientHeight', { value: 400 });
     const loadOlder = vi.fn();
-    function Navigation({ status }: { status: 'idle' | 'loading' | 'error' | 'complete' }) {
-      const latest = { id: 'latest', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
-      const rows =
-        status === 'complete' && found ? [{ ...latest, id: 'older', order: 1 }, latest] : [latest];
+    const requestAnchor = { navigationKey: 'visit', messageId: 'older' };
+    const latest = { id: 'latest', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+    const initial = [latest];
+    const loaded = found ? [{ ...latest, id: 'older', order: 1 }, latest] : initial;
+    function Navigation({ history }: { history: TranscriptHistoryControls }) {
+      const rows = history.status === 'complete' ? loaded : initial;
       ({ state } = useTranscriptScroll(
         viewport,
         rows.map((item) => item.id),
@@ -427,23 +430,25 @@ it.each([true, false])(
           ready: true,
           initialIntent: 'following',
           initialPosition: null,
-          history: { status, loadOlder, enabled: true },
-          requestAnchor: { navigationKey: 'visit', messageId: 'older' },
+          history,
+          requestAnchor,
         },
         false,
         rows
       ));
       return null;
     }
-    await act(() => root.render(<Navigation status="idle" />));
-    expect(loadOlder).toHaveBeenCalled();
-    loadOlder.mockClear();
-    await act(() => root.render(<Navigation status="loading" />));
-    await act(() => root.render(<Navigation status="error" />));
-    expect(loadOlder).not.toHaveBeenCalled();
+    const renderHistory = (status: TranscriptHistoryControls['status']) =>
+      act(() => root.render(<Navigation history={{ status, loadOlder, enabled: true }} />));
+    await renderHistory('idle');
+    expect(loadOlder).toHaveBeenCalledOnce();
+    await renderHistory('loading');
+    await renderHistory('error');
+    expect(loadOlder).toHaveBeenCalledOnce();
     expect(state?.intent).toBe('following');
-    await act(() => root.render(<Navigation status="loading" />));
-    await act(() => root.render(<Navigation status="complete" />));
+    await renderHistory('loading');
+    await renderHistory('complete');
+    expect(loadOlder).toHaveBeenCalledOnce();
     const positioner = vi.mocked(createTranscriptPositioner).mock.results.at(-1)?.value;
     const restore = vi
       .spyOn(positioner, 'restore')
