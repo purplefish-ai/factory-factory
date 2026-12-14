@@ -15,6 +15,9 @@ interface MobileBoardSection {
   content: ReactNode;
 }
 
+/** Opening a board lands on the work waiting for the user. */
+const INITIAL_SECTION_ID = 'WAITING';
+
 function isAtScrollEnd(scroll: HTMLElement): boolean {
   return scroll.scrollTop > 0 && scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 1;
 }
@@ -76,7 +79,8 @@ export function MobileBoardSections({
   const navigationTarget = useRef<NavigationTarget | null>(null);
   const lastCreationRequest = useRef(workspaceCreationRequest);
   const lastRevealedFormRequest = useRef<number | null>(null);
-  const [activeId, setActiveId] = useState('ISSUES');
+  const revealedInitialSection = useRef(false);
+  const [activeId, setActiveId] = useState(INITIAL_SECTION_ID);
   const visibleSections = sections.filter((section) => section.visible);
   const updateActiveSection = useStableCallback((currentSections: MobileBoardSection[]) => {
     const visibleSections = currentSections.filter((section) => section.visible);
@@ -118,7 +122,7 @@ export function MobileBoardSections({
     setActiveId(current);
   });
 
-  const revealSection = useStableCallback((columnId: string) => {
+  const revealSection = useStableCallback((columnId: string, { focus = true } = {}) => {
     const scroll = scrollRef.current;
     const section = sectionRefs.current.get(columnId);
     if (!(scroll && section)) {
@@ -127,11 +131,22 @@ export function MobileBoardSections({
     const top = revealScrollTop(scroll, section, navigationRef.current?.offsetHeight ?? 0);
     scroll.scrollTo?.({ top: Math.max(0, top), behavior: 'instant' });
     navigationTarget.current = { columnId, scrollTop: scroll.scrollTop };
-    if (!section.contains(section.ownerDocument.activeElement)) {
+    if (focus && !section.contains(section.ownerDocument.activeElement)) {
       section.focus({ preventScroll: true });
     }
     setActiveId(columnId);
   });
+
+  useLayoutEffect(() => {
+    // Only on mount: later section changes must not pull the reader back.
+    if (revealedInitialSection.current) {
+      return;
+    }
+    revealedInitialSection.current = true;
+    if (sections.some(({ column, visible }) => visible && column.id === INITIAL_SECTION_ID)) {
+      revealSection(INITIAL_SECTION_ID, { focus: false });
+    }
+  }, [sections, revealSection]);
 
   useLayoutEffect(() => {
     // Todo can finish loading after a jump. Keep the requested heading in

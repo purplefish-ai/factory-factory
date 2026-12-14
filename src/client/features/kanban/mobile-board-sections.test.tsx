@@ -24,7 +24,14 @@ function render({
   creationRequest = 0,
   key = 'board',
   done = false,
-}: { form?: boolean; creationRequest?: number; key?: string; done?: boolean } = {}) {
+  waiting = false,
+}: {
+  form?: boolean;
+  creationRequest?: number;
+  key?: string;
+  done?: boolean;
+  waiting?: boolean;
+} = {}) {
   act(() =>
     root.render(
       <MobileBoardSections
@@ -36,6 +43,16 @@ function render({
             visible: true,
             content: form ? <textarea autoFocus aria-label="Task" /> : <p>Issues</p>,
           },
+          ...(waiting
+            ? [
+                {
+                  column: { id: 'WAITING' as const, label: 'Attention', description: '' },
+                  count: 2,
+                  visible: true,
+                  content: <p>Needs review</p>,
+                },
+              ]
+            : []),
           {
             column: { id: 'WORKING', label: 'Working', description: '' },
             count: 1,
@@ -60,6 +77,23 @@ function render({
     )
   );
 }
+
+it('opens on Attention without moving focus', () => {
+  const scrollTo = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollTo', { value: scrollTo, configurable: true });
+  try {
+    render({ waiting: true });
+    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(container.querySelector('a[aria-current="location"]')?.textContent).toBe('Attention 2');
+    expect(document.activeElement).toBe(document.body);
+
+    // Later updates leave the reader where they scrolled.
+    render({ waiting: true, done: true });
+    expect(scrollTo).toHaveBeenCalledOnce();
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+  }
+});
 
 it('preserves the new composer focus when revealing Todo', () => {
   render();
