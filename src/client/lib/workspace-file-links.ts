@@ -75,11 +75,11 @@ function resolveRelativeFileLink(href: string, windowsHost: boolean): string | n
   const path = windowsHost ? decoded.replace(/\\/g, '/') : decoded;
   if (
     path.startsWith('/') ||
-    path.includes(':') ||
+    (windowsHost ? path.includes(':') : /^[a-z][a-z0-9+.-]*:/i.test(path)) ||
     path.includes('\\') ||
     path.includes('\0') ||
     path.split('/').includes('..') ||
-    !/\.[^/.]+$/.test(path)
+    !/[^/.]\.[^/.]+$/.test(path)
   ) {
     return null;
   }

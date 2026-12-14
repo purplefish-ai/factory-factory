@@ -11,6 +11,8 @@ describe('resolveWorkspaceFileLink', () => {
     ['src/client/app.ts:12:4', 'src/client/app.ts'],
     ['README.md', 'README.md'],
     ['tmp/build.log', 'tmp/build.log'],
+    ['logs/2026:build.log', 'logs/2026:build.log'],
+    ['.settings.json', '.settings.json'],
   ])('opens %s relative to the worktree', (href, path) => {
     expect(resolveWorkspaceFileLink(href, WORKTREE, ORIGIN)).toBe(path);
   });
@@ -23,6 +25,10 @@ describe('resolveWorkspaceFileLink', () => {
     expect(resolveWorkspaceFileLink('.context/waiting.html', null, ORIGIN)).toBeNull();
   });
 
+  it('rejects colons in relative paths on Windows', () => {
+    expect(resolveWorkspaceFileLink('logs/2026:build.log', 'C:/repo', ORIGIN)).toBeNull();
+  });
+
   it.each([
     '../outside.md',
     'src/%2e%2e%2f%2e%2e/outside.md',
@@ -30,6 +36,8 @@ describe('resolveWorkspaceFileLink', () => {
     '%2Ftmp/outside.md',
     'bad%00name.md',
     'projects/demo/workspaces/demo',
+    '.settings',
+    'src/.settings',
     '#section.md',
     '?file=README.md',
     'mailto:person@example.com',
