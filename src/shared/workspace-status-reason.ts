@@ -49,6 +49,7 @@ export interface WorkspaceStatusReasonInput {
   isSessionStarting: boolean;
   pendingRequestType: WorkspacePendingRequestType | null;
   hasSessionRuntimeError?: boolean;
+  inferredAction?: string | null;
   flowPhase: WorkspaceFlowPhase;
   ciObservation: WorkspaceCiObservation;
   prState: PRState;
@@ -85,7 +86,9 @@ export function deriveWorkspaceStatusReason(
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input) ??
-    reason('IDLE', 'No action needed', 'neutral')
+    (input.inferredAction?.trim()
+      ? reason('TURN_ACTION', input.inferredAction, 'attention')
+      : reason('IDLE', 'No action needed', 'neutral'))
   );
 }
 

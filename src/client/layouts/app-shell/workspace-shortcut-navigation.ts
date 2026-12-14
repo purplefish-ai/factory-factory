@@ -38,9 +38,12 @@ export function getNextWorkspaceNeedingInput(
   const targets = ordered
     .filter((workspace) => workspace.kanbanColumn === 'WAITING')
     .flatMap((workspace) => {
-      const sessions = visiblePendingRequestType(workspace)
-        ? workspace.sessionSummaries?.filter((session) => session.pendingRequestType)
-        : undefined;
+      const explicit = visiblePendingRequestType(workspace);
+      const sessions = workspace.sessionSummaries?.filter((session) =>
+        explicit
+          ? session.pendingRequestType
+          : workspace.statusReason?.code === 'TURN_ACTION' && session.inferredAction
+      );
       return sessions?.length
         ? sessions.map((session) => ({ ...workspace, sessionSummaries: [session] }))
         : [workspace];

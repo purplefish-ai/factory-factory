@@ -17,7 +17,12 @@ export interface TranscriptScrollOptions {
   /** A new token resumes following after a local message submission. */
   followRequest?: object;
   /** Applied once after this navigation's chat hydrates. */
-  requestAnchor?: { navigationKey: string; requestId: string; toolUseId?: string };
+  requestAnchor?: {
+    navigationKey: string;
+    requestId?: string;
+    toolUseId?: string;
+    messageId?: string;
+  };
   onPositionChange?: (position: TranscriptPosition) => void;
 }
 

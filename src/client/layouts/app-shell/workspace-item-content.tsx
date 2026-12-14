@@ -8,7 +8,6 @@ import { WorkspaceStatusIcon } from '@/client/layouts/app-shell/workspace-status
 import { DIFF_STAT_CLASS_NAMES } from '@/client/lib/status-tones';
 import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle, hasWorkspaceLinks } from '@/client/lib/workspace-links';
-import { getVisibleWorkspaceStatusReason } from '@/client/lib/workspace-status-reason-display';
 import { cn } from '@/lib/utils';
 
 function CreationSourceIcon({ creationSource }: { creationSource?: string | null }) {
@@ -70,10 +69,7 @@ export function WorkspaceItemContent({
 }) {
   const { text: action, question, pendingRequestType } = workspaceAction(workspace);
   const summary = action ? null : workspace.conversationSummary;
-  const detail =
-    action ??
-    summary?.sidebarSummary ??
-    getVisibleWorkspaceStatusReason(workspace.statusReason)?.label;
+  const detail = action ?? summary?.sidebarSummary ?? workspace.statusReason?.label;
   const showLinks = hasWorkspaceLinks(workspace);
   const showStats =
     workspace.gitStats && (workspace.gitStats.additions > 0 || workspace.gitStats.deletions > 0);

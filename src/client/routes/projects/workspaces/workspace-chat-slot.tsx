@@ -24,6 +24,7 @@ export interface WorkspaceChatProps {
   sessionName?: string | null;
   navigationKey?: string;
   requestId?: string | null;
+  messageId?: string | null;
   claudeAccountId?: string | null;
   codexAccountId?: string | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -242,7 +243,7 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
   // switch, so the transcript waits for the selected session's hydration.
   const ready = position.ready && sessionId !== null && session.runtimeSessionId === sessionId;
   const { initialPosition, onPositionChange } = position;
-  const { requestId, navigationKey } = props;
+  const { requestId, messageId, navigationKey } = props;
   const pending = session.pendingRequest;
   const toolUseId =
     requestId && pending.type !== 'none' && pending.request.requestId === requestId
@@ -256,7 +257,11 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
       initialIntent: 'following' as const,
       initialPosition,
       requestAnchor:
-        requestId && navigationKey ? { navigationKey, requestId, toolUseId } : undefined,
+        navigationKey && requestId
+          ? { navigationKey, requestId, toolUseId }
+          : navigationKey && messageId
+            ? { navigationKey, messageId }
+            : undefined,
       onPositionChange,
     }),
     [
@@ -267,6 +272,7 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
       initialPosition,
       onPositionChange,
       requestId,
+      messageId,
       navigationKey,
       toolUseId,
     ]

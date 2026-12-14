@@ -17,6 +17,12 @@ your chat stays open. Use `Alt+Shift+↓` to visit the next request.
 - **Done** means there is no current work or action for you. A research answer
   can land here without a pull request. Check local changes before archiving.
 
+When workspace summaries are enabled, the same model can flag a decision or
+recovery step in the final reply. The app checks the supporting quote against
+that reply. Opening the row takes you to the original message. A model can miss
+a request or misread an offer. Explicit forms work even when summaries are
+disabled or unavailable.
+
 The board also has Todo for unstarted issues. Its sort menu lets you choose
 Priority, Latest message or Created for Needs attention.
 

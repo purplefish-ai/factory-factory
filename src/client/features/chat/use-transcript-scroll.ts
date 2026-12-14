@@ -51,13 +51,16 @@ function createRowKeySelector() {
 // a recorded answer, or the last agent result when the request has expired.
 export function requestRowKey(
   messages: readonly GroupedMessageItem[],
-  { requestId, toolUseId }: NonNullable<TranscriptScrollOptions['requestAnchor']>
+  { requestId, toolUseId, messageId }: NonNullable<TranscriptScrollOptions['requestAnchor']>
 ) {
   let latest: string | undefined;
   for (let index = messages.length - 1; index >= 0; index--) {
     const item = messages[index];
     if (!item) {
       continue;
+    }
+    if (messageId && item.id === messageId) {
+      return item.id;
     }
     if (isToolSequence(item)) {
       if (toolUseId && item.pairedCalls.some((call) => call.id === toolUseId)) {

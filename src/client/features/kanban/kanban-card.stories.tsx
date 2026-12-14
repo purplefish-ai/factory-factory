@@ -3,10 +3,9 @@ import { useState } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
-import { baseWorkspace } from './kanban-card.story-fixtures';
-export { baseWorkspace } from './kanban-card.story-fixtures';
 import type { WorkspaceWithKanban } from './kanban-card';
 import { KanbanCard } from './kanban-card';
+import { baseWorkspace } from './kanban-card.story-fixtures';
 
 const meta = {
   title: 'Board/KanbanCard',
@@ -753,5 +752,63 @@ export const KeyboardFocus: Story = {
     await expect(after.boxShadow).toContain('inset');
     await expect(after.outlineStyle).toBe('solid');
     await expect(after.outlineOffset).toBe('-2px');
+  },
+};
+
+export const DecisionAfterTurn: Story = {
+  args: {
+    projectSlug: 'demo',
+    workspace: {
+      ...baseWorkspace,
+      name: 'Update international invoices',
+      kanbanColumn: 'WAITING',
+      statusReason: {
+        code: 'TURN_ACTION',
+        tone: 'attention',
+        needsUser: true,
+        label: 'Use customer billing addresses or shipping addresses for international invoices?',
+      },
+      sessionSummaries: [
+        {
+          sessionId: 'billing',
+          name: null,
+          model: null,
+          workflow: null,
+          persistedStatus: 'IDLE',
+          runtimePhase: 'idle',
+          activity: 'IDLE',
+          processState: 'alive',
+          updatedAt: '2026-12-01T10:00:00Z',
+          lastExit: null,
+          inferredAction: {
+            kind: 'decision',
+            text: 'Use customer billing addresses or shipping addresses for international invoices?',
+            sourceMessageId: 'invoice-options',
+            timestamp: '2026-12-01T10:00:00Z',
+          },
+        },
+      ],
+    },
+  },
+  render: (args) => (
+    <div style={{ width: 260 }}>
+      <KanbanCard {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const action = canvas.getByText(
+      'Use customer billing addresses or shipping addresses for international invoices?'
+    );
+    const card = canvasElement.querySelector('[data-workspace-id]')!;
+    await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
+      card.getBoundingClientRect().right
+    );
+    await expect(
+      canvas.getByRole('link', { name: 'Update international invoices' })
+    ).toHaveAttribute(
+      'href',
+      '/projects/demo/workspaces/ws-1?session=billing&message=invoice-options'
+    );
   },
 };

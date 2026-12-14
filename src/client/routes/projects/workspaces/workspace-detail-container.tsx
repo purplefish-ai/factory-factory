@@ -98,6 +98,7 @@ export function WorkspaceDetailContainer() {
           const next = new URLSearchParams(previous);
           next.delete('session');
           next.delete('request');
+          next.delete('message');
           return next;
         },
         { replace: true }
@@ -356,6 +357,11 @@ export function WorkspaceDetailContainer() {
               active={chatTabActive}
               position={persistence}
               navigationKey={navigationKey}
+              messageId={
+                searchParams.get('session') === selectedDbSessionId
+                  ? searchParams.get('message')
+                  : null
+              }
               requestId={
                 searchParams.get('session') === selectedDbSessionId
                   ? searchParams.get('request')

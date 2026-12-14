@@ -28,7 +28,10 @@ import {
   WORKSPACE_STATUS_REASON_CODES,
   WORKSPACE_STATUS_REASON_TONES,
 } from '@/shared/workspace-status-reason';
-import { WorkspaceConversationSummarySchema } from './workspace-conversation-summary';
+import {
+  WorkspaceActionSchema,
+  WorkspaceConversationSummarySchema,
+} from './workspace-conversation-summary';
 
 const SessionRuntimeLastExitSchema = z.object({
   code: z.number().nullable(),
@@ -52,6 +55,12 @@ export const WorkspaceSessionSummarySchema = z.object({
   lastExit: SessionRuntimeLastExitSchema.nullable(),
   errorMessage: z.string().nullable().optional(),
   pendingRequestType: z.enum(PENDING_REQUEST_TYPES).nullable().optional(),
+  inferredAction: WorkspaceActionSchema.extend({
+    sourceMessageId: z.string().min(1),
+    timestamp: z.string().datetime({ offset: true }),
+  })
+    .nullable()
+    .optional(),
   pendingTarget: z
     .object({
       requestId: z.string(),

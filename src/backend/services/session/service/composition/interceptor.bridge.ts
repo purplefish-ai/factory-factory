@@ -59,6 +59,7 @@ function mapTranscriptEntryToHistory(entry: ChatMessage): HistoryMessage[] {
   return [
     {
       type: message.type,
+      uuid: entry.id,
       content,
       timestamp: entry.timestamp,
     },

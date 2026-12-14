@@ -441,3 +441,24 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'PR_NEEDS_ATTENTION', needsUser: true });
   });
 });
+
+it.each([
+  [{}, 'TURN_ACTION'],
+  [{ isWorking: true }, 'AGENT_WORKING'],
+  [{ pendingRequestType: 'user_question', isWorking: true }, 'NEEDS_ANSWER'],
+  [{ isSessionStarting: true }, 'STARTING_SESSION'],
+  [{ pendingRequestType: 'permission_request' }, 'NEEDS_PERMISSION'],
+  [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
+  [{ prState: 'MERGED' }, 'MERGED'],
+  [{ prState: 'CLOSED' }, 'PR_CLOSED'],
+  [{ flowPhase: 'CI_WAIT' }, 'WAITING_FOR_CI'],
+  [{ inferredAction: '  ' }, 'IDLE'],
+] as const)('only applies inferred actions to idle workspaces %o', (overrides, code) => {
+  const reason = deriveWorkspaceStatusReason(
+    makeInput({ inferredAction: 'Choose a region', ...overrides })
+  );
+  expect(reason.code).toBe(code);
+  if (code === 'TURN_ACTION') {
+    expect(reason).toMatchObject({ needsUser: true, label: 'Choose a region' });
+  }
+});

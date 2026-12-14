@@ -332,6 +332,12 @@ it('finds the linked tool or recorded answer before falling back to the last age
   expect(requestRowKey(rows, { ...anchor, toolUseId: 'call' })).toBe('sequence');
   expect(requestRowKey(rows, anchor)).toBe('result');
   expect(
+    requestRowKey([...rows, { ...result, id: 'newer' }], {
+      navigationKey: 'visit',
+      messageId: 'result',
+    })
+  ).toBe('result');
+  expect(
     requestRowKey(
       [
         {

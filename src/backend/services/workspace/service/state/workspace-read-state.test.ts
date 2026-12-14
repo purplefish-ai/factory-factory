@@ -377,3 +377,66 @@ describe('toWorkspaceDerivedStateInput', () => {
     });
   });
 });
+
+it('projects one decision across chats until a structured request arrives', () => {
+  const sessionSummaries = ['2026-01-02', '2026-01-01'].map((date, i) => ({
+    ...idle,
+    sessionId: String(i),
+    inferredAction: {
+      kind: 'decision' as const,
+      text: `Choose region ${i}`,
+      sourceMessageId: `m${i}`,
+      timestamp: `${date}T12:00:00Z`,
+    },
+  }));
+  const store = new WorkspaceSnapshotStore();
+  stores.push(store);
+  store.configure({
+    deriveFlowState: (input) =>
+      deriveWorkspaceFlowState({
+        ...input,
+        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
+      }),
+    deriveSidebarStatus: deriveWorkspaceSidebarStatus,
+  });
+  store.upsert(
+    'decisions',
+    {
+      ...raw,
+      projectId: 'project',
+      name: 'Select region',
+      sessionSummaries,
+      isWorking: false,
+      pendingRequestType: null,
+    },
+    'session',
+    100
+  );
+  const read = toWorkspaceDerivedStateInput(raw, {
+    sessionSummaries,
+    sessionIsWorking: false,
+    pendingRequestType: null,
+    flowState,
+  });
+  expect(read.inferredAction).toBe('Choose region 1');
+  expect(store.getByWorkspaceId('decisions')?.statusReason).toMatchObject({
+    code: 'TURN_ACTION',
+    label: 'Choose region 1',
+  });
+  store.upsert(
+    'decisions',
+    { isWorking: true, pendingRequestType: 'user_question' },
+    'session',
+    200
+  );
+  expect(store.getByWorkspaceId('decisions')?.statusReason.code).toBe('NEEDS_ANSWER');
+  store.upsert('decisions', { isWorking: true, pendingRequestType: null }, 'session', 300);
+  expect(store.getByWorkspaceId('decisions')?.statusReason.code).toBe('AGENT_WORKING');
+  store.upsert(
+    'decisions',
+    { isWorking: false, sessionSummaries: sessionSummaries.slice(0, 1) },
+    'session',
+    400
+  );
+  expect(store.getByWorkspaceId('decisions')?.statusReason.label).toBe('Choose region 0');
+});

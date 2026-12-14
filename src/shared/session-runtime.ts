@@ -2,6 +2,7 @@ import type { RunScriptStatus, SessionStatus } from '@/shared/core';
 import type { SessionHookActivity } from './acp-protocol/runtime-observation';
 import type { AcpBackgroundTask } from './acp-protocol/subagents';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
+import type { WorkspaceAction } from './workspace-conversation-summary';
 
 export const SESSION_RUNTIME_PHASES = [
   'loading',
@@ -45,6 +46,8 @@ export interface SessionSummary {
   errorMessage?: string | null;
   /** The session's currently presented request, even while work continues. */
   pendingRequestType?: PendingRequestType | null;
+  /** Validated final-turn request. The supporting excerpt stays in the transcript. */
+  inferredAction?: (WorkspaceAction & { sourceMessageId: string; timestamp: string }) | null;
   pendingTarget?: {
     requestId: string;
     timestamp: string;
@@ -96,6 +99,27 @@ export function selectPendingSession(summaries: readonly SessionSummary[]): Sess
     if (
       summary.pendingRequestType &&
       (!selected || comparePendingSessions(summary, selected) < 0)
+    ) {
+      selected = summary;
+    }
+  }
+  return selected;
+}
+
+export function selectActionSession(summaries: readonly SessionSummary[]): SessionSummary | null {
+  let selected: SessionSummary | null = null;
+  for (const summary of summaries) {
+    const candidate = summary.inferredAction;
+    if (!candidate) {
+      continue;
+    }
+    const existing = selected?.inferredAction;
+    if (
+      !selected ||
+      !existing ||
+      Date.parse(candidate.timestamp) < Date.parse(existing.timestamp) ||
+      (Date.parse(candidate.timestamp) === Date.parse(existing.timestamp) &&
+        summary.sessionId.localeCompare(selected.sessionId) < 0)
     ) {
       selected = summary;
     }

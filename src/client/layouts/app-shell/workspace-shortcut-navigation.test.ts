@@ -101,3 +101,41 @@ it('keeps a continuing question as the shortcut target through progress and elap
     vi.useRealTimers();
   }
 });
+
+it('links to the source reply without embedding its contents', () => {
+  const row: ServerWorkspace = {
+    ...waiting,
+    pendingRequestType: null,
+    isWorking: false,
+    statusReason: {
+      code: 'TURN_ACTION',
+      label: 'Select a region',
+      needsUser: true,
+      tone: 'attention',
+    },
+    sessionSummaries: ['second', 'first'].map((id, index) => ({
+      ...session(id, 'async'),
+      pendingRequestType: null,
+      pendingTarget: null,
+      runtimePhase: 'idle',
+      activity: 'IDLE',
+      inferredAction: {
+        kind: 'decision',
+        text: 'Select a region',
+        timestamp: index ? '2026-01-01T12:00:00Z' : '2026-01-02T12:00:00Z',
+        sourceMessageId: `m/${id}`,
+      },
+    })),
+  };
+  expect(getWorkspacePath('slug', row)).toBe(
+    '/projects/slug/workspaces/a?session=first&message=m%2Ffirst'
+  );
+  expect(getNextWorkspaceNeedingInput([row], 'a', 'first')).toEqual({
+    workspaceId: 'a',
+    sessionId: 'second',
+    messageId: 'm/second',
+  });
+  expect(getWorkspacePath('slug', { ...row, kanbanColumn: 'WORKING' })).toBe(
+    '/projects/slug/workspaces/a'
+  );
+});

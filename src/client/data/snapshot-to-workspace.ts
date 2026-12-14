@@ -3,6 +3,7 @@ import type { AppRouter } from '@/client/data/trpc';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import {
+  selectActionSession,
   findWorkspaceSessionRuntimeError,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
@@ -114,6 +115,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             entry.statusReason.code === 'STARTING_SESSION' ||
             hasStartingSessionSummary(entry.sessionSummaries),
           pendingRequestType: entry.pendingRequestType,
+          inferredAction: selectActionSession(entry.sessionSummaries)?.inferredAction?.text,
           hasSessionRuntimeError:
             entry.statusReason.code === 'SESSION_ERROR' ||
             Boolean(findWorkspaceSessionRuntimeError(entry.sessionSummaries)),

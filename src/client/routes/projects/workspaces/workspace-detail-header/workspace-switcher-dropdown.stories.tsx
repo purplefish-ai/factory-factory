@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { useState } from 'react';
 import { trpc } from '@/client/data/trpc';
-import { baseWorkspace } from '@/client/features/kanban/kanban-card.stories';
+import { baseWorkspace } from '@/client/features/kanban/kanban-card.story-fixtures';
 import { Button } from '@/components/ui/button';
 import { WorkspaceSwitcherDropdown } from './workspace-switcher-dropdown';
 
@@ -47,12 +47,12 @@ export const LongNameOnSmallerDisplay: Story = {
   },
 };
 
-// Both idle and pending-request workspaces belong to the same Waiting group.
+// Only the explicit approval belongs in Needs attention.
 export const KanbanGroups: Story = {
   args: {
     projectSlug: 'factory-factory',
     projectId: 'project-1',
-    currentWorkspaceId: 'waiting-idle',
+    currentWorkspaceId: 'done-idle',
     currentWorkspaceName: 'Ready for next prompt',
     currentBranchName: 'feature/ready-for-next-prompt',
   },
@@ -78,9 +78,9 @@ export const KanbanGroups: Story = {
                         },
                         {
                           ...baseWorkspace,
-                          id: 'waiting-idle',
+                          id: 'done-idle',
                           name: 'Ready for next prompt',
-                          kanbanColumn: 'WAITING',
+                          kanbanColumn: 'DONE',
                         },
                         {
                           ...baseWorkspace,
@@ -88,6 +88,12 @@ export const KanbanGroups: Story = {
                           name: 'Plan approval requested',
                           kanbanColumn: 'WAITING',
                           pendingRequestType: 'plan_approval',
+                          statusReason: {
+                            code: 'NEEDS_PLAN_APPROVAL',
+                            label: 'Review the proposed migration',
+                            tone: 'attention',
+                            needsUser: true,
+                          },
                         },
                         {
                           ...baseWorkspace,

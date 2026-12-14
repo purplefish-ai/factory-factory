@@ -1,10 +1,10 @@
 import {
   isSessionSummaryWorking,
+  selectActionSession,
   selectPendingSession,
   type SessionSummary,
 } from '@/shared/session-runtime';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
-import { getVisibleWorkspaceStatusReason } from './workspace-status-reason-display';
 
 type Row = Pick<
   WorkspaceSummary<string | Date>,
@@ -36,11 +36,7 @@ export function workspaceAction(row: Row) {
   return {
     pendingRequestType,
     question: questionStatus(session),
-    text:
-      preview ||
-      (getVisibleWorkspaceStatusReason(row.statusReason)?.needsUser
-        ? row.statusReason.label
-        : null),
+    text: preview || (row.statusReason?.needsUser ? row.statusReason.label : null),
   };
 }
 
@@ -62,7 +58,14 @@ function priority(row: Row) {
   const pending = visiblePendingRequestType(row);
   const request = pending ? selectPendingSession(row.sessionSummaries ?? [])?.pendingTarget : null;
   const rank = pending ? (request?.delivery === 'async' ? 1 : 0) : 2;
-  return { rank, since: time(request?.timestamp ?? row.waitingSince, Number.MAX_SAFE_INTEGER) };
+  const actionTime =
+    row.statusReason?.code === 'TURN_ACTION'
+      ? selectActionSession(row.sessionSummaries ?? [])?.inferredAction?.timestamp
+      : undefined;
+  return {
+    rank,
+    since: time(request?.timestamp ?? actionTime ?? row.waitingSince, Number.MAX_SAFE_INTEGER),
+  };
 }
 
 export function compareAttention(a: Row, b: Row) {

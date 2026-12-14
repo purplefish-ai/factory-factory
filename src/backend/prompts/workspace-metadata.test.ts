@@ -84,3 +84,38 @@ describe('workspace metadata input', () => {
     ).toBe(false);
   });
 });
+
+it('directs the provider to consider only required actions and supply verbatim evidence', () => {
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('last assistant message');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('Copy evidence verbatim');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('optional offers');
+  expect(WORKSPACE_METADATA_INSTRUCTIONS).toContain('rhetorical questions');
+});
+
+it.each([
+  ['Approve the retention policy before I apply it.', 'decision'],
+  ['The registry rejected the upload. Restore write access.', 'recovery'],
+  ['Who knew? That resolves the problem.', null],
+  ['I can also write a guide if useful.', null],
+  ['The latency report is attached.', null],
+  ['I will check the rollout later.', null],
+] as const)('accepts final-message metadata for %s', (content, kind) => {
+  const input = buildWorkspaceMetadataInput(
+    [
+      { type: 'user', content: 'Check the rollout', timestamp: '1' },
+      { type: 'assistant', content, timestamp: '2' },
+    ],
+    null
+  );
+  expect(input.messages.at(-1)).toEqual({ role: 'assistant', content });
+  const action = kind ? { kind, text: content, evidence: content } : null;
+  expect(
+    WorkspaceMetadataResultSchema.parse({
+      title: 'Rollout',
+      branch: 'rollout',
+      summary: 'Checked the rollout',
+      sidebarSummary: 'Rollout',
+      action,
+    })
+  ).toHaveProperty('action', action);
+});
