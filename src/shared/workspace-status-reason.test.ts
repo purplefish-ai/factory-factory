@@ -449,8 +449,8 @@ it.each([
   [{ isSessionStarting: true }, 'STARTING_SESSION'],
   [{ pendingRequestType: 'permission_request' }, 'NEEDS_PERMISSION'],
   [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
-  [{ prState: 'MERGED' }, 'MERGED'],
-  [{ prState: 'CLOSED' }, 'PR_CLOSED'],
+  [{ prState: 'MERGED' }, 'TURN_ACTION'],
+  [{ prState: 'CLOSED' }, 'TURN_ACTION'],
   [{ flowPhase: 'CI_WAIT' }, 'WAITING_FOR_CI'],
   [{ inferredAction: '  ' }, 'IDLE'],
 ] as const)('only applies inferred actions to idle workspaces %o', (overrides, code) => {

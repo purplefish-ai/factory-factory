@@ -82,13 +82,26 @@ export function deriveWorkspaceStatusReason(
     derivePendingRequestReason(input) ??
     deriveActiveReason(input) ??
     deriveSessionErrorReason(input) ??
-    deriveTerminalPrReason(input) ??
+    deriveIdleReason(input)
+  );
+}
+
+function deriveIdleReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
+  const action = input.inferredAction?.trim()
+    ? reason('TURN_ACTION', input.inferredAction, 'attention')
+    : null;
+  const terminal = deriveTerminalPrReason(input);
+  if (terminal) {
+    // PR completion retires its own actions at the source. Another chat may
+    // still need a decision unrelated to the completed PR.
+    return action ?? terminal;
+  }
+  return (
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input) ??
-    (input.inferredAction?.trim()
-      ? reason('TURN_ACTION', input.inferredAction, 'attention')
-      : reason('IDLE', 'No action needed', 'neutral'))
+    action ??
+    reason('IDLE', 'No action needed', 'neutral')
   );
 }
 
