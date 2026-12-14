@@ -1,5 +1,38 @@
 import { KanbanColumn } from '@/shared/core';
-import type { WorkspaceStatusReasonCode } from '@/shared/workspace-status-reason';
+
+export const WORKSPACE_STATUS_REASON_CODES = [
+  'NEEDS_PERMISSION',
+  'NEEDS_PLAN_APPROVAL',
+  'NEEDS_ANSWER',
+  'SESSION_ERROR',
+  'WAITING_FOR_SETUP',
+  'SETTING_UP',
+  'SETUP_FAILED',
+  'ARCHIVE_INCOMPLETE',
+  'ARCHIVING',
+  'ARCHIVED',
+  'AGENT_WORKING',
+  'STARTING_SESSION',
+  'WAITING_FOR_CI',
+  'FIXING_CI_FAILURES',
+  'FIXING_REVIEW_COMMENTS',
+  'FIXING_MERGE_CONFLICT',
+  'MERGE_CONFLICT',
+  'RATCHET_STALLED',
+  'PR_RECIPIENT_REQUIRED',
+  'PR_UPDATES_PAUSED',
+  'PR_UPDATE_QUEUED',
+  'PR_DELIVERY_ERROR',
+  'PR_NEEDS_ATTENTION',
+  'CHECKING_PR',
+  'MERGED',
+  'PR_CLOSED',
+  'READY_TO_MERGE',
+  'READY_FOR_REVIEW',
+  'IDLE',
+] as const;
+
+export type WorkspaceStatusReasonCode = (typeof WORKSPACE_STATUS_REASON_CODES)[number];
 
 /**
  * The Kanban column is a projection of the status reason, not a second opinion.

@@ -1,6 +1,9 @@
 import type { CIStatus, PRState, RatchetState, WorkspaceStatus } from '@/shared/core';
 import type { WorkspaceCiObservation, WorkspaceFlowPhase } from '@/shared/workspace-flow-state';
-import { kanbanColumnForStatusReason } from './kanban-column-projection';
+import {
+  kanbanColumnForStatusReason,
+  type WorkspaceStatusReasonCode,
+} from './kanban-column-projection';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
@@ -21,39 +24,10 @@ export const WORKSPACE_STATUS_REASON_TONES = [
 
 export type WorkspaceStatusReasonTone = (typeof WORKSPACE_STATUS_REASON_TONES)[number];
 
-export const WORKSPACE_STATUS_REASON_CODES = [
-  'NEEDS_PERMISSION',
-  'NEEDS_PLAN_APPROVAL',
-  'NEEDS_ANSWER',
-  'SESSION_ERROR',
-  'WAITING_FOR_SETUP',
-  'SETTING_UP',
-  'SETUP_FAILED',
-  'ARCHIVE_INCOMPLETE',
-  'ARCHIVING',
-  'ARCHIVED',
-  'AGENT_WORKING',
-  'STARTING_SESSION',
-  'WAITING_FOR_CI',
-  'FIXING_CI_FAILURES',
-  'FIXING_REVIEW_COMMENTS',
-  'FIXING_MERGE_CONFLICT',
-  'MERGE_CONFLICT',
-  'RATCHET_STALLED',
-  'PR_RECIPIENT_REQUIRED',
-  'PR_UPDATES_PAUSED',
-  'PR_UPDATE_QUEUED',
-  'PR_DELIVERY_ERROR',
-  'PR_NEEDS_ATTENTION',
-  'CHECKING_PR',
-  'MERGED',
-  'PR_CLOSED',
-  'READY_TO_MERGE',
-  'READY_FOR_REVIEW',
-  'IDLE',
-] as const;
-
-export type WorkspaceStatusReasonCode = (typeof WORKSPACE_STATUS_REASON_CODES)[number];
+export {
+  WORKSPACE_STATUS_REASON_CODES,
+  type WorkspaceStatusReasonCode,
+} from './kanban-column-projection';
 
 export interface WorkspaceStatusReason {
   code: WorkspaceStatusReasonCode;
