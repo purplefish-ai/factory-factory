@@ -97,7 +97,7 @@ export function WorkspaceItemContent({
           <WorkspaceLinksRow
             workspace={workspace}
             dense
-            className="ml-auto flex-nowrap gap-x-2 text-2xs"
+            className="ml-auto shrink-0 flex-nowrap gap-x-2 text-2xs"
           />
         )}
       </div>
