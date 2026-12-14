@@ -41,7 +41,7 @@ const TOKEN_GROUPS: TokenGroup[] = [
   {
     title: 'Brand',
     description:
-      'Factory Yellow. Dark mode uses #FFE500; light mode uses deep amber (hue 75) for readable text and a separate bright yellow running accent.',
+      'Dark mode uses Factory Yellow (#FFE500). Light mode uses deep amber (hue 75) for readable text and bright yellow for the attention accent (--attention-accent).',
     tokens: [
       { name: 'brand', on: 'background' },
       { name: 'brand-foreground', on: 'brand' },
