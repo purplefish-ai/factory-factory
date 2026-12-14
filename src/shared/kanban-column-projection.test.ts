@@ -45,6 +45,7 @@ describe('kanbanColumnForStatusReason', () => {
       'PR_DELIVERY_ERROR',
       'READY_TO_MERGE',
       'READY_FOR_REVIEW',
+      'UNMERGED_CHANGES',
     ] as const) {
       expect(kanbanColumnForStatusReason(code)).toBe('WAITING');
     }

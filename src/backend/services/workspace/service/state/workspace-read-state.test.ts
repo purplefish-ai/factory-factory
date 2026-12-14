@@ -5,6 +5,7 @@ import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import type { SessionSummary } from '@/shared/session-runtime';
 import { formatArchiveIncompleteMessage } from '@/shared/workspace-archive-incomplete';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
+import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   deriveLastActivityAt,
   toWorkspaceDerivedStateInput,
@@ -21,6 +22,7 @@ const raw: WorkspaceDerivedStateSource = {
   hasHadSessions: true,
   hasMergeConflict: false,
   runScriptStatus: 'IDLE',
+  gitStats: null,
 };
 const flowState = {
   phase: 'NO_PR',
@@ -374,6 +376,98 @@ describe('toWorkspaceDerivedStateInput', () => {
     expect(store.getByWorkspaceId('ws')).toMatchObject({
       kanbanColumn: 'DONE',
       statusReason: { code: 'MERGED' },
+    });
+  });
+
+  it('moves finished work without a PR between Done and Needs attention as Git stats arrive', () => {
+    const edited = { total: 2, additions: 5, deletions: 1, hasUncommitted: true };
+    const http = assembleWorkspaceDerivedState(
+      toWorkspaceDerivedStateInput(
+        { ...raw, gitStats: edited },
+        { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+      ),
+      { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+    );
+    expect(http).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'UNMERGED_CHANGES', needsUser: true },
+    });
+
+    const store = new WorkspaceSnapshotStore();
+    stores.push(store);
+    store.configure({
+      deriveFlowState: (input) =>
+        deriveWorkspaceFlowState({
+          ...input,
+          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
+        }),
+      deriveSidebarStatus: deriveWorkspaceSidebarStatus,
+    });
+    store.upsert(
+      'ws',
+      {
+        ...raw,
+        projectId: 'project',
+        isWorking: false,
+        sessionSummaries: [idle],
+        pendingRequestType: null,
+      },
+      'seed',
+      100
+    );
+    // Stats not computed yet: no evidence of changes, so the card stays put.
+    expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
+
+    store.upsert('ws', { gitStats: edited }, 'reconciliation', 200);
+    expect(store.getByWorkspaceId('ws')).toMatchObject(http);
+    expect(store.getByWorkspaceId('ws')?.waitingSince).toBe(new Date(200).toISOString());
+
+    // Landing the changes on the base branch empties the diff.
+    store.upsert(
+      'ws',
+      { gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false } },
+      'reconciliation',
+      300
+    );
+    expect(store.getByWorkspaceId('ws')).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'IDLE' },
+    });
+  });
+
+  it('leaves a squash-merged branch in Done after a follow-up dismissed its PR', () => {
+    // A follow-up dismisses the merged PR's completion, so the summary reads
+    // NONE, yet the squash-merged commits still differ from the merge base.
+    const prSummary = deriveWorkspacePRSummary(
+      [
+        {
+          state: 'MERGED',
+          ciStatus: 'SUCCESS',
+          hasMergeConflict: false,
+          reviewState: null,
+          completionDismissed: true,
+        },
+      ],
+      false
+    );
+    expect(prSummary.state).toBe('NONE');
+    const derive = (gitStats: WorkspaceDerivedStateSource['gitStats']) =>
+      assembleWorkspaceDerivedState(
+        toWorkspaceDerivedStateInput(
+          { ...raw, prSummary, gitStats },
+          { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+        ),
+        { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+      );
+
+    expect(derive({ total: 4, additions: 9, deletions: 2, hasUncommitted: false })).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'IDLE' },
+    });
+    // New edits after the merge are still unshipped work.
+    expect(derive({ total: 4, additions: 9, deletions: 2, hasUncommitted: true })).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'UNMERGED_CHANGES', label: 'Review uncommitted changes' },
     });
   });
 });

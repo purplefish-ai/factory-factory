@@ -167,14 +167,18 @@ class WorkspaceQueryService {
    * and left two places for the derived state to drift apart.
    */
   private async deriveProjectWorkspaces(projectId: string) {
-    const workspaces = await workspaceAccessor.findByProjectIdWithSessions(projectId, {
-      excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
-    });
+    const [project, workspaces] = await Promise.all([
+      projectAccessor.findById(projectId),
+      workspaceAccessor.findByProjectIdWithSessions(projectId, {
+        excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
+      }),
+    ]);
+    const defaultBranch = project?.defaultBranch ?? 'main';
 
     // Get all pending requests from active sessions
     const allPendingRequests = this.session.getAllPendingRequests();
 
-    return workspaces
+    const derived = workspaces
       .map((workspace) => {
         // `hasWorkingSessionSummary` is the predicate the snapshot store and
         // reconciliation use. A narrower signal here (prompt-in-flight alone,
@@ -189,9 +193,12 @@ class WorkspaceQueryService {
           hasWorkingSessionSummary(sessionSummaries)
         );
         const pendingRequestType = computePendingRequestType(sessionSummaries);
+        // Placement reads the same cached stats the row reports, so a card
+        // never shows a diff badge from one value and a column from another.
+        const gitStats = this.readCachedGitStats(workspace.worktreePath, defaultBranch);
         const derivedState = assembleWorkspaceDerivedState(
           toWorkspaceDerivedStateInput(
-            { ...workspace, hasMergeConflict: workspace.prHasMergeConflict },
+            { ...workspace, hasMergeConflict: workspace.prHasMergeConflict, gitStats },
             {
               sessionSummaries,
               sessionIsWorking: runtimeState.isSessionWorking,
@@ -204,13 +211,23 @@ class WorkspaceQueryService {
           }
         );
 
-        return { workspace, sessionSummaries, pendingRequestType, derivedState };
+        return { workspace, sessionSummaries, pendingRequestType, derivedState, gitStats };
       })
       .sort((a, b) => b.workspace.createdAt.getTime() - a.workspace.createdAt.getTime());
+    return { defaultBranch, derived };
+  }
+
+  private readCachedGitStats(
+    worktreePath: string | null,
+    defaultBranch: string
+  ): WorkspaceGitStats | null {
+    return worktreePath
+      ? gitOpsService.getCachedWorkspaceGitStats(worktreePath, defaultBranch)
+      : null;
   }
 
   /**
-   * Git stats for each workspace, from cache only, warming the misses in the
+   * Warm the Git stats of workspaces whose cached stats missed, in the
    * background.
    *
    * Deliberately does not await the misses. A worktree's stats cost several
@@ -220,31 +237,18 @@ class WorkspaceQueryService {
    * field: the snapshot poll recomputes it for every live workspace and
    * streams it into the same client cache this response seeds, so a miss here
    * resolves on its own moments later. Returning null for it costs a card its
-   * diff badge until then; awaiting it cost the whole board.
+   * diff badge, and the Needs attention placement unmerged changes earn,
+   * until then; awaiting it cost the whole board.
    */
-  private loadGitStats(
-    workspaces: Array<{ id: string; worktreePath: string | null }>,
+  private warmMissingGitStats(
+    derived: Array<{ workspace: { worktreePath: string | null }; gitStats: unknown }>,
     defaultBranch: string
-  ): Record<string, WorkspaceGitStats | null> {
-    const gitStatsResults: Record<string, WorkspaceGitStats | null> = {};
-
-    for (const workspace of workspaces) {
-      if (!workspace.worktreePath) {
-        gitStatsResults[workspace.id] = null;
-        continue;
-      }
-
-      const cached = gitOpsService.getCachedWorkspaceGitStats(
-        workspace.worktreePath,
-        defaultBranch
-      );
-      gitStatsResults[workspace.id] = cached;
-      if (!cached) {
+  ): void {
+    for (const { workspace, gitStats } of derived) {
+      if (workspace.worktreePath && !gitStats) {
         this.warmGitStats(workspace.worktreePath, defaultBranch);
       }
     }
-
-    return gitStatsResults;
   }
 
   /**
@@ -275,7 +279,7 @@ class WorkspaceQueryService {
 
   /** Count the same live columns as the board without warming Git or GitHub data. */
   async boardCountsForProject(projectId: string) {
-    const derived = await this.deriveProjectWorkspaces(projectId);
+    const { derived } = await this.deriveProjectWorkspaces(projectId);
     return {
       working: derived.filter(({ derivedState }) => derivedState.kanbanColumn === 'WORKING').length,
       waiting: derived.filter(({ derivedState }) => derivedState.kanbanColumn === 'WAITING').length,
@@ -294,29 +298,23 @@ class WorkspaceQueryService {
    * disagree.
    */
   async listForProject(projectId: string) {
-    const [project, derived] = await Promise.all([
-      projectAccessor.findById(projectId),
-      this.deriveProjectWorkspaces(projectId),
-    ]);
-
-    const gitStatsByWorkspace = this.loadGitStats(
-      derived.map(({ workspace }) => workspace),
-      project?.defaultBranch ?? 'main'
-    );
+    const { defaultBranch, derived } = await this.deriveProjectWorkspaces(projectId);
+    this.warmMissingGitStats(derived, defaultBranch);
 
     // Stale-while-revalidate: return cached count immediately, refresh in background if stale.
     const reviewCount = this.getCachedReviewCount() ?? 0;
     this.refreshReviewCountIfStale();
 
     return {
-      workspaces: derived.map(({ workspace, sessionSummaries, pendingRequestType, derivedState }) =>
-        projectWorkspaceSummary(workspace, {
-          sessionSummaries,
-          pendingRequestType,
-          derivedState,
-          gitStats: gitStatsByWorkspace[workspace.id] ?? null,
-          lastActivityAt: deriveLastActivityAt(workspace),
-        })
+      workspaces: derived.map(
+        ({ workspace, sessionSummaries, pendingRequestType, derivedState, gitStats }) =>
+          projectWorkspaceSummary(workspace, {
+            sessionSummaries,
+            pendingRequestType,
+            derivedState,
+            gitStats,
+            lastActivityAt: deriveLastActivityAt(workspace),
+          })
       ),
       reviewCount,
     };

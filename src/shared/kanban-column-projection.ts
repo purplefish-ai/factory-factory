@@ -30,6 +30,7 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'PR_CLOSED',
   'READY_TO_MERGE',
   'READY_FOR_REVIEW',
+  'UNMERGED_CHANGES',
   'IDLE',
 ] as const;
 
@@ -79,6 +80,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   RATCHET_STALLED: KanbanColumn.WAITING,
   READY_TO_MERGE: KanbanColumn.WAITING,
   READY_FOR_REVIEW: KanbanColumn.WAITING,
+  UNMERGED_CHANGES: KanbanColumn.WAITING,
 
   // No outstanding action. Archive safety is checked separately.
   IDLE: KanbanColumn.DONE,

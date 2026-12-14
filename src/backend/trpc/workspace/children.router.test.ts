@@ -20,6 +20,7 @@ const mockAckMail = vi.hoisted(() => vi.fn());
 const mockRecoverWorkspaceMail = vi.hoisted(() => vi.fn());
 const mockRetryWake = vi.hoisted(() => vi.fn());
 const mockGetQueuePosition = vi.hoisted(() => vi.fn());
+const mockGetSnapshotEntry = vi.hoisted(() => vi.fn());
 
 import { workspaceChildrenRouter } from './children.trpc';
 
@@ -62,6 +63,9 @@ function createCaller(requestTrust?: {
     sessionLifecycleService: {
       getRuntimeSnapshot: (...args: unknown[]) => mockGetRuntimeSnapshot(...args),
     },
+    workspaceSnapshotStore: {
+      getByWorkspaceId: (...args: unknown[]) => mockGetSnapshotEntry(...args),
+    },
   };
   return {
     caller: workspaceChildrenRouter.createCaller({
@@ -94,6 +98,7 @@ describe('workspaceChildrenRouter', () => {
     mockDeliverWorkspaceNotification.mockResolvedValue({ delivered: true });
     mockGetAllPendingRequests.mockReturnValue(new Map());
     mockGetQueuePosition.mockReturnValue(null);
+    mockGetSnapshotEntry.mockReturnValue(undefined);
     mockGetRuntimeSnapshot.mockReturnValue({
       phase: 'idle',
       processState: 'alive',
@@ -189,6 +194,14 @@ describe('workspaceChildrenRouter', () => {
         createdAt,
       },
     ]);
+    // A child that finished with edits and no PR still needs its parent's attention.
+    mockGetSnapshotEntry.mockReturnValue({
+      gitStats: { total: 2, additions: 5, deletions: 1, hasUncommitted: false },
+    });
+    await expect(caller.listChildren({ parentWorkspaceId: 'parent-1' })).resolves.toEqual([
+      expect.objectContaining({ id: 'child-1', kanbanColumn: 'WAITING' }),
+    ]);
+    expect(mockGetSnapshotEntry).toHaveBeenLastCalledWith('child-1');
     await expect(caller.getParent({ childWorkspaceId: 'child-1' })).resolves.toEqual({
       id: 'parent-1',
       name: 'Parent WS',

@@ -13,6 +13,7 @@ import type { WorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import {
   deriveWorkspaceStatusReason,
   type WorkspacePendingRequestType,
+  type WorkspaceStatusGitStats,
   type WorkspaceStatusReason,
 } from '@/shared/workspace-status-reason';
 
@@ -47,6 +48,8 @@ export interface WorkspaceDerivedStateInput {
   prMonitoring?: PRMonitoringProjection;
   /** Agent background tasks or a live dev server; see `WorkspaceStatusReasonInput`. */
   hasBackgroundProcesses: boolean;
+  /** Cached Git stats only; a read path must never spawn `git` to fill this. */
+  gitStats?: WorkspaceStatusGitStats | null;
   flowState: WorkspaceDerivedFlowState;
 }
 
@@ -101,6 +104,8 @@ export function assembleWorkspaceDerivedState(
     dispatchStalled: input.dispatchStalled,
     prMonitoring: input.prMonitoring,
     hasBackgroundProcesses: input.hasBackgroundProcesses,
+    gitStats: input.gitStats,
+    hasPrHistory: (input.prSummary?.totalCount ?? 0) > 0 || input.prUrl !== null,
   });
 
   return {

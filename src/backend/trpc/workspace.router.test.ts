@@ -43,6 +43,7 @@ const mockResolveProviderForWorkspaceCreation = vi.hoisted(() =>
   vi.fn(async (_explicitProvider?: unknown, _explicitModel?: unknown) => 'CLAUDE')
 );
 const mockFindByIdWithProject = vi.hoisted(() => vi.fn());
+const mockGetSnapshotEntry = vi.hoisted(() => vi.fn());
 const mockFindSessionsByWorkspaceId = vi.hoisted(() => vi.fn());
 const mockAppendClaudeEvent = vi.hoisted(() => vi.fn());
 const mockEmitDelta = vi.hoisted(() => vi.fn());
@@ -170,6 +171,9 @@ function createCaller(requestTrust?: {
       fakeGraph.services.workspaceQueryService,
       mockWorkspaceQueryService
     ),
+    workspaceSnapshotStore: Object.assign({}, fakeGraph.services.workspaceSnapshotStore, {
+      getByWorkspaceId: (...args: unknown[]) => mockGetSnapshotEntry(...args),
+    }),
     worktreeLifecycleService: Object.assign({}, fakeGraph.services.worktreeLifecycleService, {
       cleanupWorkspaceWorktree: (...args: unknown[]) => mockCleanupWorkspaceWorktree(...args),
     }),
@@ -297,6 +301,7 @@ describe('workspace provider defaults', () => {
 describe('workspaceCoreRouter', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetSnapshotEntry.mockReturnValue(undefined);
     mockFindSessionsByWorkspaceId.mockResolvedValue([{ id: 'deleted-session' }]);
     mockResolveProviderForWorkspaceCreation.mockResolvedValue('CLAUDE');
     mockGetLaunchOptions.mockResolvedValue({
@@ -378,8 +383,21 @@ describe('workspaceCoreRouter', () => {
         ratchetButtonAnimated: false,
         flowPhase: 'NO_PR',
         ciObservation: 'CHECKS_UNKNOWN',
+        kanbanColumn: 'DONE',
       })
     );
+
+    // Detail reads place the card from the live snapshot's Git stats, never `git`.
+    mockGetSnapshotEntry.mockReturnValue({
+      gitStats: { total: 1, additions: 2, deletions: 0, hasUncommitted: true },
+    });
+    await expect(caller.get({ id: 'w1' })).resolves.toEqual(
+      expect.objectContaining({
+        kanbanColumn: 'WAITING',
+        statusReason: expect.objectContaining({ code: 'UNMERGED_CHANGES' }),
+      })
+    );
+    expect(mockGetSnapshotEntry).toHaveBeenLastCalledWith('w1');
   });
 
   it('creates, toggles, and archives workspaces', async () => {
