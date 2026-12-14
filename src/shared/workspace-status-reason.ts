@@ -213,6 +213,9 @@ function deriveMonitoringReason(input: WorkspaceStatusReasonInput): OptionalWork
   if ((config.deliveryMode ?? 'MAIN') === 'MAIN' && !config.recipientSessionId) {
     return reason('PR_RECIPIENT_REQUIRED', 'Choose main conversation', 'attention');
   }
+  if (config.pauseReason === 'USER_STOPPED' && config.pendingEventCount === 0) {
+    return null;
+  }
   if (config.pauseReason) {
     return [
       'DELIVERY_FAILED',
@@ -244,7 +247,9 @@ function deriveRatchetTroubleReason(
     return null;
   }
 
-  if (input.ratchetEnabled && input.dispatchStalled) {
+  // HTTP and live reads also set dispatchStalled for every pause. The explicit
+  // pause above already determines whether there is anything to resume.
+  if (input.ratchetEnabled && input.dispatchStalled && !input.prMonitoring?.pauseReason) {
     return reason('PR_DELIVERY_ERROR', 'Review failed PR delivery', 'attention');
   }
 
