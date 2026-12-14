@@ -68,6 +68,24 @@ function resolveTempFileLink(href: string): string | null {
   return path;
 }
 
+// Recognize file-shaped links before URL parsing anchors them at the app origin.
+// Leave extensionless navigation links, schemes and absolute paths to the URL handler.
+function resolveRelativeFileLink(href: string, windowsHost: boolean): string | null {
+  const decoded = stripLineSuffix(decodeRawPath(href.trim().split(/[?#]/, 1)[0] ?? ''));
+  const path = windowsHost ? decoded.replace(/\\/g, '/') : decoded;
+  if (
+    path.startsWith('/') ||
+    path.includes(':') ||
+    path.includes('\\') ||
+    path.includes('\0') ||
+    path.split('/').includes('..') ||
+    !/\.[^/.]+$/.test(path)
+  ) {
+    return null;
+  }
+  return normalizePathForComparison(path, windowsHost);
+}
+
 function getPathnameFromHref(href: string, origin?: string): string | null {
   const trimmed = href.trim();
   if (!trimmed) {
@@ -111,6 +129,11 @@ export function resolveWorkspaceFileLink(
   const temporaryPath = windowsHost ? null : resolveTempFileLink(href);
   if (!worktreePath) {
     return temporaryPath;
+  }
+
+  const relativeFile = resolveRelativeFileLink(href, Boolean(windowsHost));
+  if (relativeFile) {
+    return relativeFile;
   }
 
   const pathname = getPathnameFromHref(href, origin);
