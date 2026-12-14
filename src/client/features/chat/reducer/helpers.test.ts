@@ -121,6 +121,7 @@ describe('convertPendingRequest', () => {
       type: 'permission',
       request: {
         requestId: 'mcp-question',
+        toolUseId: request.toolUseId,
         toolName: 'AskUserQuestion',
         rawToolName: request.rawToolName,
         toolInput: { questions },

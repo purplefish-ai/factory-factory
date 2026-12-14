@@ -169,6 +169,7 @@ export class SessionPermissionService {
     const delta: SessionDeltaEvent = isUserQuestion
       ? {
           type: 'user_question',
+          toolUseId: params.toolCall.toolCallId,
           requestId,
           toolName,
           questions,

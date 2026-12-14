@@ -23,6 +23,7 @@ import {
 } from '@/client/lib/workspace-archive';
 import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle } from '@/client/lib/workspace-links';
+import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
@@ -361,7 +362,7 @@ function CardName({
         </>
       ) : (
         <Link
-          to={`/projects/${projectSlug}/workspaces/${workspace.id}`}
+          to={getWorkspacePath(projectSlug, workspace)}
           className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
         >
           {workspace.name}

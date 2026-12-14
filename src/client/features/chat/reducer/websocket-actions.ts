@@ -42,6 +42,7 @@ function createPermissionRequestAction(message: MessageOf<'permission_request'>)
     type: 'WS_PERMISSION_REQUEST',
     payload: {
       requestId: message.requestId,
+      toolUseId: message.toolUseId,
       toolName: message.toolName,
       ...(message.rawToolName ? { rawToolName: message.rawToolName } : {}),
       toolInput: message.toolInput ?? {},
@@ -60,6 +61,7 @@ function createUserQuestionAction(message: MessageOf<'user_question'>): ChatActi
     type: 'WS_USER_QUESTION',
     payload: {
       requestId: message.requestId,
+      toolUseId: message.toolUseId,
       ...(message.toolName !== undefined ? { toolName: message.toolName } : {}),
       questions: message.questions,
       ...(message.delivery ? { delivery: message.delivery } : {}),

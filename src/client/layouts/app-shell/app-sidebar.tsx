@@ -54,6 +54,7 @@ import {
   type ProjectSection,
 } from '@/client/lib/project-navigation';
 import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
+import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -130,7 +131,7 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
           <WorkspaceItemContent
             workspace={workspace}
             unreadCount={unreadCount}
-            to={`/projects/${projectSlug}/workspaces/${workspace.id}`}
+            to={getWorkspacePath(projectSlug, workspace)}
             isCurrent={isActive}
           />
         </div>
@@ -697,8 +698,8 @@ export const AppSidebar = memo(function AppSidebar() {
   const workspaces = useNavigationWorkspaces();
   const navigationSummary = useNavigationSummary();
   const { serverWorkspaces } = workspaces;
-  const { pathname } = useLocation();
-  const prevPathnameRef = useRef(pathname);
+  const { key: navigationKey } = useLocation();
+  const previousNavigation = useRef(navigationKey);
   const { open, openMobile, setOpenMobile, isMobile } = useSidebar();
   const { width: sidebarWidth, isResizing, onResizePointerDown } = useSidebarResize(open);
 
@@ -713,11 +714,11 @@ export const AppSidebar = memo(function AppSidebar() {
   // Auto-close the mobile sheet on route navigation. The sheet's state belongs
   // to SidebarProvider, so this cannot happen while rendering.
   useEffect(() => {
-    if (pathname !== prevPathnameRef.current) {
+    if (navigationKey !== previousNavigation.current) {
       setOpenMobile(false);
     }
-    prevPathnameRef.current = pathname;
-  }, [pathname, setOpenMobile]);
+    previousNavigation.current = navigationKey;
+  }, [navigationKey, setOpenMobile]);
 
   // Fetch issues for the Todo section
   const {
@@ -730,7 +731,7 @@ export const AppSidebar = memo(function AppSidebar() {
     workspaceIssueLinks: serverWorkspaces,
   });
 
-  // Group workspaces by kanban column, sorted by createdAt descending (newest first)
+  // Share group order across the desktop sidebar and mobile sheet.
   const { waiting, working, done } = useMemo(() => {
     return groupWorkspacesForSidebar(serverWorkspaces ?? []);
   }, [serverWorkspaces]);

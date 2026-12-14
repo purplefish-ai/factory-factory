@@ -528,6 +528,7 @@ export function convertPendingRequest(
       type: 'question',
       request: {
         requestId: req.requestId,
+        toolUseId: req.toolUseId,
         toolName: req.toolName,
         questions: getAskUserQuestions(req.input),
         ...(isAsyncQuestionForm(req.elicitation, req.input) ? { delivery: 'async' as const } : {}),
@@ -541,6 +542,7 @@ export function convertPendingRequest(
     type: 'permission',
     request: {
       requestId: req.requestId,
+      toolUseId: req.toolUseId,
       toolName: req.toolName,
       ...(req.rawToolName ? { rawToolName: req.rawToolName } : {}),
       toolInput: req.input,

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScrollToBottom } from './chat-transcript';
 import { createTranscriptPositioner } from './transcript-scroll-position';
 import type { TranscriptScrollState } from './transcript-scroll.types';
-import { useTranscriptScroll } from './use-transcript-scroll';
+import { requestRowKey, useTranscriptScroll } from './use-transcript-scroll';
 
 // Keep the real engine's options and element cache, without mounting its own
 // observers: these tests drive row measurements explicitly.
@@ -315,4 +315,85 @@ it('keeps the scroll controller active when history anchoring changes', async ()
   await act(() => root.render(<SendProbe anchorHeaderToContent />));
   await act(() => root.render(<SendProbe anchorHeaderToContent request={{}} />));
   expect(state?.intent).toBe('following');
+});
+
+it('finds the linked tool or recorded answer before falling back to the last agent result', () => {
+  const anchor = { navigationKey: 'visit', requestId: 'question' };
+  const result = { id: 'result', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+  const rows = [
+    {
+      id: 'sequence',
+      type: 'tool_sequence' as const,
+      pairedCalls: [{ id: 'call', name: 'ask', input: {}, status: 'pending' as const }],
+    },
+    result,
+    { ...result, id: 'queued', source: 'user' as const },
+  ];
+  expect(requestRowKey(rows, { ...anchor, toolUseId: 'call' })).toBe('sequence');
+  expect(requestRowKey(rows, anchor)).toBe('result');
+  expect(
+    requestRowKey(
+      [
+        {
+          ...result,
+          id: 'answer',
+          message: {
+            type: 'question_response',
+            questionResponse: {
+              requestId: 'question',
+              toolUseId: 'call',
+              status: 'answered',
+              questions: [],
+            },
+          },
+        },
+        ...rows,
+      ],
+      anchor
+    )
+  ).toBe('answer');
+});
+
+it('anchors only after hydration and only once per navigation, including repeated links', async () => {
+  vi.stubGlobal('requestAnimationFrame', () => 1);
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+  Object.defineProperty(viewport, 'clientHeight', { value: 400 });
+  function Navigation({
+    visit,
+    ready = true,
+    send,
+  }: {
+    visit: string;
+    ready?: boolean;
+    send?: object;
+  }) {
+    const result = { id: 'result', source: 'agent' as const, order: 2, timestamp: '2026-03-01' };
+    ({ state } = useTranscriptScroll(
+      viewport,
+      ['result'],
+      {
+        identity: 'chat',
+        active: true,
+        ready,
+        initialIntent: 'following',
+        initialPosition: null,
+        requestAnchor: { navigationKey: visit, requestId: 'request' },
+        followRequest: send,
+      },
+      false,
+      [result]
+    ));
+    return null;
+  }
+  await act(() => root.render(<Navigation visit="first" ready={false} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="first" />));
+  expect(state?.intent).toBe('reading');
+  const send = {};
+  await act(() => root.render(<Navigation visit="first" send={send} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="first" send={send} />));
+  expect(state?.intent).toBe('following');
+  await act(() => root.render(<Navigation visit="second" send={send} />));
+  expect(state?.intent).toBe('reading');
 });

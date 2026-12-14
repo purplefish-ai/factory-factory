@@ -152,6 +152,7 @@ export function buildReplayEvents(store: SessionStore): ReplayEventMessage[] {
           ? { delivery: 'async' as const }
           : {}),
         requestId: store.pendingInteractiveRequest.requestId,
+        toolUseId: store.pendingInteractiveRequest.toolUseId,
         toolName: store.pendingInteractiveRequest.toolName,
         questions: getAskUserQuestions(store.pendingInteractiveRequest.input),
         acpOptions: store.pendingInteractiveRequest.acpOptions,
@@ -160,6 +161,7 @@ export function buildReplayEvents(store: SessionStore): ReplayEventMessage[] {
       replayEvents.push({
         type: 'permission_request',
         requestId: store.pendingInteractiveRequest.requestId,
+        toolUseId: store.pendingInteractiveRequest.toolUseId,
         toolName: store.pendingInteractiveRequest.toolName,
         rawToolName: store.pendingInteractiveRequest.rawToolName,
         toolInput: store.pendingInteractiveRequest.input,

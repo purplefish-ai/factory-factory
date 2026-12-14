@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
   ChatSessionProvider,
   useChatSessionStore,
   useChatSessionSummary,
 } from '@/client/features/chat';
+import { useActiveChatRef } from '@/client/features/navigation';
 import { getLiveSessionControlId } from '@/client/features/session-controls';
 import {
   ArchiveGitLockDialog,
@@ -95,6 +96,7 @@ export function WorkspaceDetailContainer() {
         (previous) => {
           const next = new URLSearchParams(previous);
           next.delete('session');
+          next.delete('request');
           return next;
         },
         { replace: true }
@@ -190,6 +192,16 @@ export function WorkspaceDetailContainer() {
   const persistence = useChatTranscriptPersistence({ workspaceId, sessionId: selectedDbSessionId });
   const activeMainTab = tabs.find((tab) => tab.id === activeTabId);
   const chatTabActive = !activeMainTab || activeMainTab.type === 'chat';
+  const activeChat = useActiveChatRef();
+  useLayoutEffect(() => {
+    if (!activeChat || !chatTabActive) {
+      return;
+    }
+    activeChat.current = selectedDbSessionId;
+    return () => {
+      activeChat.current = null;
+    };
+  }, [activeChat, chatTabActive, selectedDbSessionId]);
   const selectedSession = sessions?.find((session) => session.id === selectedDbSessionId);
 
   // The memoized chat content compares its view models by identity and the
@@ -338,6 +350,12 @@ export function WorkspaceDetailContainer() {
               issueAutoStart={workspace?.creationSource === 'GITHUB_ISSUE'}
               active={chatTabActive}
               position={persistence}
+              navigationKey={navigationKey}
+              requestId={
+                searchParams.get('session') === selectedDbSessionId
+                  ? searchParams.get('request')
+                  : null
+              }
             />
           }
           resumeQueuedMessages={chatSession.resumeQueuedMessages}

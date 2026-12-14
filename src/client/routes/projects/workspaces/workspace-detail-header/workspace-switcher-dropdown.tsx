@@ -1,10 +1,11 @@
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
-import { memo, useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { SectionLabel } from '@/client/components/section-label';
 import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
+import { getWorkspaceTarget, workspaceTargetPath } from '@/client/lib/workspace-navigation';
 import {
   Select,
   SelectContent,
@@ -59,15 +60,21 @@ export function WorkspaceSwitcherDropdown({
   );
   const queueSummaryLabel = `Needs attention ${grouped.waiting.length} · Working ${grouped.working.length}`;
 
+  const openingRequest = useRef(false);
   const handleValueChange = (workspaceId: string) => {
-    if (!workspaceId || workspaceId === currentWorkspaceId) {
-      return;
+    const workspace = projectState?.workspaces.find((item) => item.id === workspaceId);
+    if (workspace) {
+      const target = getWorkspaceTarget(workspace);
+      openingRequest.current = Boolean(target.requestId);
+      void navigate(workspaceTargetPath(projectSlug, target));
     }
-    void navigate(`/projects/${projectSlug}/workspaces/${workspaceId}`);
   };
 
+  // Radix suppresses onValueChange when a selected item is picked again.
+  // A request can point to another chat even in the current workspace.
+  const canReselect = grouped.waiting.some((item) => item.id === currentWorkspaceId);
   return (
-    <Select value={currentWorkspaceId} onValueChange={handleValueChange}>
+    <Select value={canReselect ? '' : currentWorkspaceId} onValueChange={handleValueChange}>
       <SelectTrigger
         id="workspace-detail-workspace-select"
         title={currentBranchName || currentWorkspaceName}
@@ -95,10 +102,16 @@ export function WorkspaceSwitcherDropdown({
           <CaretUpDownIcon className="size-3 shrink-0 opacity-70 md:size-3.5" />
         </span>
       </SelectTrigger>
-      <SelectContent className="w-[min(95vw,34rem)]">
-        <SelectItem value={currentWorkspaceId} className="hidden" aria-hidden>
-          {currentWorkspaceName}
-        </SelectItem>
+      <SelectContent
+        className="w-[min(95vw,34rem)]"
+        onCloseAutoFocus={(event) => {
+          // Don't take focus back from the linked question or permission card.
+          if (openingRequest.current) {
+            openingRequest.current = false;
+            event.preventDefault();
+          }
+        }}
+      >
         {(
           [
             ['waiting', 'Needs attention'],

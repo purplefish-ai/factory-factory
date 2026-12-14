@@ -68,7 +68,8 @@ function TranscriptInstance({
       viewport,
       layout.keys,
       { ...scroll, ready: !display.loadingSession },
-      Boolean(history)
+      Boolean(history),
+      layout.messages
     );
   const positioningInitialRows =
     !display.loadingSession && layout.messages.length > 0 && !initialPositionResolved;

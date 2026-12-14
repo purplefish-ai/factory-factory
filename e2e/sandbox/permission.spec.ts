@@ -28,14 +28,35 @@ test('a user approves a command the agent asked to run, and the turn finishes', 
 }) => {
   const { conversation, request, chat } = await askForPermission(page, 'Permapprove');
 
+  // Returning via the current workspace must still switch to the owning chat.
+  await page.getByRole('button', { name: 'New session' }).click();
+  await expect(chat.getByRole('tab', { name: /Chat 2$/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(request).toHaveCount(0);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const draft = 'Unsent notes in chat two';
+  await composer.fill(draft);
+  await page.getByRole('combobox', { name: /^Open workspace menu/ }).click();
+  await page.getByRole('option', { name: /Permapprove/i }).click();
+  await expect(page).toHaveURL(/\?session=[^&]+&request=.+/);
+  const target = page.url();
+  await expect(request).toBeFocused();
+  await expect(composer).toHaveValue('');
+  await expect(chat.getByRole('tab', { name: /^Needs approval\b/ })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
   await request.getByRole('button', { name: 'Yes, proceed' }).click();
+  await expect(page).toHaveURL(target);
 
   // The command ran, the agent knows it was allowed, and the turn is over.
   await expect(reply(conversation, 'You approved the command, so I ran it.')).toBeVisible();
   await expect(conversation.getByRole('button', { name: 'Ran echo' })).toBeVisible();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await expect(chat.getByRole('tab', { name: /^Idle\b/ })).toBeVisible();
+  await expect(chat.getByRole('tab', { name: /^Idle\b/, selected: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Send message' })).toBeVisible();
+  await chat.getByRole('tab', { name: /Chat 2$/ }).click();
+  await expect(composer).toHaveValue(draft);
+  await expect(page).toHaveURL(/\/workspaces\/[^?]+$/);
 });
 
 test('a user denies a command the agent asked to run, and the agent goes on without it', async ({

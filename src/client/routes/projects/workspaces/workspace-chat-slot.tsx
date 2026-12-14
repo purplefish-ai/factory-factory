@@ -22,6 +22,8 @@ export interface WorkspaceChatProps {
   workspace: ChatWorkspaceView;
   sessionId: string | null;
   sessionName?: string | null;
+  navigationKey?: string;
+  requestId?: string | null;
   claudeAccountId?: string | null;
   codexAccountId?: string | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
@@ -240,6 +242,12 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
   // switch, so the transcript waits for the selected session's hydration.
   const ready = position.ready && sessionId !== null && session.runtimeSessionId === sessionId;
   const { initialPosition, onPositionChange } = position;
+  const { requestId, navigationKey } = props;
+  const pending = session.pendingRequest;
+  const toolUseId =
+    requestId && pending.type !== 'none' && pending.request.requestId === requestId
+      ? pending.request.toolUseId
+      : undefined;
   const scroll = useMemo(
     () => ({
       identity: `${workspaceId}/main/${sessionId ?? 'none'}`,
@@ -247,9 +255,21 @@ export function WorkspaceChat(props: WorkspaceChatProps) {
       ready,
       initialIntent: 'following' as const,
       initialPosition,
+      requestAnchor:
+        requestId && navigationKey ? { navigationKey, requestId, toolUseId } : undefined,
       onPositionChange,
     }),
-    [workspaceId, sessionId, active, ready, initialPosition, onPositionChange]
+    [
+      workspaceId,
+      sessionId,
+      active,
+      ready,
+      initialPosition,
+      onPositionChange,
+      requestId,
+      navigationKey,
+      toolUseId,
+    ]
   );
 
   const sessionView = useSessionView(session, props);
