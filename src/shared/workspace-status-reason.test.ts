@@ -256,7 +256,7 @@ describe('deriveWorkspaceStatusReason', () => {
     ).toMatchObject({ code: 'SETTING_UP' });
   });
 
-  it('reports a conflicted PR as being fixed when the ratchet is on', () => {
+  it('reports a conflict needing input when monitoring is enabled but idle', () => {
     expect(
       deriveWorkspaceStatusReason(
         makeInput({

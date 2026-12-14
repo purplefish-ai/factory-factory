@@ -97,3 +97,19 @@ describe('isArchiveGitIndexLockedError', () => {
     expect(isArchiveGitIndexLockedError(new Error('Git is locked'))).toBe(false);
   });
 });
+
+it.each(['WORKING', 'WAITING'] as const)(
+  'confirms before archiving %s work after a previous merge',
+  (kanbanColumn) => {
+    expect(isWorkspaceDoneOrMerged({ kanbanColumn, prState: 'MERGED' })).toBe(false);
+  }
+);
+it('still confirms local edits after a previous merge', () => {
+  expect(
+    isWorkspaceDoneOrMerged({
+      kanbanColumn: 'DONE',
+      prState: 'MERGED',
+      gitStats: { hasUncommitted: true },
+    })
+  ).toBe(false);
+});

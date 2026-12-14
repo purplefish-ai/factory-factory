@@ -1,4 +1,5 @@
 import type { WorkspaceSessionRuntimeSummary } from '@/client/lib/session-tab-runtime';
+import { questionStatus } from '@/client/lib/workspace-attention';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import { sessionUiStatusKindFromSummary } from '@/shared/session-runtime';
 
@@ -53,7 +54,9 @@ export function getSessionCloseRisk({
   }
   return {
     running,
-    ...(summary && sessionUiStatusKindFromSummary(summary) === 'awaiting-input'
+    ...(summary &&
+    !questionStatus(summary)?.continuing &&
+    sessionUiStatusKindFromSummary(summary) === 'awaiting-input'
       ? { awaitingInput: true }
       : {}),
     queuedMessageCount: Math.max(0, queuedMessageCount),

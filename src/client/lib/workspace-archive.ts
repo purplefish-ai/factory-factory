@@ -14,6 +14,7 @@ interface ArchiveWorkspaceStateLike {
   prSummary?: { totalCount: number; hasNonterminal: boolean };
   prState?: PRState | null;
   ratchetState?: RatchetState | null;
+  gitStats?: { hasUncommitted: boolean } | null;
   kanbanColumn?: KanbanColumn | null;
   runScriptStatus?: RunScriptStatus | null;
   sessionSummaries?: Pick<SessionSummary, 'backgroundTaskCount'>[];
@@ -73,6 +74,8 @@ export function isWorkspaceDoneOrMerged(
   }
 
   if (
+    (workspace.kanbanColumn && workspace.kanbanColumn !== 'DONE') ||
+    workspace.gitStats?.hasUncommitted ||
     workspace.prSummary?.hasNonterminal ||
     hasWorkspaceBackgroundProcesses({
       sessionSummaries: workspace.sessionSummaries ?? [],
