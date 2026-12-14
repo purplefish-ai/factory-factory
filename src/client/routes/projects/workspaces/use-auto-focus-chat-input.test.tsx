@@ -47,10 +47,13 @@ function Probe({
 let root: Root;
 const input = createRef<HTMLTextAreaElement>();
 const focus = vi.fn();
+const setSelectionRange = vi.fn();
 beforeEach(() => {
   vi.useFakeTimers();
   (input as { current: HTMLTextAreaElement | null }).current = {
     focus,
+    setSelectionRange,
+    value: '',
   } as unknown as HTMLTextAreaElement;
   root = createRoot(document.createElement('div'));
 });
@@ -58,6 +61,7 @@ afterEach(async () => {
   await act(() => root.unmount());
   vi.useRealTimers();
   focus.mockReset();
+  setSelectionRange.mockReset();
   document.body.replaceChildren();
 });
 
@@ -77,6 +81,21 @@ it('focuses the composer once when the chat first shows a loaded session', async
   await act(() => root.render(<Probe input={input} sessionId="session-2" />));
   await act(() => vi.runAllTimers());
   expect(focus).toHaveBeenCalledOnce();
+});
+
+it('places the caret at the end of a restored draft', async () => {
+  const textarea = document.createElement('textarea');
+  textarea.defaultValue = 'half-written message';
+  document.body.append(textarea);
+  const real = createRef<HTMLTextAreaElement>();
+  (real as { current: HTMLTextAreaElement | null }).current = textarea;
+
+  await act(() => root.render(<Probe input={real} />));
+  await act(() => vi.runAllTimers());
+
+  expect(document.activeElement).toBe(textarea);
+  expect(textarea.selectionStart).toBe(textarea.value.length);
+  expect(textarea.selectionEnd).toBe(textarea.value.length);
 });
 
 it('clears its pending focus timer on unmount', async () => {
