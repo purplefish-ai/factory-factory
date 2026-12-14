@@ -5,13 +5,15 @@ macOS, `Ctrl+K` elsewhere) also lists commands available on the current screen.
 Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
-- `Alt+↑` / `Alt+↓`: previous / next workspace in sidebar order.
-- `Alt+Shift+↓`: next request in Needs attention order, including other chats in
-  the current workspace.
+- `Shift+↑` and `Shift+↓` move one workspace up or down in the current sidebar
+  order. Outside text fields, `Alt+↑` and `Alt+↓` also work.
+- `Alt+Shift+↑` and `Alt+Shift+↓` visit the previous or next item in Needs
+  attention, including recovery steps and other chats in the current workspace.
 - `Alt+[` / `Alt+]`: previous / next chat.
 - In a focused terminal on macOS, Option+Left and Option+Right move by a word in
   shells that bind Meta+B and Meta+F to word movement.
-- `/`: focus the composer, while outside a text field.
+- `Esc` leaves the composer and keeps your draft. If a suggestion menu is open,
+  the first press closes it. Press `/` outside a text field to resume typing.
 - `Alt+Shift+P`: toggle planning; `Alt+Shift+E`: toggle thinking; `Alt+Shift+Q`:
   open quick actions when those controls are available.
 
@@ -30,12 +32,14 @@ and the mobile tool switcher, use the shadcn `Tabs` (Radix).
 `factory/no-raw-tab-role` rejects `role="tab"` and `role="tablist"` written
 anywhere else ([rule](../lint-rules/rules/no-raw-tab-role.mjs)).
 
-Plain keys yield to text fields, typeahead widgets and modal dialogs; `?` and
-`/` remain available on ordinary buttons and links. Workspace arrows and
-Alt-bracket chat shortcuts yield to text fields so native paragraph navigation
-and punctuation entry continues to work. Navigation keys yield to terminals;
-search and sidebar toggling remain available there. Review approval requires
-Shift+A; modifier combinations such as `⌘D` do not invoke review actions.
+The Shift arrow shortcuts work in an empty chat composer. With text or an
+attachment in the draft, the arrows keep their normal editing behavior. Plain
+keys yield to text fields, typeahead widgets and modal dialogs. `?` and `/`
+remain available on ordinary buttons and links. Alt arrows and Alt brackets
+yield to text fields for paragraph navigation and punctuation entry. Navigation
+keys yield to terminals, where search and sidebar toggling remain available.
+Review approval requires Shift+A. Modifier combinations such as `⌘D` do not
+invoke review actions.
 
 Definitions live in `src/client/lib/shortcut-definitions.ts`; matching, platform
 labels and context guards are in `keyboard-shortcuts.ts`. Feature handlers

@@ -235,6 +235,10 @@ export function useChatInputActions({
   const postSlashShortcuts = useMemo<ComposerShortcut[]>(
     () => [
       {
+        id: 'composer.blur',
+        action: (event) => event.currentTarget.blur(),
+      },
+      {
         id: 'composer.send',
         when: (event) => !(event.metaKey || event.ctrlKey),
         action: (event) => {

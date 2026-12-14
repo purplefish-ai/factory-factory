@@ -19,6 +19,10 @@ export const MacBrowser: Story = {
     });
     await expect(within(dialog).getByText('Toggle planning mode')).toBeVisible();
     await expect(within(dialog).getByText('Option+Shift+P')).toBeInTheDocument();
+    await expect(within(dialog).getByText('Previous item in Needs attention')).toBeVisible();
+    await expect(within(dialog).getByText('Option+Shift+Up Arrow')).toBeInTheDocument();
+    await expect(within(dialog).getByText('Option+Shift+Down Arrow')).toBeInTheDocument();
+    await expect(within(dialog).getByText('Shift+Down Arrow')).toBeInTheDocument();
   },
 };
 export const WindowsBrowser: Story = {

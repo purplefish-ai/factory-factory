@@ -107,14 +107,21 @@ const IssueLaunchSheet = lazy(() =>
 const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
   workspace,
   projectSlug,
-  isActive,
+  activePosition,
   unreadCount,
 }: {
   unreadCount?: number;
   workspace: ServerWorkspace;
   projectSlug: string;
-  isActive: boolean;
+  activePosition?: number;
 }) {
+  const isActive = activePosition !== undefined;
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (activePosition !== undefined) {
+      row.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [activePosition]);
   return (
     <SidebarMenuItem>
       {/* The row is styled as a menu button, but its link is the stretched
@@ -127,7 +134,7 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
           visiblePendingRequestType(workspace) && 'border-warning/30 bg-warning/5'
         )}
       >
-        <div>
+        <div ref={row}>
           <WorkspaceItemContent
             workspace={workspace}
             unreadCount={unreadCount}
@@ -184,6 +191,7 @@ function EmptyPlaceholder({ text }: { text: string }) {
 }
 
 function WorkspaceGroup({
+  offset,
   label,
   indicator,
   workspaces,
@@ -199,6 +207,7 @@ function WorkspaceGroup({
   workspaces: ServerWorkspace[];
   projectSlug: string;
   currentWorkspaceId: string | undefined;
+  offset: number;
   emptyText: string;
 }) {
   return (
@@ -212,13 +221,13 @@ function WorkspaceGroup({
           <EmptyPlaceholder text={emptyText} />
         ) : (
           <SidebarMenu>
-            {workspaces.map((ws) => (
+            {workspaces.map((ws, index) => (
               <SidebarWorkspaceItem
                 key={ws.id}
                 workspace={ws}
                 unreadCount={unreadMailCounts?.[ws.id]}
                 projectSlug={projectSlug}
-                isActive={ws.id === currentWorkspaceId}
+                activePosition={ws.id === currentWorkspaceId ? offset + index : undefined}
               />
             ))}
           </SidebarMenu>
@@ -280,18 +289,21 @@ function WorkspaceGroups({
       <WorkspaceGroup
         label="Needs attention"
         indicator={<PendingRequestIndicator pending={waitingPending} />}
+        offset={0}
         workspaces={waiting}
         emptyText="Nothing needs attention"
         {...groupProps}
       />
       <WorkspaceGroup
         label="Working"
+        offset={waiting.length}
         workspaces={working}
         emptyText="No active workspaces"
         {...groupProps}
       />
       <WorkspaceGroup
         label="Done"
+        offset={waiting.length + working.length}
         workspaces={done}
         emptyText="No completed workspaces"
         {...groupProps}

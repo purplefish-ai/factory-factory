@@ -76,6 +76,57 @@ function dispatch(markup: string, options: KeyboardEventInit = {}) {
 }
 
 describe('shortcut focus guards', () => {
+  it.each([
+    ['workspace.next', 'ArrowDown', false],
+    ['workspace.previous', 'ArrowUp', false],
+    ['workspace.nextNeedsInput', 'ArrowDown', true],
+    ['workspace.previousNeedsInput', 'ArrowUp', true],
+  ] as const)('allows %s from an empty chat composer only', (id, key, altKey) => {
+    const chord = { key, altKey, shiftKey: true };
+    const event = dispatch('<textarea data-chat-composer></textarea>', chord);
+    expect(matchesShortcut(event, id, browser)).toBe(true);
+    expect(isShortcutBlocked(event, getShortcut(id))).toBe(false);
+    for (const markup of [
+      '<textarea data-chat-composer>draft</textarea>',
+      '<textarea></textarea>',
+      '<input>',
+      '<div contenteditable="true"></div>',
+    ]) {
+      expect(isShortcutBlocked(dispatch(markup, chord), getShortcut(id))).toBe(true);
+    }
+  });
+
+  it('keeps paragraph movement and ordinary arrows in the composer', () => {
+    const event = dispatch('<textarea data-chat-composer></textarea>', {
+      key: 'ArrowDown',
+      altKey: true,
+    });
+    expect(matchesShortcut(event, 'workspace.next')).toBe(true);
+    expect(isShortcutBlocked(event, getShortcut('workspace.next'))).toBe(true);
+    expect(
+      matchesShortcut(new KeyboardEvent('keydown', { key: 'ArrowDown' }), 'workspace.next')
+    ).toBe(false);
+  });
+
+  it('allows paging from the inline plan prompt while protecting modal dialogs', () => {
+    const chord = { key: 'ArrowDown', shiftKey: true };
+    const next = getShortcut('workspace.next');
+    expect(
+      isShortcutBlocked(dispatch('<div role="alertdialog" data-inline-prompt></div>', chord), next)
+    ).toBe(false);
+    expect(isShortcutBlocked(dispatch('<div role="alertdialog"></div>', chord), next)).toBe(true);
+    expect(
+      isShortcutBlocked(dispatch('<div role="dialog" data-inline-prompt></div>', chord), next)
+    ).toBe(false);
+    expect(isShortcutBlocked(dispatch('<dialog data-inline-prompt></dialog>', chord), next)).toBe(
+      false
+    );
+    document.body.innerHTML =
+      '<div role="dialog"><div data-inline-prompt role="dialog"></div></div>';
+    const nested = new KeyboardEvent('keydown', { ...chord, bubbles: true });
+    document.querySelector('[data-inline-prompt]')!.dispatchEvent(nested);
+    expect(isShortcutBlocked(nested, next)).toBe(true);
+  });
   it.each(['workspace.next', 'workspace.previous', 'workspace.nextNeedsInput'] as const)(
     'leaves native paragraph navigation to text fields for %s',
     (id) => {

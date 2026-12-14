@@ -274,6 +274,7 @@ function PlanApprovalPrompt({ permission, onApprove, className }: PermissionProm
     <div
       className={cn('min-h-0 overflow-y-auto border-b bg-muted/50 p-3', className)}
       role="alertdialog"
+      data-inline-prompt=""
       tabIndex={-1}
       aria-label="Plan approval request"
     >

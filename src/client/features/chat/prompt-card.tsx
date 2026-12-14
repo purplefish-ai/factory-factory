@@ -46,7 +46,12 @@ export function PromptCard({
   iconSlot,
 }: PromptCardProps) {
   return (
-    <div className={cn('border-b bg-muted/50 p-3', className)} role={role} tabIndex={-1}>
+    <div
+      data-inline-prompt=""
+      className={cn('border-b bg-muted/50 p-3', className)}
+      role={role}
+      tabIndex={-1}
+    >
       <div
         className={cn(
           'flex min-w-0 flex-col gap-3',

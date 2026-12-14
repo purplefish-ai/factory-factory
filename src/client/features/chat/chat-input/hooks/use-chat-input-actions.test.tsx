@@ -173,6 +173,25 @@ function claudeChatBarCapabilities(): ChatBarCapabilities {
   };
 }
 
+it('leaves a draft intact when Escape releases the composer', () => {
+  const { textarea, root, container } = renderHarness({
+    capabilities: claudeChatBarCapabilities(),
+  });
+  textarea.value = 'still writing';
+  textarea.focus();
+  textarea.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, isComposing: true })
+  );
+  expect(document.activeElement).toBe(textarea);
+  textarea.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+  );
+  expect(document.activeElement).not.toBe(textarea);
+  expect(textarea.value).toBe('still writing');
+  root.unmount();
+  container.remove();
+});
+
 function claudeNativeConfigOptions(): AcpConfigOption[] {
   return [
     {

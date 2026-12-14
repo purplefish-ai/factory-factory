@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { projectSnapshotToWorkspace } from '@/client/data/snapshot-to-workspace';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import type { ProjectIssuesStatus } from '@/client/features/project-issues/use-project-issues';
@@ -204,19 +204,50 @@ async function renderSidebar(data: AppNavigationData) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  await act(() =>
-    root.render(
-      <MemoryRouter>
-        <SidebarProvider>
-          <AppNavigationDataProvider value={data}>
-            <AppSidebar />
-          </AppNavigationDataProvider>
-        </SidebarProvider>
-      </MemoryRouter>
-    )
-  );
-  return { container, unmount: () => act(() => root.unmount()) };
+  const rerender = (value: AppNavigationData) =>
+    act(() =>
+      root.render(
+        <MemoryRouter>
+          <SidebarProvider>
+            <AppNavigationDataProvider value={value}>
+              <AppSidebar />
+            </AppNavigationDataProvider>
+          </SidebarProvider>
+        </MemoryRouter>
+      )
+    );
+  await rerender(data);
+  return { container, rerender, unmount: () => act(() => root.unmount()) };
 }
+
+it('reveals the same active workspace after a row is inserted above it', async () => {
+  const scroll = vi.fn();
+  const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
+  onTestFinished(() => {
+    if (previous) {
+      Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', previous);
+    } else {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
+  });
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scroll,
+  });
+  const active = { ...workspaces[0]!, kanbanColumn: 'DONE' as const };
+  const data = { ...navData, currentWorkspaceId: active.id, serverWorkspaces: [active] };
+  const view = await renderSidebar(data);
+  try {
+    expect(scroll).toHaveBeenCalledOnce();
+    const above = { ...workspaces[1]!, kanbanColumn: 'WORKING' as const };
+    await view.rerender({ ...data, serverWorkspaces: [above, active] });
+    expect(scroll).toHaveBeenCalledTimes(2);
+    await view.rerender({ ...data, serverWorkspaces: [{ ...above, name: 'renamed' }, active] });
+    expect(scroll).toHaveBeenCalledTimes(2);
+  } finally {
+    await view.unmount();
+  }
+});
 
 it('shows a failed workspace list as an error with Retry, not as empty groups', async () => {
   const retry = vi.fn();
