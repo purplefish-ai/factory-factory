@@ -5,6 +5,49 @@ const WORKTREE = '/Users/martin/factory-factory/worktrees/factory-factory/worksp
 const ORIGIN = 'http://localhost:3000';
 
 describe('resolveWorkspaceFileLink', () => {
+  it.each([
+    ['.context/waiting.html', '.context/waiting.html'],
+    ['./docs/My%20Plan.md?view=1#section', 'docs/My Plan.md'],
+    ['src/client/app.ts:12:4', 'src/client/app.ts'],
+    ['README.md', 'README.md'],
+    ['tmp/build.log', 'tmp/build.log'],
+    ['logs/2026:build.log', 'logs/2026:build.log'],
+    ['.settings.json', '.settings.json'],
+  ])('opens %s relative to the worktree', (href, path) => {
+    expect(resolveWorkspaceFileLink(href, WORKTREE, ORIGIN)).toBe(path);
+  });
+
+  it('resolves encoded relative Windows separators on a Windows host', () => {
+    expect(resolveWorkspaceFileLink('src%5Capp.ts', 'C:/repo', ORIGIN)).toBe('src/app.ts');
+  });
+
+  it('requires a worktree to resolve a relative file', () => {
+    expect(resolveWorkspaceFileLink('.context/waiting.html', null, ORIGIN)).toBeNull();
+  });
+
+  it('rejects colons in relative paths on Windows', () => {
+    expect(resolveWorkspaceFileLink('logs/2026:build.log', 'C:/repo', ORIGIN)).toBeNull();
+  });
+
+  it.each([
+    '../outside.md',
+    'src/%2e%2e%2f%2e%2e/outside.md',
+    'src%5C..%5C..%5Coutside.md',
+    '%2Ftmp/outside.md',
+    'bad%00name.md',
+    'projects/demo/workspaces/demo',
+    '.settings',
+    'src/.settings',
+    '#section.md',
+    '?file=README.md',
+    'mailto:person@example.com',
+    'https://example.com/docs/file.md',
+    '//example.com/docs/file.md',
+    '/projects/demo/workspaces/file.md',
+  ])('does not open %s as a relative file', (href) => {
+    expect(resolveWorkspaceFileLink(href, WORKTREE, ORIGIN)).toBeNull();
+  });
+
   it('resolves an absolute workspace path with a line suffix', () => {
     expect(
       resolveWorkspaceFileLink(`${WORKTREE}/.planning/codebase/CONCERNS.md:31`, WORKTREE, ORIGIN)
@@ -110,7 +153,6 @@ describe('resolveWorkspaceFileLink', () => {
     'https://example.com/tmp/build.log',
     '//example.com/tmp/build.log',
     'file://example.com/tmp/build.log',
-    'tmp/build.log',
   ])('does not treat %s as a host temporary file', (href) => {
     expect(resolveWorkspaceFileLink(href, WORKTREE, ORIGIN)).toBeNull();
   });

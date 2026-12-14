@@ -45,6 +45,8 @@ export const STREAMING_STRUCTURES = [
 export const STREAMING_LINKS = [
   '## Application rendering',
   '',
+  '[Relative workspace file](.context/preview.html)',
+  '',
   '[POSIX workspace file](/demo/repo/src/file.ts:12)',
   '',
   '[Windows workspace file](C:/repo/src/file.ts:12)',

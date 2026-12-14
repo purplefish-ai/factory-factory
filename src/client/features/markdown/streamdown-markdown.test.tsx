@@ -124,6 +124,22 @@ describe('Streamdown Markdown adapter', () => {
     expect(first).not.toHaveBeenCalled();
   });
 
+  it('opens a relative transcript link in a workspace tab and prevents browser navigation', async () => {
+    const openFile = vi.fn();
+    await render({
+      content: '[Waiting prototype](.context/waiting.html)',
+      resolveWorkspaceFileLink: (link) => resolveWorkspaceFileLink(link, '/repo'),
+      onWorkspaceFileLink: openFile,
+    });
+
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    await act(() => {
+      container.querySelector('a')?.dispatchEvent(click);
+    });
+    expect(click.defaultPrevented).toBe(true);
+    expect(openFile).toHaveBeenCalledExactlyOnceWith('.context/waiting.html');
+  });
+
   it.each(['/tmp/build%20log.txt:12', 'file:///tmp/build%20log.txt:12'])(
     'opens the host file tab when clicked: %s',
     async (href) => {
