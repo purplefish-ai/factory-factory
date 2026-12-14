@@ -1,3 +1,4 @@
+import { configService } from '@/backend/services/config.service';
 import { hasSecretQuestion, isSecretQuestion } from '@/shared/acp-protocol/question-input';
 import type { SessionStatus as DbSessionStatus } from '@/shared/core';
 import {
@@ -13,6 +14,7 @@ import {
   type SessionRuntimeState,
   type SessionSummary,
 } from '@/shared/session-runtime';
+import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
 
 interface SessionLike {
   id: string;
@@ -23,6 +25,7 @@ interface SessionLike {
   codexAccountId?: string | null;
   claudeAccountId?: string | null;
   status: DbSessionStatus;
+  inferredAction?: unknown;
 }
 
 function pendingTarget(
@@ -60,6 +63,12 @@ export function buildWorkspaceSessionSummaries(
     const runtime = getRuntimeSnapshot(session.id);
     const pendingRequest = pendingRequests.get(session.id);
     const pendingRequestType = pendingRequest ? getPendingRequestType(pendingRequest) : null;
+    const inferredAction =
+      session.inferredAction &&
+      !pendingRequest &&
+      configService.getWorkspaceMetadataConfig().enabled
+        ? WorkspaceSessionSummarySchema.shape.inferredAction.safeParse(session.inferredAction).data
+        : null;
     const backgroundTaskCount = runtime.work?.backgroundTasks.length ?? 0;
     return {
       sessionId: session.id,
@@ -77,6 +86,7 @@ export function buildWorkspaceSessionSummaries(
       lastExit: runtime.lastExit ?? null,
       errorMessage: runtime.errorMessage ?? null,
       pendingRequestType,
+      ...(inferredAction ? { inferredAction } : {}),
       pendingTarget: pendingTarget(pendingRequest, pendingRequestType),
       ...(backgroundTaskCount > 0 ? { backgroundTaskCount } : {}),
     };

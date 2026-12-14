@@ -3920,6 +3920,9 @@ export const AgentSessionScalarFieldEnum = {
   providerProjectPath: 'providerProjectPath',
   providerProcessPid: 'providerProcessPid',
   providerMetadata: 'providerMetadata',
+  actionTurnId: 'actionTurnId',
+  actionSourceHash: 'actionSourceHash',
+  inferredAction: 'inferredAction',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

@@ -2022,7 +2022,7 @@ describe('SessionService', () => {
 
       expect(onPromptTurnComplete).not.toHaveBeenCalled();
       await vi.runOnlyPendingTimersAsync();
-      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1');
+      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1', true);
     } finally {
       vi.useRealTimers();
     }
@@ -2065,7 +2065,7 @@ describe('SessionService', () => {
 
       expect(onPromptTurnComplete).not.toHaveBeenCalled();
       await vi.runOnlyPendingTimersAsync();
-      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1');
+      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1', false);
     } finally {
       vi.useRealTimers();
     }
@@ -2251,7 +2251,7 @@ describe('SessionService', () => {
         sessionService.sendSessionMessage('session-1', 'hello')
       ).resolves.toBeUndefined();
       await vi.runOnlyPendingTimersAsync();
-      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1');
+      expect(onPromptTurnComplete).toHaveBeenCalledWith('session-1', true);
     } finally {
       vi.useRealTimers();
     }

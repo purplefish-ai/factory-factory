@@ -1,11 +1,15 @@
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { isProcessRunning } from '@/backend/lib/process-liveness';
-import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
+import {
+  PENDING_PROVIDER_HISTORY_WORKFLOW,
+  type SessionActionSource,
+} from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
+import type { SessionSummary } from '@/shared/session-runtime';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
@@ -208,6 +212,13 @@ export interface AgentSessionAccessor {
     assertCurrent: () => void
   ): Promise<void>;
   rollbackProviderHistorySession(id: string): Promise<boolean>;
+  reserveAction(id: string, source: SessionActionSource): Promise<boolean>;
+  invalidateAction(id: string, retainedHash?: string): Promise<boolean>;
+  acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ): Promise<boolean>;
   findWorkspaceMetadataContext(
     id: string
   ): Promise<Pick<
@@ -240,6 +251,17 @@ export interface AgentSessionAccessor {
   findBusiestWorkspaceSlots(): Promise<BusiestWorkspaceSlots | null>;
   recoverStaleRunning(): Promise<number>;
 }
+
+// Match the workspace PR projection: historical completions stop deciding
+// placement after dismissal or when another attached PR is still active.
+const actionEligible = Prisma.sql`
+    EXISTS (SELECT 1 FROM "Workspace" WHERE "id" = "AgentSession"."workspaceId"
+      AND "status" NOT IN ('ARCHIVING', 'ARCHIVED'))
+    AND (NOT EXISTS (SELECT 1 FROM "WorkspacePR" WHERE "workspaceId" = "AgentSession"."workspaceId"
+      AND "detachedAt" IS NULL AND "completionDismissed" = 0 AND "state" IN ('MERGED', 'CLOSED'))
+    OR EXISTS (SELECT 1 FROM "WorkspacePR" WHERE "workspaceId" = "AgentSession"."workspaceId"
+      AND "detachedAt" IS NULL AND "state" NOT IN ('MERGED', 'CLOSED')))
+  `;
 
 class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   /** Serialises per-workspace acquisition to prevent count-then-create races. */
@@ -437,6 +459,43 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     }
   }
 
+  // Display metadata must not advance updatedAt: session ordering and provider
+  // identity compare-and-swap both depend on that clock.
+  async reserveAction(id: string, source: SessionActionSource) {
+    return (
+      (await prisma.$executeRaw`
+      UPDATE "AgentSession" SET "actionTurnId" = ${source.turnId},
+        "actionSourceHash" = ${source.sourceHash}, "inferredAction" = NULL
+      WHERE "id" = ${id} AND ${actionEligible}
+    `) === 1
+    );
+  }
+
+  async invalidateAction(id: string, retainedHash?: string) {
+    return (
+      (await prisma.$executeRaw`
+      UPDATE "AgentSession" SET "actionTurnId" = NULL, "actionSourceHash" = NULL, "inferredAction" = NULL
+      WHERE "id" = ${id} AND "actionTurnId" IS NOT NULL
+        AND "actionSourceHash" IS NOT ${retainedHash ?? null}
+    `) === 1
+    );
+  }
+
+  async acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ) {
+    const { kind, text, sourceMessageId, timestamp } = action;
+    return (
+      (await prisma.$executeRaw`
+      UPDATE "AgentSession" SET "inferredAction" = ${JSON.stringify({ kind, text, sourceMessageId, timestamp })}
+      WHERE "id" = ${id} AND "actionTurnId" = ${source.turnId} AND "actionSourceHash" = ${source.sourceHash}
+        AND "inferredAction" IS NULL AND ${actionEligible}
+    `) === 1
+    );
+  }
+
   findWorkspaceMetadataContext(id: string) {
     return prisma.agentSession.findUnique({
       where: { id },
@@ -594,6 +653,9 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       data: {
         providerSessionId: input.providerSessionId,
         providerMetadata: input.providerMetadata,
+        actionTurnId: null,
+        actionSourceHash: null,
+        inferredAction: Prisma.DbNull,
       },
     });
     return result.count;

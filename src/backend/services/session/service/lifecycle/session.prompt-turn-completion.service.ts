@@ -2,7 +2,10 @@ import { createLogger } from '@/backend/services/logger.service';
 
 const logger = createLogger('session');
 
-type PromptTurnCompleteHandler = (sessionId: string) => Promise<void> | void;
+type PromptTurnCompleteHandler = (
+  sessionId: string,
+  completedReply: boolean
+) => Promise<void> | void;
 
 export class SessionPromptTurnCompletionService {
   private promptTurnCompleteHandler: PromptTurnCompleteHandler | null = null;
@@ -15,7 +18,7 @@ export class SessionPromptTurnCompletionService {
     }
   }
 
-  schedule(sessionId: string): void {
+  schedule(sessionId: string, completedReply: boolean): void {
     if (!this.promptTurnCompleteHandler) {
       return;
     }
@@ -23,7 +26,7 @@ export class SessionPromptTurnCompletionService {
     this.clearSession(sessionId);
     const timeout = setTimeout(() => {
       this.promptTurnCompleteTimeouts.delete(sessionId);
-      void this.notify(sessionId);
+      void this.notify(sessionId, completedReply);
     }, 0);
     this.promptTurnCompleteTimeouts.set(sessionId, timeout);
   }
@@ -45,13 +48,13 @@ export class SessionPromptTurnCompletionService {
     this.promptTurnCompleteTimeouts.clear();
   }
 
-  private async notify(sessionId: string): Promise<void> {
+  private async notify(sessionId: string, completedReply: boolean): Promise<void> {
     if (!this.promptTurnCompleteHandler) {
       return;
     }
 
     try {
-      await this.promptTurnCompleteHandler(sessionId);
+      await this.promptTurnCompleteHandler(sessionId, completedReply);
     } catch (error) {
       logger.warn('Prompt turn completion handler failed', {
         sessionId,

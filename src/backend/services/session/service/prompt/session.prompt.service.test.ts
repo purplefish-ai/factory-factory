@@ -155,7 +155,7 @@ it('keeps preview details while becoming idle after a prompt and wakes queued pr
     })
   );
   expect(sessionDomainService.setRuntimeSnapshot.mock.calls[0]?.[1].work.promptInFlight).toBe(true);
-  expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1');
+  expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1', true);
 });
 
 it('abandons a caller-revoked prompt at the ACP boundary without recording a provider failure', async () => {
@@ -320,7 +320,7 @@ describe('SessionService prompt coordination', () => {
 
     await expect(service.sendSessionMessage('session-1', '')).resolves.toBeUndefined();
     expect(workspaceBridge.resetPRDiscoveryBackoff).toHaveBeenCalledWith('workspace-1');
-    expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1');
+    expect(promptTurnCompletionService.schedule).toHaveBeenCalledWith('session-1', true);
   });
 
   it.each(['stopping', 'stale', 'failed', 'busy', 'unowned'] as const)(
@@ -703,7 +703,7 @@ describe('SessionService prompt coordination', () => {
     await expect(first).resolves.toBeUndefined();
     await secondPrompt.entered;
     expect(runtimeManager.sendPrompt).toHaveBeenCalledTimes(2);
-    expect(promptTurnCompletionService.schedule).toHaveBeenCalledExactlyOnceWith('session-1');
+    expect(promptTurnCompletionService.schedule).toHaveBeenCalledExactlyOnceWith('session-1', true);
     expect(promptTurnCompletionService.schedule.mock.invocationCallOrder[0]).toBeLessThan(
       runtimeManager.sendPrompt.mock.invocationCallOrder[1]!
     );
@@ -901,3 +901,10 @@ it.each(['stop', 'evidence', 'read-timeout'] as const)(
     }
   }
 );
+
+it('wakes dispatch without classifying interrupted commentary', async () => {
+  const { service, runtimeManager, promptTurnCompletionService } = createPromptService();
+  runtimeManager.sendPrompt.mockResolvedValue({ stopReason: 'cancelled' });
+  await service.sendSessionMessage('session-1', 'Investigate');
+  expect(promptTurnCompletionService.schedule).toHaveBeenCalledExactlyOnceWith('session-1', false);
+});

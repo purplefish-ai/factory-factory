@@ -572,6 +572,10 @@ model AgentSession {
   providerProjectPath String?
   providerProcessPid  Int?
   providerMetadata    Json?
+  // A turn reservation fences late metadata writes. No provider excerpt is retained.
+  actionTurnId        String?
+  actionSourceHash    String?
+  inferredAction      Json?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

@@ -342,6 +342,7 @@ class WorkspacePRAccessor {
           (e) => (e.state === 'DISPATCHING' || e.state === 'PENDING') && Boolean(e.deliveryId)
         ),
       });
+      const completion = completionDismissalUpdate(row, observation);
       const updated = await tx.workspacePR.updateMany({
         where: { id: row.id, revision: input.expectedPrRevision, detachedAt: null },
         data: {
@@ -350,7 +351,7 @@ class WorkspacePRAccessor {
           headRefName: observation.headBranch,
           baseRefName: observation.baseBranch,
           state: observation.prState,
-          ...completionDismissalUpdate(row, observation),
+          ...completion,
           ciStatus: observation.ciStatus,
           reviewState: observation.reviewState,
           hasMergeConflict: observation.hasMergeConflict,
@@ -363,6 +364,13 @@ class WorkspacePRAccessor {
       });
       if (!updated.count) {
         return { applied: false, eventIds: [] };
+      }
+      // Retire both accepted and in-flight decisions in the observation
+      // transaction. Dismissing a completed PR must never revive its turn.
+      if (completion.terminalObservedAt) {
+        await tx.$executeRaw`UPDATE "AgentSession"
+          SET "inferredAction" = NULL, "actionSourceHash" = NULL, "actionTurnId" = NULL
+          WHERE "workspaceId" = ${row.workspaceId} AND "actionTurnId" IS NOT NULL`;
       }
       if (!config.enabled) {
         return { applied: true, eventIds: [], unreadable };

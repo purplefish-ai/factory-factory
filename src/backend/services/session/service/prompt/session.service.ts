@@ -294,6 +294,7 @@ export class SessionService {
     const workspaceId = this.acpEventProcessor.getWorkspaceId(sessionId);
     let workspaceActivityGeneration: number | undefined;
     let promptCompleted = false;
+    let completedReply = false;
     let promptError: unknown;
     let promptErrorSet = false;
     const promptHandle = this.runtimeManager.getClient(sessionId);
@@ -316,6 +317,7 @@ export class SessionService {
       const observed = this.initialObservation(sessionId, stopGeneration, permit);
       const result = await this.sendRuntimePrompt(sessionId, prompt, timeoutMs, observed, guard);
       promptCompleted = true;
+      completedReply = result.stopReason === 'end_turn';
       this.completeSuccessfulPromptTurn({
         sessionId,
         stopGeneration,
@@ -350,7 +352,7 @@ export class SessionService {
         this.lifecycleGate.isGenerationCurrent(sessionId, stopGeneration)
       ) {
         this.schedulePRDiscoveryAfterTurn(workspaceId, promptCompleted);
-        this.promptTurnCompletionService.schedule(sessionId);
+        this.promptTurnCompletionService.schedule(sessionId, completedReply);
       }
     }
   }

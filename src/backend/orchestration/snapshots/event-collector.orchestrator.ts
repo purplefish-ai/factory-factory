@@ -33,6 +33,7 @@ import {
 } from '@/backend/orchestration/pull-requests/ratchet.service';
 import type { InitializationSlotPool } from '@/backend/orchestration/workspace-lifecycle/init-queue/workspace-init-slots';
 import type { fireLifecycleNotification } from '@/backend/orchestration/workspace-lifecycle/workspace-children.orchestrator';
+import { metadataMessageId } from '@/backend/prompts/workspace-metadata';
 import { SERVICE_LIMITS } from '@/backend/services/constants';
 import {
   PR_DETACHED,
@@ -54,6 +55,7 @@ import type {
   chatEventForwarderService,
   sessionDataService,
   sessionDomainService,
+  sessionInterceptorBridge,
   sessionLifecycleService,
 } from '@/backend/services/session';
 import type { terminalService } from '@/backend/services/terminal';
@@ -147,6 +149,7 @@ export type EventCollectorDependencies = {
   runScriptStateMachine: typeof runScriptStateMachine;
   sessionDataService: typeof sessionDataService;
   sessionDomainService: typeof sessionDomainService;
+  sessionInterceptorBridge: Pick<typeof sessionInterceptorBridge, 'getSessionConversationHistory'>;
   sessionLifecycleService: typeof sessionLifecycleService;
   terminalService: typeof terminalService;
   workspaceActivityService: typeof workspaceActivityService;
@@ -678,6 +681,12 @@ function startEventCollectorWithState(state: EventCollectorState): void {
 
   // 2. PR snapshot updates
   const prSnapshotUpdatedHandler = (event: PRSnapshotUpdatedEvent) => {
+    if (
+      (event.prState === 'MERGED' || event.prState === 'CLOSED') &&
+      event.prState !== event.previousPrState
+    ) {
+      refreshWorkspaceSessionSummaries(state, event.workspaceId, 'event:pr_completion');
+    }
     if (event.prEventsCreated) {
       void dependencies.ratchetService.wakePendingEvents(event.workspaceId).catch((error) => {
         state.logger.warn('PR delivery wake deferred after observation', {
@@ -846,6 +855,36 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       'event:session_runtime_changed'
     );
   };
+  const sourceChanged = ({
+    sessionId,
+    checkTranscript,
+  }: {
+    sessionId: string;
+    checkTranscript?: boolean;
+  }) => {
+    // Hydration and tool backfills can replace a transcript without changing its final reply.
+    const final = checkTranscript
+      ? dependencies.sessionInterceptorBridge.getSessionConversationHistory(sessionId, '').at(-1)
+      : undefined;
+    const retainedHash = final?.type === 'assistant' ? metadataMessageId(final) : undefined;
+    void dependencies.sessionDataService.invalidateAction(sessionId, retainedHash).catch(() => {
+      state.logger.warn('Failed to retire inferred action', { sessionId });
+    });
+  };
+  const actionChanged = ({ sessionId }: { sessionId: string }) => {
+    void refreshWorkspaceSessionSummariesForSession(
+      state,
+      coalescer,
+      sessionId,
+      'event:inferred_action_changed'
+    );
+  };
+  dependencies.sessionDomainService.on('action_source_changed', sourceChanged);
+  dependencies.sessionDomainService.on('inferred_action_changed', actionChanged);
+  state.teardownListeners.push(() => {
+    dependencies.sessionDomainService.off('action_source_changed', sourceChanged);
+    dependencies.sessionDomainService.off('inferred_action_changed', actionChanged);
+  });
   dependencies.sessionDomainService.on('runtime_changed', runtimeChangedHandler);
   const userMessageCommittedHandler = ({ sessionId }: { sessionId: string }) => {
     void dependencies.workspaceMetadata?.schedule(sessionId, true);

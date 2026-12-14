@@ -168,6 +168,7 @@ function configureEventCollector(): void {
     runScriptStateMachine,
     sessionDataService,
     sessionDomainService,
+    sessionInterceptorBridge: { getSessionConversationHistory: vi.fn() },
     sessionLifecycleService,
     terminalService,
     workspaceActivityService,
@@ -560,7 +561,6 @@ describe('configureEventCollector', () => {
       expect.any(Function)
     );
 
-    // sessionDomainService: 2 listeners (pending_request_changed, runtime_changed)
     expect(sessionDomainService.on).toHaveBeenCalledWith(
       'pending_request_changed',
       expect.any(Function)

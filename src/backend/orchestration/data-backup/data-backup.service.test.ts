@@ -240,6 +240,9 @@ const mockWorkspace: WorkspaceForExport = {
 };
 
 const mockAgentSession: AgentSession = {
+  inferredAction: null,
+  actionSourceHash: null,
+  actionTurnId: null,
   claudeAccountId: null,
   codexAccountId: 'account-b',
   workspacePrId: null,

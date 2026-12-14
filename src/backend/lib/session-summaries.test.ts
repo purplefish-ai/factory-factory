@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { configService } from '@/backend/services/config.service';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
 import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
 import { buildWorkspaceSessionSummaries } from './session-summaries';
@@ -21,6 +22,36 @@ describe('buildWorkspaceSessionSummaries', () => {
     toolName: 'AskUserQuestion',
     elicitation: 'form' as const,
   };
+
+  it('hides stored actions while metadata is disabled or an explicit request is open', () => {
+    const row = {
+      ...session('chat'),
+      inferredAction: {
+        kind: 'decision',
+        text: 'Approve the patch?',
+        sourceMessageId: 'm',
+        timestamp: identity.timestamp,
+      },
+    };
+    const getConfig = vi.spyOn(configService, 'getWorkspaceMetadataConfig').mockReturnValueOnce({
+      enabled: false,
+      claudeModel: '',
+      codexModel: '',
+    });
+    try {
+      const [disabled] = buildWorkspaceSessionSummaries([row], () => runtime, new Map());
+      expect(disabled?.inferredAction).toBeUndefined();
+      const [pending] = buildWorkspaceSessionSummaries(
+        [row],
+        () => runtime,
+        new Map([['chat', form]])
+      );
+      expect(pending?.pendingTarget?.requestId).toBe(identity.requestId);
+      expect(pending?.inferredAction).toBeUndefined();
+    } finally {
+      getConfig.mockRestore();
+    }
+  });
 
   it('keeps async delivery and omits secret question text', () => {
     const [summary] = buildWorkspaceSessionSummaries(

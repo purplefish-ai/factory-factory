@@ -39,6 +39,8 @@ describe('event collector listener lifecycle', () => {
       [workspaceActivityService, 'session_activity_changed'],
       [sessionDomainService, 'pending_request_changed'],
       [sessionDomainService, 'runtime_changed'],
+      [sessionDomainService, 'action_source_changed'],
+      [sessionDomainService, 'inferred_action_changed'],
       [sessionDomainService, 'user_message_committed'],
     ] as const;
     const baseline = sources.map(([emitter, event]) => emitter.listenerCount(event));

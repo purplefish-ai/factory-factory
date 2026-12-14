@@ -36,10 +36,12 @@ import {
   type AgentSessionRecord,
   type AgentSessionRecordWithWorkspace,
   type AgentSessionSummaryRecord,
+  type SessionActionSource,
 } from '@/backend/services/session/types';
 import type { SessionStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import type { PRTarget } from '@/shared/pr-monitoring';
+import type { SessionSummary } from '@/shared/session-runtime';
 import type { Prisma, SessionProvider } from '@prisma-gen/client';
 import { claudeSessionHistoryLoaderService } from './session-history-loader.service';
 import {
@@ -61,6 +63,7 @@ function toAgentSessionSummaryRecord(
     workspaceId: session.workspaceId,
     name: session.name,
     workflow: session.workflow,
+    inferredAction: session.inferredAction,
     workspacePrId: session.workspacePrId,
     model: session.model,
     status: session.status,
@@ -193,6 +196,30 @@ class SessionDataImplementation {
   }
 
   // Agent sessions
+
+  async reserveAction(id: string, source: SessionActionSource) {
+    const changed = await agentSessionAccessor.reserveAction(id, source);
+    if (changed) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+    return changed;
+  }
+
+  async invalidateAction(id: string, retainedHash?: string) {
+    if (await agentSessionAccessor.invalidateAction(id, retainedHash)) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+  }
+
+  async acceptAction(
+    id: string,
+    source: SessionActionSource,
+    action: NonNullable<SessionSummary['inferredAction']>
+  ) {
+    if (await agentSessionAccessor.acceptAction(id, source, action)) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId: id });
+    }
+  }
 
   findWorkspaceMetadataContext(id: string) {
     return agentSessionAccessor.findWorkspaceMetadataContext(id);
