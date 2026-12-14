@@ -117,11 +117,11 @@ export const SHORTCUTS = [
   {
     id: 'workspace.previousNeedsInput',
     scope: 'navigation',
-    description: 'Previous chat that needs input',
+    description: 'Previous item in Needs attention',
     chords: [{ key: 'ArrowUp', alt: true, shift: true }],
     context: 'workspace-navigation',
     command: {
-      label: 'Previous chat that needs input',
+      label: 'Previous item in Needs attention',
       section: 'Go to',
       keywords: ['waiting', 'attention', 'question', 'permission', 'approval'],
     },
@@ -129,11 +129,11 @@ export const SHORTCUTS = [
   {
     id: 'workspace.nextNeedsInput',
     scope: 'navigation',
-    description: 'Next chat that needs input',
+    description: 'Next item in Needs attention',
     chords: [{ key: 'ArrowDown', alt: true, shift: true }],
     context: 'workspace-navigation',
     command: {
-      label: 'Next chat that needs input',
+      label: 'Next item in Needs attention',
       section: 'Go to',
       keywords: ['waiting', 'attention', 'question', 'permission', 'approval'],
     },

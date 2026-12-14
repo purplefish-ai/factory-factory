@@ -115,6 +115,17 @@ describe('shortcut focus guards', () => {
       isShortcutBlocked(dispatch('<div role="alertdialog" data-inline-prompt></div>', chord), next)
     ).toBe(false);
     expect(isShortcutBlocked(dispatch('<div role="alertdialog"></div>', chord), next)).toBe(true);
+    expect(
+      isShortcutBlocked(dispatch('<div role="dialog" data-inline-prompt></div>', chord), next)
+    ).toBe(false);
+    expect(isShortcutBlocked(dispatch('<dialog data-inline-prompt></dialog>', chord), next)).toBe(
+      false
+    );
+    document.body.innerHTML =
+      '<div role="dialog"><div data-inline-prompt role="dialog"></div></div>';
+    const nested = new KeyboardEvent('keydown', { ...chord, bubbles: true });
+    document.querySelector('[data-inline-prompt]')!.dispatchEvent(nested);
+    expect(isShortcutBlocked(nested, next)).toBe(true);
   });
   it.each(['workspace.next', 'workspace.previous', 'workspace.nextNeedsInput'] as const)(
     'leaves native paragraph navigation to text fields for %s',

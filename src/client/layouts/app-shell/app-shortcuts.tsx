@@ -61,7 +61,7 @@ function useWorkspaceShortcuts() {
       direction
     );
     if (!next) {
-      toast('No other chat needs input');
+      toast('Nothing else needs attention');
       return;
     }
     void navigate(workspaceTargetPath(slug, next));

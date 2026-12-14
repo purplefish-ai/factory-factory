@@ -9,8 +9,9 @@ your chat stays open.
 
 Use `Shift+↑` or `Shift+↓` to move one row from the workspace's current position
 in the sidebar. If answering moves it to Working, the next step starts there.
-Use `Alt+Shift+↑` or `Alt+Shift+↓` to visit only requests. These shortcuts work
-in the empty composer. With a draft, press `Esc` first to leave it intact.
+Use `Alt+Shift+↑` or `Alt+Shift+↓` to step through Needs attention, including
+recovery steps and decisions. These shortcuts work in the empty composer. With a
+draft, press `Esc` first to leave it intact.
 
 - **Needs attention** shows the oldest outstanding request first. Opening a
   request clears its blue dot in this browser without moving it. A new request

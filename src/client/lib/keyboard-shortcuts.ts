@@ -120,7 +120,7 @@ function blocksNativeShortcutContext(
 ): boolean {
   const modalSelector =
     definition.context === 'workspace-navigation'
-      ? 'dialog, [role="dialog"], [role="alertdialog"]:not([data-inline-prompt])'
+      ? `:is(${MODAL_SELECTOR}):not([data-inline-prompt])`
       : MODAL_SELECTOR;
   if (!definition.allowInDialog && target.closest(modalSelector)) {
     return true;
