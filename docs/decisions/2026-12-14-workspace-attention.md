@@ -38,6 +38,15 @@ and actions keep their place. With no action left, ongoing agent jobs stay in
 Working. A live preview server or shell alone allows Done, including after a
 merge. A ready workspace without a chat or other action also belongs in Done.
 
+Work at rest without a PR is not Done while its worktree differs from the base
+branch. Uncommitted edits, untracked files or commits the base branch lacks need
+someone to review, ship or discard them, so the workspace goes to Needs
+attention. A reply's own action, a session error and running jobs still come
+first. A merged or closed PR settles its branch, and an open PR reports its own
+state. Placement reads only cached Git stats: reconciliation refreshes them, and
+so does the end of every turn. Stats not yet computed leave the workspace in
+Done, since a guess would move cards on every cold start.
+
 Order the visible needs by when they arose. Reading or streaming progress does
 not reorder them. If an older status has no recorded start time, use workspace
 creation time as a stable fallback. Read state belongs to the browser and tracks
@@ -49,10 +58,13 @@ different turn's request. A new turn can still raise a new suggestion.
 
 ## Consequences
 
-Done includes completed conversations without PRs. It says nothing about whether
-someone has read the result or whether local edits can be discarded. Background
-processes still require archive warnings and their existing cleanup rules. An
-idle dev server alone does not create an action.
+Done includes completed conversations without PRs only when they left no
+changes. It says nothing about whether someone has read the result. A merged or
+closed PR can still leave stray local edits, which archive confirmation guards.
+Files a setup script creates outside `.gitignore` count as changes too. There is
+no Mark done for changes: ship, discard or archive them. Background processes
+still require archive warnings and their existing cleanup rules. An idle dev
+server alone does not create an action.
 
 A missing or rejected inference can leave an ordinary request in Done. Explicit
 forms, permissions and plans remain available independently of metadata

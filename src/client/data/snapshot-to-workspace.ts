@@ -134,6 +134,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             sessionSummaries: entry.sessionSummaries,
             runScriptStatus: entry.runScriptStatus,
           }),
+          gitStats: entry.gitStats,
         });
   return {
     prSummary,

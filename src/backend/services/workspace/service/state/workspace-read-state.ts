@@ -8,6 +8,7 @@ import {
   hasWorkspaceBackgroundProcesses,
   type SessionSummary,
 } from '@/shared/session-runtime';
+import type { WorkspaceSummary } from '@/shared/workspace-summary';
 
 /** Normalized persisted fields shared by HTTP reads and accepted snapshot state. */
 export interface WorkspaceDerivedStateSource extends Pick<
@@ -29,6 +30,11 @@ export interface WorkspaceDerivedStateSource extends Pick<
   initQueuePosition?: number | null;
   /** The dev server's state; a starting, running or stopping one is a background process. */
   runScriptStatus: RunScriptStatus;
+  /**
+   * Already-computed Git stats, or null when none are cached. Required so
+   * every read path decides; none may spawn `git` to answer.
+   */
+  gitStats: WorkspaceSummary['gitStats'];
 }
 
 export interface WorkspaceDerivedRuntimeInput {
@@ -70,6 +76,7 @@ export function toWorkspaceDerivedStateInput(
       sessionSummaries: runtime.sessionSummaries,
       runScriptStatus: source.runScriptStatus,
     }),
+    gitStats: source.gitStats,
     flowState: runtime.flowState,
   };
 }

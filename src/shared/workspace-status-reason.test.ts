@@ -481,3 +481,67 @@ it.each([
     expect(reason).toMatchObject({ needsUser: true, label: 'Choose a region' });
   }
 });
+
+describe('unmerged changes at rest', () => {
+  const uncommitted = { total: 2, hasUncommitted: true };
+  const committed = { total: 3, hasUncommitted: false };
+  const clean = { total: 0, hasUncommitted: false };
+
+  it('keeps finished work without a pull request out of Done', () => {
+    expect(deriveWorkspaceStatusReason(makeInput({ gitStats: uncommitted }))).toEqual({
+      code: 'UNMERGED_CHANGES',
+      label: 'Review uncommitted changes',
+      tone: 'attention',
+      needsUser: true,
+    });
+    expect(deriveWorkspaceStatusReason(makeInput({ gitStats: committed }))).toEqual({
+      code: 'UNMERGED_CHANGES',
+      label: 'Review changes without a PR',
+      tone: 'attention',
+      needsUser: true,
+    });
+    // Untracked files alone leave the tracked diff empty.
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ gitStats: { total: 0, hasUncommitted: true } }))
+    ).toMatchObject({ code: 'UNMERGED_CHANGES', label: 'Review uncommitted changes' });
+  });
+
+  it.each([
+    ['no changes', { gitStats: clean }],
+    ['unknown stats', { gitStats: null }],
+    ['absent stats', {}],
+    ['a fresh workspace', { gitStats: clean, hasHadSessions: false }],
+  ] as const)('stays Done with %s', (_name, overrides) => {
+    expect(deriveWorkspaceStatusReason(makeInput(overrides))).toMatchObject({
+      code: 'IDLE',
+      needsUser: false,
+    });
+  });
+
+  it.each([
+    [{ prState: 'MERGED' }, 'MERGED'],
+    [{ prState: 'CLOSED' }, 'PR_CLOSED'],
+    [{ flowPhase: 'CI_WAIT', prState: 'OPEN' }, 'WAITING_FOR_CI'],
+    [{ flowPhase: 'RATCHET_VERIFY', prState: 'OPEN', ratchetEnabled: true }, 'CHECKING_PR'],
+    [{ flowPhase: 'READY', prState: 'OPEN' }, 'READY_FOR_REVIEW'],
+  ] as const)('leaves a pull request to speak for its branch %o', (overrides, code) => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ gitStats: uncommitted, ...overrides })).code
+    ).toBe(code);
+  });
+
+  it.each([
+    [{ isWorking: true }, 'AGENT_WORKING'],
+    [{ isSessionStarting: true }, 'STARTING_SESSION'],
+    [{ onlyBackgroundWork: true, isWorking: true }, 'AGENT_WORKING'],
+    [{ pendingRequestType: 'user_question' }, 'NEEDS_ANSWER'],
+    [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
+    [{ inferredAction: 'Open a pull request?' }, 'TURN_ACTION'],
+    [{ lifecycle: 'ARCHIVING' }, 'ARCHIVING'],
+    [{ lifecycle: 'FAILED' }, 'SETUP_FAILED'],
+  ] as const)('lets work in progress and more specific requests win %o', (overrides, code) => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ gitStats: uncommitted, ...overrides })).code
+    ).toBe(code);
+  });
+});

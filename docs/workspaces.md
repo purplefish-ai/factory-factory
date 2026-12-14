@@ -21,7 +21,11 @@ draft, press `Esc` first to leave it intact.
   in ordinary progress messages stay here. A running dev server alone does not
   count as ongoing work.
 - **Done** means there is no current work or action for you. A research answer
-  can land here without a pull request. Check local changes before archiving.
+  can land here without a pull request if it changed no files. Edits or commits
+  with no pull request stay in Needs attention as **Review uncommitted changes**
+  or **Review changes without a PR**. They clear once a PR opens, the changes
+  reach the base branch or you discard them. A merged or closed PR moves the
+  workspace to Done even with leftover edits, so check before archiving.
 
 A question or an approval can need you during a turn. Once the foreground turn
 finishes, a decision, a recovery step or a PR that needs review can take

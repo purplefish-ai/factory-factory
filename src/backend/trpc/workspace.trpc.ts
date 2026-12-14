@@ -135,8 +135,12 @@ export const workspaceCoreRouter = router({
   // init log, session provider metadata and creation metadata (whose initial
   // attachments can be megabytes of base64) and exposes only `initialPrompt`.
   get: publicProcedure.input(z.object({ id: z.string() })).query(async ({ ctx, input }) => {
-    const { sessionDomainService, sessionLifecycleService, workspaceDataService } =
-      ctx.appContext.services;
+    const {
+      sessionDomainService,
+      sessionLifecycleService,
+      workspaceDataService,
+      workspaceSnapshotStore,
+    } = ctx.appContext.services;
     const workspace = await workspaceDataService.findDetailById(input.id);
     if (!workspace) {
       throw new TRPCError({ code: 'NOT_FOUND', message: `Workspace not found: ${input.id}` });
@@ -151,7 +155,13 @@ export const workspaceCoreRouter = router({
     const pendingRequestType = computePendingRequestType(sessionSummaries);
     const derivedState = assembleWorkspaceDerivedState(
       toWorkspaceDerivedStateInput(
-        { ...workspace, hasMergeConflict: workspace.prHasMergeConflict },
+        {
+          ...workspace,
+          hasMergeConflict: workspace.prHasMergeConflict,
+          // The live snapshot's Git stats, so this read places the card where
+          // the stream does without spawning `git`.
+          gitStats: workspaceSnapshotStore.getByWorkspaceId(workspace.id)?.gitStats ?? null,
+        },
         {
           sessionSummaries,
           sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),

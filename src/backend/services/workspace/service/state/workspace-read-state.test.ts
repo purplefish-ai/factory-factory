@@ -21,6 +21,7 @@ const raw: WorkspaceDerivedStateSource = {
   hasHadSessions: true,
   hasMergeConflict: false,
   runScriptStatus: 'IDLE',
+  gitStats: null,
 };
 const flowState = {
   phase: 'NO_PR',
@@ -374,6 +375,62 @@ describe('toWorkspaceDerivedStateInput', () => {
     expect(store.getByWorkspaceId('ws')).toMatchObject({
       kanbanColumn: 'DONE',
       statusReason: { code: 'MERGED' },
+    });
+  });
+
+  it('moves finished work without a PR between Done and Needs attention as Git stats arrive', () => {
+    const edited = { total: 2, additions: 5, deletions: 1, hasUncommitted: true };
+    const http = assembleWorkspaceDerivedState(
+      toWorkspaceDerivedStateInput(
+        { ...raw, gitStats: edited },
+        { sessionSummaries: [idle], sessionIsWorking: false, pendingRequestType: null, flowState }
+      ),
+      { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+    );
+    expect(http).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'UNMERGED_CHANGES', needsUser: true },
+    });
+
+    const store = new WorkspaceSnapshotStore();
+    stores.push(store);
+    store.configure({
+      deriveFlowState: (input) =>
+        deriveWorkspaceFlowState({
+          ...input,
+          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
+        }),
+      deriveSidebarStatus: deriveWorkspaceSidebarStatus,
+    });
+    store.upsert(
+      'ws',
+      {
+        ...raw,
+        projectId: 'project',
+        isWorking: false,
+        sessionSummaries: [idle],
+        pendingRequestType: null,
+      },
+      'seed',
+      100
+    );
+    // Stats not computed yet: no evidence of changes, so the card stays put.
+    expect(store.getByWorkspaceId('ws')?.kanbanColumn).toBe('DONE');
+
+    store.upsert('ws', { gitStats: edited }, 'reconciliation', 200);
+    expect(store.getByWorkspaceId('ws')).toMatchObject(http);
+    expect(store.getByWorkspaceId('ws')?.waitingSince).toBe(new Date(200).toISOString());
+
+    // Landing the changes on the base branch empties the diff.
+    store.upsert(
+      'ws',
+      { gitStats: { total: 0, additions: 0, deletions: 0, hasUncommitted: false } },
+      'reconciliation',
+      300
+    );
+    expect(store.getByWorkspaceId('ws')).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'IDLE' },
     });
   });
 });

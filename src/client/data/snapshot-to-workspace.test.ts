@@ -229,6 +229,21 @@ describe('workspace snapshot cache projections', () => {
     });
   });
 
+  it('keeps a legacy merged PR with leftover local edits in Done when re-deriving', () => {
+    const entry = makeEntry({
+      prs: [],
+      prState: 'MERGED',
+      isWorking: false,
+      pendingRequestType: null,
+      gitStats: { total: 1, additions: 2, deletions: 0, hasUncommitted: true },
+    });
+    // The merge settled the branch; archive confirmation still guards the edits.
+    expect(projectSnapshotToWorkspace(entry)).toMatchObject({
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'MERGED' },
+    });
+  });
+
   it('synthesizes a legacy PR association for both cache projections', () => {
     const entry = makeEntry({
       prs: [],

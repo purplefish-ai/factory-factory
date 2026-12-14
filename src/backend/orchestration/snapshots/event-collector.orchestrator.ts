@@ -73,6 +73,10 @@ import {
 } from '@/backend/services/workspace';
 import { isOpenPrState, type PRState } from '@/shared/core';
 import { projectWorkspaceSnapshotMetadata } from '@/shared/workspace-snapshot';
+import {
+  type IdleGitStatsPublicationDependencies,
+  publishGitStatsOnIdle,
+} from './idle-git-stats-publication.orchestrator';
 import { subscribeInitQueuePublication } from './init-queue-publication.orchestrator';
 import { LinearMergeCompletion } from './linear-merge-completion.orchestrator';
 import { shouldRefreshRatchetForPrSwitch } from './pr-event-projection';
@@ -142,6 +146,7 @@ export type EventCollectorDependencies = {
   createLogger(component: string): Logger;
   getWorkspaceLinearContext: typeof getWorkspaceLinearContext;
   fireLifecycleNotification: typeof fireLifecycleNotification;
+  gitOpsService?: IdleGitStatsPublicationDependencies['gitOpsService'];
   linearStateSyncService: typeof linearStateSyncService;
   prFetchCoordinator: typeof prFetchCoordinator;
   prSnapshotService: typeof prSnapshotService;
@@ -807,6 +812,14 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       { immediate: true }
     );
     refreshPrSnapshotOnIdle(workspaceId);
+    publishGitStatsOnIdle(
+      {
+        ...dependencies,
+        logger: state.logger,
+        isCurrent: () => state.activeCoalescer === coalescer,
+      },
+      workspaceId
+    );
   };
   dependencies.workspaceActivityService.on('workspace_idle', workspaceIdleHandler);
   state.teardownListeners.push(() =>

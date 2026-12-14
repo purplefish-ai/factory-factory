@@ -63,6 +63,19 @@ export interface WorkspaceStatusReasonInput {
   prMonitoring?: PRMonitoringProjection;
   /** A live server or shell matters for archive warnings, never for placement. */
   hasBackgroundProcesses: boolean;
+  /**
+   * The worktree's cached Git stats against the base branch's merge base.
+   * Null or absent when not computed yet: unknown changes never move a card.
+   */
+  gitStats?: WorkspaceStatusGitStats | null;
+}
+
+/** The slice of `WorkspaceGitStats` placement reads; computed off the read path. */
+export interface WorkspaceStatusGitStats {
+  /** Tracked files that differ from the merge base, committed or not. */
+  total: number;
+  /** Any `git status` entry, including untracked files. */
+  hasUncommitted: boolean;
 }
 
 type OptionalWorkspaceStatusReason = WorkspaceStatusReason | null;
@@ -106,8 +119,32 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     action ??
     (input.isWorking ? reason('AGENT_WORKING', 'Background work in progress', 'working') : null) ??
     pr ??
+    deriveUnmergedChangesReason(input) ??
     reason('IDLE', 'No action needed', 'neutral')
   );
+}
+
+/**
+ * Work at rest that never reached a pull request. Uncommitted edits, or
+ * commits the base branch lacks, with no PR to carry them still need the user
+ * to review, ship or discard them, so the workspace is not Done. A merged or
+ * closed PR already settled its branch and is handled ahead of this, as is any
+ * open PR, whose own state says what it needs.
+ */
+function deriveUnmergedChangesReason(
+  input: WorkspaceStatusReasonInput
+): OptionalWorkspaceStatusReason {
+  const stats = input.gitStats;
+  if (!stats || input.flowPhase !== 'NO_PR') {
+    return null;
+  }
+  if (stats.hasUncommitted) {
+    return reason('UNMERGED_CHANGES', 'Review uncommitted changes', 'attention');
+  }
+  if (stats.total > 0) {
+    return reason('UNMERGED_CHANGES', 'Review changes without a PR', 'attention');
+  }
+  return null;
 }
 
 /** An outstanding request can coexist with work, even after a merge. */

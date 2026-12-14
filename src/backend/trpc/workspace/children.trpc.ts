@@ -45,8 +45,12 @@ export const workspaceChildrenRouter = router({
   listChildren: publicProcedure
     .input(z.object({ parentWorkspaceId: z.string() }))
     .query(async ({ ctx, input }) => {
-      const { sessionDomainService, sessionLifecycleService, workspaceRelationshipsService } =
-        ctx.appContext.services;
+      const {
+        sessionDomainService,
+        sessionLifecycleService,
+        workspaceRelationshipsService,
+        workspaceSnapshotStore,
+      } = ctx.appContext.services;
       const children = await workspaceRelationshipsService.findChildrenWithStatus(
         input.parentWorkspaceId
       );
@@ -63,7 +67,11 @@ export const workspaceChildrenRouter = router({
         // wait on the snapshot store having an entry.
         const derivedState = assembleWorkspaceDerivedState(
           toWorkspaceDerivedStateInput(
-            { ...child, hasMergeConflict: child.prHasMergeConflict },
+            {
+              ...child,
+              hasMergeConflict: child.prHasMergeConflict,
+              gitStats: workspaceSnapshotStore.getByWorkspaceId(child.id)?.gitStats ?? null,
+            },
             {
               sessionSummaries,
               sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
