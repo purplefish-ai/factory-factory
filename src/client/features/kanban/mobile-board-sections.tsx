@@ -143,10 +143,14 @@ export function MobileBoardSections({
       return;
     }
     revealedInitialSection.current = true;
-    if (sections.some(({ column, visible }) => visible && column.id === INITIAL_SECTION_ID)) {
+    // An open new-workspace form reveals Todo instead; jumping here first would scroll twice.
+    if (
+      !showInlineForm &&
+      sections.some(({ column, visible }) => visible && column.id === INITIAL_SECTION_ID)
+    ) {
       revealSection(INITIAL_SECTION_ID, { focus: false });
     }
-  }, [sections, revealSection]);
+  }, [showInlineForm, sections, revealSection]);
 
   useLayoutEffect(() => {
     // Todo can finish loading after a jump. Keep the requested heading in

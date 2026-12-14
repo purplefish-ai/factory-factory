@@ -78,20 +78,69 @@ function render({
   );
 }
 
-it('opens on Attention without moving focus', () => {
-  const scrollTo = vi.fn();
+/**
+ * Lays the board out before it mounts: the scrollport's top at 100, a 40px
+ * navigation, and each section at a fixed offset in the scrolled content.
+ */
+function stubBoardLayout() {
+  const contentTop: Record<string, number> = { Todo: 152, Attention: 500 };
+  const scrollTo = vi.fn(function (this: HTMLElement, { top }: { top: number }) {
+    this.scrollTop = top;
+  });
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', { value: scrollTo, configurable: true });
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    return this.tagName === 'NAV' ? 40 : 0;
+  });
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const scroll = this.closest<HTMLElement>('[data-mobile-board]');
+    if (this === scroll) {
+      return new DOMRect(0, 100, 390, 600);
+    }
+    const offset = contentTop[this.getAttribute('aria-label') ?? ''];
+    return offset === undefined
+      ? new DOMRect()
+      : new DOMRect(0, offset - (scroll?.scrollTop ?? 0), 390, 200);
+  });
+  return {
+    scrollTo,
+    restore: () => Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo'),
+  };
+}
+
+it('opens on Attention without moving focus', () => {
+  const layout = stubBoardLayout();
   try {
     render({ waiting: true });
-    expect(scrollTo).toHaveBeenCalledOnce();
+    const scroll = container.querySelector<HTMLElement>('[data-mobile-board]')!;
+    // 500 - 100 (scrollport) - 40 (navigation) - 12 (gap)
+    expect(layout.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 348, behavior: 'instant' });
+    expect(scroll.scrollTop).toBe(348);
     expect(container.querySelector('a[aria-current="location"]')?.textContent).toBe('Attention 2');
     expect(document.activeElement).toBe(document.body);
 
-    // Later updates leave the reader where they scrolled.
+    // Later updates leave the reader where they are.
     render({ waiting: true, done: true });
-    expect(scrollTo).toHaveBeenCalledOnce();
+    expect(layout.scrollTo).toHaveBeenCalledOnce();
+    expect(scroll.scrollTop).toBe(348);
   } finally {
-    Reflect.deleteProperty(HTMLElement.prototype, 'scrollTo');
+    layout.restore();
+    vi.restoreAllMocks();
+  }
+});
+
+it('opens on Todo alone when the new workspace form is already open', () => {
+  const layout = stubBoardLayout();
+  try {
+    render({ waiting: true, form: true });
+    expect(layout.scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 0, behavior: 'instant' });
+    expect(container.querySelector('a[aria-current="location"]')?.textContent).toBe('Todo 0');
+  } finally {
+    layout.restore();
+    vi.restoreAllMocks();
   }
 });
 
