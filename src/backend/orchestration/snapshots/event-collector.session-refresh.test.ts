@@ -1,7 +1,9 @@
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
+import { computePendingRequestType, WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
+import type { PendingRequestSummaryInput } from '@/shared/pending-request-types';
+import { selectPendingSession } from '@/shared/session-runtime';
 import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deferred } from '@/test-utils/deferred';
 import {
@@ -33,13 +35,13 @@ function createCollector(store?: WorkspaceSnapshotStore) {
     updatedAt: '2026-11-20',
   });
   const upsert = vi.fn();
-  const pendingRequests = new Map<string, { toolName: string; input: object }>();
+  const pendingRequests = new Map<string, PendingRequestSummaryInput>();
   const findAgentSessionsByWorkspaceId = vi.fn().mockResolvedValue([]);
   // Only session-driven refreshes are exercised by this fixture.
   const dependencies = {
     createLogger: () => ({ info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() }),
     chatEventForwarderService: { getAllPendingRequests: () => pendingRequests },
-    computePendingRequestType: () => null,
+    computePendingRequestType,
     prSnapshotService: new EventEmitter(),
     workspaceActivityService,
     prFetchCoordinator: { removeWorkspace: vi.fn() },
@@ -136,7 +138,7 @@ describe('event collector session refreshes', () => {
     collector.stop();
   });
 
-  it('keeps the reconciled session when an older read finishes later', async () => {
+  function createStore() {
     const store = new WorkspaceSnapshotStore();
     store.configure({
       deriveFlowState: (input) =>
@@ -146,6 +148,78 @@ describe('event collector session refreshes', () => {
         }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
+    return store;
+  }
+
+  it('keeps an async question through streaming and returns to it after another chat unblocks', async () => {
+    const store = createStore();
+    const {
+      collector,
+      pendingRequests,
+      getRuntimeSnapshot,
+      sessionDomainService,
+      findAgentSessionsByWorkspaceId,
+    } = createCollector(store);
+    const chat = { name: null, workflow: null, model: null, status: 'RUNNING' };
+    findAgentSessionsByWorkspaceId.mockResolvedValue([
+      { ...chat, id: 'one' },
+      { ...chat, id: 'two' },
+    ]);
+    getRuntimeSnapshot.mockReturnValue({
+      phase: 'running',
+      activity: 'WORKING',
+      processState: 'alive',
+      updatedAt: '2026-11-21',
+    });
+    collector.start();
+    store.upsert('ws-1', { projectId: 'project-1' }, 'seed');
+    const read = () => store.getByWorkspaceId('ws-1')!;
+    const selected = () => selectPendingSession(read().sessionSummaries);
+    const question = {
+      requestId: 'ask',
+      timestamp: '2026-11-21T00:00:00Z',
+      toolName: 'AskUserQuestion',
+      elicitation: 'form' as const,
+      input: { delivery: 'async', questions: [{ question: 'More examples?' }] },
+    };
+    pendingRequests.set('one', question);
+    sessionDomainService.emit('pending_request_changed', { sessionId: 'one', hasPending: true });
+    await vi.advanceTimersByTimeAsync(150);
+    const original = selected();
+    expect(original).toMatchObject({
+      sessionId: 'one',
+      activity: 'WORKING',
+      pendingTarget: { requestId: 'ask', delivery: 'async', preview: 'More examples?' },
+    });
+    sessionDomainService.emit('runtime_changed', { sessionId: 'one' });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(selected()).toEqual(original);
+
+    pendingRequests.set('two', {
+      requestId: 'run',
+      timestamp: '2026-11-21T00:00:01Z',
+      toolName: 'Bash',
+    });
+    sessionDomainService.emit('pending_request_changed', { sessionId: 'two', hasPending: true });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(read().pendingRequestType).toBe('permission_request');
+    expect(selected()).toMatchObject({ sessionId: 'two', pendingTarget: { requestId: 'run' } });
+
+    pendingRequests.delete('two');
+    sessionDomainService.emit('pending_request_changed', { sessionId: 'two', hasPending: false });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(read()).toMatchObject({ isWorking: true, pendingRequestType: 'user_question' });
+    expect(selected()).toEqual(original);
+
+    pendingRequests.set('one', { ...question, requestId: 'replacement' });
+    sessionDomainService.emit('pending_request_changed', { sessionId: 'one', hasPending: true });
+    await vi.advanceTimersByTimeAsync(150);
+    expect(selected()?.pendingTarget?.requestId).toBe('replacement');
+    collector.stop();
+  });
+
+  it('keeps the reconciled session when an older read finishes later', async () => {
+    const store = createStore();
     const { collector, workspaceActivityService, findAgentSessionsByWorkspaceId } =
       createCollector(store);
     const read = deferred<[]>();

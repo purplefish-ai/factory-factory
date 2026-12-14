@@ -64,6 +64,18 @@ export interface PendingInteractiveRequest {
   timestamp: string;
 }
 
+/** Older request sources may have classification fields only. */
+export type PendingRequestSummaryInput = PendingRequestClassificationInput &
+  Partial<Pick<PendingInteractiveRequest, 'requestId' | 'timestamp' | 'elicitation'>>;
+
+/** Only provider forms set delivery. Other tools can supply arbitrary input. */
+export function isAsyncQuestionForm(
+  elicitation: PendingInteractiveRequest['elicitation'],
+  input: Record<string, unknown> | undefined
+): boolean {
+  return elicitation === 'form' && input?.delivery === 'async';
+}
+
 /**
  * Classifies one pending request: ExitPlanMode is plan approval, a non-MCP
  * request with usable questions is a user question, and anything else is a

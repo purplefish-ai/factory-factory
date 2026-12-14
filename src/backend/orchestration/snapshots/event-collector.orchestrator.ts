@@ -396,10 +396,7 @@ async function loadWorkspaceSessionSummaries(
       (sessionId) => state.dependencies.sessionLifecycleService.getRuntimeSnapshot(sessionId),
       pendingRequests
     );
-    const pendingRequestType = state.dependencies.computePendingRequestType(
-      sessions.map((s) => s.id),
-      pendingRequests
-    );
+    const pendingRequestType = state.dependencies.computePendingRequestType(sessionSummaries);
     store.upsert(
       workspaceId,
       {

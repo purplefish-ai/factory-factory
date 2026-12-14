@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
+import { WorkspaceSessionSummarySchema } from '@/shared/workspace-summary';
 import { buildWorkspaceSessionSummaries } from './session-summaries';
 
 const runtime: SessionRuntimeState = {
@@ -14,6 +15,114 @@ function session(id: string) {
 }
 
 describe('buildWorkspaceSessionSummaries', () => {
+  const identity = { requestId: 'req-1', timestamp: '2026-11-03T23:00:00.000Z' };
+  const form = {
+    ...identity,
+    toolName: 'AskUserQuestion',
+    elicitation: 'form' as const,
+  };
+
+  it('keeps async delivery and omits secret question text', () => {
+    const [summary] = buildWorkspaceSessionSummaries(
+      [session('chat')],
+      () => runtime,
+      new Map([
+        [
+          'chat',
+          {
+            ...form,
+            input: {
+              delivery: 'async',
+              questions: [{ question: 'Private prompt?', isSecret: true }],
+            },
+          },
+        ],
+      ])
+    );
+    expect(WorkspaceSessionSummarySchema.parse(summary)).toMatchObject({
+      sessionId: 'chat',
+      activity: 'WORKING',
+      pendingRequestType: 'user_question',
+      pendingTarget: { ...identity, delivery: 'async', preview: null },
+    });
+    expect(JSON.stringify(summary)).not.toContain('Private prompt');
+  });
+
+  it('suppresses the entire preview if a later field is private', () => {
+    const [summary] = buildWorkspaceSessionSummaries(
+      [session('chat')],
+      () => runtime,
+      new Map([
+        [
+          'chat',
+          {
+            ...form,
+            input: {
+              questions: [
+                { question: 'First field?' },
+                { question: 'Private field?', _meta: { codex: { isSecret: true } } },
+              ],
+            },
+          },
+        ],
+      ])
+    );
+    expect(summary?.pendingTarget).toEqual({ ...identity, delivery: 'blocking', preview: null });
+    expect(JSON.stringify(summary)).not.toContain('field?');
+  });
+
+  it('only exposes bounded single-line question text from a sync form', () => {
+    const [summary] = buildWorkspaceSessionSummaries(
+      [session('chat')],
+      () => runtime,
+      new Map([
+        [
+          'chat',
+          {
+            ...form,
+            input: {
+              delivery: 'sync',
+              answers: ['private answer'],
+              questions: [
+                {
+                  question: `  Which\n branch? ${'x'.repeat(150)}`,
+                  header: 'private header',
+                  options: [{ label: 'private option' }],
+                },
+              ],
+            },
+          },
+        ],
+      ])
+    );
+    expect(summary?.pendingTarget).toEqual({
+      ...identity,
+      delivery: 'blocking',
+      preview: `Which branch? ${'x'.repeat(106)}`,
+    });
+    expect(JSON.stringify(summary)).not.toContain('private');
+  });
+
+  it.each([
+    ['Bash', { command: 'private command' }, 'permission_request', null],
+    ['ExitPlanMode', { plan: 'private proposal' }, 'plan_approval', null],
+    [
+      'AskUserQuestion',
+      { questions: [{ question: 'Which branch?' }] },
+      'user_question',
+      'Which branch?',
+    ],
+  ] as const)('ignores untrusted async delivery from %s', (toolName, input, type, preview) => {
+    const [summary] = buildWorkspaceSessionSummaries(
+      [session('chat')],
+      () => runtime,
+      new Map([['chat', { ...identity, toolName, input: { ...input, delivery: 'async' } }]])
+    );
+    expect(summary?.pendingRequestType).toBe(type);
+    expect(summary?.pendingTarget).toEqual({ ...identity, delivery: 'blocking', preview });
+    expect(JSON.stringify(summary)).not.toContain('private');
+  });
+
   it('reports each session’s own pending request type', () => {
     const summaries = buildWorkspaceSessionSummaries(
       [session('plan'), session('question'), session('permission'), session('free')],
@@ -54,6 +163,7 @@ describe('buildWorkspaceSessionSummaries', () => {
       lastExit: null,
       errorMessage: null,
       pendingRequestType: 'plan_approval',
+      pendingTarget: null,
     });
   });
 

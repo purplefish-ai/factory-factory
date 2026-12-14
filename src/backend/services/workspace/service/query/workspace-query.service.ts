@@ -188,10 +188,7 @@ class WorkspaceQueryService {
         const runtimeState = deriveWorkspaceRuntimeState(workspace, () =>
           hasWorkingSessionSummary(sessionSummaries)
         );
-        const pendingRequestType = computePendingRequestType(
-          runtimeState.sessionIds,
-          allPendingRequests
-        );
+        const pendingRequestType = computePendingRequestType(sessionSummaries);
         const derivedState = assembleWorkspaceDerivedState(
           toWorkspaceDerivedStateInput(
             { ...workspace, hasMergeConflict: workspace.prHasMergeConflict },

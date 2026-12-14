@@ -1,7 +1,7 @@
 import type { RunScriptStatus, SessionStatus } from '@/shared/core';
 import type { SessionHookActivity } from './acp-protocol/runtime-observation';
 import type { AcpBackgroundTask } from './acp-protocol/subagents';
-import type { PendingRequestType } from './pending-request-types';
+import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 
 export const SESSION_RUNTIME_PHASES = [
   'loading',
@@ -43,14 +43,64 @@ export interface SessionSummary {
   updatedAt: string;
   lastExit: SessionRuntimeLastExit | null;
   errorMessage?: string | null;
-  /** The interactive request blocking this session on the user, if any. */
+  /** The session's currently presented request, even while work continues. */
   pendingRequestType?: PendingRequestType | null;
+  pendingTarget?: {
+    requestId: string;
+    timestamp: string;
+    delivery: 'blocking' | 'async';
+    preview: string | null;
+  } | null;
   /**
    * Background tasks the agent started that are still running, shells
    * included. Shells never make a session working, but they are still
    * processes the workspace owns.
    */
   backgroundTaskCount?: number;
+}
+
+function pendingTimestamp(summary: SessionSummary): number {
+  const time = Date.parse(summary.pendingTarget?.timestamp ?? '');
+  return Number.isFinite(time) ? time : Number.POSITIVE_INFINITY;
+}
+
+function comparePendingSessions(left: SessionSummary, right: SessionSummary): number {
+  const delivery =
+    Number(left.pendingTarget?.delivery === 'async') -
+    Number(right.pendingTarget?.delivery === 'async');
+  if (delivery) {
+    return delivery;
+  }
+  const leftTime = pendingTimestamp(left);
+  const rightTime = pendingTimestamp(right);
+  if (leftTime !== rightTime) {
+    return leftTime - rightTime;
+  }
+  // Legacy summaries lack a target. Keep their previous type precedence
+  // without using runtime updatedAt, which changes throughout a turn.
+  if (!Number.isFinite(leftTime) && left.pendingRequestType && right.pendingRequestType) {
+    const priority =
+      PENDING_REQUEST_TYPES.indexOf(left.pendingRequestType) -
+      PENDING_REQUEST_TYPES.indexOf(right.pendingRequestType);
+    if (priority) {
+      return priority;
+    }
+  }
+  return left.sessionId.localeCompare(right.sessionId);
+}
+
+/** Select the same owning chat for the workspace label and navigation. */
+export function selectPendingSession(summaries: readonly SessionSummary[]): SessionSummary | null {
+  let selected: SessionSummary | null = null;
+  for (const summary of summaries) {
+    if (
+      summary.pendingRequestType &&
+      (!selected || comparePendingSessions(summary, selected) < 0)
+    ) {
+      selected = summary;
+    }
+  }
+  return selected;
 }
 
 export interface SessionWorkState {

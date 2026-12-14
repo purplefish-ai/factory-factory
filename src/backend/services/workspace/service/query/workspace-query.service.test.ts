@@ -216,7 +216,7 @@ describe('WorkspaceQueryService', () => {
         runScriptStatus: 'IDLE',
         hasHadSessions: true,
         createdAt: new Date('2026-01-02T00:00:00.000Z'),
-        agentSessions: [],
+        agentSessions: [{ id: 'chat', name: null, workflow: null, model: null, status: 'IDLE' }],
       },
     ]);
 
@@ -235,8 +235,14 @@ describe('WorkspaceQueryService', () => {
     mockGetAllPendingRequests.mockReturnValue(
       new Map([
         [
-          'w2',
-          { toolName: 'AskUserQuestion', input: { questions: [{ question: 'Which approach?' }] } },
+          'chat',
+          {
+            requestId: 'ask',
+            timestamp: '2026-01-02T00:00:00Z',
+            toolName: 'AskUserQuestion',
+            elicitation: 'form',
+            input: { delivery: 'async', questions: [{ question: 'Which approach?' }] },
+          },
         ],
       ])
     );
@@ -249,6 +255,9 @@ describe('WorkspaceQueryService', () => {
       worktreePath: '/tmp/w2',
       kanbanColumn: 'WAITING',
       pendingRequestType: 'user_question',
+      sessionSummaries: [
+        { sessionId: 'chat', pendingTarget: { requestId: 'ask', delivery: 'async' } },
+      ],
       ratchetButtonAnimated: true,
       flowPhase: 'CI_WAIT',
       statusReason: {

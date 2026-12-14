@@ -18,6 +18,7 @@ import {
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import {
   getAskUserQuestions,
+  isAsyncQuestionForm,
   isExitPlanModeRequest,
   isUserQuestionRequest,
   type PendingInteractiveRequest,
@@ -159,7 +160,11 @@ export class SessionPermissionService {
     const planContent = this.extractPlanContent(toolName, toolInput);
     const isUserQuestion = isUserQuestionRequest({ toolName, rawToolName, input: toolInput });
     const questions = isUserQuestion ? getAskUserQuestions(toolInput) : [];
-    const pendingInput = isUserQuestion ? { ...toolInput, questions } : toolInput;
+    // Normalized questions omit provider privacy flags. A single private field
+    // suppresses previews for the entire form in workspace lists.
+    const pendingInput = isUserQuestion
+      ? { ...toolInput, questions, ...(hasSecretQuestion(toolInput) ? { isSecret: true } : {}) }
+      : toolInput;
 
     const delta: SessionDeltaEvent = isUserQuestion
       ? { type: 'user_question', requestId, toolName, questions, acpOptions }
@@ -210,7 +215,7 @@ export class SessionPermissionService {
     rawInput: Record<string, unknown>,
     event: AcpPermissionRequestEvent
   ): NonNullable<InteractiveRequest['question']> {
-    const asynchronous = event.elicitation === 'form' && rawInput.delivery === 'async';
+    const asynchronous = isAsyncQuestionForm(event.elicitation, rawInput);
     const providerSessionId = this.getProviderSessionId?.(sessionId);
     const fence = providerSessionId
       ? this.sessionDomainService.createProviderHistoryFence(sessionId, providerSessionId)

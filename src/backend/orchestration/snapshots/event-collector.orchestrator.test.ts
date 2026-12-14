@@ -1206,9 +1206,8 @@ describe('configureEventCollector', () => {
     read.resolve([sessionRecord]);
     await vi.advanceTimersByTimeAsync(150);
 
-    expect(computePendingRequestType).toHaveBeenCalledWith(['s-1'], expect.any(Map));
-    // Each tab's own type travels with the workspace-level type, from the same map.
     const [workspaceId, fields, source] = vi.mocked(workspaceSnapshotStore.upsert).mock.lastCall!;
+    expect(computePendingRequestType).toHaveBeenCalledWith(fields.sessionSummaries);
     expect(workspaceId).toBe('ws-1');
     expect(source).toContain('event:pending_request_changed');
     expect(fields.pendingRequestType).toBe('permission_request');
