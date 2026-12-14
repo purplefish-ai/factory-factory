@@ -3,7 +3,7 @@ import { getWorkspaceTarget, type WorkspaceTarget } from '@/client/lib/workspace
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
 
-/** Workspaces in sidebar order (Needs attention, Working, Done), which ⌥↑/⌥↓ step through. */
+/** Always step from the current row in the live sidebar order. */
 export function getSidebarWorkspaceOrder(workspaces: ServerWorkspace[]): ServerWorkspace[] {
   const { waiting, working, done } = groupWorkspacesForSidebar(workspaces);
   return [...waiting, ...working, ...done];
@@ -30,10 +30,11 @@ export function getAdjacentWorkspaceId(
 }
 
 /** Keep a single row in the UI, but let the shortcut reach each chat in oldest-first order. */
-export function getNextWorkspaceNeedingInput(
+export function getAdjacentAttentionTarget(
   ordered: readonly ServerWorkspace[],
   currentId: string | undefined,
-  sessionId: string | null
+  sessionId: string | null,
+  step: 1 | -1 = 1
 ): WorkspaceTarget | null {
   const targets = ordered
     .filter((workspace) => workspace.kanbanColumn === 'WAITING')
@@ -61,7 +62,9 @@ export function getNextWorkspaceNeedingInput(
       target.workspaceId === currentId && (!target.sessionId || target.sessionId === sessionId)
   );
   if (index === -1) {
-    return targets[0] ?? null;
+    return (step === 1 ? targets[0] : targets.at(-1)) ?? null;
   }
-  return targets.length > 1 ? (targets[(index + 1) % targets.length] ?? null) : null;
+  return targets.length > 1
+    ? (targets[(index + step + targets.length) % targets.length] ?? null)
+    : null;
 }

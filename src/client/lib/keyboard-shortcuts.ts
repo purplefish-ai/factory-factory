@@ -118,15 +118,15 @@ function blocksNativeShortcutContext(
   definition: ShortcutDefinition,
   target: Element
 ): boolean {
-  if (!definition.allowInDialog && target.closest(MODAL_SELECTOR)) {
+  const modalSelector =
+    definition.context === 'workspace-navigation'
+      ? 'dialog, [role="dialog"], [role="alertdialog"]:not([data-inline-prompt])'
+      : MODAL_SELECTOR;
+  if (!definition.allowInDialog && target.closest(modalSelector)) {
     return true;
   }
   // ⌘/Ctrl chords (⌘K, ⌘B) mean nothing to these widgets; arrows and letters do.
   if (!(event.metaKey || event.ctrlKey) && target.closest(WIDGET_SELECTOR)) {
-    return true;
-  }
-  // Option/Alt bracket chords type punctuation on macOS and other layouts.
-  if (event.altKey && target.closest(EDITABLE_SELECTOR)) {
     return true;
   }
   return !definition.allowInTerminal && Boolean(target.closest(TERMINAL_SELECTOR));
@@ -151,11 +151,16 @@ export function isShortcutBlocked(event: KeyboardEvent, definition: ShortcutDefi
   if (blocksNativeShortcutContext(event, definition, target)) {
     return true;
   }
-  if (definition.context === 'anywhere') {
-    return false;
-  }
   if (target.closest(EDITABLE_SELECTOR)) {
-    return true;
+    if (definition.context === 'workspace-navigation' && event.shiftKey) {
+      return !(
+        target instanceof HTMLTextAreaElement &&
+        target.hasAttribute('data-chat-composer') &&
+        target.value === ''
+      );
+    }
+    // Option/Alt brackets can type punctuation. Leave them to the editor.
+    return event.altKey || definition.context !== 'anywhere';
   }
   if (definition.context === 'reviews') {
     const control = target.closest('button, a[href]');

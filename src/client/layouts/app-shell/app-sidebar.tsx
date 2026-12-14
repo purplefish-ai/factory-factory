@@ -115,6 +115,12 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
   projectSlug: string;
   isActive: boolean;
 }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (isActive) {
+      row.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [isActive]);
   return (
     <SidebarMenuItem>
       {/* The row is styled as a menu button, but its link is the stretched
@@ -127,7 +133,7 @@ const SidebarWorkspaceItem = memo(function SidebarWorkspaceItem({
           visiblePendingRequestType(workspace) && 'border-warning/30 bg-warning/5'
         )}
       >
-        <div>
+        <div ref={row}>
           <WorkspaceItemContent
             workspace={workspace}
             unreadCount={unreadCount}

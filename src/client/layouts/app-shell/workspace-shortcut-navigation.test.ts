@@ -6,7 +6,7 @@ import type { SessionSummary } from '@/shared/session-runtime';
 import type { ServerWorkspace } from './sidebar-workspace';
 import {
   getAdjacentWorkspaceId,
-  getNextWorkspaceNeedingInput,
+  getAdjacentAttentionTarget,
   getSidebarWorkspaceOrder,
 } from './workspace-shortcut-navigation';
 it('steps and wraps workspaces without redirecting a single-item list to itself', () => {
@@ -69,19 +69,28 @@ it('steps through durable attention targets including another chat in the same w
   };
   const items = getSidebarWorkspaceOrder([working, done, recovery, waiting]);
   expect(items.map((item) => item.id)).toEqual(['a', 'recovery', 'working', 'done']);
-  expect(getNextWorkspaceNeedingInput(items, 'working', null)).toEqual({
+  expect(getAdjacentAttentionTarget(items, 'working', null)).toEqual({
     workspaceId: 'a',
     sessionId: 'b',
     requestId: 'request-b',
   });
-  expect(getNextWorkspaceNeedingInput(items, 'a', 'b')).toEqual({
+  expect(getAdjacentAttentionTarget(items, 'a', 'b')).toEqual({
     workspaceId: 'a',
     sessionId: 'c',
     requestId: 'request-c',
   });
-  expect(getNextWorkspaceNeedingInput(items, 'a', 'c')).toEqual({ workspaceId: 'recovery' });
-  expect(getNextWorkspaceNeedingInput([working, done], 'working', null)).toBeNull();
-  expect(getNextWorkspaceNeedingInput([recovery], 'recovery', null)).toBeNull();
+  expect(getAdjacentAttentionTarget(items, 'a', 'c')).toEqual({ workspaceId: 'recovery' });
+  expect(getAdjacentAttentionTarget(items, 'working', null, -1)).toEqual({
+    workspaceId: 'recovery',
+  });
+  expect(getAdjacentAttentionTarget(items, 'a', 'c', -1)).toEqual({
+    workspaceId: 'a',
+    sessionId: 'b',
+    requestId: 'request-b',
+  });
+  expect(getAdjacentAttentionTarget(items, 'a', 'b', -1)).toEqual({ workspaceId: 'recovery' });
+  expect(getAdjacentAttentionTarget([working, done], 'working', null)).toBeNull();
+  expect(getAdjacentAttentionTarget([recovery], 'recovery', null)).toBeNull();
 });
 
 it('links to the owning chat and request without leaking the preview or losing a late request', () => {
@@ -103,14 +112,14 @@ it('keeps a continuing question as the shortcut target through progress and elap
     const question = session('active', 'async');
     const target = { workspaceId: 'a', sessionId: 'active', requestId: 'request-active' };
     const workspace = { ...waiting, sessionSummaries: [question] };
-    expect(getNextWorkspaceNeedingInput([workspace], 'a', 'other')).toEqual(target);
+    expect(getAdjacentAttentionTarget([workspace], 'a', 'other')).toEqual(target);
     vi.advanceTimersByTime(31_000);
     const update = {
       ...workspace,
       lastActivityAt: new Date().toISOString(),
       sessionSummaries: [{ ...question, updatedAt: new Date().toISOString() }],
     };
-    expect(getNextWorkspaceNeedingInput([update], 'a', 'other')).toEqual(target);
+    expect(getAdjacentAttentionTarget([update], 'a', 'other')).toEqual(target);
   } finally {
     vi.useRealTimers();
   }
@@ -144,7 +153,7 @@ it('links to the source reply without embedding its contents', () => {
   expect(getWorkspacePath('slug', row)).toBe(
     '/projects/slug/workspaces/a?session=first&message=m%2Ffirst'
   );
-  expect(getNextWorkspaceNeedingInput([row], 'a', 'first')).toEqual({
+  expect(getAdjacentAttentionTarget([row], 'a', 'first')).toEqual({
     workspaceId: 'a',
     sessionId: 'second',
     messageId: 'm/second',

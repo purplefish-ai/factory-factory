@@ -37,12 +37,18 @@ export interface KeyChord {
  * Where a shortcut may fire:
  * - `anywhere`: modifier chords that also work while typing.
  * - `outside-text`: plain keys that yield to text fields, menus and dialogs.
+ * - `workspace-navigation`: also accepts Shift arrows in an empty chat composer.
  * - `reviews`: `outside-text` that also yields to unrelated buttons and links,
  *   except review rows and tabs, where letter keys have no native meaning.
  * - `element`: handled by the focused control's own keydown handler, such as
  *   the composer or a tab.
  */
-export type ShortcutContext = 'anywhere' | 'outside-text' | 'reviews' | 'element';
+export type ShortcutContext =
+  | 'anywhere'
+  | 'outside-text'
+  | 'workspace-navigation'
+  | 'reviews'
+  | 'element';
 
 export type ShortcutScope = 'general' | 'navigation' | 'workspace' | 'composer' | 'reviews';
 

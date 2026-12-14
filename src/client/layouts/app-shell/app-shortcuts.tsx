@@ -15,7 +15,7 @@ import {
 import { getWorkspacePath, workspaceTargetPath } from '@/client/lib/workspace-navigation';
 import {
   getAdjacentWorkspaceId,
-  getNextWorkspaceNeedingInput,
+  getAdjacentAttentionTarget,
   getSidebarWorkspaceOrder,
 } from './workspace-shortcut-navigation';
 
@@ -53,22 +53,21 @@ function useWorkspaceShortcuts() {
 
   useShortcut('workspace.next', () => step(1), hasWorkspaces);
   useShortcut('workspace.previous', () => step(-1), hasWorkspaces);
-  useShortcut(
-    'workspace.nextNeedsInput',
-    () => {
-      const next = getNextWorkspaceNeedingInput(
-        ordered,
-        currentWorkspaceId,
-        activeChat?.current ?? null
-      );
-      if (!next) {
-        toast('No other chat needs input');
-        return;
-      }
-      void navigate(workspaceTargetPath(slug, next));
-    },
-    hasWorkspaces
-  );
+  const stepAttention = (direction: 1 | -1) => {
+    const next = getAdjacentAttentionTarget(
+      ordered,
+      currentWorkspaceId,
+      activeChat?.current ?? null,
+      direction
+    );
+    if (!next) {
+      toast('No other chat needs input');
+      return;
+    }
+    void navigate(workspaceTargetPath(slug, next));
+  };
+  useShortcut('workspace.previousNeedsInput', () => stepAttention(-1), hasWorkspaces);
+  useShortcut('workspace.nextNeedsInput', () => stepAttention(1), hasWorkspaces);
 
   const goToSection = (section: ProjectSection) => {
     void navigate(getProjectSectionPath(slug, section));
