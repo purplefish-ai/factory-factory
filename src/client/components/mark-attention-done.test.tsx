@@ -41,6 +41,9 @@ vi.mock('@/client/features/navigation', () => ({
 vi.mock('@/client/features/shortcuts/keyboard-shortcuts-dialog', () => ({
   KeyboardShortcutsDialog: () => null,
 }));
+vi.mock('@/client/layouts/app-shell/workspace-switcher', () => ({
+  WorkspaceSwitcher: () => null,
+}));
 
 function row(id: string): ServerWorkspace {
   const timestamp = '2026-12-14T12:00:00Z';
