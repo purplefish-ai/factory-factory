@@ -2,6 +2,7 @@ import type { ChatMessage, QueuedMessage } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
 import { isHookOutcomeMessage, isPRUpdateOutcomeMessage } from './session-local-transcript';
+import { isHumanQueuedMessage, visibleQueue } from './session-queue';
 import type { SessionStore } from './session-store.types';
 import {
   rebuildTranscriptIndex,
@@ -12,7 +13,7 @@ import {
 const HOOK_OUTCOME_RETENTION_MS = 10 * 60_000;
 const MAX_TRACKED_HISTORY_RETRY_SESSIONS = 1024;
 
-export type QueueLengthOptions = { includeDispatching?: boolean };
+export type QueueLengthOptions = { includeDispatching?: boolean; humanOnly?: boolean };
 
 export class SessionStoreRegistry {
   private readonly stores = new Map<string, SessionStore>();
@@ -116,6 +117,10 @@ export class SessionStoreRegistry {
 
   getQueueLength(sessionId: string, options?: QueueLengthOptions): number {
     const store = this.getExisting(sessionId);
+    if (store && options?.humanOnly) {
+      const messages = options.includeDispatching ? visibleQueue(store) : store.queue;
+      return messages.filter(isHumanQueuedMessage).length;
+    }
     const queued = store?.queue.length ?? 0;
     return options?.includeDispatching ? queued + (store?.dispatching?.size ?? 0) : queued;
   }

@@ -240,6 +240,7 @@ const mockWorkspace: WorkspaceForExport = {
 };
 
 const mockAgentSession: AgentSession = {
+  attentionDismissal: null,
   inferredAction: null,
   actionSourceHash: null,
   actionContext: null,

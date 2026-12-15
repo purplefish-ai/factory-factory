@@ -9,6 +9,8 @@ export interface SessionActionSource extends SessionActionTarget {
   turnId: string;
   prNumbers?: number[];
   prRelated?: boolean;
+  replyAt?: string;
+  delegatedMerge?: boolean;
 }
 
 /** A provider history reservation remains hidden until its first attach commits. */
@@ -39,6 +41,7 @@ export interface AgentSessionRecord {
   providerMetadata: unknown;
   actionTurnId?: string | null;
   inferredAction?: unknown;
+  attentionDismissal?: unknown;
   createdAt: Date;
   updatedAt: Date;
 }

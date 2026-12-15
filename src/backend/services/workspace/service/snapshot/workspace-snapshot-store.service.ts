@@ -196,6 +196,7 @@ function statusReasonsEqual(left: WorkspaceStatusReason, right: WorkspaceStatusR
     left.code === right.code &&
     left.label === right.label &&
     left.tone === right.tone &&
+    left.dismissKey === right.dismissKey &&
     left.needsUser === right.needsUser
   );
 }

@@ -9,6 +9,15 @@
 
 export const WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX = 'workspace-notification-';
 
+export const WORKSPACE_MAIL_WAKE_PREFIX = 'workspace-mail-wake-';
+
+export function isWorkspaceNotificationId(id: string) {
+  return (
+    id?.startsWith(WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX) ||
+    id?.startsWith(WORKSPACE_MAIL_WAKE_PREFIX)
+  );
+}
+
 /** Mirrors the Prisma NotificationDirection enum. */
 export type WorkspaceNotificationDirection = 'CHILD_TO_PARENT' | 'PARENT_TO_CHILD';
 

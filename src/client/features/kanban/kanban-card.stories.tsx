@@ -755,10 +755,19 @@ export const KeyboardFocus: Story = {
   },
 };
 
-const dismissDecision = fn(() => true);
+const undoToken = 'e97bb99f-019b-40fc-b1f1-de529ccbc0d5';
+const dismissDecision = fn(() => undoToken);
+const undoDecision = fn(() => true);
 
 export const DecisionAfterTurn: Story = {
-  parameters: { trpc: { handlers: { 'session.dismissInferredAction': dismissDecision } } },
+  parameters: {
+    trpc: {
+      handlers: {
+        'session.markAttentionDone': dismissDecision,
+        'session.undoAttentionDone': undoDecision,
+      },
+    },
+  },
   args: {
     projectSlug: 'demo',
     workspace: {
@@ -825,7 +834,17 @@ export const DecisionAfterTurn: Story = {
     );
     await userEvent.click(done);
     await waitFor(() =>
-      expect(dismissDecision).toHaveBeenCalledWith({ sessionId: 'billing', turnId: 'invoice-turn' })
+      expect(dismissDecision).toHaveBeenCalledWith({
+        sessionId: 'billing',
+        turnId: 'invoice-turn',
+        key: null,
+      })
+    );
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', { name: 'Undo' })
+    );
+    await waitFor(() =>
+      expect(undoDecision).toHaveBeenCalledWith({ sessionId: 'billing', token: undoToken })
     );
   },
 };

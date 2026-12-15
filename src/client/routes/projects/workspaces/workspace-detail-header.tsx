@@ -144,6 +144,9 @@ export function WorkspaceDetailHeaderSlot({
       </HeaderLeftExtraSlot>
       <HeaderRightSlot>
         <div className="flex shrink-0 items-center gap-0.5">
+          {!isMobile && attentionChatId && (
+            <MarkAttentionDone workspace={workspace} chat={attentionChatId} />
+          )}
           <RunScriptButton workspaceId={workspaceId} />
           <div data-header-inline="create-pr" className="hidden @[48rem]/header:flex">
             {prAction(false)}
@@ -160,8 +163,8 @@ export function WorkspaceDetailHeaderSlot({
             onArchiveRequest={onArchiveRequest}
             statusContent={(isInline) => (
               <>
-                {attentionChatId && (
-                  <MarkAttentionDone workspace={workspace} chat={attentionChatId} />
+                {isMobile && attentionChatId && (
+                  <MarkAttentionDone workspace={workspace} chat={attentionChatId} menu />
                 )}
                 {!isInline('create-pr') && prAction(true)}
                 {!isInline('issue') && (

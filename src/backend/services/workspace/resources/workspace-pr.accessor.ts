@@ -148,6 +148,7 @@ export function serializeWorkspacePR(pr: WorkspacePRRow): WorkspacePullRequest {
     syncedAt: pr.syncedAt?.toISOString() ?? null,
     completionDismissed: pr.completionDismissed,
     revision: pr.revision,
+    transitionSequence: pr.transitionSequence,
   };
 }
 
@@ -371,6 +372,7 @@ class WorkspacePRAccessor {
         await tx.$executeRaw`UPDATE "AgentSession"
           SET "inferredAction" = NULL, "actionSourceHash" = NULL, "actionTurnId" = NULL, "actionContext" = NULL
           WHERE "workspaceId" = ${row.workspaceId} AND "actionTurnId" IS NOT NULL
+            AND COALESCE(json_extract("inferredAction", '$.kind'), '') NOT IN ('reply', 'recovery')
             AND ${row.id} IN (SELECT value FROM json_each("actionContext", '$.prIds'))`;
       }
       if (!config.enabled) {

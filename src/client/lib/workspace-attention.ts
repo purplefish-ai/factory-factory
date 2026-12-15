@@ -1,4 +1,5 @@
 import {
+  findWorkspaceSessionRuntimeError,
   isSessionSummaryWorking,
   selectActionSession,
   selectPendingSession,
@@ -70,4 +71,33 @@ function attentionTime(row: AttentionRow) {
 
 export function compareAttention(a: AttentionRow, b: AttentionRow) {
   return attentionTime(a) - attentionTime(b) || a.id.localeCompare(b.id);
+}
+
+/** Dismiss only the visible chat. Never consume a pending interactive request. */
+export function attentionDismissal(row: AttentionRow, chat?: string | null) {
+  if (row.kanbanColumn !== 'WAITING' || row.pendingRequestType) {
+    return null;
+  }
+  const sessions = row.sessionSummaries ?? [];
+  const key = row.statusReason?.dismissKey ?? null;
+  const errorChat =
+    row.statusReason?.code === 'SESSION_ERROR'
+      ? findWorkspaceSessionRuntimeError(sessions)?.sessionId
+      : undefined;
+  if (errorChat && chat != null && chat !== errorChat) {
+    return null;
+  }
+  const selected = errorChat ?? chat;
+  const owner =
+    selected == null
+      ? (selectActionSession(sessions) ?? sessions[0])
+      : sessions.find((s) => s.sessionId === selected);
+  if (!owner) {
+    return null;
+  }
+  const turnId = owner.inferredAction?.turnId ?? null;
+  if (row.statusReason.code === 'TURN_ACTION' ? !turnId : !key) {
+    return null;
+  }
+  return { sessionId: owner.sessionId, turnId, key };
 }

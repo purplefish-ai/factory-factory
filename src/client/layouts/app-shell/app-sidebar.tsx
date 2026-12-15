@@ -1,4 +1,5 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
+import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
 import { GearIcon } from '@phosphor-icons/react/dist/csr/Gear';
 import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
@@ -184,6 +185,7 @@ function EmptyPlaceholder({ text }: { text: string }) {
 }
 
 function WorkspaceGroup({
+  collapsible = false,
   offset,
   label,
   indicator,
@@ -195,6 +197,7 @@ function WorkspaceGroup({
 }: {
   unreadMailCounts?: Record<string, number>;
   label: string;
+  collapsible?: boolean;
   /** Beside the label, such as Waiting's needs-you icon. */
   indicator?: ReactNode;
   workspaces: ServerWorkspace[];
@@ -203,29 +206,52 @@ function WorkspaceGroup({
   offset: number;
   emptyText: string;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const open = !collapsible || expanded || workspaces.length === 0;
+  // Keep the current workspace reachable without expanding the whole history.
+  const rows = open ? workspaces : workspaces.filter((ws) => ws.id === currentWorkspaceId);
   return (
     <SidebarGroup>
-      <SidebarGroupLabel className="gap-1.5">
-        {label}
-        {indicator}
-      </SidebarGroupLabel>
-      <SidebarGroupContent>
-        {workspaces.length === 0 ? (
-          <EmptyPlaceholder text={emptyText} />
-        ) : (
-          <SidebarMenu>
-            {workspaces.map((ws, index) => (
-              <SidebarWorkspaceItem
-                key={ws.id}
-                workspace={ws}
-                unreadCount={unreadMailCounts?.[ws.id]}
-                projectSlug={projectSlug}
-                activePosition={ws.id === currentWorkspaceId ? offset + index : undefined}
-              />
-            ))}
-          </SidebarMenu>
-        )}
-      </SidebarGroupContent>
+      {collapsible && workspaces.length > 0 ? (
+        <SidebarGroupLabel asChild>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setExpanded(!expanded)}
+            className="gap-1.5 hover:bg-sidebar-accent"
+          >
+            {label}
+            <CaretRightIcon
+              aria-hidden
+              className={cn('transition-transform', open && 'rotate-90')}
+            />
+          </button>
+        </SidebarGroupLabel>
+      ) : (
+        <SidebarGroupLabel className="gap-1.5">
+          {label}
+          {indicator}
+        </SidebarGroupLabel>
+      )}
+      {(open || rows.length > 0) && (
+        <SidebarGroupContent>
+          {workspaces.length === 0 ? (
+            <EmptyPlaceholder text={emptyText} />
+          ) : (
+            <SidebarMenu>
+              {rows.map((ws, index) => (
+                <SidebarWorkspaceItem
+                  key={ws.id}
+                  workspace={ws}
+                  unreadCount={unreadMailCounts?.[ws.id]}
+                  projectSlug={projectSlug}
+                  activePosition={ws.id === currentWorkspaceId ? offset + index : undefined}
+                />
+              ))}
+            </SidebarMenu>
+          )}
+        </SidebarGroupContent>
+      )}
     </SidebarGroup>
   );
 }
@@ -295,7 +321,9 @@ function WorkspaceGroups({
         {...groupProps}
       />
       <WorkspaceGroup
+        key={selectedProjectSlug}
         label="Done"
+        collapsible
         offset={waiting.length + working.length}
         workspaces={done}
         emptyText="No completed workspaces"

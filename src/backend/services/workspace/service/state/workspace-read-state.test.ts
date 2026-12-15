@@ -569,3 +569,103 @@ it('projects one decision across chats until a structured request arrives', () =
   );
   expect(store.getByWorkspaceId('decisions')?.statusReason.label).toBe('Choose region 0');
 });
+
+describe('priority inbox handoffs', () => {
+  const reply = {
+    kind: 'reply' as const,
+    turnId: 'answer',
+    text: 'Three risks found',
+    timestamp: idle.updatedAt,
+    sourceMessageId: 'm',
+  };
+  function project(source: WorkspaceDerivedStateSource, session: SessionSummary, pending = false) {
+    return assembleWorkspaceDerivedState(
+      toWorkspaceDerivedStateInput(source, {
+        sessionSummaries: [session],
+        sessionIsWorking: false,
+        pendingRequestType: pending ? 'permission_request' : null,
+        flowState:
+          source.prState === 'OPEN'
+            ? { ...flowState, phase: 'READY', ciObservation: 'CHECKS_PASSED' }
+            : flowState,
+      }),
+      { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+    );
+  }
+
+  it('keeps a completed answer visible until dismissed even with no PR or changes', () => {
+    expect(project(raw, { ...idle, inferredAction: reply })).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'TURN_ACTION', label: reply.text },
+    });
+    expect(project(raw, idle).kanbanColumn).toBe('DONE');
+  });
+
+  it('acknowledges the underlying diff and reopens for new edits, replies and requests', () => {
+    const dirty = {
+      ...raw,
+      gitStats: { total: 1, additions: 5, deletions: 0, hasUncommitted: true },
+    };
+    const key = project(dirty, { ...idle, inferredAction: reply }).statusReason.dismissKey;
+    expect(key).toBeTruthy();
+    const cleared = { ...idle, dismissedAttentionKey: key };
+    expect(project(dirty, cleared).kanbanColumn).toBe('DONE');
+    expect(
+      project({ ...dirty, gitStats: { ...dirty.gitStats, additions: 6 } }, cleared).kanbanColumn
+    ).toBe('WAITING');
+    const followUp = {
+      ...reply,
+      turnId: 'follow-up',
+      sourceMessageId: 'next-message',
+      timestamp: new Date(Date.parse(reply.timestamp) + 1000).toISOString(),
+    };
+    expect(project(dirty, { ...cleared, inferredAction: followUp }).kanbanColumn).toBe('WAITING');
+    expect(project(dirty, cleared, true).statusReason.code).toBe('NEEDS_PERMISSION');
+  });
+
+  it('ignores unchanged PR polls and reopens for a new event', () => {
+    const pr = {
+      id: 'linked',
+      url: 'https://github.com/org/project/pull/7',
+      number: 7,
+      state: 'OPEN' as const,
+      reviewState: null,
+      ciStatus: 'SUCCESS' as const,
+      hasMergeConflict: false,
+      title: null,
+      headRefName: null,
+      baseRefName: null,
+      syncedAt: null,
+      revision: 1,
+      transitionSequence: 3,
+    };
+    const active = { ...raw, prState: pr.state, prs: [pr] };
+    for (const prs of [undefined, []]) {
+      const partial = project({ ...active, prs }, idle);
+      expect(partial.kanbanColumn).toBe('WAITING');
+      expect(partial.statusReason.dismissKey).toBeUndefined();
+    }
+    const cleared = {
+      ...idle,
+      dismissedAttentionKey: project(active, idle).statusReason.dismissKey,
+    };
+    expect(
+      project({ ...active, prs: [{ ...pr, revision: 2, syncedAt: idle.updatedAt }] }, cleared)
+        .kanbanColumn
+    ).toBe('DONE');
+    expect(
+      project({ ...active, prs: [{ ...pr, transitionSequence: 4 }] }, cleared).kanbanColumn
+    ).toBe('WAITING');
+  });
+
+  it('finishes delegated merges quietly and keeps follow-ups and recovery steps visible', () => {
+    const merged = { ...raw, prState: 'MERGED' as const };
+    expect(
+      project(merged, { ...idle, inferredAction: { ...reply, delegatedMerge: true } }).kanbanColumn
+    ).toBe('DONE');
+    expect(project(merged, { ...idle, inferredAction: reply }).kanbanColumn).toBe('WAITING');
+    expect(
+      project(merged, { ...idle, inferredAction: { ...reply, kind: 'recovery' } }).kanbanColumn
+    ).toBe('WAITING');
+  });
+});

@@ -13,6 +13,7 @@ import type { WorkspaceSummary } from '@/shared/workspace-summary';
 /** Normalized persisted fields shared by HTTP reads and accepted snapshot state. */
 export interface WorkspaceDerivedStateSource extends Pick<
   WorkspaceDerivedStateInput,
+  | 'prs'
   | 'prSummary'
   | 'prUrl'
   | 'prState'
@@ -50,6 +51,8 @@ export function toWorkspaceDerivedStateInput(
   source: WorkspaceDerivedStateSource,
   runtime: WorkspaceDerivedRuntimeInput
 ): WorkspaceDerivedStateInput {
+  const action = selectActionSession(runtime.sessionSummaries)?.inferredAction;
+  const error = findWorkspaceSessionRuntimeError(runtime.sessionSummaries);
   return {
     lifecycle: source.status,
     archiveIncomplete: source.archiveIncomplete === true,
@@ -65,8 +68,18 @@ export function toWorkspaceDerivedStateInput(
     sessionIsWorking: runtime.sessionIsWorking,
     pendingRequestType: runtime.pendingRequestType,
     onlyBackgroundWork: hasOnlyBackgroundWork(runtime.sessionSummaries),
-    inferredAction: selectActionSession(runtime.sessionSummaries)?.inferredAction?.text,
-    hasSessionRuntimeError: Boolean(findWorkspaceSessionRuntimeError(runtime.sessionSummaries)),
+    inferredAction: action?.text,
+    delegatedMerge: action?.kind === 'reply' && action.delegatedMerge,
+    dismissedKeys: runtime.sessionSummaries.flatMap((s) =>
+      s.dismissedAttentionKey ? [s.dismissedAttentionKey] : []
+    ),
+    prs: source.prs,
+    errorIdentity: error && [
+      error.sessionId,
+      runtime.sessionSummaries.find((s) => s.sessionId === error.sessionId)?.updatedAt ??
+        error.message,
+    ],
+    hasSessionRuntimeError: Boolean(error),
     isSessionStarting: hasStartingSessionSummary(runtime.sessionSummaries),
     ratchetEnabled: source.ratchetEnabled,
     hasMergeConflict: source.hasMergeConflict,

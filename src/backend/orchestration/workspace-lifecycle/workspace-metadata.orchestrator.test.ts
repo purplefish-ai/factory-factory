@@ -4,7 +4,7 @@ import type { HistoryMessage } from '@/shared/acp-protocol';
 import { deferred } from '@/test-utils/deferred';
 import { WorkspaceMetadataOrchestrator } from './workspace-metadata.orchestrator';
 
-function setup() {
+function setup(metadataEnabled = true) {
   let now = 1000;
   const history: HistoryMessage[] = [
     { type: 'user' as const, content: 'Fix login errors', timestamp: '1' },
@@ -16,6 +16,7 @@ function setup() {
     sidebarSummary: 'Investigating login',
   };
   const dependencies = {
+    metadataEnabled,
     findSession: vi.fn().mockResolvedValue({
       id: 's',
       workspaceId: 'w',
@@ -596,3 +597,30 @@ it('accepts a delayed action against its rehydrated transcript row', async () =>
     expect.objectContaining({ sourceMessageId: 'provider-123', timestamp: finalReply.timestamp })
   );
 });
+
+it.each([true, false])(
+  'hands off a human answer before optional summarization (enabled=%s)',
+  async (enabled) => {
+    const { service, dependencies, history, result } = setup(enabled);
+    history.push({ ...finalReply, content: 'Two wrappers need fixing.' });
+    await service.schedule('s');
+    expect(dependencies.reserveAction).toHaveBeenCalledWith(
+      's',
+      expect.objectContaining({
+        replyAt: finalReply.timestamp,
+        sourceMessageId: finalReply.uuid,
+        delegatedMerge: false,
+      })
+    );
+    await service.run(signal());
+    if (enabled) {
+      expect(dependencies.acceptAction).toHaveBeenCalledWith(
+        's',
+        expect.anything(),
+        expect.objectContaining({ kind: 'reply', text: result.sidebarSummary })
+      );
+    } else {
+      expect(dependencies.generate).not.toHaveBeenCalled();
+    }
+  }
+);

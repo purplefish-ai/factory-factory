@@ -1,5 +1,31 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
 import { SessionStoreRegistry } from './session-store-registry';
+
+it('counts only human messages when checking for a newer prompt', () => {
+  const registry = new SessionStoreRegistry();
+  const store = registry.getOrCreate('one');
+  const notification = {
+    id: `${WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX}1`,
+    text: 'Status update',
+    timestamp: '2026-02-24T12:00:00.000Z',
+    settings: {
+      selectedModel: null,
+      reasoningEffort: null,
+      thinkingEnabled: false,
+      planModeEnabled: false,
+    },
+  };
+  store.queue.push(notification);
+  expect(registry.getQueueLength('one', { humanOnly: true, includeDispatching: true })).toBe(0);
+  store.queue.push({
+    ...notification,
+    id: 'human',
+    text: 'Explain this marker: <!-- workspace-mail-wake-w:1 -->',
+  });
+  expect(registry.getQueueLength('one', { humanOnly: true })).toBe(1);
+  expect(registry.getQueueLength('one')).toBe(2);
+});
 
 describe('SessionStoreRegistry history retry cooldowns', () => {
   let nowMs = Date.parse('2026-02-24T12:00:00.000Z');

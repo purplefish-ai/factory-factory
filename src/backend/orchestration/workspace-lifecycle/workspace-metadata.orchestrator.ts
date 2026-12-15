@@ -4,6 +4,7 @@ import {
   buildWorkspaceMetadataInput,
   workspaceActionTarget,
   actionPRReferences,
+  delegatesMerge,
   metadataMessageId,
 } from '@/backend/prompts/workspace-metadata';
 import { SERVICE_INTERVAL_MS, SERVICE_LIMITS } from '@/backend/services/constants';
@@ -13,6 +14,7 @@ import type { generateWorkspaceMetadata, SessionDataService } from '@/backend/se
 import type { workspaceDataService } from '@/backend/services/workspace';
 import type { HistoryMessage } from '@/shared/acp-protocol';
 import {
+  isSafeAttentionLabel,
   validateWorkspaceAction,
   WorkspaceMetadataResultSchema,
   type WorkspaceMetadataResult,
@@ -36,6 +38,7 @@ interface Dependencies extends Pick<
   SessionDataService,
   'reserveAction' | 'acceptAction' | 'releaseAction'
 > {
+  metadataEnabled?: boolean;
   canInfer(sessionId: string): boolean;
   findSession(id: string): Promise<{
     workspaceId: string;
@@ -161,13 +164,35 @@ export class WorkspaceMetadataOrchestrator {
       return;
     }
     const target = workspaceActionTarget(snapshot);
-    return target
-      ? { turnId: randomUUID(), ...target, ...actionPRReferences(snapshot) }
-      : undefined;
+    const final = snapshot.at(-1);
+    if (!target || !final) {
+      return;
+    }
+    const time = Date.parse(final.timestamp);
+    const prompt = snapshot.findLast((row) => row.type === 'user')?.content ?? '';
+    return {
+      turnId: randomUUID(),
+      ...target,
+      ...actionPRReferences(snapshot),
+      replyAt: new Date(Number.isFinite(time) ? time : this.now()).toISOString(),
+      delegatedMerge: delegatesMerge(prompt),
+    };
+  }
+
+  private superseded(
+    latest: { sessionId: string; sequence: number } | undefined,
+    sessionId: string,
+    sequence: number,
+    hasReply: boolean
+  ) {
+    return latest && latest.sequence > sequence && (!hasReply || latest.sessionId === sessionId);
   }
 
   async schedule(sessionId: string, initialOnly = false): Promise<void> {
     const sequence = ++this.sequence;
+    if (this.dependencies.metadataEnabled === false && initialOnly) {
+      return;
+    }
     if (this.skipInitial(sessionId, initialOnly)) {
       return;
     }
@@ -182,17 +207,17 @@ export class WorkspaceMetadataOrchestrator {
       if (source && (await this.dependencies.reserveAction(sessionId, source))) {
         reservedTurn = source.turnId;
       }
+      // Publishing a handoff never depends on the optional summary model.
+      if (this.dependencies.metadataEnabled === false) {
+        return;
+      }
       const session = await this.dependencies.findSession(sessionId);
       if (this.stopped || !session || (this.pending.get(sessionId)?.sequence ?? 0) > sequence) {
         return;
       }
       const latest = this.latestSchedules.get(session.workspaceId);
       const actionSource = reservedTurn ? source : undefined;
-      if (
-        latest &&
-        latest.sequence > sequence &&
-        (!actionSource || latest.sessionId === sessionId)
-      ) {
+      if (this.superseded(latest, sessionId, sequence, Boolean(actionSource))) {
         return;
       }
       this.rememberSession(sessionId, session.workspaceId);
@@ -400,7 +425,7 @@ export class WorkspaceMetadataOrchestrator {
       return;
     }
     if (entry.actionSource) {
-      if (!(await this.acceptAction(entry, entry.actionSource, action))) {
+      if (!(await this.acceptAction(entry, entry.actionSource, action, result.sidebarSummary))) {
         await this.release(entry.sessionId, entry.actionSource.turnId);
       }
       entry.actionSource = undefined;
@@ -411,7 +436,8 @@ export class WorkspaceMetadataOrchestrator {
   private async acceptAction(
     entry: Pending,
     source: NonNullable<Pending['actionSource']>,
-    candidate: unknown
+    candidate: unknown,
+    label: string
   ) {
     const final = entry.history.at(-1);
     if (final?.type !== 'assistant' || !this.dependencies.canInfer(entry.sessionId)) {
@@ -422,7 +448,10 @@ export class WorkspaceMetadataOrchestrator {
     if (current.length && latest?.sourceHash !== source.sourceHash) {
       return false;
     }
-    const action = validateWorkspaceAction(candidate, final.content);
+    const action =
+      candidate == null && isSafeAttentionLabel(label)
+        ? { kind: 'reply' as const, text: label }
+        : validateWorkspaceAction(candidate, final.content);
     if (!action) {
       return false;
     }

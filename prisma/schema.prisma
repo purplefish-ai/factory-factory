@@ -577,6 +577,8 @@ model AgentSession {
   actionSourceHash    String?
   actionContext       Json? // Current transcript target and the attached PR identities for this turn
   inferredAction      Json?
+  // Acknowledged turn and workspace facts, independent of transcript and activity clocks.
+  attentionDismissal  Json?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

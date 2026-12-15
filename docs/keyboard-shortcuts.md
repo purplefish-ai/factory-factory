@@ -10,6 +10,8 @@ Commands share handlers with keyboard shortcuts.
   `Shift+↑` and `Shift+↓` do the same.
 - `Alt+Shift+↑` and `Alt+Shift+↓` visit the previous or next item in Needs
   attention, including recovery steps and other chats in the current workspace.
+- `Alt+Shift+Enter` marks the current item done and advances to the next one in
+  Needs attention.
 - `Alt+[` / `Alt+]`: previous / next chat.
 - In a focused terminal on macOS, Option+Left and Option+Right move by a word in
   shells that bind Meta+B and Meta+F to word movement.

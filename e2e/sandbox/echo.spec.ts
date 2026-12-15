@@ -23,3 +23,32 @@ test('a user creates a workspace and gets the scripted agent reply', async ({ pa
   // The user's message and the agent's echo of it: a reply that never came would leave one.
   await expect(conversation.getByText(message, { exact: true })).toHaveCount(2);
 });
+
+test('a completed answer stays available until marked done and can be restored', async ({
+  page,
+}) => {
+  await openBoard(page, readSandbox());
+  await launchWorkspace(page, 'Inboxlark report', /inboxlark/i);
+  const row = page
+    .locator('[data-sidebar="content"]')
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('link', { name: /inboxlark/i }),
+    });
+  const check = row.getByRole('button', { name: 'Mark done' });
+  await expect(check).toBeVisible({ timeout: 30_000 });
+  await row.getByRole('link').click();
+  await expect(row.getByRole('img', { name: 'Unread request' })).toHaveCount(0);
+  await check.click();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(check).toBeVisible();
+  await check.click();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await sendMessage(page, 'A second report');
+  await expect(check).toBeVisible({ timeout: 30_000 });
+});

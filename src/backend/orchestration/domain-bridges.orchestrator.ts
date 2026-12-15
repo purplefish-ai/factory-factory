@@ -63,6 +63,7 @@ import {
   type workspaceStateMachine,
 } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
+import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
 export type BridgeServices = PRMonitoringServices & {
   workspaceMetadata?: {
@@ -254,8 +255,13 @@ export function configureDomainBridges(services: BridgeServices): void {
     },
   });
   sessionPromptTurnCompletionService.setHandler((sessionId, completedReply) => {
-    if (completedReply) {
-      void services.workspaceMetadata?.schedule(sessionId);
+    if (completedReply && services.workspaceMetadata) {
+      const { humanTurn } = workspaceMetadataTranscript(
+        sessionDomainService.getTranscriptSnapshot(sessionId)
+      );
+      if (humanTurn) {
+        void services.workspaceMetadata.schedule(sessionId);
+      }
     }
     return sessionDispatchService.tryDispatchNextMessage(sessionId, {
       bypassTurnInProgressBackoff: true,

@@ -1,9 +1,14 @@
 import { SERVICE_LIMITS } from '@/backend/services/constants';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
+import { isWorkspaceNotificationId } from '@/shared/workspace-notifications';
 import { recordPRUpdateOutcome } from './session-pr-update';
 import type { SessionStore } from './session-store.types';
 import { removeTranscriptMessageById } from './session-transcript';
+
+export function isHumanQueuedMessage(message: QueuedMessage) {
+  return !message.source && !isWorkspaceNotificationId(message.id);
+}
 
 export function visibleQueue(store: SessionStore): QueuedMessage[] {
   return [...(store.dispatching?.keys() ?? []), ...store.queue];

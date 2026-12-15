@@ -82,6 +82,7 @@ describe('shortcut focus guards', () => {
     ['workspace.next', { key: 'ArrowDown', shiftKey: true }],
     ['workspace.previous', { key: 'ArrowUp', shiftKey: true }],
     ['workspace.nextNeedsInput', { key: 'ArrowDown', altKey: true, shiftKey: true }],
+    ['workspace.doneAndNext', { key: 'Enter', altKey: true, shiftKey: true }],
     ['workspace.previousNeedsInput', { key: 'ArrowUp', altKey: true, shiftKey: true }],
   ] as const)('allows %s (%o) from an empty chat composer only', (id, chord) => {
     const event = dispatch('<textarea data-chat-composer></textarea>', chord);

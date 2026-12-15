@@ -40,7 +40,9 @@ vi.mock('./workspace-item-content', () => ({
 }));
 
 const workspaces = ['ws-1', 'ws-2', 'ws-3'].map((workspaceId) =>
-  projectSnapshotToWorkspace(makeWorkspaceSnapshotEntry({ workspaceId, name: workspaceId }))
+  projectSnapshotToWorkspace(
+    makeWorkspaceSnapshotEntry({ workspaceId, name: workspaceId, kanbanColumn: 'WORKING' })
+  )
 );
 const navData: AppNavigationData = {
   projects: [],
@@ -220,6 +222,35 @@ async function renderSidebar(data: AppNavigationData) {
   return { container, rerender, unmount: () => act(() => root.unmount()) };
 }
 
+it('starts with Done collapsed and lets the user reveal completed rows', async () => {
+  const done = { ...workspaces[0]!, kanbanColumn: 'DONE' as const };
+  const view = await renderSidebar({ ...navData, serverWorkspaces: [done] });
+  try {
+    const toggle = view.container.querySelector<HTMLButtonElement>(
+      'button[data-sidebar="group-label"]'
+    );
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.textContent).not.toContain(done.name);
+    await act(() => toggle?.click());
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.textContent).toContain(done.name);
+    await view.rerender({
+      ...navData,
+      selectedProjectSlug: 'beta',
+      selectedProjectId: 'beta-id',
+      serverWorkspaces: [{ ...done, projectId: 'beta-id' }],
+    });
+    expect(view.container.textContent).not.toContain(done.name);
+    expect(
+      view.container
+        .querySelector('button[data-sidebar="group-label"]')
+        ?.getAttribute('aria-expanded')
+    ).toBe('false');
+  } finally {
+    await view.unmount();
+  }
+});
+
 it('reveals the same active workspace after a row is inserted above it', async () => {
   const scroll = vi.fn();
   const previous = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollIntoView');
@@ -246,6 +277,16 @@ it('reveals the same active workspace after a row is inserted above it', async (
     expect(scroll).toHaveBeenCalledTimes(2);
   } finally {
     await view.unmount();
+  }
+});
+
+it('keeps the empty Done group visible without a toggle', async () => {
+  const { container, unmount } = await renderSidebar({ ...navData, serverWorkspaces: [] });
+  try {
+    expect(container.textContent).toContain('No completed workspaces');
+    expect(container.querySelector('button[data-sidebar="group-label"]')).toBeNull();
+  } finally {
+    await unmount();
   }
 });
 

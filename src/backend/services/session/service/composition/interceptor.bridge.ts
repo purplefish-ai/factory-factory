@@ -6,6 +6,7 @@ import type {
   ChatMessage,
   HistoryMessage,
 } from '@/shared/acp-protocol';
+import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { sessionService } from './session-services';
 
 /**
@@ -67,8 +68,12 @@ function mapTranscriptEntryToHistory(entry: ChatMessage): HistoryMessage[] {
 }
 
 export const sessionInterceptorBridge: SessionInterceptorBridge = {
-  getSessionConversationHistory: (sessionId, _workingDir) =>
-    sessionDomainService.getTranscriptSnapshot(sessionId).flatMap(mapTranscriptEntryToHistory),
+  getSessionConversationHistory: (sessionId, _workingDir) => {
+    const { rows } = workspaceMetadataTranscript(
+      sessionDomainService.getTranscriptSnapshot(sessionId)
+    );
+    return rows.flatMap(mapTranscriptEntryToHistory);
+  },
   isSessionRunning: (sessionId) => acpRuntimeManager.isSessionRunning(sessionId),
   sendSessionMessage: (sessionId, message) => sessionService.sendSessionMessage(sessionId, message),
 };

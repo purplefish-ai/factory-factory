@@ -527,7 +527,7 @@ export const KanbanCard = memo(function KanbanCard({
             {description}
           </p>
         )}
-        {chip.code === 'TURN_ACTION' && !selectionMode ? (
+        {(chip.code === 'TURN_ACTION' || chip.dismissKey) && !selectionMode ? (
           <div className="flex min-w-0 items-center justify-between gap-1">
             <KanbanStatusChip statusReason={chip} />
             <MarkAttentionDone workspace={workspace} />

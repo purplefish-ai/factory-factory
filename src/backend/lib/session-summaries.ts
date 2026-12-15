@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { configService } from '@/backend/services/config.service';
 import { hasSecretQuestion, isSecretQuestion } from '@/shared/acp-protocol/question-input';
 import { hasAgentBackgroundWork } from '@/shared/acp-protocol/subagents';
@@ -39,7 +40,13 @@ interface SessionLike {
   status: DbSessionStatus;
   actionTurnId?: string | null;
   inferredAction?: unknown;
+  attentionDismissal?: unknown;
 }
+
+const dismissalSchema = z.object({
+  turnId: z.string().nullable(),
+  key: z.string().nullable(),
+});
 
 function pendingTarget(
   request: PendingRequestSummaryInput | undefined,
@@ -76,11 +83,16 @@ export function buildWorkspaceSessionSummaries(
     const runtime = getRuntimeSnapshot(session.id);
     const pendingRequest = pendingRequests.get(session.id);
     const pendingRequestType = pendingRequest ? getPendingRequestType(pendingRequest) : null;
-    const inferredAction =
-      session.inferredAction &&
+    const dismissal = dismissalSchema.safeParse(session.attentionDismissal).data;
+    const action =
       !pendingRequest &&
-      configService.getWorkspaceMetadataConfig().enabled
+      session.inferredAction &&
+      (!session.actionTurnId || dismissal?.turnId !== session.actionTurnId)
         ? WorkspaceSessionSummarySchema.shape.inferredAction.safeParse(session.inferredAction).data
+        : null;
+    const inferredAction =
+      action && (action.kind === 'reply' || configService.getWorkspaceMetadataConfig().enabled)
+        ? action
         : null;
     const backgroundTaskCount = runtime.work?.backgroundTasks.length ?? 0;
     return {
@@ -99,6 +111,7 @@ export function buildWorkspaceSessionSummaries(
       lastExit: runtime.lastExit ?? null,
       errorMessage: runtime.errorMessage ?? null,
       pendingRequestType,
+      ...(dismissal?.key && { dismissedAttentionKey: dismissal.key }),
       ...(inferredAction
         ? { inferredAction: { ...inferredAction, turnId: session.actionTurnId ?? undefined } }
         : {}),

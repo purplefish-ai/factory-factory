@@ -5,6 +5,7 @@ import {
 } from '@/shared/workspace-conversation-summary';
 import {
   actionPRReferences,
+  delegatesMerge,
   metadataMessageId,
   buildWorkspaceMetadataInput,
   WORKSPACE_METADATA_INSTRUCTIONS,
@@ -137,4 +138,23 @@ it('ignores rebuilt row IDs for summaries and issue numbers for PR attribution',
   };
   expect(metadataMessageId({ ...message, uuid: 'row' })).toBe(metadataMessageId(message));
   expect(actionPRReferences([message]).prNumbers).toEqual([4, 6]);
+});
+
+it.each([
+  ['Great, create a PR and merge when green.', true],
+  ['Create a PR. Merge when green with no outstanding comments.', true],
+  ['Please merge it.', true],
+  ['Could you please merge this PR?', true],
+  ['Please merge #42 when CI passes.', true],
+  ['Please do not create a PR and merge it.', false],
+  ["Don't push, then merge when green.", false],
+  ['Should we create a PR and merge it?', false],
+  ['Merge it?', false],
+  ['Should we merge it?', false],
+  ['How do I create a PR and merge it?', false],
+  ['Please do not merge it.', false],
+  ['How does the merge queue work?', false],
+  ['What are our options?', false],
+] as const)('recognizes explicit merge delegation in %s', (prompt, expected) => {
+  expect(delegatesMerge(prompt)).toBe(expected);
 });

@@ -77,6 +77,7 @@ export const WorkspaceStatusReasonSchema = z.object({
   label: z.string(),
   tone: z.enum(WORKSPACE_STATUS_REASON_TONES),
   needsUser: z.boolean(),
+  dismissKey: z.string().optional(),
 });
 
 export const WorkspaceParentSchema = z.object({

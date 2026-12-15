@@ -453,3 +453,144 @@ it('marks only the displayed inference done, even after a transcript reload or l
   expect(await data.dismissInferredAction('one', first.turnId)).toBe(false);
   expect((await get('one'))?.inferredAction).toEqual(action);
 });
+
+it('publishes a human answer immediately, even if classification fails, and fences Done and Undo', async () => {
+  const {
+    services: { sessionDataService: data },
+  } = createDefaultApplicationDependencies();
+  const read = async () =>
+    buildWorkspaceSessionSummaries(
+      await agentSessionAccessor.findByWorkspaceId('w'),
+      () => ({
+        phase: 'idle',
+        processState: 'alive',
+        activity: 'IDLE',
+        updatedAt: action.timestamp,
+      }),
+      new Map()
+    ).find((s) => s.sessionId === 'one');
+  const source = { ...first, replyAt: action.timestamp };
+  await data.reserveAction('one', source);
+  await data.releaseAction('one', source.turnId);
+  expect((await read())?.inferredAction).toMatchObject({
+    kind: 'reply',
+    text: 'Answer ready',
+    turnId: first.turnId,
+    sourceMessageId: first.sourceMessageId,
+  });
+  const token = await data.markAttentionDone('one', first.turnId, 'diff');
+  expect(token).toBeTruthy();
+  expect(await data.acceptAction('one', source, action)).toBe(true);
+  expect((await read())?.inferredAction).toBeUndefined();
+  expect((await read())?.dismissedAttentionKey).toBe('diff');
+  expect(await data.undoAttentionDone('one', token!)).toBe(true);
+  expect((await read())?.inferredAction).toMatchObject(action);
+  const again = await data.markAttentionDone('one', first.turnId, 'diff');
+  expect(await data.undoAttentionDone('one', token!)).toBe(false);
+  await data.reserveAction('one', { ...next, replyAt: action.timestamp });
+  expect(await data.undoAttentionDone('one', again!)).toBe(false);
+  expect(await data.markAttentionDone('one', first.turnId, null)).toBeNull();
+  expect((await read())?.inferredAction?.turnId).toBe(next.turnId);
+  expect((await read())?.dismissedAttentionKey).toBeUndefined();
+});
+
+it('undoes a new review without reopening an answer already marked done', async () => {
+  const {
+    services: { sessionDataService: data },
+  } = createDefaultApplicationDependencies();
+  await data.reserveAction('one', { ...first, replyAt: action.timestamp });
+  const answer = await data.markAttentionDone('one', first.turnId, 'diff');
+  const review = await data.markAttentionDone('one', null, 'new-review');
+  expect(await data.undoAttentionDone('one', review!)).toBe(true);
+  expect((await agentSessionAccessor.findById('one'))?.attentionDismissal).toEqual({
+    turnId: first.turnId,
+    key: 'diff',
+  });
+  expect(await data.undoAttentionDone('one', answer!)).toBe(false);
+});
+
+it('can dismiss a workspace review without a turn and undo without changing activity', async () => {
+  const {
+    services: { sessionDataService: data },
+  } = createDefaultApplicationDependencies();
+  const original = await agentSessionAccessor.findById('one');
+  const token = await data.markAttentionDone('one', null, 'review');
+  expect(await agentSessionAccessor.findById('one')).toMatchObject({
+    updatedAt: original?.updatedAt,
+    attentionDismissal: { turnId: null, key: 'review', token },
+  });
+  expect(await data.undoAttentionDone('one', token!)).toBe(true);
+  expect((await agentSessionAccessor.findById('one'))?.attentionDismissal).toBeNull();
+});
+
+it('keeps a post-merge recovery step through the terminal PR observation', async () => {
+  const source = { ...first, replyAt: action.timestamp, delegatedMerge: true, prNumbers: [1] };
+  await agentSessionAccessor.reserveAction('one', source);
+  await agentSessionAccessor.acceptAction('one', source, {
+    ...action,
+    kind: 'reply',
+    text: 'Merged',
+  });
+  expect((await agentSessionAccessor.findById('one'))?.inferredAction).toMatchObject({
+    kind: 'reply',
+    delegatedMerge: true,
+    text: 'Merged',
+  });
+  await workspacePrSnapshotService.acceptMonitoredObservation({
+    target: { workspaceId: 'w', prId: 'pr' },
+    expectedPrRevision: 0,
+    expectedEventEpoch: 0,
+    observation: { ...redObservation, prState: 'MERGED' },
+  });
+  const recovery = { ...action, kind: 'recovery' as const, text: 'Restart the existing project' };
+  expect(await agentSessionAccessor.acceptAction('one', source, recovery)).toBe(true);
+  expect((await agentSessionAccessor.findById('one'))?.inferredAction).toEqual(recovery);
+});
+
+it('retains an answer across transcript hydration with an automated merge confirmation', async () => {
+  const { services, lifecycle } = createDefaultApplicationDependencies();
+  const { sessionDomainService: domain, workspaceMetadata, sessionDataService: data } = services;
+  const prompt = {
+    type: 'user' as const,
+    content: 'What did the audit find?',
+    timestamp: '2026-12-14T10:00:00.000Z',
+  };
+  const answer = {
+    type: 'assistant' as const,
+    content: 'Two issues need attention.',
+    timestamp: action.timestamp,
+  };
+  const hydrate = (uuid: string) =>
+    domain.replaceTranscript(
+      'one',
+      buildTranscriptFromHistory([
+        prompt,
+        { ...answer, uuid },
+        {
+          ...prompt,
+          content: '<!-- factory-factory-pr-event:batch -->\nPR #1 merged.',
+          timestamp: '2026-12-14T10:02:00.000Z',
+        },
+        { ...answer, content: 'Merge confirmed.', timestamp: '2026-12-14T10:03:00.000Z' },
+      ]),
+      { historySource: 'jsonl' }
+    );
+  try {
+    domain.replaceTranscript('one', buildTranscriptFromHistory([prompt, answer]));
+    await workspaceMetadata?.schedule('one');
+    const saved = await agentSessionAccessor.findById('one');
+    expect(saved?.inferredAction).toMatchObject({ kind: 'reply', text: 'Answer ready' });
+    lifecycle.eventCollector.start();
+    const token = await data.markAttentionDone('one', saved!.actionTurnId!, null);
+    hydrate('restored');
+    expect(await data.undoAttentionDone('one', token!)).toBe(true);
+    expect(await agentSessionAccessor.findById('one')).toMatchObject({
+      inferredAction: { kind: 'reply', sourceMessageId: 'restored-1' },
+      actionTurnId: saved?.actionTurnId,
+    });
+  } finally {
+    lifecycle.eventCollector.stop();
+    domain.clearSession('one', { permanentlyDeleted: true });
+    await workspaceMetadata?.stop();
+  }
+});

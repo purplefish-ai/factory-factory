@@ -3924,6 +3924,7 @@ export const AgentSessionScalarFieldEnum = {
   actionSourceHash: 'actionSourceHash',
   actionContext: 'actionContext',
   inferredAction: 'inferredAction',
+  attentionDismissal: 'attentionDismissal',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
