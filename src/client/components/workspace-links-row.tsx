@@ -60,21 +60,18 @@ function ExternalTextLink({
 }
 
 /**
- * A pull request control's label: each PR's colored state, then the number
- * when there is only one. The state leads because it is what a glance is for.
+ * A pull request control's label: each PR's colored state, leading because it
+ * is what a glance is for. Up to two PRs show their numbers beside their own
+ * states; more collapse to one icon and count per state to stay on one line.
  */
 function prLabel(prs: readonly WorkspacePullRequest[], iconClassName: string) {
-  const only = prs.length === 1 ? prs[0] : undefined;
+  const numbered = prs.length <= MAX_NUMBERED_PRS && prs.every((pr) => pr.number);
   return {
     label: describePrStates(prs),
-    content: (
-      <>
-        <PrStateIcons prs={prs} iconClassName={iconClassName} />
-        {only?.number && <span className="font-medium">#{only.number}</span>}
-      </>
-    ),
+    content: <PrStateIcons prs={prs} iconClassName={iconClassName} numbered={numbered} />,
   };
 }
+const MAX_NUMBERED_PRS = 2;
 
 /**
  * A workspace's issue and pull request links, shared by the sidebar row, the

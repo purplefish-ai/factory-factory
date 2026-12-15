@@ -831,7 +831,7 @@ export const AttentionWithPRAndBranch: Story = {
       branchName: 'purplefish-ai/navigate-workspaces-keyboard',
       prUrl: 'https://github.com/example/repo/pull/3581',
       prNumber: 3581,
-      prState: 'MERGED',
+      prState: 'OPEN',
       statusReason: {
         code: 'TURN_ACTION',
         tone: 'attention',
@@ -853,7 +853,7 @@ export const AttentionWithPRAndBranch: Story = {
       done.getBoundingClientRect().left
     );
     await expect(
-      canvas.getByRole('button', { name: 'Pull requests: #3581: Merged' })
+      canvas.getByRole('button', { name: 'Pull requests: #3581: Open' })
     ).toHaveTextContent('#3581');
     const branch = canvas.getByTitle('purplefish-ai/navigate-workspaces-keyboard');
     const wrench = canvas.getByRole('button', { name: /PR updates/ }).getBoundingClientRect();
@@ -862,5 +862,30 @@ export const AttentionWithPRAndBranch: Story = {
     await expect(card.bottom - wrench.bottom).toBeLessThan(16);
     await expect(branch.getBoundingClientRect().top).toBeLessThan(wrench.bottom);
     await expect(branch.getBoundingClientRect().right).toBeLessThanOrEqual(wrench.left);
+  },
+};
+
+/** A dismissable categorical status keeps its chip and can still be marked done. */
+export const DismissableStatus: Story = {
+  parameters: DecisionAfterTurn.parameters,
+  args: {
+    projectSlug: 'demo',
+    workspace: {
+      ...DecisionAfterTurn.args.workspace,
+      name: 'Resolve the billing merge conflict',
+      statusReason: {
+        code: 'MERGE_CONFLICT',
+        tone: 'attention',
+        needsUser: true,
+        label: 'Merge conflict',
+        dismissKey: 'merge-conflict:abc123',
+      },
+    },
+  },
+  render: DecisionAfterTurn.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('kanban-status-chip')).toHaveTextContent('Merge conflict');
+    await expect(canvas.getByRole('button', { name: 'Mark done' })).toBeVisible();
   },
 };

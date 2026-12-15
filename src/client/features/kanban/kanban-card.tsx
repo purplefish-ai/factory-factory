@@ -85,7 +85,15 @@ function CardStatus({
     return null;
   }
   if (!prose) {
-    return <KanbanStatusChip statusReason={status} />;
+    // A dismissable status, such as a merge conflict, can still be marked done.
+    return status.dismissKey && !selectionMode ? (
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <KanbanStatusChip statusReason={status} />
+        <MarkAttentionDone workspace={workspace} variant="outline" />
+      </div>
+    ) : (
+      <KanbanStatusChip statusReason={status} />
+    );
   }
   const tone = getStatusToneStyle(status.tone === 'danger' ? 'danger' : 'attention');
   const ToneIcon = tone.icon;

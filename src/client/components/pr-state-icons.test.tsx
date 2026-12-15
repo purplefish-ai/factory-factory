@@ -37,13 +37,16 @@ it.each([
   ['MERGED', 'Merged'],
   ['CLOSED', 'Closed'],
   ['NONE', 'Syncing'],
-] as const)('shows a %s icon named by its title, without a second text badge', (state, label) => {
-  render([pr(state)]);
-  expect(container.querySelector('[data-pr-state]')?.getAttribute('title')).toBe(`#1: ${label}`);
-  expect(container.querySelector('svg')).not.toBeNull();
-  expect(container.textContent).not.toContain(label);
-  expect(describePrStates([pr(state)])).toBe(`#1: ${label}`);
-});
+] as const)(
+  'shows a %s icon with its PRs and state as a tooltip, without a second text badge',
+  (state, label) => {
+    render([pr(state)]);
+    expect(container.querySelector('[data-pr-state]')?.getAttribute('title')).toBe(`#1: ${label}`);
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(container.textContent).not.toContain(label);
+    expect(describePrStates([pr(state)])).toBe(`#1: ${label}`);
+  }
+);
 it('shows every attached PR state, grouping matching states with a count', () => {
   const prs = [pr('OPEN', 1), pr('MERGED', 2), pr('OPEN', 3), pr('DRAFT', 4)];
   render(prs);
@@ -55,6 +58,15 @@ it('shows every attached PR state, grouping matching states with a count', () =>
   ]);
   expect(icons[0]?.textContent).toBe('2');
   expect(describePrStates(prs)).toBe('#1, #3: Open; #2: Merged; #4: Draft');
+});
+it('numbers each PR beside its own state when asked', () => {
+  root = createRoot(container);
+  act(() => root.render(<PrStateIcons prs={[pr('OPEN', 12), pr('MERGED', 13)]} numbered />));
+  const icons = [...container.querySelectorAll('[data-pr-state]')];
+  expect(icons.map((i) => [i.getAttribute('title'), i.textContent])).toEqual([
+    ['#12: Open', '#12'],
+    ['#13: Merged', '#13'],
+  ]);
 });
 it('shows no state when no PRs are attached', () => {
   render([]);

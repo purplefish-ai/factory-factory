@@ -6,7 +6,10 @@ import * as cards from './kanban-card.stories';
 
 type CardArgs = ComponentProps<typeof KanbanCard>;
 
-/** Every kind of card at board column width, for reviewing the card's design as a whole. */
+/**
+ * Every kind of card at the narrowest board column's width (a 280px column
+ * less its padding), for reviewing the card's design as a whole.
+ */
 const GALLERY: Array<[string, Partial<CardArgs>]> = [
   ['Needs a reply', cards.AttentionWithPRAndBranch.args],
   ['Decision after a turn', cards.DecisionAfterTurn.args],
@@ -38,7 +41,7 @@ type Story = StoryObj<typeof meta>;
 export const Gallery: Story = {
   args: cards.Merged.args as CardArgs,
   render: () => (
-    <div className="grid grid-cols-[repeat(auto-fill,272px)] items-start gap-4">
+    <div className="grid grid-cols-[repeat(auto-fill,256px)] items-start gap-4">
       {GALLERY.map(([label, args]) => (
         <figure key={label} className="space-y-1">
           <figcaption className="text-2xs text-muted-foreground">{label}</figcaption>
