@@ -219,6 +219,13 @@ export interface AgentSessionAccessor {
   ): Promise<boolean>;
   releaseAction(id: string, turnId?: string): Promise<void>;
   dismissInferredAction(id: string, turnId: string): Promise<boolean>;
+  markAttentionDone(
+    id: string,
+    turnId: string | null,
+    key: string | null,
+    token: string
+  ): Promise<boolean>;
+  undoAttentionDone(id: string, token: string): Promise<boolean>;
   reconcileAction(id: string, target?: SessionActionTarget): Promise<boolean>;
   acceptAction(
     id: string,
@@ -462,6 +469,15 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   // Display metadata must not advance updatedAt: session ordering and provider
   // identity compare-and-swap both depend on that clock.
   async reserveAction(id: string, source: SessionActionSource & { deliveryId?: string }) {
+    const reply = source.replyAt
+      ? JSON.stringify({
+          kind: 'reply',
+          text: 'Answer ready',
+          timestamp: source.replyAt,
+          sourceMessageId: source.sourceMessageId,
+          ...(source.delegatedMerge && { delegatedMerge: true }),
+        })
+      : null;
     // Freeze the PR membership in the same statement as the turn reservation.
     // Never link a general chat just because a sibling is discussing a PR.
     const written = await prisma.$executeRaw`
@@ -483,11 +499,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         END
       )
       UPDATE AgentSession SET actionTurnId = ${source.turnId},
-        actionSourceHash = ${source.sourceHash}, inferredAction = NULL,
+        actionSourceHash = ${source.sourceHash}, inferredAction = json(${reply}),
+        attentionDismissal = NULL,
         actionContext = json_object('sourceMessageId', ${source.sourceMessageId},
           'prIds', json((SELECT json_group_array(id) FROM related)))
       WHERE id = ${id} AND ${actionEligible}
-        AND NOT EXISTS (SELECT 1 FROM related WHERE state IN ('MERGED','CLOSED'))
+        AND (${reply} IS NOT NULL OR NOT EXISTS (SELECT 1 FROM related WHERE state IN ('MERGED','CLOSED')))
     `;
     return written === 1;
   }
@@ -509,6 +526,28 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       UPDATE AgentSession SET actionTurnId = NULL, actionSourceHash = NULL,
         actionContext = NULL, inferredAction = NULL
       WHERE id = ${id} AND actionTurnId = ${turnId} AND inferredAction IS NOT NULL
+    `;
+    return written === 1;
+  }
+
+  // Hide exactly the turn the user saw. Retaining it allows undo without
+  // reconstructing a transcript or trusting client-supplied message text.
+  async markAttentionDone(id: string, turnId: string | null, key: string | null, token: string) {
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET attentionDismissal = json_object(
+        'token', ${token}, 'turnId', actionTurnId, 'key', ${key})
+      WHERE id = ${id} AND ${actionEligible}
+        AND (actionTurnId IS ${turnId} OR
+          (${turnId} IS NULL AND actionTurnId = json_extract(attentionDismissal, '$.turnId')))
+        AND (${turnId} IS NULL OR inferredAction IS NOT NULL)
+    `;
+    return written === 1;
+  }
+
+  async undoAttentionDone(id: string, token: string) {
+    const written = await prisma.$executeRaw`
+      UPDATE AgentSession SET attentionDismissal = NULL
+      WHERE id = ${id} AND json_extract(attentionDismissal, '$.token') = ${token}
     `;
     return written === 1;
   }
@@ -539,13 +578,16 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   ) {
     const { kind, text, timestamp } = action;
     const written = await prisma.$executeRaw`
-      UPDATE AgentSession SET inferredAction = json_object('kind', ${kind}, 'text', ${text},
-        'sourceMessageId', json_extract(actionContext,'$.sourceMessageId'), 'timestamp', ${timestamp})
+      UPDATE AgentSession SET inferredAction = CASE WHEN ${kind} = 'reply'
+        THEN json_set(inferredAction, '$.text', ${text})
+        ELSE json_object('kind', ${kind}, 'text', ${text},
+          'sourceMessageId', json_extract(actionContext,'$.sourceMessageId'), 'timestamp', ${timestamp}) END
       WHERE id = ${id} AND actionTurnId = ${source.turnId} AND actionSourceHash = ${source.sourceHash}
-        AND inferredAction IS NULL AND ${actionEligible}
-        AND NOT EXISTS (SELECT 1 FROM WorkspacePR WHERE workspaceId = AgentSession.workspaceId
-          AND id IN (SELECT value FROM json_each(AgentSession.actionContext, '$.prIds'))
-          AND state IN ('MERGED','CLOSED'))
+        AND ${actionEligible}
+        AND (json_extract(inferredAction, '$.kind') = 'reply' OR
+          (inferredAction IS NULL AND ${kind} != 'reply' AND NOT EXISTS (SELECT 1 FROM WorkspacePR WHERE workspaceId = AgentSession.workspaceId
+            AND id IN (SELECT value FROM json_each(AgentSession.actionContext, '$.prIds'))
+            AND state IN ('MERGED','CLOSED'))))
     `;
     return written === 1;
   }
@@ -709,6 +751,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         providerMetadata: input.providerMetadata,
         actionTurnId: null,
         actionSourceHash: null,
+        attentionDismissal: Prisma.DbNull,
         actionContext: Prisma.DbNull,
         inferredAction: Prisma.DbNull,
       },

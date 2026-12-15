@@ -40,7 +40,9 @@ vi.mock('./workspace-item-content', () => ({
 }));
 
 const workspaces = ['ws-1', 'ws-2', 'ws-3'].map((workspaceId) =>
-  projectSnapshotToWorkspace(makeWorkspaceSnapshotEntry({ workspaceId, name: workspaceId }))
+  projectSnapshotToWorkspace(
+    makeWorkspaceSnapshotEntry({ workspaceId, name: workspaceId, kanbanColumn: 'WORKING' })
+  )
 );
 const navData: AppNavigationData = {
   projects: [],
@@ -219,6 +221,23 @@ async function renderSidebar(data: AppNavigationData) {
   await rerender(data);
   return { container, rerender, unmount: () => act(() => root.unmount()) };
 }
+
+it('starts with Done collapsed and lets the user reveal completed rows', async () => {
+  const done = { ...workspaces[0]!, kanbanColumn: 'DONE' as const };
+  const view = await renderSidebar({ ...navData, serverWorkspaces: [done] });
+  try {
+    const toggle = view.container.querySelector<HTMLButtonElement>(
+      'button[data-sidebar="group-label"]'
+    );
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(view.container.textContent).not.toContain(done.name);
+    await act(() => toggle?.click());
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(view.container.textContent).toContain(done.name);
+  } finally {
+    await view.unmount();
+  }
+});
 
 it('reveals the same active workspace after a row is inserted above it', async () => {
   const scroll = vi.fn();

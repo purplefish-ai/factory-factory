@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
   codexAccountService,
@@ -66,6 +67,7 @@ function toAgentSessionSummaryRecord(
     workflow: session.workflow,
     actionTurnId: session.actionTurnId,
     inferredAction: session.inferredAction,
+    attentionDismissal: session.attentionDismissal,
     workspacePrId: session.workspacePrId,
     model: session.model,
     status: session.status,
@@ -202,9 +204,11 @@ class SessionDataImplementation {
   async reserveAction(id: string, source: SessionActionSource) {
     // A MAIN chat can receive a batch for several PRs. Resolve only the last
     // delivery card, and verify its session and membership in the database.
-    const input = sessionDomainService
-      .getTranscriptSnapshot(id)
-      .findLast((row) => row.source === 'user' || row.message?.type === 'pr_update');
+    const input = source.replyAt
+      ? undefined
+      : sessionDomainService
+          .getTranscriptSnapshot(id)
+          .findLast((row) => row.source === 'user' || row.message?.type === 'pr_update');
     const deliveryId =
       input?.message?.type === 'pr_update' ? prEventDeliveryId(input.message.text) : undefined;
     const changed = await agentSessionAccessor.reserveAction(id, { ...source, deliveryId });
@@ -224,6 +228,23 @@ class SessionDataImplementation {
       sessionDomainService.emit('inferred_action_changed', { sessionId });
     }
     return dismissed;
+  }
+
+  async markAttentionDone(sessionId: string, turnId: string | null, key: string | null) {
+    const token = randomUUID();
+    if (!(await agentSessionAccessor.markAttentionDone(sessionId, turnId, key, token))) {
+      return null;
+    }
+    sessionDomainService.emit('inferred_action_changed', { sessionId });
+    return token;
+  }
+
+  async undoAttentionDone(sessionId: string, token: string) {
+    const restored = await agentSessionAccessor.undoAttentionDone(sessionId, token);
+    if (restored) {
+      sessionDomainService.emit('inferred_action_changed', { sessionId });
+    }
+    return restored;
   }
 
   async reconcileAction(id: string, target?: SessionActionTarget) {

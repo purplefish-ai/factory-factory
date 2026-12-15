@@ -7,7 +7,10 @@ export const WorkspaceActionSchema = z.object({
 export type WorkspaceAction = z.infer<typeof WorkspaceActionSchema>;
 
 export const WorkspaceSessionRequestSchema = z.object({
+  dismissedAttentionKey: z.string().optional(),
   inferredAction: WorkspaceActionSchema.extend({
+    kind: z.enum(['reply', 'decision', 'recovery']),
+    delegatedMerge: z.boolean().optional(),
     turnId: z.string().min(1).optional(),
     sourceMessageId: z.string().min(1),
     timestamp: z.string().datetime({ offset: true }),
@@ -24,6 +27,18 @@ export const WorkspaceSessionRequestSchema = z.object({
     .nullish(),
 });
 export type WorkspaceSessionRequestFields = z.infer<typeof WorkspaceSessionRequestSchema>;
+
+export function isSafeAttentionLabel(text: string) {
+  // A display label has a wider audience than the transcript.
+  if (
+    /\b(?:password|passcode|private answer|secret|api[ _-]?key|access token|bearer|private key|otp)\b|(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[\w-]{8,}|:\/\/[^/\s]+@|[\w-]{32,}/iu.test(
+      text
+    )
+  ) {
+    return false;
+  }
+  return text.split(/\s+/u).length <= 10 && !/[\r\n`]/u.test(text);
+}
 
 const ProposedActionSchema = WorkspaceActionSchema.extend({
   evidence: z.string().trim().min(8),
@@ -42,16 +57,7 @@ export function validateWorkspaceAction(
   if (
     !finalReply.includes(evidence) ||
     evidence.replace(/[^\p{L}\p{N}]/gu, '').length < 4 ||
-    text.split(/\s+/u).length > 10 ||
-    /[\r\n`]/u.test(text)
-  ) {
-    return null;
-  }
-  // A display label has a wider audience than the transcript.
-  if (
-    /\b(?:password|passcode|private answer|secret|api[ _-]?key|access token|bearer|private key|otp)\b|(?:gh[pousr]_|github_pat_|sk-|xox[baprs]-)[\w-]{8,}|:\/\/[^/\s]+@|[\w-]{32,}/iu.test(
-      text
-    )
+    !isSafeAttentionLabel(text)
   ) {
     return null;
   }

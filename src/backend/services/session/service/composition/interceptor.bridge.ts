@@ -67,8 +67,19 @@ function mapTranscriptEntryToHistory(entry: ChatMessage): HistoryMessage[] {
 }
 
 export const sessionInterceptorBridge: SessionInterceptorBridge = {
-  getSessionConversationHistory: (sessionId, _workingDir) =>
-    sessionDomainService.getTranscriptSnapshot(sessionId).flatMap(mapTranscriptEntryToHistory),
+  getSessionConversationHistory: (sessionId, _workingDir) => {
+    // A PR delivery and its replies must not replace the human's last result
+    // when the transcript is rehydrated or a summary is still in flight.
+    let automated = false;
+    return sessionDomainService.getTranscriptSnapshot(sessionId).flatMap((row) => {
+      if (row.source === 'user') {
+        automated = false;
+      } else if (row.message?.type === 'pr_update' && !row.message.prDeliveryState) {
+        automated = true;
+      }
+      return automated ? [] : mapTranscriptEntryToHistory(row);
+    });
+  },
   isSessionRunning: (sessionId) => acpRuntimeManager.isSessionRunning(sessionId),
   sendSessionMessage: (sessionId, message) => sessionService.sendSessionMessage(sessionId, message),
 };

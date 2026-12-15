@@ -145,3 +145,22 @@ it('keeps interactive fields, answers and tool output out of metadata input', ()
     { type: 'assistant', uuid: 'final', timestamp, content: 'Report delivered.' },
   ]);
 });
+
+it('preserves a human handoff across automated confirmations and resumes on a follow-up', () => {
+  const reply = (content: string) => ({
+    source: 'agent',
+    message: { type: 'assistant', message: { content } },
+  });
+  const transcript = [
+    { source: 'user', text: 'Ship the fix' },
+    reply('Restart the takeoff'),
+    { source: 'agent', message: { type: 'pr_update', text: 'PR merged' } },
+    reply('Merge confirmed'),
+  ];
+  mocks.getTranscriptSnapshot.mockReturnValue(transcript);
+  const history = () =>
+    sessionInterceptorBridge.getSessionConversationHistory('s', '').map((row) => row.content);
+  expect(history()).toEqual(['Ship the fix', 'Restart the takeoff']);
+  transcript.push({ source: 'user', text: 'Where?' }, reply('Open Actions'));
+  expect(history()).toEqual(['Ship the fix', 'Restart the takeoff', 'Where?', 'Open Actions']);
+});

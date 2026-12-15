@@ -77,37 +77,40 @@ it('only reads an opened request, including replacements in the same chat', () =
   next.unmount();
 });
 
-it('keys a decision by turn even if its transcript message is rehydrated', () => {
-  const { render, unmount } = renderVisit();
-  const decision = (turnId: string, sourceMessageId: string): AttentionRow => ({
-    ...row,
-    pendingRequestType: null,
-    statusReason: {
-      code: 'TURN_ACTION',
-      needsUser: true,
-      label: 'Choose a color',
-      tone: 'attention',
-    },
-    sessionSummaries: [
-      {
-        ...request('one'),
-        pendingRequestType: null,
-        pendingTarget: null,
-        inferredAction: {
-          kind: 'decision',
-          text: 'Choose a color',
-          timestamp,
-          turnId,
-          sourceMessageId,
-        },
+it.each(['decision', 'reply'] as const)(
+  'keys a %s by turn even if its transcript message is rehydrated',
+  (kind) => {
+    const { render, unmount } = renderVisit();
+    const decision = (turnId: string, sourceMessageId: string): AttentionRow => ({
+      ...row,
+      pendingRequestType: null,
+      statusReason: {
+        code: 'TURN_ACTION',
+        needsUser: true,
+        label: 'Choose a color',
+        tone: 'attention',
       },
-    ],
-  });
-  expect(render(decision('one', 'live'))).toBe('seen');
-  expect(render(decision('one', 'restored'))).toBe('seen');
-  expect(render(decision('two', 'restored'))).toBe('unread');
-  unmount();
-});
+      sessionSummaries: [
+        {
+          ...request('one'),
+          pendingRequestType: null,
+          pendingTarget: null,
+          inferredAction: {
+            kind,
+            text: 'Choose a color',
+            timestamp,
+            turnId,
+            sourceMessageId,
+          },
+        },
+      ],
+    });
+    expect(render(decision('one', 'live'))).toBe('seen');
+    expect(render(decision('one', 'restored'))).toBe('seen');
+    expect(render(decision('two', 'restored'))).toBe('unread');
+    unmount();
+  }
+);
 
 it.each(['PR_UPDATES_PAUSED', 'READY_TO_MERGE', 'READY_FOR_REVIEW'] as const)(
   'does not mark a workspace status as an unread request for %s',

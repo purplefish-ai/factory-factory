@@ -446,6 +446,7 @@ export function createLifecycleTestSession(
   overrides: Partial<AgentSessionRecord> = {}
 ): AgentSessionRecord {
   return {
+    attentionDismissal: null,
     inferredAction: null,
     actionSourceHash: null,
     actionContext: null,

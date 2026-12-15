@@ -46,6 +46,7 @@ export interface SessionSummary {
   errorMessage?: string | null;
   /** The session's currently presented request, even while work continues. */
   pendingRequestType?: PendingRequestType | null;
+  dismissedAttentionKey?: string;
   /** Validated final-turn request. The supporting excerpt stays in the transcript. */
   inferredAction?: WorkspaceSessionRequestFields['inferredAction'];
   pendingTarget?: WorkspaceSessionRequestFields['pendingTarget'];
@@ -105,6 +106,14 @@ export function selectActionSession(summaries: readonly SessionSummary[]): Sessi
       continue;
     }
     const existing = selected?.inferredAction;
+    // A delegated merge may already be settled. Never let its confirmation
+    // hide a sibling conversation's answer or recovery step.
+    if (existing && Boolean(existing.delegatedMerge) !== Boolean(candidate.delegatedMerge)) {
+      if (!candidate.delegatedMerge) {
+        selected = summary;
+      }
+      continue;
+    }
     if (
       !selected ||
       !existing ||

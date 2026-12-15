@@ -342,7 +342,7 @@ export class SessionDomainService extends EventEmitter {
       type: 'session_runtime_updated',
       sessionRuntime: store.runtime,
     });
-    // Not `runtime_changed`: a hook is session activity, not workspace activity.
+    // Hooks count as session activity only.
     this.emit('hook_activity_changed', { sessionId });
   }
 
@@ -369,11 +369,10 @@ export class SessionDomainService extends EventEmitter {
     if ('error' in result) {
       return result;
     }
-    this.emit('action_source_changed', { sessionId });
     if (message.source) {
-      // Background enqueue can replace a prior PR outcome entry in the transcript.
       this.publisher.forwardSnapshot(store, { reason: 'enqueue' });
     } else {
+      this.emit('action_source_changed', { sessionId });
       this.publisher.forwardQueue(store);
     }
     return { position: result.position + (store.dispatching?.size ?? 0) };
@@ -498,9 +497,10 @@ export class SessionDomainService extends EventEmitter {
     if (optionsAtAdmission) {
       this.submittedOptions.set(committed, optionsAtAdmission);
     }
-    this.emit('action_source_changed', { sessionId: store.sessionId });
-    this.emit('user_message_committed', { sessionId: store.sessionId });
-
+    if (!message.source) {
+      this.emit('action_source_changed', { sessionId: store.sessionId });
+      this.emit('user_message_committed', { sessionId: store.sessionId });
+    }
     if (options?.publish !== false) {
       this.publisher.forwardCommittedMessage(store, committed);
     }

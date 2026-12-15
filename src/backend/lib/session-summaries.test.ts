@@ -64,6 +64,35 @@ describe('buildWorkspaceSessionSummaries', () => {
     elicitation: 'form' as const,
   };
 
+  it('shows completed answers when summaries are disabled and respects a saved dismissal', () => {
+    const config = vi.spyOn(configService, 'getWorkspaceMetadataConfig').mockReturnValue({
+      enabled: false,
+      claudeModel: '',
+      codexModel: '',
+    });
+    try {
+      const row = {
+        ...session('chat'),
+        actionTurnId: 'turn',
+        inferredAction: {
+          kind: 'reply',
+          text: 'Answer ready',
+          sourceMessageId: 'm',
+          timestamp: identity.timestamp,
+        },
+      };
+      const [answer, done] = buildWorkspaceSessionSummaries(
+        [row, { ...row, id: 'done', attentionDismissal: { turnId: 'turn', key: null } }],
+        () => runtime,
+        new Map()
+      );
+      expect(answer?.inferredAction?.text).toBe('Answer ready');
+      expect(done?.inferredAction).toBeUndefined();
+    } finally {
+      config.mockRestore();
+    }
+  });
+
   it('hides stored actions while metadata is disabled or an explicit request is open', () => {
     const row = {
       ...session('chat'),

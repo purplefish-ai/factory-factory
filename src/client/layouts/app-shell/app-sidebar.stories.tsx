@@ -14,6 +14,7 @@ import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
 
 type State =
+  | 'answer-ready'
   | 'async-question'
   | 'board-counts'
   | 'healthy'
@@ -120,6 +121,46 @@ function getLinkedStoryWorkspaces() {
 function getStoryWorkspaces(state: State) {
   if (state === 'loading' || state === 'load-error') {
     return undefined;
+  }
+  if (state === 'answer-ready') {
+    const timestamp = '2026-12-01T10:00:00.000Z';
+    return getStoryWorkspacesForCounts().map((workspace) =>
+      workspace.kanbanColumn === 'WAITING'
+        ? {
+            ...workspace,
+            name: 'Workflow audit',
+            status: 'READY' as const,
+            isWorking: false,
+            statusReason: {
+              code: 'TURN_ACTION' as const,
+              label: 'Two redundant checks found',
+              tone: 'attention' as const,
+              needsUser: true,
+            },
+            sessionSummaries: [
+              {
+                sessionId: 'audit',
+                name: null,
+                model: null,
+                workflow: null,
+                lastExit: null,
+                persistedStatus: 'IDLE' as const,
+                runtimePhase: 'idle' as const,
+                processState: 'alive' as const,
+                activity: 'IDLE' as const,
+                updatedAt: timestamp,
+                inferredAction: {
+                  kind: 'reply' as const,
+                  turnId: 'answer',
+                  sourceMessageId: 'report',
+                  timestamp,
+                  text: 'Two redundant checks found',
+                },
+              },
+            ],
+          }
+        : workspace
+    );
   }
   if (state === 'async-question') {
     const updatedAt = '2026-12-01T10:00:00.000Z';
@@ -314,6 +355,7 @@ const meta = {
     state: {
       control: 'select',
       options: [
+        'answer-ready',
         'async-question',
         'board-counts',
         'healthy',
@@ -372,6 +414,22 @@ export const NewWorkspaceImageDrop: Story = {
 };
 
 const boardHref = '/projects/factory/workspaces';
+
+export const AnswerReady: Story = {
+  args: { state: 'answer-ready', path: boardHref },
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement);
+    await expect(await screen.findByRole('link', { name: 'Workflow audit' })).toHaveAttribute(
+      'href',
+      '/projects/factory/workspaces/workspace-2?session=audit&message=report'
+    );
+    await expect(screen.getByRole('button', { name: 'Mark done' })).toBeVisible();
+    const done = screen.getByRole('button', { name: 'Done' });
+    await expect(done).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(done);
+    await expect(screen.getByRole('link', { name: 'Workspace 4' })).toBeVisible();
+  },
+};
 
 export const AsyncQuestion: Story = {
   args: { state: 'async-question', path: boardHref },

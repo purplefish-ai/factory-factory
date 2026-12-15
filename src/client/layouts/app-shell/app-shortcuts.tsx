@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { useMarkAttentionDone } from '@/client/components/mark-attention-done';
 import {
   useActiveChatRef,
   useNavigationProjects,
@@ -12,6 +13,7 @@ import {
   getProjectSectionPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
+import { attentionDismissal } from '@/client/lib/workspace-attention';
 import { getWorkspacePath, workspaceTargetPath } from '@/client/lib/workspace-navigation';
 import {
   getAdjacentWorkspaceId,
@@ -68,6 +70,27 @@ function useWorkspaceShortcuts() {
   };
   useShortcut('workspace.previousNeedsInput', () => stepAttention(-1), hasWorkspaces);
   useShortcut('workspace.nextNeedsInput', () => stepAttention(1), hasWorkspaces);
+
+  const { markDone, pending } = useMarkAttentionDone();
+  const current = ordered.find((row) => row.id === currentWorkspaceId);
+  const target = () => current && attentionDismissal(current, activeChat?.current ?? null);
+  useShortcut(
+    'workspace.doneAndNext',
+    () => {
+      const item = target();
+      if (!current || !item) {
+        return;
+      }
+      const next = getAdjacentAttentionTarget(ordered, current.id, item.sessionId);
+      markDone(current, item, () => {
+        if (next) {
+          void navigate(workspaceTargetPath(slug, next));
+        }
+      });
+    },
+    hasWorkspaces && !pending && Boolean(current),
+    () => Boolean(target())
+  );
 
   const goToSection = (section: ProjectSection) => {
     void navigate(getProjectSectionPath(slug, section));

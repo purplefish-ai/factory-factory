@@ -254,8 +254,17 @@ export function configureDomainBridges(services: BridgeServices): void {
     },
   });
   sessionPromptTurnCompletionService.setHandler((sessionId, completedReply) => {
-    if (completedReply) {
-      void services.workspaceMetadata?.schedule(sessionId);
+    if (completedReply && services.workspaceMetadata) {
+      const input = sessionDomainService
+        .getTranscriptSnapshot(sessionId)
+        .findLast(
+          (row) =>
+            row.source === 'user' ||
+            (row.message?.type === 'pr_update' && !row.message.prDeliveryState)
+        );
+      if (input?.source === 'user') {
+        void services.workspaceMetadata.schedule(sessionId);
+      }
     }
     return sessionDispatchService.tryDispatchNextMessage(sessionId, {
       bypassTurnInProgressBackoff: true,

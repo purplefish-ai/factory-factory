@@ -876,7 +876,27 @@ describe('configureDomainBridges', () => {
       expect(onPromptTurnComplete).toBeTypeOf('function');
       await onPromptTurnComplete?.('s1', false);
       expect(workspaceMetadata.schedule).not.toHaveBeenCalled();
+      vi.mocked(sessionDomainService.getTranscriptSnapshot)
+        .mockReturnValueOnce([
+          {
+            id: 'u',
+            source: 'user',
+            text: 'Audit this',
+            order: 1,
+            timestamp: '2026-12-14T15:01:00Z',
+          },
+        ])
+        .mockReturnValueOnce([
+          {
+            id: 'p',
+            source: 'agent',
+            message: { type: 'pr_update', text: 'Merged' },
+            order: 2,
+            timestamp: '2026-12-14T15:02:00Z',
+          },
+        ]);
       await onPromptTurnComplete?.('s2', true);
+      await onPromptTurnComplete?.('pr', true);
       expect(workspaceMetadata.schedule).toHaveBeenCalledExactlyOnceWith('s2');
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s2', {
         bypassTurnInProgressBackoff: true,

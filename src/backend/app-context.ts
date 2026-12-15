@@ -742,41 +742,40 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
       ),
   };
 
-  if (configService.getWorkspaceMetadataConfig().enabled) {
-    services.workspaceMetadata = new WorkspaceMetadataOrchestrator({
-      findSession: (id) => services.sessionDataService.findWorkspaceMetadataContext(id),
-      history: (id) => services.sessionInterceptorBridge.getSessionConversationHistory(id, ''),
-      canInfer: (id) => {
-        const domain = services.sessionDomainService;
-        return (
-          !domain.getPendingInteractiveRequest(id) &&
-          domain.getQueueLength(id, { includeDispatching: true }) === 0 &&
-          canInferTurnAction(domain.getRuntimeSnapshot(id))
-        );
-      },
-      releaseAction: (id, turn) => services.sessionDataService.releaseAction(id, turn),
-      reserveAction: (id, source) => services.sessionDataService.reserveAction(id, source),
-      acceptAction: (id, source, action) =>
-        services.sessionDataService.acceptAction(id, source, action),
-      findWorkspace: (id) => services.workspaceDataService.findMetadataContext(id),
-      reserve: (id, requestId) => services.workspaceDataService.reserveMetadata(id, requestId),
-      accept: (input) => services.workspaceDataService.acceptMetadata(input),
-      generate: generateWorkspaceMetadata,
-      publish: (workspace, projectId, conversationSummary) => {
-        services.workspaceSnapshotStore.publishAcceptedName(
-          workspace.id,
-          workspace.name,
-          workspace.updatedAt.getTime()
-        );
-        services.workspaceSnapshotStore.upsert(
-          workspace.id,
-          { projectId, conversationSummary },
-          'metadata:generated',
-          Date.now()
-        );
-      },
-    });
-  }
+  services.workspaceMetadata = new WorkspaceMetadataOrchestrator({
+    metadataEnabled: configService.getWorkspaceMetadataConfig().enabled,
+    findSession: (id) => services.sessionDataService.findWorkspaceMetadataContext(id),
+    history: (id) => services.sessionInterceptorBridge.getSessionConversationHistory(id, ''),
+    canInfer: (id) => {
+      const domain = services.sessionDomainService;
+      return (
+        !domain.getPendingInteractiveRequest(id) &&
+        domain.getQueueLength(id, { includeDispatching: true, humanOnly: true }) === 0 &&
+        canInferTurnAction(domain.getRuntimeSnapshot(id))
+      );
+    },
+    releaseAction: (id, turn) => services.sessionDataService.releaseAction(id, turn),
+    reserveAction: (id, source) => services.sessionDataService.reserveAction(id, source),
+    acceptAction: (id, source, action) =>
+      services.sessionDataService.acceptAction(id, source, action),
+    findWorkspace: (id) => services.workspaceDataService.findMetadataContext(id),
+    reserve: (id, requestId) => services.workspaceDataService.reserveMetadata(id, requestId),
+    accept: (input) => services.workspaceDataService.acceptMetadata(input),
+    generate: generateWorkspaceMetadata,
+    publish: (workspace, projectId, conversationSummary) => {
+      services.workspaceSnapshotStore.publishAcceptedName(
+        workspace.id,
+        workspace.name,
+        workspace.updatedAt.getTime()
+      );
+      services.workspaceSnapshotStore.upsert(
+        workspace.id,
+        { projectId, conversationSummary },
+        'metadata:generated',
+        Date.now()
+      );
+    },
+  });
   eventCollector = createEventCollectorOrchestrator(services);
 
   return {

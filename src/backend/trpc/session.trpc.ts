@@ -199,6 +199,30 @@ export const sessionRouter = router({
 
   ...providerHistoryProcedures,
 
+  markAttentionDone: publicProcedure
+    .input(
+      z
+        .object({
+          sessionId: z.string().min(1),
+          turnId: z.string().min(1).nullable(),
+          key: z.string().min(1).max(128).nullable(),
+        })
+        .refine(({ turnId, key }) => Boolean(turnId || key))
+    )
+    .mutation(({ ctx, input }) =>
+      ctx.appContext.services.sessionDataService.markAttentionDone(
+        input.sessionId,
+        input.turnId,
+        input.key
+      )
+    ),
+
+  undoAttentionDone: publicProcedure
+    .input(z.object({ sessionId: z.string().min(1), token: z.uuid() }))
+    .mutation(({ ctx, input }) =>
+      ctx.appContext.services.sessionDataService.undoAttentionDone(input.sessionId, input.token)
+    ),
+
   dismissInferredAction: publicProcedure
     .input(z.object({ sessionId: z.string().min(1), turnId: z.string().min(1) }))
     .mutation(({ ctx, input }) =>

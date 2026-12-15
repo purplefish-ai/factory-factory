@@ -755,10 +755,10 @@ export const KeyboardFocus: Story = {
   },
 };
 
-const dismissDecision = fn(() => true);
+const dismissDecision = fn(() => 'undo-token');
 
 export const DecisionAfterTurn: Story = {
-  parameters: { trpc: { handlers: { 'session.dismissInferredAction': dismissDecision } } },
+  parameters: { trpc: { handlers: { 'session.markAttentionDone': dismissDecision } } },
   args: {
     projectSlug: 'demo',
     workspace: {
@@ -825,7 +825,11 @@ export const DecisionAfterTurn: Story = {
     );
     await userEvent.click(done);
     await waitFor(() =>
-      expect(dismissDecision).toHaveBeenCalledWith({ sessionId: 'billing', turnId: 'invoice-turn' })
+      expect(dismissDecision).toHaveBeenCalledWith({
+        sessionId: 'billing',
+        turnId: 'invoice-turn',
+        key: null,
+      })
     );
   },
 };

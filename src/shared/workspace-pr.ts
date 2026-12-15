@@ -18,6 +18,7 @@ export const WorkspacePullRequestSchema = z.object({
   completionDismissed: z.boolean().optional(),
   /** Persisted association revision fences polling facts against human follow-ups. */
   revision: z.number().int().nonnegative().optional(),
+  transitionSequence: z.number().int().nonnegative().optional(),
   syncedAt: z.string().nullable(),
 });
 export type WorkspacePullRequest = z.infer<typeof WorkspacePullRequestSchema>;

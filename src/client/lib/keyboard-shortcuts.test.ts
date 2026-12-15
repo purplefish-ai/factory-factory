@@ -80,6 +80,7 @@ describe('shortcut focus guards', () => {
     ['workspace.next', 'ArrowDown', false],
     ['workspace.previous', 'ArrowUp', false],
     ['workspace.nextNeedsInput', 'ArrowDown', true],
+    ['workspace.doneAndNext', 'Enter', true],
     ['workspace.previousNeedsInput', 'ArrowUp', true],
   ] as const)('allows %s from an empty chat composer only', (id, key, altKey) => {
     const chord = { key, altKey, shiftKey: true };

@@ -157,6 +157,7 @@ const exportColumns: Record<string, ModelColumns> = {
     providerProjectPath: exported(),
     providerProcessPid: exported(),
     providerMetadata: exported(),
+    attentionDismissal: excluded('Dismissals reference local turn and workspace state.'),
     actionTurnId: excluded('Local inference reservations do not survive a backup restore.'),
     actionContext: excluded('Transcript and PR identities are local to the reserved turn.'),
     actionSourceHash: excluded('Restored provider transcripts may have new message identities.'),

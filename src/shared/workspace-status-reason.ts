@@ -34,6 +34,7 @@ export interface WorkspaceStatusReason {
   label: string;
   tone: WorkspaceStatusReasonTone;
   needsUser: boolean;
+  dismissKey?: string;
 }
 
 export interface WorkspaceStatusReasonInput {
@@ -52,6 +53,7 @@ export interface WorkspaceStatusReasonInput {
   /** Every active chat has finished its prompt and is running only background jobs. */
   onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
+  delegatedMerge?: boolean;
   flowPhase: WorkspaceFlowPhase;
   ciObservation: WorkspaceCiObservation;
   prState: PRState;
@@ -118,6 +120,11 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input);
+  // A requested merge stays with automation through CI. A question or
+  // manual recovery still takes precedence, even after the merge.
+  if (input.delegatedMerge && pr && terminal?.code !== 'PR_CLOSED') {
+    return pr;
+  }
   if (pr?.needsUser) {
     return pr;
   }

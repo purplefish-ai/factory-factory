@@ -2,51 +2,40 @@
 
 ## Where to pick up work
 
-Start at **Needs attention** in the sidebar, phone drawer or board. The second
-line shows the question or action. Select the workspace to go to the chat that
-needs you. Answer there. The workspace moves as soon as the request clears and
-your chat stays open.
+Start at **Needs attention** on the board, in the sidebar or in the phone
+drawer. Select an answer to open its chat at the original message. Reading
+clears the blue dot in this browser and leaves the item in place.
 
-Use `Shift+↑` or `Shift+↓` to move one row from the workspace's current position
-in the sidebar. If answering moves it to Working, the next step starts there.
-Use `Alt+Shift+↑` or `Alt+Shift+↓` to step through Needs attention, including
-recovery steps and decisions. These shortcuts work in the empty composer. With a
-draft, press `Esc` first to leave it intact.
+- **Needs attention** lists the oldest handoffs first. Answers to your prompts
+  appear here even if the agent changed no files. You’ll also see questions,
+  approvals, errors, changes without a PR and PRs waiting for review. A glowing
+  waveform means the agent is still working.
+- **Working** includes active turns, CI and scheduled continuations. A running
+  dev server alone doesn’t count. Live questions take priority over work.
+- **Done** holds cleared conversations and completed work. Expand it in the
+  sidebar to find a past conversation. Sending another prompt reopens it.
 
-- **Needs attention** shows the oldest outstanding request first. Opening a
-  request clears its blue dot in this browser without moving it. A new request
-  gets a fresh dot. A glowing waveform beside an action means work continues in
-  the background. Private forms keep their questions in chat.
-- **Working** includes work in progress and scheduled continuations. Questions
-  in ordinary progress messages stay here. A running dev server alone does not
-  count as ongoing work.
-- **Done** means there is no current work or action for you. A research answer
-  can land here without a pull request if it changed no files. Edits or commits
-  with no pull request stay in Needs attention as **Review uncommitted changes**
-  or **Review changes without a PR**. They clear once a PR opens, the changes
-  reach the base branch or you discard them. A merged or closed PR moves the
-  workspace to Done even with leftover edits, so check before archiving. After a
-  follow-up on a merged or closed PR, only uncommitted edits count. The card
-  moves when a turn ends. Other changes, such as discarding files yourself, can
-  take up to a minute to show. There is no way to dismiss this status, so files
-  a setup script creates outside `.gitignore` keep a workspace here.
+Reply to continue, or use the checkmark on the row, card or chat header to
+**Mark done**. On a phone, use **More actions → Mark done**. The checkmark
+clears the handoff and the current review state across devices. **Undo**
+restores it. Other chats keep their own answers. A new answer, changed Git
+statistics or new review event can bring the workspace back. Questions and
+approvals in live forms still require an explicit response.
 
-A question or an approval can need you during a turn. Once the foreground turn
-finishes, a decision, a recovery step or a PR that needs review can take
-priority while background jobs continue. When you resolve the last action, the
-workspace returns to Working if jobs remain. Opening it only clears the unread
-dot.
+Marking done leaves the conversation, files, running processes and PRs intact.
+Archive separately when you want to remove the workspace.
 
-When workspace summaries are enabled, the same model can flag a decision or
-recovery step in the final reply. The app checks the supporting quote against
-that reply. Opening the row takes you to the original message. A model can miss
-a request or misread an offer. Explicit forms work even when summaries are
-disabled or unavailable.
+Use `Shift+↑` or `Shift+↓` to move in sidebar order. Use `Alt+Shift+↑` or
+`Alt+Shift+↓` to step through Needs attention. `Alt+Shift+Enter` marks the
+current item done and advances to the next one. These shortcuts work in an empty
+composer. With a draft, press `Esc` first to leave it intact.
 
-If a suggested action is already complete, use the checkmark on the row or
-**More actions → Mark done** in its chat. This dismisses only that suggestion
-across devices. It leaves the transcript in place. If another request remains,
-you’ll see it next. Real questions and approvals still need a response.
+When you ask the agent to merge a PR, a confirmed merge can finish quietly.
+Routine PR confirmations don’t replace the last human-facing answer. With
+summaries enabled, the model can label the result or call out a remaining manual
+step, such as restarting a job after deployment. The app verifies suggested
+actions against the reply. Answers still appear when summarization is
+unavailable.
 
 The board also has Todo for unstarted issues. Its sort menu lets you choose
 Oldest first, Latest message or Created for Needs attention.
