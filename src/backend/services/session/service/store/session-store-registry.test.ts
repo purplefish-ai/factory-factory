@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { workspaceNotificationMessageId } from '@/shared/workspace-notifications';
+import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
 import { SessionStoreRegistry } from './session-store-registry';
 
 it('counts only human messages when checking for a newer prompt', () => {
   const registry = new SessionStoreRegistry();
   const store = registry.getOrCreate('one');
   const notification = {
-    id: workspaceNotificationMessageId('1'),
+    id: `${WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX}1`,
     text: 'Status update',
     timestamp: '2026-02-24T12:00:00.000Z',
     settings: {
