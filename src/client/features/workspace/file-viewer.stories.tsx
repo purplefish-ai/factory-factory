@@ -313,8 +313,10 @@ export const OversizedImage: Story = {
     },
   },
   play: async ({ canvasElement }) => {
-    await expect(
-      await within(canvasElement).findByText(/Image is too large to preview/)
-    ).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(/Image is too large to preview/)).toBeVisible();
+    const download = canvas.getByRole('link', { name: 'Download' });
+    await expect(download).toBeVisible();
+    await expect(download).toHaveAttribute('download', 'large.png');
   },
 };

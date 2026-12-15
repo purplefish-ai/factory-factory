@@ -15,6 +15,8 @@ interface QueryStateProps<TData> {
   query: QueryStateQuery<TData>;
   /** Error title, e.g. "Couldn't load screenshots". */
   errorTitle: string;
+  /** Shown beside Retry when the query failed without data. */
+  errorAction?: ReactNode;
   /** Rendered with the data when it is present and not empty. */
   children: (data: TData) => ReactNode;
   /** Treat loaded data as empty, e.g. `(data) => data.items.length === 0`. */
@@ -50,6 +52,7 @@ export function isNotFoundError(error: QueryStateQuery<unknown>['error']): boole
 export function QueryState<TData>({
   query,
   errorTitle,
+  errorAction,
   children,
   isEmpty,
   empty = null,
@@ -93,6 +96,7 @@ export function QueryState<TData>({
         onRetry={retry}
         isRetrying={query.isFetching}
         className={className}
+        extraAction={errorAction}
       />
     );
   }

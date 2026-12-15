@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AppContext } from '@/backend/app-context';
 import type { CorsConfig } from '@/backend/services/config.service';
 import { sendTestRequest } from '@/backend/testing/http-test-utils';
@@ -12,6 +12,22 @@ import {
 } from '@/shared/workspace-file-download';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { createWorkspaceFileDownloadRouter } from './workspace-file-download.router';
+
+/** Bytes to add to the size the opened descriptor reports, as if the file shrank after open. */
+const shrink = vi.hoisted(() => ({ bytes: 0 }));
+vi.mock('@/backend/lib/file-preview', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/backend/lib/file-preview')>();
+  return {
+    ...actual,
+    openRegularFile: async (...args: Parameters<typeof actual.openRegularFile>) => {
+      const opened = await actual.openRegularFile(...args);
+      if (shrink.bytes > 0) {
+        opened.stats.size += shrink.bytes;
+      }
+      return opened;
+    },
+  };
+});
 
 const ALLOWED_ORIGIN = 'http://localhost:3000';
 const WORKSPACE_ID = 'ws-1';
@@ -53,6 +69,7 @@ describe('workspace file download endpoint', () => {
   });
 
   afterEach(() => {
+    shrink.bytes = 0;
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -118,6 +135,18 @@ describe('workspace file download endpoint', () => {
 
     const foreign = await download('build/app.bin', { Origin: 'https://evil.example' });
     expect(foreign.status).toBe(403);
+
+    // DNS rebinding: a loopback-bound server refuses a Host it doesn't serve.
+    const rebound = await download('build/app.bin', { Host: 'evil.example:3000' });
+    expect(rebound.status).toBe(403);
+    expect(rebound.bytes.equals(BINARY)).toBe(false);
+  });
+
+  it('drops the connection when the file shrinks below the promised length', async () => {
+    shrink.bytes = 1024;
+    // On a kept-alive connection, as a browser's, the client would otherwise wait
+    // for the missing bytes forever.
+    await expect(download('build/app.bin', { Connection: 'keep-alive' })).rejects.toThrow();
   });
 
   it('keeps other methods and paths uncached 404s', async () => {

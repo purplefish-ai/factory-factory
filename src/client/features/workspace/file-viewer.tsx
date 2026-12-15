@@ -55,6 +55,15 @@ export function FileViewer({ workspaceId, filePath, tabId }: FileViewerProps) {
       <QueryState
         query={query}
         errorTitle="Couldn't load file"
+        // A file too large to preview, such as an image over 20 MB, can still download.
+        errorAction={
+          <DownloadFileButton
+            downloadUrl={workspaceFileDownloadUrl(workspaceId, filePath)}
+            filePath={filePath}
+            variant="outline"
+            size="sm"
+          />
+        }
         loadingMessage="Loading file…"
         className="h-full"
         notFound={

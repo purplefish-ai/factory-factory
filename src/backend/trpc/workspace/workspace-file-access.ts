@@ -105,11 +105,17 @@ export async function resolveWorkspaceFile(
   }
 
   const { worktreePath } = await getWorkspaceWithWorktreeOrThrow(workspaceDataService, workspaceId);
-  if (!(await isPathSafe(worktreePath, filePath))) {
+  // isPathSafe also resolves symlinks; the prefix check keeps the joined path in the worktree.
+  const worktreeRoot = path.resolve(worktreePath);
+  const fullPath = path.resolve(worktreeRoot, filePath);
+  if (
+    !fullPath.startsWith(`${worktreeRoot}${path.sep}`) ||
+    !(await isPathSafe(worktreePath, filePath))
+  ) {
     throw new Error('Invalid file path');
   }
   return {
-    fullPath: path.join(worktreePath, filePath),
+    fullPath,
     displayPath: filePath,
     isTemporary: false,
   };

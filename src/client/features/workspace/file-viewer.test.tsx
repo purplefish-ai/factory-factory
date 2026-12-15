@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   truncated: false,
   isBinary: false,
   image: undefined as { mimeType: string; data: string } | undefined,
+  error: null as { message: string } | null,
 }));
 
 vi.mock('@/client/components/theme-provider', () => ({
@@ -27,16 +28,20 @@ vi.mock('@/client/data/trpc', () => ({
     workspace: {
       readFile: {
         useQuery: () => ({
-          data: {
-            content: 'const x = 1;',
-            language: 'typescript',
-            size: mocks.size,
-            isBinary: mocks.isBinary,
-            image: mocks.image,
-            truncated: mocks.truncated,
-          },
+          refetch: vi.fn(),
+          isFetching: false,
+          data: mocks.error
+            ? undefined
+            : {
+                content: 'const x = 1;',
+                language: 'typescript',
+                size: mocks.size,
+                isBinary: mocks.isBinary,
+                image: mocks.image,
+                truncated: mocks.truncated,
+              },
           isLoading: false,
-          error: null,
+          error: mocks.error,
         }),
       },
     },
@@ -52,6 +57,7 @@ afterEach(() => {
   mocks.truncated = false;
   mocks.isBinary = false;
   mocks.image = undefined;
+  mocks.error = null;
 });
 
 describe('FileViewer appearance', () => {
@@ -305,4 +311,19 @@ it('offers a header download for text files too', () => {
   const links = container.querySelectorAll('a[download]');
   expect(links).toHaveLength(1);
   expect(links[0]?.getAttribute('download')).toBe('a.ts');
+});
+
+it('still offers the download when the preview fails to load', () => {
+  mocks.error = { message: 'Image is too large to preview (maximum 20 MB)' };
+  const container = document.createElement('div');
+  container.innerHTML = renderToStaticMarkup(
+    createElement(FileViewer, { workspaceId: 'workspace-1', filePath: 'big.png', tabId: 'big' })
+  );
+  expect(container.textContent).toContain("Couldn't load file");
+  expect(container.textContent).toContain('Image is too large to preview (maximum 20 MB)');
+  const link = container.querySelector('a[download]');
+  expect(link?.getAttribute('download')).toBe('big.png');
+  expect(link?.getAttribute('href')).toBe(
+    '/api/workspace-file-download?workspaceId=workspace-1&path=big.png'
+  );
 });

@@ -1,4 +1,5 @@
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
+import type { ReactNode } from 'react';
 import { StatusCallout } from '@/client/components/status-callout';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -13,6 +14,8 @@ interface QueryErrorStateProps {
   isRetrying?: boolean;
   /** Applied to the area the error replaces, e.g. `h-full` or padding. */
   className?: string;
+  /** Another way forward beside Retry, e.g. downloading a file that can't be previewed. */
+  extraAction?: ReactNode;
 }
 
 /**
@@ -26,6 +29,7 @@ export function QueryErrorState({
   onRetry,
   isRetrying = false,
   className,
+  extraAction,
 }: QueryErrorStateProps) {
   const detail = error?.message.trim();
   return (
@@ -36,16 +40,19 @@ export function QueryErrorState({
         title={title}
         className="w-full max-w-md"
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onRetry}
-            pending={isRetrying}
-            pendingLabel="Retrying…"
-          >
-            <ArrowClockwiseIcon className="size-3.5" aria-hidden="true" />
-            Retry
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={onRetry}
+              pending={isRetrying}
+              pendingLabel="Retrying…"
+            >
+              <ArrowClockwiseIcon className="size-3.5" aria-hidden="true" />
+              Retry
+            </Button>
+            {extraAction}
+          </div>
         }
       >
         {detail || undefined}

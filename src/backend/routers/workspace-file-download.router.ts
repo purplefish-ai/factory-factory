@@ -115,14 +115,24 @@ export function createWorkspaceFileDownloadRouter(appContext: AppContext): Route
     // Send the size the headers promised, even if the file grows meanwhile.
     const stream = handle.createReadStream({ start: 0, end: stats.size - 1 });
     try {
-      await pipeline(stream, res);
+      await pipeline(stream, res, { end: false });
     } catch (error) {
       // The client may cancel a download; the headers are already sent either way.
       logger.debug('Workspace file download ended early', {
         workspaceId,
         error: toError(error).message,
       });
+      res.destroy();
+      return;
     }
+    if (stream.bytesRead < stats.size) {
+      // The file shrank while it was read. Drop the connection so the browser
+      // reports a failed download instead of waiting for the promised bytes.
+      logger.debug('Workspace file shrank during download', { workspaceId });
+      res.destroy();
+      return;
+    }
+    res.end();
   });
 
   // Nothing else lives under the route; keep other methods and paths uncached.
