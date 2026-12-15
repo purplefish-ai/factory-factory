@@ -1,9 +1,11 @@
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
+import type { MouseEvent } from 'react';
 import { toast } from 'sonner';
 import { IconButton } from '@/client/components/icon-button';
 import { trpc } from '@/client/data/trpc';
 import { attentionDismissal, type AttentionRow } from '@/client/lib/workspace-attention';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
 type Workspace = AttentionRow & { projectId: string };
 type Target = NonNullable<ReturnType<typeof attentionDismissal>>;
@@ -53,30 +55,44 @@ export function useMarkAttentionDone() {
   return { markDone, pending: dismiss.isPending };
 }
 
+/**
+ * `icon` is a bare check for dense rows and toolbars, `outline` a bordered
+ * check that reads as a button on roomier surfaces such as the board card, and
+ * `menu` an item for an overflow menu.
+ */
+type MarkDoneVariant = 'icon' | 'outline' | 'menu';
+
 export function MarkAttentionDone({
   workspace,
   chat,
-  menu = false,
+  variant = 'icon',
 }: {
   workspace: Workspace;
   chat?: string | null;
-  menu?: boolean;
+  variant?: MarkDoneVariant;
 }) {
   const target = attentionDismissal(workspace, chat);
-  return target ? <MarkDoneControl workspace={workspace} target={target} menu={menu} /> : null;
+  return target ? (
+    <MarkDoneControl workspace={workspace} target={target} variant={variant} />
+  ) : null;
 }
 
 function MarkDoneControl({
   workspace,
   target,
-  menu,
+  variant,
 }: {
   workspace: Workspace;
   target: Target;
-  menu: boolean;
+  variant: MarkDoneVariant;
 }) {
   const { markDone, pending } = useMarkAttentionDone();
-  if (menu) {
+  const onClick = (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    markDone(workspace, target);
+  };
+  if (variant === 'menu') {
     return (
       <DropdownMenuItem disabled={pending} onSelect={() => markDone(workspace, target)}>
         <CheckIcon className="size-4" />
@@ -88,13 +104,10 @@ function MarkDoneControl({
     <IconButton
       label="Mark done"
       size="icon-xs"
-      className="relative z-10 shrink-0 text-muted-foreground"
+      variant={variant === 'outline' ? 'outline' : 'ghost'}
+      className={cn('relative z-10 shrink-0', variant === 'icon' && 'text-muted-foreground')}
       disabled={pending}
-      onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        markDone(workspace, target);
-      }}
+      onClick={onClick}
     >
       <CheckIcon />
     </IconButton>

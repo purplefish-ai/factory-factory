@@ -79,7 +79,6 @@ function KanbanBoardContent() {
   const {
     refetch,
     toggleWorkspaceRatcheting,
-    renameWorkspace,
     archiveWorkspace,
     archiveWorkspaces,
     stopSelecting,
@@ -323,7 +322,6 @@ function KanbanBoardContent() {
         onArchive={handleArchiveWorkspace}
         onBulkArchive={() => handleBulkArchive(column.id)}
         isBulkArchiving={isBulkArchiving}
-        onRename={renameWorkspace}
         selection={isSelecting ? columnSelection(column.id) : undefined}
       />
     );

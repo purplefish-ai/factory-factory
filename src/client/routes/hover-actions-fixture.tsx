@@ -76,12 +76,7 @@ export function HoverActionsFixture() {
                 {fixtureError}
               </StatusCallout>
             )}
-            <KanbanCard
-              workspace={baseWorkspace}
-              projectSlug="demo"
-              onArchive={() => undefined}
-              onRename={async () => undefined}
-            />
+            <KanbanCard workspace={baseWorkspace} projectSlug="demo" onArchive={() => undefined} />
             <MessageItem
               message={{
                 id: 'assistant',

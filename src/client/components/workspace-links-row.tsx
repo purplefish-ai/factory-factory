@@ -1,6 +1,6 @@
 import { DotOutlineIcon } from '@phosphor-icons/react/dist/csr/DotOutline';
-import { GitPullRequestIcon } from '@phosphor-icons/react/dist/csr/GitPullRequest';
 import type { ComponentProps, ReactNode } from 'react';
+import { describePrStates, PrStateIcons } from '@/client/components/pr-state-icons';
 import { ConnectedWorkspacePrMenu } from '@/client/features/workspace';
 import { getWorkspaceIssueLink, getWorkspacePrLink } from '@/client/lib/workspace-links';
 import { Button } from '@/components/ui/button';
@@ -60,6 +60,23 @@ function ExternalTextLink({
 }
 
 /**
+ * A pull request control's label: each PR's colored state, then the number
+ * when there is only one. The state leads because it is what a glance is for.
+ */
+function prLabel(prs: readonly WorkspacePullRequest[], iconClassName: string) {
+  const only = prs.length === 1 ? prs[0] : undefined;
+  return {
+    label: describePrStates(prs),
+    content: (
+      <>
+        <PrStateIcons prs={prs} iconClassName={iconClassName} />
+        {only?.number && <span className="font-medium">#{only.number}</span>}
+      </>
+    ),
+  };
+}
+
+/**
  * A workspace's issue and pull request links, shared by the sidebar row, the
  * workspace switcher and the board card. The row sits above a stretched row
  * link: only its links and menu take pointer events, so a click elsewhere in
@@ -67,24 +84,25 @@ function ExternalTextLink({
  */
 export function WorkspaceLinksRow({
   workspace,
-  renderPrStates,
   dense = false,
   className,
+  children,
   ...props
 }: {
   workspace: WorkspaceLinksSource;
-  /** Extra state shown beside the pull request control, as the board card does. */
-  renderPrStates?: (prs: readonly WorkspacePullRequest[]) => ReactNode;
   /** Smaller icons for the sidebar's compact metadata line. */
   dense?: boolean;
-} & Omit<ComponentProps<'div'>, 'children'>) {
+  /** Further links after the issue and pull request, such as workspace family. */
+  children?: ReactNode;
+} & ComponentProps<'div'>) {
   const issue = getWorkspaceIssueLink(workspace);
   const prs = workspace.prs?.length ? workspace.prs : null;
   const prLink = prs ? null : getWorkspacePrLink(workspace);
-  if (!(issue || prs || prLink)) {
+  if (!(issue || prs || prLink || children)) {
     return null;
   }
   const iconClassName = dense ? 'size-2.5' : 'size-3';
+  const pr = prLabel(prs ?? (prLink ? [prLink] : []), iconClassName);
 
   return (
     <div
@@ -101,28 +119,36 @@ export function WorkspaceLinksRow({
         </ExternalTextLink>
       )}
       {prs ? (
-        <span className="inline-flex items-center gap-1.5">
-          <ConnectedWorkspacePrMenu
-            workspaceId={workspace.id}
-            projectId={workspace.projectId}
-            prs={prs}
-            monitoring={workspace.prMonitoring}
-            reviewEnabled={Boolean(workspace.worktreePath)}
-            readOnly={workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING'}
-            compact
-          />
-          {renderPrStates?.(prs)}
-        </span>
+        <ConnectedWorkspacePrMenu
+          workspaceId={workspace.id}
+          projectId={workspace.projectId}
+          prs={prs}
+          monitoring={workspace.prMonitoring}
+          reviewEnabled={Boolean(workspace.worktreePath)}
+          readOnly={workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING'}
+          compact
+          trigger={
+            <Button
+              variant="ghost"
+              size="inline"
+              aria-label={`Pull requests: ${pr.label}`}
+              className="-mx-0.5 gap-1 px-0.5 text-2xs text-muted-foreground hover:text-foreground"
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => event.stopPropagation()}
+              onPointerUp={(event) => event.stopPropagation()}
+            >
+              {pr.content}
+            </Button>
+          }
+        />
       ) : (
         prLink && (
-          <span className="inline-flex items-center gap-1.5">
-            <ExternalTextLink href={prLink.url} label={`Open pull request #${prLink.number}`}>
-              <GitPullRequestIcon className={iconClassName} />#{prLink.number}
-            </ExternalTextLink>
-            {renderPrStates?.([prLink])}
-          </span>
+          <ExternalTextLink href={prLink.url} label={`Open pull request ${pr.label}`}>
+            {pr.content}
+          </ExternalTextLink>
         )
       )}
+      {children}
     </div>
   );
 }

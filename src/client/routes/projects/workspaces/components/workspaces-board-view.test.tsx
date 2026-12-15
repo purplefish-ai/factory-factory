@@ -32,7 +32,6 @@ const mocks = vi.hoisted(() => ({
         ReturnType<typeof useKanbanIssues> &
         ReturnType<typeof useKanbanActions>)
     | null,
-  rename: vi.fn(),
   archive: vi.fn(),
   archiveMany: vi.fn(),
   cancel: vi.fn(),
@@ -156,18 +155,6 @@ vi.mock('@/client/data/trpc', () => ({
         }),
       },
       syncAllPRStatuses: { useMutation: () => ({ mutate: vi.fn(), isPending: false }) },
-      // Runs the shared hook's success handler, which owns the post-rename refresh.
-      rename: {
-        useMutation: (options: {
-          onSuccess?: (result: unknown, input: unknown) => Promise<unknown> | undefined;
-        }) => ({
-          mutateAsync: async (input: unknown) => {
-            const result: unknown = await mocks.rename(input);
-            await options.onSuccess?.(result, input);
-            return result;
-          },
-        }),
-      },
       archive: { useMutation: () => ({ mutateAsync: mocks.archive }) },
       archiveMany: { useMutation: () => ({ mutateAsync: mocks.archiveMany, isPending: false }) },
     },
@@ -278,54 +265,6 @@ afterEach(async () => {
 });
 
 describe('WorkspacesBoardView project lifetime', () => {
-  it.each([
-    ['success', 'b'],
-    ['failure', 'b'],
-    ['success', 'a'],
-    ['failure', 'a'],
-  ] as const)(
-    'keeps delayed rename %s owned by its origin while %s is selected',
-    async (outcome, selectedProject) => {
-      const request = deferred<{ id: string; projectId: string }>();
-      mocks.rename.mockReturnValueOnce(request.promise);
-      await render('a');
-      let save!: Promise<void>;
-      await act(() => {
-        save = mocks.context!.renameWorkspace('a-1', 'Mock rename');
-        // Observe rejection before deliberately rejecting the deferred transport.
-        void save.catch(() => undefined);
-      });
-      await render('b');
-      if (selectedProject === 'a') {
-        await render('a');
-      }
-      await act(() => mocks.context!.setShowInlineForm(true));
-      const current = mocks.context!;
-      await act(async () => {
-        if (outcome === 'success') {
-          request.resolve({ id: 'a-1', projectId: 'a' });
-        } else {
-          request.reject(new Error('Mock rename failure'));
-        }
-        await save.catch(() => undefined);
-      });
-      expect(mocks.rename).toHaveBeenCalledExactlyOnceWith({ id: 'a-1', name: 'Mock rename' });
-      expect(mocks.context).toBe(current);
-      expect(current.projectId).toBe(selectedProject);
-      expect(current.showInlineForm).toBe(true);
-      expect(current.archiveGitLockWorkspaceIds).toEqual([]);
-      // The refresh targets the renamed workspace's own project, whichever is selected.
-      expect(mocks.refetch).not.toHaveBeenCalled();
-      if (outcome === 'success') {
-        expect(mocks.listInvalidate).toHaveBeenCalledExactlyOnceWith({ projectId: 'a' });
-        expect(mocks.invalidate).toHaveBeenCalledExactlyOnceWith({ id: 'a-1' });
-      } else {
-        expect(mocks.listInvalidate).not.toHaveBeenCalled();
-        expect(mocks.invalidate).not.toHaveBeenCalled();
-      }
-    }
-  );
-
   it('preserves board state when the same project rerenders', async () => {
     await render('a');
     await act(() => {

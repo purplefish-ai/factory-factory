@@ -16,7 +16,6 @@ export {
   useWorkspaceArchiveCommand,
   type WorkspaceArchiveOutcome,
 } from './use-workspace-archive-command';
-export { useRenameWorkspace } from './use-workspace-mutations';
 export { WorkspaceFamilyMenu, WorkspaceParentLink } from './workspace-family-navigation';
 export { WorkspaceNotificationManager } from './workspace-notification-manager';
 export {
@@ -26,4 +25,3 @@ export {
 } from './workspace-panel-context';
 export { ConnectedWorkspacePrMenu } from './workspace-pr-menu';
 export { getPrChipStatus } from './workspace-pr-status';
-export { WorkspaceStatusBadge } from './workspace-status-badge';

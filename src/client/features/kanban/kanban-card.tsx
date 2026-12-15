@@ -1,10 +1,9 @@
 import { ArchiveIcon } from '@phosphor-icons/react/dist/csr/Archive';
 import { GitBranchIcon } from '@phosphor-icons/react/dist/csr/GitBranch';
-import { PencilIcon } from '@phosphor-icons/react/dist/csr/Pencil';
 import { PlayIcon } from '@phosphor-icons/react/dist/csr/Play';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { memo, type RefObject, useState } from 'react';
+import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { AttentionIndicator } from '@/client/components/attention-indicator';
 import { IconButton } from '@/client/components/icon-button';
@@ -15,10 +14,10 @@ import {
   ArchiveWorkspaceDialog,
   RatchetToggleButton,
   useArchiveChildCount,
-  WorkspaceStatusBadge,
   WorkspaceFamilyMenu,
   WorkspaceParentLink,
 } from '@/client/features/workspace';
+import { getStatusToneStyle } from '@/client/lib/status-tones';
 import {
   isWorkspaceArchiveIncomplete,
   isWorkspaceDoneOrMerged,
@@ -26,24 +25,25 @@ import {
 import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getConversationSummaryTitle } from '@/client/lib/workspace-links';
 import { getWorkspacePath } from '@/client/lib/workspace-navigation';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import type { WorkspaceStatus } from '@/shared/core';
-import type { WorkspacePullRequest } from '@/shared/workspace-pr';
+import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
 import { deriveCardState } from './kanban-card-state';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
-import { KanbanPrStates } from './kanban-pr-states';
-import { useInlineWorkspaceRename } from './use-inline-workspace-rename';
 
 /**
  * A card renders one row of the shared project workspace list, so its props
  * follow that endpoint rather than the database row. Anything a card needs is
  * added to the list payload once, for every surface that reads it.
+ *
+ * Layout, top to bottom: the title, which owns its line (only passive markers
+ * beside it); the summary; one status line, shown only when it says something;
+ * the issue, pull request and family links; and a footer with the branch on
+ * the left and the card's actions in its bottom-right corner.
  */
 export type WorkspaceWithKanban = WorkspaceSummary<Date>;
 
@@ -54,7 +54,6 @@ export interface KanbanCardProps {
   onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
   isTogglePending?: boolean;
   onArchive?: (workspaceId: string) => void;
-  onRename?: (workspaceId: string, name: string) => Promise<void>;
   /**
    * Selection mode: the card shows a checkbox, hides its own actions, and a
    * click toggles selection instead of opening the workspace.
@@ -65,34 +64,160 @@ export interface KanbanCardProps {
   onToggleSelected?: (workspaceId: string, range: boolean) => void;
 }
 
-function CardStatusIndicator({
+/**
+ * The card's one status line. The agent's own words (a question or the action
+ * a turn ended on) read as text beside a Done button; a categorical status is a
+ * chip; and an idle workspace shows nothing, since "No action needed" is the
+ * absence of news.
+ */
+function CardStatus({
+  workspace,
   status,
-  errorMessage,
+  prose,
+  selectionMode,
 }: {
-  status: WorkspaceStatus;
-  errorMessage: string | null;
+  workspace: WorkspaceWithKanban;
+  status: WorkspaceStatusReason;
+  prose: boolean;
+  selectionMode: boolean;
 }) {
-  // NEW/PROVISIONING are shown as a label in the card body instead
-  if (status === 'NEW' || status === 'PROVISIONING') {
+  if (status.code === 'IDLE') {
     return null;
   }
-
-  return <WorkspaceStatusBadge status={status} errorMessage={errorMessage} />;
-}
-
-function renderPrStates(prs: readonly WorkspacePullRequest[]) {
-  return <KanbanPrStates prs={prs} />;
-}
-
-function BranchRow({ branchName }: { branchName: string | null }) {
-  if (!branchName) {
-    return null;
+  if (!prose) {
+    return <KanbanStatusChip statusReason={status} />;
   }
-
+  const tone = getStatusToneStyle(status.tone === 'danger' ? 'danger' : 'attention');
+  const ToneIcon = tone.icon;
   return (
-    <div className="flex items-center gap-2 text-2xs text-muted-foreground min-w-0">
-      <GitBranchIcon className="size-3 shrink-0" />
-      <span className="font-mono truncate">{branchName}</span>
+    <div className="flex min-w-0 items-start gap-2">
+      <p
+        data-testid="kanban-status-chip"
+        data-status-tone={status.tone}
+        className="flex min-w-0 flex-1 items-start gap-1.5 text-xs leading-snug text-foreground"
+      >
+        <ToneIcon aria-hidden="true" className={cn('mt-[0.2lh] size-3 shrink-0', tone.text)} />
+        <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{status.label}</span>
+      </p>
+      {!selectionMode && <MarkAttentionDone workspace={workspace} variant="outline" />}
+    </div>
+  );
+}
+
+function hasFamilyLinks(workspace: WorkspaceWithKanban) {
+  return Boolean(
+    workspace.parentWorkspace ||
+    workspace.childWorkspaceCount ||
+    workspace.creationSource === 'CHILD_WORKSPACE'
+  );
+}
+
+function CardFamilyLinks({
+  workspace,
+  projectSlug,
+}: Pick<KanbanCardProps, 'workspace' | 'projectSlug'>) {
+  if (!(workspace.parentWorkspace || workspace.childWorkspaceCount)) {
+    return workspace.creationSource === 'CHILD_WORKSPACE' ? <span>Child workspace</span> : null;
+  }
+  return (
+    <>
+      {workspace.parentWorkspace && (
+        <WorkspaceParentLink parent={workspace.parentWorkspace} projectId={workspace.projectId} />
+      )}
+      <WorkspaceFamilyMenu
+        key={workspace.id}
+        workspace={workspace}
+        projectSlug={projectSlug}
+        compact
+      />
+    </>
+  );
+}
+
+/** A problem the card must spell out: a crashed session or a failed setup. */
+function CardError({ message }: { message: string }) {
+  return (
+    <p className="flex min-w-0 items-start gap-1.5 text-2xs text-destructive" title={message}>
+      <WarningIcon className="mt-px size-3 shrink-0" />
+      <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">{message}</span>
+    </p>
+  );
+}
+
+function DevServerRunning() {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="relative z-10 inline-flex">
+          <PlayIcon
+            aria-label="Dev server running"
+            className="size-3 text-success animate-pulse motion-reduce:animate-none"
+            weight="fill"
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>Dev server running</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The branch on the left and the card's actions in its bottom-right corner. */
+function CardFooter({
+  workspace,
+  showBranch,
+  showActions,
+  ratchetEnabled,
+  isTogglePending,
+  isArchived,
+  onToggleRatcheting,
+  onArchive,
+}: {
+  workspace: WorkspaceWithKanban;
+  showBranch: boolean;
+  showActions: boolean;
+  ratchetEnabled: boolean;
+  isTogglePending: boolean;
+  isArchived: boolean;
+  onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
+  onArchive?: (workspaceId: string) => void;
+}) {
+  const devServer = workspace.runScriptStatus === 'RUNNING';
+  if (!(showBranch || showActions || devServer)) {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
+      {showBranch && (
+        <span
+          className="flex min-w-0 items-center gap-1.5"
+          title={workspace.branchName ?? undefined}
+        >
+          <GitBranchIcon className="size-3 shrink-0" />
+          <span className="font-mono truncate">{workspace.branchName}</span>
+        </span>
+      )}
+      {devServer && <DevServerRunning />}
+      <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5 [@media(any-pointer:coarse)]:gap-0">
+        {/* Archive is often hidden until hover, so the always-visible wrench holds the corner. */}
+        {showActions && !isArchived && onArchive && (
+          <CardArchiveControl workspace={workspace} onArchive={onArchive} />
+        )}
+        {showActions && (
+          <RatchetToggleButton
+            enabled={ratchetEnabled}
+            state={workspace.ratchetState}
+            animated={workspace.ratchetButtonAnimated ?? false}
+            size="icon-xs"
+            className="shrink-0"
+            pending={isTogglePending}
+            disabled={isArchived || !onToggleRatcheting}
+            stopPropagation
+            onToggle={(enabled) => {
+              onToggleRatcheting?.(workspace.id, enabled);
+            }}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -166,123 +291,6 @@ function CardArchiveControl({
   );
 }
 
-function CardTitleIcons({
-  workspace,
-  ratchetEnabled,
-  isTogglePending,
-  isArchived,
-  sessionRuntimeError,
-  selectionMode,
-  onToggleRatcheting,
-  onArchive,
-  onStartEdit,
-}: {
-  workspace: WorkspaceWithKanban;
-  ratchetEnabled: boolean;
-  isTogglePending: boolean;
-  isArchived: boolean;
-  sessionRuntimeError: string | null;
-  selectionMode: boolean;
-  onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
-  onArchive?: (workspaceId: string) => void;
-  onStartEdit?: () => void;
-}) {
-  const showActions = !selectionMode;
-  return (
-    <div className="relative z-10 flex items-center gap-1.5 [@media(any-pointer:coarse)]:gap-0 shrink-0">
-      {showActions && onStartEdit && !isArchived && (
-        <IconButton
-          label="Rename workspace"
-          size="icon-xs"
-          className="shrink-0 hover-reveal transition-opacity"
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onStartEdit();
-          }}
-        >
-          <PencilIcon />
-        </IconButton>
-      )}
-      {showActions && (
-        <RatchetToggleButton
-          enabled={ratchetEnabled}
-          state={workspace.ratchetState}
-          animated={workspace.ratchetButtonAnimated ?? false}
-          size="icon-xs"
-          className="shrink-0"
-          pending={isTogglePending}
-          disabled={isArchived || !onToggleRatcheting}
-          stopPropagation
-          onToggle={(enabled) => {
-            onToggleRatcheting?.(workspace.id, enabled);
-          }}
-        />
-      )}
-      {workspace.runScriptStatus === 'RUNNING' && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span>
-              <PlayIcon
-                className="size-3 text-muted-foreground animate-pulse motion-reduce:animate-none"
-                weight="fill"
-              />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>Dev server running</TooltipContent>
-        </Tooltip>
-      )}
-      {sessionRuntimeError && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span>
-              <WarningIcon className="size-3 text-destructive" />
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{sessionRuntimeError}</TooltipContent>
-        </Tooltip>
-      )}
-      {/* The body's chip and hint say it; a "Setup failed" badge here would be wrong. */}
-      {!isWorkspaceArchiveIncomplete(workspace) && (
-        <CardStatusIndicator status={workspace.status} errorMessage={workspace.initErrorMessage} />
-      )}
-      {showActions && !isArchived && onArchive && (
-        <CardArchiveControl workspace={workspace} onArchive={onArchive} />
-      )}
-    </div>
-  );
-}
-
-function CardFamilyMetadata({
-  workspace,
-  projectSlug,
-}: Pick<KanbanCardProps, 'workspace' | 'projectSlug'>) {
-  return (
-    <>
-      {workspace.parentWorkspace || workspace.childWorkspaceCount ? (
-        <div className="pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {workspace.parentWorkspace && (
-            <WorkspaceParentLink
-              parent={workspace.parentWorkspace}
-              projectId={workspace.projectId}
-            />
-          )}
-          <WorkspaceFamilyMenu
-            key={workspace.id}
-            workspace={workspace}
-            projectSlug={projectSlug}
-            compact
-          />
-        </div>
-      ) : (
-        workspace.creationSource === 'CHILD_WORKSPACE' && (
-          <p className="text-2xs text-muted-foreground">Child workspace</p>
-        )
-      )}
-    </>
-  );
-}
-
 function selectableCardClassName(selectionMode: boolean, selected: boolean) {
   if (!selectionMode) {
     return undefined;
@@ -340,12 +348,12 @@ function CardName({
   'workspace' | 'projectSlug' | 'unreadCount' | 'selected' | 'onToggleSelected'
 > & { selectionMode: boolean }) {
   return (
-    <CardTitle className="flex flex-1 items-start gap-1.5 min-w-0 text-sm font-medium leading-tight">
+    <CardTitle className="flex flex-1 items-start gap-1.5 min-w-0 text-sm font-medium leading-snug">
       {workspace.creationSource === 'PERIODIC_TASK' && (
         <RobotIcon
           role="img"
           aria-label="Automation workspace"
-          className="size-3 mt-0.5 shrink-0 text-muted-foreground"
+          className="size-3 mt-[0.2lh] shrink-0 text-muted-foreground"
         />
       )}
       {selectionMode ? (
@@ -371,58 +379,12 @@ function CardName({
           {workspace.name}
         </Link>
       )}
-      {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
-      <UnreadMailBadge count={unreadCount} />
+      {/* Passive markers only, one line tall so they sit beside a wrapped title's first line. */}
+      <span className="ml-auto flex h-[1lh] shrink-0 items-center gap-1.5 empty:hidden">
+        {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
+        <UnreadMailBadge count={unreadCount} />
+      </span>
     </CardTitle>
-  );
-}
-
-/** The card title while renaming; a spinner beside it shows the save is in flight. */
-function InlineNameEditor({
-  inputRef,
-  value,
-  isSaving,
-  onChange,
-  onSave,
-  onCancel,
-}: {
-  inputRef: RefObject<HTMLInputElement | null>;
-  value: string;
-  isSaving: boolean;
-  onChange: (value: string) => void;
-  onSave: () => Promise<void>;
-  onCancel: () => void;
-}) {
-  return (
-    <>
-      <input
-        ref={inputRef}
-        readOnly={isSaving}
-        aria-busy={isSaving}
-        aria-label="Workspace name"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            e.currentTarget.blur();
-          } else if (e.key === 'Escape') {
-            e.preventDefault();
-            onCancel();
-          }
-          e.stopPropagation();
-        }}
-        onBlur={() => void onSave()}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-        }}
-        className="relative z-10 flex-1 min-w-0 text-sm font-medium leading-tight bg-transparent border-b border-primary outline-none"
-      />
-      {isSaving && (
-        <Spinner aria-label="Saving workspace name" className="size-3.5 text-muted-foreground" />
-      )}
-    </>
   );
 }
 
@@ -433,7 +395,6 @@ export const KanbanCard = memo(function KanbanCard({
   onToggleRatcheting,
   isTogglePending = false,
   onArchive,
-  onRename,
   selectionMode = false,
   selected = false,
   onToggleSelected,
@@ -442,30 +403,19 @@ export const KanbanCard = memo(function KanbanCard({
   const { isArchived, ratchetEnabled, sessionRuntimeError, showBranch } =
     deriveCardState(workspace);
 
-  const {
-    isEditing,
-    editValue,
-    setEditValue,
-    isSaving,
-    inputRef,
-    handleStartEdit,
-    handleSaveRename,
-    handleCancelRename,
-  } = useInlineWorkspaceRename({
-    workspaceId: workspace.id,
-    projectId: workspace.projectId,
-    name: workspace.name,
-    onRename,
-  });
-
   const { text: action, question } = workspaceAction(workspace);
-  const description =
+  const status = question
+    ? { ...workspace.statusReason, label: question.label }
+    : workspace.statusReason;
+  const summary =
     question && action === workspace.statusReason.label
       ? null
       : (action ?? workspace.conversationSummary?.summary);
-  const chip = question
-    ? { ...workspace.statusReason, label: question.label }
-    : workspace.statusReason;
+  // An incomplete archive explains itself; its stored error would only repeat it.
+  const setupError =
+    workspace.status === 'FAILED' && !isWorkspaceArchiveIncomplete(workspace)
+      ? workspace.initErrorMessage
+      : null;
   return (
     <Card
       {...familyEvents}
@@ -480,83 +430,55 @@ export const KanbanCard = memo(function KanbanCard({
         selectableCardClassName(selectionMode, selected)
       )}
     >
-      <CardHeader className="pb-2">
-        <div className="flex min-w-0 items-start justify-between gap-2">
-          {isEditing ? (
-            <InlineNameEditor
-              inputRef={inputRef}
-              value={editValue}
-              isSaving={isSaving}
-              onChange={setEditValue}
-              onSave={handleSaveRename}
-              onCancel={handleCancelRename}
-            />
-          ) : (
-            <CardName
-              workspace={workspace}
-              projectSlug={projectSlug}
-              unreadCount={unreadCount}
-              selectionMode={selectionMode}
-              selected={selected}
-              onToggleSelected={onToggleSelected}
-            />
-          )}
-          <CardTitleIcons
-            workspace={workspace}
-            ratchetEnabled={ratchetEnabled}
-            isTogglePending={isTogglePending}
-            isArchived={isArchived}
-            sessionRuntimeError={sessionRuntimeError}
-            selectionMode={selectionMode}
-            onToggleRatcheting={onToggleRatcheting}
-            onArchive={onArchive}
-            onStartEdit={onRename && !isSaving ? handleStartEdit : undefined}
-          />
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-1">
-        {description && description !== chip.label && (
+      <CardContent className="flex flex-col gap-2 p-3">
+        <CardName
+          workspace={workspace}
+          projectSlug={projectSlug}
+          unreadCount={unreadCount}
+          selectionMode={selectionMode}
+          selected={selected}
+          onToggleSelected={onToggleSelected}
+        />
+        {summary && summary !== status.label && (
           <p
-            className="line-clamp-2 text-xs text-muted-foreground"
+            className="-mt-1 line-clamp-2 text-xs text-muted-foreground"
             title={
               !action && workspace.conversationSummary
                 ? getConversationSummaryTitle(workspace.conversationSummary)
-                : description
+                : summary
             }
           >
-            {description}
+            {summary}
           </p>
         )}
-        {(chip.code === 'TURN_ACTION' || chip.dismissKey) && !selectionMode ? (
-          <div className="flex min-w-0 items-center justify-between gap-1">
-            <KanbanStatusChip statusReason={chip} />
-            <MarkAttentionDone workspace={workspace} />
-          </div>
-        ) : (
-          <KanbanStatusChip statusReason={chip} />
-        )}
+        <CardStatus
+          workspace={workspace}
+          status={status}
+          prose={Boolean(question) || status.code === 'TURN_ACTION'}
+          selectionMode={selectionMode}
+        />
         {isWorkspaceArchiveIncomplete(workspace) && (
           <p className="text-2xs text-muted-foreground">
             The last archive stopped partway. Archive again to finish.
           </p>
         )}
-        <WorkspaceLinksRow
-          data-testid="issue-pr-row"
+        {sessionRuntimeError && <CardError message={sessionRuntimeError} />}
+        {setupError && <CardError message={setupError} />}
+        <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
+          {hasFamilyLinks(workspace) && (
+            <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />
+          )}
+        </WorkspaceLinksRow>
+        <CardFooter
           workspace={workspace}
-          renderPrStates={renderPrStates}
+          showBranch={showBranch}
+          showActions={!selectionMode}
+          ratchetEnabled={ratchetEnabled}
+          isTogglePending={isTogglePending}
+          isArchived={isArchived}
+          onToggleRatcheting={onToggleRatcheting}
+          onArchive={onArchive}
         />
-        {showBranch && (
-          <div className="flex items-center">
-            <BranchRow branchName={workspace.branchName} />
-          </div>
-        )}
-        <CardFamilyMetadata workspace={workspace} projectSlug={projectSlug} />
-        {sessionRuntimeError && (
-          <div className="flex items-center gap-2 text-2xs text-destructive min-w-0">
-            <WarningIcon className="size-3 shrink-0" />
-            <span className="truncate">{sessionRuntimeError}</span>
-          </div>
-        )}
       </CardContent>
     </Card>
   );
