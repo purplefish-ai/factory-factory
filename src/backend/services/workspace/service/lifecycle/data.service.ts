@@ -141,6 +141,11 @@ class WorkspaceDataService {
     return workspaceAccessor.findByIdsWithProject(ids);
   }
 
+  /** Persist the board's observed entry into Done so the order survives restarts. */
+  recordDoneEntry(id: string, doneSince: string | null): Promise<void> {
+    return workspaceAccessor.setDoneAt(id, doneSince === null ? null : new Date(doneSince));
+  }
+
   recordSessionPresence(id: string): Promise<void> {
     return workspaceAccessor.markHasHadSessions(id);
   }

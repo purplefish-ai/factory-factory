@@ -18,6 +18,7 @@ import { createRatchetService } from '@/backend/orchestration/pull-requests/ratc
 import { listVisibleReviewRequests } from '@/backend/orchestration/pull-requests/review-requests.orchestrator';
 import { schedulerService } from '@/backend/orchestration/pull-requests/scheduler.service';
 import { createWorkspacePrRecovery } from '@/backend/orchestration/pull-requests/workspace-pr-recovery';
+import { createDoneEntryWriter } from '@/backend/orchestration/snapshots/done-entry-persistence.orchestrator';
 import {
   createEventCollectorOrchestrator,
   type EventCollectorOrchestrator,
@@ -250,6 +251,7 @@ export type ApplicationServices = BridgeServices & {
   slackFollowupInbox: SlackFollowupInbox;
   slackFollowupRouting: ReturnType<typeof createSlackFollowupRouting>;
   slackFollowupDispatch: { run(signal: AbortSignal): Promise<void>; drain(): Promise<void> };
+  doneEntryWriter: ReturnType<typeof createDoneEntryWriter>;
   agentSlackThreadBinding: typeof agentSlackThreadBinding;
   slackThreadBindingReader: ReturnType<typeof createSlackThreadBindingReader>;
   slackThread: ReturnType<typeof createSlackThreadActions>;
@@ -507,6 +509,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
       inbox: slackFollowupInbox,
       postFollowupNotice: (input) => services.slackDeliveryService.postFollowupNotice(input),
     }),
+    doneEntryWriter: createDoneEntryWriter(workspaceDataService, createLogger('done-entries')),
     slackFollowupDispatch: createSlackFollowupDispatch({
       inbox: slackFollowupInbox,
       readyRuntime: (id) => readReadyBackgroundPromptRuntime(id, services),

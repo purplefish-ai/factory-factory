@@ -281,6 +281,9 @@ model Workspace {
   linearIssueIdentifier String?   // Human-readable e.g. "ENG-123"
   linearIssueUrl        String?   // URL to Linear issue
   defaultSessionProvider WorkspaceProviderSelection @default(WORKSPACE_DEFAULT)
+  // When the board last saw this workspace move into Done; null when it is not
+  // there or the move was never observed. Written without touching `updatedAt`.
+  doneAt              DateTime?
   agentSessions       AgentSession[]
   sessionLifecycleEvents SessionLifecycleEvent[]
   terminalSessions    TerminalSession[]

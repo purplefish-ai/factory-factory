@@ -500,6 +500,7 @@ export function createLifecycleTestWorkspace(
     periodicTaskId: null,
     parentWorkspaceId: null,
     hasHadSessions: false,
+    doneAt: null,
     createdAt: new Date('2026-07-15T00:00:00.000Z'),
     updatedAt: new Date('2026-07-15T00:00:00.000Z'),
     ...overrides,

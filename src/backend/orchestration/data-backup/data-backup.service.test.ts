@@ -233,6 +233,7 @@ const mockWorkspace: WorkspaceForExport = {
   prDeliveries: [],
   prDiscovery: null,
   hasHadSessions: true,
+  doneAt: null,
   periodicTaskId: null,
   parentWorkspaceId: null,
   createdAt: new Date('2025-01-01T00:00:00.000Z'),

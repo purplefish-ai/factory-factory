@@ -198,6 +198,7 @@ function createBridgeServices(
   const services: BridgeServices = {
     ...prServices,
     chatEventForwarderService,
+    doneEntryWriter: { write: vi.fn() },
     sessionDispatchService,
     createLogger,
     getWorkspaceInitPolicy,

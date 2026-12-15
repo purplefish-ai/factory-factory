@@ -44,6 +44,7 @@ import {
 } from '@/shared/workspace-snapshot';
 import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 import { BranchFreshness } from './branch-freshness';
+import { applyObservedEntry, PersistedDoneEntries } from './observed-column-entry';
 import { PrProjectionFreshness } from './pr-projection-freshness';
 
 export type { SnapshotFieldGroup, WorkspaceSnapshotEntry } from '@/shared/workspace-snapshot';
@@ -90,6 +91,11 @@ export interface SnapshotDerivationFns {
     prCiStatus: CIStatus | null;
     ratchetState: RatchetState | null;
   }) => WorkspaceSidebarStatus;
+  /**
+   * Persist a changed entry into Done so the column keeps its order across
+   * restarts. Called synchronously; the writer owns ordering and failures.
+   */
+  persistDoneSince?: (workspaceId: string, doneSince: string | null) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -242,6 +248,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
   private hydratedFields = new Map<string, Set<SnapshotField>>();
   private rawSessionIsWorkingByWorkspaceId = new Map<string, boolean>();
   private readonly branches = new BranchFreshness();
+  private readonly persistedDone = new PersistedDoneEntries();
   private readonly prFreshness = new PrProjectionFreshness();
   /** Name freshness is independent of unrelated workspace/lifecycle observations. */
   private readonly nameTimestamps = new Map<string, number>();
@@ -580,16 +587,50 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     projectSet.add(workspaceId);
   }
 
-  private updateWaitingSince(
+  private observeColumnEntry(
     entry: WorkspaceSnapshotEntry,
-    previousReason: WorkspaceSnapshotEntry['statusReason']['code'],
+    previous: Parameters<typeof applyObservedEntry>[1],
     isNewEntry: boolean,
     timestamp: number
   ): void {
-    if (isNewEntry || entry.statusReason.code !== previousReason) {
-      entry.waitingSince =
-        !isNewEntry && entry.kanbanColumn === 'WAITING' ? new Date(timestamp).toISOString() : null;
+    applyObservedEntry(entry, previous, isNewEntry, timestamp);
+    this.persistDoneSince(entry);
+  }
+
+  private persistDoneSince(entry: WorkspaceSnapshotEntry): void {
+    const doneSince = entry.doneSince ?? null;
+    if (this.persistedDone.claimWrite(entry.workspaceId, doneSince)) {
+      this.derive.persistDoneSince?.(entry.workspaceId, doneSince);
     }
+  }
+
+  private columnState(entry: WorkspaceSnapshotEntry) {
+    const { kanbanColumn, statusReason } = entry;
+    return { kanbanColumn, statusReason };
+  }
+
+  /**
+   * Restore the Done entry persisted before a restart, once per entry. A stored
+   * entry outranks a move observed before this restore: leaving Done clears it,
+   * so a workspace with one was still in Done when the previous server stopped,
+   * and a move seen while hydrating after a restart is not a real one. An entry
+   * outside Done clears a stale value.
+   */
+  restoreDoneSince(workspaceId: string, doneAt: string | null): SnapshotUpsertResult {
+    const entry = this.entries.get(workspaceId);
+    if (!(entry && this.persistedDone.restore(workspaceId, doneAt))) {
+      return { accepted: false, changed: false, emitted: false };
+    }
+    const adopt = entry.kanbanColumn === 'DONE' && doneAt !== null && entry.doneSince !== doneAt;
+    if (adopt) {
+      entry.doneSince = doneAt;
+    }
+    this.persistDoneSince(entry);
+    if (!adopt) {
+      return { accepted: true, changed: false, emitted: false };
+    }
+    this.publishEntry(workspaceId, entry, 'restore:done_since', entry.projectId);
+    return { accepted: true, changed: true, emitted: true };
   }
 
   /**
@@ -633,6 +674,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
       this.clearRemovalTombstone(workspaceId);
     }
 
+    const previous = this.columnState(entry);
     // Field-level timestamp merge
     const prProjection = this.prFreshness.prepare(workspaceId, update);
     const grouped = this.mergeFieldGroups(
@@ -661,9 +703,8 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     // on every upsert because it writes the entry's derived fields as a side
     // effect (not just this boolean); `derivedChanged` stays in the guard
     // below as a defensive fallback rather than a load-bearing case.
-    const previousReason = entry.statusReason.code;
     const derivedChanged = this.recomputeDerivedState(entry);
-    this.updateWaitingSince(entry, previousReason, isNewEntry, ts);
+    this.observeColumnEntry(entry, previous, isNewEntry, ts);
     const summaryChanged = this.updateSummaryCompleteness(entry);
     if (!(isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged)) {
       logger.debug('Snapshot update accepted without value changes', { workspaceId, source });
@@ -688,7 +729,12 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     ) {
       return { accepted: false, changed: false, emitted: false };
     }
-    return this.upsert(workspaceId, update, 'event:workspace_created', timestamp);
+    const result = this.upsert(workspaceId, update, 'event:workspace_created', timestamp);
+    if (result.accepted) {
+      // A new row stores no Done entry, so its moves can be written right away.
+      this.persistedDone.restore(workspaceId, null);
+    }
+    return result;
   }
 
   /**
@@ -757,9 +803,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
       return { accepted: true, changed: false, emitted: false };
     }
     entry.initQueuePosition = position;
-    const previousReason = entry.statusReason.code;
+    const previous = this.columnState(entry);
     this.recomputeDerivedState(entry);
-    this.updateWaitingSince(entry, previousReason, false, Date.now());
+    this.observeColumnEntry(entry, previous, false, Date.now());
     this.publishEntry(workspaceId, entry, 'init_queue', entry.projectId);
     return { accepted: true, changed: true, emitted: true };
   }
@@ -843,6 +889,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     // keep one here so a recreated entry still shows it.
     this.branches.remove(workspaceId);
     this.prFreshness.remove(workspaceId);
+    this.persistedDone.remove(workspaceId);
 
     const entry = this.entries.get(workspaceId);
     if (!entry) {
@@ -936,6 +983,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     this.initQueuePositions.clear();
     this.branches.clear();
     this.prFreshness.clear();
+    this.persistedDone.clear();
     for (const tombstone of this.removalTimestamps.values()) {
       clearTimeout(tombstone.timer);
     }

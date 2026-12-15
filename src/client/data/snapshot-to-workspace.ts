@@ -201,6 +201,7 @@ function projectSnapshotToLiveFields(
     isWorking: entry.isWorking,
     kanbanColumn: entry.kanbanColumn,
     ...(entry.waitingSince !== undefined ? { waitingSince: entry.waitingSince } : {}),
+    ...(entry.doneSince !== undefined ? { doneSince: entry.doneSince } : {}),
     // Absent means not waiting: clear a cached position rather than keep it.
     ...(entry.initQueuePosition !== undefined || existing?.initQueuePosition != null
       ? { initQueuePosition: entry.initQueuePosition ?? null }

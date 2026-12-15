@@ -136,6 +136,8 @@ export const WorkspaceSummarySchema = z.object({
   lastActivityAt: z.string().nullable(),
   /** Observed start of this WAITING reason; unknown on server hydration/restart. */
   waitingSince: z.string().datetime({ offset: true }).nullable().optional(),
+  /** Observed entry into Done; unknown on server hydration/restart. */
+  doneSince: z.string().datetime({ offset: true }).nullable().optional(),
   /**
    * Initializations ahead of this one in the provisioning queue (0 = next); null
    * or absent when not waiting. In-memory, published only through snapshots.

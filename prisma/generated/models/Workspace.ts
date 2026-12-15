@@ -62,6 +62,7 @@ export type WorkspaceMinAggregateOutputType = {
   linearIssueIdentifier: string | null
   linearIssueUrl: string | null
   defaultSessionProvider: $Enums.WorkspaceProviderSelection | null
+  doneAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
   periodicTaskId: string | null
@@ -93,6 +94,7 @@ export type WorkspaceMaxAggregateOutputType = {
   linearIssueIdentifier: string | null
   linearIssueUrl: string | null
   defaultSessionProvider: $Enums.WorkspaceProviderSelection | null
+  doneAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
   periodicTaskId: string | null
@@ -125,6 +127,7 @@ export type WorkspaceCountAggregateOutputType = {
   linearIssueIdentifier: number
   linearIssueUrl: number
   defaultSessionProvider: number
+  doneAt: number
   createdAt: number
   updatedAt: number
   periodicTaskId: number
@@ -170,6 +173,7 @@ export type WorkspaceMinAggregateInputType = {
   linearIssueIdentifier?: true
   linearIssueUrl?: true
   defaultSessionProvider?: true
+  doneAt?: true
   createdAt?: true
   updatedAt?: true
   periodicTaskId?: true
@@ -201,6 +205,7 @@ export type WorkspaceMaxAggregateInputType = {
   linearIssueIdentifier?: true
   linearIssueUrl?: true
   defaultSessionProvider?: true
+  doneAt?: true
   createdAt?: true
   updatedAt?: true
   periodicTaskId?: true
@@ -233,6 +238,7 @@ export type WorkspaceCountAggregateInputType = {
   linearIssueIdentifier?: true
   linearIssueUrl?: true
   defaultSessionProvider?: true
+  doneAt?: true
   createdAt?: true
   updatedAt?: true
   periodicTaskId?: true
@@ -352,6 +358,7 @@ export type WorkspaceGroupByOutputType = {
   linearIssueIdentifier: string | null
   linearIssueUrl: string | null
   defaultSessionProvider: $Enums.WorkspaceProviderSelection
+  doneAt: Date | null
   createdAt: Date
   updatedAt: Date
   periodicTaskId: string | null
@@ -407,6 +414,7 @@ export type WorkspaceWhereInput = {
   linearIssueIdentifier?: Prisma.StringNullableFilter<"Workspace"> | string | null
   linearIssueUrl?: Prisma.StringNullableFilter<"Workspace"> | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFilter<"Workspace"> | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.DateTimeNullableFilter<"Workspace"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   periodicTaskId?: Prisma.StringNullableFilter<"Workspace"> | string | null
@@ -459,6 +467,7 @@ export type WorkspaceOrderByWithRelationInput = {
   linearIssueIdentifier?: Prisma.SortOrderInput | Prisma.SortOrder
   linearIssueUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultSessionProvider?: Prisma.SortOrder
+  doneAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   periodicTaskId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -514,6 +523,7 @@ export type WorkspaceWhereUniqueInput = Prisma.AtLeast<{
   linearIssueIdentifier?: Prisma.StringNullableFilter<"Workspace"> | string | null
   linearIssueUrl?: Prisma.StringNullableFilter<"Workspace"> | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFilter<"Workspace"> | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.DateTimeNullableFilter<"Workspace"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   periodicTaskId?: Prisma.StringNullableFilter<"Workspace"> | string | null
@@ -566,6 +576,7 @@ export type WorkspaceOrderByWithAggregationInput = {
   linearIssueIdentifier?: Prisma.SortOrderInput | Prisma.SortOrder
   linearIssueUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   defaultSessionProvider?: Prisma.SortOrder
+  doneAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   periodicTaskId?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -606,6 +617,7 @@ export type WorkspaceScalarWhereWithAggregatesInput = {
   linearIssueIdentifier?: Prisma.StringNullableWithAggregatesFilter<"Workspace"> | string | null
   linearIssueUrl?: Prisma.StringNullableWithAggregatesFilter<"Workspace"> | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionWithAggregatesFilter<"Workspace"> | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Workspace"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Workspace"> | Date | string
   periodicTaskId?: Prisma.StringNullableWithAggregatesFilter<"Workspace"> | string | null
@@ -637,6 +649,7 @@ export type WorkspaceCreateInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -687,6 +700,7 @@ export type WorkspaceUncheckedCreateInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -735,6 +749,7 @@ export type WorkspaceUpdateInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -785,6 +800,7 @@ export type WorkspaceUncheckedUpdateInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -834,6 +850,7 @@ export type WorkspaceCreateManyInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -865,6 +882,7 @@ export type WorkspaceUpdateManyMutationInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -895,6 +913,7 @@ export type WorkspaceUncheckedUpdateManyInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -942,6 +961,7 @@ export type WorkspaceCountOrderByAggregateInput = {
   linearIssueIdentifier?: Prisma.SortOrder
   linearIssueUrl?: Prisma.SortOrder
   defaultSessionProvider?: Prisma.SortOrder
+  doneAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   periodicTaskId?: Prisma.SortOrder
@@ -979,6 +999,7 @@ export type WorkspaceMaxOrderByAggregateInput = {
   linearIssueIdentifier?: Prisma.SortOrder
   linearIssueUrl?: Prisma.SortOrder
   defaultSessionProvider?: Prisma.SortOrder
+  doneAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   periodicTaskId?: Prisma.SortOrder
@@ -1010,6 +1031,7 @@ export type WorkspaceMinOrderByAggregateInput = {
   linearIssueIdentifier?: Prisma.SortOrder
   linearIssueUrl?: Prisma.SortOrder
   defaultSessionProvider?: Prisma.SortOrder
+  doneAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   periodicTaskId?: Prisma.SortOrder
@@ -1446,6 +1468,7 @@ export type WorkspaceCreateWithoutProjectInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -1494,6 +1517,7 @@ export type WorkspaceUncheckedCreateWithoutProjectInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -1571,6 +1595,7 @@ export type WorkspaceScalarWhereInput = {
   linearIssueIdentifier?: Prisma.StringNullableFilter<"Workspace"> | string | null
   linearIssueUrl?: Prisma.StringNullableFilter<"Workspace"> | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFilter<"Workspace"> | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.DateTimeNullableFilter<"Workspace"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Workspace"> | Date | string
   periodicTaskId?: Prisma.StringNullableFilter<"Workspace"> | string | null
@@ -1602,6 +1627,7 @@ export type WorkspaceCreateWithoutChildWorkspacesInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -1651,6 +1677,7 @@ export type WorkspaceUncheckedCreateWithoutChildWorkspacesInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -1703,6 +1730,7 @@ export type WorkspaceCreateWithoutParentWorkspaceInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -1752,6 +1780,7 @@ export type WorkspaceUncheckedCreateWithoutParentWorkspaceInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -1819,6 +1848,7 @@ export type WorkspaceUpdateWithoutChildWorkspacesInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1868,6 +1898,7 @@ export type WorkspaceUncheckedUpdateWithoutChildWorkspacesInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -1931,6 +1962,7 @@ export type WorkspaceCreateWithoutConversationMetadataInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -1980,6 +2012,7 @@ export type WorkspaceUncheckedCreateWithoutConversationMetadataInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -2043,6 +2076,7 @@ export type WorkspaceUpdateWithoutConversationMetadataInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2092,6 +2126,7 @@ export type WorkspaceUncheckedUpdateWithoutConversationMetadataInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2139,6 +2174,7 @@ export type WorkspaceCreateWithoutPrsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -2188,6 +2224,7 @@ export type WorkspaceUncheckedCreateWithoutPrsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -2251,6 +2288,7 @@ export type WorkspaceUpdateWithoutPrsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2300,6 +2338,7 @@ export type WorkspaceUncheckedUpdateWithoutPrsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2347,6 +2386,7 @@ export type WorkspaceCreateWithoutPrMonitoringInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -2396,6 +2436,7 @@ export type WorkspaceUncheckedCreateWithoutPrMonitoringInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -2459,6 +2500,7 @@ export type WorkspaceUpdateWithoutPrMonitoringInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2508,6 +2550,7 @@ export type WorkspaceUncheckedUpdateWithoutPrMonitoringInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2555,6 +2598,7 @@ export type WorkspaceCreateWithoutPrDeliveriesInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -2604,6 +2648,7 @@ export type WorkspaceUncheckedCreateWithoutPrDeliveriesInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -2667,6 +2712,7 @@ export type WorkspaceUpdateWithoutPrDeliveriesInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2716,6 +2762,7 @@ export type WorkspaceUncheckedUpdateWithoutPrDeliveriesInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2763,6 +2810,7 @@ export type WorkspaceCreateWithoutPrEventsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -2812,6 +2860,7 @@ export type WorkspaceUncheckedCreateWithoutPrEventsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -2875,6 +2924,7 @@ export type WorkspaceUpdateWithoutPrEventsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2924,6 +2974,7 @@ export type WorkspaceUncheckedUpdateWithoutPrEventsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -2971,6 +3022,7 @@ export type WorkspaceCreateWithoutPrDiscoveryInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -3020,6 +3072,7 @@ export type WorkspaceUncheckedCreateWithoutPrDiscoveryInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -3083,6 +3136,7 @@ export type WorkspaceUpdateWithoutPrDiscoveryInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -3132,6 +3186,7 @@ export type WorkspaceUncheckedUpdateWithoutPrDiscoveryInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3179,6 +3234,7 @@ export type WorkspaceCreateWithoutRunScriptInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -3228,6 +3284,7 @@ export type WorkspaceUncheckedCreateWithoutRunScriptInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -3291,6 +3348,7 @@ export type WorkspaceUpdateWithoutRunScriptInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -3340,6 +3398,7 @@ export type WorkspaceUncheckedUpdateWithoutRunScriptInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3387,6 +3446,7 @@ export type WorkspaceCreateWithoutAgentSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -3436,6 +3496,7 @@ export type WorkspaceUncheckedCreateWithoutAgentSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -3499,6 +3560,7 @@ export type WorkspaceUpdateWithoutAgentSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -3548,6 +3610,7 @@ export type WorkspaceUncheckedUpdateWithoutAgentSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3595,6 +3658,7 @@ export type WorkspaceCreateWithoutSessionLifecycleEventsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -3644,6 +3708,7 @@ export type WorkspaceUncheckedCreateWithoutSessionLifecycleEventsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -3707,6 +3772,7 @@ export type WorkspaceUpdateWithoutSessionLifecycleEventsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -3756,6 +3822,7 @@ export type WorkspaceUncheckedUpdateWithoutSessionLifecycleEventsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -3803,6 +3870,7 @@ export type WorkspaceCreateWithoutTerminalSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -3852,6 +3920,7 @@ export type WorkspaceUncheckedCreateWithoutTerminalSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -3915,6 +3984,7 @@ export type WorkspaceUpdateWithoutTerminalSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -3964,6 +4034,7 @@ export type WorkspaceUncheckedUpdateWithoutTerminalSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4011,6 +4082,7 @@ export type WorkspaceCreateWithoutClosedSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -4060,6 +4132,7 @@ export type WorkspaceUncheckedCreateWithoutClosedSessionsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -4123,6 +4196,7 @@ export type WorkspaceUpdateWithoutClosedSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -4172,6 +4246,7 @@ export type WorkspaceUncheckedUpdateWithoutClosedSessionsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4219,6 +4294,7 @@ export type WorkspaceCreateWithoutAgentProposalsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -4268,6 +4344,7 @@ export type WorkspaceUncheckedCreateWithoutAgentProposalsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -4331,6 +4408,7 @@ export type WorkspaceUpdateWithoutAgentProposalsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -4380,6 +4458,7 @@ export type WorkspaceUncheckedUpdateWithoutAgentProposalsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4427,6 +4506,7 @@ export type WorkspaceCreateWithoutAgentRunInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -4476,6 +4556,7 @@ export type WorkspaceUncheckedCreateWithoutAgentRunInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -4539,6 +4620,7 @@ export type WorkspaceUpdateWithoutAgentRunInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -4588,6 +4670,7 @@ export type WorkspaceUncheckedUpdateWithoutAgentRunInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4635,6 +4718,7 @@ export type WorkspaceCreateWithoutPeriodicTaskInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -4684,6 +4768,7 @@ export type WorkspaceUncheckedCreateWithoutPeriodicTaskInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   parentWorkspaceId?: string | null
@@ -4756,6 +4841,7 @@ export type WorkspaceCreateWithoutPeriodicTaskExecutionInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -4805,6 +4891,7 @@ export type WorkspaceUncheckedCreateWithoutPeriodicTaskExecutionInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -4868,6 +4955,7 @@ export type WorkspaceUpdateWithoutPeriodicTaskExecutionInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -4917,6 +5005,7 @@ export type WorkspaceUncheckedUpdateWithoutPeriodicTaskExecutionInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -4964,6 +5053,7 @@ export type WorkspaceCreateWithoutNotificationsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -5013,6 +5103,7 @@ export type WorkspaceUncheckedCreateWithoutNotificationsInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -5076,6 +5167,7 @@ export type WorkspaceUpdateWithoutNotificationsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -5125,6 +5217,7 @@ export type WorkspaceUncheckedUpdateWithoutNotificationsInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5172,6 +5265,7 @@ export type WorkspaceCreateWithoutMailStateInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   hasHadSessions?: boolean
@@ -5221,6 +5315,7 @@ export type WorkspaceUncheckedCreateWithoutMailStateInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -5284,6 +5379,7 @@ export type WorkspaceUpdateWithoutMailStateInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -5333,6 +5429,7 @@ export type WorkspaceUncheckedUpdateWithoutMailStateInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5380,6 +5477,7 @@ export type WorkspaceCreateManyProjectInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -5411,6 +5509,7 @@ export type WorkspaceUpdateWithoutProjectInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -5459,6 +5558,7 @@ export type WorkspaceUncheckedUpdateWithoutProjectInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5507,6 +5607,7 @@ export type WorkspaceUncheckedUpdateManyWithoutProjectInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5539,6 +5640,7 @@ export type WorkspaceCreateManyParentWorkspaceInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   periodicTaskId?: string | null
@@ -5569,6 +5671,7 @@ export type WorkspaceUpdateWithoutParentWorkspaceInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -5618,6 +5721,7 @@ export type WorkspaceUncheckedUpdateWithoutParentWorkspaceInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5666,6 +5770,7 @@ export type WorkspaceUncheckedUpdateManyWithoutParentWorkspaceInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   periodicTaskId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5697,6 +5802,7 @@ export type WorkspaceCreateManyPeriodicTaskInput = {
   linearIssueIdentifier?: string | null
   linearIssueUrl?: string | null
   defaultSessionProvider?: $Enums.WorkspaceProviderSelection
+  doneAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   parentWorkspaceId?: string | null
@@ -5727,6 +5833,7 @@ export type WorkspaceUpdateWithoutPeriodicTaskInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   hasHadSessions?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -5776,6 +5883,7 @@ export type WorkspaceUncheckedUpdateWithoutPeriodicTaskInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parentWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5824,6 +5932,7 @@ export type WorkspaceUncheckedUpdateManyWithoutPeriodicTaskInput = {
   linearIssueIdentifier?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   linearIssueUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   defaultSessionProvider?: Prisma.EnumWorkspaceProviderSelectionFieldUpdateOperationsInput | $Enums.WorkspaceProviderSelection
+  doneAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   parentWorkspaceId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -5967,6 +6076,7 @@ export type WorkspaceSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   linearIssueIdentifier?: boolean
   linearIssueUrl?: boolean
   defaultSessionProvider?: boolean
+  doneAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   periodicTaskId?: boolean
@@ -6020,6 +6130,7 @@ export type WorkspaceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   linearIssueIdentifier?: boolean
   linearIssueUrl?: boolean
   defaultSessionProvider?: boolean
+  doneAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   periodicTaskId?: boolean
@@ -6055,6 +6166,7 @@ export type WorkspaceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   linearIssueIdentifier?: boolean
   linearIssueUrl?: boolean
   defaultSessionProvider?: boolean
+  doneAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   periodicTaskId?: boolean
@@ -6090,6 +6202,7 @@ export type WorkspaceSelectScalar = {
   linearIssueIdentifier?: boolean
   linearIssueUrl?: boolean
   defaultSessionProvider?: boolean
+  doneAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   periodicTaskId?: boolean
@@ -6097,7 +6210,7 @@ export type WorkspaceSelectScalar = {
   hasHadSessions?: boolean
 }
 
-export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "status" | "worktreePath" | "branchName" | "isAutoGeneratedBranch" | "creationSource" | "creationMetadata" | "archiveIncomplete" | "archiveAttemptId" | "initErrorMessage" | "initOutput" | "initStartedAt" | "initCompletedAt" | "initScriptPid" | "initRetryCount" | "githubIssueNumber" | "githubIssueUrl" | "linearIssueId" | "linearIssueIdentifier" | "linearIssueUrl" | "defaultSessionProvider" | "createdAt" | "updatedAt" | "periodicTaskId" | "parentWorkspaceId" | "hasHadSessions", ExtArgs["result"]["workspace"]>
+export type WorkspaceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "status" | "worktreePath" | "branchName" | "isAutoGeneratedBranch" | "creationSource" | "creationMetadata" | "archiveIncomplete" | "archiveAttemptId" | "initErrorMessage" | "initOutput" | "initStartedAt" | "initCompletedAt" | "initScriptPid" | "initRetryCount" | "githubIssueNumber" | "githubIssueUrl" | "linearIssueId" | "linearIssueIdentifier" | "linearIssueUrl" | "defaultSessionProvider" | "doneAt" | "createdAt" | "updatedAt" | "periodicTaskId" | "parentWorkspaceId" | "hasHadSessions", ExtArgs["result"]["workspace"]>
 export type WorkspaceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   agentRun?: boolean | Prisma.Workspace$agentRunArgs<ExtArgs>
   agentProposals?: boolean | Prisma.Workspace$agentProposalsArgs<ExtArgs>
@@ -6181,6 +6294,7 @@ export type $WorkspacePayload<ExtArgs extends runtime.Types.Extensions.InternalA
     linearIssueIdentifier: string | null
     linearIssueUrl: string | null
     defaultSessionProvider: $Enums.WorkspaceProviderSelection
+    doneAt: Date | null
     createdAt: Date
     updatedAt: Date
     periodicTaskId: string | null
@@ -6653,6 +6767,7 @@ export interface WorkspaceFieldRefs {
   readonly linearIssueIdentifier: Prisma.FieldRef<"Workspace", 'String'>
   readonly linearIssueUrl: Prisma.FieldRef<"Workspace", 'String'>
   readonly defaultSessionProvider: Prisma.FieldRef<"Workspace", 'WorkspaceProviderSelection'>
+  readonly doneAt: Prisma.FieldRef<"Workspace", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Workspace", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Workspace", 'DateTime'>
   readonly periodicTaskId: Prisma.FieldRef<"Workspace", 'String'>

@@ -20,8 +20,9 @@ clears the blue dot in this browser and leaves the item in place.
   decisions, recovery steps, session errors, and PR update settings or delivery
   failures still go to Needs attention right away, as does an answer from
   another chat that has finished.
-- **Done** holds cleared conversations and completed work. Expand it in the
-  sidebar to find a past conversation. Sending another prompt reopens it.
+- **Done** holds cleared conversations and completed work. The workspace that
+  most recently moved into Done comes first. Expand it in the sidebar to find a
+  past conversation. Sending another prompt reopens it.
 
 Reply to continue, or use the checkmark on the row, card or chat header to
 **Mark done**. On a phone, use **More actions → Mark done**. The checkmark

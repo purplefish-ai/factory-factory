@@ -28,6 +28,7 @@ export type ShutdownGraph = {
     readonly sessionLifecycleService: { stopAllClients(timeoutMs?: number): Promise<void> };
     readonly sessionDispatchService: { shutdown(): Promise<void> };
     readonly slackFollowupDispatch?: { drain(): Promise<void> };
+    readonly doneEntryWriter?: { drain(): Promise<void> };
     readonly workspacePrMcpGrants?: { dispose(): void };
     readonly widgetSpike?: { dispose?(): void };
     readonly sessionDomainService?: { stopStoreRetention(): void };
@@ -171,6 +172,9 @@ export function createShutdownPlan(
       ],
       stop: () => lifecycle.jobs.stopAll(),
     },
+    // Teardown above can still move workspaces in or out of Done; settle those
+    // writes last, so the restarted server restores the order the board showed.
+    { name: 'done-entries', stop: () => services.doneEntryWriter?.drain() },
     { name: 'database', stop: () => lifecycle.database.$disconnect() },
   ];
   return { jobs, steps };

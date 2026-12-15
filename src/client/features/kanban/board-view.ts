@@ -3,6 +3,7 @@ import {
   compareActivity,
   compareAttention,
   compareCreated,
+  compareDoneEntry,
 } from '@/client/lib/workspace-attention';
 import type { KanbanColumn } from '@/shared/core';
 import type { WorkspaceWithKanban } from './kanban-card';
@@ -31,7 +32,7 @@ export function sortBoardWorkspaces(
 ) {
   return [...rows].sort((a, b) => {
     if (a.kanbanColumn === 'DONE' && b.kanbanColumn === 'DONE') {
-      return compareActivity(a, b);
+      return compareDoneEntry(a, b);
     }
     if (a.kanbanColumn === 'WAITING' && b.kanbanColumn === 'WAITING') {
       if (waitingSortOrder === 'attention') {
