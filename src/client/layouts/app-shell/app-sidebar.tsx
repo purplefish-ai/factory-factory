@@ -321,6 +321,7 @@ function WorkspaceGroups({
         {...groupProps}
       />
       <WorkspaceGroup
+        key={selectedProjectSlug}
         label="Done"
         collapsible
         offset={waiting.length + working.length}

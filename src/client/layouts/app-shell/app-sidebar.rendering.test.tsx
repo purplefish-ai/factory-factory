@@ -234,6 +234,18 @@ it('starts with Done collapsed and lets the user reveal completed rows', async (
     await act(() => toggle?.click());
     expect(toggle?.getAttribute('aria-expanded')).toBe('true');
     expect(view.container.textContent).toContain(done.name);
+    await view.rerender({
+      ...navData,
+      selectedProjectSlug: 'beta',
+      selectedProjectId: 'beta-id',
+      serverWorkspaces: [{ ...done, projectId: 'beta-id' }],
+    });
+    expect(view.container.textContent).not.toContain(done.name);
+    expect(
+      view.container
+        .querySelector('button[data-sidebar="group-label"]')
+        ?.getAttribute('aria-expanded')
+    ).toBe('false');
   } finally {
     await view.unmount();
   }

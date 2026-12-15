@@ -908,12 +908,11 @@ describe('configureDomainBridges', () => {
       ]);
       await onPromptTurnComplete?.('notification', true);
       expect(workspaceMetadata.schedule).toHaveBeenCalledExactlyOnceWith('s2');
-      expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s2', {
-        bypassTurnInProgressBackoff: true,
-      });
-      expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s1', {
-        bypassTurnInProgressBackoff: true,
-      });
+      for (const id of ['s1', 's2', 'pr', 'notification']) {
+        expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith(id, {
+          bypassTurnInProgressBackoff: true,
+        });
+      }
     });
   });
 

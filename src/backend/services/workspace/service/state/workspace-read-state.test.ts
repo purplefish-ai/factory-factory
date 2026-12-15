@@ -613,7 +613,13 @@ describe('priority inbox handoffs', () => {
     expect(
       project({ ...dirty, gitStats: { ...dirty.gitStats, additions: 6 } }, cleared).kanbanColumn
     ).toBe('WAITING');
-    expect(project(dirty, { ...cleared, inferredAction: reply }).kanbanColumn).toBe('WAITING');
+    const followUp = {
+      ...reply,
+      turnId: 'follow-up',
+      sourceMessageId: 'next-message',
+      timestamp: new Date(Date.parse(reply.timestamp) + 1000).toISOString(),
+    };
+    expect(project(dirty, { ...cleared, inferredAction: followUp }).kanbanColumn).toBe('WAITING');
     expect(project(dirty, cleared, true).statusReason.code).toBe('NEEDS_PERMISSION');
   });
 

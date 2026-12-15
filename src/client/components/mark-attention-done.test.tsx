@@ -102,23 +102,35 @@ it('acknowledges one reply without navigating and offers Undo after the row disa
   const click = vi.fn();
   document.body.appendChild(container);
   document.body.addEventListener('click', click, { once: true });
-  await act(() =>
+  const render = (workspace: ServerWorkspace) =>
     root.render(
       <TooltipProvider>
-        <MarkAttentionDone workspace={row('a')} />
+        <MarkAttentionDone workspace={workspace} />
       </TooltipProvider>
-    )
-  );
-  await act(async () =>
-    container.querySelector<HTMLButtonElement>('button[aria-label="Mark done"]')?.click()
-  );
-  document.body.removeEventListener('click', click);
-  container.remove();
-  expect(click).not.toHaveBeenCalled();
-  expect(mocks.dismiss).toHaveBeenCalledWith({ sessionId: 'chat-a', turnId: 'turn-a', key: null });
-  await act(() => root.unmount());
-  mocks.toast.mock.calls[0]?.[1].action.onClick();
-  expect(mocks.undo).toHaveBeenCalledWith({ sessionId: 'chat-a', token: 'token' });
+    );
+  const control = () =>
+    container.querySelector<HTMLButtonElement>('button[aria-label="Mark done"]');
+  try {
+    const workspace = row('a');
+    await act(() => render(workspace));
+    expect(control()).not.toBeNull();
+    await act(async () => control()?.click());
+    expect(click).not.toHaveBeenCalled();
+    expect(mocks.dismiss).toHaveBeenCalledWith({
+      sessionId: 'chat-a',
+      turnId: 'turn-a',
+      key: null,
+    });
+    expect(mocks.invalidate).toHaveBeenCalled();
+    await act(() => render({ ...workspace, kanbanColumn: 'DONE', sessionSummaries: [] }));
+    expect(control()).toBeNull();
+    mocks.toast.mock.calls[0]?.[1].action.onClick();
+    expect(mocks.undo).toHaveBeenCalledWith({ sessionId: 'chat-a', token: 'token' });
+  } finally {
+    await act(() => root.unmount());
+    document.body.removeEventListener('click', click);
+    container.remove();
+  }
 });
 
 it('never dismisses a live request or a different chat from the header', async () => {
