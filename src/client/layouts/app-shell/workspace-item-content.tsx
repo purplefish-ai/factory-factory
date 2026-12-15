@@ -121,13 +121,14 @@ export function WorkspaceItemContent({
           >
             {detail}
           </p>
-          {to && <MarkAttentionDone workspace={workspace} variant="outline" />}
           {showStats && workspace.gitStats && (
             <span className="flex shrink-0 gap-1">
               <span className={DIFF_STAT_CLASS_NAMES.added}>+{workspace.gitStats.additions}</span>
               <span className={DIFF_STAT_CLASS_NAMES.removed}>-{workspace.gitStats.deletions}</span>
             </span>
           )}
+          {/* Last, so the check keeps one position however wide the stats are. */}
+          {to && <MarkAttentionDone workspace={workspace} variant="outline" />}
         </div>
       )}
     </div>
