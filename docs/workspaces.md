@@ -151,10 +151,11 @@ family navigation beside the workspace name in the first row, keeping the
 content height stable between pages. `e2e/workspace-header.spec.ts` checks the
 layout.
 
-On the Kanban board, Search and **New workspace** live in a toolbar in the main
-pane, with visible labels and room for touch targets. In narrow message
-composers, Options and Usage keep their icons while hiding their labels and
-percentage; usage details remain available in the popover.
+On the Kanban board, Search and the new-workspace button (label **New**,
+accessible name **New workspace**) live in a toolbar in the main pane, with
+visible labels and room for touch targets. In narrow message composers, Options
+and Usage keep their icons while hiding their labels and percentage; usage
+details remain available in the popover.
 
 On narrow Automations panels, the automation list and editor share one vertical
 scroll surface. Selecting an automation brings its editor into view; wide panels
