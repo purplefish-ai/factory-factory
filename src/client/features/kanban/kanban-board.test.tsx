@@ -32,7 +32,6 @@ const mocks = vi.hoisted(() => ({
   retryGitLockedArchives: vi.fn(),
   archiveWorkspace: vi.fn(async (_workspaceId: string) => undefined),
   toggleWorkspaceRatcheting: vi.fn(),
-  renameWorkspace: vi.fn(async (_workspaceId: string, _name: string) => undefined),
   archiveWorkspaces: vi.fn(async (_ids: readonly string[]) => ({ failedIds: [] as string[] })),
   columnProps: [] as Array<{
     column: { id: string };
@@ -40,7 +39,6 @@ const mocks = vi.hoisted(() => ({
     onArchive: (workspaceId: string) => void;
     onBulkArchive: () => void;
     onToggleRatcheting: (workspaceId: string, enabled: boolean) => void;
-    onRename: (workspaceId: string, name: string) => Promise<void>;
   }>,
 }));
 
@@ -120,7 +118,6 @@ vi.mock('./kanban-context', () => {
     refetch: mocks.refetch,
     toggleWorkspaceRatcheting: mocks.toggleWorkspaceRatcheting,
     togglingWorkspaceIds: [],
-    renameWorkspace: mocks.renameWorkspace,
     // The real context keeps each command for its lifetime (kanban-context.test.tsx).
     archiveWorkspace: mocks.archiveWorkspace,
     archiveWorkspaces: mocks.archiveWorkspaces,
@@ -579,7 +576,6 @@ describe('KanbanBoard', () => {
     expect(mocks.columnProps.length).toBeGreaterThan(1);
     expect(last?.onArchive).toBe(first?.onArchive);
     expect(last?.onToggleRatcheting).toBe(first?.onToggleRatcheting);
-    expect(last?.onRename).toBe(first?.onRename);
 
     last?.onArchive('workspace-2');
     expect(mocks.archiveWorkspace).toHaveBeenCalledWith('workspace-2');

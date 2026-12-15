@@ -16,10 +16,13 @@ export function ProjectHeaderNavigation({
   project,
   showTrailingSlash = false,
   triggerId = 'header-project-select',
+  boardCounts,
 }: {
   project: ProjectNavigationProject;
   showTrailingSlash?: boolean;
   triggerId?: string;
+  /** The project's Needs attention and Working counts, shown beside its name. */
+  boardCounts?: { working: number; waiting: number };
 }) {
   const {
     projects,
@@ -43,6 +46,7 @@ export function ProjectHeaderNavigation({
         showLeadingSlash
         showTrailingSlash={showTrailingSlash}
         triggerId={triggerId}
+        selectedBoardCounts={boardCounts}
         onRetryProjects={
           projectsError
             ? () => {

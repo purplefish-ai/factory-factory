@@ -5,6 +5,7 @@ import { kanbanColumnForStatusReason } from '@/shared/kanban-column-projection';
 import {
   selectActionSession,
   findWorkspaceSessionRuntimeError,
+  hasOnlyAnswersAwaitingBackgroundWork,
   hasOnlyBackgroundWork,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
@@ -104,6 +105,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
     prUpdatedAt: entry.prUpdatedAt ? new Date(entry.prUpdatedAt) : null,
     ratchetEnabled: entry.ratchetEnabled,
   });
+  const action = selectActionSession(entry.sessionSummaries)?.inferredAction;
   const statusReason =
     entry.statusReason.code === 'SETUP_FAILED' || entry.statusReason.code === 'ARCHIVE_INCOMPLETE'
       ? entry.statusReason
@@ -117,7 +119,9 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             hasStartingSessionSummary(entry.sessionSummaries),
           pendingRequestType: entry.pendingRequestType,
           onlyBackgroundWork: hasOnlyBackgroundWork(entry.sessionSummaries),
-          inferredAction: selectActionSession(entry.sessionSummaries)?.inferredAction?.text,
+          inferredAction: action?.text,
+          answersAwaitBackgroundWork: hasOnlyAnswersAwaitingBackgroundWork(entry.sessionSummaries),
+          delegatedMerge: action?.kind === 'reply' && action.delegatedMerge,
           hasSessionRuntimeError:
             entry.statusReason.code === 'SESSION_ERROR' ||
             Boolean(findWorkspaceSessionRuntimeError(entry.sessionSummaries)),

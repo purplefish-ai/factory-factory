@@ -6,7 +6,6 @@ import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-qu
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import { getWorkspaceTarget, workspaceTargetPath } from '@/client/lib/workspace-navigation';
-import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -89,19 +88,6 @@ export function WorkspaceSwitcherDropdown({
       >
         <span className="workspace-switcher-label flex-1 min-w-0 truncate text-foreground font-semibold">
           {currentWorkspaceName}
-        </span>
-        <span className={cn('shrink-0', compact && 'hidden')} aria-hidden>
-          <span
-            data-testid="workspace-switcher-counts"
-            className="ml-1 hidden gap-1 @[72rem]/header:flex"
-          >
-            <Badge variant="warning" size="count">
-              {grouped.waiting.length}
-            </Badge>
-            <Badge variant="secondary" size="count">
-              {grouped.working.length}
-            </Badge>
-          </span>
         </span>
         <span
           className={cn(

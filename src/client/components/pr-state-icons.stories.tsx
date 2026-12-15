@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect } from 'storybook/test';
 import type { PRState } from '@/shared/core';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
-import { KanbanPrStates } from './kanban-pr-states';
+import { PrStateIcons } from './pr-state-icons';
 
 function pr(state: PRState, number: number): WorkspacePullRequest {
   return {
@@ -20,8 +20,8 @@ function pr(state: PRState, number: number): WorkspacePullRequest {
   };
 }
 const meta = {
-  title: 'Board/KanbanPrStates',
-  component: KanbanPrStates,
+  title: 'Shared/PrStateIcons',
+  component: PrStateIcons,
   decorators: [
     (Story) => (
       <div className="flex items-center gap-2 p-4">
@@ -30,20 +30,14 @@ const meta = {
     ),
   ],
   args: { prs: [pr('OPEN', 1), pr('OPEN', 2), pr('MERGED', 3), pr('DRAFT', 4)] },
-} satisfies Meta<typeof KanbanPrStates>;
+} satisfies Meta<typeof PrStateIcons>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const MultiplePRs: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const open = canvas.getByRole('button', { name: '#1, #2: Open' });
+    const open = canvasElement.querySelector('[data-pr-state="OPEN"]');
+    await expect(open).toHaveAttribute('title', '#1, #2: Open');
     await expect(open).toHaveTextContent('2');
-    open.focus();
-    await expect(await within(document.body).findByRole('tooltip')).toHaveTextContent(
-      '#1, #2: Open'
-    );
-    await userEvent.tab();
-    await expect(canvas.getByRole('button', { name: '#3: Merged' })).toHaveFocus();
   },
 };
 export const AllStates: Story = {

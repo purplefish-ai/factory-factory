@@ -6,6 +6,9 @@ export const WorkspaceActionSchema = z.object({
 });
 export type WorkspaceAction = z.infer<typeof WorkspaceActionSchema>;
 
+/** A finished reply's label until the summarizer describes it. */
+export const PENDING_REPLY_LABEL = 'Answer ready';
+
 export const WorkspaceSessionRequestSchema = z.object({
   dismissedAttentionKey: z.string().optional(),
   inferredAction: WorkspaceActionSchema.extend({

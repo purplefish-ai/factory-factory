@@ -8,6 +8,7 @@ import {
 } from '@/client/components/project-issues-recovery.story-fixtures';
 import { trpc } from '@/client/data/trpc';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
+import { removeStorageItem } from '@/client/lib/browser-storage';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
 import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
@@ -351,6 +352,12 @@ const meta = {
   component: SidebarStory,
   render: (args) => <SidebarStory key={`${args.state}:${args.path ?? '/'}`} {...args} />,
   args: { state: 'healthy' },
+  // Done remembers its expansion per project; start every story collapsed.
+  beforeEach: () => {
+    for (const projectId of ['factory', 'other']) {
+      removeStorageItem(`sidebar-done-expanded:${projectId}`);
+    }
+  },
   argTypes: {
     state: {
       control: 'select',
@@ -543,7 +550,7 @@ export const WorkspaceRowLinks: Story = {
       'href',
       'https://linear.app/acme/issue/ENG-42'
     );
-    await expect(canvas.getByRole('button', { name: 'PRs (1)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /^Pull requests: / })).toBeVisible();
     await expect(
       [...canvasElement.querySelectorAll('a, button')].filter(
         (control) => control.parentElement?.closest('a, button') !== null

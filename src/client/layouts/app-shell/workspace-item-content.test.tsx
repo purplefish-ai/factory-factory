@@ -117,7 +117,7 @@ describe('WorkspaceItemContent', () => {
         prNumber: 42,
         prState: 'OPEN',
       }),
-      'Open pull request #42',
+      'Open pull request #42: Open',
       'https://github.com/example/repo/pull/42',
     ],
     [
@@ -192,7 +192,7 @@ describe('WorkspaceItemContent', () => {
     expect(links.map((link) => link.getAttribute('aria-label') ?? link.textContent)).toEqual([
       'Workspace',
       'Open issue #1905',
-      'Open pull request #42',
+      'Open pull request #42: Open',
     ]);
     expect(rowLink.querySelector('a, button')).toBeNull();
     expect(links.every((link) => link.parentElement?.closest('a, button') === null)).toBe(true);

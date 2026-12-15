@@ -87,7 +87,6 @@ vi.mock('@/client/features/workspace', async () => ({
   ArchiveWorkspaceDialog: archiveDialogMock,
   useArchiveChildCount: archiveChildCountMock,
   RatchetToggleButton: () => null,
-  WorkspaceStatusBadge: ({ status }: { status: string }) => createElement('span', null, status),
 }));
 
 const baseWorkspace = {
@@ -197,12 +196,12 @@ describe('KanbanCard', () => {
     }
   );
 
-  it('renders one canonical status chip for an idle workspace', () => {
+  it('shows no status for an idle workspace, since "No action needed" is no news', () => {
     const { container, root } = renderCard(baseWorkspace);
     const chips = container.querySelectorAll('[data-testid="kanban-status-chip"]');
 
-    expect(chips).toHaveLength(1);
-    expect(chips[0]?.textContent).toBe('No action needed');
+    expect(chips).toHaveLength(0);
+    expect(container.textContent).not.toContain('No action needed');
 
     actFlushSync(() => root.unmount());
     container.remove();
@@ -519,9 +518,9 @@ describe('KanbanCard', () => {
 
     expect(row?.textContent).toContain('#1905');
     expect(row?.textContent).toContain('#57');
-    expect(row?.querySelector('[aria-label="#57: Draft"]')?.getAttribute('aria-label')).toBe(
-      '#57: Draft'
-    );
+    // The PR leads with its state; its link names both.
+    expect(row?.querySelector('a[aria-label="Open pull request #57: Draft"]')).not.toBeNull();
+    expect(row?.querySelector('[data-pr-state="DRAFT"]')).not.toBeNull();
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       'https://github.com/example/repo/issues/1905',
       'https://github.com/example/repo/pull/57',

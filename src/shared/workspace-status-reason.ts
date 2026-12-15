@@ -6,6 +6,7 @@ import {
 } from './kanban-column-projection';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
+import { PENDING_REPLY_LABEL } from './workspace-conversation-summary';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
 
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
@@ -53,6 +54,11 @@ export interface WorkspaceStatusReasonInput {
   /** Every active chat has finished its prompt and is running only background jobs. */
   onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
+  /**
+   * Every surfaced answer is a plain reply, with no request, from a chat
+   * still running only its agent's own background work. Absent means no.
+   */
+  answersAwaitBackgroundWork?: boolean;
   delegatedMerge?: boolean;
   flowPhase: WorkspaceFlowPhase;
   ciObservation: WorkspaceCiObservation;
@@ -109,10 +115,31 @@ export function deriveWorkspaceStatusReason(
   );
 }
 
+/**
+ * PR states an agent that is still watching its PR can act on itself: fix
+ * checks, answer review, resolve conflicts, queue the merge. Monitoring setup
+ * and delivery failures are app configuration the agent cannot repair.
+ */
+const AGENT_HANDLED_PR_CODES: ReadonlySet<WorkspaceStatusReasonCode> = new Set([
+  'PR_NEEDS_ATTENTION',
+  'MERGE_CONFLICT',
+  'READY_TO_MERGE',
+  'READY_FOR_REVIEW',
+]);
+
 function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
+  const actionText = input.inferredAction?.trim();
   const action = input.inferredAction?.trim()
     ? reason('TURN_ACTION', input.inferredAction, 'attention')
     : null;
+  // The turn ended with a plain answer and no request, and the agent's own
+  // monitors, subagents or goals are still running. The agent has said what
+  // it does next, so its answer waits until that work ends. Shells such as
+  // dev servers never count as agent work here.
+  const agentContinues =
+    input.isWorking &&
+    input.onlyBackgroundWork === true &&
+    input.answersAwaitBackgroundWork === true;
   const terminal = deriveTerminalPrReason(input);
   // A concrete decision or recovery step wins over passive checks and background jobs.
   const pr =
@@ -120,13 +147,22 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input);
+  const deferredToAgent = agentContinues && pr !== null && AGENT_HANDLED_PR_CODES.has(pr.code);
   // A requested merge stays with automation through CI. A question or
   // manual recovery still takes precedence, even after the merge.
-  if (input.delegatedMerge && pr && terminal?.code !== 'PR_CLOSED') {
+  if (
+    pr &&
+    !deferredToAgent &&
+    (pr.needsUser || (input.delegatedMerge && terminal?.code !== 'PR_CLOSED'))
+  ) {
     return pr;
   }
-  if (pr?.needsUser) {
-    return pr;
+  if (agentContinues) {
+    return reason(
+      'AGENT_WORKING',
+      actionText && actionText !== PENDING_REPLY_LABEL ? actionText : 'Background work in progress',
+      'working'
+    );
   }
   return (
     action ??

@@ -121,7 +121,7 @@ export function WorkspaceItemContent({
           >
             {detail}
           </p>
-          {to && <MarkAttentionDone workspace={workspace} />}
+          {to && <MarkAttentionDone workspace={workspace} variant="outline" />}
           {showStats && workspace.gitStats && (
             <span className="flex shrink-0 gap-1">
               <span className={DIFF_STAT_CLASS_NAMES.added}>+{workspace.gitStats.additions}</span>

@@ -11,7 +11,15 @@ clears the blue dot in this browser and leaves the item in place.
   approvals, errors, changes without a PR and PRs waiting for review. A glowing
   waveform means the agent is still working.
 - **Working** includes active turns, CI and scheduled continuations. A running
-  dev server alone doesn’t count. Live questions take priority over work.
+  dev server alone doesn’t count. Live questions take priority over work. An
+  answer that asks nothing of you stays here while the agent's own monitors,
+  subagents or goals keep running, for example while it watches CI before
+  queuing a merge. The card shows the answer, and it moves to Needs attention
+  when that work ends. PR states the agent can handle itself, like failing
+  checks, review comments or a PR ready to merge, wait with it. Questions,
+  decisions, recovery steps, session errors, and PR update settings or delivery
+  failures still go to Needs attention right away, as does an answer from
+  another chat that has finished.
 - **Done** holds cleared conversations and completed work. The workspace that
   most recently moved into Done comes first. Expand it in the sidebar to find a
   past conversation. Sending another prompt reopens it.
@@ -27,11 +35,14 @@ Marking done leaves the conversation, files, running processes and PRs intact.
 Archive separately when you want to remove the workspace.
 
 Use `Alt+↑` or `Alt+↓` (Option on Mac) to move one row through Needs attention,
-Working and Done. `Shift+↑` and `Shift+↓` also work. If answering moves a
-workspace to Working, the next step starts there. Use `Alt+Shift+↑` or
-`Alt+Shift+↓` to step through Needs attention. `Alt+Shift+Enter` marks the
-current item done and advances to the next one. These shortcuts work in an empty
-composer. With a draft, press `Esc` first to leave it intact.
+Working and Done. With the sidebar open, you can switch directly from a draft,
+an inline prompt or the terminal. Your chat draft stays in its workspace. If
+answering moves a workspace to Working, the next step starts there.
+
+Use `Shift+↑` or `Shift+↓` as an alternative, or `Alt+Shift+↑` or `Alt+Shift+↓`
+to step through Needs attention. `Alt+Shift+Enter` marks the current item done
+and advances to the next one. These Shift shortcuts work in an empty composer.
+With a draft, press `Esc` first to use them.
 
 When you ask the agent to merge a PR, a confirmed merge can move the workspace
 to Done once no chat is starting or working and no manual step remains. Routine

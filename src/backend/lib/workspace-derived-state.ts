@@ -42,6 +42,7 @@ export interface WorkspaceDerivedStateInput {
   /** Every active chat has finished its prompt and is running only background jobs. */
   onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
+  answersAwaitBackgroundWork?: boolean;
   delegatedMerge?: boolean;
   dismissedKeys?: string[];
   prs?: WorkspacePullRequest[];
@@ -160,6 +161,7 @@ export function assembleWorkspaceDerivedState(
     pendingRequestType: input.pendingRequestType,
     onlyBackgroundWork: input.onlyBackgroundWork,
     inferredAction: input.inferredAction,
+    answersAwaitBackgroundWork: input.answersAwaitBackgroundWork,
     delegatedMerge: input.delegatedMerge,
     hasSessionRuntimeError: input.hasSessionRuntimeError,
     flowPhase: input.flowState.phase,

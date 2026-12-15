@@ -104,6 +104,7 @@ const WIDGET_SELECTOR =
   'select, [role="combobox"], [role="listbox"], [role="option"], [role="menu"], ' +
   '[role="menubar"], [role^="menuitem"]';
 const MODAL_SELECTOR = 'dialog, [role="dialog"], [role="alertdialog"]';
+const WORKSPACE_MODAL_SELECTOR = `:is(${MODAL_SELECTOR}):not([data-inline-prompt]):not([data-workspace-sidebar])`;
 const TERMINAL_SELECTOR = '.xterm';
 
 function getEventElement(event: KeyboardEvent): Element | null {
@@ -113,15 +114,24 @@ function getEventElement(event: KeyboardEvent): Element | null {
   return typeof document === 'undefined' ? null : document.activeElement;
 }
 
+/** The visible sidebar owns just Option/Alt + Up/Down, even inside editors and terminals. */
+export function getSidebarArrowShortcut(event: KeyboardEvent) {
+  if (!event.altKey || event.shiftKey || event.defaultPrevented || event.isComposing) {
+    return null;
+  }
+  const id = (['workspace.previous', 'workspace.next'] as const).find((shortcut) =>
+    matchesShortcut(event, shortcut)
+  );
+  return id && !getEventElement(event)?.closest(WORKSPACE_MODAL_SELECTOR) ? id : null;
+}
+
 function blocksNativeShortcutContext(
   event: KeyboardEvent,
   definition: ShortcutDefinition,
   target: Element
 ): boolean {
   const modalSelector =
-    definition.context === 'workspace-navigation'
-      ? `:is(${MODAL_SELECTOR}):not([data-inline-prompt])`
-      : MODAL_SELECTOR;
+    definition.context === 'workspace-navigation' ? WORKSPACE_MODAL_SELECTOR : MODAL_SELECTOR;
   if (!definition.allowInDialog && target.closest(modalSelector)) {
     return true;
   }
@@ -129,7 +139,12 @@ function blocksNativeShortcutContext(
   if (!(event.metaKey || event.ctrlKey) && target.closest(WIDGET_SELECTOR)) {
     return true;
   }
-  return !definition.allowInTerminal && Boolean(target.closest(TERMINAL_SELECTOR));
+  // On macOS xterm never sends ⌘ chords to the shell, so they stay app
+  // shortcuts there; yielding would hand ⌘P to the browser's Print.
+  const commandOnMac = event.metaKey && getShortcutEnvironment().platform === 'mac';
+  return (
+    !(definition.allowInTerminal || commandOnMac) && Boolean(target.closest(TERMINAL_SELECTOR))
+  );
 }
 
 /**
