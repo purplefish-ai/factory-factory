@@ -291,6 +291,13 @@ export function createServer(application: Application, requestedPort?: number): 
         etag: false, // Not needed with immutable content-hashed files
       })
     );
+    // A missing hashed asset is usually a chunk from a build that has since been
+    // replaced. Answer 404 rather than letting the SPA fallback return index.html
+    // as a 200, which the browser would try to run as the module.
+    app.use('/assets', (_req, res) => {
+      res.set('Cache-Control', 'no-store');
+      res.status(404).send('Not found');
+    });
 
     // Serve other static files (favicon, images, etc.) with moderate cache
     app.use(
