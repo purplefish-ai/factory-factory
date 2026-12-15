@@ -6,7 +6,7 @@ import type {
   ChatMessage,
   HistoryMessage,
 } from '@/shared/acp-protocol';
-import { isWorkspaceNotification } from '@/shared/workspace-notifications';
+import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { sessionService } from './session-services';
 
 /**
@@ -69,17 +69,10 @@ function mapTranscriptEntryToHistory(entry: ChatMessage): HistoryMessage[] {
 
 export const sessionInterceptorBridge: SessionInterceptorBridge = {
   getSessionConversationHistory: (sessionId, _workingDir) => {
-    // A PR delivery and its replies must not replace the human's last result
-    // when the transcript is rehydrated or a summary is still in flight.
-    let automated = false;
-    return sessionDomainService.getTranscriptSnapshot(sessionId).flatMap((row) => {
-      if (row.source === 'user') {
-        automated = isWorkspaceNotification(row);
-      } else if (row.message?.type === 'pr_update' && !row.message.prDeliveryState) {
-        automated = true;
-      }
-      return automated ? [] : mapTranscriptEntryToHistory(row);
-    });
+    const { rows } = workspaceMetadataTranscript(
+      sessionDomainService.getTranscriptSnapshot(sessionId)
+    );
+    return rows.flatMap(mapTranscriptEntryToHistory);
   },
   isSessionRunning: (sessionId) => acpRuntimeManager.isSessionRunning(sessionId),
   sendSessionMessage: (sessionId, message) => sessionService.sendSessionMessage(sessionId, message),

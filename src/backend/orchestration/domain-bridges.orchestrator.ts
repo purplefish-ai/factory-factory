@@ -63,7 +63,7 @@ import {
   type workspaceStateMachine,
 } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { isWorkspaceNotification } from '@/shared/workspace-notifications';
+import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
 export type BridgeServices = PRMonitoringServices & {
   workspaceMetadata?: {
@@ -256,14 +256,10 @@ export function configureDomainBridges(services: BridgeServices): void {
   });
   sessionPromptTurnCompletionService.setHandler((sessionId, completedReply) => {
     if (completedReply && services.workspaceMetadata) {
-      const input = sessionDomainService
-        .getTranscriptSnapshot(sessionId)
-        .findLast(
-          (row) =>
-            row.source === 'user' ||
-            (row.message?.type === 'pr_update' && !row.message.prDeliveryState)
-        );
-      if (input?.source === 'user' && !isWorkspaceNotification(input)) {
+      const { humanTurn } = workspaceMetadataTranscript(
+        sessionDomainService.getTranscriptSnapshot(sessionId)
+      );
+      if (humanTurn) {
         void services.workspaceMetadata.schedule(sessionId);
       }
     }

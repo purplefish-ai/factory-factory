@@ -18,7 +18,11 @@ it('counts only human messages when checking for a newer prompt', () => {
   };
   store.queue.push(notification);
   expect(registry.getQueueLength('one', { humanOnly: true, includeDispatching: true })).toBe(0);
-  store.queue.push({ ...notification, id: 'human' });
+  store.queue.push({
+    ...notification,
+    id: 'human',
+    text: 'Explain this marker: <!-- workspace-mail-wake-w:1 -->',
+  });
   expect(registry.getQueueLength('one', { humanOnly: true })).toBe(1);
   expect(registry.getQueueLength('one')).toBe(2);
 });

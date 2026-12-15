@@ -284,6 +284,7 @@ it('keeps the empty Done group visible without a toggle', async () => {
   const { container, unmount } = await renderSidebar({ ...navData, serverWorkspaces: [] });
   try {
     expect(container.textContent).toContain('No completed workspaces');
+    expect(container.querySelector('button[data-sidebar="group-label"]')).toBeNull();
   } finally {
     await unmount();
   }

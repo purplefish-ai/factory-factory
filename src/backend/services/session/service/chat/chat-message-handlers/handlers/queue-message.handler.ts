@@ -12,7 +12,7 @@ import type {
 } from '@/backend/services/session/service/chat/session-command.types';
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import type { QueueMessageInput } from '@/shared/websocket';
-import { WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX } from '@/shared/workspace-notifications';
+import { isWorkspaceNotificationId } from '@/shared/workspace-notifications';
 
 const logger = createLogger('chat-message-handlers');
 
@@ -35,7 +35,7 @@ function isReservedSubmission(message: QueueMessageInput): boolean {
   return (
     message.source !== undefined ||
     message.id?.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
-    message.id?.startsWith(WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX)
+    isWorkspaceNotificationId(message.id)
   );
 }
 

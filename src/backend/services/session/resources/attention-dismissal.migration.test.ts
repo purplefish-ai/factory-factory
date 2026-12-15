@@ -7,6 +7,8 @@ it('gives only stored actions missing an identity a stable turn ID for dismissal
   try {
     db.exec(`CREATE TABLE AgentSession(id TEXT, actionTurnId TEXT, inferredAction JSONB);
       INSERT INTO AgentSession VALUES
+        ('array', NULL, '[]'),
+        ('blank', '', '{"kind":"recovery"}'),
         ('legacy', NULL, '{"kind":"decision"}'),
         ('existing', 'original', '{"kind":"recovery"}'),
         ('idle', NULL, NULL);`);
@@ -16,6 +18,12 @@ it('gives only stored actions missing an identity a stable turn ID for dismissal
     expect(
       db.prepare('SELECT id, actionTurnId, attentionDismissal FROM AgentSession ORDER BY id').all()
     ).toEqual([
+      { id: 'array', actionTurnId: null, attentionDismissal: null },
+      {
+        id: 'blank',
+        actionTurnId: expect.stringMatching(/^[a-f0-9]{32}$/),
+        attentionDismissal: null,
+      },
       { id: 'existing', actionTurnId: 'original', attentionDismissal: null },
       { id: 'idle', actionTurnId: null, attentionDismissal: null },
       {

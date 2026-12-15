@@ -160,6 +160,7 @@ describe('createQueueMessageHandler', () => {
   });
 
   it.each([
+    ['the workspace mail id namespace', { id: 'workspace-mail-wake-client' }],
     ['the PR event id namespace', { id: 'pr-event-user-controlled' }],
     ['the backend-owned PR event source', { id: 'client-message', source: 'pr_event' }],
   ])('rejects client messages that use %s', async (_name, message) => {

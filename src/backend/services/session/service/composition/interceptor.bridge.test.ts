@@ -161,7 +161,7 @@ it('preserves a human handoff across automated confirmations and resumes on a fo
     {
       source: 'user',
       id: 'restored',
-      text: 'New status\n\n<!-- factory-factory-workspace-notification:2 -->',
+      text: '[Message from child workspace "test"]: New status\n\n<!-- factory-factory-workspace-notification:2 -->',
     },
     reply('Also noted'),
   ];
