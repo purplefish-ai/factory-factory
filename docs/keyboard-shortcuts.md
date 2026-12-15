@@ -5,6 +5,13 @@ macOS, `Ctrl+K` elsewhere) also lists commands available on the current screen.
 Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
+- `⌘P` / `Ctrl+P`: switch workspace. The switcher lists the project's recently
+  visited workspaces first, then Needs attention, Working and Done in sidebar
+  order, so `⌘P` then `Enter` returns to the previous workspace. Typing filters
+  by name, branch, issue identifier or PR number, including fuzzy name matches
+  such as `fxlg` for "Fix login". Press `⌘P` again or `Esc` to close. The
+  shortcut replaces the browser's Print. Inside a focused terminal, Ctrl+P stays
+  with the shell.
 - `Alt+↑` and `Alt+↓` (Option on Mac) move one row up or down through Needs
   attention, Working and Done in sidebar order, wrapping at either end.
   `Shift+↑` and `Shift+↓` do the same.

@@ -28,6 +28,25 @@ function CreationSourceIcon({ creationSource }: { creationSource?: string | null
   return null;
 }
 
+/** The status icon a workspace row shows, shared by the sidebar and the switcher. */
+export function WorkspaceStatus({ workspace }: { workspace: ServerWorkspace }) {
+  const { question, pendingRequestType } = workspaceAction(workspace);
+  return (
+    <WorkspaceStatusIcon
+      pendingRequestType={pendingRequestType}
+      question={question}
+      isWorking={workspace.isWorking}
+      done={workspace.kanbanColumn === 'DONE'}
+      needsUser={workspace.statusReason?.needsUser}
+      sessionRuntimeErrorMessage={
+        workspace.statusReason?.needsUser && workspace.statusReason.tone === 'danger'
+          ? workspace.statusReason.label
+          : null
+      }
+    />
+  );
+}
+
 /**
  * The workspace name. With `to` it is the row's link, stretched over the
  * nearest positioned ancestor, so the whole row opens the workspace while the
@@ -69,7 +88,7 @@ export function WorkspaceItemContent({
   to?: string;
   isCurrent?: boolean;
 }) {
-  const { text: action, question, pendingRequestType } = workspaceAction(workspace);
+  const { text: action } = workspaceAction(workspace);
   const summary = action ? null : workspace.conversationSummary;
   const reason = workspace.statusReason;
   const fallback =
@@ -81,18 +100,7 @@ export function WorkspaceItemContent({
   return (
     <div className="flex flex-col gap-0.5 min-w-0 w-full">
       <div className="flex items-center gap-2 min-w-0">
-        <WorkspaceStatusIcon
-          pendingRequestType={pendingRequestType}
-          question={question}
-          isWorking={workspace.isWorking}
-          done={workspace.kanbanColumn === 'DONE'}
-          needsUser={workspace.statusReason?.needsUser}
-          sessionRuntimeErrorMessage={
-            workspace.statusReason?.needsUser && workspace.statusReason.tone === 'danger'
-              ? workspace.statusReason.label
-              : null
-          }
-        />
+        <WorkspaceStatus workspace={workspace} />
         <CreationSourceIcon creationSource={workspace.creationSource} />
         <WorkspaceName name={workspace.name} to={to} isCurrent={isCurrent} />
         {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
