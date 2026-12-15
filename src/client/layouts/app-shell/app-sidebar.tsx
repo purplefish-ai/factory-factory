@@ -21,11 +21,9 @@ import {
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
+import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { Loading } from '@/client/components/loading';
-import {
-  PendingRequestIcon,
-  PendingRequestIndicator,
-} from '@/client/components/pending-request-icon';
+import { PendingRequestIndicator } from '@/client/components/pending-request-icon';
 import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { ErrorBoundary } from '@/client/error-boundary';
 import { WorkspaceCreationImageDropZone } from '@/client/features/kanban/workspace-creation-image-drop-zone';
@@ -465,19 +463,11 @@ function ProjectFooterLinks({
     workspaces: showBoardCounts ? (
       <>
         <span className="ml-auto flex shrink-0 gap-1">
-          <Badge
-            aria-hidden="true"
-            variant={waitingPending ? 'attention' : 'secondary'}
-            size="count"
-          >
-            {waitingPending ? (
-              <PendingRequestIcon type={waitingPending} className="size-3" />
-            ) : null}
-            {waitingCount}
-          </Badge>
-          <Badge aria-hidden="true" variant="secondary" size="count">
-            {workingCount}
-          </Badge>
+          <BoardCountBadges
+            waiting={waitingCount}
+            working={workingCount}
+            waitingPending={waitingPending}
+          />
         </span>
         <span id={boardDescriptionId} className="sr-only">
           {boardCountParts.join(' ')}

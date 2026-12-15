@@ -473,7 +473,9 @@ export const BoardCounts: Story = {
     const board = await within(canvasElement).findByRole('link', { name: 'Board' });
     await expect(board).toHaveAccessibleDescription('Needs attention 1 Working 2');
     const chips = board.querySelectorAll('[data-variant]');
+    await expect(chips[0]).toHaveAttribute('data-variant', 'warning');
     await expect(chips[0]).toHaveTextContent(/^1$/);
+    await expect(chips[1]).toHaveAttribute('data-variant', 'secondary');
     await expect(chips[1]).toHaveTextContent(/^2$/);
     await userEvent.hover(board);
     const page = within(document.body);

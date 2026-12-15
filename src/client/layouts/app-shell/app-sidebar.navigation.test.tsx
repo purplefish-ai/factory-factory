@@ -115,10 +115,14 @@ it('shows working and waiting board counts by column, excluding completed worksp
   const view = await render('/admin', { ...navData, serverWorkspaces });
   try {
     const board = view.container.querySelector('a[href="/projects/stale/workspaces"]');
-    expect(board?.querySelector('[data-variant="attention"]')).toBeNull();
-    expect([...board!.querySelectorAll('[data-variant]')].map((chip) => chip.textContent)).toEqual([
-      '2',
-      '1',
+    expect(
+      [...board!.querySelectorAll('[data-variant]')].map((chip) => [
+        chip.getAttribute('data-variant'),
+        chip.textContent,
+      ])
+    ).toEqual([
+      ['warning', '2'],
+      ['secondary', '1'],
     ]);
     expect(document.getElementById(board!.getAttribute('aria-describedby')!)?.textContent).toBe(
       'Needs attention 2 Working 1'

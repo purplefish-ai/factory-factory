@@ -2,9 +2,9 @@ import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { IconButton } from '@/client/components/icon-button';
 import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
-import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,20 +22,6 @@ type BoardCounts = { working: number; waiting: number };
 
 function boardCountsLabel(counts: BoardCounts) {
   return `Needs attention ${counts.waiting} Working ${counts.working}`;
-}
-
-/** The project's queue counts: Needs attention, then Working. Decorative; callers label them. */
-function BoardCountPills({ counts }: { counts: BoardCounts }) {
-  return (
-    <>
-      <Badge aria-hidden="true" variant="warning" size="count">
-        {counts.waiting}
-      </Badge>
-      <Badge aria-hidden="true" variant="secondary" size="count">
-        {counts.working}
-      </Badge>
-    </>
-  );
 }
 
 function getProjectInitials(name: string): string {
@@ -184,7 +170,7 @@ export function ProjectSelectorDropdown({
                   data-testid="project-board-counts"
                   className="ml-1 hidden shrink-0 gap-1 @[72rem]/header:flex"
                 >
-                  <BoardCountPills counts={selectedBoardCounts} />
+                  <BoardCountBadges {...selectedBoardCounts} />
                 </span>
                 <span id={countsDescriptionId} className="sr-only">
                   {boardCountsLabel(selectedBoardCounts)}
@@ -267,7 +253,7 @@ export function ProjectSelectorDropdown({
                       aria-label={boardCountsLabel(project.boardCounts)}
                     >
                       <span className="sr-only">{boardCountsLabel(project.boardCounts)}</span>
-                      <BoardCountPills counts={project.boardCounts} />
+                      <BoardCountBadges {...project.boardCounts} />
                     </span>
                   ) : null}
                 </Link>
