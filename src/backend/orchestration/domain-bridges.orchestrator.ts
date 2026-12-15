@@ -63,6 +63,7 @@ import {
   type workspaceStateMachine,
 } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
+import { isWorkspaceNotification } from '@/shared/workspace-notifications';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
 export type BridgeServices = PRMonitoringServices & {
   workspaceMetadata?: {
@@ -262,7 +263,7 @@ export function configureDomainBridges(services: BridgeServices): void {
             row.source === 'user' ||
             (row.message?.type === 'pr_update' && !row.message.prDeliveryState)
         );
-      if (input?.source === 'user') {
+      if (input?.source === 'user' && !isWorkspaceNotification(input)) {
         void services.workspaceMetadata.schedule(sessionId);
       }
     }

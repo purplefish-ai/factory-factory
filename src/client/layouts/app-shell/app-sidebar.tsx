@@ -207,7 +207,7 @@ function WorkspaceGroup({
   emptyText: string;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const open = !collapsible || expanded;
+  const open = !collapsible || expanded || workspaces.length === 0;
   // Keep the current workspace reachable without expanding the whole history.
   const rows = open ? workspaces : workspaces.filter((ws) => ws.id === currentWorkspaceId);
   return (

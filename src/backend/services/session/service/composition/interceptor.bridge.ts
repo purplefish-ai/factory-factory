@@ -6,6 +6,7 @@ import type {
   ChatMessage,
   HistoryMessage,
 } from '@/shared/acp-protocol';
+import { isWorkspaceNotification } from '@/shared/workspace-notifications';
 import { sessionService } from './session-services';
 
 /**
@@ -73,7 +74,7 @@ export const sessionInterceptorBridge: SessionInterceptorBridge = {
     let automated = false;
     return sessionDomainService.getTranscriptSnapshot(sessionId).flatMap((row) => {
       if (row.source === 'user') {
-        automated = false;
+        automated = isWorkspaceNotification(row);
       } else if (row.message?.type === 'pr_update' && !row.message.prDeliveryState) {
         automated = true;
       }

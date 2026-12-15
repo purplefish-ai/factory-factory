@@ -120,6 +120,10 @@ function attentionReason(
               pr.transitionSequence,
             ])
             .sort();
+  // Scalar PR state alone cannot distinguish successive review events.
+  if (!evidence?.length) {
+    return current;
+  }
   const dismissKey = createHash('sha256')
     .update(JSON.stringify([underlying.code, evidence]))
     .digest('hex');

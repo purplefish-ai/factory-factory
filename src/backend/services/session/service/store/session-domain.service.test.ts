@@ -572,6 +572,21 @@ describe('SessionDomainService additional behavior', () => {
     expect(sessionDomainService.consumeInitialMessage('s1')).toBeNull();
   });
 
+  it('keeps the answer across notification delivery until another human prompt', () => {
+    const changed = vi.fn();
+    sessionDomainService.on('action_source_changed', changed);
+    try {
+      const notification = queuedMessage('workspace-notification-1', 'New status');
+      sessionDomainService.enqueue('s1', notification);
+      sessionDomainService.commitSentUserMessage('s1', notification);
+      expect(changed).not.toHaveBeenCalled();
+      sessionDomainService.enqueue('s1', queuedMessage('human', 'Follow up'));
+      expect(changed).toHaveBeenCalledExactlyOnceWith({ sessionId: 's1' });
+    } finally {
+      sessionDomainService.off('action_source_changed', changed);
+    }
+  });
+
   it('supports queue operations and manual snapshots', () => {
     const listener = vi.fn();
     sessionDomainService.on('pending_request_changed', listener);

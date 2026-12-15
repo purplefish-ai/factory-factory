@@ -30,12 +30,12 @@ Use `Shift+↑` or `Shift+↓` to move in sidebar order. Use `Alt+Shift+↑` or
 current item done and advances to the next one. These shortcuts work in an empty
 composer. With a draft, press `Esc` first to leave it intact.
 
-When you ask the agent to merge a PR, a confirmed merge can finish quietly.
-Routine PR confirmations don’t replace the last human-facing answer. With
-summaries enabled, the model can label the result or call out a remaining manual
-step, such as restarting a job after deployment. The app verifies suggested
-actions against the reply. Answers still appear when summarization is
-unavailable.
+When you ask the agent to merge a PR, a confirmed merge can move the workspace
+to Done once no chat is starting or working and no manual step remains. Routine
+PR confirmations don’t replace the last human-facing answer. With summaries
+enabled, the model can label the result or call out a remaining manual step,
+such as restarting a job after deployment. The app verifies suggested actions
+against the reply. Answers still appear when summarization is unavailable.
 
 The board also has Todo for unstarted issues. Its sort menu lets you choose
 Oldest first, Latest message or Created for Needs attention.

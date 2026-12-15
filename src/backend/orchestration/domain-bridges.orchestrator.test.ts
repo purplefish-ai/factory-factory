@@ -897,6 +897,16 @@ describe('configureDomainBridges', () => {
         ]);
       await onPromptTurnComplete?.('s2', true);
       await onPromptTurnComplete?.('pr', true);
+      vi.mocked(sessionDomainService.getTranscriptSnapshot).mockReturnValueOnce([
+        {
+          id: 'workspace-notification-1',
+          source: 'user',
+          text: 'New status',
+          order: 3,
+          timestamp: '2026-12-14T15:03:00Z',
+        },
+      ]);
+      await onPromptTurnComplete?.('notification', true);
       expect(workspaceMetadata.schedule).toHaveBeenCalledExactlyOnceWith('s2');
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledWith('s2', {
         bypassTurnInProgressBackoff: true,

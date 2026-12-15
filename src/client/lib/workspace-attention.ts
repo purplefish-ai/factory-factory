@@ -84,12 +84,12 @@ export function attentionDismissal(row: AttentionRow, chat?: string | null) {
     row.statusReason?.code === 'SESSION_ERROR'
       ? findWorkspaceSessionRuntimeError(sessions)?.sessionId
       : undefined;
-  if (errorChat && chat !== undefined && chat !== errorChat) {
+  if (errorChat && chat != null && chat !== errorChat) {
     return null;
   }
   const selected = errorChat ?? chat;
   const owner =
-    selected === undefined
+    selected == null
       ? (selectActionSession(sessions) ?? sessions[0])
       : sessions.find((s) => s.sessionId === selected);
   if (!owner) {

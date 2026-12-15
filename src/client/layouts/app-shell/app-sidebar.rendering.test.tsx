@@ -268,6 +268,15 @@ it('reveals the same active workspace after a row is inserted above it', async (
   }
 });
 
+it('keeps the empty Done group visible without a toggle', async () => {
+  const { container, unmount } = await renderSidebar({ ...navData, serverWorkspaces: [] });
+  try {
+    expect(container.textContent).toContain('No completed workspaces');
+  } finally {
+    await unmount();
+  }
+});
+
 it('shows a failed workspace list as an error with Retry, not as empty groups', async () => {
   const retry = vi.fn();
   const { container, unmount } = await renderSidebar({

@@ -634,6 +634,11 @@ describe('priority inbox handoffs', () => {
       transitionSequence: 3,
     };
     const active = { ...raw, prState: pr.state, prs: [pr] };
+    for (const prs of [undefined, []]) {
+      const partial = project({ ...active, prs }, idle);
+      expect(partial.kanbanColumn).toBe('WAITING');
+      expect(partial.statusReason.dismissKey).toBeUndefined();
+    }
     const cleared = {
       ...idle,
       dismissedAttentionKey: project(active, idle).statusReason.dismissKey,

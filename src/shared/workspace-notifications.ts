@@ -9,6 +9,19 @@
 
 export const WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX = 'workspace-notification-';
 
+export const WORKSPACE_MAIL_WAKE_PREFIX = 'workspace-mail-wake-';
+
+/** Restored provider history can replace the original id but retain the delivery receipt. */
+export function isWorkspaceNotification(message: { id: string; text?: string | null }) {
+  return (
+    message.id?.startsWith(WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX) ||
+    message.id?.startsWith(WORKSPACE_MAIL_WAKE_PREFIX) ||
+    /<!-- (?:factory-factory-workspace-notification:|workspace-mail-wake-)[^\n]+ -->\s*$/u.test(
+      message.text ?? ''
+    )
+  );
+}
+
 /** Mirrors the Prisma NotificationDirection enum. */
 export type WorkspaceNotificationDirection = 'CHILD_TO_PARENT' | 'PARENT_TO_CHILD';
 

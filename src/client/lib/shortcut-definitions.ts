@@ -120,7 +120,11 @@ export const SHORTCUTS = [
     description: 'Mark done and go to next item in Needs attention',
     chords: [{ key: 'Enter', alt: true, shift: true }],
     context: 'workspace-navigation',
-    command: { label: 'Mark done and go to next', section: 'Actions' },
+    command: {
+      label: 'Mark done and go to next',
+      section: 'Actions',
+      keywords: ['needs attention', 'waiting', 'attention', 'question', 'permission', 'approval'],
+    },
   },
   {
     id: 'workspace.previousNeedsInput',

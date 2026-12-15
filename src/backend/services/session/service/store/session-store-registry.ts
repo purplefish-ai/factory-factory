@@ -2,7 +2,7 @@ import type { ChatMessage, QueuedMessage } from '@/shared/acp-protocol';
 import type { PendingInteractiveRequest } from '@/shared/pending-request-types';
 import { createInitialSessionRuntimeState } from '@/shared/session-runtime';
 import { isHookOutcomeMessage, isPRUpdateOutcomeMessage } from './session-local-transcript';
-import { visibleQueue } from './session-queue';
+import { isHumanQueuedMessage, visibleQueue } from './session-queue';
 import type { SessionStore } from './session-store.types';
 import {
   rebuildTranscriptIndex,
@@ -119,7 +119,7 @@ export class SessionStoreRegistry {
     const store = this.getExisting(sessionId);
     if (store && options?.humanOnly) {
       const messages = options.includeDispatching ? visibleQueue(store) : store.queue;
-      return messages.filter((message) => !message.source).length;
+      return messages.filter(isHumanQueuedMessage).length;
     }
     const queued = store?.queue.length ?? 0;
     return options?.includeDispatching ? queued + (store?.dispatching?.size ?? 0) : queued;

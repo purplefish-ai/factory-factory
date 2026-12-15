@@ -6,13 +6,13 @@ import type {
   SessionDeltaEvent,
 } from '@/shared/acp-protocol';
 import {
+  WORKSPACE_MAIL_WAKE_PREFIX,
   WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX,
   type WorkspaceNotificationDirection,
 } from '@/shared/workspace-notifications';
 
 const lifecycleLogger = createLogger('session');
 const chatLogger = createLogger('chat-message-handlers');
-export const WORKSPACE_MAIL_WAKE_PREFIX = 'workspace-mail-wake-';
 export type MailWakeClaim = { workspaceId: string; revision: number; claimId: string };
 
 export function workspaceMailWakeId(wake: Pick<MailWakeClaim, 'workspaceId' | 'revision'>): string {

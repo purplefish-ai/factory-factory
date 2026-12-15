@@ -62,16 +62,42 @@ export function actionPRReferences(history: readonly HistoryMessage[]) {
 /** Only an explicit instruction can opt a human turn into quiet completion.
  * Placement additionally requires a verified, completed pull request. */
 export function delegatesMerge(prompt: string): boolean {
-  if (
-    /\b(?:never|do not|don't|don’t|without|avoid|should (?:i|we))\s+(?:auto[- ]?)?merge\b/iu.test(
-      prompt
-    )
-  ) {
-    return false;
+  // Err on the side of keeping an answer visible. In particular, a second
+  // verb after "and" can still belong to a prohibition or a question.
+  const clauses = prompt.toLowerCase().split(/(?<=[.!?;])|\n/u);
+  let delegated = false;
+  for (const clause of clauses) {
+    if (!/\bmerge\b/u.test(clause)) {
+      continue;
+    }
+    if (
+      /\b(?:not|never|without|avoid|no|stop|don['’]t|shouldn['’]t|can['’]t)\b.*\bmerge\b/u.test(
+        clause
+      )
+    ) {
+      return false;
+    }
+    const trimmed = clause.trim();
+    if (trimmed.endsWith('?') && !/^(?:(?:can|could|would|will) you|please)\s/u.test(trimmed)) {
+      continue;
+    }
+    const request = trimmed
+      .replace(/[.!?;]+$/u, '')
+      .replace(/^(?:can|could|would|will) you\s+/u, '')
+      .replace(/^please\s+/u, '');
+    if (
+      /^(?:should|how|why|what|when|is|can|could|would|will|do|did|explain|discuss|tell|check whether)\b/u.test(
+        request
+      )
+    ) {
+      continue;
+    }
+    delegated ||=
+      /(?:^|,\s*|\b(?:and|then)\s+)(?:please\s+)?(?:auto[- ]?)?merge(?:\s+(?:it|them|when|once|after|if|the|this|all|PRs?|pull requests?|#\d+|into)(?=\s|$|,)|$)/iu.test(
+        request
+      );
   }
-  return /(?:^|[.,!;:\n]\s*|\b(?:please|and|then|can you|could you)\s+)(?:auto[- ]?)?merge(?:\s+(?:it|them|when|once|after|if|the|this|all|PRs?|#\d+|into)\b|[.!\s]*$)/imu.test(
-    prompt
-  );
+  return delegated;
 }
 
 function boundedText(text: string, limit: number): string {

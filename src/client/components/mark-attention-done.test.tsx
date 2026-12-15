@@ -31,7 +31,7 @@ vi.mock('@/client/data/trpc', () => ({
   },
 }));
 vi.mock('@/client/features/navigation', () => ({
-  useActiveChatRef: () => ({ current: 'chat-a' }),
+  useActiveChatRef: () => ({ current: null }),
   useNavigationProjects: () => ({ selectedProjectId: 'p', selectedProjectSlug: 'slug' }),
   useNavigationWorkspaces: () => ({
     serverWorkspaces: [row('a'), row('b')],
