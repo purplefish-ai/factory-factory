@@ -199,6 +199,8 @@ it('marks a project still loading and retries one that failed without closing', 
   await render('beta');
   await press({ key: 'p', metaKey: true });
   expect(dialog()?.textContent).toContain('Loading workspaces…');
+  // An unknown count reads as neither "1 working" nor "Nothing active".
+  expect(dialog()?.textContent).toContain('Open board');
 
   const refetch = vi.fn();
   otherLists.set('p2', { isError: true, error: new Error('down'), refetch });
@@ -212,6 +214,22 @@ it('marks a project still loading and retries one that failed without closing', 
   await press({ key: 'Enter' });
   expect(refetch).toHaveBeenCalledOnce();
   expect(dialog()).not.toBeNull();
+});
+
+it('keeps a project’s cached workspaces when refreshing them fails, with a retry', async () => {
+  const refetch = vi.fn();
+  otherLists.set('p2', {
+    data: { workspaces: invoices },
+    isError: true,
+    error: new Error('down'),
+    refetch,
+  });
+  await render('beta');
+  await press({ key: 'p', metaKey: true });
+  await type('billing');
+  expect(options().map((option) => option.name)).toEqual(
+    expect.arrayContaining(['Invoice export', "Couldn't refresh workspaces. Retry"])
+  );
 });
 
 it('shows projects loading, then focuses the filter when they arrive', async () => {

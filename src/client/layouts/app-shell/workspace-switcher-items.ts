@@ -12,7 +12,10 @@ export interface SwitcherProject {
   name: string;
 }
 
-/** One project's workspaces; `undefined` while loading or after a failed load. */
+/**
+ * One project's workspaces: `undefined` while loading or after a failed first
+ * load. `error` is set when the last load failed, even with cached rows.
+ */
 export interface SwitcherProjectWorkspaces {
   project: SwitcherProject;
   workspaces: readonly ServerWorkspace[] | undefined;
@@ -27,13 +30,20 @@ export type SwitcherItem =
       project: SwitcherProject;
       workspaces?: readonly ServerWorkspace[];
     }
-  | { kind: 'retry'; key: string; project: SwitcherProject; retry: () => void };
+  | {
+      kind: 'retry';
+      key: string;
+      project: SwitcherProject;
+      retry: () => void;
+      /** The rows shown are from an earlier load; refreshing them failed. */
+      stale: boolean;
+    };
 
 export interface SwitcherSection {
   key: string;
   label: string;
   items: SwitcherItem[];
-  /** A project still loading; the row says so instead of listing nothing. */
+  /** Some project is still loading; the section says so instead of listing nothing. */
   loading?: boolean;
 }
 
@@ -175,20 +185,16 @@ function projectSection(
   { project, workspaces, error }: SwitcherProjectWorkspaces,
   listed: (workspace: ServerWorkspace) => boolean
 ): SwitcherSection {
-  if (workspaces) {
-    const items = sidebarOrder(workspaces.filter(listed)).map((workspace) =>
-      workspaceItem(project, workspace)
-    );
-    return { key: `project:${project.id}`, label: project.name, items };
-  }
+  const items: SwitcherItem[] = sidebarOrder((workspaces ?? []).filter(listed)).map((workspace) =>
+    workspaceItem(project, workspace)
+  );
   if (error) {
-    return {
-      key: `project:${project.id}`,
-      label: project.name,
-      items: [{ kind: 'retry', key: `retry:${project.id}`, project, retry: error.retry }],
-    };
+    // After any cached rows, so a failed refresh keeps them and still offers a retry.
+    const stale = workspaces !== undefined;
+    items.push({ kind: 'retry', key: `retry:${project.id}`, project, retry: error.retry, stale });
   }
-  return { key: `project:${project.id}`, label: project.name, items: [], loading: true };
+  const loading = workspaces === undefined && !error;
+  return { key: `project:${project.id}`, label: project.name, items, ...(loading && { loading }) };
 }
 
 /**
@@ -255,7 +261,11 @@ export function getSwitcherSections(
     .filter((entry): entry is typeof entry & { score: number } => entry.score !== null)
     .sort((a, b) => a.score - b.score || a.order - b.order)
     .map((entry) => entry.item);
-  return ranked.length ? [{ key: 'matches', label: 'Matches', items: ranked }] : [];
+  // Matches from projects still loading may yet arrive, so say so rather than "Nothing matches".
+  const loading = sections.some((section) => section.loading);
+  return ranked.length || loading
+    ? [{ key: 'matches', label: 'Matches', items: ranked, ...(loading && { loading }) }]
+    : [];
 }
 
 function scoreItem(item: SwitcherItem, query: string): number | null {

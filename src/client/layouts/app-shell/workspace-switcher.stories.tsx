@@ -125,7 +125,7 @@ function SwitcherStory({
 async function openSwitcher() {
   // Mod accepts either Command or Control on every platform.
   await userEvent.keyboard('{Control>}p{/Control}');
-  return within(document.body).findByRole('dialog', { name: 'Switch workspace' });
+  return within(document.body).findByRole('dialog', { name: 'Switch workspace or project' });
 }
 
 const optionTexts = (dialog: ReturnType<typeof within>) =>
@@ -165,7 +165,7 @@ export const AcrossProjects: Story = {
   },
 };
 
-/** "billing csv" narrows to one project's workspace by the project's name. */
+/** "billing refund" narrows to one project's workspace by the project's name. */
 export const SearchAcrossProjects: Story = {
   play: async () => {
     const dialog = within(await openSwitcher());
@@ -177,7 +177,7 @@ export const SearchAcrossProjects: Story = {
   },
 };
 
-/** A project's own row comes first when its name matches; Enter opens its board. */
+/** A project's own row comes first, selected, when its name matches. */
 export const JumpToProject: Story = {
   play: async () => {
     const dialog = within(await openSwitcher());

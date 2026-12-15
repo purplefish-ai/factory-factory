@@ -6,10 +6,10 @@ Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
 - `⌘P` / `Ctrl+P`: switch workspace or project, from any page. The switcher
-  lists recently visited workspaces from every project first, so `⌘P` then
-  `Enter` returns to the previous workspace even in another project. Then come
-  the current project's other workspaces, the other projects (`Enter` opens a
-  project's board), and each other project's workspaces, in sidebar order.
+  lists up to five recently visited workspaces from any project first, so `⌘P`
+  then `Enter` returns to the previous workspace even in another project. Then
+  come the current project's other workspaces, the other projects (`Enter` opens
+  a project's board), and each other project's workspaces, in sidebar order.
   Typing searches all of them by name, branch, issue identifier, PR number or
   project name, including fuzzy name matches such as `fxlg` for "Fix login";
   `factory login` finds the login workspace in the factory project. Other

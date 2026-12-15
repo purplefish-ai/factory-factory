@@ -169,15 +169,21 @@ function WorkspaceRow({
   );
 }
 
-/** "2 need attention · 3 working", or "Open board" when nothing is active. */
-function projectSummary(workspaces: readonly ServerWorkspace[] = []): string {
+/**
+ * "2 need attention · 3 working", "Nothing active", or "Open board" while the
+ * project's workspaces aren't loaded, so an unknown count never reads as none.
+ */
+function projectSummary(workspaces: readonly ServerWorkspace[] | undefined): string {
+  if (!workspaces) {
+    return 'Open board';
+  }
   const waiting = workspaces.filter((workspace) => workspace.kanbanColumn === 'WAITING').length;
   const working = workspaces.filter((workspace) => workspace.kanbanColumn === 'WORKING').length;
   const parts = [
     waiting ? `${waiting} need${waiting === 1 ? 's' : ''} attention` : null,
     working ? `${working} working` : null,
   ].filter(Boolean);
-  return parts.length ? parts.join(' · ') : 'Open board';
+  return parts.length ? parts.join(' · ') : 'Nothing active';
 }
 
 function ProjectRow({
@@ -204,7 +210,7 @@ function ProjectRow({
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">
           {retry ? (
-            "Couldn't load workspaces. Retry"
+            `Couldn't ${item.stale ? 'refresh' : 'load'} workspaces. Retry`
           ) : (
             <MatchedText text={item.project.name} query={query} />
           )}
@@ -243,11 +249,6 @@ function SwitcherList({
   }
   return sections.map((section) => (
     <CommandGroup key={section.key} heading={section.label} className="p-0">
-      {section.loading && (
-        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-          Loading workspaces…
-        </p>
-      )}
       {section.items.map((item) =>
         item.kind === 'workspace' ? (
           <WorkspaceRow
@@ -264,6 +265,11 @@ function SwitcherList({
         ) : (
           <ProjectRow key={item.key} item={item} query={query} onSelect={onSelect} />
         )
+      )}
+      {section.loading && (
+        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+          Loading workspaces…
+        </p>
       )}
     </CommandGroup>
   ));
@@ -333,7 +339,7 @@ export function WorkspaceSwitcher() {
         }}
         className="top-[calc(var(--overlay-titlebar-bottom,0px)+1rem)] max-h-[calc(100dvh-2rem)] max-w-xl translate-y-0 gap-0 overflow-hidden rounded-xl p-0 shadow-2xl sm:top-[max(calc(var(--overlay-titlebar-bottom,0px)+1rem),min(18vh,8rem))]"
       >
-        <DialogTitle className="sr-only">Switch workspace</DialogTitle>
+        <DialogTitle className="sr-only">Switch workspace or project</DialogTitle>
         <DialogDescription className="sr-only">
           Type to filter workspaces and projects by name, branch, issue or pull request, then press
           Enter to open one.

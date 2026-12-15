@@ -43,7 +43,7 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await expect(secondLink).toHaveAttribute('href', /\?session=.+&message=.+/);
   const second = await secondLink.evaluate((link: HTMLAnchorElement) => link.href);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
-  const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
+  const switcher = page.getByRole('dialog', { name: 'Switch workspace or project' });
   const options = switcher.getByRole('option');
 
   // The shortcut works while typing, and the previous workspace is preselected.
@@ -115,7 +115,7 @@ test('jump between projects with Mod+P', async ({ page }) => {
     await launchWorkspace(page, 'Quickotter away', /Quickotter/i);
     await expect(idle).toBeVisible({ timeout: 30_000 });
     const composer = page.getByRole('textbox', { name: 'Message', exact: true });
-    const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
+    const switcher = page.getByRole('dialog', { name: 'Switch workspace or project' });
     const options = switcher.getByRole('option');
     await expect(composer).toBeFocused();
 

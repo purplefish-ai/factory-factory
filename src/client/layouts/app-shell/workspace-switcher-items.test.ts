@@ -31,7 +31,7 @@ function workspace(
 const labels = (sections: ReturnType<typeof getSwitcherSections>) =>
   sections.map((section) => [
     section.label,
-    section.loading ? 'loading' : section.items.map((item) => item.key),
+    [...section.items.map((item) => item.key), ...(section.loading ? ['loading'] : [])],
   ]);
 
 describe('recordRecentWorkspace', () => {
@@ -86,9 +86,9 @@ describe('scoreWorkspace with a project', () => {
     const login = workspace('1', 'Fix login');
     expect(scoreWorkspace(login, 'factory login', 'Factory')).not.toBeNull();
     expect(scoreWorkspace(login, 'factory login')).toBeNull();
-    expect(scoreWorkspace(login, 'login', 'Factory')).toBeLessThan(
-      scoreWorkspace(workspace('2', 'Other'), 'factory', 'Factory') ?? Number.POSITIVE_INFINITY
-    );
+    const byProject = scoreWorkspace(workspace('2', 'Other'), 'factory', 'Factory');
+    expect(byProject).not.toBeNull();
+    expect(scoreWorkspace(login, 'login', 'Factory')).toBeLessThan(byProject!);
   });
 
   it('matches projects by name or slug', () => {
@@ -127,7 +127,7 @@ describe('getSwitcherSections', () => {
       ['Alpha', ['workspace:waiting', 'workspace:newer']],
       ['Projects', ['project:b', 'project:g']],
       ['Beta', ['workspace:beta-docs']],
-      ['Gamma', 'loading'],
+      ['Gamma', ['loading']],
     ]);
   });
 
@@ -143,9 +143,26 @@ describe('getSwitcherSections', () => {
     expect(sections('older')).toEqual([['Matches', ['workspace:older']]]);
   });
 
-  it('ranks projects and workspaces together, narrowing by project name', () => {
+  it('keeps cached rows when refreshing a list failed, followed by a retry', () => {
+    const retry = () => undefined;
+    const sections = getSwitcherSections(
+      [projects[0]!, { project: beta, workspaces: [betaDocs], error: { message: 'down', retry } }],
+      { ...options, recentIds: [] }
+    );
+    expect(labels(sections).at(-1)).toEqual(['Beta', ['workspace:beta-docs', 'retry:b']]);
+    expect(sections.at(-1)?.items.at(-1)).toMatchObject({ kind: 'retry', stale: true, retry });
+  });
+
+  it('says other projects are still loading while searching, rather than nothing matches', () => {
     const search = (query: string) =>
       labels(getSwitcherSections(projects, { ...options, query, recentIds: [] }));
+    expect(search('older')).toEqual([['Matches', ['workspace:older', 'loading']]]);
+    expect(search('nothing here')).toEqual([['Matches', ['loading']]]);
+  });
+
+  it('ranks projects and workspaces together, narrowing by project name', () => {
+    const search = (query: string) =>
+      labels(getSwitcherSections(projects.slice(0, 2), { ...options, query, recentIds: [] }));
     expect(search('beta')).toEqual([
       ['Matches', ['project:b', 'workspace:beta-docs', 'workspace:shipped']],
     ]);
