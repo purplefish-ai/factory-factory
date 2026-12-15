@@ -1,17 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { selectedChatTab } from './conversation';
-import { launchWorkspace, openBoard, readSandbox } from './sandbox';
+import { escapeRegExp, launchWorkspace, openBoard, readSandbox } from './sandbox';
+
+/** The workspace's page, with or without the chat a waiting workspace opens at. */
+function workspacePage(url: string) {
+  const { origin, pathname } = new URL(url);
+  return new RegExp(`^${escapeRegExp(origin + pathname)}(?:\\?|$)`);
+}
 
 test('switch back and forth between workspaces with Mod+P', async ({ page }) => {
   await openBoard(page, readSandbox());
   await launchWorkspace(page, 'Quickwren first', /Quickwren/i);
   const idle = selectedChatTab(page, /^(Idle|Stopped)\b/);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const first = page.url();
+  const first = workspacePage(page.url());
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   await launchWorkspace(page, 'Quickmoth second', /Quickmoth/i);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const second = page.url();
+  const second = workspacePage(page.url());
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
   const options = switcher.getByRole('option');
@@ -35,6 +41,18 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await expect(options).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(second);
+
+  // From a focused terminal, ⌘ opens it (xterm leaves ⌘ chords to the browser) but Ctrl+P stays
+  // with the shell. Meta is pressed explicitly so this covers ⌘ on every platform.
+  const terminal = page.locator('.xterm textarea').first();
+  await terminal.focus();
+  await page.keyboard.press('Meta+p');
+  await expect(switcher).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(switcher).toBeHidden();
+  await terminal.focus();
+  await page.keyboard.press('Control+p');
+  await expect(switcher).toBeHidden();
 
   // A second press closes it without navigating.
   await page.keyboard.press('ControlOrMeta+p');

@@ -188,6 +188,8 @@ describe('shortcut focus guards', () => {
         switcher
       )
     ).toBe(true);
+    // xterm leaves ⌘ chords to the browser, so ⌘P must not fall through to Print.
+    expect(isShortcutBlocked(dispatch('<div class="xterm"></div>', chord), switcher)).toBe(false);
   });
   it('ignores composition, repeats and already handled keys', () => {
     expect(
