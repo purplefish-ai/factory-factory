@@ -1,6 +1,6 @@
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
-import { type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
+import { type MouseEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { IconButton } from '@/client/components/icon-button';
 import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
@@ -17,6 +17,26 @@ import { cn } from '@/lib/utils';
 
 const DEFAULT_PROJECT_BUTTON_CLASS =
   'h-7 w-auto max-w-[18rem] border-0 bg-transparent px-0.5 text-sm font-semibold text-foreground shadow-none sm:px-1';
+
+type BoardCounts = { working: number; waiting: number };
+
+function boardCountsLabel(counts: BoardCounts) {
+  return `Needs attention ${counts.waiting} Working ${counts.working}`;
+}
+
+/** The project's queue counts: Needs attention, then Working. Decorative; callers label them. */
+function BoardCountPills({ counts }: { counts: BoardCounts }) {
+  return (
+    <>
+      <Badge aria-hidden="true" variant="warning" size="count">
+        {counts.waiting}
+      </Badge>
+      <Badge aria-hidden="true" variant="secondary" size="count">
+        {counts.working}
+      </Badge>
+    </>
+  );
+}
 
 function getProjectInitials(name: string): string {
   const tokens = name
@@ -51,6 +71,7 @@ export function ProjectSelectorDropdown({
   showLeadingSlash = false,
   showTrailingSlash = false,
   trailingSeparatorType = 'chevron',
+  selectedBoardCounts,
 }: {
   selectedProjectSlug: string;
   onProjectChange: (value: string) => void;
@@ -59,7 +80,7 @@ export function ProjectSelectorDropdown({
         id: string;
         slug: string;
         name: string;
-        boardCounts?: { working: number; waiting: number };
+        boardCounts?: BoardCounts;
       }>
     | undefined;
   triggerClassName?: string;
@@ -71,6 +92,8 @@ export function ProjectSelectorDropdown({
   showLeadingSlash?: boolean;
   showTrailingSlash?: boolean;
   trailingSeparatorType?: 'chevron' | 'slash';
+  /** Queue counts shown beside the selected project's name on wide desktop headers. */
+  selectedBoardCounts?: BoardCounts;
 }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
@@ -100,6 +123,7 @@ export function ProjectSelectorDropdown({
   const nameLinkRef = useRef<HTMLAnchorElement>(null);
   const [menuAlignOffset, setMenuAlignOffset] = useState(0);
   const { pathname, search } = useLocation();
+  const countsDescriptionId = useId();
 
   // Keep browser link behavior for new tabs/windows and middle clicks. Only
   // ordinary activation changes this tab's persisted project selection.
@@ -145,6 +169,7 @@ export function ProjectSelectorDropdown({
               ref={nameLinkRef}
               to={getProjectSectionPath(selectedProjectSlug, 'workspaces')}
               title={selectedProjectName}
+              aria-describedby={selectedBoardCounts ? countsDescriptionId : undefined}
               onClick={(event) => activateLink(event, openBoard)}
               className={cn(
                 'flex h-7 min-w-0 shrink-[9999] items-center pl-1 text-sm font-semibold text-foreground hover:underline focus-ring',
@@ -153,6 +178,19 @@ export function ProjectSelectorDropdown({
             >
               <span className="truncate">{selectedProjectName}</span>
             </Link>
+            {selectedBoardCounts ? (
+              <>
+                <span
+                  data-testid="project-board-counts"
+                  className="ml-1 hidden shrink-0 gap-1 @[72rem]/header:flex"
+                >
+                  <BoardCountPills counts={selectedBoardCounts} />
+                </span>
+                <span id={countsDescriptionId} className="sr-only">
+                  {boardCountsLabel(selectedBoardCounts)}
+                </span>
+              </>
+            ) : null}
             <DropdownMenuTrigger asChild>
               <IconButton
                 id={triggerId}
@@ -226,18 +264,10 @@ export function ProjectSelectorDropdown({
                     <span
                       role="img"
                       className="flex shrink-0 gap-1"
-                      aria-label={`Needs attention ${project.boardCounts.waiting} Working ${project.boardCounts.working}`}
+                      aria-label={boardCountsLabel(project.boardCounts)}
                     >
-                      <span className="sr-only">
-                        Needs attention {project.boardCounts.waiting} Working{' '}
-                        {project.boardCounts.working}
-                      </span>
-                      <Badge aria-hidden="true" variant="warning" size="count">
-                        {project.boardCounts.waiting}
-                      </Badge>
-                      <Badge aria-hidden="true" variant="secondary" size="count">
-                        {project.boardCounts.working}
-                      </Badge>
+                      <span className="sr-only">{boardCountsLabel(project.boardCounts)}</span>
+                      <BoardCountPills counts={project.boardCounts} />
                     </span>
                   ) : null}
                 </Link>

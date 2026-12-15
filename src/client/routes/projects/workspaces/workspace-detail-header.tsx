@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import {
   HeaderLeftExtraSlot,
   HeaderLeftStartSlot,
@@ -7,6 +8,7 @@ import {
 } from '@/client/components/app-header-context';
 import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { useProjectBySlug } from '@/client/data/project-queries';
+import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import {
   RunScriptButton,
   RunScriptPortBadge,
@@ -26,6 +28,29 @@ import {
   WorkspacePrChip,
   WorkspaceSwitcherDropdown,
 } from './workspace-detail-header/index';
+
+/**
+ * The workspace's project's Needs attention and Working counts, from the same
+ * list the workspace switcher groups, so they also show for archived projects.
+ */
+function useProjectBoardCounts(projectId: string) {
+  const { data } = useProjectWorkspaceQuery(projectId);
+  return useMemo(() => {
+    if (!data) {
+      return undefined;
+    }
+    let working = 0;
+    let waiting = 0;
+    for (const workspace of data.workspaces) {
+      if (workspace.kanbanColumn === 'WORKING') {
+        working += 1;
+      } else if (workspace.kanbanColumn === 'WAITING') {
+        waiting += 1;
+      }
+    }
+    return { working, waiting };
+  }, [data]);
+}
 
 /**
  * Component that injects workspace header content into the app-level header
@@ -56,6 +81,7 @@ export function WorkspaceDetailHeaderSlot({
   const isMobile = useIsMobile();
   const { slug, projects } = useWorkspaceProjectNavigation();
   const routeProject = useProjectBySlug(slug);
+  const boardCounts = useProjectBoardCounts(workspace.projectId);
 
   const isArchived = workspace.status === 'ARCHIVED' || workspace.status === 'ARCHIVING';
   const hasFamily = Boolean(workspace.parentWorkspace || workspace.childWorkspaceCount);
@@ -89,6 +115,7 @@ export function WorkspaceDetailHeaderSlot({
             <ProjectHeaderNavigation
               showTrailingSlash={!(hasFamily && isMobile)}
               triggerId="workspace-detail-project-select"
+              boardCounts={boardCounts}
               project={
                 routeProject.data ??
                 projects?.find((candidate) => candidate.slug === slug) ?? {
