@@ -10,9 +10,9 @@
  * (for example the terminal's disconnect banner) gets the selected scheme's
  * dark palette rather than the base Factory one.
  *
- * Status colors (attention, success, warning, destructive, info, merged) use
- * each palette's own hues, adjusted where needed so that text meets WCAG AA
- * on the preset's backgrounds and tints. Declare them in both the light and
+ * Status colors (attention, success, warning, destructive, info, merged,
+ * working) use each palette's own hues, adjusted where needed so that text
+ * meets WCAG AA on the preset's backgrounds and tints. Declare them in both the light and
  * the dark block: `:root[...]` outranks `.dark`, so a light-only declaration
  * would leak into dark mode. src/client/status-palette.test.ts checks this.
  *
@@ -61,18 +61,21 @@
   --destructive: #bb192b;
   --info: #0860c8;
   --merged: #7445cc;
+  --working: #0f7480;
   --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
+  --working-foreground: #ffffff;
   --attention-accent: #d29922;
   --success-accent: #3fb950;
   --warning-accent: #db6d28;
   --destructive-accent: #f85149;
   --info-accent: #4493f8;
   --merged-accent: #ab7df8;
+  --working-accent: #39c5cf;
 }
 
 :root[data-color-scheme='github'].dark,
@@ -112,18 +115,21 @@
   --destructive: #f85149;
   --info: #4493f8;
   --merged: #ab7df8;
+  --working: #39c5cf;
   --attention-foreground: #0d1117;
   --success-foreground: #0d1117;
   --warning-foreground: #0d1117;
   --destructive-foreground: #ffffff;
   --info-foreground: #0d1117;
   --merged-foreground: #0d1117;
+  --working-foreground: #0d1117;
   --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
+  --working-accent: var(--working);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -166,18 +172,21 @@
   --destructive: #b33328;
   --info: #2a5ac6;
   --merged: #9020a0;
+  --working: #0d7381;
   --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
+  --working-foreground: #ffffff;
   --attention-accent: #e5c07b;
   --success-accent: #98c379;
   --warning-accent: #d19a66;
   --destructive-accent: #ef8a92;
   --info-accent: #61afef;
   --merged-accent: #d293e6;
+  --working-accent: #56b6c2;
 }
 
 :root[data-color-scheme='one'].dark,
@@ -217,18 +226,21 @@
   --destructive: #ef8a92;
   --info: #61afef;
   --merged: #d293e6;
+  --working: #56b6c2;
   --attention-foreground: #282c34;
   --success-foreground: #282c34;
   --warning-foreground: #282c34;
   --destructive-foreground: #ffffff;
   --info-foreground: #282c34;
   --merged-foreground: #282c34;
+  --working-foreground: #282c34;
   --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
+  --working-accent: var(--working);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -271,18 +283,21 @@
   --destructive: #c0282a;
   --info: #1a639c;
   --merged: #5a5fb0;
+  --working: #176e68;
   --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
+  --working-foreground: #ffffff;
   --attention-accent: #e0aa1a;
   --success-accent: #a8bb10;
   --warning-accent: #f58a5c;
   --destructive-accent: #ff8580;
   --info-accent: #6ab8f4;
   --merged-accent: #aaaef0;
+  --working-accent: #2aa198;
 }
 
 :root[data-color-scheme='solarized'].dark,
@@ -322,18 +337,21 @@
   --destructive: #ff8580;
   --info: #6ab8f4;
   --merged: #aaaef0;
+  --working: #4cc4ba;
   --attention-foreground: #002b36;
   --success-foreground: #002b36;
   --warning-foreground: #002b36;
   --destructive-foreground: #ffffff;
   --info-foreground: #002b36;
   --merged-foreground: #002b36;
+  --working-foreground: #002b36;
   --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
+  --working-accent: var(--working);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -376,18 +394,21 @@
   --destructive: #b00000;
   --info: #0000cc;
   --merged: #5b1a99;
+  --working: #005a5f;
   --attention-foreground: #ffffff;
   --success-foreground: #ffffff;
   --warning-foreground: #ffffff;
   --destructive-foreground: #ffffff;
   --info-foreground: #ffffff;
   --merged-foreground: #ffffff;
+  --working-foreground: #ffffff;
   --attention-accent: #ffff00;
   --success-accent: #4dff88;
   --warning-accent: #ffa94d;
   --destructive-accent: #ff6666;
   --info-accent: #7ab8ff;
   --merged-accent: #d6a8ff;
+  --working-accent: #00b3bf;
 }
 
 :root[data-color-scheme='high-contrast'].dark,
@@ -427,16 +448,19 @@
   --destructive: #ff6666;
   --info: #7ab8ff;
   --merged: #d6a8ff;
+  --working: #5ce1e6;
   --attention-foreground: #000000;
   --success-foreground: #000000;
   --warning-foreground: #000000;
   --destructive-foreground: #ffffff;
   --info-foreground: #000000;
   --merged-foreground: #000000;
+  --working-foreground: #000000;
   --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
+  --working-accent: var(--working);
 }

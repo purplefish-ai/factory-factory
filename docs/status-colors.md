@@ -15,6 +15,7 @@ checks them in every preset and mode.
 | `destructive` | Failed, error, changes requested, closed   |
 | `info`        | Waiting on something else, informational   |
 | `merged`      | Merged pull requests                       |
+| `working`     | Live agent work (cyan, no other status)    |
 | `brand`       | Brand accent for the selected scheme       |
 | `ring`        | Focus rings; neutral so it is never status |
 
@@ -29,7 +30,7 @@ block, because a light-block declaration outranks `.dark`.
 | Tone        | Used for                                  |
 | ----------- | ----------------------------------------- |
 | `neutral`   | Idle, draft, unknown, archived            |
-| `working`   | Live agent or setup work (the only glow)  |
+| `working`   | Live agent or setup work (the only sweep) |
 | `waiting`   | CI running, checking a PR, queued updates |
 | `attention` | User actions, including PR decisions      |
 | `success`   | Passing CI and granted approvals          |
@@ -51,13 +52,15 @@ every workspace in Needs attention.
 Reserve the neutral row background for selection. Factory uses yellow for a
 decision or request, with a darker gold for readable light-mode text. Other
 schemes supply their own `attention` colors. Use orange for a caution and red
-for a failure. The sidebar shows a waveform only while an agent works: a bright
-icon breathing the brand glow of the CI-fix tab's processing border
-(`WORKING_GLOW_CLASS`), so live work never reads as an idle gray glyph. Setup,
-passive CI checks and queued delivery alone show no waveform. Done uses a muted
-check. Compact indicators use distinct icons with accessible labels, so their
-meaning survives monochrome display. Review surfaces never show raw GitHub
-enums.
+for a failure. Live work is cyan, a hue no other status uses, so it never
+competes with yellow decisions or blue waits. The sidebar shows a waveform only
+while an agent works: a cyan icon with a bright band sweeping left to right
+across it (`WORKING_MOTION_CLASS`), so live work never reads as stuck. Board
+chips for live work tint cyan and sweep their icon too. With reduced motion the
+icon stays solid cyan. Setup, passive CI checks and queued delivery alone show
+no waveform. Done uses a muted check. Compact indicators use distinct icons with
+accessible labels, so their meaning survives monochrome display. Review surfaces
+never show raw GitHub enums.
 
 A session blocked on the user shows the same icon, from
 `getPendingRequestPresentation`, wherever it appears: the prompt that asks, the

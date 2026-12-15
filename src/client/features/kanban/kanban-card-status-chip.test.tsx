@@ -27,7 +27,7 @@ describe('KanbanStatusChip', () => {
 
   it.each([
     ['neutral', 'bg-muted'],
-    ['working', 'bg-muted'],
+    ['working', 'bg-working/10'],
     ['waiting', 'bg-info/10'],
     ['attention', 'bg-attention-accent/15'],
     ['success', 'bg-success/10'],

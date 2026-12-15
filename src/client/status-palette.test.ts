@@ -22,7 +22,15 @@ const CSS = `${readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8')}\n
   'utf8'
 )}`;
 
-const STATUS_TOKENS = ['attention', 'success', 'warning', 'destructive', 'info', 'merged'] as const;
+const STATUS_TOKENS = [
+  'attention',
+  'success',
+  'warning',
+  'destructive',
+  'info',
+  'merged',
+  'working',
+] as const;
 const MODES: readonly ThemeMode[] = ['light', 'dark'];
 const AA = 4.5;
 /** Status chips and banners tint their background with 10% of the token. */

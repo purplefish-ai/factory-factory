@@ -1,6 +1,6 @@
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import type { SessionTabRuntimeInfo } from '@/client/lib/session-tab-runtime';
-import { WORKING_GLOW_CLASS } from '@/client/lib/status-tones';
+import { WORKING_MOTION_CLASS } from '@/client/lib/status-tones';
 import { cn } from '@/lib/utils';
 import { StatusIcon } from './status-indicators';
 
@@ -15,8 +15,8 @@ interface SessionStatusIconProps {
 export function SessionStatusIcon({ status, isAgent = false }: SessionStatusIconProps) {
   const { icon: Icon, color, label, pulse, spin } = status;
   const motion = cn(
-    // Only live work pulses, so it takes the working tone's glow.
-    pulse && WORKING_GLOW_CLASS,
+    // Only live work pulses, so it takes the working tone's sweep.
+    pulse && WORKING_MOTION_CLASS,
     spin && 'animate-spin motion-reduce:animate-none'
   );
   const continuing = status.awaitingInput && status.isRunning;

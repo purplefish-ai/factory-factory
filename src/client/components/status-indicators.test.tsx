@@ -7,8 +7,8 @@ import { StatusChip, StatusDot, StatusIcon } from './status-indicators';
 describe('StatusDot', () => {
   it('uses the tone token and animates only live work by default', () => {
     const working = renderToStaticMarkup(createElement(StatusDot, { tone: 'working' }));
-    expect(working.split(/["\s]+/)).toContain('bg-muted-foreground');
-    expect(working).toContain('working-glow');
+    expect(working.split(/["\s]+/)).toContain('bg-working');
+    expect(working).toContain('working-sweep');
     expect(working).not.toContain('animate-pulse');
 
     const waiting = renderToStaticMarkup(createElement(StatusDot, { tone: 'waiting' }));
@@ -33,7 +33,7 @@ describe('StatusDot', () => {
     ).toContain('animate-pulse');
     expect(
       renderToStaticMarkup(createElement(StatusDot, { tone: 'working', pulse: false }))
-    ).not.toContain('working-glow');
+    ).not.toContain('working-sweep');
   });
 });
 
