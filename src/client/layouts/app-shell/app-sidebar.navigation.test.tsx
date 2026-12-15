@@ -347,7 +347,7 @@ it('opens a workspace from its row link, with the issue and PR links beside it r
     expect(row?.textContent).toBe('Login fix');
     expect(row?.closest('[data-sidebar="menu-button"]')?.tagName).toBe('DIV');
     const issue = container.querySelector('a[aria-label="Open issue #1905"]');
-    const pr = container.querySelector('a[aria-label="Open pull request #42"]');
+    const pr = container.querySelector('a[aria-label^="Open pull request #42"]');
     expect(issue?.getAttribute('href')).toBe('https://github.com/example/repo/issues/1905');
     expect(pr?.getAttribute('href')).toBe('https://github.com/example/repo/pull/42');
     expect([issue, pr].map((link) => link?.getAttribute('target'))).toEqual(['_blank', '_blank']);

@@ -200,7 +200,7 @@ export const PhoneScrolledControls: Story = {
     const navigation = canvas.getByRole('navigation', { name: 'Board sections' });
     const scroll = canvasElement.querySelector<HTMLElement>('[data-mobile-board]')!;
     const card = canvasElement.querySelector<HTMLElement>('[data-workspace-id="ws-1"]')!;
-    const control = within(card).getByRole('button', { name: 'Rename workspace' });
+    const control = within(card).getByRole('button', { name: 'Archive workspace' });
     // Put the control's center at the navigation's center, as during a scroll.
     scroll.scrollTop +=
       control.getBoundingClientRect().top +

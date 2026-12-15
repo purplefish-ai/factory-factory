@@ -11,6 +11,7 @@ import { NATIVE_DEFAULT_CODEX_ACCOUNT_ID } from '@/shared/codex-accounts';
 import { SessionStatus, WorkspaceStatus } from '@/shared/core';
 import { eventSessionCreationSchema, type EventSessionCreation } from '@/shared/event-agent-launch';
 import type { SessionSummary } from '@/shared/session-runtime';
+import { PENDING_REPLY_LABEL } from '@/shared/workspace-conversation-summary';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
@@ -472,7 +473,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
     const reply = source.replyAt
       ? JSON.stringify({
           kind: 'reply',
-          text: 'Answer ready',
+          text: PENDING_REPLY_LABEL,
           timestamp: source.replyAt,
           sourceMessageId: source.sourceMessageId,
           ...(source.delegatedMerge && { delegatedMerge: true }),

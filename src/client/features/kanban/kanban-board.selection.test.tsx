@@ -67,7 +67,6 @@ vi.mock('./kanban-context', () => {
     refetch: vi.fn(),
     toggleWorkspaceRatcheting: vi.fn(),
     togglingWorkspaceIds: [],
-    renameWorkspace: vi.fn(),
     archiveWorkspace: vi.fn(),
     archiveWorkspaces: mocks.archiveWorkspaces,
     isSelecting: useSyncExternalStore(mocks.selection.subscribe, mocks.selection.get),

@@ -1,7 +1,6 @@
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { memo, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { SectionLabel } from '@/client/components/section-label';
 import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
@@ -89,14 +88,6 @@ export function WorkspaceSwitcherDropdown({
       >
         <span className="workspace-switcher-label flex-1 min-w-0 truncate text-foreground font-semibold">
           {currentWorkspaceName}
-        </span>
-        <span className={cn('shrink-0', compact && 'hidden')} aria-hidden>
-          <span
-            data-testid="workspace-switcher-counts"
-            className="ml-1 hidden gap-1 @[72rem]/header:flex"
-          >
-            <BoardCountBadges waiting={grouped.waiting.length} working={grouped.working.length} />
-          </span>
         </span>
         <span
           className={cn(

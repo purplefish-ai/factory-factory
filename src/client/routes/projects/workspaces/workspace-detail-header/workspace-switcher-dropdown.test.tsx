@@ -167,16 +167,6 @@ describe('WorkspaceSwitcherDropdown', () => {
     expect(container.querySelector('button')?.getAttribute('aria-label')).toBe(
       'Open workspace menu (Needs attention 2 · Working 1)'
     );
-    const counts = container.querySelector('[data-testid="workspace-switcher-counts"]');
-    expect(
-      Array.from(counts?.querySelectorAll('[data-variant]') ?? []).map((pill) => [
-        pill.getAttribute('data-variant'),
-        pill.textContent,
-      ])
-    ).toEqual([
-      ['warning', '2'],
-      ['secondary', '1'],
-    ]);
   });
 
   it('labels the trigger with the workspace name and shows the branch on hover', () => {

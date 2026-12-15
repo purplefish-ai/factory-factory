@@ -26,7 +26,6 @@ export const LongTitles: Story = {
   args: {
     column: { id: 'DONE', label: 'Done', description: 'PR merged or closed' },
     projectSlug: 'my-project',
-    onRename: fn(),
     onToggleRatcheting: fn(),
     onArchive: fn(),
     workspaces: [

@@ -1,5 +1,4 @@
 import type { Meta, StoryObj } from '@storybook/react';
-import { useState } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
@@ -157,7 +156,7 @@ export const IssueAndPRWithCIRunning: Story = {
       'href',
       'https://github.com/example/repo/issues/1905'
     );
-    await expect(canvas.getByRole('button', { name: 'PRs (1)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /^Pull requests: / })).toBeVisible();
     // The card link is stretched over the card; no control is nested inside it.
     await expect(
       [...canvasElement.querySelectorAll('a, button')].filter(
@@ -452,35 +451,6 @@ export const AllPRStates: Story = {
 };
 
 /** A mocked save keeps the inline name read-only until reconciliation completes. */
-export const SlowRename: Story = {
-  args: { workspace: baseWorkspace, projectSlug: 'my-project' },
-  render: function SlowRenameStory(args) {
-    const [workspace, setWorkspace] = useState(args.workspace);
-    return (
-      <KanbanCard
-        {...args}
-        workspace={workspace}
-        onRename={async (_id, name) => {
-          await new Promise<void>((resolve) => setTimeout(resolve, 3000));
-          setWorkspace((current) => ({ ...current, name }));
-        }}
-      />
-    );
-  },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: 'Rename workspace' }));
-    const input = canvas.getByRole('textbox', { name: 'Workspace name' });
-    await userEvent.clear(input);
-    await userEvent.type(input, 'Renamed workspace{Enter}');
-    // The spinner beside the read-only name shows the save is in flight.
-    await expect(
-      await canvas.findByRole('status', { name: 'Saving workspace name' })
-    ).toBeVisible();
-    await expect(input).toHaveAttribute('readonly');
-  },
-};
-
 /** A PR-updates toggle in flight: the wrench is busy and shows the shared spinner. */
 export const RatchetTogglePending: Story = {
   args: {
@@ -506,7 +476,6 @@ export const SelectionMode: Story = {
     workspace: baseWorkspace,
     projectSlug: 'my-project',
     onArchive: fn(),
-    onRename: fn(),
     selectionMode: true,
     selected: false,
     onToggleSelected: fn(),
@@ -518,9 +487,6 @@ export const SelectionMode: Story = {
     await expect(canvas.queryByRole('link')).not.toBeInTheDocument();
     await expect(
       canvas.queryByRole('button', { name: 'Archive workspace' })
-    ).not.toBeInTheDocument();
-    await expect(
-      canvas.queryByRole('button', { name: 'Rename workspace' })
     ).not.toBeInTheDocument();
     await userEvent.click(canvas.getByText(baseWorkspace.name));
     await expect(args.onToggleSelected).toHaveBeenLastCalledWith(baseWorkspace.id, false);
@@ -722,14 +688,13 @@ export const CompactControlsPhone: Story = {
   args: {
     workspace: { ...baseWorkspace, name: 'Mobile card controls with a longer workspace title' },
     projectSlug: 'my-project',
-    onRename: fn(),
     onToggleRatcheting: fn(),
     onArchive: fn(),
   },
   globals: { viewport: { value: 'phone', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    for (const name of ['Rename workspace', 'PR updates', 'Archive workspace']) {
+    for (const name of ['PR updates', 'Archive workspace']) {
       await expect(canvas.getByRole('button', { name })).toBeVisible();
     }
   },
@@ -846,5 +811,81 @@ export const DecisionAfterTurn: Story = {
     await waitFor(() =>
       expect(undoDecision).toHaveBeenCalledWith({ sessionId: 'billing', token: undoToken })
     );
+  },
+};
+
+/**
+ * A busy card. The title has its line to itself; the question reads as text
+ * beside its Done button; the PR leads with its state; and the branch and the
+ * card's actions share the footer, with the actions in the bottom-right corner.
+ */
+export const AttentionWithPRAndBranch: Story = {
+  parameters: DecisionAfterTurn.parameters,
+  args: {
+    projectSlug: 'demo',
+    onArchive: fn(),
+    onToggleRatcheting: fn(),
+    workspace: withPR({
+      ...DecisionAfterTurn.args.workspace,
+      name: 'Navigate workspaces with the keyboard',
+      branchName: 'purplefish-ai/navigate-workspaces-keyboard',
+      prUrl: 'https://github.com/example/repo/pull/3581',
+      prNumber: 3581,
+      prState: 'OPEN',
+      statusReason: {
+        code: 'TURN_ACTION',
+        tone: 'attention',
+        needsUser: true,
+        label: 'Follow-up navigation fix passes; unmerged',
+      },
+    }),
+  },
+  render: DecisionAfterTurn.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const card = canvasElement.querySelector('[data-workspace-id]')!.getBoundingClientRect();
+    const title = canvasElement.querySelector('[data-slot="card-title"]')!;
+    // Only passive markers share the title's line.
+    await expect(within(title as HTMLElement).queryAllByRole('button')).toEqual([]);
+    const done = canvas.getByRole('button', { name: 'Mark done' });
+    const question = canvas.getByText('Follow-up navigation fix passes; unmerged');
+    await expect(question.getBoundingClientRect().right).toBeLessThanOrEqual(
+      done.getBoundingClientRect().left
+    );
+    await expect(
+      canvas.getByRole('button', { name: 'Pull requests: #3581: Open' })
+    ).toHaveTextContent('#3581');
+    const branch = canvas.getByTitle('purplefish-ai/navigate-workspaces-keyboard');
+    const wrench = canvas.getByRole('button', { name: /PR updates/ }).getBoundingClientRect();
+    // The always-visible wrench holds the bottom-right corner, on the branch's line.
+    await expect(card.right - wrench.right).toBeLessThan(16);
+    await expect(card.bottom - wrench.bottom).toBeLessThan(16);
+    await expect(branch.getBoundingClientRect().top).toBeLessThan(wrench.bottom);
+    await expect(branch.getBoundingClientRect().right).toBeLessThanOrEqual(wrench.left);
+  },
+};
+
+/** A dismissable categorical status keeps its chip and can still be marked done. */
+export const DismissableStatus: Story = {
+  parameters: DecisionAfterTurn.parameters,
+  args: {
+    projectSlug: 'demo',
+    workspace: {
+      ...DecisionAfterTurn.args.workspace,
+      name: 'Resolve the billing merge conflict',
+      statusReason: {
+        code: 'MERGE_CONFLICT',
+        tone: 'attention',
+        needsUser: true,
+        label: 'Merge conflict',
+        dismissKey: 'merge-conflict:abc123',
+      },
+    },
+  },
+  render: DecisionAfterTurn.render,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('kanban-status-chip')).toHaveTextContent('Merge conflict');
+    await expect(canvas.getByRole('button', { name: 'Mark done' })).toBeVisible();
   },
 };
