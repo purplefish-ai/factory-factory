@@ -54,6 +54,7 @@ import {
   isProjectBoardPath,
   type ProjectSection,
 } from '@/client/lib/project-navigation';
+import { captureSidebarArrows } from '@/client/lib/shortcut-registry';
 import { visiblePendingRequestType } from '@/client/lib/workspace-attention';
 import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Badge } from '@/components/ui/badge';
@@ -738,6 +739,8 @@ export const AppSidebar = memo(function AppSidebar() {
   const { key: navigationKey } = useLocation();
   const previousNavigation = useRef(navigationKey);
   const { open, openMobile, setOpenMobile, isMobile } = useSidebar();
+  const visible = isMobile ? openMobile : open;
+  useEffect(() => (visible ? captureSidebarArrows() : undefined), [visible]);
   const { width: sidebarWidth, isResizing, onResizePointerDown } = useSidebarResize(open);
 
   // The new workspace form belongs to the selected project.
@@ -799,6 +802,7 @@ export const AppSidebar = memo(function AppSidebar() {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
         <SheetContent
+          data-workspace-sidebar=""
           side="left"
           className="w-screen max-w-none p-0 bg-sidebar text-sidebar-foreground [&>button]:hidden"
         >

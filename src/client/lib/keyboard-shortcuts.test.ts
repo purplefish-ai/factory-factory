@@ -86,7 +86,7 @@ describe('shortcut focus guards', () => {
     ['workspace.nextNeedsInput', { key: 'ArrowDown', altKey: true, shiftKey: true }],
     ['workspace.doneAndNext', { key: 'Enter', altKey: true, shiftKey: true }],
     ['workspace.previousNeedsInput', { key: 'ArrowUp', altKey: true, shiftKey: true }],
-  ] as const)('allows %s (%o) from an empty chat composer only', (id, chord) => {
+  ] as const)('guards %s (%o) in text fields with the sidebar hidden', (id, chord) => {
     const event = dispatch('<textarea data-chat-composer></textarea>', chord);
     expect(matchesShortcut(event, id, browser)).toBe(true);
     expect(isShortcutBlocked(event, getShortcut(id))).toBe(false);
