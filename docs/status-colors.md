@@ -48,7 +48,7 @@ Reserve the neutral row background for selection. Factory uses yellow for a
 decision or request, with a darker gold for readable light-mode text. Other
 schemes supply their own `attention` colors. Use orange for a caution and red
 for a failure. The sidebar shows a waveform only while an agent works: a bright
-icon breathing the brand glow of the ratchet's processing border
+icon breathing the brand glow of the CI-fix tab's processing border
 (`WORKING_GLOW_CLASS`), so live work never reads as an idle gray glyph. Setup,
 passive CI checks and queued delivery alone show no waveform. Done uses a muted
 check. Compact indicators use distinct icons with accessible labels, so their

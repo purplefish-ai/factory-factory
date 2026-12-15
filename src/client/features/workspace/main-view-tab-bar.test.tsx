@@ -495,6 +495,7 @@ describe('sessions awaiting input', () => {
       const blocked = view.getByRole('img', { name: 'Needs approval' });
       expect(blocked.classList.contains('text-attention')).toBe(true);
       expect(blocked.classList.contains('working-glow')).toBe(false);
+      expect(blocked.classList.contains('animate-pulse')).toBe(false);
       expect(view.getByRole('img', { name: 'Running' }).classList.contains('working-glow')).toBe(
         true
       );
