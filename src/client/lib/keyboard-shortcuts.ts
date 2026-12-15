@@ -152,7 +152,7 @@ export function isShortcutBlocked(event: KeyboardEvent, definition: ShortcutDefi
     return true;
   }
   if (target.closest(EDITABLE_SELECTOR)) {
-    if (definition.context === 'workspace-navigation' && event.shiftKey) {
+    if (definition.context === 'workspace-navigation') {
       return !(
         target instanceof HTMLTextAreaElement &&
         target.hasAttribute('data-chat-composer') &&
