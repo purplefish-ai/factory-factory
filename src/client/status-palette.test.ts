@@ -122,6 +122,33 @@ describe('status palette', () => {
     }
   });
 
+  it.each(CASES)('%s %s keeps the dimmed working sweep at non-text contrast', (scheme, mode) => {
+    const { color } = palette(scheme, mode);
+    const sweep = /\.working-sweep \{[^}]*?mask-image:([^;]+);/.exec(CSS)?.[1] ?? '';
+    const restingAlphas = [...sweep.matchAll(/rgb\(0 0 0 \/ (\d+)%\)/g)].map(
+      ([, alpha]) => Number(alpha) / 100
+    );
+    expect(restingAlphas.length, 'resting mask stops').toBeGreaterThan(0);
+    const working = color('working');
+    const chipTint = mode === 'dark' ? color('working') : color('working-accent');
+    for (const surfaceName of ['background', 'card']) {
+      const surface = color(surfaceName);
+      // Board chips draw the icon on their tint (`bg-working-accent/15`, `dark:bg-working/10`).
+      const chip = mixOver(chipTint, surface, mode === 'dark' ? 0.1 : 0.15);
+      for (const [name, under] of [
+        [surfaceName, surface],
+        [`${surfaceName} chip`, chip],
+      ] as const) {
+        expect
+          .soft(
+            contrastRatio(mixOver(working, under, Math.min(...restingAlphas)), under),
+            `dimmed working icon on ${name}`
+          )
+          .toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
   it.each(CASES)('%s %s standalone status dots have non-text contrast', (scheme, mode) => {
     const { color } = palette(scheme, mode);
     for (const tone of STATUS_TONES.filter((tone) => tone !== 'neutral')) {

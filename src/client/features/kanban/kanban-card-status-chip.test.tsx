@@ -25,9 +25,22 @@ describe('KanbanStatusChip', () => {
     expect(markup).not.toContain('Waiting for CI');
   });
 
+  it('tints the working chip cyan in both modes and sweeps its icon', () => {
+    const classes = renderChip({
+      code: 'AGENT_WORKING',
+      label: 'Agent working',
+      tone: 'working',
+      needsUser: false,
+    }).split(/["\s]+/);
+
+    expect(classes).toContain('bg-working-accent/15');
+    expect(classes).toContain('dark:bg-working/10');
+    expect(classes).toContain('working-sweep');
+  });
+
   it.each([
     ['neutral', 'bg-muted'],
-    ['working', 'bg-working/10'],
+    ['working', 'bg-working-accent/15'],
     ['waiting', 'bg-info/10'],
     ['attention', 'bg-attention-accent/15'],
     ['success', 'bg-success/10'],

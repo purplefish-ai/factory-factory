@@ -559,8 +559,12 @@
 
 .working-sweep {
   color: var(--working);
-  /* A comet: a fading trail on the left, a crisp leading edge on the right. */
-  mask-image: linear-gradient(90deg, rgb(0 0 0 / 35%) 0% 36%, #000 50%, rgb(0 0 0 / 35%) 54% 100%);
+  /*
+   * A comet: a fading trail on the left, a crisp leading edge on the right.
+   * The resting 75% keeps the icon at 3:1 on every surface and chip tint;
+   * status-palette.test.ts reads it from here.
+   */
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 75%) 0% 36%, #000 50%, rgb(0 0 0 / 75%) 54% 100%);
   mask-size: 300% 100%;
   mask-repeat: no-repeat;
   animation: working-sweep-animation 1.6s ease-in-out infinite;
