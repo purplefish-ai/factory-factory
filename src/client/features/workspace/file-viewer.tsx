@@ -1,6 +1,7 @@
+import { DownloadIcon } from '@phosphor-icons/react/dist/csr/Download';
 import { EyeIcon } from '@phosphor-icons/react/dist/csr/Eye';
+import { FileIcon } from '@phosphor-icons/react/dist/csr/File';
 import { FileCodeIcon } from '@phosphor-icons/react/dist/csr/FileCode';
-import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
 import type { inferRouterOutputs } from '@trpc/server';
 import type { RefObject, UIEvent } from 'react';
 import { useRef, useState } from 'react';
@@ -17,6 +18,7 @@ import { MarkdownRenderer } from '@/client/features/markdown';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatBytes } from '@/lib/formatters';
+import { workspaceFileDownloadUrl } from '@/shared/workspace-file-download';
 import { FileCode } from './file-code';
 import { ImageFilePreview } from './image-file-preview';
 import { usePersistentScroll } from './use-persistent-scroll';
@@ -63,6 +65,7 @@ export function FileViewer({ workspaceId, filePath, tabId }: FileViewerProps) {
       >
         {(data) => (
           <FileViewerLoaded
+            workspaceId={workspaceId}
             filePath={filePath}
             tabId={tabId}
             data={data}
@@ -75,14 +78,39 @@ export function FileViewer({ workspaceId, filePath, tabId }: FileViewerProps) {
 }
 
 interface FileViewerLoadedProps {
+  workspaceId: string;
   filePath: string;
   tabId: string;
   data: FileData;
   syntaxTheme: 'dark' | 'light';
 }
 
+/** A same-origin link, so the browser saves the full file with its own progress UI. */
+function DownloadFileButton({
+  downloadUrl,
+  filePath,
+  variant,
+  size,
+}: {
+  downloadUrl: string;
+  filePath: string;
+  variant: 'ghost' | 'outline';
+  size: 'compact' | 'sm';
+}) {
+  const fileName = filePath.split('/').pop() ?? filePath;
+  return (
+    <Button variant={variant} size={size} asChild>
+      <a href={downloadUrl} download={fileName}>
+        <DownloadIcon />
+        Download
+      </a>
+    </Button>
+  );
+}
+
 function FileViewerHeader({
   filePath,
+  downloadUrl,
   isMarkdown,
   showPreview,
   onTogglePreview,
@@ -90,6 +118,7 @@ function FileViewerHeader({
   language,
 }: {
   filePath: string;
+  downloadUrl: string;
   isMarkdown: boolean;
   showPreview: boolean;
   onTogglePreview: () => void;
@@ -109,6 +138,12 @@ function FileViewerHeader({
               {showPreview ? 'Code' : 'Preview'}
             </Button>
           )}
+          <DownloadFileButton
+            downloadUrl={downloadUrl}
+            filePath={filePath}
+            variant="ghost"
+            size="compact"
+          />
           <span>{fileSizeLabel}</span>
           <span className="uppercase">{language}</span>
         </div>
@@ -117,33 +152,19 @@ function FileViewerHeader({
   );
 }
 
-interface FileViewerWarningsProps {
-  truncated: boolean;
-  isBinary: boolean;
-  fileSizeLabel: string;
-}
-
-function FileViewerWarnings({ truncated, fileSizeLabel, isBinary }: FileViewerWarningsProps) {
+function TruncatedWarning({ fileSizeLabel }: { fileSizeLabel: string }) {
   return (
-    <>
-      {truncated && (
-        <StatusCallout tone="warning" variant="strip" className="px-4">
-          File truncated to 1MB. Actual size: {fileSizeLabel}
-        </StatusCallout>
-      )}
-
-      {isBinary && (
-        <StatusCallout tone="neutral" variant="strip" icon={WarningIcon} className="px-4">
-          Binary file cannot be displayed
-        </StatusCallout>
-      )}
-    </>
+    <StatusCallout tone="warning" variant="strip" className="px-4">
+      File truncated to 1MB. Actual size: {fileSizeLabel}. Download it to get the whole file.
+    </StatusCallout>
   );
 }
 
 function FileViewerContent({
   data,
   filePath,
+  downloadUrl,
+  fileSizeLabel,
   isMarkdown,
   showPreview,
   syntaxTheme,
@@ -152,6 +173,8 @@ function FileViewerContent({
 }: {
   data: FileData;
   filePath: string;
+  downloadUrl: string;
+  fileSizeLabel: string;
   isMarkdown: boolean;
   showPreview: boolean;
   syntaxTheme: 'dark' | 'light';
@@ -170,11 +193,20 @@ function FileViewerContent({
 
   if (data.isBinary) {
     return (
-      <ScrollArea className="flex-1" onScroll={onScroll} viewportRef={viewportRef}>
-        <div className="flex items-center justify-center h-full p-8">
-          <p className="text-muted-foreground">{data.content}</p>
-        </div>
-      </ScrollArea>
+      <EmptyState
+        icon={FileIcon}
+        title="Can't preview this file"
+        description={`It's a binary file (${fileSizeLabel}). Download it to open it in another app.`}
+        action={
+          <DownloadFileButton
+            downloadUrl={downloadUrl}
+            filePath={filePath}
+            variant="outline"
+            size="sm"
+          />
+        }
+        className="flex-1"
+      />
     );
   }
 
@@ -201,7 +233,13 @@ function FileViewerContent({
   );
 }
 
-function FileViewerLoaded({ filePath, tabId, data, syntaxTheme }: FileViewerLoadedProps) {
+function FileViewerLoaded({
+  workspaceId,
+  filePath,
+  tabId,
+  data,
+  syntaxTheme,
+}: FileViewerLoadedProps) {
   const isMarkdown =
     filePath.endsWith('.md') || filePath.endsWith('.markdown') || data.language === 'markdown';
 
@@ -227,11 +265,13 @@ function FileViewerLoaded({ filePath, tabId, data, syntaxTheme }: FileViewerLoad
 
   const fileSizeLabel = formatBytes(data.size, { precision: 1 });
   const onTogglePreview = () => setShowPreview((prev) => !prev);
+  const downloadUrl = workspaceFileDownloadUrl(workspaceId, filePath);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <FileViewerHeader
         filePath={filePath}
+        downloadUrl={downloadUrl}
         isMarkdown={isMarkdown && !data.isBinary}
         showPreview={showPreview}
         onTogglePreview={onTogglePreview}
@@ -239,15 +279,13 @@ function FileViewerLoaded({ filePath, tabId, data, syntaxTheme }: FileViewerLoad
         language={data.language}
       />
 
-      <FileViewerWarnings
-        truncated={data.truncated}
-        isBinary={data.isBinary && !data.image}
-        fileSizeLabel={fileSizeLabel}
-      />
+      {data.truncated && <TruncatedWarning fileSizeLabel={fileSizeLabel} />}
 
       <FileViewerContent
         data={data}
         filePath={filePath}
+        downloadUrl={downloadUrl}
+        fileSizeLabel={fileSizeLabel}
         isMarkdown={isMarkdown}
         showPreview={showPreview}
         syntaxTheme={syntaxTheme}

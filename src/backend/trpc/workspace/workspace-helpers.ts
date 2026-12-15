@@ -7,7 +7,7 @@
 import { TRPCError } from '@trpc/server';
 import type { ApplicationServices } from '@/backend/app-context';
 
-type WorkspaceDataService = Pick<
+export type WorkspaceDataService = Pick<
   ApplicationServices['workspaceDataService'],
   'findByIdWithProject' | 'findWorktreeContext'
 >;

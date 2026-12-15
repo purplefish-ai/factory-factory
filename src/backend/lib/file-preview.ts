@@ -1,5 +1,5 @@
 import { constants, type Stats } from 'node:fs';
-import { open, readlink, stat } from 'node:fs/promises';
+import { type FileHandle, open, readlink, stat } from 'node:fs/promises';
 import { MAX_FILE_SIZE } from './file-helpers';
 
 // Darwin exposes O_NOFOLLOW_ANY in sys/fcntl.h, but Node does not export it.
@@ -22,25 +22,20 @@ async function assertOpenedPath(fd: number, withinDirectory: string | undefined)
   }
 }
 
+interface OpenFileOptions {
+  noFollow?: boolean;
+  withinDirectory?: string;
+  validateFile?: (stats: Stats) => Promise<void>;
+}
+
 /**
- * Read at most one preview plus a byte of lookahead, even if the file grows.
- * The returned size is the descriptor's stat, so a preview is not an atomic
- * snapshot of a file being edited concurrently.
+ * Open a regular file without following symlinks out of `withinDirectory`, and
+ * validate the opened descriptor before any bytes are read. The caller closes it.
  */
-export async function readFilePrefix(
+export async function openRegularFile(
   fullPath: string,
-  {
-    maxBytes = MAX_FILE_SIZE,
-    noFollow = false,
-    withinDirectory,
-    validateFile,
-  }: {
-    maxBytes?: number;
-    noFollow?: boolean;
-    withinDirectory?: string;
-    validateFile?: (stats: Stats) => Promise<void>;
-  } = {}
-) {
+  { noFollow = false, withinDirectory, validateFile }: OpenFileOptions = {}
+): Promise<{ handle: FileHandle; stats: Stats }> {
   assertRegularFile(await stat(fullPath));
   // A regular file can be replaced with a FIFO between stat and open.
   const symlinkFlags =
@@ -55,7 +50,24 @@ export async function readFilePrefix(
     assertRegularFile(stats);
     await assertOpenedPath(handle.fd, withinDirectory);
     await validateFile?.(stats);
+    return { handle, stats };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
 
+/**
+ * Read at most one preview plus a byte of lookahead, even if the file grows.
+ * The returned size is the descriptor's stat, so a preview is not an atomic
+ * snapshot of a file being edited concurrently.
+ */
+export async function readFilePrefix(
+  fullPath: string,
+  { maxBytes = MAX_FILE_SIZE, ...openOptions }: OpenFileOptions & { maxBytes?: number } = {}
+) {
+  const { handle, stats } = await openRegularFile(fullPath, openOptions);
+  try {
     let buffer = Buffer.allocUnsafe(Math.min(maxBytes, stats.size) + 1);
     let offset = 0;
     while (offset < maxBytes + 1) {
@@ -74,7 +86,7 @@ export async function readFilePrefix(
 
     // Recheck identity/containment before publishing bytes if a caller supplies
     // a filesystem boundary, including mutations that happen during the read.
-    await validateFile?.(stats);
+    await openOptions.validateFile?.(stats);
     return {
       buffer: buffer.subarray(0, Math.min(offset, maxBytes)),
       size: stats.size,

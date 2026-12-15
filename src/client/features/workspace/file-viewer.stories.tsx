@@ -100,7 +100,11 @@ export const GigabyteFile: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('1.0 GB')).toBeVisible();
-    await expect(canvas.getByText('File truncated to 1MB. Actual size: 1.0 GB')).toBeVisible();
+    await expect(
+      canvas.getByText(
+        'File truncated to 1MB. Actual size: 1.0 GB. Download it to get the whole file.'
+      )
+    ).toBeVisible();
   },
 };
 
@@ -247,7 +251,36 @@ export const ImagePreview: Story = {
     const image = await canvas.findByRole('img', { name: 'photo.png' });
     await expect(image).toBeVisible();
     await waitFor(() => expect((image as HTMLImageElement).naturalWidth).toBeGreaterThan(0));
-    await expect(canvas.queryByText('Binary file cannot be displayed')).toBeNull();
+    await expect(canvas.queryByText("Can't preview this file")).toBeNull();
+  },
+};
+
+export const BinaryFile: Story = {
+  args: { filePath: 'dist/factory-factory.zip' },
+  parameters: {
+    trpc: {
+      handlers: {
+        'workspace.readFile': () => ({
+          content: '[Binary file - cannot display]',
+          language: 'text',
+          size: 4_718_592,
+          isBinary: true,
+          truncated: false,
+        }),
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText("Can't preview this file")).toBeVisible();
+    await expect(
+      canvas.getByText("It's a binary file (4.5 MB). Download it to open it in another app.")
+    ).toBeVisible();
+    const downloads = canvas.getAllByRole('link', { name: 'Download' });
+    await expect(downloads).toHaveLength(2);
+    for (const link of downloads) {
+      await expect(link).toHaveAttribute('download', 'factory-factory.zip');
+    }
   },
 };
 

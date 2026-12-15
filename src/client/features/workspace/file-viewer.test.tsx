@@ -259,7 +259,7 @@ it('renders images instead of the binary warning and handles decoding failures',
     const image = container.querySelector('img');
     expect(image?.getAttribute('src')).toBe('data:image/png;base64,aGVsbG8=');
     expect(image?.alt).toBe('photo.png');
-    expect(container.textContent).not.toContain('Binary file cannot be displayed');
+    expect(container.textContent).not.toContain("Can't preview this file");
     expect(container.querySelector('code')).toBeNull();
     await act(() => image?.dispatchEvent(new Event('error')));
     expect(container.textContent).toContain("Couldn't display image");
@@ -269,15 +269,40 @@ it('renders images instead of the binary warning and handles decoding failures',
   }
 });
 
-it('preserves the warning for other binary files', () => {
+it('offers a download for other binary files instead of a preview', () => {
   mocks.isBinary = true;
-  const markup = renderToStaticMarkup(
+  mocks.size = 2048;
+  const container = document.createElement('div');
+  container.innerHTML = renderToStaticMarkup(
     createElement(FileViewer, {
       workspaceId: 'workspace-1',
-      filePath: 'archive.zip',
+      filePath: 'dist/archive v1.zip',
       tabId: 'binary-1',
     })
   );
-  expect(markup).toContain('Binary file cannot be displayed');
-  expect(markup).not.toContain('<img');
+  expect(container.textContent).toContain("Can't preview this file");
+  expect(container.textContent).toContain("It's a binary file (2.0 KB)");
+  expect(container.querySelector('img')).toBeNull();
+  expect(container.querySelector('code')).toBeNull();
+
+  const links = [...container.querySelectorAll('a[download]')];
+  // One in the header and one in place of the preview.
+  expect(links).toHaveLength(2);
+  for (const link of links) {
+    expect(link.textContent).toBe('Download');
+    expect(link.getAttribute('download')).toBe('archive v1.zip');
+    expect(link.getAttribute('href')).toBe(
+      '/api/workspace-file-download?workspaceId=workspace-1&path=dist%2Farchive+v1.zip'
+    );
+  }
+});
+
+it('offers a header download for text files too', () => {
+  const container = document.createElement('div');
+  container.innerHTML = renderToStaticMarkup(
+    createElement(FileViewer, { workspaceId: 'workspace-1', filePath: 'src/a.ts', tabId: 'a' })
+  );
+  const links = container.querySelectorAll('a[download]');
+  expect(links).toHaveLength(1);
+  expect(links[0]?.getAttribute('download')).toBe('a.ts');
 });
