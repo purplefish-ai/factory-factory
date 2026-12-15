@@ -41,6 +41,8 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await expect(options).toHaveCount(1);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(second);
+  // Entering a workspace focuses its composer; wait for that before moving focus elsewhere.
+  await expect(composer).toBeFocused();
 
   // In a focused terminal Ctrl+P stays with the shell. On macOS ⌘P opens the switcher, since xterm
   // leaves ⌘ chords to the browser, which would otherwise print.
@@ -62,7 +64,9 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await expect(switcher).toBeHidden();
   await expect(terminal).toBeFocused();
 
-  // A second press closes it without navigating.
+  // A second press closes it without navigating. Outside macOS Mod is Ctrl, which the terminal
+  // keeps, so start from the composer.
+  await composer.focus();
   await page.keyboard.press('ControlOrMeta+p');
   await expect(switcher).toBeVisible();
   await page.keyboard.press('ControlOrMeta+p');

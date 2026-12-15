@@ -154,7 +154,7 @@ describe('shortcut focus guards', () => {
     terminal.dispatchEvent(terminalEvent);
     expect(isShortcutBlocked(terminalEvent, getShortcut('nav.newWorkspace'))).toBe(true);
   });
-  it('opens the workspace switcher from the composer and dialogs but not a terminal', () => {
+  it('opens the workspace switcher from the composer, dialogs and, with ⌘ on macOS, a terminal', () => {
     const switcher = getShortcut('workspace.switch');
     const chord = { key: 'p', metaKey: true };
     expect(matchesShortcut(new KeyboardEvent('keydown', chord), 'workspace.switch', mac)).toBe(
