@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { selectedChatTab, sendMessage } from './conversation';
-import { launchWorkspace, openBoard, readSandbox } from './sandbox';
+import { launchWorkspace, openBoard, readSandbox, releaseGate, reply } from './sandbox';
 
 test('page in sidebar order from the composer, keep drafts and visit a question', async ({
   page,
 }) => {
-  await openBoard(page, readSandbox());
+  const sandbox = readSandbox();
+  await openBoard(page, sandbox);
   await launchWorkspace(page, 'Keyfinch first', /Keyfinch/i);
   const idle = selectedChatTab(page, /^(Idle|Stopped)\b/);
   await expect(idle).toBeVisible({ timeout: 30_000 });
@@ -50,10 +51,38 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   await sendMessage(page, 'ff-scenario:async-question');
   await expect(page.getByRole('form')).toBeVisible({ timeout: 30_000 });
   await expect(finch).toHaveAttribute('href', /&request=/);
+
+  // Hold a turn in Working between the question in Needs attention and Heron in Done.
+  const sidebar = page.locator('[data-sidebar="content"]');
+  await sidebar
+    .getByRole('listitem')
+    .filter({ has: heron })
+    .getByRole('button', { name: 'Mark done' })
+    .click();
+  await expect(heron).toHaveCount(0);
+  await page.getByRole('link', { name: 'Board', exact: true }).click();
+  const conversation = await launchWorkspace(page, 'Keywren third', /Keywren/i);
+  await sendMessage(page, 'ff-scenario:gated-stream:keywren');
+  await expect(reply(conversation, 'Waiting at gate keywren.')).toBeVisible();
+  const wren = page.getByRole('link', { name: /Keywren/i });
+  await finch.click();
+  await expect(page.getByRole('form')).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(wren).toHaveAttribute('aria-current', 'page');
+  await expect(composer).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(heron).toHaveAttribute('aria-current', 'page');
+  await expect(composer).toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(wren).toHaveAttribute('aria-current', 'page');
+  await expect(composer).toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(finch).toHaveAttribute('aria-current', 'page');
+  await sidebar.getByRole('button', { name: 'Done', exact: true }).click();
+
   await heron.click();
   await expect(composer).toBeFocused();
-  // The new question follows the earlier answer in Needs attention.
-  await page.keyboard.press('Alt+Shift+ArrowDown');
+  await page.keyboard.press('Alt+Shift+ArrowUp');
   await expect(page.getByRole('form')).toBeFocused();
   await expect(finch).toHaveAttribute('aria-current', 'page');
   await heron.click();
@@ -69,6 +98,7 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   await page.keyboard.press('Alt+Shift+ArrowDown');
   await expect(heron).toHaveAttribute('aria-current', 'page');
   await expect(permission).toBeFocused();
+  releaseGate(sandbox, 'keywren');
   await permission.getByRole('button', { name: 'No, continue without running it' }).click();
   await expect(idle).toBeVisible({ timeout: 30_000 });
   await expect(heron).toHaveAttribute('aria-current', 'page');

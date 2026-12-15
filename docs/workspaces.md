@@ -25,7 +25,9 @@ approvals in live forms still require an explicit response.
 Marking done leaves the conversation, files, running processes and PRs intact.
 Archive separately when you want to remove the workspace.
 
-Use `Shift+↑` or `Shift+↓` to move in sidebar order. Use `Alt+Shift+↑` or
+Use `Alt+↑` or `Alt+↓` (Option on Mac) to move one row through Needs attention,
+Working and Done. `Shift+↑` and `Shift+↓` also work. If answering moves a
+workspace to Working, the next step starts there. Use `Alt+Shift+↑` or
 `Alt+Shift+↓` to step through Needs attention. `Alt+Shift+Enter` marks the
 current item done and advances to the next one. These shortcuts work in an empty
 composer. With a draft, press `Esc` first to leave it intact.
