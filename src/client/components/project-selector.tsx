@@ -71,7 +71,7 @@ export function ProjectSelectorDropdown({
   showLeadingSlash = false,
   showTrailingSlash = false,
   trailingSeparatorType = 'chevron',
-  showSelectedBoardCounts = false,
+  selectedBoardCounts,
 }: {
   selectedProjectSlug: string;
   onProjectChange: (value: string) => void;
@@ -92,8 +92,8 @@ export function ProjectSelectorDropdown({
   showLeadingSlash?: boolean;
   showTrailingSlash?: boolean;
   trailingSeparatorType?: 'chevron' | 'slash';
-  /** Shows the selected project's queue counts beside its name on wide desktop headers. */
-  showSelectedBoardCounts?: boolean;
+  /** Queue counts shown beside the selected project's name on wide desktop headers. */
+  selectedBoardCounts?: BoardCounts;
 }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
@@ -124,7 +124,6 @@ export function ProjectSelectorDropdown({
   const [menuAlignOffset, setMenuAlignOffset] = useState(0);
   const { pathname, search } = useLocation();
   const countsDescriptionId = useId();
-  const selectedBoardCounts = showSelectedBoardCounts ? selectedProject?.boardCounts : undefined;
 
   // Keep browser link behavior for new tabs/windows and middle clicks. Only
   // ordinary activation changes this tab's persisted project selection.

@@ -46,7 +46,7 @@ async function render(path = '/projects/alpha/reviews', open = true, showCounts 
             onProjectChange={change}
             onCurrentProjectSelect={current}
             onRetryProjects={retry}
-            showSelectedBoardCounts={showCounts}
+            selectedBoardCounts={showCounts ? { working: 3, waiting: 2 } : undefined}
           />
         </TooltipProvider>
       </MemoryRouter>
@@ -184,7 +184,9 @@ it('shows each project count only inside the menu, including zero counts', async
 
 it('shows the selected project counts beside its name when asked', async () => {
   const container = await render('/projects/alpha/workspaces', false, true);
-  const pills = container.querySelector('[data-testid="project-board-counts"]');
+  const pills = container
+    .querySelector('a[title="Alpha"]')
+    ?.parentElement?.querySelector('[data-testid="project-board-counts"]');
   expect(
     [...(pills?.querySelectorAll('[data-slot="badge"]') ?? [])].map((pill) => [
       pill.getAttribute('data-variant'),
