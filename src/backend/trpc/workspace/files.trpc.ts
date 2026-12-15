@@ -1,8 +1,6 @@
-import { type Stats } from 'node:fs';
-import { readdir, readFile, realpath, stat, unlink } from 'node:fs/promises';
+import { readdir, readFile, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
-import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { toError } from '@/backend/lib/error-utils';
 import {
@@ -15,10 +13,11 @@ import { readFilePrefix } from '@/backend/lib/file-preview';
 import { type Context, publicProcedure, router } from '@/backend/trpc/trpc';
 import { getLanguageFromPath } from '@/lib/language-detection';
 import {
-  getWorkspaceWithWorktree,
-  getWorkspaceWithWorktreeOrThrow,
-  getWorkspaceWorktreeContextOrThrow,
-} from './workspace-helpers';
+  type FileBoundary,
+  resolveWorkspaceFile,
+  toTemporaryFileError,
+} from './workspace-file-access';
+import { getWorkspaceWithWorktree, getWorkspaceWithWorktreeOrThrow } from './workspace-helpers';
 
 const loggerName = 'workspace-files-trpc';
 const getLogger = (ctx: Context) => ctx.appContext.services.createLogger(loggerName);
@@ -37,11 +36,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 const SCREENSHOT_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 
-async function previewFile(
-  fullPath: string,
-  displayPath: string,
-  boundary?: { root: string; validate: (stats: Stats) => Promise<void> }
-) {
+async function previewFile(fullPath: string, displayPath: string, boundary?: FileBoundary) {
   const mimeType = IMAGE_MIME_TYPES[path.extname(displayPath).toLowerCase()];
   if (mimeType) {
     const { buffer, size, truncated } = await readFilePrefix(fullPath, {
@@ -51,7 +46,7 @@ async function previewFile(
         if (stats.size > MAX_IMAGE_BYTES) {
           throw new Error('Image is too large to preview (maximum 20 MB)');
         }
-        await boundary?.validate(stats);
+        await boundary?.validate?.(stats);
       },
     });
     if (truncated) {
@@ -90,56 +85,6 @@ async function previewFile(
     size,
     isBinary: false,
   };
-}
-
-async function previewTemporaryFile(filePath: string) {
-  const invalidPath = () => new TRPCError({ code: 'BAD_REQUEST', message: 'Invalid file path' });
-  if (
-    (process.platform !== 'darwin' && process.platform !== 'linux') ||
-    filePath.includes('\0') ||
-    filePath.split('/').includes('..')
-  ) {
-    throw invalidPath();
-  }
-
-  const tempRoot = '/tmp';
-  const canonicalRoot = await realpath(tempRoot);
-  const fullPath = path.normalize(filePath);
-  if (!(fullPath.startsWith(`${tempRoot}/`) || fullPath.startsWith(`${canonicalRoot}/`))) {
-    throw invalidPath();
-  }
-
-  try {
-    const canonicalPath = await realpath(fullPath);
-    if (!canonicalPath.startsWith(`${canonicalRoot}/`)) {
-      throw invalidPath();
-    }
-    return await previewFile(canonicalPath, fullPath, {
-      root: canonicalRoot,
-      async validate(opened) {
-        // Check both the linked path and the opened inode when validating the preview.
-        if ((await realpath(fullPath)) !== canonicalPath) {
-          throw invalidPath();
-        }
-        const current = await stat(canonicalPath);
-        if (
-          current.dev !== opened.dev ||
-          current.ino !== opened.ino ||
-          (await realpath(fullPath)) !== canonicalPath
-        ) {
-          throw invalidPath();
-        }
-      },
-    });
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      throw new TRPCError({ code: 'NOT_FOUND', message: 'File no longer exists' });
-    }
-    if (error instanceof Error && 'code' in error && error.code === 'ELOOP') {
-      throw invalidPath();
-    }
-    throw error;
-  }
 }
 
 async function validateScreenshotPath(
@@ -309,27 +254,16 @@ export const workspaceFilesRouter = router({
       })
     )
     .query(async ({ ctx, input }) => {
-      if (input.path.startsWith('/')) {
-        await getWorkspaceWorktreeContextOrThrow(
-          ctx.appContext.services.workspaceDataService,
-          input.workspaceId
-        );
-        return previewTemporaryFile(input.path);
-      }
-
-      const { worktreePath } = await getWorkspaceWithWorktreeOrThrow(
+      const file = await resolveWorkspaceFile(
         ctx.appContext.services.workspaceDataService,
-        input.workspaceId
+        input.workspaceId,
+        input.path
       );
-
-      // Validate path is safe
-      if (!(await isPathSafe(worktreePath, input.path))) {
-        throw new Error('Invalid file path');
+      try {
+        return await previewFile(file.fullPath, file.displayPath, file.boundary);
+      } catch (error) {
+        throw file.isTemporary ? toTemporaryFileError(error) : error;
       }
-
-      const fullPath = path.join(worktreePath, input.path);
-
-      return previewFile(fullPath, input.path);
     }),
 
   // List screenshots in .factory-factory/screenshots/

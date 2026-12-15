@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
 import { CHAT_IMAGE_ROUTE } from '@/shared/chat-image-ref';
+import { WORKSPACE_FILE_DOWNLOAD_ROUTE } from '@/shared/workspace-file-download';
 import type { Application } from './app-context';
 import { createShutdownPlan, runShutdownPlan } from './application-shutdown';
 import { toError } from './lib/error-utils';
@@ -49,6 +50,7 @@ import {
   disposeChatTransportForApplication,
   disposeSnapshotsHandlerState,
 } from './routers/websocket';
+import { createWorkspaceFileDownloadRouter } from './routers/workspace-file-download.router';
 import { appRouter, createContext } from './trpc/index';
 import type { ServerInstance } from './types/server-instance';
 
@@ -241,6 +243,7 @@ export function createServer(application: Application, requestedPort?: number): 
   // Before the SPA fallback, which would otherwise answer every GET.
   app.use('/proxy', createPortShareRouter(application));
   app.use(CHAT_IMAGE_ROUTE, createChatImageRouter(application));
+  app.use(WORKSPACE_FILE_DOWNLOAD_ROUTE, createWorkspaceFileDownloadRouter(application));
   app.use(
     '/api/trpc',
     createResponseCompression(),
