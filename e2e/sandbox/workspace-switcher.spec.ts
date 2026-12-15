@@ -1,6 +1,30 @@
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { z } from 'zod';
 import { selectedChatTab } from './conversation';
-import { launchWorkspace, openBoard, readSandbox } from './sandbox';
+import { launchWorkspace, openBoard, readSandbox, type Sandbox } from './sandbox';
+
+async function trpcMutation(sandbox: Sandbox, path: string, input: unknown) {
+  const response = await fetch(`${sandbox.backendUrl}/api/trpc/${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ json: input }),
+  });
+  expect(response.ok, await response.clone().text()).toBe(true);
+  return z
+    .object({ result: z.object({ data: z.object({ json: z.unknown() }) }) })
+    .parse(await response.json()).result.data.json;
+}
+
+/** A second project, on a local clone of the seed repository, as the seed adds the first. */
+async function addProject(sandbox: Sandbox, name: string) {
+  const repoPath = join(sandbox.baseDir, name);
+  execFileSync('git', ['clone', '--quiet', sandbox.repoPath, repoPath]);
+  return z
+    .object({ id: z.string(), slug: z.string(), name: z.string() })
+    .parse(await trpcMutation(sandbox, 'project.create', { repoPath }));
+}
 
 test('switch back and forth between workspaces with Mod+P', async ({ page }) => {
   await openBoard(page, readSandbox());
@@ -19,7 +43,7 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await expect(secondLink).toHaveAttribute('href', /\?session=.+&message=.+/);
   const second = await secondLink.evaluate((link: HTMLAnchorElement) => link.href);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
-  const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
+  const switcher = page.getByRole('dialog', { name: 'Switch workspace or project' });
   const options = switcher.getByRole('option');
 
   // The shortcut works while typing, and the previous workspace is preselected.
@@ -72,4 +96,47 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await page.keyboard.press('ControlOrMeta+p');
   await expect(switcher).toBeHidden();
   await expect(page).toHaveURL(second);
+});
+
+test('jump between projects with Mod+P', async ({ page }) => {
+  const sandbox = readSandbox();
+  await openBoard(page, sandbox);
+  await launchWorkspace(page, 'Quickfern home', /Quickfern/i);
+  const idle = selectedChatTab(page, /^(Idle|Stopped)\b/);
+  await expect(idle).toBeVisible({ timeout: 30_000 });
+  // Read before leaving: the sidebar links to the chat and reply a finished workspace opens at.
+  const homeLink = page.getByRole('link', { name: /Quickfern/i });
+  await expect(homeLink).toHaveAttribute('href', /\?session=.+&message=.+/);
+  const home = await homeLink.evaluate((link: HTMLAnchorElement) => link.href);
+
+  const other = await addProject(sandbox, 'quickbridge');
+  try {
+    await page.goto(new URL(`/projects/${other.slug}/workspaces`, sandbox.frontendUrl).href);
+    await launchWorkspace(page, 'Quickotter away', /Quickotter/i);
+    await expect(idle).toBeVisible({ timeout: 30_000 });
+    const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+    const switcher = page.getByRole('dialog', { name: 'Switch workspace or project' });
+    const options = switcher.getByRole('option');
+    await expect(composer).toBeFocused();
+
+    // The previous workspace is in the other project; ⌘P then Enter returns to it.
+    await page.keyboard.press('ControlOrMeta+p');
+    await expect(options.first()).toContainText(/Quickfern/i);
+    await expect(options.first()).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(home);
+    await expect(composer).toBeFocused();
+
+    // A project's own row opens its board.
+    await page.keyboard.press('ControlOrMeta+p');
+    await page.keyboard.type(other.name);
+    await expect(options.first()).toContainText(other.name);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(
+      new URL(`/projects/${other.slug}/workspaces`, sandbox.frontendUrl).href
+    );
+  } finally {
+    // Later specs expect the seed project alone.
+    await trpcMutation(sandbox, 'project.archive', { id: other.id });
+  }
 });

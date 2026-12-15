@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { ServerWorkspace } from './sidebar-workspace';
 import {
-  getWorkspaceSwitcherSections,
+  getSwitcherSections,
   recordRecentWorkspace,
+  scoreProject,
   scoreWorkspace,
+  type SwitcherProjectWorkspaces,
 } from './workspace-switcher-items';
 
 function workspace(
@@ -26,8 +28,11 @@ function workspace(
   };
 }
 
-const labels = (sections: ReturnType<typeof getWorkspaceSwitcherSections>) =>
-  sections.map((section) => [section.label, section.workspaces.map(({ id }) => id)]);
+const labels = (sections: ReturnType<typeof getSwitcherSections>) =>
+  sections.map((section) => [
+    section.label,
+    [...section.items.map((item) => item.key), ...(section.loading ? ['loading'] : [])],
+  ]);
 
 describe('recordRecentWorkspace', () => {
   it('moves a visit to the front, dropping duplicates and the oldest past the limit', () => {
@@ -76,50 +81,113 @@ describe('scoreWorkspace', () => {
   });
 });
 
-describe('getWorkspaceSwitcherSections', () => {
+describe('scoreWorkspace with a project', () => {
+  it('lets a word match the project name, after the workspace’s own fields', () => {
+    const login = workspace('1', 'Fix login');
+    expect(scoreWorkspace(login, 'factory login', 'Factory')).not.toBeNull();
+    expect(scoreWorkspace(login, 'factory login')).toBeNull();
+    const byProject = scoreWorkspace(workspace('2', 'Other'), 'factory', 'Factory');
+    expect(byProject).not.toBeNull();
+    expect(scoreWorkspace(login, 'login', 'Factory')).toBeLessThan(byProject!);
+  });
+
+  it('matches projects by name or slug', () => {
+    const project = { id: 'p', slug: 'factory-factory', name: 'Factory Factory' };
+    expect(scoreProject(project, 'fact')).toBe(0);
+    expect(scoreProject(project, 'factory-f')).toBe(0);
+    expect(scoreProject(project, 'billing')).toBeNull();
+  });
+});
+
+describe('getSwitcherSections', () => {
+  const alpha = { id: 'a', slug: 'alpha', name: 'Alpha' };
+  const beta = { id: 'b', slug: 'beta', name: 'Beta' };
+  const gamma = { id: 'g', slug: 'gamma', name: 'Gamma' };
   const waiting = workspace('waiting', 'Answer question', { kanbanColumn: 'WAITING' });
   const older = workspace('older', 'Older work', {}, new Date('2026-01-01T00:00:00Z'));
   const newer = workspace('newer', 'Newer work', {}, new Date('2026-02-01T00:00:00Z'));
-  const done = workspace('done', 'Shipped login', { kanbanColumn: 'DONE' });
-  const all = [older, done, newer, waiting];
+  const current = workspace('current', 'Current');
+  const shipped = workspace('shipped', 'Shipped login', { kanbanColumn: 'DONE' });
+  const betaDocs = workspace('beta-docs', 'Docs refresh');
+  const projects: SwitcherProjectWorkspaces[] = [
+    { project: alpha, workspaces: [older, current, newer, waiting] },
+    { project: beta, workspaces: [shipped, betaDocs] },
+    { project: gamma, workspaces: undefined },
+  ];
+  const options = {
+    query: '',
+    recentIds: ['current', 'shipped', 'gone', 'older'],
+    currentProjectId: 'a',
+    currentWorkspaceId: 'current',
+  };
 
-  it('lists recent workspaces first, then the rest in sidebar order, without the current one', () => {
-    const sections = getWorkspaceSwitcherSections(all, {
-      query: '',
-      recentIds: ['current', 'done', 'gone', 'older'],
-      currentWorkspaceId: 'current',
-    });
-    expect(labels(sections)).toEqual([
-      ['Recent', ['done', 'older']],
-      ['Needs attention', ['waiting']],
-      ['Working', ['newer']],
-    ]);
-    expect(
-      labels(
-        getWorkspaceSwitcherSections(all, { query: '', recentIds: [], currentWorkspaceId: 'older' })
-      )
-    ).toEqual([
-      ['Needs attention', ['waiting']],
-      ['Working', ['newer']],
-      ['Done', ['done']],
+  it('lists recent workspaces from any project, then this project, other projects and their workspaces', () => {
+    expect(labels(getSwitcherSections(projects, options))).toEqual([
+      ['Recent', ['workspace:shipped', 'workspace:older']],
+      ['Alpha', ['workspace:waiting', 'workspace:newer']],
+      ['Projects', ['project:b', 'project:g']],
+      ['Beta', ['workspace:beta-docs']],
+      ['Gamma', ['loading']],
     ]);
   });
 
-  it('ranks matches by quality and keeps the browsing order for ties', () => {
-    const sections = getWorkspaceSwitcherSections(all, {
-      query: 'work',
-      recentIds: ['older'],
+  it('offers a retry row for a project whose list failed, ending every search', () => {
+    const failed: SwitcherProjectWorkspaces[] = [
+      projects[0]!,
+      { project: gamma, workspaces: undefined, error: { message: 'down', retry: () => undefined } },
+    ];
+    const sections = (query: string) =>
+      labels(getSwitcherSections(failed, { ...options, recentIds: [], query }));
+    expect(sections('').at(-1)).toEqual(['Gamma', ['retry:g']]);
+    expect(sections('gamma')).toEqual([['Matches', ['project:g', 'retry:g']]]);
+    expect(sections('older')).toEqual([['Matches', ['workspace:older', 'retry:g']]]);
+    expect(sections('nothing here')).toEqual([['Matches', ['retry:g']]]);
+  });
+
+  it('keeps cached rows when refreshing a list failed, followed by a retry', () => {
+    const retry = () => undefined;
+    const sectionsInput: SwitcherProjectWorkspaces[] = [
+      projects[0]!,
+      { project: beta, workspaces: [betaDocs], error: { message: 'down', retry } },
+    ];
+    const sections = getSwitcherSections(sectionsInput, { ...options, recentIds: [] });
+    expect(labels(sections).at(-1)).toEqual(['Beta', ['workspace:beta-docs', 'retry:b']]);
+    const search = (query: string) =>
+      labels(getSwitcherSections(sectionsInput, { ...options, recentIds: [], query }));
+    // Its cached rows are searched, so the retry row follows only its project.
+    expect(search('docs')).toEqual([['Matches', ['workspace:beta-docs']]]);
+    expect(search('beta')).toEqual([['Matches', ['project:b', 'retry:b', 'workspace:beta-docs']]]);
+    expect(sections.at(-1)?.items.at(-1)).toMatchObject({ kind: 'retry', stale: true, retry });
+  });
+
+  it('says other projects are still loading while searching, rather than nothing matches', () => {
+    const search = (query: string) =>
+      labels(getSwitcherSections(projects, { ...options, query, recentIds: [] }));
+    expect(search('older')).toEqual([['Matches', ['workspace:older', 'loading']]]);
+    expect(search('nothing here')).toEqual([['Matches', ['loading']]]);
+  });
+
+  it('ranks projects and workspaces together, narrowing by project name', () => {
+    const search = (query: string) =>
+      labels(getSwitcherSections(projects.slice(0, 2), { ...options, query, recentIds: [] }));
+    expect(search('beta')).toEqual([
+      ['Matches', ['project:b', 'workspace:beta-docs', 'workspace:shipped']],
+    ]);
+    expect(search('beta login')).toEqual([['Matches', ['workspace:shipped']]]);
+    expect(search('work')).toEqual([['Matches', ['workspace:newer', 'workspace:older']]]);
+    expect(search('nothing here')).toEqual([]);
+  });
+
+  it('works outside any project, listing every project', () => {
+    const sections = getSwitcherSections(projects, {
+      ...options,
+      recentIds: [],
+      currentProjectId: undefined,
       currentWorkspaceId: undefined,
     });
-    expect(labels(sections)).toEqual([['Workspaces', ['older', 'newer']]]);
-    expect(
-      labels(
-        getWorkspaceSwitcherSections(all, {
-          query: 'login',
-          recentIds: [],
-          currentWorkspaceId: 'done',
-        })
-      )
-    ).toEqual([]);
+    expect(labels(sections).slice(0, 2)).toEqual([
+      ['Projects', ['project:a', 'project:b', 'project:g']],
+      ['Alpha', ['workspace:waiting', 'workspace:newer', 'workspace:current', 'workspace:older']],
+    ]);
   });
 });

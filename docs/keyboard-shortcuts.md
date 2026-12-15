@@ -5,13 +5,17 @@ macOS, `Ctrl+K` elsewhere) also lists commands available on the current screen.
 Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
-- `⌘P` / `Ctrl+P`: switch workspace. The switcher lists the project's recently
-  visited workspaces first, then Needs attention, Working and Done in sidebar
-  order, so `⌘P` then `Enter` returns to the previous workspace. Typing filters
-  by name, branch, issue identifier or PR number, including fuzzy name matches
-  such as `fxlg` for "Fix login". Press `⌘P` again or `Esc` to close. The
-  shortcut replaces the browser's Print. In a focused terminal `⌘P` still opens
-  the switcher, but Ctrl+P stays with the shell.
+- `⌘P` / `Ctrl+P`: switch workspace or project, from any page. The switcher
+  lists up to five recently visited workspaces from any project first, so `⌘P`
+  then `Enter` returns to the previous workspace even in another project. Then
+  come the current project's other workspaces, the other projects (`Enter` opens
+  a project's board), and each other project's workspaces, in sidebar order.
+  Typing searches all of them by name, branch, issue identifier, PR number or
+  project name, including fuzzy name matches such as `fxlg` for "Fix login";
+  `factory login` finds the login workspace in the factory project. Other
+  projects' lists load when the switcher opens. Press `⌘P` again or `Esc` to
+  close. The shortcut replaces the browser's Print. In a focused terminal `⌘P`
+  still opens the switcher, but Ctrl+P stays with the shell.
 - `Alt+↑` and `Alt+↓` (Option on Mac) move one row up or down through Needs
   attention, Working and Done in sidebar order, wrapping at either end. With the
   sidebar open, these work even in drafts, inline prompts, menus and terminals.
