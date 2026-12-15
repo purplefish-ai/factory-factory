@@ -138,6 +138,26 @@ export function hasOnlyBackgroundWork(summaries: readonly SessionSummary[]): boo
   return active.length > 0 && active.every((session) => session.backgroundOnly === true);
 }
 
+/**
+ * Every answer the workspace would surface is a plain reply from a chat whose
+ * agent is still running only its own background work. One decision, recovery
+ * step or answer from a finished chat keeps the workspace in front of the user.
+ */
+export function hasOnlyAnswersAwaitingBackgroundWork(
+  summaries: readonly SessionSummary[]
+): boolean {
+  const answered = summaries.filter((session) => session.inferredAction);
+  return (
+    answered.length > 0 &&
+    answered.every(
+      (session) =>
+        session.inferredAction?.kind === 'reply' &&
+        session.backgroundOnly === true &&
+        isSessionSummaryWorking(session)
+    )
+  );
+}
+
 export interface SessionRuntimeState {
   phase: SessionRuntimePhase;
   processState: SessionRuntimeProcessState;

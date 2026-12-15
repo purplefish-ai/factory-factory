@@ -17,7 +17,9 @@ clears the blue dot in this browser and leaves the item in place.
   queuing a merge. The card shows the answer, and it moves to Needs attention
   when that work ends. PR states the agent can handle itself, like failing
   checks, review comments or a PR ready to merge, wait with it. Questions,
-  decisions, errors and PR update settings still need you right away.
+  decisions, recovery steps, session errors, and PR update settings or delivery
+  failures still go to Needs attention right away, as does an answer from
+  another chat that has finished.
 - **Done** holds cleared conversations and completed work. Expand it in the
   sidebar to find a past conversation. Sending another prompt reopens it.
 

@@ -666,10 +666,10 @@ describe('priority inbox handoffs', () => {
       backgroundOnly: true,
       backgroundTaskCount: 1,
     };
-    const project = (session: SessionSummary) =>
+    const project = (...sessionSummaries: SessionSummary[]) =>
       assembleWorkspaceDerivedState(
         toWorkspaceDerivedStateInput(raw, {
-          sessionSummaries: [session],
+          sessionSummaries,
           sessionIsWorking: true,
           pendingRequestType: null,
           flowState,
@@ -683,6 +683,21 @@ describe('priority inbox handoffs', () => {
     expect(
       project({ ...watching, inferredAction: { ...reply, kind: 'decision' } }).kanbanColumn
     ).toBe('WAITING');
+
+    // The watching chat's older answer is the one selected for the label, but a
+    // finished sibling's newer decision or answer still needs the user.
+    const later = new Date(Date.parse(reply.timestamp) + 1000).toISOString();
+    for (const kind of ['decision', 'reply'] as const) {
+      const sibling = {
+        ...idle,
+        sessionId: 'sibling',
+        inferredAction: { ...reply, kind, turnId: 'sibling', timestamp: later },
+      };
+      expect(project({ ...watching, inferredAction: reply }, sibling)).toMatchObject({
+        kanbanColumn: 'WAITING',
+        statusReason: { code: 'TURN_ACTION' },
+      });
+    }
   });
 
   it('finishes delegated merges quietly and keeps follow-ups and recovery steps visible', () => {

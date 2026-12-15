@@ -487,7 +487,7 @@ describe('an answer while the agent keeps watching', () => {
     isWorking: true,
     onlyBackgroundWork: true,
     inferredAction: 'Watching CI on PR #3588 before merge queue',
-    inferredActionKind: 'reply',
+    answersAwaitBackgroundWork: true,
     flowPhase: 'CI_WAIT',
     prState: 'OPEN',
   } as const;
@@ -512,14 +512,24 @@ describe('an answer while the agent keeps watching', () => {
     ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
   });
 
-  it.each(['decision', 'recovery', null, undefined] as const)(
-    'keeps a %s action in Needs attention',
-    (inferredActionKind) => {
+  it.each([false, undefined] as const)(
+    'keeps an answer that is not awaiting the agent in Needs attention (%s)',
+    (answersAwaitBackgroundWork) => {
       expect(
-        deriveWorkspaceStatusReason(makeInput({ ...watching, inferredActionKind }))
+        deriveWorkspaceStatusReason(makeInput({ ...watching, answersAwaitBackgroundWork }))
       ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
     }
   );
+
+  it('defers a delegated merge that is ready to the agent and still finishes after the merge', () => {
+    const ready = { ...watching, delegatedMerge: true, flowPhase: 'READY' } as const;
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ ...ready, ciObservation: 'CHECKS_PASSED' }))
+    ).toMatchObject({ code: 'AGENT_WORKING', needsUser: false });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ ...ready, flowPhase: 'MERGED', prState: 'MERGED' }))
+    ).toMatchObject({ code: 'MERGED' });
+  });
 
   it('does not count a foreground turn or a session without background-only work', () => {
     expect(

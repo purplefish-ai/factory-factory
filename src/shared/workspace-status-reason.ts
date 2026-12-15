@@ -6,10 +6,7 @@ import {
 } from './kanban-column-projection';
 import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-request-constants';
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
-import {
-  PENDING_REPLY_LABEL,
-  type WorkspaceSessionRequestFields,
-} from './workspace-conversation-summary';
+import { PENDING_REPLY_LABEL } from './workspace-conversation-summary';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
 
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
@@ -58,10 +55,10 @@ export interface WorkspaceStatusReasonInput {
   onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
   /**
-   * What `inferredAction` asks of the user. Absent means unknown, which keeps
-   * the action in front of the user.
+   * Every surfaced answer is a plain reply, with no request, from a chat
+   * still running only its agent's own background work. Absent means no.
    */
-  inferredActionKind?: WorkspaceActionKind | null;
+  answersAwaitBackgroundWork?: boolean;
   delegatedMerge?: boolean;
   flowPhase: WorkspaceFlowPhase;
   ciObservation: WorkspaceCiObservation;
@@ -96,8 +93,6 @@ export interface WorkspaceStatusGitStats {
 }
 
 type OptionalWorkspaceStatusReason = WorkspaceStatusReason | null;
-
-type WorkspaceActionKind = NonNullable<WorkspaceSessionRequestFields['inferredAction']>['kind'];
 
 function reason(
   code: WorkspaceStatusReasonCode,
@@ -142,7 +137,9 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
   // it does next, so its answer waits until that work ends. Shells such as
   // dev servers never count as agent work here.
   const agentContinues =
-    input.isWorking && input.onlyBackgroundWork === true && input.inferredActionKind === 'reply';
+    input.isWorking &&
+    input.onlyBackgroundWork === true &&
+    input.answersAwaitBackgroundWork === true;
   const terminal = deriveTerminalPrReason(input);
   // A concrete decision or recovery step wins over passive checks and background jobs.
   const pr =
@@ -150,12 +147,14 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     deriveMonitoringReason(input) ??
     deriveRatchetTroubleReason(input) ??
     derivePrFlowReason(input);
+  const deferredToAgent = agentContinues && pr !== null && AGENT_HANDLED_PR_CODES.has(pr.code);
   // A requested merge stays with automation through CI. A question or
   // manual recovery still takes precedence, even after the merge.
-  if (input.delegatedMerge && pr && terminal?.code !== 'PR_CLOSED') {
-    return pr;
-  }
-  if (pr?.needsUser && !(agentContinues && AGENT_HANDLED_PR_CODES.has(pr.code))) {
+  if (
+    pr &&
+    !deferredToAgent &&
+    (pr.needsUser || (input.delegatedMerge && terminal?.code !== 'PR_CLOSED'))
+  ) {
     return pr;
   }
   if (agentContinues) {
