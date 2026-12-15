@@ -49,14 +49,20 @@ async function resolveTemporaryFile(filePath: string): Promise<ResolvedWorkspace
 
   const tempRoot = '/tmp';
   const canonicalRoot = await realpath(tempRoot);
-  const fullPath = path.normalize(filePath);
-  if (!(fullPath.startsWith(`${tempRoot}/`) || fullPath.startsWith(`${canonicalRoot}/`))) {
+  // The path is absolute and has no `..` segments, so resolving only normalizes it.
+  const resolvedPath = path.resolve(filePath);
+  // On macOS /tmp links to /private/tmp; accept the path under either name.
+  const rootPrefix = resolvedPath.startsWith(`${canonicalRoot}/`)
+    ? `${canonicalRoot}/`
+    : `${tempRoot}/`;
+  if (!resolvedPath.startsWith(rootPrefix)) {
     throw invalidPath();
   }
+  const linkedPath = resolvedPath;
 
   let canonicalPath: string;
   try {
-    canonicalPath = await realpath(fullPath);
+    canonicalPath = await realpath(linkedPath);
   } catch (error) {
     throw toTemporaryFileError(error);
   }
@@ -65,20 +71,20 @@ async function resolveTemporaryFile(filePath: string): Promise<ResolvedWorkspace
   }
   return {
     fullPath: canonicalPath,
-    displayPath: fullPath,
+    displayPath: linkedPath,
     isTemporary: true,
     boundary: {
       root: canonicalRoot,
       async validate(opened) {
         // Check both the linked path and the opened inode when validating the read.
-        if ((await realpath(fullPath)) !== canonicalPath) {
+        if ((await realpath(linkedPath)) !== canonicalPath) {
           throw invalidPath();
         }
         const current = await stat(canonicalPath);
         if (
           current.dev !== opened.dev ||
           current.ino !== opened.ino ||
-          (await realpath(fullPath)) !== canonicalPath
+          (await realpath(linkedPath)) !== canonicalPath
         ) {
           throw invalidPath();
         }
