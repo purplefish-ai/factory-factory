@@ -67,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
+  localStorage.clear();
 });
 
 it('encodes project slugs when selecting a launch immediately', async () => {
@@ -248,6 +249,43 @@ it('starts with Done collapsed and lets the user reveal completed rows', async (
     ).toBe('false');
   } finally {
     await view.unmount();
+  }
+});
+
+it('remembers whether Done is expanded for each project across reloads', async () => {
+  const done = { ...workspaces[0]!, kanbanColumn: 'DONE' as const };
+  const alpha = { ...navData, serverWorkspaces: [done] };
+  const beta = {
+    ...navData,
+    selectedProjectSlug: 'beta',
+    selectedProjectId: 'beta-id',
+    serverWorkspaces: [{ ...done, projectId: 'beta-id' }],
+  };
+  const doneToggle = (container: HTMLElement) =>
+    container.querySelector<HTMLButtonElement>('button[data-sidebar="group-label"]');
+
+  const first = await renderSidebar(alpha);
+  await act(() => doneToggle(first.container)?.click());
+  await first.unmount();
+
+  const second = await renderSidebar(alpha);
+  try {
+    expect(doneToggle(second.container)?.getAttribute('aria-expanded')).toBe('true');
+    expect(second.container.textContent).toContain(done.name);
+    await second.rerender(beta);
+    expect(doneToggle(second.container)?.getAttribute('aria-expanded')).toBe('false');
+    await second.rerender(alpha);
+    expect(doneToggle(second.container)?.getAttribute('aria-expanded')).toBe('true');
+    await act(() => doneToggle(second.container)?.click());
+  } finally {
+    await second.unmount();
+  }
+
+  const third = await renderSidebar(alpha);
+  try {
+    expect(doneToggle(third.container)?.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    await third.unmount();
   }
 });
 

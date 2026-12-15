@@ -20,6 +20,7 @@ import {
   useState,
 } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { z } from 'zod';
 import { Loading } from '@/client/components/loading';
 import {
   PendingRequestIcon,
@@ -41,6 +42,7 @@ import {
   type ProjectIssuesStatus,
   useProjectIssues,
 } from '@/client/features/project-issues';
+import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
 import {
@@ -184,8 +186,11 @@ function EmptyPlaceholder({ text }: { text: string }) {
   return <p className="px-4 py-1.5 text-xs text-muted-foreground/50">{text}</p>;
 }
 
+const DONE_EXPANDED_STORAGE_PREFIX = 'sidebar-done-expanded:';
+
 function WorkspaceGroup({
   collapsible = false,
+  expandedStorageKey = null,
   offset,
   label,
   indicator,
@@ -198,6 +203,8 @@ function WorkspaceGroup({
   unreadMailCounts?: Record<string, number>;
   label: string;
   collapsible?: boolean;
+  /** Where a collapsible group remembers whether it is expanded; `null` keeps it in memory. */
+  expandedStorageKey?: string | null;
   /** Beside the label, such as Waiting's needs-you icon. */
   indicator?: ReactNode;
   workspaces: ServerWorkspace[];
@@ -206,7 +213,7 @@ function WorkspaceGroup({
   offset: number;
   emptyText: string;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = usePersistedState(expandedStorageKey, z.boolean(), false);
   const open = !collapsible || expanded || workspaces.length === 0;
   // Keep the current workspace reachable without expanding the whole history.
   const rows = open ? workspaces : workspaces.filter((ws) => ws.id === currentWorkspaceId);
@@ -324,6 +331,9 @@ function WorkspaceGroups({
         key={selectedProjectSlug}
         label="Done"
         collapsible
+        expandedStorageKey={
+          selectedProjectId ? `${DONE_EXPANDED_STORAGE_PREFIX}${selectedProjectId}` : null
+        }
         offset={waiting.length + working.length}
         workspaces={done}
         emptyText="No completed workspaces"
