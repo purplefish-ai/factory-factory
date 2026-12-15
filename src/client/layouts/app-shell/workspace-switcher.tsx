@@ -2,6 +2,8 @@ import { ArrowElbowDownLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowElbo
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
+import { Loading } from '@/client/components/loading';
+import { QueryErrorState } from '@/client/components/query-error-state';
 import { useNavigationProjects, useNavigationWorkspaces } from '@/client/features/navigation';
 import { highlightSearchText } from '@/client/features/search';
 import { useShortcut } from '@/client/features/shortcuts';
@@ -107,7 +109,7 @@ function SwitcherRow({
 export function WorkspaceSwitcher() {
   const navigate = useNavigate();
   const { selectedProjectId, selectedProjectSlug } = useNavigationProjects();
-  const { serverWorkspaces, currentWorkspaceId } = useNavigationWorkspaces();
+  const { serverWorkspaces, serverWorkspacesError, currentWorkspaceId } = useNavigationWorkspaces();
   const slug = selectedProjectId ? selectedProjectSlug : '';
   const recentIds = useRecentWorkspaces(selectedProjectId, currentWorkspaceId);
   const [open, setOpen] = useState(false);
@@ -125,8 +127,8 @@ export function WorkspaceSwitcher() {
 
   const sections = useMemo(
     () =>
-      open
-        ? getWorkspaceSwitcherSections(serverWorkspaces ?? [], {
+      open && serverWorkspaces
+        ? getWorkspaceSwitcherSections(serverWorkspaces, {
             query,
             recentIds,
             currentWorkspaceId,
@@ -161,53 +163,67 @@ export function WorkspaceSwitcher() {
           Type to filter this project's workspaces by name, branch, issue or pull request, then
           press Enter to open one.
         </DialogDescription>
-        <Command
-          shouldFilter={false}
-          value={value}
-          onValueChange={setSelected}
-          loop
-          // cmdk's vim bindings consume Ctrl+P and Ctrl+K, which must reach the global toggles.
-          vimBindings={false}
-          className="**:data-[slot=command-input-wrapper]:h-12"
-        >
-          <CommandInput
-            value={query}
-            onValueChange={(next) => {
-              setQuery(next);
-              setSelected('');
-            }}
-            maxLength={200}
-            placeholder="Switch to workspace…"
-            aria-label="Filter workspaces"
-            className="h-12 text-base sm:text-sm"
-          />
-          <CommandList
-            aria-label="Workspaces"
-            className="max-h-[min(24rem,55dvh)] min-h-24 scroll-py-2 p-2"
+        {serverWorkspaces === undefined ? (
+          // Outside the command list, whose Enter handling would swallow the retry button's.
+          serverWorkspacesError ? (
+            <QueryErrorState
+              title="Couldn't load workspaces"
+              error={serverWorkspacesError}
+              onRetry={serverWorkspacesError.retry}
+              isRetrying={serverWorkspacesError.isRetrying}
+            />
+          ) : (
+            <Loading size="compact" message="Loading workspaces…" className="min-h-36" />
+          )
+        ) : (
+          <Command
+            shouldFilter={false}
+            value={value}
+            onValueChange={setSelected}
+            loop
+            // cmdk's vim bindings consume Ctrl+P and Ctrl+K, which must reach the global toggles.
+            vimBindings={false}
+            className="**:data-[slot=command-input-wrapper]:h-12"
           >
-            {sections.length === 0 ? (
-              <p
-                role="status"
-                className="flex min-h-20 items-center justify-center text-sm text-muted-foreground"
-              >
-                {query.trim() ? 'No other workspace matches' : 'No other workspaces yet'}
-              </p>
-            ) : (
-              sections.map((section) => (
-                <CommandGroup key={section.label} heading={section.label} className="p-0">
-                  {section.workspaces.map((workspace) => (
-                    <SwitcherRow
-                      key={workspace.id}
-                      workspace={workspace}
-                      query={query}
-                      onSelect={openWorkspace}
-                    />
-                  ))}
-                </CommandGroup>
-              ))
-            )}
-          </CommandList>
-        </Command>
+            <CommandInput
+              value={query}
+              onValueChange={(next) => {
+                setQuery(next);
+                setSelected('');
+              }}
+              maxLength={200}
+              placeholder="Switch to workspace…"
+              aria-label="Filter workspaces"
+              className="h-12 text-base sm:text-sm"
+            />
+            <CommandList
+              aria-label="Workspaces"
+              className="max-h-[min(24rem,55dvh)] min-h-24 scroll-py-2 p-2"
+            >
+              {sections.length === 0 ? (
+                <p
+                  role="status"
+                  className="flex min-h-20 items-center justify-center text-sm text-muted-foreground"
+                >
+                  {query.trim() ? 'No other workspace matches' : 'No other workspaces yet'}
+                </p>
+              ) : (
+                sections.map((section) => (
+                  <CommandGroup key={section.label} heading={section.label} className="p-0">
+                    {section.workspaces.map((workspace) => (
+                      <SwitcherRow
+                        key={workspace.id}
+                        workspace={workspace}
+                        query={query}
+                        onSelect={openWorkspace}
+                      />
+                    ))}
+                  </CommandGroup>
+                ))
+              )}
+            </CommandList>
+          </Command>
+        )}
         <div
           className="hidden items-center justify-end gap-3 border-t px-3 py-2 text-2xs text-muted-foreground sm:flex"
           aria-hidden="true"

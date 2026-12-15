@@ -57,9 +57,11 @@ const workspaces: WorkspaceSummary<Date>[] = [
 function SwitcherStory({
   serverWorkspaces,
   recentIds,
+  loadError,
 }: {
-  serverWorkspaces: WorkspaceSummary<Date>[];
+  serverWorkspaces: WorkspaceSummary<Date>[] | undefined;
   recentIds: string[];
+  loadError?: boolean;
 }) {
   // Seed the visit history before the switcher first reads it.
   useState(() => writeStoredJson('ff:recent-workspaces:factory', recentIds));
@@ -72,6 +74,15 @@ function SwitcherStory({
     selectProjectSlug: () => undefined,
     issueProvider: 'GITHUB',
     serverWorkspaces,
+    ...(loadError
+      ? {
+          serverWorkspacesError: {
+            message: 'The server did not respond',
+            isRetrying: false,
+            retry: () => undefined,
+          },
+        }
+      : {}),
     reviewCount: 0,
     agentsSummary: undefined,
     currentWorkspaceId: 'current',
@@ -93,7 +104,12 @@ async function openSwitcher() {
 const meta = {
   title: 'Navigation/WorkspaceSwitcher',
   component: SwitcherStory,
-  render: (args) => <SwitcherStory key={args.recentIds.join()} {...args} />,
+  render: (args) => (
+    <SwitcherStory
+      key={`${args.recentIds.join()}:${String(args.serverWorkspaces?.length)}`}
+      {...args}
+    />
+  ),
   parameters: { layout: 'fullscreen' },
   args: { serverWorkspaces: workspaces, recentIds: ['current', 'docs', 'sso'] },
 } satisfies Meta<typeof SwitcherStory>;
@@ -141,5 +157,22 @@ export const OnlyWorkspace: Story = {
   play: async () => {
     const dialog = within(await openSwitcher());
     await expect(dialog.getByText('No other workspaces yet')).toBeVisible();
+  },
+};
+
+export const Loading: Story = {
+  args: { serverWorkspaces: undefined, recentIds: [] },
+  play: async () => {
+    const dialog = within(await openSwitcher());
+    await expect(dialog.getByText('Loading workspaces…')).toBeVisible();
+  },
+};
+
+export const LoadError: Story = {
+  args: { serverWorkspaces: undefined, recentIds: [], loadError: true },
+  play: async () => {
+    const dialog = within(await openSwitcher());
+    await expect(dialog.getByRole('alert')).toHaveTextContent("Couldn't load workspaces");
+    await expect(dialog.getByRole('button', { name: 'Retry' })).toBeVisible();
   },
 };

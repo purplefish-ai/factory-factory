@@ -194,7 +194,12 @@ describe('shortcut focus guards', () => {
       false
     );
     // Ctrl+P is the shell's previous-history key.
-    expect(isShortcutBlocked(dispatch('<div class="xterm"></div>', chord), switcher)).toBe(true);
+    expect(
+      isShortcutBlocked(
+        dispatch('<div class="xterm"></div>', { key: 'p', ctrlKey: true }),
+        switcher
+      )
+    ).toBe(true);
   });
   it('ignores composition, repeats and already handled keys', () => {
     expect(

@@ -43,10 +43,10 @@ function LocationProbe() {
   path = useLocation().pathname;
   return null;
 }
-function tree(currentWorkspaceId: string | undefined) {
+function tree(currentWorkspaceId: string | undefined, overrides: Partial<AppNavigationData> = {}) {
   return (
     <MemoryRouter initialEntries={['/projects/factory/workspaces']}>
-      <AppNavigationDataProvider value={{ ...navData, currentWorkspaceId }}>
+      <AppNavigationDataProvider value={{ ...navData, currentWorkspaceId, ...overrides }}>
         <WorkspaceSwitcher />
         <LocationProbe />
       </AppNavigationDataProvider>
@@ -73,11 +73,11 @@ afterEach(async () => {
   localStorage.clear();
 });
 
-async function render(currentWorkspaceId?: string) {
+async function render(currentWorkspaceId?: string, overrides: Partial<AppNavigationData> = {}) {
   const container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  await act(() => root.render(tree(currentWorkspaceId)));
+  await act(() => root.render(tree(currentWorkspaceId, overrides)));
 }
 
 async function press(init: KeyboardEventInit) {
@@ -139,4 +139,31 @@ it('says when nothing else matches and closes on a second ⌘P', async () => {
   );
   await press({ key: 'p', metaKey: true });
   expect(document.querySelector('[role="dialog"]')).toBeNull();
+});
+
+it('shows loading, then a retryable error, instead of claiming there are no workspaces', async () => {
+  await render('beta', { serverWorkspaces: undefined });
+  await press({ key: 'p', metaKey: true });
+  const dialog = () => document.querySelector('[role="dialog"]')!;
+  expect(dialog().textContent).toContain('Loading workspaces…');
+  expect(dialog().textContent).not.toContain('No other workspaces');
+
+  const retry = vi.fn();
+  await act(() =>
+    root.render(
+      tree('beta', {
+        serverWorkspaces: undefined,
+        serverWorkspacesError: { message: 'Database offline', isRetrying: false, retry },
+      })
+    )
+  );
+  expect(dialog().textContent).toContain("Couldn't load workspaces");
+  const button = [...dialog().querySelectorAll('button')].find((node) =>
+    node.textContent?.includes('Retry')
+  )!;
+  await act(() => button.click());
+  expect(retry).toHaveBeenCalledOnce();
+
+  await act(() => root.render(tree('beta')));
+  expect(options().map((option) => option.name)).toEqual(['Gamma docs', 'Alpha login fix']);
 });
