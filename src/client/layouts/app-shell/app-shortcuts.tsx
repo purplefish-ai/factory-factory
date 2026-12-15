@@ -18,6 +18,7 @@ import {
   getAdjacentAttentionTarget,
   getSidebarWorkspaceOrder,
 } from './workspace-shortcut-navigation';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 /** Settings entry point; update here when settings sections get their own URLs. */
 export const SETTINGS_PATH = '/admin';
@@ -87,8 +88,8 @@ function useWorkspaceShortcuts() {
 }
 
 /**
- * App-wide shortcut handlers (sidebar, navigation, workspace switching) and the
- * "?" help dialog. Rendered once inside the app layout.
+ * App-wide shortcut handlers (sidebar, navigation, workspace switching), the
+ * "?" help dialog and the ⌘P workspace switcher. Rendered once inside the app layout.
  */
 export function AppShortcuts() {
   const [helpOpen, setHelpOpen] = useState(false);
@@ -98,5 +99,10 @@ export function AppShortcuts() {
   });
   useWorkspaceShortcuts();
 
-  return <KeyboardShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />;
+  return (
+    <>
+      <KeyboardShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <WorkspaceSwitcher />
+    </>
+  );
 }

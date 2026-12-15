@@ -90,6 +90,21 @@ export const SHORTCUTS = [
     context: 'anywhere',
     command: { label: 'Switch project', section: 'Go to', keywords: ['projects'] },
   },
+  // The editor quick-open key. It replaces the browser's Print; Mod+Shift+P
+  // stays with the browser. Ctrl+P stays with the shell in a focused terminal.
+  {
+    id: 'workspace.switch',
+    scope: 'navigation',
+    description: 'Switch workspace',
+    chords: [{ key: 'p', mod: true }],
+    context: 'anywhere',
+    allowInDialog: true,
+    command: {
+      label: 'Switch workspace',
+      section: 'Go to',
+      keywords: ['open', 'jump', 'find', 'recent', 'quick'],
+    },
+  },
   {
     id: 'workspace.previous',
     scope: 'navigation',

@@ -164,6 +164,38 @@ describe('shortcut focus guards', () => {
     terminal.dispatchEvent(terminalEvent);
     expect(isShortcutBlocked(terminalEvent, getShortcut('nav.newWorkspace'))).toBe(true);
   });
+  it('opens the workspace switcher from the composer and dialogs but not a terminal', () => {
+    const switcher = getShortcut('workspace.switch');
+    const chord = { key: 'p', metaKey: true };
+    expect(matchesShortcut(new KeyboardEvent('keydown', chord), 'workspace.switch', mac)).toBe(
+      true
+    );
+    expect(
+      matchesShortcut(
+        new KeyboardEvent('keydown', { key: 'p', ctrlKey: true }),
+        'workspace.switch',
+        browser
+      )
+    ).toBe(true);
+    // Mod+Shift+P stays with the browser.
+    expect(
+      matchesShortcut(
+        new KeyboardEvent('keydown', { key: 'P', metaKey: true, shiftKey: true }),
+        'workspace.switch',
+        mac
+      )
+    ).toBe(false);
+    expect(formatShortcut('workspace.switch', mac)).toBe('⌘P');
+    expect(formatShortcut('workspace.switch', browser)).toBe('Ctrl+P');
+    expect(
+      isShortcutBlocked(dispatch('<textarea data-chat-composer>draft</textarea>', chord), switcher)
+    ).toBe(false);
+    expect(isShortcutBlocked(dispatch('<div role="dialog"><input /></div>', chord), switcher)).toBe(
+      false
+    );
+    // Ctrl+P is the shell's previous-history key.
+    expect(isShortcutBlocked(dispatch('<div class="xterm"></div>', chord), switcher)).toBe(true);
+  });
   it('ignores composition, repeats and already handled keys', () => {
     expect(
       isShortcutBlocked(
