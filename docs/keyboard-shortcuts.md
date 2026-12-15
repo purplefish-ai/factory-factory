@@ -13,8 +13,12 @@ Commands share handlers with keyboard shortcuts.
   shortcut replaces the browser's Print. Inside a focused terminal, Ctrl+P stays
   with the shell.
 - `Alt+↑` and `Alt+↓` (Option on Mac) move one row up or down through Needs
-  attention, Working and Done in sidebar order, wrapping at either end.
-  `Shift+↑` and `Shift+↓` do the same.
+  attention, Working and Done in sidebar order, wrapping at either end. With the
+  sidebar open, these work even in drafts, inline prompts, menus and terminals.
+  Modal dialogs keep their own keys. Hide the sidebar with `⌘B` or `Ctrl+B` to
+  use Option arrows for text editing or terminal commands.
+- `Shift+↑` and `Shift+↓` also move through workspaces outside text fields and
+  in an empty chat composer.
 - `Alt+Shift+↑` and `Alt+Shift+↓` visit the previous or next item in Needs
   attention, including recovery steps and other chats in the current workspace.
 - `Alt+Shift+Enter` marks the current item done and advances to the next one in
@@ -42,14 +46,13 @@ and the mobile tool switcher, use the shadcn `Tabs` (Radix).
 `factory/no-raw-tab-role` rejects `role="tab"` and `role="tablist"` written
 anywhere else ([rule](../lint-rules/rules/no-raw-tab-role.mjs)).
 
-All workspace arrow shortcuts work in an empty chat composer. With text or an
-attachment in the draft, the arrows keep their normal editing behavior. Press
-`Esc` to leave the draft intact before switching workspaces. Plain keys yield to
-text fields, typeahead widgets and modal dialogs. `?` and `/` remain available
-on ordinary buttons and links. Alt brackets yield to text fields for punctuation
-entry. Navigation keys yield to terminals, where search and sidebar toggling
-remain available. Review approval requires Shift+A. Modifier combinations such
-as `⌘D` do not invoke review actions.
+Workspace shortcuts that include Shift leave text selection intact when the
+composer contains text or attachments. Plain keys yield to text fields,
+typeahead widgets and modal dialogs. `?` and `/` remain available on ordinary
+buttons and links. Alt brackets yield to text fields for punctuation entry.
+Search and sidebar toggling remain available in terminals. Review approval
+requires Shift+A. Modifier combinations such as `⌘D` do not invoke review
+actions.
 
 Definitions live in `src/client/lib/shortcut-definitions.ts`; matching, platform
 labels and context guards are in `keyboard-shortcuts.ts`. Feature handlers
