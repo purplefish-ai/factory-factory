@@ -40,9 +40,13 @@ block, because a light-block declaration outranks `.dark`.
 
 Board chips show `attention` when a PR needs a review, a merge decision, resumed
 updates or action on feedback or failing checks. A delivery failure keeps its
-`danger` tone. Passive CI checks and queued updates use `waiting`. The Board
-badge counts every workspace in Needs attention. Only a pending question,
-permission request or plan approval highlights that count.
+`danger` tone. Passive CI checks and queued updates use `waiting`.
+
+The Board link, project selector and workspace switcher use `BoardCountBadges`
+to show Needs attention in `warning` and Working in `secondary`. On the Board
+link, a pending question, permission request or plan approval adds the request
+icon and changes the Needs attention badge to `attention`. The count still
+includes every workspace in Needs attention.
 
 Reserve the neutral row background for selection. Factory uses yellow for a
 decision or request, with a darker gold for readable light-mode text. Other

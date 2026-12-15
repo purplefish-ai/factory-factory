@@ -2,9 +2,9 @@ import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { type MouseEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { IconButton } from '@/client/components/icon-button';
 import { getProjectSectionPath, getProjectSwitchPath } from '@/client/lib/project-navigation';
-import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -232,12 +232,7 @@ export function ProjectSelectorDropdown({
                         Needs attention {project.boardCounts.waiting} Working{' '}
                         {project.boardCounts.working}
                       </span>
-                      <Badge aria-hidden="true" variant="warning" size="count">
-                        {project.boardCounts.waiting}
-                      </Badge>
-                      <Badge aria-hidden="true" variant="secondary" size="count">
-                        {project.boardCounts.working}
-                      </Badge>
+                      <BoardCountBadges {...project.boardCounts} />
                     </span>
                   ) : null}
                 </Link>

@@ -1,12 +1,12 @@
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { memo, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { BoardCountBadges } from '@/client/components/board-count-badges';
 import { SectionLabel } from '@/client/components/section-label';
 import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import type { ServerWorkspace } from '@/client/layouts/app-shell/sidebar-workspace';
 import { WorkspaceItemContent } from '@/client/layouts/app-shell/workspace-item-content';
 import { getWorkspaceTarget, workspaceTargetPath } from '@/client/lib/workspace-navigation';
-import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -95,12 +95,7 @@ export function WorkspaceSwitcherDropdown({
             data-testid="workspace-switcher-counts"
             className="ml-1 hidden gap-1 @[72rem]/header:flex"
           >
-            <Badge variant="warning" size="count">
-              {grouped.waiting.length}
-            </Badge>
-            <Badge variant="secondary" size="count">
-              {grouped.working.length}
-            </Badge>
+            <BoardCountBadges waiting={grouped.waiting.length} working={grouped.working.length} />
           </span>
         </span>
         <span
