@@ -65,7 +65,7 @@ import {
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
-import { createDoneEntryWriter } from './snapshots/done-entry-persistence.orchestrator';
+import type { DoneEntryWriter } from './snapshots/done-entry-persistence.orchestrator';
 export type BridgeServices = PRMonitoringServices & {
   workspaceMetadata?: {
     schedule(sessionId: string, initialOnly?: boolean): Promise<void>;
@@ -80,6 +80,8 @@ export type BridgeServices = PRMonitoringServices & {
     'configure' | 'tryDispatchNextMessage'
   >;
   createLogger: typeof createLogger;
+  /** Persists observed entries into Done; shutdown drains it before the database closes. */
+  doneEntryWriter: Pick<DoneEntryWriter, 'write'>;
   getWorkspaceInitPolicy: typeof getWorkspaceInitPolicy;
   githubCLIService: typeof githubCLIService;
   initializeWorkspaceWorktree: typeof initializeWorkspaceWorktree;
@@ -118,6 +120,7 @@ export function configureDomainBridges(services: BridgeServices): void {
     chatEventForwarderService,
     sessionDispatchService,
     createLogger,
+    doneEntryWriter,
     getWorkspaceInitPolicy,
     githubCLIService,
     initializeWorkspaceWorktree,
@@ -334,6 +337,6 @@ export function configureDomainBridges(services: BridgeServices): void {
         prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
       }),
     deriveSidebarStatus: (input) => deriveWorkspaceSidebarStatus(input),
-    persistDoneSince: createDoneEntryWriter(workspaceDataService, logger),
+    persistDoneSince: (workspaceId, doneSince) => doneEntryWriter.write(workspaceId, doneSince),
   });
 }

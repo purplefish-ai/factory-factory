@@ -12,9 +12,9 @@ clears the blue dot in this browser and leaves the item in place.
   waveform means the agent is still working.
 - **Working** includes active turns, CI and scheduled continuations. A running
   dev server alone doesn’t count. Live questions take priority over work.
-- **Done** holds cleared conversations and completed work, most recently
-  finished first. Expand it in the sidebar to find a past conversation. Sending
-  another prompt reopens it.
+- **Done** holds cleared conversations and completed work. The workspace that
+  most recently moved into Done comes first. Expand it in the sidebar to find a
+  past conversation. Sending another prompt reopens it.
 
 Reply to continue, or use the checkmark on the row, card or chat header to
 **Mark done**. On a phone, use **More actions → Mark done**. The checkmark

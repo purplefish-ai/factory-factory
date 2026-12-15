@@ -729,10 +729,6 @@ class WorkspaceAccessor {
    */
 
   /**
-   * Mark workspace as having had sessions (for kanban backlog/waiting distinction).
-   * Uses atomic conditional update to prevent race conditions when multiple sessions start.
-   */
-  /**
    * Records when the board saw the workspace move into Done, or clears it. Raw
    * SQL so the write leaves `updatedAt` alone: it is a board observation, not
    * workspace activity, and must not fence names or delay the archive sweep.
@@ -741,6 +737,10 @@ class WorkspaceAccessor {
     await prisma.$executeRaw`UPDATE "Workspace" SET "doneAt" = ${doneAt} WHERE "id" = ${id}`;
   }
 
+  /**
+   * Mark workspace as having had sessions (for kanban backlog/waiting distinction).
+   * Uses atomic conditional update to prevent race conditions when multiple sessions start.
+   */
   async markHasHadSessions(id: string): Promise<void> {
     await prisma.workspace.updateMany({
       where: { id, hasHadSessions: false },

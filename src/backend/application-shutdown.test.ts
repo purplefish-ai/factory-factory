@@ -32,7 +32,9 @@ describe('createShutdownPlan', () => {
     expect(names.indexOf('transports')).toBeLessThan(names.indexOf('session-stores'));
     expect(names.indexOf('session-stores')).toBeLessThan(names.indexOf('database'));
     expect(names.indexOf('event-collector')).toBeLessThan(names.indexOf('workspace-git-state'));
-    expect(names.indexOf('job-runner')).toBe(names.indexOf('database') - 1);
+    // Jobs stop, then the Done entries their teardown queued are written, then SQLite closes.
+    expect(names.indexOf('job-runner')).toBe(names.indexOf('done-entries') - 1);
+    expect(names.indexOf('done-entries')).toBe(names.indexOf('database') - 1);
   });
 
   it('disposes widgets after stopping clients and before clearing session stores', async () => {
@@ -67,6 +69,17 @@ describe('createShutdownPlan', () => {
     expect(slack).toBeGreaterThan(names.indexOf('sessions'));
     expect(slack).toBeLessThan(names.indexOf('database'));
     await steps[slack]?.stop();
+    expect(drain).toHaveBeenCalledOnce();
+  });
+
+  it('drains Done entry writes after every other step and before closing the database', async () => {
+    const drain = vi.fn().mockResolvedValue(undefined);
+    const { steps } = createShutdownPlan(
+      unsafeCoerce<ShutdownGraph>({ services: { doneEntryWriter: { drain } } })
+    );
+    const names = steps.map((step) => step.name);
+    expect(names.at(-2)).toBe('done-entries');
+    await steps.find((step) => step.name === 'done-entries')?.stop();
     expect(drain).toHaveBeenCalledOnce();
   });
 
