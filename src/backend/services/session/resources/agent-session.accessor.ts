@@ -532,10 +532,12 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
 
   // Hide exactly the turn the user saw. Retaining it allows undo without
   // reconstructing a transcript or trusting client-supplied message text.
+  // Keep one prior dismissal so undoing a new review leaves an old reply hidden.
   async markAttentionDone(id: string, turnId: string | null, key: string | null, token: string) {
     const written = await prisma.$executeRaw`
       UPDATE AgentSession SET attentionDismissal = json_object(
-        'token', ${token}, 'turnId', actionTurnId, 'key', ${key})
+        'token', ${token}, 'turnId', actionTurnId, 'key', ${key},
+        'previous', json_remove(attentionDismissal, '$.previous', '$.token'))
       WHERE id = ${id} AND ${actionEligible}
         AND (actionTurnId IS ${turnId} OR
           (${turnId} IS NULL AND actionTurnId = json_extract(attentionDismissal, '$.turnId')))
@@ -546,7 +548,7 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
 
   async undoAttentionDone(id: string, token: string) {
     const written = await prisma.$executeRaw`
-      UPDATE AgentSession SET attentionDismissal = NULL
+      UPDATE AgentSession SET attentionDismissal = json_extract(attentionDismissal, '$.previous')
       WHERE id = ${id} AND json_extract(attentionDismissal, '$.token') = ${token}
     `;
     return written === 1;

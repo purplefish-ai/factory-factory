@@ -494,6 +494,21 @@ it('publishes a human answer immediately, even if classification fails, and fenc
   expect((await read())?.dismissedAttentionKey).toBeUndefined();
 });
 
+it('undoes a new review without reopening an answer already marked done', async () => {
+  const {
+    services: { sessionDataService: data },
+  } = createDefaultApplicationDependencies();
+  await data.reserveAction('one', { ...first, replyAt: action.timestamp });
+  const answer = await data.markAttentionDone('one', first.turnId, 'diff');
+  const review = await data.markAttentionDone('one', null, 'new-review');
+  expect(await data.undoAttentionDone('one', review!)).toBe(true);
+  expect((await agentSessionAccessor.findById('one'))?.attentionDismissal).toEqual({
+    turnId: first.turnId,
+    key: 'diff',
+  });
+  expect(await data.undoAttentionDone('one', answer!)).toBe(false);
+});
+
 it('can dismiss a workspace review without a turn and undo without changing activity', async () => {
   const {
     services: { sessionDataService: data },
