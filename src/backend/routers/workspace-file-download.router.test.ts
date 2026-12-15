@@ -104,6 +104,14 @@ describe('workspace file download endpoint', () => {
     expect(head.text).toBe('');
   });
 
+  it('follows links that stay inside the worktree', async () => {
+    symlinkSync(join(worktree, 'build', 'app.bin'), join(worktree, 'latest.bin'));
+    const response = await download('latest.bin');
+    expect(response.status).toBe(200);
+    expect(response.bytes.equals(BINARY)).toBe(true);
+    expect(response.headers['content-disposition']).toBe('attachment; filename=latest.bin');
+  });
+
   it('refuses paths outside the worktree, including through a symlink', async () => {
     for (const path of ['../secret.txt', 'build/../../secret.txt', 'escape.txt']) {
       const response = await download(path);

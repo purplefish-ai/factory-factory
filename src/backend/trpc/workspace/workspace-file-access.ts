@@ -9,10 +9,14 @@ import {
   type WorkspaceDataService,
 } from './workspace-helpers';
 
-/** Rechecked against the opened descriptor before and after its bytes are used. */
+/**
+ * The canonical directory the opened file must stay inside: it is opened
+ * without following symlinks, so a link swapped in after resolution fails.
+ */
 export interface FileBoundary {
   root: string;
-  validate: (stats: Stats) => Promise<void>;
+  /** Rechecked against the opened descriptor before and after its bytes are used. */
+  validate?: (stats: Stats) => Promise<void>;
 }
 
 /** A file the viewer may read: a worktree-relative path or an absolute `/tmp` path. */
@@ -105,18 +109,25 @@ export async function resolveWorkspaceFile(
   }
 
   const { worktreePath } = await getWorkspaceWithWorktreeOrThrow(workspaceDataService, workspaceId);
-  // isPathSafe also resolves symlinks; the prefix check keeps the joined path in the worktree.
-  const worktreeRoot = path.resolve(worktreePath);
-  const fullPath = path.resolve(worktreeRoot, filePath);
-  if (
-    !fullPath.startsWith(`${worktreeRoot}${path.sep}`) ||
-    !(await isPathSafe(worktreePath, filePath))
-  ) {
+  if (!(await isPathSafe(worktreePath, filePath))) {
+    throw new Error('Invalid file path');
+  }
+  // Open the canonical target with the canonical worktree as its boundary, so
+  // links inside the worktree still resolve but one swapped in after this check
+  // makes the open fail instead of reading outside the worktree.
+  const worktreeRoot = await realpath(path.resolve(worktreePath));
+  const joinedPath = path.resolve(worktreeRoot, filePath);
+  if (!joinedPath.startsWith(`${worktreeRoot}${path.sep}`)) {
+    throw new Error('Invalid file path');
+  }
+  const canonicalPath = await realpath(joinedPath);
+  if (!canonicalPath.startsWith(`${worktreeRoot}${path.sep}`)) {
     throw new Error('Invalid file path');
   }
   return {
-    fullPath,
+    fullPath: canonicalPath,
     displayPath: filePath,
     isTemporary: false,
+    boundary: { root: worktreeRoot },
   };
 }

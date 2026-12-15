@@ -46,7 +46,7 @@ async function previewFile(fullPath: string, displayPath: string, boundary?: Fil
         if (stats.size > MAX_IMAGE_BYTES) {
           throw new Error('Image is too large to preview (maximum 20 MB)');
         }
-        await boundary?.validate(stats);
+        await boundary?.validate?.(stats);
       },
     });
     if (truncated) {
