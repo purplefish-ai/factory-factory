@@ -28,7 +28,7 @@ afterEach(async () => {
   await cleanup?.();
   vi.unstubAllGlobals();
 });
-async function render(path = '/projects/alpha/reviews', open = true) {
+async function render(path = '/projects/alpha/reviews', open = true, showCounts = false) {
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -46,6 +46,7 @@ async function render(path = '/projects/alpha/reviews', open = true) {
             onProjectChange={change}
             onCurrentProjectSelect={current}
             onRetryProjects={retry}
+            showSelectedBoardCounts={showCounts}
           />
         </TooltipProvider>
       </MemoryRouter>
@@ -179,4 +180,27 @@ it('shows each project count only inside the menu, including zero counts', async
   expect(menuOpen).toHaveBeenCalledOnce();
   expect(item('Alpha').textContent).toContain('Needs attention 2 Working 3');
   expect(item('Beta').textContent).toContain('Needs attention 0 Working 0');
+});
+
+it('shows the selected project counts beside its name when asked', async () => {
+  const container = await render('/projects/alpha/workspaces', false, true);
+  const pills = container.querySelector('[data-testid="project-board-counts"]');
+  expect(
+    [...(pills?.querySelectorAll('[data-slot="badge"]') ?? [])].map((pill) => [
+      pill.getAttribute('data-variant'),
+      pill.textContent,
+    ])
+  ).toEqual([
+    ['warning', '2'],
+    ['secondary', '3'],
+  ]);
+  const name = container.querySelector('a[title="Alpha"]');
+  const description = document.getElementById(name?.getAttribute('aria-describedby') ?? '');
+  expect(description?.textContent).toBe('Needs attention 2 Working 3');
+});
+
+it('keeps the selected project counts off phones', async () => {
+  viewport.isMobile = true;
+  const container = await render('/projects/alpha/workspaces', false, true);
+  expect(container.querySelector('[data-testid="project-board-counts"]')).toBeNull();
 });

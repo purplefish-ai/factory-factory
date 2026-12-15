@@ -89,6 +89,7 @@ export function WorkspaceDetailHeaderSlot({
             <ProjectHeaderNavigation
               showTrailingSlash={!(hasFamily && isMobile)}
               triggerId="workspace-detail-project-select"
+              showBoardCounts
               project={
                 routeProject.data ??
                 projects?.find((candidate) => candidate.slug === slug) ?? {
