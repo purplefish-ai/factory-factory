@@ -189,10 +189,12 @@ function projectSummary(workspaces: readonly ServerWorkspace[] | undefined): str
 function ProjectRow({
   item,
   query,
+  showProject,
   onSelect,
 }: {
   item: Extract<SwitcherItem, { kind: 'project' | 'retry' }>;
   query: string;
+  showProject: boolean;
   onSelect: (item: SwitcherItem) => void;
 }) {
   const retry = item.kind === 'retry';
@@ -221,6 +223,11 @@ function ProjectRow({
           </span>
         )}
       </span>
+      {showProject && (
+        <span className="max-w-32 shrink-0 truncate text-2xs text-muted-foreground">
+          <MatchedText text={item.project.name} query={query} />
+        </span>
+      )}
       <ArrowElbowDownLeftIcon className="hidden size-3.5 shrink-0 text-muted-foreground group-data-[selected=true]:sm:block" />
     </CommandItem>
   );
@@ -263,7 +270,14 @@ function SwitcherList({
             onSelect={onSelect}
           />
         ) : (
-          <ProjectRow key={item.key} item={item} query={query} onSelect={onSelect} />
+          <ProjectRow
+            key={item.key}
+            item={item}
+            query={query}
+            // Away from its project's heading, a retry row names the project.
+            showProject={item.kind === 'retry' && section.key === 'matches'}
+            onSelect={onSelect}
+          />
         )
       )}
       {section.loading && (

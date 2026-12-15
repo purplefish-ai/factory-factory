@@ -262,17 +262,29 @@ export function getSwitcherSections(
     .sort((a, b) => a.score - b.score || a.order - b.order)
     .map((entry) => entry.item);
   // Matches from projects still loading may yet arrive, so say so rather than "Nothing matches".
+  // Projects that failed to load keep their retry rows (see scoreItem).
   const loading = sections.some((section) => section.loading);
   return ranked.length || loading
     ? [{ key: 'matches', label: 'Matches', items: ranked, ...(loading && { loading }) }]
     : [];
 }
 
+/** Below every real match: a project whose workspaces never loaded might hold one. */
+const UNKNOWN_MATCH_SCORE = Number.MAX_SAFE_INTEGER;
+
 function scoreItem(item: SwitcherItem, query: string): number | null {
   if (item.kind === 'workspace') {
     return scoreWorkspace(item.workspace, query, item.project.name);
   }
   const score = scoreProject(item.project, query);
-  // A retry row follows its project's own row, and matches only what the project does.
-  return item.kind === 'project' || score === null ? score : score + 1;
+  if (item.kind === 'project') {
+    return score;
+  }
+  // A retry row follows its project's own row. One for a list never loaded also
+  // ends every search, so "Nothing matches" never hides that project's workspaces;
+  // a failed refresh still has cached rows to search.
+  if (score !== null) {
+    return score + 1;
+  }
+  return item.stale ? null : UNKNOWN_MATCH_SCORE;
 }

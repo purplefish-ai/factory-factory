@@ -131,7 +131,7 @@ describe('getSwitcherSections', () => {
     ]);
   });
 
-  it('offers a retry row for a project whose list failed, found only through its project', () => {
+  it('offers a retry row for a project whose list failed, ending every search', () => {
     const failed: SwitcherProjectWorkspaces[] = [
       projects[0]!,
       { project: gamma, workspaces: undefined, error: { message: 'down', retry: () => undefined } },
@@ -140,16 +140,23 @@ describe('getSwitcherSections', () => {
       labels(getSwitcherSections(failed, { ...options, recentIds: [], query }));
     expect(sections('').at(-1)).toEqual(['Gamma', ['retry:g']]);
     expect(sections('gamma')).toEqual([['Matches', ['project:g', 'retry:g']]]);
-    expect(sections('older')).toEqual([['Matches', ['workspace:older']]]);
+    expect(sections('older')).toEqual([['Matches', ['workspace:older', 'retry:g']]]);
+    expect(sections('nothing here')).toEqual([['Matches', ['retry:g']]]);
   });
 
   it('keeps cached rows when refreshing a list failed, followed by a retry', () => {
     const retry = () => undefined;
-    const sections = getSwitcherSections(
-      [projects[0]!, { project: beta, workspaces: [betaDocs], error: { message: 'down', retry } }],
-      { ...options, recentIds: [] }
-    );
+    const sectionsInput: SwitcherProjectWorkspaces[] = [
+      projects[0]!,
+      { project: beta, workspaces: [betaDocs], error: { message: 'down', retry } },
+    ];
+    const sections = getSwitcherSections(sectionsInput, { ...options, recentIds: [] });
     expect(labels(sections).at(-1)).toEqual(['Beta', ['workspace:beta-docs', 'retry:b']]);
+    const search = (query: string) =>
+      labels(getSwitcherSections(sectionsInput, { ...options, recentIds: [], query }));
+    // Its cached rows are searched, so the retry row follows only its project.
+    expect(search('docs')).toEqual([['Matches', ['workspace:beta-docs']]]);
+    expect(search('beta')).toEqual([['Matches', ['project:b', 'retry:b', 'workspace:beta-docs']]]);
     expect(sections.at(-1)?.items.at(-1)).toMatchObject({ kind: 'retry', stale: true, retry });
   });
 

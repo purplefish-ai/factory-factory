@@ -214,6 +214,12 @@ it('marks a project still loading and retries one that failed without closing', 
   await press({ key: 'Enter' });
   expect(refetch).toHaveBeenCalledOnce();
   expect(dialog()).not.toBeNull();
+
+  // Its workspaces are unknown, so no search claims "Nothing matches".
+  await type('zzz nothing');
+  expect(options().map((option) => option.name)).toEqual(["Couldn't load workspaces. Retry"]);
+  expect(dialog()?.textContent).toContain('Billing app');
+  expect(dialog()?.textContent).not.toContain('Nothing matches');
 });
 
 it('keeps a project’s cached workspaces when refreshing them fails, with a retry', async () => {
