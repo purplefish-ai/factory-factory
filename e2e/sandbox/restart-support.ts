@@ -333,6 +333,29 @@ export function workspaceRow(sandbox: Sandbox, workspaceId: string) {
   );
 }
 
+/** Whether the server has stored when the workspace moved into Done. */
+export function hasStoredDoneEntry(sandbox: Sandbox, workspaceId: string) {
+  const row = withDatabase(sandbox, (database) =>
+    database.prepare('SELECT doneAt FROM Workspace WHERE id = ?').get(workspaceId)
+  );
+  return z.object({ doneAt: z.unknown() }).parse(row).doneAt != null;
+}
+
+/**
+ * Moves every chat's last update in the workspace to `at`: the board's latest-activity time. Only
+ * while the backend is down, so no server write races it; Prisma stores DateTime as ISO text.
+ */
+export function setLatestActivity(sandbox: Sandbox, workspaceId: string, at: Date) {
+  const database = new DatabaseSync(sandboxPaths(sandbox.baseDir).databasePath);
+  try {
+    database
+      .prepare('UPDATE AgentSession SET updatedAt = ? WHERE workspaceId = ?')
+      .run(at.toISOString().replace('Z', '+00:00'), workspaceId);
+  } finally {
+    database.close();
+  }
+}
+
 export function runScriptRow(sandbox: Sandbox, workspaceId: string) {
   return runScriptRowSchema.parse(
     withDatabase(sandbox, (database) =>

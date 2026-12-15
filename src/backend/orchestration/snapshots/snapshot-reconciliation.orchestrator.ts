@@ -74,6 +74,7 @@ export interface SnapshotReconciliationDependencies extends ReconciliationBridge
     | 'getAllWorkspaceIds'
     | 'getByWorkspaceId'
     | 'remove'
+    | 'restoreDoneSince'
     | 'upsert'
     | 'canAcceptNameObservation'
     | 'canAcceptBranchObservation'
@@ -375,6 +376,14 @@ export class SnapshotReconciliationService {
             authoritativeFields,
             'reconciliation',
             pollStartTs
+          )
+        );
+        // Only the first pass after (re)hydration restores; later ones are no-ops.
+        recordUpsert(
+          ws.id,
+          this.dependencies.workspaceSnapshotStore.restoreDoneSince(
+            ws.id,
+            ws.doneAt?.toISOString() ?? null
           )
         );
       }

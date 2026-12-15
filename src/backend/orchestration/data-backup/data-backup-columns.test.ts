@@ -90,6 +90,9 @@ const exportColumns: Record<string, ModelColumns> = {
     linearIssueIdentifier: exported(),
     linearIssueUrl: exported(),
     defaultSessionProvider: exported(),
+    doneAt: excluded(
+      'Board ordering hint observed on this machine; imports fall back to latest activity.'
+    ),
     createdAt: exported(),
     updatedAt: exported(),
     periodicTaskId: exported(),

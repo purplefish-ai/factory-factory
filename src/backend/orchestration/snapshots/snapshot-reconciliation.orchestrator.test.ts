@@ -39,6 +39,7 @@ vi.mock('@/backend/services/workspace', async (importOriginal) => {
       canAcceptBranchObservation: () => true,
       canAcceptNameObservation: () => true,
       remove: (...args: unknown[]) => mockRemove(...args),
+      restoreDoneSince: () => ({ accepted: false, changed: false, emitted: false }),
     },
   };
 });
@@ -257,6 +258,7 @@ describe('SnapshotReconciliationService', () => {
         canAcceptNameObservation: vi.fn(() => true),
         getByWorkspaceId: mockGetByWorkspaceId,
         remove: mockRemove,
+        restoreDoneSince: () => ({ accepted: false, changed: false, emitted: false }),
         upsert: mockUpsert,
       },
     });
@@ -955,6 +957,7 @@ describe('per-graph snapshot reconciliation', () => {
         canAcceptNameObservation: vi.fn(() => true),
         getByWorkspaceId: vi.fn(),
         remove: vi.fn(),
+        restoreDoneSince: vi.fn(() => ({ accepted: false, changed: false, emitted: false })),
         upsert: vi.fn(() => ({ accepted: true, changed: true, emitted: true })),
       };
       return {

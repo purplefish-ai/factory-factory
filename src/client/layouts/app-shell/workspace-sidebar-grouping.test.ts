@@ -23,7 +23,30 @@ function makeWorkspace(
 }
 
 describe('groupWorkspacesForSidebar', () => {
-  it('orders done workspaces by most recent activity', () => {
+  it('orders done workspaces by when they moved into Done, newest first', () => {
+    const mergedLater = makeWorkspace({
+      id: 'merged-later',
+      name: 'Merged later',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-01',
+      lastActivityAt: '2026-03-02',
+      doneSince: '2026-03-06T00:00:00Z',
+    });
+    const chattedLater = makeWorkspace({
+      id: 'chatted-later',
+      name: 'Chatted later',
+      kanbanColumn: 'DONE',
+      createdAt: '2026-03-01',
+      lastActivityAt: '2026-03-04',
+      doneSince: '2026-03-04T00:00:00Z',
+    });
+    expect(groupWorkspacesForSidebar([chattedLater, mergedLater]).done).toEqual([
+      mergedLater,
+      chattedLater,
+    ]);
+  });
+
+  it('orders done workspaces with an unknown entry by most recent activity', () => {
     const first = makeWorkspace({
       id: '1',
       name: 'First',

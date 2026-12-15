@@ -21,6 +21,7 @@ export type SnapshotUpdateInput = Partial<
     | 'selectedPr'
     | 'kanbanColumn'
     | 'waitingSince'
+    | 'doneSince'
     | 'initQueuePosition'
     | 'sidebarStatus'
     | 'ratchetButtonAnimated'

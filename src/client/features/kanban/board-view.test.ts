@@ -77,7 +77,37 @@ describe('board view', () => {
   });
 
   it.each(['latest-message', 'created'] as const)(
-    'sorts Done by latest message regardless of Waiting sort order (%s)',
+    'sorts Done by when workspaces moved into it, newest first (%s)',
+    (waitingSortOrder) => {
+      const rows = [
+        {
+          ...workspace('latest-message', null, '2026-11-03'),
+          lastActivityAt: '2026-11-05T00:00:00Z',
+          doneSince: '2026-11-05T00:01:00Z',
+        },
+        {
+          ...workspace('merged-last', null, '2026-11-01'),
+          lastActivityAt: '2026-11-02T00:00:00Z',
+          doneSince: '2026-11-06T00:00:00Z',
+        },
+        {
+          // Unknown entry after a restart: its latest message stands in.
+          ...workspace('unknown-entry', null, '2026-11-02'),
+          lastActivityAt: '2026-11-04T00:00:00Z',
+          doneSince: null,
+        },
+      ].map((row) => ({ ...row, kanbanColumn: 'DONE' as const }));
+
+      expect(sortBoardWorkspaces(rows, waitingSortOrder).map((row) => row.id)).toEqual([
+        'merged-last',
+        'latest-message',
+        'unknown-entry',
+      ]);
+    }
+  );
+
+  it.each(['latest-message', 'created'] as const)(
+    'sorts Done with unknown entries by latest message regardless of Waiting sort order (%s)',
     (waitingSortOrder) => {
       const rows = [
         { ...workspace('newest-created', null, '2026-11-03'), lastActivityAt: null },

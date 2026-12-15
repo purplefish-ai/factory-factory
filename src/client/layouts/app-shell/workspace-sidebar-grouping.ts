@@ -1,7 +1,7 @@
 import {
-  compareActivity,
   compareAttention,
   compareCreated,
+  compareDoneEntry,
 } from '@/client/lib/workspace-attention';
 import type { ServerWorkspace } from './sidebar-workspace';
 
@@ -19,6 +19,8 @@ export function groupWorkspacesForSidebar(workspaces: ServerWorkspace[]): Sideba
     working: workspaces
       .filter((workspace) => workspace.kanbanColumn === 'WORKING')
       .sort(compareCreated),
-    done: workspaces.filter((workspace) => workspace.kanbanColumn === 'DONE').sort(compareActivity),
+    done: workspaces
+      .filter((workspace) => workspace.kanbanColumn === 'DONE')
+      .sort(compareDoneEntry),
   };
 }

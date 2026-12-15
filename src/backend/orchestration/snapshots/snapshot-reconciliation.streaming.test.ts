@@ -106,7 +106,12 @@ function makeService(
     workspaceMaintenanceService: {
       findActiveWithSessionsAndProject: vi.fn().mockResolvedValue(workspaces),
     },
-    workspaceSnapshotStore,
+    workspaceSnapshotStore:
+      'restoreDoneSince' in workspaceSnapshotStore
+        ? workspaceSnapshotStore
+        : Object.assign(workspaceSnapshotStore, {
+            restoreDoneSince: () => ({ accepted: false, changed: false, emitted: false }),
+          }),
   } as never);
 }
 

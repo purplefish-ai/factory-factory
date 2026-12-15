@@ -168,6 +168,7 @@ export const WorkspaceScalarFieldEnum = {
   linearIssueIdentifier: 'linearIssueIdentifier',
   linearIssueUrl: 'linearIssueUrl',
   defaultSessionProvider: 'defaultSessionProvider',
+  doneAt: 'doneAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
   periodicTaskId: 'periodicTaskId',

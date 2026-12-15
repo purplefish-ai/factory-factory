@@ -11,7 +11,7 @@ export type AttentionRow = Pick<
   WorkspaceSummary<string | Date>,
   'id' | 'createdAt' | 'kanbanColumn' | 'pendingRequestType' | 'waitingSince' | 'statusReason'
 > &
-  Partial<Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries'>>;
+  Partial<Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries' | 'doneSince'>>;
 
 export function questionStatus(session: SessionSummary | undefined | null) {
   if (session?.pendingRequestType !== 'user_question' || !session.pendingTarget) {
@@ -55,6 +55,16 @@ export function compareCreated(a: AttentionRow, b: AttentionRow) {
 export function compareActivity(a: AttentionRow, b: AttentionRow) {
   const activity = (row: AttentionRow) => time(row.lastActivityAt, time(row.createdAt, 0));
   return activity(b) - activity(a) || compareCreated(a, b);
+}
+
+/**
+ * Most recently moved into Done first. After a restart the entry is unknown, so
+ * the latest message stands in: a workspace reaches Done after its last turn.
+ */
+export function compareDoneEntry(a: AttentionRow, b: AttentionRow) {
+  const entered = (row: AttentionRow) =>
+    time(row.doneSince, time(row.lastActivityAt, time(row.createdAt, 0)));
+  return entered(b) - entered(a) || compareCreated(a, b);
 }
 
 function attentionTime(row: AttentionRow) {

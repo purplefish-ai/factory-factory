@@ -3,21 +3,12 @@ import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
   projectWorkspacePRCollection,
-  type WorkspacePRRow,
   workspacePrAccessor,
 } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import {
-  flattenWorkspaceRatchet,
-  type WorkspaceRatchetFields,
-  type WorkspaceRatchetRow,
-} from '@/backend/services/workspace/resources/workspace-ratchet.accessor';
-import {
-  flattenWorkspaceRunScript,
   type RunScriptCommandFields,
   type RunScriptExecutionFields,
   type RunScriptExecutionUpdate,
-  type WorkspaceRunScriptFields,
-  type WorkspaceRunScriptRow,
   workspaceRunScriptAccessor,
 } from '@/backend/services/workspace/resources/workspace-run-script.accessor';
 import type {
@@ -27,7 +18,7 @@ import type {
   WorkspaceStatusSnapshot,
   WorkspaceDeletionCapture,
 } from '@/backend/services/workspace/types';
-import type { RatchetState, RunScriptStatus, WorkspaceStatus } from '@/shared/core';
+import type { RunScriptStatus, WorkspaceStatus } from '@/shared/core';
 import {
   eventWorkspaceIdentitySchema,
   eventLaunchIdentifierSchema,
@@ -35,19 +26,19 @@ import {
 } from '@/shared/event-agent-launch';
 import type { WorkspaceInitGuard } from '@/shared/workspace-init-retry';
 import { selectWorkspacePR } from '@/shared/workspace-pr';
-import { Prisma, type Workspace, type WorkspacePRDiscovery } from '@prisma-gen/client';
+import { Prisma, type Workspace } from '@prisma-gen/client';
 import { retryableFailedWorkspace } from './workspace-archive-incomplete';
 import { workspaceChildOriginAccessor } from './workspace-child-origin.accessor';
 import { deleteWorkspace } from './workspace-delete.accessor';
 import {
-  projectWorkspaceFamily,
-  workspaceFamilyInclude,
-  type WorkspaceFamilyFields,
-} from './workspace-family-projection';
+  type Flattened,
+  flatten,
+  type SideTableInclude,
+  sideTables,
+} from './workspace-flattened-row';
 import { withWorkspaceInitGuard } from './workspace-init-guard';
 import type { CreateWorkspaceInput, UpdateWorkspaceInput } from './workspace-inputs';
 import { workspaceLaunchOriginAccessor } from './workspace-launch-origin.accessor';
-import { projectConversationSummary } from './workspace-metadata.accessor';
 import { flattenPRDiscovery } from './workspace-pr-discovery.accessor';
 
 /** Run-script process fields projected under their existing flat names. */
@@ -63,77 +54,6 @@ const STALE_PROVISIONING_THRESHOLD_MS = 10 * 60 * 1000; // 10 minutes
 interface FindByProjectIdFilters {
   excludeStatuses?: WorkspaceStatus[];
 }
-
-/** Flatten side-table inputs at the read boundary; Ratchet state is derived, never stored. */
-type Flattened<T> = Omit<
-  T,
-  | 'prMonitoring'
-  | 'prs'
-  | 'prDiscovery'
-  | 'runScript'
-  | '_count'
-  | 'conversationMetadata'
-  | 'parentWorkspace'
-> &
-  WorkspaceFamilyFields &
-  WorkspaceRatchetFields &
-  ReturnType<typeof projectWorkspacePRCollection> &
-  WorkspaceRunScriptFields & {
-    ratchetState: RatchetState;
-    conversationSummary: ReturnType<typeof projectConversationSummary>;
-  };
-
-function flatten<
-  T extends {
-    prMonitoring?: WorkspaceRatchetRow | null;
-    prs?: WorkspacePRRow[];
-    prDiscovery?: WorkspacePRDiscovery | null;
-    runScript?: WorkspaceRunScriptRow | null;
-    _count?: { prEvents: number; prDeliveries?: number; childWorkspaces?: number };
-    parentWorkspace?: Parameters<typeof projectWorkspaceFamily>[0]['parentWorkspace'];
-    conversationMetadata?: Parameters<typeof projectConversationSummary>[0];
-  },
->(row: T): Flattened<T> {
-  const {
-    prMonitoring,
-    prs = [],
-    prDiscovery,
-    runScript,
-    _count,
-    conversationMetadata,
-    parentWorkspace,
-    ...rest
-  } = row;
-  const ratchetFields = flattenWorkspaceRatchet(
-    prMonitoring,
-    _count?.prEvents ?? 0,
-    _count?.prDeliveries ?? 0
-  );
-  return {
-    ...rest,
-    ...projectWorkspaceFamily({ parentWorkspace, _count }),
-    conversationSummary: projectConversationSummary(conversationMetadata),
-    ...ratchetFields,
-    ...projectWorkspacePRCollection(prs, ratchetFields.ratchetEnabled, true),
-    ...flattenPRDiscovery(prDiscovery),
-    ...flattenWorkspaceRunScript(runScript),
-  };
-}
-
-/**
- * Included on every read that has to reproduce the old flat workspace shape.
- * The PR `observation` blob is omitted because flattening never projects it.
- */
-const sideTables = {
-  conversationMetadata: true,
-  prMonitoring: true,
-  prs: { orderBy: { id: 'asc' }, omit: { observation: true } },
-  prDiscovery: true,
-  runScript: true,
-  ...workspaceFamilyInclude,
-} satisfies Prisma.WorkspaceInclude;
-
-type SideTableInclude = typeof sideTables;
 
 /** Side-table reads and flattening for sibling accessors that project their own workspace shape. */
 export {
@@ -812,6 +732,15 @@ class WorkspaceAccessor {
    * Mark workspace as having had sessions (for kanban backlog/waiting distinction).
    * Uses atomic conditional update to prevent race conditions when multiple sessions start.
    */
+  /**
+   * Records when the board saw the workspace move into Done, or clears it. Raw
+   * SQL so the write leaves `updatedAt` alone: it is a board observation, not
+   * workspace activity, and must not fence names or delay the archive sweep.
+   */
+  async setDoneAt(id: string, doneAt: Date | null): Promise<void> {
+    await prisma.$executeRaw`UPDATE "Workspace" SET "doneAt" = ${doneAt} WHERE "id" = ${id}`;
+  }
+
   async markHasHadSessions(id: string): Promise<void> {
     await prisma.workspace.updateMany({
       where: { id, hasHadSessions: false },

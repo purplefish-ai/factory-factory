@@ -65,6 +65,7 @@ import {
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { workspaceMetadataTranscript } from '@/shared/workspace-metadata-transcript';
 import { dispatchBackgroundAction } from './background-action-dispatch.orchestrator';
+import { createDoneEntryWriter } from './snapshots/done-entry-persistence.orchestrator';
 export type BridgeServices = PRMonitoringServices & {
   workspaceMetadata?: {
     schedule(sessionId: string, initialOnly?: boolean): Promise<void>;
@@ -333,5 +334,6 @@ export function configureDomainBridges(services: BridgeServices): void {
         prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
       }),
     deriveSidebarStatus: (input) => deriveWorkspaceSidebarStatus(input),
+    persistDoneSince: createDoneEntryWriter(workspaceDataService, logger),
   });
 }

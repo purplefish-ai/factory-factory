@@ -31,4 +31,6 @@ export type ServerWorkspace = Pick<
   | 'creationSource'
   | 'statusReason'
 > &
-  Partial<Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries' | 'waitingSince'>>;
+  Partial<
+    Pick<WorkspaceSummary, 'lastActivityAt' | 'sessionSummaries' | 'waitingSince' | 'doneSince'>
+  >;
