@@ -63,6 +63,7 @@ describe('WorkspaceStatusIcon', () => {
     const working = renderToStaticMarkup(<WorkspaceStatusIcon isWorking />);
     expect(working).toContain('text-muted-foreground');
     expect(working).toContain('working-glow');
+    expect(working).not.toContain('animate-pulse');
     const idle = renderToStaticMarkup(<WorkspaceStatusIcon />);
     expect(idle).toContain('bg-muted-foreground/50');
     expect(idle).not.toContain('working-glow');
