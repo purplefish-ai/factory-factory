@@ -1,23 +1,23 @@
 import { expect, test } from '@playwright/test';
 import { selectedChatTab } from './conversation';
-import { escapeRegExp, launchWorkspace, openBoard, readSandbox } from './sandbox';
-
-/** The workspace's page, with or without the chat a waiting workspace opens at. */
-function workspacePage(url: string) {
-  const { origin, pathname } = new URL(url);
-  return new RegExp(`^${escapeRegExp(origin + pathname)}(?:\\?|$)`);
-}
+import { launchWorkspace, openBoard, readSandbox } from './sandbox';
 
 test('switch back and forth between workspaces with Mod+P', async ({ page }) => {
   await openBoard(page, readSandbox());
   await launchWorkspace(page, 'Quickwren first', /Quickwren/i);
   const idle = selectedChatTab(page, /^(Idle|Stopped)\b/);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const first = workspacePage(page.url());
+  // Completed answers link to the owning chat and reply, even when the initial
+  // launch opened a bare workspace URL. The switcher should follow the sidebar.
+  const firstLink = page.getByRole('link', { name: /Quickwren/i });
+  await expect(firstLink).toHaveAttribute('href', /\?session=.+&message=.+/);
+  const first = await firstLink.evaluate((link: HTMLAnchorElement) => link.href);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   await launchWorkspace(page, 'Quickmoth second', /Quickmoth/i);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const second = workspacePage(page.url());
+  const secondLink = page.getByRole('link', { name: /Quickmoth/i });
+  await expect(secondLink).toHaveAttribute('href', /\?session=.+&message=.+/);
+  const second = await secondLink.evaluate((link: HTMLAnchorElement) => link.href);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
   const options = switcher.getByRole('option');
