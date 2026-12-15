@@ -1,7 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
-import { hasShortcutHandler, registerShortcutHandler, triggerShortcut } from './shortcut-registry';
+import {
+  captureSidebarArrows,
+  hasShortcutHandler,
+  registerShortcutHandler,
+  triggerShortcut,
+} from './shortcut-registry';
 const cleanups: Array<() => void> = [];
 afterEach(() => {
   cleanups
@@ -39,6 +44,57 @@ it('does not swallow keys when an action declines or after its owner unmounts', 
   remove();
   expect(hasShortcutHandler('workspace.next')).toBe(false);
   expect(triggerShortcut('workspace.next')).toBe(false);
+});
+it.each([
+  '<textarea data-chat-composer>draft</textarea>',
+  '<textarea aria-label="Message"></textarea>',
+  '<div role="alertdialog" data-inline-prompt><input type="radio"></div>',
+  '<div class="xterm"><textarea></textarea></div>',
+  '<div role="dialog" data-workspace-sidebar><input></div>',
+  '<div contenteditable="true">editing</div>',
+  '<button role="combobox"></button>',
+])('routes Option arrows before the focused control can consume them in %s', (markup) => {
+  const next = vi.fn();
+  const previous = vi.fn();
+  cleanups.push(registerShortcutHandler('workspace.next', next));
+  cleanups.push(registerShortcutHandler('workspace.previous', previous));
+  const hideSidebar = captureSidebarArrows();
+  cleanups.push(hideSidebar);
+  document.body.innerHTML = markup;
+  const target = document.querySelector('input, textarea, [contenteditable], button')!;
+  const localHandler = vi.fn((event: Event) => event.stopPropagation());
+  target.addEventListener('keydown', localHandler);
+  const press = (key: string, repeat = false) =>
+    target.dispatchEvent(
+      new KeyboardEvent('keydown', { key, altKey: true, repeat, bubbles: true, cancelable: true })
+    );
+  expect(press('ArrowDown')).toBe(false);
+  expect(press('ArrowDown', true)).toBe(false);
+  expect(press('ArrowUp')).toBe(false);
+  expect(next).toHaveBeenCalledTimes(2);
+  expect(previous).toHaveBeenCalledOnce();
+  expect(localHandler).not.toHaveBeenCalled();
+  hideSidebar();
+  expect(press('ArrowDown')).toBe(true);
+  expect(localHandler).toHaveBeenCalledOnce();
+});
+it('leaves modal dialogs, composition and other arrow combinations alone', () => {
+  const next = vi.fn();
+  cleanups.push(registerShortcutHandler('workspace.next', next), captureSidebarArrows());
+  const chord = { key: 'ArrowDown', altKey: true };
+  document.body.innerHTML = '<div role="dialog"></div>';
+  expect(key(chord).defaultPrevented).toBe(false);
+  document.body.innerHTML = '<textarea data-chat-composer>draft</textarea>';
+  for (const modifier of [
+    { isComposing: true },
+    { shiftKey: true },
+    { metaKey: true },
+    { ctrlKey: true },
+    { altKey: false, shiftKey: true },
+  ]) {
+    expect(key({ ...chord, ...modifier }).defaultPrevented).toBe(false);
+  }
+  expect(next).not.toHaveBeenCalled();
 });
 it('does not approve while typing or when a dialog owns focus', () => {
   const approve = vi.fn();

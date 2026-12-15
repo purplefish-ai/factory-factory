@@ -41,12 +41,29 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   await expect(composer).not.toBeFocused();
   await page.keyboard.press('/');
   await expect(composer).toBeFocused();
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Shift+ArrowDown');
+  // Collapsing the sidebar gives Option arrows back to the editor.
+  const resizeSidebar = page.getByRole('button', { name: 'Resize sidebar' });
+  await page.keyboard.press('Control+b');
+  await expect(resizeSidebar).toHaveCount(0);
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(finch).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Control+b');
+  await expect(resizeSidebar).toBeVisible();
+  // Option arrows must keep working both while editing and after a draft is restored.
+  await page.keyboard.press('Alt+ArrowDown');
   await expect(page).toHaveURL((url) => url.pathname === second && url.searchParams.has('message'));
+  await expect(heron).toHaveAttribute('aria-current', 'page');
   await expect(composer).toBeFocused();
-  await page.keyboard.press('Shift+ArrowUp');
+  await page.getByRole('tab', { name: 'Terminal 1', exact: true }).click();
+  await page.getByRole('application', { name: 'Terminal' }).click();
+  await expect(page.locator('.xterm-helper-textarea')).toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL((url) => url.pathname === first && url.searchParams.has('message'));
+  await expect(composer).toHaveValue('Draft one');
+  await expect(composer).toBeFocused();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(heron).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('Shift+ArrowUp');
   await expect(composer).toHaveValue('Draft one');
   await sendMessage(page, 'ff-scenario:async-question');
   await expect(page.getByRole('form')).toBeVisible({ timeout: 30_000 });
@@ -67,6 +84,7 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   const wren = page.getByRole('link', { name: /Keywren/i });
   await finch.click();
   await expect(page.getByRole('form')).toBeFocused();
+  await page.getByRole('radio', { name: 'Approve wording', exact: true }).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(wren).toHaveAttribute('aria-current', 'page');
   await expect(composer).toBeFocused();
@@ -77,6 +95,15 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   await expect(wren).toHaveAttribute('aria-current', 'page');
   await expect(composer).toBeFocused();
   await page.keyboard.press('Alt+ArrowUp');
+  await expect(finch).toHaveAttribute('aria-current', 'page');
+  // A second press may arrive before the intermediate workspace renders.
+  await page.keyboard.down('Alt');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(heron).toHaveAttribute('aria-current', 'page');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.up('Alt');
   await expect(finch).toHaveAttribute('aria-current', 'page');
   await sidebar.getByRole('button', { name: 'Done', exact: true }).click();
 
