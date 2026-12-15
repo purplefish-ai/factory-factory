@@ -42,17 +42,25 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(second);
 
-  // From a focused terminal, ⌘ opens it (xterm leaves ⌘ chords to the browser) but Ctrl+P stays
-  // with the shell. Meta is pressed explicitly so this covers ⌘ on every platform.
+  // In a focused terminal Ctrl+P stays with the shell. On macOS ⌘P opens the switcher, since xterm
+  // leaves ⌘ chords to the browser, which would otherwise print.
   const terminal = page.locator('.xterm textarea').first();
-  await terminal.focus();
-  await page.keyboard.press('Meta+p');
-  await expect(switcher).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(switcher).toBeHidden();
+  const mac = await page.evaluate(() => /mac/i.test(navigator.platform));
+  if (mac) {
+    await terminal.focus();
+    await page.keyboard.press('Meta+p');
+    await expect(switcher).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(switcher).toBeHidden();
+  }
   await terminal.focus();
   await page.keyboard.press('Control+p');
+  // Let a render that would open the dialog happen before asserting that none did.
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  );
   await expect(switcher).toBeHidden();
+  await expect(terminal).toBeFocused();
 
   // A second press closes it without navigating.
   await page.keyboard.press('ControlOrMeta+p');

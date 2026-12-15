@@ -7,6 +7,7 @@ import {
   isShortcutBlocked,
   matchesShortcut,
   SHORTCUTS,
+  setShortcutEnvironmentForTesting,
   type ShortcutEnvironment,
 } from './keyboard-shortcuts';
 
@@ -14,6 +15,7 @@ const browser: ShortcutEnvironment = { platform: 'other' };
 const mac: ShortcutEnvironment = { platform: 'mac' };
 afterEach(() => {
   document.body.innerHTML = '';
+  setShortcutEnvironmentForTesting(null);
 });
 
 describe('shortcut definitions', () => {
@@ -188,8 +190,12 @@ describe('shortcut focus guards', () => {
         switcher
       )
     ).toBe(true);
-    // xterm leaves ⌘ chords to the browser, so ⌘P must not fall through to Print.
+    // On macOS xterm leaves ⌘ chords to the browser, so ⌘P must not fall through to Print.
+    setShortcutEnvironmentForTesting(mac);
     expect(isShortcutBlocked(dispatch('<div class="xterm"></div>', chord), switcher)).toBe(false);
+    // Elsewhere Meta is the Super or Windows key, which the terminal keeps.
+    setShortcutEnvironmentForTesting(browser);
+    expect(isShortcutBlocked(dispatch('<div class="xterm"></div>', chord), switcher)).toBe(true);
   });
   it('ignores composition, repeats and already handled keys', () => {
     expect(
