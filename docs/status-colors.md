@@ -29,7 +29,7 @@ block, because a light-block declaration outranks `.dark`.
 | Tone        | Used for                                  |
 | ----------- | ----------------------------------------- |
 | `neutral`   | Idle, draft, unknown, archived            |
-| `working`   | Live agent or setup work (the only pulse) |
+| `working`   | Live agent or setup work (the only glow)  |
 | `waiting`   | CI running, checking a PR, queued updates |
 | `attention` | User actions, including PR decisions      |
 | `success`   | Passing CI and granted approvals          |
@@ -47,10 +47,12 @@ permission request or plan approval highlights that count.
 Reserve the neutral row background for selection. Factory uses yellow for a
 decision or request, with a darker gold for readable light-mode text. Other
 schemes supply their own `attention` colors. Use orange for a caution and red
-for a failure. The sidebar shows a muted waveform only while an agent works.
-Setup, passive CI checks and queued delivery alone show no waveform. Done uses a
-muted check. Compact indicators use distinct icons with accessible labels, so
-their meaning survives monochrome display. Review surfaces never show raw GitHub
+for a failure. The sidebar shows a waveform only while an agent works: a bright
+icon breathing the brand glow of the CI-fix tab's processing border
+(`WORKING_GLOW_CLASS`), so live work never reads as an idle gray glyph. Setup,
+passive CI checks and queued delivery alone show no waveform. Done uses a muted
+check. Compact indicators use distinct icons with accessible labels, so their
+meaning survives monochrome display. Review surfaces never show raw GitHub
 enums.
 
 A session blocked on the user shows the same icon, from
@@ -63,10 +65,10 @@ has a pending request, not while it waits on CI or a merge. `PendingRequestIcon`
 tone where no status component does already. Each request kind keeps one icon; a
 mix of kinds or an unknown kind uses the `attention` tone's own bell.
 
-An async question keeps the request icon alongside a muted waveform while the
-same chat works. The waveform disappears independently when the work finishes. A
-blocking prompt alone never shows it. A separate blue dot beside the workspace
-name uses the `info` token (`bg-info`) for an unread chat request,
+An async question keeps the request icon alongside the glowing waveform while
+the same chat works. The waveform disappears independently when the work
+finishes. A blocking prompt alone never shows it. A separate blue dot beside the
+workspace name uses the `info` token (`bg-info`) for an unread chat request,
 model-suggested action (`TURN_ACTION`), or session error. Opening the chat
 clears only the blue dot. Workspace and PR statuses alone never show an unread
 dot.

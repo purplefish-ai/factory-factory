@@ -1,6 +1,10 @@
 import type { Icon } from '@phosphor-icons/react/dist/lib/types';
 import type { ComponentProps, ReactNode } from 'react';
-import { getStatusToneStyle, type StatusTone } from '@/client/lib/status-tones';
+import {
+  getStatusToneMotionClass,
+  getStatusToneStyle,
+  type StatusTone,
+} from '@/client/lib/status-tones';
 import { cn } from '@/lib/utils';
 
 const DOT_SIZES = { xs: 'size-1.5', sm: 'size-2', md: 'size-2.5' } as const;
@@ -23,7 +27,7 @@ export function StatusDot({ tone, pulse, size = 'sm', label, className }: Status
     'inline-block shrink-0 rounded-full',
     DOT_SIZES[size],
     style.dot,
-    (pulse ?? style.pulse) && 'animate-pulse motion-reduce:animate-none',
+    getStatusToneMotionClass(tone, pulse ?? style.pulse),
     className
   );
   if (label) {
@@ -59,7 +63,7 @@ export function StatusIcon({ tone, icon, pulse, className }: StatusIconProps) {
       className={cn(
         'size-3.5 shrink-0',
         style.text,
-        (pulse ?? style.pulse) && 'animate-pulse motion-reduce:animate-none',
+        getStatusToneMotionClass(tone, pulse ?? style.pulse),
         className
       )}
     />
