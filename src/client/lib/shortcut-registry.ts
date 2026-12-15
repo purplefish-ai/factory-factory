@@ -1,6 +1,7 @@
 import {
   getShortcut,
   getShortcutEnvironment,
+  getSidebarArrowShortcut,
   isShortcutBlocked,
   matchesShortcut,
   type ShortcutId,
@@ -62,6 +63,19 @@ function handleKeyDown(event: KeyboardEvent) {
   }
 }
 
+/** Run before xterm and composer palettes can consume the arrow or send it to the shell. */
+export function captureSidebarArrows() {
+  function capture(event: KeyboardEvent) {
+    const id = getSidebarArrowShortcut(event);
+    if (id && triggerShortcut(id, event)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }
+  window.addEventListener('keydown', capture, true);
+  return () => window.removeEventListener('keydown', capture, true);
+}
+
 function updateListener() {
   if (typeof window === 'undefined') {
     return;
@@ -106,13 +120,13 @@ export function hasShortcutHandler(id: ShortcutId): boolean {
   return Boolean(currentRegistration(id));
 }
 
-/** Runs a shortcut's current handler without a key press, as ⌘K commands do. */
-export function triggerShortcut(id: ShortcutId): boolean {
+/** Runs a shortcut's current handler, optionally without a key press for ⌘K commands. */
+export function triggerShortcut(id: ShortcutId, event?: KeyboardEvent): boolean {
   const registration = currentRegistration(id);
   if (!registration) {
     return false;
   }
-  return registration.handler() !== false;
+  return registration.handler(event) !== false;
 }
 
 export function subscribeToShortcutHandlers(listener: () => void): () => void {

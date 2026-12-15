@@ -26,11 +26,14 @@ Marking done leaves the conversation, files, running processes and PRs intact.
 Archive separately when you want to remove the workspace.
 
 Use `Alt+↑` or `Alt+↓` (Option on Mac) to move one row through Needs attention,
-Working and Done. `Shift+↑` and `Shift+↓` also work. If answering moves a
-workspace to Working, the next step starts there. Use `Alt+Shift+↑` or
-`Alt+Shift+↓` to step through Needs attention. `Alt+Shift+Enter` marks the
-current item done and advances to the next one. These shortcuts work in an empty
-composer. With a draft, press `Esc` first to leave it intact.
+Working and Done. With the sidebar open, you can switch directly from a draft,
+an inline prompt or the terminal. Your chat draft stays in its workspace. If
+answering moves a workspace to Working, the next step starts there.
+
+Use `Shift+↑` or `Shift+↓` as an alternative, or `Alt+Shift+↑` or `Alt+Shift+↓`
+to step through Needs attention. `Alt+Shift+Enter` marks the current item done
+and advances to the next one. These Shift shortcuts work in an empty composer.
+With a draft, press `Esc` first to use them.
 
 When you ask the agent to merge a PR, a confirmed merge can move the workspace
 to Done once no chat is starting or working and no manual step remains. Routine

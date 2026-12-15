@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useMarkAttentionDone } from '@/client/components/mark-attention-done';
 import {
@@ -36,26 +36,33 @@ function useWorkspaceShortcuts() {
     () => getSidebarWorkspaceOrder(serverWorkspaces ?? []),
     [serverWorkspaces]
   );
-  const openWorkspace = (workspaceId: string | null) => {
+  // Repeats can beat the route render. Any committed navigation, including a
+  // link to another chat in the same workspace, supersedes the requested row.
+  const { key: navigationKey } = useLocation();
+  const stepFrom = useRef(currentWorkspaceId);
+  useLayoutEffect(() => {
+    stepFrom.current = currentWorkspaceId;
+  }, [currentWorkspaceId, navigationKey]);
+  const step = (direction: 1 | -1) => {
+    const workspaceId = getAdjacentWorkspaceId(
+      ordered.map((workspace) => workspace.id),
+      stepFrom.current,
+      direction
+    );
     const workspace = ordered.find((item) => item.id === workspaceId);
     if (!workspace) {
       return false;
     }
+    stepFrom.current = workspace.id;
     void navigate(getWorkspacePath(slug, workspace));
     return true;
   };
-  const step = (direction: 1 | -1) =>
-    openWorkspace(
-      getAdjacentWorkspaceId(
-        ordered.map((workspace) => workspace.id),
-        currentWorkspaceId,
-        direction
-      )
-    );
   const hasWorkspaces = Boolean(slug) && ordered.length > 0;
 
-  useShortcut('workspace.next', () => step(1), hasWorkspaces);
-  useShortcut('workspace.previous', () => step(-1), hasWorkspaces);
+  const canStep = hasWorkspaces && (ordered.length > 1 || ordered[0]?.id !== currentWorkspaceId);
+  useShortcut('workspace.next', () => step(1), canStep);
+  useShortcut('workspace.previous', () => step(-1), canStep);
+
   const stepAttention = (direction: 1 | -1) => {
     const next = getAdjacentAttentionTarget(
       ordered,
