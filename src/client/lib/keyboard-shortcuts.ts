@@ -139,7 +139,12 @@ function blocksNativeShortcutContext(
   if (!(event.metaKey || event.ctrlKey) && target.closest(WIDGET_SELECTOR)) {
     return true;
   }
-  return !definition.allowInTerminal && Boolean(target.closest(TERMINAL_SELECTOR));
+  // On macOS xterm never sends ⌘ chords to the shell, so they stay app
+  // shortcuts there; yielding would hand ⌘P to the browser's Print.
+  const commandOnMac = event.metaKey && getShortcutEnvironment().platform === 'mac';
+  return (
+    !(definition.allowInTerminal || commandOnMac) && Boolean(target.closest(TERMINAL_SELECTOR))
+  );
 }
 
 /**

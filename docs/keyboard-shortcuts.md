@@ -10,8 +10,8 @@ Commands share handlers with keyboard shortcuts.
   order, so `⌘P` then `Enter` returns to the previous workspace. Typing filters
   by name, branch, issue identifier or PR number, including fuzzy name matches
   such as `fxlg` for "Fix login". Press `⌘P` again or `Esc` to close. The
-  shortcut replaces the browser's Print. Inside a focused terminal, Ctrl+P stays
-  with the shell.
+  shortcut replaces the browser's Print. In a focused terminal `⌘P` still opens
+  the switcher, but Ctrl+P stays with the shell.
 - `Alt+↑` and `Alt+↓` (Option on Mac) move one row up or down through Needs
   attention, Working and Done in sidebar order, wrapping at either end. With the
   sidebar open, these work even in drafts, inline prompts, menus and terminals.
