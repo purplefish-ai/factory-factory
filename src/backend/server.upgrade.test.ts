@@ -892,6 +892,21 @@ describe('server websocket upgrade routing', () => {
     expect(apiResponse.status).toBe(404);
   });
 
+  it('answers 404 for a missing hashed asset instead of the SPA fallback', async () => {
+    const frontendStaticPath = createStaticFrontendDir({ withIndex: true });
+    const server = createTestServer(createTestApplication({ frontendStaticPath }));
+
+    const get = (path: string) => sendTestRequest(server.getHttpServer(), { path });
+    const missing = await get('/assets/file-viewer-OldHash.js');
+    const present = await get('/assets/app.js');
+
+    expect(missing.status).toBe(404);
+    expect(missing.text).not.toContain('factory-factory');
+    expect(missing.headers['cache-control']).toBe('no-store');
+    expect(present.status).toBe(200);
+    expect(present.text).toContain('console.log("test")');
+  });
+
   it('routes /proxy links to port sharing instead of the SPA fallback', async () => {
     const frontendStaticPath = createStaticFrontendDir({ withIndex: true });
     const server = createTestServer(createTestApplication({ frontendStaticPath }));
