@@ -7,11 +7,11 @@ line shows the question or action. Select the workspace to go to the chat that
 needs you. Answer there. The workspace moves as soon as the request clears and
 your chat stays open.
 
-Use `Shift+↑` or `Shift+↓` to move one row from the workspace's current position
-in the sidebar. If answering moves it to Working, the next step starts there.
-Use `Alt+Shift+↑` or `Alt+Shift+↓` to step through Needs attention, including
-recovery steps and decisions. These shortcuts work in the empty composer. With a
-draft, press `Esc` first to leave it intact.
+Use `Alt+↑` or `Alt+↓` (Option on Mac) to move one row through all three sidebar
+groups. `Shift+↑` and `Shift+↓` also work. If answering moves a workspace to
+Working, the next step starts there. Use `Alt+Shift+↑` or `Alt+Shift+↓` to step
+through Needs attention, including recovery steps and decisions. These shortcuts
+work in the empty composer. With a draft, press `Esc` first to leave it intact.
 
 - **Needs attention** shows the oldest outstanding request first. Opening a
   request clears its blue dot in this browser without moving it. A new request

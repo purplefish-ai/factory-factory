@@ -5,8 +5,9 @@ macOS, `Ctrl+K` elsewhere) also lists commands available on the current screen.
 Commands share handlers with keyboard shortcuts.
 
 - `⌘B` / `Ctrl+B`: toggle the sidebar.
-- `Shift+↑` and `Shift+↓` move one workspace up or down in the current sidebar
-  order. Outside text fields, `Alt+↑` and `Alt+↓` also work.
+- `Alt+↑` and `Alt+↓` (Option on Mac) move one row up or down through Needs
+  attention, Working and Done in sidebar order, wrapping at either end.
+  `Shift+↑` and `Shift+↓` do the same.
 - `Alt+Shift+↑` and `Alt+Shift+↓` visit the previous or next item in Needs
   attention, including recovery steps and other chats in the current workspace.
 - `Alt+[` / `Alt+]`: previous / next chat.
@@ -32,14 +33,14 @@ and the mobile tool switcher, use the shadcn `Tabs` (Radix).
 `factory/no-raw-tab-role` rejects `role="tab"` and `role="tablist"` written
 anywhere else ([rule](../lint-rules/rules/no-raw-tab-role.mjs)).
 
-The Shift arrow shortcuts work in an empty chat composer. With text or an
-attachment in the draft, the arrows keep their normal editing behavior. Plain
-keys yield to text fields, typeahead widgets and modal dialogs. `?` and `/`
-remain available on ordinary buttons and links. Alt arrows and Alt brackets
-yield to text fields for paragraph navigation and punctuation entry. Navigation
-keys yield to terminals, where search and sidebar toggling remain available.
-Review approval requires Shift+A. Modifier combinations such as `⌘D` do not
-invoke review actions.
+All workspace arrow shortcuts work in an empty chat composer. With text or an
+attachment in the draft, the arrows keep their normal editing behavior. Press
+`Esc` to leave the draft intact before switching workspaces. Plain keys yield to
+text fields, typeahead widgets and modal dialogs. `?` and `/` remain available
+on ordinary buttons and links. Alt brackets yield to text fields for punctuation
+entry. Navigation keys yield to terminals, where search and sidebar toggling
+remain available. Review approval requires Shift+A. Modifier combinations such
+as `⌘D` do not invoke review actions.
 
 Definitions live in `src/client/lib/shortcut-definitions.ts`; matching, platform
 labels and context guards are in `keyboard-shortcuts.ts`. Feature handlers

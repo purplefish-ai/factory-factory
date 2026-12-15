@@ -77,12 +77,13 @@ function dispatch(markup: string, options: KeyboardEventInit = {}) {
 
 describe('shortcut focus guards', () => {
   it.each([
-    ['workspace.next', 'ArrowDown', false],
-    ['workspace.previous', 'ArrowUp', false],
-    ['workspace.nextNeedsInput', 'ArrowDown', true],
-    ['workspace.previousNeedsInput', 'ArrowUp', true],
-  ] as const)('allows %s from an empty chat composer only', (id, key, altKey) => {
-    const chord = { key, altKey, shiftKey: true };
+    ['workspace.next', { key: 'ArrowDown', altKey: true }],
+    ['workspace.previous', { key: 'ArrowUp', altKey: true }],
+    ['workspace.next', { key: 'ArrowDown', shiftKey: true }],
+    ['workspace.previous', { key: 'ArrowUp', shiftKey: true }],
+    ['workspace.nextNeedsInput', { key: 'ArrowDown', altKey: true, shiftKey: true }],
+    ['workspace.previousNeedsInput', { key: 'ArrowUp', altKey: true, shiftKey: true }],
+  ] as const)('allows %s (%o) from an empty chat composer only', (id, chord) => {
     const event = dispatch('<textarea data-chat-composer></textarea>', chord);
     expect(matchesShortcut(event, id, browser)).toBe(true);
     expect(isShortcutBlocked(event, getShortcut(id))).toBe(false);
@@ -96,15 +97,12 @@ describe('shortcut focus guards', () => {
     }
   });
 
-  it('keeps paragraph movement and ordinary arrows in the composer', () => {
-    const event = dispatch('<textarea data-chat-composer></textarea>', {
-      key: 'ArrowDown',
-      altKey: true,
-    });
-    expect(matchesShortcut(event, 'workspace.next')).toBe(true);
-    expect(isShortcutBlocked(event, getShortcut('workspace.next'))).toBe(true);
+  it('keeps ordinary arrows in the composer', () => {
     expect(
       matchesShortcut(new KeyboardEvent('keydown', { key: 'ArrowDown' }), 'workspace.next')
+    ).toBe(false);
+    expect(
+      matchesShortcut(new KeyboardEvent('keydown', { key: 'ArrowUp' }), 'workspace.previous')
     ).toBe(false);
   });
 
@@ -127,17 +125,6 @@ describe('shortcut focus guards', () => {
     document.querySelector('[data-inline-prompt]')!.dispatchEvent(nested);
     expect(isShortcutBlocked(nested, next)).toBe(true);
   });
-  it.each(['workspace.next', 'workspace.previous', 'workspace.nextNeedsInput'] as const)(
-    'leaves native paragraph navigation to text fields for %s',
-    (id) => {
-      expect(
-        isShortcutBlocked(
-          dispatch('<textarea />', { key: 'ArrowDown', altKey: true }),
-          getShortcut(id)
-        )
-      ).toBe(true);
-    }
-  );
   it.each([
     '<input />',
     '<textarea />',
