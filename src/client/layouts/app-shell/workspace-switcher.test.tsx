@@ -166,4 +166,6 @@ it('shows loading, then a retryable error, instead of claiming there are no work
 
   await act(() => root.render(tree('beta')));
   expect(options().map((option) => option.name)).toEqual(['Gamma docs', 'Alpha login fix']);
+  // The filter that replaces the error takes focus, so typing works at once.
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Filter workspaces');
 });

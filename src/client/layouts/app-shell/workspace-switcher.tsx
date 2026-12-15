@@ -191,6 +191,8 @@ export function WorkspaceSwitcher() {
                 setQuery(next);
                 setSelected('');
               }}
+              // Also when the list arrives after opening, replacing the loading state.
+              autoFocus
               maxLength={200}
               placeholder="Switch to workspace…"
               aria-label="Filter workspaces"
