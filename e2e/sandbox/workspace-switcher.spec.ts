@@ -7,11 +7,17 @@ test('switch back and forth between workspaces with Mod+P', async ({ page }) => 
   await launchWorkspace(page, 'Quickwren first', /Quickwren/i);
   const idle = selectedChatTab(page, /^(Idle|Stopped)\b/);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const first = page.url();
+  // Completed answers link to the owning chat and reply, even when the initial
+  // launch opened a bare workspace URL. The switcher should follow the sidebar.
+  const firstLink = page.getByRole('link', { name: /Quickwren/i });
+  await expect(firstLink).toHaveAttribute('href', /\?session=.+&message=.+/);
+  const first = await firstLink.evaluate((link: HTMLAnchorElement) => link.href);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   await launchWorkspace(page, 'Quickmoth second', /Quickmoth/i);
   await expect(idle).toBeVisible({ timeout: 30_000 });
-  const second = page.url();
+  const secondLink = page.getByRole('link', { name: /Quickmoth/i });
+  await expect(secondLink).toHaveAttribute('href', /\?session=.+&message=.+/);
+  const second = await secondLink.evaluate((link: HTMLAnchorElement) => link.href);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   const switcher = page.getByRole('dialog', { name: 'Switch workspace' });
   const options = switcher.getByRole('option');

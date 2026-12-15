@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useMarkAttentionDone } from '@/client/components/mark-attention-done';
 import {
@@ -36,12 +36,13 @@ function useWorkspaceShortcuts() {
     () => getSidebarWorkspaceOrder(serverWorkspaces ?? []),
     [serverWorkspaces]
   );
-  // Key repeats can beat the route render. Keep the requested row through
-  // unrelated sidebar updates, then follow the route again once it changes.
+  // Repeats can beat the route render. Any committed navigation, including a
+  // link to another chat in the same workspace, supersedes the requested row.
+  const { key: navigationKey } = useLocation();
   const stepFrom = useRef(currentWorkspaceId);
   useLayoutEffect(() => {
     stepFrom.current = currentWorkspaceId;
-  }, [currentWorkspaceId]);
+  }, [currentWorkspaceId, navigationKey]);
   const step = (direction: 1 | -1) => {
     const workspaceId = getAdjacentWorkspaceId(
       ordered.map((workspace) => workspace.id),
