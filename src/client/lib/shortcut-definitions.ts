@@ -96,14 +96,14 @@ export const SHORTCUTS = [
   {
     id: 'workspace.switch',
     scope: 'navigation',
-    description: 'Switch workspace',
+    description: 'Switch workspace or project',
     chords: [{ key: 'p', mod: true }],
     context: 'anywhere',
     allowInDialog: true,
     command: {
-      label: 'Switch workspace',
+      label: 'Switch workspace or project',
       section: 'Go to',
-      keywords: ['open', 'jump', 'find', 'recent', 'quick'],
+      keywords: ['open', 'jump', 'find', 'recent', 'quick', 'project'],
     },
   },
   {

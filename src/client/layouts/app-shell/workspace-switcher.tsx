@@ -1,14 +1,23 @@
+import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowClockwise';
 import { ArrowElbowDownLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowElbowDownLeft';
+import { FolderSimpleIcon } from '@phosphor-icons/react/dist/csr/FolderSimple';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { Loading } from '@/client/components/loading';
 import { QueryErrorState } from '@/client/components/query-error-state';
-import { useNavigationProjects, useNavigationWorkspaces } from '@/client/features/navigation';
+import { STALE_TIME_MS } from '@/client/data/query-options';
+import { useProjectWorkspaceQueries } from '@/client/data/use-project-workspace-query';
+import {
+  useNavigationActions,
+  useNavigationProjects,
+  useNavigationWorkspaces,
+} from '@/client/features/navigation';
 import { highlightSearchText } from '@/client/features/search';
 import { useShortcut } from '@/client/features/shortcuts';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import { formatShortcut } from '@/client/lib/keyboard-shortcuts';
+import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { workspaceAction } from '@/client/lib/workspace-attention';
 import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import {
@@ -21,16 +30,21 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { ServerWorkspace } from './sidebar-workspace';
 import { WorkspaceStatus } from './workspace-item-content';
-import { getWorkspaceSwitcherSections, recordRecentWorkspace } from './workspace-switcher-items';
+import {
+  getSwitcherSections,
+  recordRecentWorkspace,
+  type SwitcherItem,
+  type SwitcherProjectWorkspaces,
+} from './workspace-switcher-items';
 
-const RECENT_KEY_PREFIX = 'ff:recent-workspaces:';
+const RECENT_KEY = 'ff:recent-workspaces';
 const RecentWorkspacesSchema = z.array(z.string());
 const noRecent: readonly string[] = [];
 
-/** Remembers the order this project's workspaces were opened in, most recent first. */
-function useRecentWorkspaces(projectId: string | undefined, currentWorkspaceId?: string) {
+/** Remembers the order workspaces were opened in across projects, most recent first. */
+function useRecentWorkspaces(currentWorkspaceId: string | undefined) {
   const [recentIds, setRecentIds] = usePersistedState<readonly string[]>(
-    projectId ? `${RECENT_KEY_PREFIX}${projectId}` : null,
+    RECENT_KEY,
     RecentWorkspacesSchema,
     noRecent
   );
@@ -65,15 +79,63 @@ function branchAddsNothing(branch: string | null, name: string): boolean {
   return branch === null || words(branch) === words(name);
 }
 
-function SwitcherRow({
-  workspace,
+/**
+ * Every project with its workspaces: the selected one's live list, and the
+ * others' lists, fetched while the switcher is open.
+ */
+function useSwitcherProjects(open: boolean): SwitcherProjectWorkspaces[] | undefined {
+  const { projects, selectedProjectId } = useNavigationProjects();
+  const { serverWorkspaces, serverWorkspacesError } = useNavigationWorkspaces();
+  const otherIds = useMemo(
+    () =>
+      (projects ?? []).filter((project) => project.id !== selectedProjectId).map(({ id }) => id),
+    [projects, selectedProjectId]
+  );
+  const others = useProjectWorkspaceQueries(otherIds, {
+    enabled: open,
+    staleTime: STALE_TIME_MS.workspaceContext,
+  });
+  if (!projects) {
+    return undefined;
+  }
+  return projects.map((project) => {
+    if (project.id === selectedProjectId) {
+      return {
+        project,
+        workspaces: serverWorkspaces,
+        ...(serverWorkspacesError ? { error: serverWorkspacesError } : {}),
+      };
+    }
+    const result = others[otherIds.indexOf(project.id)];
+    return {
+      project,
+      workspaces: result?.data?.workspaces,
+      ...(result?.isError
+        ? {
+            error: {
+              message: result.error.message,
+              retry: () => {
+                void result.refetch();
+              },
+            },
+          }
+        : {}),
+    };
+  });
+}
+
+function WorkspaceRow({
+  item,
   query,
+  showProject,
   onSelect,
 }: {
-  workspace: ServerWorkspace;
+  item: Extract<SwitcherItem, { kind: 'workspace' }>;
   query: string;
-  onSelect: (workspace: ServerWorkspace) => void;
+  showProject: boolean;
+  onSelect: (item: SwitcherItem) => void;
 }) {
+  const { workspace, project } = item;
   const detail =
     workspaceAction(workspace).text ??
     workspace.conversationSummary?.sidebarSummary ??
@@ -81,8 +143,8 @@ function SwitcherRow({
   const prNumber = workspace.selectedPr?.number ?? workspace.prNumber;
   return (
     <CommandItem
-      value={workspace.id}
-      onSelect={() => onSelect(workspace)}
+      value={item.key}
+      onSelect={() => onSelect(item)}
       className="group min-h-11 cursor-pointer gap-3 rounded-lg px-3 py-2"
     >
       <WorkspaceStatus workspace={workspace} />
@@ -96,26 +158,132 @@ function SwitcherRow({
           </span>
         )}
       </span>
+      {showProject && (
+        <span className="max-w-32 shrink-0 truncate text-2xs text-muted-foreground">
+          <MatchedText text={project.name} query={query} />
+        </span>
+      )}
       {prNumber && <span className="shrink-0 text-2xs text-muted-foreground">#{prNumber}</span>}
       <ArrowElbowDownLeftIcon className="hidden size-3.5 shrink-0 text-muted-foreground group-data-[selected=true]:sm:block" />
     </CommandItem>
   );
 }
 
+/** "2 need attention · 3 working", or "Open board" when nothing is active. */
+function projectSummary(workspaces: readonly ServerWorkspace[] = []): string {
+  const waiting = workspaces.filter((workspace) => workspace.kanbanColumn === 'WAITING').length;
+  const working = workspaces.filter((workspace) => workspace.kanbanColumn === 'WORKING').length;
+  const parts = [
+    waiting ? `${waiting} need${waiting === 1 ? 's' : ''} attention` : null,
+    working ? `${working} working` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : 'Open board';
+}
+
+function ProjectRow({
+  item,
+  query,
+  onSelect,
+}: {
+  item: Extract<SwitcherItem, { kind: 'project' | 'retry' }>;
+  query: string;
+  onSelect: (item: SwitcherItem) => void;
+}) {
+  const retry = item.kind === 'retry';
+  return (
+    <CommandItem
+      value={item.key}
+      onSelect={() => onSelect(item)}
+      className="group min-h-11 cursor-pointer gap-3 rounded-lg px-3 py-2"
+    >
+      {retry ? (
+        <ArrowClockwiseIcon className="size-4 shrink-0 text-danger" aria-hidden="true" />
+      ) : (
+        <FolderSimpleIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm">
+          {retry ? (
+            "Couldn't load workspaces. Retry"
+          ) : (
+            <MatchedText text={item.project.name} query={query} />
+          )}
+        </span>
+        {!retry && (
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            {projectSummary(item.workspaces)}
+          </span>
+        )}
+      </span>
+      <ArrowElbowDownLeftIcon className="hidden size-3.5 shrink-0 text-muted-foreground group-data-[selected=true]:sm:block" />
+    </CommandItem>
+  );
+}
+
+function SwitcherList({
+  sections,
+  query,
+  currentProjectId,
+  onSelect,
+}: {
+  sections: ReturnType<typeof getSwitcherSections>;
+  query: string;
+  currentProjectId: string | undefined;
+  onSelect: (item: SwitcherItem) => void;
+}) {
+  if (sections.length === 0) {
+    return (
+      <p
+        role="status"
+        className="flex min-h-20 items-center justify-center text-sm text-muted-foreground"
+      >
+        {query.trim() ? 'Nothing matches' : 'No other workspaces or projects yet'}
+      </p>
+    );
+  }
+  return sections.map((section) => (
+    <CommandGroup key={section.key} heading={section.label} className="p-0">
+      {section.loading && (
+        <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+          Loading workspaces…
+        </p>
+      )}
+      {section.items.map((item) =>
+        item.kind === 'workspace' ? (
+          <WorkspaceRow
+            key={item.key}
+            item={item}
+            query={query}
+            // Mixed lists name each row's project unless it is the current one.
+            showProject={
+              (section.key === 'recent' || section.key === 'matches') &&
+              item.project.id !== currentProjectId
+            }
+            onSelect={onSelect}
+          />
+        ) : (
+          <ProjectRow key={item.key} item={item} query={query} onSelect={onSelect} />
+        )
+      )}
+    </CommandGroup>
+  ));
+}
+
 /**
- * ⌘P / Ctrl+P: jump to another workspace in the selected project. Recently
- * visited workspaces come first, so ⌘P then Enter returns to the previous one.
+ * ⌘P / Ctrl+P: jump to any workspace or project. Recently visited workspaces
+ * come first, across projects, so ⌘P then Enter returns to the previous one.
  */
 export function WorkspaceSwitcher() {
   const navigate = useNavigate();
-  const { selectedProjectId, selectedProjectSlug } = useNavigationProjects();
-  const { serverWorkspaces, serverWorkspacesError, currentWorkspaceId } = useNavigationWorkspaces();
-  const slug = selectedProjectId ? selectedProjectSlug : '';
-  const recentIds = useRecentWorkspaces(selectedProjectId, currentWorkspaceId);
+  const { projectsError, selectedProjectId } = useNavigationProjects();
+  const { refetchProjects } = useNavigationActions();
+  const { currentWorkspaceId } = useNavigationWorkspaces();
+  const recentIds = useRecentWorkspaces(currentWorkspaceId);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState('');
-  // The workspace just chosen; its page places focus, not the closing dialog.
+  const switcherProjects = useSwitcherProjects(open);
+  // The workspace or project just chosen; its page places focus, not the closing dialog.
   const navigatedRef = useRef(false);
 
   const setSwitcherOpen = (value: boolean) => {
@@ -123,27 +291,34 @@ export function WorkspaceSwitcher() {
     setQuery('');
     setSelected('');
   };
-  useShortcut('workspace.switch', () => setSwitcherOpen(!open), Boolean(slug));
+  // Always available, so an early ⌘P shows the projects loading rather than printing.
+  useShortcut('workspace.switch', () => setSwitcherOpen(!open));
 
-  const sections = useMemo(
-    () =>
-      open && serverWorkspaces
-        ? getWorkspaceSwitcherSections(serverWorkspaces, {
-            query,
-            recentIds,
-            currentWorkspaceId,
-          })
-        : [],
-    [open, serverWorkspaces, query, recentIds, currentWorkspaceId]
-  );
+  const sections =
+    open && switcherProjects
+      ? getSwitcherSections(switcherProjects, {
+          query,
+          recentIds,
+          currentProjectId: selectedProjectId,
+          currentWorkspaceId,
+        })
+      : [];
   // Live status updates keep the highlighted row; a new query starts at the top.
-  const ids = sections.flatMap((section) => section.workspaces.map((workspace) => workspace.id));
-  const value = ids.includes(selected) ? selected : (ids[0] ?? '');
+  const keys = sections.flatMap((section) => section.items.map((item) => item.key));
+  const value = keys.includes(selected) ? selected : (keys[0] ?? '');
 
-  const openWorkspace = (workspace: ServerWorkspace) => {
+  const choose = (item: SwitcherItem) => {
+    if (item.kind === 'retry') {
+      item.retry();
+      return;
+    }
     navigatedRef.current = true;
     setSwitcherOpen(false);
-    void navigate(getWorkspacePath(slug, workspace));
+    void navigate(
+      item.kind === 'workspace'
+        ? getWorkspacePath(item.project.slug, item.workspace)
+        : getProjectSectionPath(item.project.slug, 'workspaces')
+    );
   };
 
   return (
@@ -160,20 +335,21 @@ export function WorkspaceSwitcher() {
       >
         <DialogTitle className="sr-only">Switch workspace</DialogTitle>
         <DialogDescription className="sr-only">
-          Type to filter this project's workspaces by name, branch, issue or pull request, then
-          press Enter to open one.
+          Type to filter workspaces and projects by name, branch, issue or pull request, then press
+          Enter to open one.
         </DialogDescription>
-        {serverWorkspaces === undefined ? (
+        {switcherProjects === undefined ? (
           // Outside the command list, whose Enter handling would swallow the retry button's.
-          serverWorkspacesError ? (
+          projectsError ? (
             <QueryErrorState
-              title="Couldn't load workspaces"
-              error={serverWorkspacesError}
-              onRetry={serverWorkspacesError.retry}
-              isRetrying={serverWorkspacesError.isRetrying}
+              title="Couldn't load projects"
+              error={projectsError}
+              onRetry={() => {
+                void refetchProjects();
+              }}
             />
           ) : (
-            <Loading size="compact" message="Loading workspaces…" className="min-h-36" />
+            <Loading size="compact" message="Loading projects…" className="min-h-36" />
           )
         ) : (
           <Command
@@ -191,38 +367,23 @@ export function WorkspaceSwitcher() {
                 setQuery(next);
                 setSelected('');
               }}
-              // Also when the list arrives after opening, replacing the loading state.
+              // Also when the projects arrive after opening, replacing the loading state.
               autoFocus
               maxLength={200}
-              placeholder="Switch to workspace…"
-              aria-label="Filter workspaces"
+              placeholder="Switch to a workspace or project…"
+              aria-label="Filter workspaces and projects"
               className="h-12 text-base sm:text-sm"
             />
             <CommandList
-              aria-label="Workspaces"
-              className="max-h-[min(24rem,55dvh)] min-h-24 scroll-py-2 p-2"
+              aria-label="Workspaces and projects"
+              className="max-h-[min(28rem,60dvh)] min-h-24 scroll-py-2 p-2"
             >
-              {sections.length === 0 ? (
-                <p
-                  role="status"
-                  className="flex min-h-20 items-center justify-center text-sm text-muted-foreground"
-                >
-                  {query.trim() ? 'No other workspace matches' : 'No other workspaces yet'}
-                </p>
-              ) : (
-                sections.map((section) => (
-                  <CommandGroup key={section.label} heading={section.label} className="p-0">
-                    {section.workspaces.map((workspace) => (
-                      <SwitcherRow
-                        key={workspace.id}
-                        workspace={workspace}
-                        query={query}
-                        onSelect={openWorkspace}
-                      />
-                    ))}
-                  </CommandGroup>
-                ))
-              )}
+              <SwitcherList
+                sections={sections}
+                query={query}
+                currentProjectId={selectedProjectId}
+                onSelect={choose}
+              />
             </CommandList>
           </Command>
         )}

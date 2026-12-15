@@ -2,29 +2,50 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
+import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 const day = (date: number) => new Date(Date.UTC(2026, 0, date));
+function workspace(id: string, name: string, projectId: string, date: number) {
+  return {
+    ...createOptimisticWorkspaceSummary({
+      id,
+      projectId,
+      name,
+      ratchetEnabled: false,
+      createdAt: day(date),
+    }),
+    kanbanColumn: 'WORKING' as const,
+  };
+}
 const workspaces = [
-  { id: 'alpha', name: 'Alpha login fix', createdAt: day(1) },
-  { id: 'beta', name: 'Beta billing', createdAt: day(2) },
-  { id: 'gamma', name: 'Gamma docs', createdAt: day(3) },
-].map(({ id, name, createdAt }) => ({
-  ...createOptimisticWorkspaceSummary({
-    id,
-    projectId: 'p1',
-    name,
-    ratchetEnabled: false,
-    createdAt,
-  }),
-  kanbanColumn: 'WORKING' as const,
+  workspace('alpha', 'Alpha login fix', 'p1', 1),
+  workspace('beta', 'Beta billing', 'p1', 2),
+  workspace('gamma', 'Gamma docs', 'p1', 3),
+];
+const invoices = [workspace('invoice', 'Invoice export', 'p2', 4)];
+const factory = { id: 'p1', slug: 'factory', name: 'Factory' };
+const billing = { id: 'p2', slug: 'billing', name: 'Billing app' };
+
+// Other projects' lists, keyed by project id, as the shared workspace query returns them.
+const otherLists = vi.hoisted(
+  () =>
+    new Map<
+      string,
+      { data?: { workspaces: unknown[] }; isError?: boolean; error?: Error; refetch: () => void }
+    >()
+);
+vi.mock('@/client/data/use-project-workspace-query', () => ({
+  useProjectWorkspaceQueries: (ids: string[]) =>
+    ids.map((id) => otherLists.get(id) ?? { refetch: () => undefined }),
 }));
+
 const navData: AppNavigationData = {
-  projects: [],
+  projects: unsafeCoerce<AppNavigationData['projects']>([factory, billing]),
   projectsError: null,
   refetchProjects: vi.fn(),
   selectedProjectSlug: 'factory',
@@ -67,6 +88,10 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
   setShortcutEnvironmentForTesting({ platform: 'mac' });
 });
+beforeEach(() => {
+  otherLists.set('p2', { data: { workspaces: invoices }, refetch: () => undefined });
+  otherLists.set('p1', { data: { workspaces }, refetch: () => undefined });
+});
 afterEach(async () => {
   await act(() => root.unmount());
   document.body.innerHTML = '';
@@ -88,7 +113,9 @@ async function press(init: KeyboardEventInit) {
 }
 
 async function type(text: string) {
-  const input = document.querySelector<HTMLInputElement>('input[aria-label="Filter workspaces"]')!;
+  const input = document.querySelector<HTMLInputElement>(
+    'input[aria-label="Filter workspaces and projects"]'
+  )!;
   const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(() => {
     setValue.call(input, text);
@@ -102,6 +129,10 @@ const options = () =>
     selected: option.getAttribute('aria-selected') === 'true',
   }));
 
+const dialog = () => document.querySelector('[role="dialog"]');
+const headings = () =>
+  [...document.querySelectorAll('[cmdk-group-heading]')].map((node) => node.textContent);
+
 it('opens with ⌘P, lists the previous workspace first and returns to it with Enter', async () => {
   await render('alpha');
   await act(() => root.render(tree('beta')));
@@ -109,63 +140,85 @@ it('opens with ⌘P, lists the previous workspace first and returns to it with E
   const shortcut = await press({ key: 'p', metaKey: true });
   // The browser's print dialog must not open.
   expect(shortcut.defaultPrevented).toBe(true);
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Recent');
+  expect(headings()).toEqual(['Recent', 'Factory', 'Projects', 'Billing app']);
   expect(options()).toEqual([
     { name: 'Alpha login fix', selected: true },
     { name: 'Gamma docs', selected: false },
+    { name: 'Billing app', selected: false },
+    { name: 'Invoice export', selected: false },
   ]);
 
   await press({ key: 'Enter' });
   expect(path).toBe('/projects/factory/workspaces/alpha');
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(dialog()).toBeNull();
 });
 
-it('filters as you type and opens the best match', async () => {
-  await render('beta');
-  await press({ key: 'p', metaKey: true });
-  await type('gam');
-  expect(options()).toEqual([{ name: 'Gamma docs', selected: true }]);
-  await press({ key: 'Enter' });
-  expect(path).toBe('/projects/factory/workspaces/gamma');
-});
-
-it('says when nothing else matches and closes on a second ⌘P', async () => {
-  await render('beta');
-  await press({ key: 'p', metaKey: true });
-  await type('billing');
-  expect(options()).toEqual([]);
-  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
-    'No other workspace matches'
-  );
-  await press({ key: 'p', metaKey: true });
-  expect(document.querySelector('[role="dialog"]')).toBeNull();
-});
-
-it('shows loading, then a retryable error, instead of claiming there are no workspaces', async () => {
-  await render('beta', { serverWorkspaces: undefined });
-  await press({ key: 'p', metaKey: true });
-  const dialog = () => document.querySelector('[role="dialog"]')!;
-  expect(dialog().textContent).toContain('Loading workspaces…');
-  expect(dialog().textContent).not.toContain('No other workspaces');
-
-  const retry = vi.fn();
+it('returns to the previous workspace in another project', async () => {
+  await render('alpha');
   await act(() =>
     root.render(
-      tree('beta', {
-        serverWorkspaces: undefined,
-        serverWorkspacesError: { message: 'Database offline', isRetrying: false, retry },
+      tree('invoice', {
+        selectedProjectId: 'p2',
+        selectedProjectSlug: 'billing',
+        serverWorkspaces: invoices,
       })
     )
   );
-  expect(dialog().textContent).toContain("Couldn't load workspaces");
-  const button = [...dialog().querySelectorAll('button')].find((node) =>
-    node.textContent?.includes('Retry')
-  )!;
-  await act(() => button.click());
-  expect(retry).toHaveBeenCalledOnce();
+  await press({ key: 'p', metaKey: true });
+  expect(headings()[0]).toBe('Recent');
+  expect(options()[0]).toEqual({ name: 'Alpha login fix', selected: true });
+  // A row from another project names it.
+  expect(document.querySelector('[role="option"]')?.textContent).toContain('Factory');
+  await press({ key: 'Enter' });
+  expect(path).toBe('/projects/factory/workspaces/alpha');
+});
 
+it('searches every project and opens a project’s board', async () => {
+  await render('beta');
+  await press({ key: 'p', metaKey: true });
+  await type('invoice');
+  expect(options()).toEqual([{ name: 'Invoice export', selected: true }]);
+  await type('bill');
+  expect(options()[0]).toEqual({ name: 'Billing app', selected: true });
+  await press({ key: 'Enter' });
+  expect(path).toBe('/projects/billing/workspaces');
+});
+
+it('says when nothing matches and closes on a second ⌘P', async () => {
+  await render('beta');
+  await press({ key: 'p', metaKey: true });
+  await type('zzz nothing');
+  expect(options()).toEqual([]);
+  expect(dialog()?.textContent).toContain('Nothing matches');
+  await press({ key: 'p', metaKey: true });
+  expect(dialog()).toBeNull();
+});
+
+it('marks a project still loading and retries one that failed without closing', async () => {
+  otherLists.set('p2', { refetch: () => undefined });
+  await render('beta');
+  await press({ key: 'p', metaKey: true });
+  expect(dialog()?.textContent).toContain('Loading workspaces…');
+
+  const refetch = vi.fn();
+  otherLists.set('p2', { isError: true, error: new Error('down'), refetch });
   await act(() => root.render(tree('beta')));
-  expect(options().map((option) => option.name)).toEqual(['Gamma docs', 'Alpha login fix']);
-  // The filter that replaces the error takes focus, so typing works at once.
-  expect(document.activeElement?.getAttribute('aria-label')).toBe('Filter workspaces');
+  await type('billing');
+  expect(options().map((option) => option.name)).toEqual([
+    'Billing app',
+    "Couldn't load workspaces. Retry",
+  ]);
+  await press({ key: 'ArrowDown' });
+  await press({ key: 'Enter' });
+  expect(refetch).toHaveBeenCalledOnce();
+  expect(dialog()).not.toBeNull();
+});
+
+it('shows projects loading, then focuses the filter when they arrive', async () => {
+  await render('beta', { projects: undefined });
+  const shortcut = await press({ key: 'p', metaKey: true });
+  expect(shortcut.defaultPrevented).toBe(true);
+  expect(dialog()?.textContent).toContain('Loading projects…');
+  await act(() => root.render(tree('beta')));
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('Filter workspaces and projects');
 });

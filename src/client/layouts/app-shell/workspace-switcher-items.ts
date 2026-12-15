@@ -1,14 +1,40 @@
 import type { ServerWorkspace } from './sidebar-workspace';
 import { groupWorkspacesForSidebar } from './workspace-sidebar-grouping';
 
-/** How many visited workspaces a project remembers. */
-export const RECENT_WORKSPACE_LIMIT = 20;
+/** How many visited workspaces the switcher remembers, across projects. */
+export const RECENT_WORKSPACE_LIMIT = 30;
 /** How many of them the switcher lists under Recent before a query is typed. */
 const RECENT_SECTION_SIZE = 5;
 
-export interface WorkspaceSwitcherSection {
+export interface SwitcherProject {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+/** One project's workspaces; `undefined` while loading or after a failed load. */
+export interface SwitcherProjectWorkspaces {
+  project: SwitcherProject;
+  workspaces: readonly ServerWorkspace[] | undefined;
+  error?: { message: string; retry: () => void };
+}
+
+export type SwitcherItem =
+  | { kind: 'workspace'; key: string; project: SwitcherProject; workspace: ServerWorkspace }
+  | {
+      kind: 'project';
+      key: string;
+      project: SwitcherProject;
+      workspaces?: readonly ServerWorkspace[];
+    }
+  | { kind: 'retry'; key: string; project: SwitcherProject; retry: () => void };
+
+export interface SwitcherSection {
+  key: string;
   label: string;
-  workspaces: ServerWorkspace[];
+  items: SwitcherItem[];
+  /** A project still loading; the row says so instead of listing nothing. */
+  loading?: boolean;
 }
 
 /** Moves `id` to the front of the visit history, keeping the list's identity when it is already first. */
@@ -21,6 +47,10 @@ export function recordRecentWorkspace(
     return recentIds;
   }
   return [id, ...recentIds.filter((recentId) => recentId !== id)].slice(0, limit);
+}
+
+function queryTokens(query: string): string[] {
+  return normalize(query).trim().split(/\s+/).filter(Boolean);
 }
 
 function normalize(text: string): string {
@@ -75,12 +105,18 @@ function numberScore(token: string, workspace: ServerWorkspace): number | null {
 }
 
 /** Lower is better; null when the token matches nothing on the workspace. */
-function tokenScore(token: string, workspace: ServerWorkspace): number | null {
+function tokenScore(
+  token: string,
+  workspace: ServerWorkspace,
+  projectName: string | undefined
+): number | null {
   const scores = [
     numberScore(token, workspace),
     textScore(token, workspace.name, 0),
     textScore(token, workspace.linearIssueIdentifier, 0),
     textScore(token, workspace.branchName, 4),
+    // "factory login" narrows to one project's login workspace.
+    textScore(token, projectName, 6),
     // Fuzzy name matches rank after every contiguous match.
     token.length > 1 && isSubsequence(token, normalize(workspace.name)) ? 8 : null,
   ].filter((score) => score !== null);
@@ -89,13 +125,17 @@ function tokenScore(token: string, workspace: ServerWorkspace): number | null {
 
 /**
  * How well `workspace` matches every word of `query`, lower being better, or
- * null when some word matches neither its name, branch, issue nor PR number.
+ * null when some word matches neither its name, branch, issue, PR number nor
+ * its project's name.
  */
-export function scoreWorkspace(workspace: ServerWorkspace, query: string): number | null {
-  const tokens = normalize(query).trim().split(/\s+/).filter(Boolean);
+export function scoreWorkspace(
+  workspace: ServerWorkspace,
+  query: string,
+  projectName?: string
+): number | null {
   let total = 0;
-  for (const token of tokens) {
-    const score = tokenScore(token, workspace);
+  for (const token of queryTokens(query)) {
+    const score = tokenScore(token, workspace, projectName);
     if (score === null) {
       return null;
     }
@@ -104,44 +144,125 @@ export function scoreWorkspace(workspace: ServerWorkspace, query: string): numbe
   return total;
 }
 
+/** Like `scoreWorkspace`, for a project's name and slug. */
+export function scoreProject(project: SwitcherProject, query: string): number | null {
+  let total = 0;
+  for (const token of queryTokens(query)) {
+    const scores = [
+      textScore(token, project.name, 0),
+      textScore(token, project.slug, 0),
+      token.length > 1 && isSubsequence(token, normalize(project.name)) ? 8 : null,
+    ].filter((score) => score !== null);
+    if (!scores.length) {
+      return null;
+    }
+    total += Math.min(...scores);
+  }
+  return total;
+}
+
+function workspaceItem(project: SwitcherProject, workspace: ServerWorkspace): SwitcherItem {
+  return { kind: 'workspace', key: `workspace:${workspace.id}`, project, workspace };
+}
+
+function sidebarOrder(workspaces: readonly ServerWorkspace[]): ServerWorkspace[] {
+  const { waiting, working, done } = groupWorkspacesForSidebar([...workspaces]);
+  return [...waiting, ...working, ...done];
+}
+
+/** A project's rows below its heading: its workspaces, or why they are missing. */
+function projectSection(
+  { project, workspaces, error }: SwitcherProjectWorkspaces,
+  listed: (workspace: ServerWorkspace) => boolean
+): SwitcherSection {
+  if (workspaces) {
+    const items = sidebarOrder(workspaces.filter(listed)).map((workspace) =>
+      workspaceItem(project, workspace)
+    );
+    return { key: `project:${project.id}`, label: project.name, items };
+  }
+  if (error) {
+    return {
+      key: `project:${project.id}`,
+      label: project.name,
+      items: [{ kind: 'retry', key: `retry:${project.id}`, project, retry: error.retry }],
+    };
+  }
+  return { key: `project:${project.id}`, label: project.name, items: [], loading: true };
+}
+
 /**
- * The switcher's rows, excluding the current workspace. Without a query: up to
- * five recently visited workspaces, then the rest in sidebar order. With one:
- * a single ranked list, ties kept in that same order.
+ * The switcher's rows across every project, excluding the current workspace.
+ * Without a query: up to five recently visited workspaces from any project,
+ * the current project's other workspaces, the other projects (to open their
+ * boards), then each other project's workspaces, all in sidebar order. With a
+ * query: one ranked list of projects and workspaces, ties kept in that order.
  */
-export function getWorkspaceSwitcherSections(
-  workspaces: readonly ServerWorkspace[],
+export function getSwitcherSections(
+  projects: readonly SwitcherProjectWorkspaces[],
   {
     query,
     recentIds,
+    currentProjectId,
     currentWorkspaceId,
-  }: { query: string; recentIds: readonly string[]; currentWorkspaceId: string | undefined }
-): WorkspaceSwitcherSection[] {
-  const others = workspaces.filter((workspace) => workspace.id !== currentWorkspaceId);
-  const byId = new Map(others.map((workspace) => [workspace.id, workspace]));
+  }: {
+    query: string;
+    recentIds: readonly string[];
+    currentProjectId: string | undefined;
+    currentWorkspaceId: string | undefined;
+  }
+): SwitcherSection[] {
+  const current = projects.find(({ project }) => project.id === currentProjectId);
+  const others = projects.filter((entry) => entry !== current);
+  const byId = new Map<string, SwitcherItem>();
+  for (const { project, workspaces } of projects) {
+    for (const workspace of workspaces ?? []) {
+      if (workspace.id !== currentWorkspaceId) {
+        byId.set(workspace.id, workspaceItem(project, workspace));
+      }
+    }
+  }
   const recent = recentIds
     .map((id) => byId.get(id))
-    .filter((workspace) => workspace !== undefined)
+    .filter((item) => item !== undefined)
     .slice(0, RECENT_SECTION_SIZE);
-  const recentSet = new Set(recent);
-  const { waiting, working, done } = groupWorkspacesForSidebar(
-    others.filter((workspace) => !recentSet.has(workspace))
-  );
-  const sections: WorkspaceSwitcherSection[] = [
-    { label: 'Recent', workspaces: recent },
-    { label: 'Needs attention', workspaces: waiting },
-    { label: 'Working', workspaces: working },
-    { label: 'Done', workspaces: done },
+  const recentIdSet = new Set(recent.map((item) => item.key));
+  const listed = (workspace: ServerWorkspace) =>
+    workspace.id !== currentWorkspaceId && !recentIdSet.has(`workspace:${workspace.id}`);
+
+  const sections: SwitcherSection[] = [
+    { key: 'recent', label: 'Recent', items: recent },
+    ...(current ? [projectSection(current, listed)] : []),
+    {
+      key: 'projects',
+      label: 'Projects',
+      items: others.map(({ project, workspaces }) => ({
+        kind: 'project' as const,
+        key: `project:${project.id}`,
+        project,
+        ...(workspaces ? { workspaces } : {}),
+      })),
+    },
+    ...others.map((entry) => projectSection(entry, listed)),
   ];
 
-  if (!query.trim()) {
-    return sections.filter((section) => section.workspaces.length > 0);
+  if (!queryTokens(query).length) {
+    return sections.filter((section) => section.items.length > 0 || section.loading);
   }
   const ranked = sections
-    .flatMap((section) => section.workspaces)
-    .map((workspace, order) => ({ workspace, order, score: scoreWorkspace(workspace, query) }))
+    .flatMap((section) => section.items)
+    .map((item, order) => ({ item, order, score: scoreItem(item, query) }))
     .filter((entry): entry is typeof entry & { score: number } => entry.score !== null)
     .sort((a, b) => a.score - b.score || a.order - b.order)
-    .map((entry) => entry.workspace);
-  return ranked.length ? [{ label: 'Workspaces', workspaces: ranked }] : [];
+    .map((entry) => entry.item);
+  return ranked.length ? [{ key: 'matches', label: 'Matches', items: ranked }] : [];
+}
+
+function scoreItem(item: SwitcherItem, query: string): number | null {
+  if (item.kind === 'workspace') {
+    return scoreWorkspace(item.workspace, query, item.project.name);
+  }
+  const score = scoreProject(item.project, query);
+  // A retry row follows its project's own row, and matches only what the project does.
+  return item.kind === 'project' || score === null ? score : score + 1;
 }
