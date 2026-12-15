@@ -15,8 +15,8 @@ draft, press `Esc` first to leave it intact.
 
 - **Needs attention** shows the oldest outstanding request first. Opening a
   request clears its blue dot in this browser without moving it. A new request
-  gets a fresh dot. A gray waveform beside an action means work continues in the
-  background. Private forms keep their questions in chat.
+  gets a fresh dot. A glowing waveform beside an action means work continues in
+  the background. Private forms keep their questions in chat.
 - **Working** includes work in progress and scheduled continuations. Questions
   in ordinary progress messages stay here. A running dev server alone does not
   count as ongoing work.

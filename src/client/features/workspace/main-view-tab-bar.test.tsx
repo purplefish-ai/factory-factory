@@ -494,8 +494,8 @@ describe('sessions awaiting input', () => {
       const view = within(container);
       const blocked = view.getByRole('img', { name: 'Needs approval' });
       expect(blocked.classList.contains('text-attention')).toBe(true);
-      expect(blocked.classList.contains('animate-pulse')).toBe(false);
-      expect(view.getByRole('img', { name: 'Running' }).classList.contains('animate-pulse')).toBe(
+      expect(blocked.classList.contains('working-glow')).toBe(false);
+      expect(view.getByRole('img', { name: 'Running' }).classList.contains('working-glow')).toBe(
         true
       );
       // A blocked CI-fix session swaps its wrench for the request icon.

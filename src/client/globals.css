@@ -531,6 +531,33 @@
   }
 }
 
+/*
+ * Live agent work (the `working` status tone, see status-tones.ts): the icon
+ * stays bright and breathes the brand glow of the ratchet's processing border,
+ * so running work never reads as an idle gray glyph.
+ */
+@keyframes working-glow-animation {
+  0%,
+  100% {
+    filter: drop-shadow(0 0 1px color-mix(in oklab, var(--brand) 35%, transparent));
+  }
+  50% {
+    filter: drop-shadow(0 0 4px color-mix(in oklab, var(--brand) 90%, transparent));
+  }
+}
+
+.working-glow {
+  color: var(--foreground);
+  animation: working-glow-animation 2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working-glow {
+    animation: none;
+    filter: drop-shadow(0 0 2px color-mix(in oklab, var(--brand) 70%, transparent));
+  }
+}
+
 /* Workspace attention glow animation */
 @keyframes waiting-pulse-animation {
   0%,

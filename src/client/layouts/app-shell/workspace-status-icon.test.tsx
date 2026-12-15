@@ -53,7 +53,7 @@ describe('WorkspaceStatusIcon', () => {
   it('distinguishes a decision from activity and a completed workspace', () => {
     const decision = renderToStaticMarkup(<WorkspaceStatusIcon needsUser />);
     expect(decision).toContain('text-attention');
-    expect(decision).not.toContain('animate-pulse');
+    expect(decision).not.toContain('working-glow');
     const done = renderToStaticMarkup(<WorkspaceStatusIcon done />);
     expect(done).toContain('aria-label="Done"');
   });
@@ -61,9 +61,9 @@ describe('WorkspaceStatusIcon', () => {
   it('pulses the waveform only while working', () => {
     const working = renderToStaticMarkup(<WorkspaceStatusIcon isWorking />);
     expect(working).toContain('text-muted-foreground');
-    expect(working).toContain('animate-pulse');
+    expect(working).toContain('working-glow');
     const idle = renderToStaticMarkup(<WorkspaceStatusIcon />);
     expect(idle).toContain('bg-muted-foreground/50');
-    expect(idle).not.toContain('animate-pulse');
+    expect(idle).not.toContain('working-glow');
   });
 });

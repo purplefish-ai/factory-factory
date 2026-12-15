@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { StatusChip, StatusDot, StatusIcon } from './status-indicators';
 
 describe('StatusDot', () => {
-  it('uses the tone token and pulses only for live work by default', () => {
+  it('uses the tone token and animates only live work by default', () => {
     const working = renderToStaticMarkup(createElement(StatusDot, { tone: 'working' }));
     expect(working.split(/["\s]+/)).toContain('bg-muted-foreground');
-    expect(working).toContain('animate-pulse');
-    expect(working).toContain('motion-reduce:animate-none');
+    expect(working).toContain('working-glow');
+    expect(working).not.toContain('animate-pulse');
 
     const waiting = renderToStaticMarkup(createElement(StatusDot, { tone: 'waiting' }));
     expect(waiting).toContain('bg-info');
@@ -33,7 +33,7 @@ describe('StatusDot', () => {
     ).toContain('animate-pulse');
     expect(
       renderToStaticMarkup(createElement(StatusDot, { tone: 'working', pulse: false }))
-    ).not.toContain('animate-pulse');
+    ).not.toContain('working-glow');
   });
 });
 

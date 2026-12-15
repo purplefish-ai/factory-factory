@@ -55,6 +55,20 @@ export interface StatusToneStyle {
   pulse: boolean;
 }
 
+/**
+ * Live work's animation: a bright icon with a breathing brand glow (`globals.css`),
+ * matching the ratchet's processing border. Other tones asked to animate pulse.
+ */
+export const WORKING_GLOW_CLASS = 'working-glow';
+
+/** The animation class for an indicator in `tone`, or `false` when it is still. */
+export function getStatusToneMotionClass(tone: StatusTone, animate: boolean): string | false {
+  if (!animate) {
+    return false;
+  }
+  return tone === 'working' ? WORKING_GLOW_CLASS : 'animate-pulse motion-reduce:animate-none';
+}
+
 // Write out complete classes so Tailwind discovers them in every theme.
 const STATUS_TONE_STYLES: Record<StatusTone, StatusToneStyle> = {
   neutral: {
