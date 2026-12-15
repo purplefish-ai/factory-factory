@@ -69,6 +69,7 @@ export function toWorkspaceDerivedStateInput(
     pendingRequestType: runtime.pendingRequestType,
     onlyBackgroundWork: hasOnlyBackgroundWork(runtime.sessionSummaries),
     inferredAction: action?.text,
+    inferredActionKind: action?.kind,
     delegatedMerge: action?.kind === 'reply' && action.delegatedMerge,
     dismissedKeys: runtime.sessionSummaries.flatMap((s) =>
       s.dismissedAttentionKey ? [s.dismissedAttentionKey] : []

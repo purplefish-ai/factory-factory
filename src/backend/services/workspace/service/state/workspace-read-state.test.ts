@@ -658,6 +658,33 @@ describe('priority inbox handoffs', () => {
     ).toBe('WAITING');
   });
 
+  it('holds an answer in Working while the agent still watches in the background', () => {
+    const watching = {
+      ...idle,
+      runtimePhase: 'running' as const,
+      activity: 'WORKING' as const,
+      backgroundOnly: true,
+      backgroundTaskCount: 1,
+    };
+    const project = (session: SessionSummary) =>
+      assembleWorkspaceDerivedState(
+        toWorkspaceDerivedStateInput(raw, {
+          sessionSummaries: [session],
+          sessionIsWorking: true,
+          pendingRequestType: null,
+          flowState,
+        }),
+        { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+      );
+    expect(project({ ...watching, inferredAction: reply })).toMatchObject({
+      kanbanColumn: 'WORKING',
+      statusReason: { code: 'AGENT_WORKING', label: reply.text },
+    });
+    expect(
+      project({ ...watching, inferredAction: { ...reply, kind: 'decision' } }).kanbanColumn
+    ).toBe('WAITING');
+  });
+
   it('finishes delegated merges quietly and keeps follow-ups and recovery steps visible', () => {
     const merged = { ...raw, prState: 'MERGED' as const };
     expect(

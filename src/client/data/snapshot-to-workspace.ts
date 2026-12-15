@@ -104,6 +104,7 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
     prUpdatedAt: entry.prUpdatedAt ? new Date(entry.prUpdatedAt) : null,
     ratchetEnabled: entry.ratchetEnabled,
   });
+  const action = selectActionSession(entry.sessionSummaries)?.inferredAction;
   const statusReason =
     entry.statusReason.code === 'SETUP_FAILED' || entry.statusReason.code === 'ARCHIVE_INCOMPLETE'
       ? entry.statusReason
@@ -117,7 +118,8 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
             hasStartingSessionSummary(entry.sessionSummaries),
           pendingRequestType: entry.pendingRequestType,
           onlyBackgroundWork: hasOnlyBackgroundWork(entry.sessionSummaries),
-          inferredAction: selectActionSession(entry.sessionSummaries)?.inferredAction?.text,
+          inferredAction: action?.text,
+          inferredActionKind: action?.kind,
           hasSessionRuntimeError:
             entry.statusReason.code === 'SESSION_ERROR' ||
             Boolean(findWorkspaceSessionRuntimeError(entry.sessionSummaries)),

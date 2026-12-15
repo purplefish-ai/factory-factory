@@ -482,6 +482,93 @@ it.each([
   }
 });
 
+describe('an answer while the agent keeps watching', () => {
+  const watching = {
+    isWorking: true,
+    onlyBackgroundWork: true,
+    inferredAction: 'Watching CI on PR #3588 before merge queue',
+    inferredActionKind: 'reply',
+    flowPhase: 'CI_WAIT',
+    prState: 'OPEN',
+  } as const;
+
+  it('stays in Working with the answer as its label', () => {
+    expect(deriveWorkspaceStatusReason(makeInput(watching))).toEqual({
+      code: 'AGENT_WORKING',
+      label: 'Watching CI on PR #3588 before merge queue',
+      tone: 'working',
+      needsUser: false,
+    });
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ ...watching, inferredAction: 'Answer ready' }))
+    ).toMatchObject({ code: 'AGENT_WORKING', label: 'Background work in progress' });
+  });
+
+  it('returns to Needs attention once the background work ends', () => {
+    expect(
+      deriveWorkspaceStatusReason(
+        makeInput({ ...watching, isWorking: false, onlyBackgroundWork: false })
+      )
+    ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
+  });
+
+  it.each(['decision', 'recovery', null, undefined] as const)(
+    'keeps a %s action in Needs attention',
+    (inferredActionKind) => {
+      expect(
+        deriveWorkspaceStatusReason(makeInput({ ...watching, inferredActionKind }))
+      ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
+    }
+  );
+
+  it('does not count a foreground turn or a session without background-only work', () => {
+    expect(
+      deriveWorkspaceStatusReason(makeInput({ ...watching, onlyBackgroundWork: false }))
+    ).toMatchObject({ code: 'AGENT_WORKING', label: 'Agent working' });
+    expect(deriveWorkspaceStatusReason(makeInput({ ...watching, isWorking: false }))).toMatchObject(
+      { code: 'TURN_ACTION' }
+    );
+  });
+
+  it.each([
+    [{ flowPhase: 'READY', ciObservation: 'CHECKS_FAILED' }],
+    [{ flowPhase: 'RATCHET_FIXING', ratchetState: 'REVIEW_PENDING' }],
+    [{ flowPhase: 'READY', ciObservation: 'CHECKS_PASSED' }],
+    [{ flowPhase: 'READY' }],
+    [{ flowPhase: 'READY', hasMergeConflict: true }],
+  ] as const)('leaves PR steps the agent can take to the agent %o', (overrides) => {
+    expect(deriveWorkspaceStatusReason(makeInput({ ...watching, ...overrides }))).toMatchObject({
+      code: 'AGENT_WORKING',
+      needsUser: false,
+    });
+  });
+
+  it.each([
+    [
+      {
+        prMonitoring: {
+          enabled: true,
+          deliveryMode: 'MAIN',
+          recipientSessionId: null,
+          bindingRevision: 0,
+          pauseReason: null,
+          pendingEventCount: 0,
+        },
+      },
+      'PR_RECIPIENT_REQUIRED',
+    ],
+    [{ ratchetEnabled: true, dispatchStalled: true }, 'PR_DELIVERY_ERROR'],
+    [{ pendingRequestType: 'user_question' }, 'NEEDS_ANSWER'],
+    [{ hasSessionRuntimeError: true }, 'SESSION_ERROR'],
+  ] as const)('still surfaces what only the user can fix %o', (overrides, code) => {
+    expect(
+      deriveWorkspaceStatusReason(
+        makeInput({ ...watching, ...(overrides as Partial<WorkspaceStatusReasonInput>) })
+      )
+    ).toMatchObject({ code, needsUser: true });
+  });
+});
+
 describe('unmerged changes at rest', () => {
   const uncommitted = { total: 2, hasUncommitted: true };
   const committed = { total: 3, hasUncommitted: false };

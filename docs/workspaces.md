@@ -11,7 +11,13 @@ clears the blue dot in this browser and leaves the item in place.
   approvals, errors, changes without a PR and PRs waiting for review. A glowing
   waveform means the agent is still working.
 - **Working** includes active turns, CI and scheduled continuations. A running
-  dev server alone doesn’t count. Live questions take priority over work.
+  dev server alone doesn’t count. Live questions take priority over work. An
+  answer that asks nothing of you stays here while the agent's own monitors,
+  subagents or goals keep running, for example while it watches CI before
+  queuing a merge. The card shows the answer, and it moves to Needs attention
+  when that work ends. PR states the agent can handle itself, like failing
+  checks, review comments or a PR ready to merge, wait with it. Questions,
+  decisions, errors and PR update settings still need you right away.
 - **Done** holds cleared conversations and completed work. Expand it in the
   sidebar to find a past conversation. Sending another prompt reopens it.
 
