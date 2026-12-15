@@ -119,7 +119,10 @@ function item(label: string) {
   return element;
 }
 async function openMenu() {
-  const trigger = document.querySelector<HTMLButtonElement>('[aria-label="PRs (1)"]')!;
+  const trigger = document.querySelector<HTMLButtonElement>(
+    // The menu's own trigger, or the state-led one the links row gives it.
+    '[aria-label="PRs (1)"], [aria-label^="Pull requests: "]'
+  )!;
   trigger.focus();
   await key(trigger, 'Enter');
 }

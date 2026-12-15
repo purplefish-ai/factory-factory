@@ -191,7 +191,7 @@ export function WorkspaceDetailHeaderSlot({
             statusContent={(isInline) => (
               <>
                 {isMobile && attentionChatId && (
-                  <MarkAttentionDone workspace={workspace} chat={attentionChatId} menu />
+                  <MarkAttentionDone workspace={workspace} chat={attentionChatId} variant="menu" />
                 )}
                 {!isInline('create-pr') && prAction(true)}
                 {!isInline('issue') && (

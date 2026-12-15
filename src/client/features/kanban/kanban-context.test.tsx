@@ -74,7 +74,6 @@ const mocks = vi.hoisted(() => ({
   githubIssues: [] as GitHubIssueRaw[],
   toggleRatchetingMutate: vi.fn(),
   pendingToggleWorkspaceIds: [] as string[],
-  renameMutateAsync: vi.fn(),
 }));
 
 vi.mock('sonner', () => ({
@@ -173,9 +172,6 @@ vi.mock('@/client/data/trpc', () => ({
       },
       syncAllPRStatuses: {
         useMutation: () => ({ mutate: mocks.syncAllPRStatusesMock, isPending: false }),
-      },
-      rename: {
-        useMutation: () => ({ mutateAsync: mocks.renameMutateAsync }),
       },
       archive: rejectingMutation(
         () => mocks.archiveError,
@@ -358,16 +354,6 @@ describe('KanbanProvider per-workspace commands', () => {
     mocks.pendingToggleWorkspaceIds = ['workspace-1', 'workspace-2'];
     rerenderProvider();
     expect(context?.togglingWorkspaceIds).toEqual(['workspace-1', 'workspace-2']);
-  });
-
-  it('renames through the shared mutation, which owns the refresh', async () => {
-    const kanban = renderProvider();
-    mocks.renameMutateAsync.mockResolvedValueOnce(undefined);
-    await kanban.renameWorkspace('workspace-1', 'Renamed');
-    expect(mocks.renameMutateAsync).toHaveBeenCalledExactlyOnceWith({
-      id: 'workspace-1',
-      name: 'Renamed',
-    });
   });
 });
 

@@ -84,7 +84,7 @@ export const PullRequestWithChangeCounts: Story = {
     const containerBounds = canvas.getByTestId('workspace-item-container').getBoundingClientRect();
     const additions = canvas.getByText('+317').getBoundingClientRect();
     const deletions = canvas.getByText('-0').getBoundingClientRect();
-    const trigger = canvas.getByRole('button', { name: 'PRs (1)' });
+    const trigger = canvas.getByRole('button', { name: /^Pull requests: / });
     const triggerBounds = trigger.getBoundingClientRect();
     const title = canvas.getByText(meta.args.workspace.name).getBoundingClientRect();
     await expect(title.right).toBeLessThan(triggerBounds.left);
@@ -140,7 +140,7 @@ export const IssueAndPullRequest: Story = {
       'https://github.com/purplefish-ai/factory-factory/issues/2581'
     );
     await expect(issue).toHaveAttribute('rel', 'noopener noreferrer');
-    const trigger = canvas.getByRole('button', { name: 'PRs (1)' });
+    const trigger = canvas.getByRole('button', { name: /^Pull requests: / });
     await expect(issue.getBoundingClientRect().right).toBeLessThan(
       trigger.getBoundingClientRect().left
     );

@@ -550,7 +550,7 @@ export const WorkspaceRowLinks: Story = {
       'href',
       'https://linear.app/acme/issue/ENG-42'
     );
-    await expect(canvas.getByRole('button', { name: 'PRs (1)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /^Pull requests: / })).toBeVisible();
     await expect(
       [...canvasElement.querySelectorAll('a, button')].filter(
         (control) => control.parentElement?.closest('a, button') !== null

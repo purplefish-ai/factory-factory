@@ -4,7 +4,7 @@ import { trpc } from '@/client/data/trpc';
 import { useProjectWorkspaceQuery } from '@/client/data/use-project-workspace-query';
 import { useWorkspaceUnreadCounts } from '@/client/features/inbox';
 import { type ProjectIssuesStatus, useProjectIssues } from '@/client/features/project-issues';
-import { useRenameWorkspace, useToggleRatcheting } from '@/client/features/workspace';
+import { useToggleRatcheting } from '@/client/features/workspace';
 import { useStableCallback } from '@/client/hooks/use-stable-callback';
 import { runInBackground } from '@/client/lib/background-task';
 import type { NormalizedIssue } from '@/client/lib/issue-normalization';
@@ -59,7 +59,6 @@ interface KanbanActions {
   syncAndRefetch: () => void;
   /** Failures are reported by useToggleRatcheting's error toast. */
   toggleWorkspaceRatcheting: (workspaceId: string, enabled: boolean) => void;
-  renameWorkspace: (workspaceId: string, name: string) => Promise<void>;
   archiveWorkspace: (workspaceId: string, removeGitIndexLock?: boolean) => Promise<void>;
   /**
    * Archives exactly these workspaces and reports each failure (index-lock
@@ -142,7 +141,6 @@ export function KanbanProvider({
     onError: (error) => toast.error(`Couldn't sync PR statuses. ${error.message}`),
   });
   const toggleRatchetingMutation = useToggleRatcheting(projectId);
-  const renameMutation = useRenameWorkspace(projectId);
   const archive = useBoardArchive(projectId, workspaces);
   const {
     issues,
@@ -184,11 +182,6 @@ export function KanbanProvider({
     toggleRatchetingMutation.mutate({ workspaceId, enabled });
   });
 
-  // Resolves once the renamed workspace has refetched (see useRenameWorkspace).
-  const renameWorkspace = useStableCallback(async (workspaceId: string, name: string) => {
-    await renameMutation.mutateAsync({ id: workspaceId, name });
-  });
-
   const { archiveWorkspace, archiveWorkspaces, dismissArchiveGitLock, retryGitLockedArchives } =
     archive;
   const actions = useMemo<KanbanActions>(
@@ -197,7 +190,6 @@ export function KanbanProvider({
       refetch,
       syncAndRefetch,
       toggleWorkspaceRatcheting,
-      renameWorkspace,
       archiveWorkspace,
       archiveWorkspaces,
       startSelecting: () => setIsSelecting(true),
@@ -217,7 +209,6 @@ export function KanbanProvider({
       retryGitLockedArchives,
       refetch,
       refetchIssues,
-      renameWorkspace,
       syncAndRefetch,
       toggleWorkspaceRatcheting,
     ]

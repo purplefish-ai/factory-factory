@@ -54,7 +54,6 @@ interface KanbanColumnProps {
   onArchive?: (workspaceId: string) => void;
   onBulkArchive?: () => void;
   isBulkArchiving?: boolean;
-  onRename?: (workspaceId: string, name: string) => Promise<void>;
   /** Present in selection mode; see `KanbanCard`. */
   selection?: ColumnSelectionProps;
 }
@@ -78,7 +77,6 @@ export function KanbanColumn({
   onArchive,
   onBulkArchive,
   isBulkArchiving,
-  onRename,
   selection,
 }: KanbanColumnProps) {
   const showSortMenu = column.id === 'WAITING' && waitingSortOrder && onWaitingSortOrderChange;
@@ -157,7 +155,6 @@ export function KanbanColumn({
                 onToggleRatcheting={onToggleRatcheting}
                 isTogglePending={togglingWorkspaceIds?.includes(workspace.id) ?? false}
                 onArchive={onArchive}
-                onRename={onRename}
                 selectionMode={selection !== undefined}
                 selected={selection?.selectedIds.has(workspace.id) ?? false}
                 onToggleSelected={selection?.onToggle}
