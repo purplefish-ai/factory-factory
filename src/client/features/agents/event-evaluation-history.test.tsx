@@ -91,6 +91,28 @@ afterEach(() => {
 });
 
 describe('EventEvaluationHistory', () => {
+  it('labels run relationships without claiming a run started', async () => {
+    pages.first?.items.push(
+      eventEvaluationFixture({
+        id: 'evaluation-repeated',
+        eventId: 'event-repeated',
+        triggerId: 'saved-event:reaction',
+        status: 'SKIPPED',
+        reasonCode: 'REACTION_COALESCED',
+        explanation: 'This thread already has a run for the Slack reaction rule.',
+        runId: 'run-existing',
+        runRelation: 'COALESCED',
+      })
+    );
+    render();
+    await waitForCheck(() => expect(evaluation('evaluation-repeated')).toBeDefined());
+    expect(container.textContent).not.toContain('Started a run');
+    expect(evaluation('evaluation-repeated').textContent).toContain('Linked to existing run');
+    expect(evaluation('evaluation-matched').textContent).toContain('Associated run');
+    expect(evaluation('evaluation-skipped').textContent).not.toContain('Associated run');
+    expect(evaluation('evaluation-skipped').textContent).not.toContain('Linked to existing run');
+  });
+
   it('shows why matched, skipped and errored events were decided', async () => {
     pages.first?.items.push(
       eventEvaluationFixture({ id: 'evaluation-removed-trigger', triggerId: 'unlisted-trigger' }),
@@ -138,14 +160,12 @@ describe('EventEvaluationHistory', () => {
     const matched = evaluation('evaluation-matched');
     expect(matched.textContent).toContain('Matched');
     expect(matched.textContent).toContain('The event matched this trigger');
-    expect(matched.textContent).toContain('Started a run');
     expect(matched.textContent).toContain('Trigger: Investigate labeled issues');
 
     const skipped = evaluation('evaluation-skipped');
     expect(skipped.textContent).toContain('Skipped');
     expect(skipped.textContent).toContain("The event's label doesn't match this trigger");
     expect(skipped.querySelector('[title="LABEL_MISMATCH"]')).not.toBeNull();
-    expect(skipped.textContent).not.toContain('Started a run');
 
     const errored = evaluation('evaluation-error');
     expect(errored.textContent).toContain('Error');

@@ -88,7 +88,8 @@ function EventEvaluationItem({
       </div>
       <EventReason code={evaluation.reasonCode} fallback="No reason was recorded." />
       {explanation && <p className="break-words text-muted-foreground">{explanation}</p>}
-      {evaluation.runId && <p>Started a run</p>}
+      {evaluation.runRelation === 'COALESCED' && <p>Linked to existing run</p>}
+      {evaluation.runRelation === 'ASSOCIATED' && <p>Associated run</p>}
       {evaluation.nextAttemptAt && (
         <p>
           <EventTime value={evaluation.nextAttemptAt} prefix="Next attempt" />

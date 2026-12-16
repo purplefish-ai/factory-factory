@@ -133,6 +133,7 @@ export function eventEvaluationFixture(overrides: Partial<EventEvaluation> = {})
     eventId: 'event-pr',
     triggerId: 'saved-event:github',
     runId: 'run-pr',
+    runRelation: overrides.runId === null ? null : 'ASSOCIATED',
     createdAt: '2026-11-10T09:00:00.000Z',
     status: 'MATCHED',
     reasonCode: 'DETERMINISTIC_MATCH',

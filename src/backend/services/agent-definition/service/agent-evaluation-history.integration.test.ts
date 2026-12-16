@@ -18,6 +18,46 @@ afterAll(async () => {
   await destroyIntegrationDatabase(db);
 });
 
+it('distinguishes a queued match, a repeated reaction and a skip without a run', async () => {
+  const fixture = await createLedgerFixture(db, runtime);
+  const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({
+    where: { id: fixture.definitionId },
+  });
+  const firstEvent = await fixture.event('first');
+  await fixture.admit(firstEvent);
+  const previous = await db.prisma.agentRun.findFirstOrThrow({
+    where: { eventId: firstEvent, status: 'QUEUED' },
+  });
+  const repeatedEvent = await fixture.event('repeated');
+  await fixture.evaluation(repeatedEvent, {
+    status: 'SKIPPED',
+    reasonCode: 'REACTION_COALESCED',
+    explanation: evaluationExplanations.reactionCoalesced,
+  });
+  await db.prisma.agentEvaluation.updateMany({
+    where: { eventId: repeatedEvent },
+    data: { coalescedRunId: previous.id },
+  });
+  const skippedEvent = await fixture.event('skipped');
+  await fixture.evaluation(skippedEvent, {
+    status: 'SKIPPED',
+    reasonCode: 'LABEL_MISMATCH',
+    explanation: evaluationExplanations.addedLabelMismatch,
+  });
+
+  const page = await new runtime.AgentManagementService().evaluations({
+    projectId,
+    agentId: fixture.definitionId,
+  });
+  const byEvent = new Map(page.items.map((item) => [item.eventId, item]));
+  expect(byEvent.get(repeatedEvent)).toMatchObject({
+    runId: previous.id,
+    runRelation: 'COALESCED',
+  });
+  expect(byEvent.get(firstEvent)).toMatchObject({ runId: previous.id, runRelation: 'ASSOCIATED' });
+  expect(byEvent.get(skippedEvent)).toMatchObject({ runId: null, runRelation: null });
+});
+
 it('returns the stored explanation only when the system wrote it', async () => {
   const fixture = await createLedgerFixture(db, runtime);
   const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({

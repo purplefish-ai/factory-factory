@@ -1,7 +1,8 @@
 import { ApplicationError } from '@/backend/lib/application-error';
+import { publicEvaluationExplanation } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
 import type { agentManagementHistoryAccessor } from '@/backend/services/agent-definition/resources/agent-management-history.accessor';
 import { SERVICE_TIMEOUT_MS } from '@/backend/services/constants';
-import { agentRunHistorySchema } from '@/shared/agent-history';
+import { agentEvaluationHistorySchema, agentRunHistorySchema } from '@/shared/agent-history';
 import { agentRunResultSchema } from '@/shared/agent-runtime';
 import { initialDeliveryEvidenceSchema } from '@/shared/event-agent-delivery';
 import { eventAgentExecutionSchema } from '@/shared/event-agent-launch';
@@ -10,7 +11,7 @@ import { slackDeliveryReceiptSchema } from '@/shared/slack-delivery';
 import { turnLimitMs } from '@/shared/turn-limit';
 import { slackMessagePermalink } from './slack/slack-event-message';
 
-export function publicReason(reason: string | null) {
+function publicReason(reason: string | null) {
   return reason === null
     ? null
     : /^[A-Z][A-Z0-9_]{0,99}$/.test(reason)
@@ -18,6 +19,28 @@ export function publicReason(reason: string | null) {
       : 'INVALID_STORED_DATA';
 }
 const timestamp = (value: Date | null) => value?.toISOString() ?? null;
+
+export function evaluationHistoryProjection(
+  row: Awaited<ReturnType<typeof agentManagementHistoryAccessor.evaluations>>[number]
+) {
+  return agentEvaluationHistorySchema.parse({
+    id: row.id,
+    eventId: row.eventId,
+    triggerId: row.triggerId,
+    runRelation: row.runId ? 'ASSOCIATED' : row.coalescedRunId ? 'COALESCED' : null,
+    runId: row.runId ?? row.coalescedRunId,
+    createdAt: row.createdAt.toISOString(),
+    status: row.status,
+    reasonCode: publicReason(row.reasonCode),
+    explanation: publicEvaluationExplanation(row.explanation),
+    definitionRevision: row.definitionRevision,
+    triggerRevision: row.triggerRevision,
+    activationGeneration: row.activationGeneration,
+    attemptCount: row.attemptCount,
+    nextAttemptAt: timestamp(row.nextAttemptAt),
+    expiresAt: row.expiresAt.toISOString(),
+  });
+}
 
 export function runHistoryProjection(
   row: Awaited<ReturnType<typeof agentManagementHistoryAccessor.runs>>[number]

@@ -71,6 +71,7 @@ export const agentEvaluationHistorySchema = z.strictObject({
   eventId: id,
   triggerId: id,
   runId: id.nullable(),
+  runRelation: z.enum(['ASSOCIATED', 'COALESCED']).nullable(),
   createdAt: z.iso.datetime(),
   status: agentEvaluationStatusSchema,
   reasonCode: reason,

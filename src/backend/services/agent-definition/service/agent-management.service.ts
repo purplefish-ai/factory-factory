@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
-import { publicEvaluationExplanation } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
 import { agentManagementHistoryAccessor } from '@/backend/services/agent-definition/resources/agent-management-history.accessor';
 import { agentManagementAccessor } from '@/backend/services/agent-definition/resources/agent-management.accessor';
 import { agentSourceAccessor } from '@/backend/services/agent-definition/resources/agent-source.accessor';
@@ -24,7 +23,7 @@ import {
   agentSourceValidationSchema,
 } from '@/shared/agent-management';
 import { agentRecoveryTargetInputSchema } from '@/shared/event-agent-recovery';
-import { publicReason, runHistoryProjection } from './agent-history-projection';
+import { evaluationHistoryProjection, runHistoryProjection } from './agent-history-projection';
 import {
   managementProjection,
   managementSummary,
@@ -91,15 +90,7 @@ export class AgentManagementService {
       readManagementCursor(parsed.cursor, scope)
     );
     return agentEvaluationPageSchema.parse({
-      items: rows.slice(0, parsed.limit).map(({ coalescedRunId, ...row }) => ({
-        ...row,
-        runId: row.runId ?? coalescedRunId,
-        reasonCode: publicReason(row.reasonCode),
-        explanation: publicEvaluationExplanation(row.explanation),
-        createdAt: row.createdAt.toISOString(),
-        nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,
-        expiresAt: row.expiresAt.toISOString(),
-      })),
+      items: rows.slice(0, parsed.limit).map(evaluationHistoryProjection),
       nextCursor: nextManagementCursor(rows, parsed.limit, scope),
     });
   }
