@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { writeFile } from 'node:fs/promises';
 import { PassThrough, Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS } from '@/backend/prompts/agent-batch-classification';
 import {
   AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
   AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION,
@@ -167,6 +168,38 @@ describe('classifyAgentEvent', () => {
       filterInstructions: input.filterInstructions,
       event: { body: injection },
     });
+  });
+
+  it('uses the conversation instructions, version and hash for the whole batch', async () => {
+    const classify = async (text: string) => {
+      claudeReturns(success({ decision: 'skip', reason: 'Closed.' }));
+      return classifyAgentEvent(
+        {
+          ...input,
+          eventContext: {
+            kind: 'SLACK_BATCH',
+            messages: [
+              { role: 'TRIGGER', text: injection },
+              { role: 'CONTINUATION', text },
+            ],
+          },
+        },
+        signal()
+      );
+    };
+    const first = await classify('fixed');
+    expect(first.classifier.promptVersion).toBe('agent-batch-classification-v1');
+    const { prompt, options } = mocks.query.mock.calls[0]![0];
+    expect(options.systemPrompt).toBe(AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS);
+    expect(options.systemPrompt).not.toContain(injection);
+    expect(JSON.parse(prompt).messages).toEqual([
+      { role: 'TRIGGER', text: injection },
+      { role: 'CONTINUATION', text: 'fixed' },
+    ]);
+    expect((await classify('fixed')).classifier.inputHash).toBe(first.classifier.inputHash);
+    expect((await classify('still broken')).classifier.inputHash).not.toBe(
+      first.classifier.inputHash
+    );
   });
 
   it('hashes the exact classified input so equal inputs reproduce the same hash', async () => {

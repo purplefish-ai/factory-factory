@@ -2,6 +2,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
+  AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS,
+  buildBatchClassificationPrompt,
+} from '@/backend/prompts/agent-batch-classification';
+import {
   AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
   agentEventClassificationResultSchema,
   buildAgentEventClassificationPrompt,
@@ -119,8 +123,11 @@ function readRecord(name: string): unknown {
 export function loadClassifierFixtures() {
   return fixturesSchema.parse(readRecord('classifier-fixtures.json'));
 }
-export function loadClassifierGateRecord() {
-  return gateRecordSchema.parse(readRecord('classifier-gate.json'));
+type ClassifierKind = 'event' | 'batch';
+export function loadClassifierGateRecord(kind: ClassifierKind = 'event') {
+  return gateRecordSchema.parse(
+    readRecord(kind === 'batch' ? 'batch-classifier-gate.json' : 'classifier-gate.json')
+  );
 }
 
 /** Sample events whose prompts show the prompt's shape, truncation included. */
@@ -180,15 +187,28 @@ const PROMPT_SAMPLES = [
  * prompt version, so changing the prompt under the same version fails the gate
  * test.
  */
-export function classificationPromptSha256() {
+export function classificationPromptSha256(kind: ClassifierKind = 'event') {
+  const batch = kind === 'batch';
+  const prompts = batch
+    ? [
+        buildBatchClassificationPrompt('Only billing bugs', {
+          kind: 'SLACK_BATCH',
+          messages: [
+            { role: 'TRIGGER', text: 'T'.repeat(16_000) },
+            { role: 'CONTINUATION', text: 'C'.repeat(16_000) },
+            { role: 'CONTINUATION', text: 'Fixed now.' },
+          ],
+        }),
+      ]
+    : PROMPT_SAMPLES.map((event) =>
+        buildAgentEventClassificationPrompt('Only billing bugs', event)
+      );
   return createHash('sha256')
     .update(
       JSON.stringify([
-        AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+        batch ? AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS : AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
         z.toJSONSchema(agentEventClassificationResultSchema),
-        ...PROMPT_SAMPLES.map((event) =>
-          buildAgentEventClassificationPrompt('Only billing bugs', event)
-        ),
+        ...prompts,
       ])
     )
     .digest('hex');
@@ -266,7 +286,8 @@ export function gateFailures(metrics: ClassifierGateMetrics) {
   return failures;
 }
 
-function tally(cases: ClassifierFixtureCase[], byId: Map<string, ClassifierGateOutcome>) {
+type ScoredCase = Pick<ClassifierFixtureCase, 'id' | 'kind' | 'obvious' | 'split'>;
+function tally(cases: ScoredCase[], byId: Map<string, ClassifierGateOutcome>) {
   const counts = {
     decisions: { match: 0, skip: 0, uncertain: 0, error: 0 },
     truePositives: 0,
@@ -292,13 +313,11 @@ function tally(cases: ClassifierFixtureCase[], byId: Map<string, ClassifierGateO
 }
 
 /** Scores one split's outcomes; every case must have exactly one outcome. */
-export function scoreClassifierGate(
-  cases: ClassifierFixtureCase[],
-  outcomes: ClassifierGateOutcome[]
-) {
+export function scoreClassifierGate(cases: ScoredCase[], outcomes: ClassifierGateOutcome[]) {
   const caseIds = new Set(cases.map((item) => item.id));
   const byId = new Map(outcomes.map((outcome) => [outcome.id, outcome]));
   if (
+    caseIds.size !== cases.length ||
     byId.size !== outcomes.length ||
     byId.size !== caseIds.size ||
     [...caseIds].some((id) => !byId.has(id))

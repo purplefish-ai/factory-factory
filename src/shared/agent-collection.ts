@@ -16,6 +16,8 @@ export type BatchSubject = {
   messages: { role: AgentBatchRole; text: string }[];
 };
 
+export type ClassifierSubject = AgentEventPayload | BatchSubject;
+
 export function collectionFor(trigger: AgentTriggerInput): SlackCollection | undefined {
   return trigger.type === 'SLACK_MESSAGE' ? trigger.config.collection : undefined;
 }

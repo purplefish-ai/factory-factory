@@ -40,7 +40,11 @@ import {
   unavailableDecision,
   unprovenProviderDecision,
 } from './agent-semantic-filter';
-import { isClassifierProven } from './semantic-filter-gate';
+import {
+  isBatchClassifierProven,
+  isClassifierProven,
+  semanticFilterSupported,
+} from './semantic-filter-gate';
 import {
   type SlackContextConfig,
   type SlackContextEvent,
@@ -64,6 +68,7 @@ export interface AgentEvaluationPorts {
   ) => Promise<SemanticFilterOutcome>;
   /** Defaults to the checked-in live classifier gate. */
   isClassifierProven?: (provider: SessionProvider) => boolean;
+  isBatchClassifierProven?: (provider: SessionProvider) => boolean;
   /** Bounded Slack thread and channel context; without it Slack matches never dispatch. */
   resolveSlackContext?: (
     event: SlackContextEvent,
@@ -263,13 +268,22 @@ export class AgentEvaluationPipeline {
     if (!filterInstructions) {
       return resolved;
     }
-    if (members) {
-      // A single-event classifier cannot decide whether the conversation matches.
-      const { retryable, ...fields } = unavailableDecision();
-      Object.assign(decision, fields);
-      return { decision, retryable };
-    }
-    return await this.filterMatch(decision, filterInstructions, payload, signal);
+    const { provider } = agentResolvedExecutionConfigSchema.parse(decision.executionConfig);
+    const event: SemanticFilterInput['event'] = members
+      ? {
+          kind: 'SLACK_BATCH',
+          messages: members.map(({ role, payload }) => ({ role, text: payload.text })),
+        }
+      : payload;
+    const result = await this.semanticFilter(
+      decision,
+      { provider, filterInstructions, event },
+      signal,
+      execution.provider
+    );
+    const { retryable, retryAfterMs, ...fields } = result;
+    Object.assign(decision, fields);
+    return { decision, retryable, retryAfterMs };
   }
 
   private async finishSlackReaction(
@@ -341,30 +355,21 @@ export class AgentEvaluationPipeline {
   }
 
   /** Only a deterministic match reaches the classifier; anything but a clear match never runs. */
-  private async filterMatch(
-    decision: AgentEvaluationInput,
-    filterInstructions: string,
-    event: AgentEventPayload,
-    signal: AbortSignal
-  ): Promise<Decided> {
-    const { provider } = agentResolvedExecutionConfigSchema.parse(decision.executionConfig);
-    const result = await this.semanticFilter(
-      decision,
-      { provider, filterInstructions, event },
-      signal
-    );
-    const { retryable, retryAfterMs, ...fields } = result;
-    Object.assign(decision, fields);
-    return { decision, retryable, retryAfterMs };
-  }
-
   private async semanticFilter(
     decision: AgentEvaluationInput,
     input: SemanticFilterInput,
-    signal: AbortSignal
+    signal: AbortSignal,
+    configuredProvider: SessionProvider | undefined
   ) {
-    if (!(this.ports.isClassifierProven ?? isClassifierProven)(input.provider)) {
+    const grouped = 'kind' in input.event;
+    const proven = grouped
+      ? (this.ports.isBatchClassifierProven ?? isBatchClassifierProven)
+      : (this.ports.isClassifierProven ?? isClassifierProven);
+    if (!proven(input.provider)) {
       return unprovenProviderDecision(input.provider);
+    }
+    if (grouped && !configuredProvider && !semanticFilterSupported(undefined, proven)) {
+      return unavailableDecision();
     }
     if (input.filterInstructions.length > MAX_FILTER_INSTRUCTIONS_LENGTH) {
       return filterTooLongDecision();

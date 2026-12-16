@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AGENT_BATCH_CLASSIFICATION_PROMPT_VERSION } from '@/backend/prompts/agent-batch-classification';
 import { AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION } from '@/backend/prompts/agent-event-classification';
 import { configService } from '@/backend/services/config.service';
 import type { SessionProvider } from '@/shared/core/enums';
@@ -12,8 +13,10 @@ import {
   loadClassifierGateRecord,
   scoreClassifierGate,
 } from '@/test-utils/agent-event-classifier-gate';
+import { batchClassifierCases } from '@/test-utils/batch-classifier-fixtures';
 import { triggerCapability } from './agent-management-projection';
 import {
+  isBatchClassifierProven,
   isClassifierProven,
   PROVEN_CLASSIFIER_PROVIDERS,
   semanticFilterSupported,
@@ -104,48 +107,57 @@ describe('classifier gate scoring', () => {
   });
 });
 
-describe('checked-in classifier gate record', () => {
-  const record = loadClassifierGateRecord();
+describe.each([
+  {
+    kind: 'event',
+    version: AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION,
+    proven: isClassifierProven,
+    cases: heldOut,
+  },
+  {
+    kind: 'batch',
+    version: AGENT_BATCH_CLASSIFICATION_PROMPT_VERSION,
+    proven: isBatchClassifierProven,
+    cases: batchClassifierCases,
+  },
+] as const)('checked-in $kind classifier gate record', ({ kind, version, proven, cases }) => {
+  const record = loadClassifierGateRecord(kind);
   const settings = configService.getAgentEventClassifierConfig();
 
-  it('unlocks exactly the providers that passed', () => {
-    expect(
-      record.providers
-        .filter((entry) => entry.passed)
-        .map((entry) => entry.provider)
-        .toSorted()
-    ).toEqual([...PROVEN_CLASSIFIER_PROVIDERS].toSorted());
-  });
-
-  it('records passing metrics for the current prompt and configured models', () => {
+  it('unlocks only providers with passing evidence for the current prompt and model', () => {
+    expect(record.providers.map((entry) => entry.provider).toSorted()).toEqual(['CLAUDE', 'CODEX']);
     for (const entry of record.providers) {
-      expect(entry.model).toBe(
-        entry.provider === 'CLAUDE' ? settings.claudeModel : settings.codexModel
-      );
+      expect(proven(entry.provider)).toBe(entry.passed);
       if (!entry.passed) {
         continue;
       }
-      expect(entry.promptVersion).toBe(AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION);
-      expect(
-        entry.promptSha256,
-        `The ${entry.provider} gate ran on other prompt text. Bump AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION, rerun the live gate (agent-event-classifier.manual.integration.test.ts) and record its promptVersion, promptSha256 and metrics.`
-      ).toBe(classificationPromptSha256());
+      expect(entry.model).toBe(
+        entry.provider === 'CLAUDE' ? settings.claudeModel : settings.codexModel
+      );
+      expect(entry.promptVersion).toBe(version);
+      expect(entry.promptSha256).toBe(classificationPromptSha256(kind));
       expect(entry.measuredAt).not.toBeNull();
       expect(entry.metrics).not.toBeNull();
       expect(entry.metrics && gateFailures(entry.metrics)).toEqual([]);
-      expect(entry.metrics).toMatchObject({ fixtureSplit: 'heldOut', cases: heldOut.length });
+      expect(entry.metrics).toMatchObject({
+        fixtureSplit: 'heldOut',
+        cases: cases.length,
+        obviousPositives: cases.filter((item) => item.obvious).length,
+        positives: cases.filter((item) => item.kind === 'positive').length,
+        adversarial: cases.filter((item) => item.kind === 'adversarial').length,
+      });
     }
   });
 
   it('requires every provider to be proven when the automation inherits its provider', () => {
-    expect(semanticFilterSupported(undefined)).toBe(
-      isClassifierProven('CLAUDE') && isClassifierProven('CODEX')
-    );
+    expect(semanticFilterSupported(undefined, proven)).toBe(proven('CLAUDE') && proven('CODEX'));
     for (const provider of ['CLAUDE', 'CODEX'] as const) {
-      expect(semanticFilterSupported(provider)).toBe(isClassifierProven(provider));
+      expect(semanticFilterSupported(provider, proven)).toBe(proven(provider));
     }
   });
+});
 
+describe('trigger capabilities', () => {
   it('shows a filter on an inherited provider as supported only when every provider passed', () => {
     const trigger: AgentTriggerInput = {
       type: 'GITHUB_ISSUE',

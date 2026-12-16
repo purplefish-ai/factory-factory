@@ -1,0 +1,155 @@
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { executionConfig } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
+import {
+  createIntegrationDatabase,
+  destroyIntegrationDatabase,
+  type IntegrationDatabase,
+} from '@/backend/testing/integration-db';
+import { createBatchFixture, at, base } from './agent-batch-evaluation.test-support';
+import type { AgentEvaluationPorts } from './agent-event-evaluation.service';
+
+let db: IntegrationDatabase;
+let runtime: typeof import('../index');
+let fixture: Awaited<ReturnType<typeof createBatchFixture>>;
+const filterInstructions = 'Only unresolved bugs';
+const classifier = {
+  provider: 'CLAUDE' as const,
+  model: 'haiku',
+  promptVersion: 'agent-batch-classification-v1',
+  inputHash: 'b'.repeat(64),
+};
+type Classify = NonNullable<AgentEvaluationPorts['classifyEvent']>;
+const match = { status: 'DECIDED', decision: 'match', classifier } as const;
+
+beforeAll(async () => {
+  db = await createIntegrationDatabase();
+  runtime = await vi.importActual('../index');
+}, 30_000);
+afterAll(async () => {
+  await destroyIntegrationDatabase(db);
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+beforeEach(async () => {
+  fixture = await createBatchFixture(db, runtime);
+  await db.prisma.agentTrigger.update({
+    where: { id: fixture.triggerId },
+    data: { filterInstructions },
+  });
+  vi.useFakeTimers({ toFake: ['Date'], now: base });
+  await fixture.post('12.0', 'Bug');
+  await fixture.post('14.0', 'Fixed now', 'U2');
+  await fixture.post('13.0', 'Cannot sign in', 'U3');
+  vi.setSystemTime(at(15));
+});
+
+function evaluate(classifyEvent: Classify, overrides: Partial<AgentEvaluationPorts> = {}) {
+  return new runtime.AgentBatchEvaluationService({
+    resolveExecution: async () => executionConfig,
+    resolveSlackContext: async () => ({
+      status: 'RESOLVED',
+      context: [{ id: 'earlier', text: 'outside the exchange' }],
+    }),
+    classifyEvent,
+    isClassifierProven: () => false,
+    isBatchClassifierProven: () => true,
+    ...overrides,
+  }).evaluateDue(new AbortController().signal);
+}
+
+it.each([
+  ['match', 'SEMANTIC_FILTER_MATCH', 1],
+  ['skip', 'SEMANTIC_FILTER_SKIP', 0],
+  ['uncertain', 'SEMANTIC_FILTER_UNCERTAIN', 0],
+] as const)(
+  'classifies the ordered exchange exactly once for a %s',
+  async (decision, reasonCode, runs) => {
+    const classify = vi.fn<Classify>().mockResolvedValue({ ...match, decision });
+    await evaluate(classify);
+    await evaluate(classify);
+    expect(classify).toHaveBeenCalledTimes(1);
+    expect(classify.mock.calls[0]?.[0]).toEqual({
+      provider: 'CLAUDE',
+      filterInstructions,
+      event: {
+        kind: 'SLACK_BATCH',
+        messages: [
+          { role: 'TRIGGER', text: 'Bug' },
+          { role: 'CONTINUATION', text: 'Cannot sign in' },
+          { role: 'CONTINUATION', text: 'Fixed now' },
+        ],
+      },
+    });
+    expect(await db.prisma.agentEvaluation.findMany()).toMatchObject([
+      { reasonCode, classifier, nextAttemptAt: null },
+    ]);
+    expect(await db.prisma.agentRun.count()).toBe(runs);
+  }
+);
+
+it.each([false, true])(
+  'never substitutes single-event proof for a missing batch proof (inherited %s)',
+  async (inherited) => {
+    if (!inherited) {
+      await db.prisma.agentDefinition.update({
+        where: { id: fixture.definitionId },
+        data: { executionConfig },
+      });
+    }
+    const classify = vi.fn<Classify>().mockResolvedValue(match);
+    await evaluate(classify, {
+      isClassifierProven: () => true,
+      isBatchClassifierProven: (provider) => inherited && provider === 'CLAUDE',
+    });
+    expect(classify).not.toHaveBeenCalled();
+    expect(await db.prisma.agentEvaluation.findFirstOrThrow()).toMatchObject({
+      status: 'SKIPPED',
+      classifier: null,
+    });
+    expect(await db.prisma.agentRun.count()).toBe(0);
+  }
+);
+
+it('uses identical classification inputs across bounded retries despite changing fetched history', async () => {
+  const classify = vi
+    .fn<Classify>()
+    .mockResolvedValue({ status: 'FAILED', failure: 'TIMEOUT', classifier });
+  for (let i = 0; i < 5; i++) {
+    vi.setSystemTime(at(15 + 3600 * i));
+    await evaluate(classify, {
+      resolveSlackContext: async () => ({
+        status: 'RESOLVED',
+        context: [{ id: 'history', text: String(i) }],
+      }),
+    });
+  }
+  expect(classify).toHaveBeenCalledTimes(4);
+  const inputs = classify.mock.calls.map(([input]) => input);
+  expect(inputs[0]?.event).toMatchObject({ kind: 'SLACK_BATCH' });
+  expect(inputs).toEqual(Array(4).fill(inputs[0]));
+  expect(await db.prisma.agentEvaluation.findMany()).toMatchObject([
+    {
+      status: 'ERROR',
+      reasonCode: 'SEMANTIC_FILTER_TIMEOUT',
+      attemptCount: 4,
+      nextAttemptAt: null,
+      classifier,
+    },
+  ]);
+  expect(await db.prisma.agentRun.count()).toBe(0);
+});
+
+it('discards a match if the trigger changes during inference', async () => {
+  const classify = vi.fn<Classify>(async () => {
+    await db.prisma.agentTrigger.update({
+      where: { id: fixture.triggerId },
+      data: { triggerRevision: 2 },
+    });
+    return match;
+  });
+  await evaluate(classify);
+  expect(classify).toHaveBeenCalledTimes(1);
+  expect(await db.prisma.agentEvaluation.count()).toBe(0);
+  expect(await db.prisma.agentRun.count()).toBe(0);
+});

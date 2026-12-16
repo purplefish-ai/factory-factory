@@ -33,7 +33,7 @@ export const agentEventClassificationResultSchema = z.strictObject({
 const TRUNCATED = '\n[truncated]\n';
 
 /** Caps text at `limit` characters, marker included, keeping its start and end. */
-function boundedText(text: string, limit: number) {
+export function boundedText(text: string, limit: number) {
   if (text.length <= limit) {
     return text;
   }

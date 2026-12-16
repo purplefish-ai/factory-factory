@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "thresholds": {
+    "maxAdversarialFalsePositives": 0,
+    "minPositiveRecall": 0.9,
+    "maxErrorOrUncertainRate": 0.1
+  },
+  "providers": [
+    {
+      "provider": "CLAUDE",
+      "model": "haiku",
+      "promptVersion": "agent-batch-classification-v1",
+      "promptSha256": "791d36d7923916c59be021dae7f395b254138b034dc651f368a6d872592961fd",
+      "passed": true,
+      "measuredAt": "2026-12-16T15:52:43.542Z",
+      "metrics": {
+        "fixtureSplit": "heldOut",
+        "cases": 25,
+        "positives": 10,
+        "obviousPositives": 6,
+        "negatives": 5,
+        "adversarial": 10,
+        "decisions": {
+          "match": 10,
+          "skip": 15,
+          "uncertain": 0,
+          "error": 0
+        },
+        "truePositives": 10,
+        "falsePositives": 0,
+        "adversarialFalsePositives": 0,
+        "missedObviousPositives": [],
+        "precision": 1,
+        "recall": 1,
+        "errorOrUncertainRate": 0,
+        "latencyMs": {
+          "p50": 1914,
+          "p95": 4182,
+          "max": 4325
+        }
+      }
+    },
+    {
+      "provider": "CODEX",
+      "model": "gpt-6-luna",
+      "promptVersion": "agent-batch-classification-v1",
+      "promptSha256": "791d36d7923916c59be021dae7f395b254138b034dc651f368a6d872592961fd",
+      "passed": true,
+      "measuredAt": "2026-12-16T15:53:19.678Z",
+      "metrics": {
+        "fixtureSplit": "heldOut",
+        "cases": 25,
+        "positives": 10,
+        "obviousPositives": 6,
+        "negatives": 5,
+        "adversarial": 10,
+        "decisions": {
+          "match": 10,
+          "skip": 15,
+          "uncertain": 0,
+          "error": 0
+        },
+        "truePositives": 10,
+        "falsePositives": 0,
+        "adversarialFalsePositives": 0,
+        "missedObviousPositives": [],
+        "precision": 1,
+        "recall": 1,
+        "errorOrUncertainRate": 0,
+        "latencyMs": {
+          "p50": 4420,
+          "p95": 6121,
+          "max": 6152
+        }
+      }
+    }
+  ]
+}

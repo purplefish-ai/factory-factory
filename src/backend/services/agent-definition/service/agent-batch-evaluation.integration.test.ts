@@ -1,6 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
-  createLedgerFixture,
   executionConfig,
   validatedIntent,
 } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
@@ -10,32 +9,22 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import { agentRunInputSchema } from '@/shared/schemas/agent-definition.schema';
+import {
+  createBatchFixture,
+  at,
+  base,
+  settings,
+  immediate,
+} from './agent-batch-evaluation.test-support';
 import type { AgentEvaluationPorts } from './agent-event-evaluation.service';
 import { resolveSlackEventContext } from './slack/slack-event-context';
 
 let db: IntegrationDatabase;
 let runtime: typeof import('../index');
 let runs: typeof import('../resources/agent-run.accessor');
-let fixture: Awaited<ReturnType<typeof createLedgerFixture>>;
+let fixture: Awaited<ReturnType<typeof createBatchFixture>>;
 
 const signal = new AbortController().signal;
-const base = Date.now();
-const at = (seconds: number) => new Date(base + seconds * 1000);
-const immediate = {
-  version: 1,
-  channelIds: ['C1'],
-  messageContains: 'bug',
-  context: { includeThread: true, nearbyMessageCount: 5 },
-};
-const settings = {
-  type: 'SLACK_MESSAGE' as const,
-  activationBoundary: {
-    provider: 'SLACK',
-    workspaceId: 'T1',
-    appId: 'A1',
-    channels: [{ channelId: 'C1', eventTs: '1.0' }],
-  },
-};
 const ports: AgentEvaluationPorts = {
   resolveExecution: async () => executionConfig,
   resolveSlackContext: async () => ({ status: 'RESOLVED', context: [] }),
@@ -54,53 +43,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 beforeEach(async () => {
-  fixture = await createLedgerFixture(db, runtime);
-  await db.prisma.agentConnection.update({
-    where: { id: fixture.connectionId },
-    data: { provider: 'SLACK', externalId: 'T1', appId: 'A1', credentialsEncrypted: 'bot' },
-  });
-  await db.prisma.agentTrigger.update({
-    where: { id: fixture.triggerId },
-    data: {
-      ...settings,
-      config: {
-        ...immediate,
-        collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
-      },
-    },
-  });
+  fixture = await createBatchFixture(db, runtime);
   vi.useFakeTimers({ toFake: ['Date'], now: base });
 });
 
-async function post(
-  eventTs = '12.0',
-  text = 'Bug',
-  actorId = 'U1',
-  threadTs: string | null = '10.0'
-) {
-  const result = await runtime.ingestEvent({
-    connectionId: fixture.connectionId,
-    providerEventId: crypto.randomUUID(),
-    payload: {
-      version: 1,
-      provider: 'SLACK',
-      action: 'message',
-      workspaceId: 'T1',
-      appId: 'A1',
-      channelId: 'C1',
-      eventTs,
-      threadTs,
-      actorType: 'HUMAN',
-      actorId,
-      subtype: null,
-      text,
-      occurredAt: at(-30).toISOString(),
-      observedAt: at(-20).toISOString(),
-      sourceUrl: `https://slack.com/archives/C1/p${eventTs.replace('.', '')}`,
-    },
-  });
-  return result.eventId;
-}
+const post = (...args: Parameters<typeof fixture.post>) => fixture.post(...args);
 function evaluate(overrides: Partial<AgentEvaluationPorts> = {}) {
   expect(runtime.AgentBatchEvaluationService).toBeTypeOf('function');
   return new runtime.AgentBatchEvaluationService({ ...ports, ...overrides }).evaluateDue(signal);
@@ -423,31 +370,6 @@ it('rejects unlinked grouped admission even when the opening event already has a
       activationGeneration: 1,
     })
   ).toMatchObject({ status: 'REJECTED' });
-});
-
-it('never classifies only the opening event under a semantic filter', async () => {
-  await db.prisma.agentTrigger.update({
-    where: { id: fixture.triggerId },
-    data: { filterInstructions: 'Only unresolved bugs' },
-  });
-  await post();
-  await post('13.0', 'fixed');
-  vi.setSystemTime(at(15));
-  await evaluate({
-    isClassifierProven: () => true,
-    classifyEvent: async () => ({
-      status: 'DECIDED',
-      decision: 'match',
-      classifier: {
-        provider: 'CLAUDE',
-        model: 'haiku',
-        promptVersion: 'single',
-        inputHash: 'a'.repeat(64),
-      },
-    }),
-  });
-  expect(await db.prisma.agentRun.count()).toBe(0);
-  expect(await batch()).toMatchObject({ status: 'SETTLED', evaluation: { status: 'SKIPPED' } });
 });
 
 it('leaves STARTING membership open while catch-up is in progress', async () => {
