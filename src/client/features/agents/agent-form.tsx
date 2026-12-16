@@ -4,8 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { resolveAgentSchedule, supportsAgentClockTime } from './agent-schedule';
-import { AgentScheduleFields } from './agent-schedule-fields';
+import {
+  getAgentCreateLabel,
+  resolveAgentSchedule,
+  supportsAgentClockTime,
+} from './agent-schedule';
+import { AgentFirstRunFields, AgentScheduleFields } from './agent-schedule-fields';
 import type { AgentCadence, AgentFormValues } from './types';
 
 const REQUIRED_FIELDS_ERROR = 'Name and instructions are required.';
@@ -23,6 +27,7 @@ export function AgentForm({ initialValues, onSave, onCancel }: AgentFormProps) {
   const [name, setName] = useState(baseline?.name ?? '');
   const [prompt, setPrompt] = useState(baseline?.prompt ?? '');
   const [cadence, setCadence] = useState<AgentCadence>(baseline?.cadence ?? 'DAILY');
+  const [runOnCreate, setRunOnCreate] = useState(true);
   const [scheduledTime, setScheduledTime] = useState(baseline?.scheduledTime ?? '');
   // onSave spans the mutation and the navigation after it; the ref blocks a
   // second submit before the pending render commits.
@@ -49,6 +54,7 @@ export function AgentForm({ initialValues, onSave, onCancel }: AgentFormProps) {
         name: name.trim(),
         prompt: prompt.trim(),
         cadence,
+        ...(!baseline && { runOnCreate }),
         ...resolveAgentSchedule({ cadence, scheduledTime }, baseline),
       });
     } catch (cause) {
@@ -111,21 +117,31 @@ export function AgentForm({ initialValues, onSave, onCancel }: AgentFormProps) {
         onScheduledTimeChange={setScheduledTime}
         disabled={pending}
       />
-      <p className="text-xs text-muted-foreground">
-        {baseline
-          ? 'Changes apply to future runs. A running workspace continues unchanged.'
-          : 'The first run starts shortly after creation, then follows this schedule.'}
-        {supportsAgentClockTime(cadence) &&
-          scheduledTime &&
-          ' Clock times use the selected schedule timezone; changing the time uses your browser timezone.'}
-      </p>
+      {supportsAgentClockTime(cadence) && scheduledTime && (
+        <p className="text-xs text-muted-foreground">
+          {baseline
+            ? 'Clock times use the selected schedule timezone. Changing the time uses your browser timezone.'
+            : 'Clock times use your browser timezone.'}
+        </p>
+      )}
+      {baseline ? (
+        <p className="text-xs text-muted-foreground">
+          Changes apply to future runs. A running workspace continues unchanged.
+        </p>
+      ) : (
+        <AgentFirstRunFields
+          runOnCreate={runOnCreate}
+          onChange={setRunOnCreate}
+          disabled={pending}
+        />
+      )}
       {error && <FieldError>{error}</FieldError>}
       <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           Cancel
         </Button>
         <Button type="submit" pending={pending} pendingLabel="Saving…">
-          {baseline ? 'Save changes' : 'Create automation'}
+          {baseline ? 'Save changes' : getAgentCreateLabel(runOnCreate)}
         </Button>
       </div>
     </form>

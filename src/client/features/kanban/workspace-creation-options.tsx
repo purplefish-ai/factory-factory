@@ -52,7 +52,7 @@ export function WorkspaceCreationOptions({
           disabledReason={disabledReason}
         />
       )}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {enabled && (
           <div className="flex shrink-0 items-center gap-1">
             <IconButton
@@ -75,7 +75,9 @@ export function WorkspaceCreationOptions({
             />
           </div>
         )}
-        <div className="ml-auto flex min-w-0 items-center gap-2">{children}</div>
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {children}
+        </div>
       </div>
     </div>
   );

@@ -29,16 +29,16 @@ export function getKanbanColumns(issueProvider: string): ColumnConfig[] {
       id: 'ISSUES',
       label: issueProvider === 'LINEAR' ? 'Todo · My Linear Issues' : 'Todo · My GitHub Issues',
       shortLabel: 'Todo',
-      description: 'Issues assigned to you',
+      description: 'No assigned issues',
     },
     {
       id: 'WAITING',
       label: 'Needs attention',
       shortLabel: 'Attention',
-      description: 'Your input is needed',
+      description: 'Nothing needs attention',
     },
-    { id: 'WORKING', label: 'Working', description: 'Work in progress' },
-    { id: 'DONE', label: 'Done', description: 'No action needed' },
+    { id: 'WORKING', label: 'Working', description: 'No active workspaces' },
+    { id: 'DONE', label: 'Done', description: 'No completed workspaces' },
   ];
 }
 
@@ -46,6 +46,7 @@ interface KanbanColumnProps {
   column: ColumnConfig;
   workspaces: WorkspaceWithKanban[];
   projectSlug: string;
+  filtered?: boolean;
   waitingSortOrder?: WaitingSortOrder;
   onWaitingSortOrderChange?: (order: WaitingSortOrder) => void;
   unreadMailCounts?: Record<string, number>;
@@ -69,6 +70,7 @@ export function KanbanColumn({
   column,
   workspaces,
   projectSlug,
+  filtered,
   waitingSortOrder,
   onWaitingSortOrderChange,
   unreadMailCounts,
@@ -143,7 +145,7 @@ export function KanbanColumn({
       <div className="flex flex-col gap-3 flex-1 md:overflow-y-auto p-3 min-h-0 rounded-b-lg bg-muted/50">
         {isEmpty ? (
           <div className="flex items-center justify-center h-[60px] md:h-[150px] text-muted-foreground text-sm">
-            {column.description}
+            {filtered ? 'No matching workspaces' : column.description}
           </div>
         ) : (
           workspaces.map((workspace) => (

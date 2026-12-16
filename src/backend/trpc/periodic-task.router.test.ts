@@ -62,11 +62,12 @@ describe('periodic task scheduling trust boundary', () => {
       origin: 'http://localhost:3000',
     });
 
-    await caller.create(createInput);
+    const deferred = { ...createInput, runOnCreate: false };
+    await caller.create(deferred);
     await caller.update({ id: 'task-1', prompt: 'Other' });
     await caller.toggleEnabled({ id: 'task-1', enabled: false });
 
-    expect(periodicTaskService.create).toHaveBeenCalledWith(createInput);
+    expect(periodicTaskService.create).toHaveBeenCalledWith(deferred);
     expect(periodicTaskService.update).toHaveBeenCalledWith('task-1', { prompt: 'Other' });
     expect(periodicTaskService.toggleEnabled).toHaveBeenCalledWith('task-1', false);
   });

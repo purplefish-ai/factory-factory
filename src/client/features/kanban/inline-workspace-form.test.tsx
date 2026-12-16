@@ -208,7 +208,7 @@ it.each(['loading', 'failed'])(
           textarea.dispatchEvent(new Event('input', { bubbles: true }));
         });
         const create = [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-          (button) => button.textContent === 'Create automation'
+          (button) => button.textContent === 'Create and run'
         );
         expect(create?.disabled).toBe(false);
         actFlushSync(() => create?.click());
@@ -216,6 +216,7 @@ it.each(['loading', 'failed'])(
           expect.objectContaining({
             projectId: getTestProjectId(),
             prompt: 'Run the periodic review',
+            runOnCreate: true,
             cadence: 'DAILY',
           })
         );
@@ -267,7 +268,7 @@ it('creates an agent with shared schedule fields and clears time and timezone fo
       time?.dispatchEvent(new Event('input', { bubbles: true }));
     });
     const create = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Create automation'
+      (button) => button.textContent === 'Create and run'
     );
     actFlushSync(() => create?.click());
     expect(mocks.createPeriodicTaskMutateMock).toHaveBeenLastCalledWith(
@@ -279,13 +280,20 @@ it('creates an agent with shared schedule fields and clears time and timezone fo
     );
     // The rejected request releases the form for a retry.
     await act(async () => undefined);
+    actFlushSync(() => container.querySelector<HTMLInputElement>('[value=scheduled]')?.click());
+    expect(create?.textContent).toBe('Create automation');
     actFlushSync(() =>
       container.querySelector<HTMLElement>('[data-select-value="EVERY_MINUTE"]')?.click()
     );
     expect(container.querySelector('input[type="time"]')).toBeNull();
     actFlushSync(() => create?.click());
     expect(mocks.createPeriodicTaskMutateMock).toHaveBeenLastCalledWith(
-      expect.objectContaining({ cadence: 'EVERY_MINUTE', scheduledTime: null, timezone: null })
+      expect.objectContaining({
+        cadence: 'EVERY_MINUTE',
+        scheduledTime: null,
+        timezone: null,
+        runOnCreate: false,
+      })
     );
   } finally {
     actFlushSync(() => root.unmount());
@@ -309,7 +317,7 @@ it('invalidates the created agent owner summary after Kanban creation', async ()
     });
     actFlushSync(() =>
       [...container.querySelectorAll('button')]
-        .find((button) => button.textContent === 'Create automation')
+        .find((button) => button.textContent === 'Create and run')
         ?.click()
     );
     await act(async () => undefined);
@@ -532,6 +540,7 @@ it('restores periodic schedules and explicit ratchet settings without applying l
     saveWorkspaceCreationDraft(getTestProjectId(), {
       ...createWorkspaceCreationDraft(),
       prompt: 'Periodic review',
+      runOnCreate: false,
       mode: 'PERIODIC_TASK',
       cadence: 'WEEKLY',
       scheduledTime: '09:30',
@@ -553,6 +562,7 @@ it('restores periodic schedules and explicit ratchet settings without applying l
   expect(mocks.createPeriodicTaskMutateMock).toHaveBeenCalledWith(
     expect.objectContaining({
       prompt: 'Periodic review',
+      runOnCreate: false,
       cadence: 'WEEKLY',
       scheduledTime: '09:30',
     })

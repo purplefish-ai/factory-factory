@@ -20,6 +20,14 @@ describe('versioned creation draft validation', () => {
     expect(restored.ratchetInitialized).toBe(true);
     expect(restored.ratchetEnabled).toBe(false);
   });
+  it('preserves immediate first runs for older scheduled automation drafts', () => {
+    const restored = workspaceCreationDraftSchema.parse({
+      ...createWorkspaceCreationDraft(),
+      mode: 'PERIODIC_TASK',
+      runOnCreate: undefined,
+    });
+    expect(restored.runOnCreate).toBe(true);
+  });
   it.each([
     { schemaVersion: 2 },
     { attachments: [{ id: 'missing-contents', name: 'notes.txt', type: 'text/plain', size: 1 }] },
