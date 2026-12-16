@@ -47,6 +47,9 @@ export function getAdjacentAttentionTarget(
             session.inferredAction &&
             session.inferredAction.kind !== 'reply'
       );
+      if (!explicit && workspace.statusReason?.code === 'TURN_ACTION' && !sessions?.length) {
+        return [];
+      }
       return sessions?.length
         ? sessions.map((session) => ({ ...workspace, sessionSummaries: [session] }))
         : [workspace];

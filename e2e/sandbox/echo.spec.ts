@@ -47,18 +47,24 @@ test('a reply is available in Done and new changes can be marked done and restor
   }
   const check = row.getByRole('button', { name: 'Mark done' });
   await expect(row.getByRole('link')).toHaveAttribute('href', /&message=/, { timeout: 30_000 });
-  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(check).toHaveCount(0);
   await requestChangeReview();
   await expect(check).toBeVisible({ timeout: 30_000 });
   await row.getByRole('link').click();
   await expect(row.getByRole('img', { name: 'Unread request' })).toHaveCount(0);
   await check.click();
-  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(check).toBeVisible();
   await check.click();
-  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
   await page.reload();
   await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
     timeout: 30_000,

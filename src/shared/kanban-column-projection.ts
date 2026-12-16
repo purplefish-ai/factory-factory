@@ -47,14 +47,14 @@ export type WorkspaceStatusReasonCode = (typeof WORKSPACE_STATUS_REASON_CODES)[n
  * total `Record` over the code union makes an unmapped code a compile error, so
  * the two cannot drift apart again.
  *
- * WAITING always requires a user action. WORKING includes automated continuations
- * like CI or queued delivery and does not imply a running agent.
+ * WAITING always requires a user action. WORKING includes outside review,
+ * CI and queued delivery and does not imply a running agent.
  */
 export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   WorkspaceStatusReasonCode,
   KanbanColumn | null
 > = {
-  // Automation owns the next action.
+  // Automation or an outside reviewer owns the next action.
   WAITING_FOR_SETUP: KanbanColumn.WORKING,
   SETTING_UP: KanbanColumn.WORKING,
   STARTING_SESSION: KanbanColumn.WORKING,

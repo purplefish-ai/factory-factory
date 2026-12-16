@@ -532,6 +532,7 @@ describe('an answer while the agent keeps watching', () => {
     expect(
       deriveWorkspaceStatusReason(
         makeInput({
+          ...watching,
           flowPhase: 'READY',
           prs: [{ state: 'OPEN', reviewState: 'REVIEW_REQUIRED' }],
           inferredAction: 'Choose a region',

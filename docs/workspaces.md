@@ -11,7 +11,8 @@ blue dot in this browser and leaves the item in place.
   A glowing waveform means the agent is still working.
 - **Working** includes active turns, pending CI, required outside review and
   scheduled continuations. A running dev server alone doesn’t count. Questions
-  and approvals take priority. PR steps the agent is still handling stay here.
+  and approvals take priority. An answer stays here while the agent monitors CI,
+  runs subagents or pursues an active goal.
 - **Done** holds completed work, including informational answers. Select
   **Answer available** to read the reply in its original chat. The newest
   completed workspace comes first. Expand Done in the sidebar to see past

@@ -693,7 +693,10 @@ describe('priority inbox handoffs', () => {
         timestamp: new Date(Date.parse(reply.timestamp) + 1000).toISOString(),
       },
     };
-    expect(project({ ...watching, inferredAction: reply }, sibling).kanbanColumn).toBe('WORKING');
+    expect(project({ ...watching, inferredAction: reply }, sibling)).toMatchObject({
+      kanbanColumn: 'WORKING',
+      statusReason: { label: 'Background work in progress' },
+    });
     expect(
       project(
         { ...watching, inferredAction: reply },

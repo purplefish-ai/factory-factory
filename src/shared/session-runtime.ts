@@ -98,6 +98,14 @@ export function selectPendingSession(summaries: readonly SessionSummary[]): Sess
   return selected;
 }
 
+// A routine merge confirmation must not displace another chat's answer.
+function actionRank(action: NonNullable<SessionSummary['inferredAction']>) {
+  if (action.kind !== 'reply') {
+    return 0;
+  }
+  return action.delegatedMerge ? 2 : 1;
+}
+
 export function selectActionSession(summaries: readonly SessionSummary[]): SessionSummary | null {
   let selected: SessionSummary | null = null;
   for (const summary of summaries) {
@@ -108,8 +116,8 @@ export function selectActionSession(summaries: readonly SessionSummary[]): Sessi
     const existing = selected?.inferredAction;
     // Resolve actual decisions and recovery steps first, oldest first.
     // With only informational replies, open the most recent one.
-    if (existing && (existing.kind === 'reply') !== (candidate.kind === 'reply')) {
-      if (candidate.kind !== 'reply') {
+    if (existing && actionRank(existing) !== actionRank(candidate)) {
+      if (actionRank(candidate) < actionRank(existing)) {
         selected = summary;
       }
       continue;
@@ -149,12 +157,7 @@ export function workspaceTurn(summaries: readonly SessionSummary[]) {
   }
   return {
     reply: action.text,
-    answersAwaitBackgroundWork: summaries.some(
-      (session) =>
-        session.inferredAction?.kind === 'reply' &&
-        session.backgroundOnly &&
-        isSessionSummaryWorking(session)
-    ),
+    answersAwaitBackgroundWork: owner?.backgroundOnly === true && isSessionSummaryWorking(owner),
     delegatedMerge: action.delegatedMerge,
   };
 }

@@ -10,6 +10,8 @@ import { PENDING_REPLY_LABEL } from './workspace-conversation-summary';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
 import type { WorkspacePullRequest } from './workspace-pr';
 
+export const WAITING_FOR_REVIEW_STATUS = { label: 'Waiting for review', tone: 'waiting' } as const;
+
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
 
 export type WorkspacePendingRequestType = PendingRequestType;
@@ -135,6 +137,7 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
   // it does next, so its answer waits until that work ends. Shells such as
   // dev servers never count as agent work here.
   const agentContinues =
+    !action &&
     input.isWorking &&
     input.onlyBackgroundWork === true &&
     input.answersAwaitBackgroundWork === true;
@@ -392,7 +395,11 @@ function derivePrFlowReason(input: WorkspaceStatusReasonInput): OptionalWorkspac
       return reason('READY_FOR_REVIEW', 'Review draft PR', 'neutral');
     }
     if (active?.length && active.every((pr) => pr.reviewState === 'REVIEW_REQUIRED')) {
-      return reason('WAITING_FOR_REVIEW', 'Waiting for review', 'waiting');
+      return reason(
+        'WAITING_FOR_REVIEW',
+        WAITING_FOR_REVIEW_STATUS.label,
+        WAITING_FOR_REVIEW_STATUS.tone
+      );
     }
   }
 
