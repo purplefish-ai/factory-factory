@@ -18,10 +18,10 @@ let fixture: Awaited<ReturnType<typeof createLedgerFixture>>;
 
 const base = Date.now();
 const at = (seconds: number) => new Date(base + seconds * 1000);
-const immediate = { version: 1, channelIds: ['C1'], messageContains: 'bug' };
+const immediate = { version: 1 as const, channelIds: ['C1'], messageContains: 'bug' };
 const grouped = {
   ...immediate,
-  collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+  collection: { groupBy: 'THREAD' as const, quietSeconds: 15, maxSeconds: 120 },
 };
 const boundary = {
   provider: 'SLACK',
@@ -393,4 +393,68 @@ it('rechecks grouping when an edit races immediate candidate hydration', async (
     return read(args);
   });
   expect(await pending()).toEqual([]);
+});
+
+it.each(['C1', 'C2'])(
+  'finishes verified catch-up despite sustained arrivals in %s',
+  async (channelId) => {
+    vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
+    const current = await begin();
+    await post(0, 'verify', current.message, { threadTs: null, eventTs: '2.0' });
+    const ids: string[] = [];
+    for (let tick = 0; tick < 2; tick++) {
+      for (let i = 0; i < 36; i++) {
+        const channel = tick === 0 ? 'C1' : channelId;
+        const { eventId } = await post(tick * 5 + i / 10, `${tick}-${i}`, 'BUG', {
+          channelId: channel,
+        });
+        if (channel === 'C1') {
+          ids.push(eventId);
+        }
+      }
+      expect(await current.complete()).toBe(tick === 0 ? 'WAITING' : 'ACTIVATED');
+    }
+    expect(
+      (await batches()).flatMap((batch) => batch.members.map((member) => member.eventId))
+    ).toEqual(ids);
+  }
+);
+
+it('settles outstanding immediate retries and matches on a switch to grouping', async () => {
+  const { agentRevisionAccessor } = await vi.importActual<
+    typeof import('./agent-revision.accessor')
+  >('./agent-revision.accessor');
+  const { definitionId, triggerId, connectionId } = fixture;
+  await db.prisma.agentTrigger.update({ where: { id: triggerId }, data: { config: immediate } });
+  const retry = await post(0, 'retry');
+  const match = await post(1, 'match');
+  await fixture.evaluation(retry.eventId, { status: 'ERROR' });
+  await db.prisma.agentEvaluation.updateMany({
+    where: { eventId: retry.eventId },
+    data: { nextAttemptAt: at(20) },
+  });
+  await fixture.evaluation(match.eventId);
+  await db.prisma.$transaction((tx) =>
+    agentRevisionAccessor.reviseDefinition(
+      tx,
+      definitionId,
+      { name: 'Investigator', instructions: 'Investigate bugs', executionConfig: { version: 1 } },
+      [
+        {
+          id: triggerId,
+          connectionId,
+          type: 'SLACK_MESSAGE',
+          description: 'Check',
+          isEnabled: false,
+          filterInstructions: null,
+          config: {
+            ...grouped,
+            context: { includeThread: true, nearbyMessageCount: 0 },
+          },
+        },
+      ]
+    )
+  );
+  const stale = { status: 'SKIPPED', reasonCode: 'STALE_REVISION', nextAttemptAt: null };
+  expect(await db.prisma.agentEvaluation.findMany()).toMatchObject([stale, stale]);
 });

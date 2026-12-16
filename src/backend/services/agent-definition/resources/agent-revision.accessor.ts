@@ -1,4 +1,5 @@
 import { ApplicationError } from '@/backend/lib/application-error';
+import { collectionFor } from '@/shared/agent-collection';
 import type { AgentSpecification } from '@/shared/agent-proposal';
 import {
   agentExecutionConfigSchema,
@@ -6,6 +7,7 @@ import {
   slackReactionSettingsSchema,
 } from '@/shared/schemas/agent-definition.schema';
 import { type AgentTrigger, Prisma } from '@prisma-gen/client';
+import { evaluationExplanations } from './agent-evaluation-explanations';
 import { cancelQueuedRuns, pauseTriggers } from './agent-trigger-pause';
 import { retainRegisteredSlackThreads } from './slack/slack-followup.accessor';
 
@@ -135,6 +137,23 @@ async function reviseDefinition(
       continue;
     }
     pausedIds.add(id);
+    // The immediate candidate scan will no longer revisit this trigger.
+    if (changed && collectionFor(settings)) {
+      await tx.agentEvaluation.updateMany({
+        where: {
+          triggerId: id,
+          runId: null,
+          batch: null,
+          OR: [{ status: 'MATCHED' }, { status: 'ERROR', nextAttemptAt: { not: null } }],
+        },
+        data: {
+          status: 'SKIPPED',
+          reasonCode: 'STALE_REVISION',
+          nextAttemptAt: null,
+          explanation: evaluationExplanations.pendingIneligible,
+        },
+      });
+    }
     await tx.agentTrigger.update({
       where: { id },
       data: {

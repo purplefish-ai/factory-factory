@@ -167,19 +167,20 @@ export async function collectSlackMessage(tx: Tx, event: AgentEvent, now: Date):
 export async function collectVerifiedPage(
   tx: Tx,
   trigger: RuntimeTrigger & { connectionId: string },
-  cursor: number
+  cursor: number,
+  limit = CATCH_UP_PAGE
 ) {
   const events = await tx.agentEvent.findMany({
     where: { connectionId: trigger.connectionId, slackReceiptOrder: { gt: cursor } },
     orderBy: { slackReceiptOrder: 'asc' },
-    take: CATCH_UP_PAGE + 1,
+    take: limit + 1,
   });
-  const page = events.slice(0, CATCH_UP_PAGE);
+  const page = events.slice(0, limit);
   for (const event of page) {
     const message = ordinaryMessage(event);
     if (message) {
       await assign(tx, trigger, event, message, event.createdAt);
     }
   }
-  return events.length > CATCH_UP_PAGE ? page.at(-1)?.slackReceiptOrder : null;
+  return events.length > limit ? page.at(-1)?.slackReceiptOrder : null;
 }
