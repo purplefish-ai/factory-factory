@@ -104,7 +104,13 @@ export function StatusChip({
       )}
     >
       {ChipIcon && (
-        <ChipIcon aria-hidden="true" className={size === 'sm' ? 'size-2.5' : 'size-3'} />
+        <ChipIcon
+          aria-hidden="true"
+          className={cn(
+            size === 'sm' ? 'size-2.5' : 'size-3',
+            getStatusToneMotionClass(tone, style.pulse)
+          )}
+        />
       )}
       {children}
     </span>

@@ -142,12 +142,16 @@
   --info-foreground: oklch(0.98 0 0);
   --merged: oklch(0.5 0.2 300);
   --merged-foreground: oklch(0.98 0 0);
+  /* Live agent work: cyan, the one hue no other status uses. */
+  --working: oklch(0.5 0.09 205);
+  --working-foreground: oklch(0.98 0 0);
   --attention-accent: #f4c430;
   --success-accent: #22c55e;
   --warning-accent: #f97316;
   --destructive-accent: #ef4444;
   --info-accent: #3b82f6;
   --merged-accent: #a855f7;
+  --working-accent: #06b6d4;
   --sidebar: var(--shell);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.145 0 0);
@@ -237,6 +241,9 @@
   --color-info: var(--info);
   --color-info-accent: var(--info-accent);
   --color-info-foreground: var(--info-foreground);
+  --color-working: var(--working);
+  --color-working-accent: var(--working-accent);
+  --color-working-foreground: var(--working-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -307,12 +314,15 @@
   --info-foreground: oklch(0.145 0 0);
   --merged: oklch(0.72 0.15 300);
   --merged-foreground: oklch(0.145 0 0);
+  --working: oklch(0.8 0.12 205);
+  --working-foreground: oklch(0.145 0 0);
   --attention-accent: var(--attention);
   --success-accent: var(--success);
   --warning-accent: var(--warning);
   --destructive-accent: var(--destructive);
   --info-accent: var(--info);
   --merged-accent: var(--merged);
+  --working-accent: var(--working);
   --sidebar: var(--shell);
   --sidebar-foreground: oklch(0.98 0 0);
   --sidebar-primary: oklch(0.93 0.21 102);
@@ -532,29 +542,38 @@
 }
 
 /*
- * Live agent work (the `working` status tone, see status-tones.ts): the icon
- * stays bright and breathes the brand glow of the ratchet's processing border,
- * so running work never reads as an idle gray glyph.
+ * Live agent work (the `working` status tone, see status-tones.ts): a bright
+ * band sweeps left to right across a dimmed cyan icon, then rests, like a blip
+ * crossing a monitor, so running work never reads as stuck. The mask is three
+ * times the icon's width; sliding it from the right edge to the left carries
+ * its bright middle across the icon.
  */
-@keyframes working-glow-animation {
-  0%,
-  100% {
-    filter: drop-shadow(0 0 1px color-mix(in oklab, var(--brand) 35%, transparent));
+@keyframes working-sweep-animation {
+  from {
+    mask-position: 100% 0;
   }
-  50% {
-    filter: drop-shadow(0 0 4px color-mix(in oklab, var(--brand) 90%, transparent));
+  to {
+    mask-position: 0 0;
   }
 }
 
-.working-glow {
-  color: var(--foreground);
-  animation: working-glow-animation 2s ease-in-out infinite;
+.working-sweep {
+  color: var(--working);
+  /*
+   * A comet: a fading trail on the left, a crisp leading edge on the right.
+   * The resting 75% keeps the icon at 3:1 on every surface and chip tint;
+   * status-palette.test.ts reads it from here.
+   */
+  mask-image: linear-gradient(90deg, rgb(0 0 0 / 75%) 0% 36%, #000 50%, rgb(0 0 0 / 75%) 54% 100%);
+  mask-size: 300% 100%;
+  mask-repeat: no-repeat;
+  animation: working-sweep-animation 1.6s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .working-glow {
+  .working-sweep {
     animation: none;
-    filter: drop-shadow(0 0 2px color-mix(in oklab, var(--brand) 70%, transparent));
+    mask-image: none;
   }
 }
 

@@ -22,7 +22,15 @@ const CSS = `${readFileSync(join(import.meta.dirname, 'globals.css'), 'utf8')}\n
   'utf8'
 )}`;
 
-const STATUS_TOKENS = ['attention', 'success', 'warning', 'destructive', 'info', 'merged'] as const;
+const STATUS_TOKENS = [
+  'attention',
+  'success',
+  'warning',
+  'destructive',
+  'info',
+  'merged',
+  'working',
+] as const;
 const MODES: readonly ThemeMode[] = ['light', 'dark'];
 const AA = 4.5;
 /** Status chips and banners tint their background with 10% of the token. */
@@ -110,6 +118,33 @@ describe('status palette', () => {
         expect
           .soft(contrastRatio(color(style.token), tint), `${tone} text on ${surface} callout`)
           .toBeGreaterThanOrEqual(AA);
+      }
+    }
+  });
+
+  it.each(CASES)('%s %s keeps the dimmed working sweep at non-text contrast', (scheme, mode) => {
+    const { color } = palette(scheme, mode);
+    const sweep = /\.working-sweep \{[^}]*?mask-image:([^;]+);/.exec(CSS)?.[1] ?? '';
+    const restingAlphas = [...sweep.matchAll(/rgb\(0 0 0 \/ (\d+)%\)/g)].map(
+      ([, alpha]) => Number(alpha) / 100
+    );
+    expect(restingAlphas.length, 'resting mask stops').toBeGreaterThan(0);
+    const working = color('working');
+    const chipTint = mode === 'dark' ? color('working') : color('working-accent');
+    for (const surfaceName of ['background', 'card']) {
+      const surface = color(surfaceName);
+      // Board chips draw the icon on their tint (`bg-working-accent/15`, `dark:bg-working/10`).
+      const chip = mixOver(chipTint, surface, mode === 'dark' ? 0.1 : 0.15);
+      for (const [name, under] of [
+        [surfaceName, surface],
+        [`${surfaceName} chip`, chip],
+      ] as const) {
+        expect
+          .soft(
+            contrastRatio(mixOver(working, under, Math.min(...restingAlphas)), under),
+            `dimmed working icon on ${name}`
+          )
+          .toBeGreaterThanOrEqual(3);
       }
     }
   });

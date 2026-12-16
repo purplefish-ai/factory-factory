@@ -33,8 +33,8 @@ describe('status tones', () => {
     expect(style.surface).toContain(`text-${style.token}`);
   });
 
-  it('uses the muted foreground for live work and animates only it', () => {
-    expect(getStatusToneStyle('working')).toMatchObject({ token: 'muted-foreground', pulse: true });
+  it('gives live work its own cyan token and animates only it', () => {
+    expect(getStatusToneStyle('working')).toMatchObject({ token: 'working', pulse: true });
     expect(STATUS_TONES.filter((tone) => getStatusToneStyle(tone).pulse)).toEqual(['working']);
   });
 

@@ -56,17 +56,17 @@ export interface StatusToneStyle {
 }
 
 /**
- * Live work's animation: a bright icon with a breathing brand glow (`globals.css`),
- * matching the ratchet's processing border. Other tones asked to animate pulse.
+ * Live work's animation: a highlight sweeping left to right across the icon,
+ * like a blip on a monitor (`globals.css`). Other tones asked to animate pulse.
  */
-export const WORKING_GLOW_CLASS = 'working-glow';
+export const WORKING_MOTION_CLASS = 'working-sweep';
 
 /** The animation class for an indicator in `tone`, or `false` when it is still. */
 export function getStatusToneMotionClass(tone: StatusTone, animate: boolean): string | false {
   if (!animate) {
     return false;
   }
-  return tone === 'working' ? WORKING_GLOW_CLASS : 'animate-pulse motion-reduce:animate-none';
+  return tone === 'working' ? WORKING_MOTION_CLASS : 'animate-pulse motion-reduce:animate-none';
 }
 
 // Write out complete classes so Tailwind discovers them in every theme.
@@ -84,12 +84,13 @@ const STATUS_TONE_STYLES: Record<StatusTone, StatusToneStyle> = {
   },
   working: {
     name: 'Running',
-    token: 'muted-foreground',
-    text: 'text-muted-foreground',
-    dot: 'bg-muted-foreground',
-    chip: 'border-transparent bg-muted text-muted-foreground',
-    surface: 'border-border bg-muted/50 text-muted-foreground',
-    border: 'border-border',
+    token: 'working',
+    text: 'text-working',
+    dot: 'bg-working',
+    chip: 'border-transparent bg-working-accent/15 text-working dark:bg-working/10',
+    surface:
+      'border-working-accent/50 bg-working-accent/15 dark:border-working/30 text-working dark:bg-working/10',
+    border: 'border-working-accent/70 dark:border-working/40',
     icon: PulseIcon,
     pulse: true,
   },
