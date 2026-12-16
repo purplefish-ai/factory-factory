@@ -96,17 +96,53 @@ it('revokes the lease while Slack is reading context and ignores its late result
   await fixture.post();
   vi.setSystemTime(at(15));
   await evaluate(async () => {
+    vi.setSystemTime(at(18));
     await pause();
     return ports.resolveSlackContext();
   });
   expect(await batch()).toMatchObject({
     status: 'CANCELLED',
-    closeReason: 'CANCELLED',
+    closeReason: 'QUIET',
+    closedAt: at(15),
     leaseExpiresAt: null,
     leaseGeneration: 2,
     evaluationId: null,
   });
   expect(await db.prisma.agentRun.count()).toBe(0);
+});
+
+it('preserves size seals and closes overdue and open windows separately on a bulk edit', async () => {
+  await fixture.post('11.0', 'Bug'.padEnd(100_000, 'x'));
+  vi.setSystemTime(at(1));
+  await fixture.post('12.0');
+  vi.setSystemTime(at(13));
+  await fixture.post('14.0', 'Bug', 'U1', '13.0');
+  vi.setSystemTime(at(20));
+  await edit();
+  expect(
+    await db.prisma.agentBatch.findMany({ orderBy: { firstReceivedAt: 'asc' } })
+  ).toMatchObject([
+    { status: 'CANCELLED', closedAt: at(0), closeReason: 'SIZE' },
+    { status: 'CANCELLED', closedAt: at(16), closeReason: 'QUIET' },
+    { status: 'CANCELLED', closedAt: at(20), closeReason: 'CANCELLED' },
+  ]);
+});
+
+it('records maximum when cancelled exactly at a shared quiet and maximum deadline', async () => {
+  await db.prisma.agentTrigger.update({
+    where: { id: fixture.triggerId },
+    data: {
+      config: { ...immediate, collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 15 } },
+    },
+  });
+  await fixture.post();
+  vi.setSystemTime(at(15));
+  await pause();
+  expect(await batch()).toMatchObject({
+    status: 'CANCELLED',
+    closedAt: at(15),
+    closeReason: 'MAXIMUM',
+  });
 });
 
 it('settles a committed match when a policy edit wins the race with admission', async () => {

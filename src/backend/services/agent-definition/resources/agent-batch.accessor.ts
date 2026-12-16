@@ -10,7 +10,7 @@ import {
 } from '@/shared/agent-collection';
 import { agentEventPayloadSchema, type AgentRuntimeReason } from '@/shared/agent-runtime';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
-import type { AgentBatch, AgentEvent, Prisma } from '@prisma-gen/client';
+import { type AgentBatch, type AgentEvent, Prisma } from '@prisma-gen/client';
 import { recordOpeningMiss, settlePendingEvaluations } from './agent-evaluation.accessor';
 import {
   eventEligibility,
@@ -28,26 +28,42 @@ const CATCH_UP_PAGE = 25;
 type Tx = Prisma.TransactionClient;
 
 export async function cancelUnadmittedBatches(tx: Tx, triggerIds: string[], reason: string) {
-  await cancelBatches(tx, { triggerId: { in: triggerIds } }, reason);
+  if (triggerIds.length) {
+    await cancelBatches(tx, { triggerId: { in: triggerIds } }, reason);
+  }
 }
 
 /** The ledger lock fences claims and reservation across both updates. */
-export async function cancelBatches(tx: Tx, scope: Prisma.AgentBatchWhereInput, reason: string) {
+export async function cancelBatches(
+  tx: Tx,
+  scope: { id: string } | { triggerId: { in: string[] } },
+  reason: string,
+  now = new Date()
+) {
   const pending: Prisma.AgentBatchWhereInput = {
     ...scope,
     status: { in: ['COLLECTING', 'SEALED'] },
   };
   await settlePendingEvaluations(tx, { batch: pending }, reason);
-  await tx.agentBatch.updateMany({
-    where: pending,
-    data: {
-      status: 'CANCELLED',
-      closedAt: new Date(),
-      closeReason: 'CANCELLED',
-      leaseGeneration: { increment: 1 },
-      leaseExpiresAt: null,
-    },
-  });
+  // A bulk edit can cancel many partitions. Apply deadlineClosure per row in
+  // one statement and preserve any seal that already ended collection.
+  const target =
+    'id' in scope
+      ? Prisma.sql`id = ${scope.id}`
+      : Prisma.sql`triggerId IN (${Prisma.join(scope.triggerId.in)})`;
+  await tx.$executeRaw`
+    UPDATE AgentBatch
+    SET status = 'CANCELLED', leaseGeneration = leaseGeneration + 1, leaseExpiresAt = NULL,
+        closedAt = CASE
+          WHEN status = 'SEALED' THEN closedAt
+          WHEN readyAt <= ${now} THEN readyAt
+          ELSE ${now} END,
+        closeReason = CASE
+          WHEN status = 'SEALED' THEN closeReason
+          WHEN readyAt > ${now} THEN 'CANCELLED'
+          WHEN readyAt >= maximumAt THEN 'MAXIMUM'
+          ELSE 'QUIET' END
+    WHERE ${target} AND status IN ('COLLECTING', 'SEALED')`;
 }
 
 // The ledger serializes allocation. Retention pins the connection's events while STARTING.
@@ -239,7 +255,7 @@ function validateBatch(batch: Batch, now: Date): BatchMember[] | AgentRuntimeRea
 export async function validateOrCancelBatch(tx: Tx, batch: Batch, now: Date) {
   const result = validateBatch(batch, now);
   if (typeof result === 'string') {
-    await cancelBatches(tx, { id: batch.id }, result);
+    await cancelBatches(tx, { id: batch.id }, result, now);
     return null;
   }
   return result;
