@@ -171,14 +171,7 @@ function ScheduledAgentSelection({ controller }: { controller: Controller }) {
       </>
     );
   }
-  return (
-    <div className="py-12 text-center">
-      <PageSectionTitle>Automate recurring work</PageSectionTitle>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Create an automation with instructions and a schedule.
-      </p>
-    </div>
-  );
+  return <p className="text-sm">Select an automation from the project list.</p>;
 }
 function AgentsPageSession({
   project: routeProject,
@@ -198,6 +191,7 @@ function AgentsPageSession({
       <AgentsDashboardShell
         eventsPath={getProjectEventsPath(project.slug)}
         projectSlug={project.slug}
+        showChoicesWhenEmpty={!id && mode === 'detail'}
         revealEditorOnMount={revealEditorOnMount}
         agents={
           list.data || controller.events.data

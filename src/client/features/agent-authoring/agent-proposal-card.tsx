@@ -168,7 +168,7 @@ export function AgentProposalEditor(props: EditorProps) {
         <p className="text-xs text-muted-foreground">
           {accepted
             ? 'Configuration saved. This automation was created paused; enable it on the Automations page. Changing its instructions or execution settings pauses every event, and changing an event pauses that event, until you enable it again.'
-            : 'Review or edit the configuration, then create your automation. It is created paused; enable it on the Automations page. GitHub issue rules can run for labeled or reopened issues.'}
+            : 'Review or edit the configuration before saving. GitHub issue rules can run for labeled or reopened issues.'}
         </p>
       </div>
       {accepted && !editing ? (
@@ -291,9 +291,17 @@ export function AgentProposalEditor(props: EditorProps) {
               <LatestProposalButton eventConflict={eventConflict} onLoad={loadLatest} />
             </div>
           ) : (
-            <Button type="submit" pending={busy} pendingLabel="Saving…">
-              {accepted ? 'Save changes' : 'Create automation'}
-            </Button>
+            <div className="space-y-2">
+              {!accepted && (
+                <p className="text-sm text-muted-foreground">
+                  This automation is created paused. Choose Enable on the Automations page to start
+                  listening for events.
+                </p>
+              )}
+              <Button type="submit" pending={busy} pendingLabel="Saving…">
+                {accepted ? 'Save changes' : 'Create paused automation'}
+              </Button>
+            </div>
           )}
         </form>
       )}

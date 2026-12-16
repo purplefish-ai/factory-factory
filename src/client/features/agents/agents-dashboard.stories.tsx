@@ -104,13 +104,6 @@ function StoryContent({
     <p role="alert" className="text-sm text-destructive">
       Could not load automation. Retry to reconnect.
     </p>
-  ) : mode === 'empty' ? (
-    <div className="py-16 text-center">
-      <PageSectionTitle>Automate recurring work</PageSectionTitle>
-      <p className="mt-2 text-sm text-muted-foreground">
-        Create an automation with instructions and a schedule to get started.
-      </p>
-    </div>
   ) : (
     <AgentDetail
       agent={{ ...agent, isEnabled: enabled }}
@@ -211,6 +204,7 @@ function DashboardSession({ state = 'populated' }: { state?: StoryMode }) {
     <div className="h-dvh bg-background text-foreground">
       <AgentsDashboardShell
         projectSlug={project.slug}
+        showChoicesWhenEmpty={mode === 'empty'}
         agents={
           mode === 'empty'
             ? []
@@ -280,8 +274,11 @@ export const Populated: Story = {
     await expect(within(canvasElement).getByText('Workspace archived')).toBeVisible();
   },
 };
-export const Empty: Story = { args: { state: 'empty' } };
-export const EmptyDark: Story = { args: { state: 'empty' }, globals: { theme: 'dark' } };
+export const Empty: Story = {
+  args: { state: 'empty' },
+  parameters: { trpc: { handlers: { 'slack.list': () => [] } } },
+};
+export const EmptyDark: Story = { ...Empty, globals: { theme: 'dark' } };
 export const Loading: Story = { args: { state: 'loading' } };
 export const RequestFailure: Story = { args: { state: 'error' } };
 export const Create: Story = { args: { state: 'create' } };
@@ -359,15 +356,10 @@ export const CreateSlackReactionPhone: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
 };
 export const EmptyCreateMenu: Story = {
-  args: { state: 'empty' },
+  ...Empty,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.click(canvas.getAllByRole('button', { name: 'Create automation' })[1]!);
-    await userEvent.click(
-      within(canvasElement.ownerDocument.body).getByRole('menuitem', {
-        name: 'Event-triggered automation',
-      })
-    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Event-triggered automation' }));
     await expect(
       canvas.getByRole('heading', { name: 'Create event-triggered automation' })
     ).toBeVisible();

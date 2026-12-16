@@ -139,7 +139,7 @@ export const SlackEmojiRules: Story = {
     await userEvent.click(followups);
     await expect(followups).toBeChecked();
     await expect(canvas.getByLabelText('Thread replies for rule 2')).toHaveValue('READ_ONLY');
-    await userEvent.click(canvas.getByRole('button', { name: 'Create automation' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Create paused automation' }));
     await expect(await canvas.findByText('Automation created')).toBeVisible();
   },
 };

@@ -1,8 +1,6 @@
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
 import { type MouseEvent, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { EmptyState } from '@/client/components/empty-state';
 import { Loading } from '@/client/components/loading';
 import { PAGE_PADDING, PageShell } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
@@ -10,13 +8,8 @@ import { StatusDot } from '@/client/components/status-indicators';
 import { getProjectAgentPath } from '@/client/lib/project-navigation';
 import type { StatusTone } from '@/client/lib/status-tones';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { CreateAgentMenu, FirstAutomation } from './agent-creation-choices';
 import { describeAgentSchedule } from './agent-schedule';
 import { type AutomationState, automationStateFromCounts } from './event-trigger-status';
 import type { Agent, AgentCreationKind, EventAgentSummary } from './types';
@@ -38,6 +31,7 @@ export interface AgentsDashboardShellProps {
   projectSlug: string;
   eventsPath?: string;
   agents?: RailAgent[];
+  showChoicesWhenEmpty?: boolean;
   selectedAgentId?: string;
   revealEditorOnMount?: boolean;
   selectedKind?: 'scheduled' | 'event';
@@ -49,62 +43,6 @@ export interface AgentsDashboardShellProps {
   onAgentSelect?: (id: string) => void;
   createDisabled?: boolean;
   children: ReactNode;
-}
-
-function CreateAgentMenu({
-  onCreate,
-  disabled,
-  outline = false,
-}: {
-  onCreate: AgentsDashboardShellProps['onCreate'];
-  disabled?: boolean;
-  outline?: boolean;
-}) {
-  const pendingCreation = useRef<AgentCreationKind | null>(null);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button size="sm" variant={outline ? 'outline' : 'default'} disabled={disabled}>
-          <PlusIcon className="size-4" aria-hidden="true" />
-          Create automation
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        onCloseAutoFocus={(event) => {
-          const kind = pendingCreation.current;
-          pendingCreation.current = null;
-          if (kind) {
-            // Let the new form own focus after the menu's focus scope has closed.
-            event.preventDefault();
-            onCreate(kind);
-          }
-        }}
-      >
-        <DropdownMenuItem
-          onSelect={() => {
-            pendingCreation.current = 'scheduled';
-          }}
-        >
-          Scheduled automation
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            pendingCreation.current = 'event';
-          }}
-        >
-          Event-triggered automation
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={() => {
-            pendingCreation.current = 'slack-reaction';
-          }}
-        >
-          Slack reaction
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }
 
 function selectFromLink(
@@ -190,6 +128,7 @@ export function AgentsDashboardShell({
   projectSlug,
   agents,
   eventsPath,
+  showChoicesWhenEmpty,
   selectedAgentId,
   selectedKind = 'scheduled',
   revealEditorOnMount = false,
@@ -235,21 +174,25 @@ export function AgentsDashboardShell({
     onCreate(...args);
     setRevealRequest((request) => request + 1);
   };
+  const empty = !(error || isLoading || continuation) && agents?.length === 0;
+  const choosing = empty && showChoicesWhenEmpty;
   return (
     <PageShell
       variant="tool"
       title="Automations"
       hideTitle
-      description="Run AI agents on a schedule or when events happen."
+      description={!choosing && 'Run AI agents on a schedule or when events happen.'}
       actions={
-        <>
-          {eventsPath && (
-            <Button size="sm" variant="outline" asChild>
-              <Link to={eventsPath}>Events</Link>
-            </Button>
-          )}
-          <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />
-        </>
+        (!choosing || eventsPath) && (
+          <>
+            {eventsPath && (
+              <Button size="sm" variant="outline" asChild>
+                <Link to={eventsPath}>Events</Link>
+              </Button>
+            )}
+            {!choosing && <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />}
+          </>
+        )
       }
       className="@container/agents"
     >
@@ -258,73 +201,70 @@ export function AgentsDashboardShell({
         data-agents-layout=""
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto @[48rem]/agents:flex-row @[48rem]/agents:overflow-hidden"
       >
-        <aside className="flex shrink-0 flex-col border-b bg-muted/15 @[48rem]/agents:max-h-none @[48rem]/agents:w-72 @[48rem]/agents:border-r @[48rem]/agents:border-b-0 @[64rem]/agents:w-80">
-          <nav
-            aria-label="Automations"
-            className="min-h-0 overflow-visible p-2 @[48rem]/agents:overflow-y-auto"
-          >
-            {error && (
-              <StatusCallout
-                tone="danger"
-                role="alert"
-                size="sm"
-                className="m-1 break-words"
-                action={
-                  onRetry && (
-                    <Button variant="outline" size="sm" onClick={onRetry}>
-                      Retry automations
-                    </Button>
-                  )
-                }
-              >
-                {error}
-              </StatusCallout>
-            )}
-            {isLoading && <Loading size="compact" message="Loading automations…" />}
-            {!(error || isLoading) && agents?.length === 0 && (
-              <EmptyState
-                size="compact"
-                icon={RobotIcon}
-                title="No automations yet"
-                description="Schedule recurring work or prepare an event-triggered automation."
-                action={
-                  <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} outline />
-                }
-              />
-            )}
-            {(!!agents?.length || continuation) &&
-              (['scheduled', 'event'] as const).map((kind) => (
-                <section
-                  key={kind}
-                  aria-label={kind === 'scheduled' ? 'Scheduled' : 'Event-triggered'}
-                  className="mb-3"
+        {!empty && (
+          <aside className="flex shrink-0 flex-col border-b bg-muted/15 @[48rem]/agents:max-h-none @[48rem]/agents:w-72 @[48rem]/agents:border-r @[48rem]/agents:border-b-0 @[64rem]/agents:w-80">
+            <nav
+              aria-label="Automations"
+              className="min-h-0 overflow-visible p-2 @[48rem]/agents:overflow-y-auto"
+            >
+              {error && (
+                <StatusCallout
+                  tone="danger"
+                  role="alert"
+                  size="sm"
+                  className="m-1 break-words"
+                  action={
+                    onRetry && (
+                      <Button variant="outline" size="sm" onClick={onRetry}>
+                        Retry automations
+                      </Button>
+                    )
+                  }
                 >
-                  <h2 className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                    {kind === 'scheduled' ? 'Scheduled' : 'Event-triggered'}
-                  </h2>
-                  {agents
-                    ?.filter((agent) => (agent.kind ?? 'scheduled') === kind)
-                    .map((agent) => (
-                      <AgentRailItem
-                        key={`${projectSlug}:${kind}:${agent.id}`}
-                        agent={agent}
-                        projectSlug={projectSlug}
-                        onAgentSelect={selectAgent}
-                        selected={agent.id === selectedAgentId && kind === selectedKind}
-                      />
-                    ))}
-                  {kind === 'event' && continuation}
-                </section>
-              ))}
-          </nav>
-        </aside>
+                  {error}
+                </StatusCallout>
+              )}
+              {isLoading && <Loading size="compact" message="Loading automations…" />}
+              {(!!agents?.length || continuation) &&
+                (['scheduled', 'event'] as const).map((kind) => (
+                  <section
+                    key={kind}
+                    aria-label={kind === 'scheduled' ? 'Scheduled' : 'Event-triggered'}
+                    className="mb-3"
+                  >
+                    <h2 className="px-3 py-2 text-xs font-semibold text-muted-foreground">
+                      {kind === 'scheduled' ? 'Scheduled' : 'Event-triggered'}
+                    </h2>
+                    {agents
+                      ?.filter((agent) => (agent.kind ?? 'scheduled') === kind)
+                      .map((agent) => (
+                        <AgentRailItem
+                          key={`${projectSlug}:${kind}:${agent.id}`}
+                          agent={agent}
+                          projectSlug={projectSlug}
+                          onAgentSelect={selectAgent}
+                          selected={agent.id === selectedAgentId && kind === selectedKind}
+                        />
+                      ))}
+                    {kind === 'event' && continuation}
+                  </section>
+                ))}
+            </nav>
+          </aside>
+        )}
         <main
           ref={editorRef}
           tabIndex={-1}
           aria-label="Automation details"
           className="min-h-0 min-w-0 flex-none overflow-visible @[48rem]/agents:flex-1 @[48rem]/agents:overflow-y-auto"
         >
-          <div className={cn('mx-auto w-full max-w-4xl space-y-7', PAGE_PADDING)}>{children}</div>
+          <div className={cn('mx-auto w-full max-w-4xl space-y-7', PAGE_PADDING)}>
+            {choosing ? (
+              <FirstAutomation onCreate={createAgent} disabled={createDisabled} />
+            ) : (
+              children
+            )}
+          </div>
         </main>
       </div>
     </PageShell>

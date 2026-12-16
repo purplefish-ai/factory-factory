@@ -83,6 +83,7 @@ function requestResult(path: string, input: unknown): Promise<unknown> {
       const { projectId } = z.object({ projectId: z.string() }).parse(input);
       return Promise.resolve(projectId === agent.projectId ? [agent] : []);
     }
+    case 'slack.list':
     case 'periodicTask.listExecutions':
       return Promise.resolve([]);
     default:
@@ -244,7 +245,7 @@ it('does not retain the prior project draft while a different owner is loading',
   expect(container.querySelector('input[name="name"]')).toBeNull();
   expect(container.textContent).not.toContain('Scheduled review');
   await act(async () => resolveProject?.(projects[1]));
-  await waitForReact(() => expect(container.textContent).toContain('Automate recurring work'));
+  await waitForReact(() => expect(container.textContent).toContain('Create your first automation'));
 });
 
 it('keeps a paused first project query unresolved until connectivity returns', async () => {

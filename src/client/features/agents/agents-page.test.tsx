@@ -16,7 +16,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import {
   applyAgentPhoneLayout,
+  button,
   chooseAgentCreation,
+  chooseFirstScheduledAutomation,
+  confirmButton,
   fillAgentDraft,
   renderEventCreationCancel,
 } from './agent-menu.test-support';
@@ -179,6 +182,9 @@ async function listResponse(input: unknown) {
   return removed || projectId !== (archived ? 'archived' : task.projectId) ? [] : [task];
 }
 async function queryResponse(path: string, input: unknown) {
+  if (path === 'slack.list') {
+    return [];
+  }
   if (path === 'automation.list') {
     return { items: [], nextCursor: null };
   }
@@ -294,18 +300,6 @@ function render(path = '/projects/owner-slug/agents/agent') {
       </trpc.Provider>
     )
   );
-}
-function confirmButton(): HTMLButtonElement {
-  return button('Delete', document.querySelector('[role="alertdialog"]')!);
-}
-function button(text: string, scope: ParentNode = document): HTMLButtonElement {
-  const found = [...scope.querySelectorAll('button')].find(
-    (candidate) => candidate.textContent === text
-  );
-  if (!found) {
-    throw new Error(`Missing button: ${text}`);
-  }
-  return found;
 }
 beforeEach(() => {
   // Also sets IS_REACT_ACT_ENVIRONMENT. Tooltips reopen when focus returns to
@@ -938,8 +932,7 @@ describe('AgentsPage coordination', () => {
   });
   it('exits Create when explicitly reopening the same idless project index', async () => {
     render('/projects/stale/agents');
-    await waitForReact(() => expect(button('Create automation').disabled).toBe(false));
-    await chooseAgentCreation(container);
+    await chooseFirstScheduledAutomation(container);
     expect(container.querySelector('form')).not.toBeNull();
     actFlushSync(() => button('Open current index').click());
     await waitForReact(() => expect(container.querySelector('form')).toBeNull());
@@ -947,8 +940,7 @@ describe('AgentsPage coordination', () => {
   });
   it('preserves Create and its draft when polling discovers the first agent in an empty project', async () => {
     render('/projects/stale/agents');
-    await waitForReact(() => expect(button('Create automation').disabled).toBe(false));
-    await chooseAgentCreation(container);
+    await chooseFirstScheduledAutomation(container);
     const form = container.querySelector('form');
     const input = container.querySelector<HTMLInputElement>('input[name="name"]');
     actFlushSync(() => {
