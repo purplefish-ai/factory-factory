@@ -23,6 +23,10 @@ const ACCESSOR_POLICIES = {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/agent-management-history.accessor',
   },
+  automationEventHistoryAccessor: {
+    owner: 'agent-definition',
+    module: 'src/backend/services/agent-definition/resources/automation-event-history.accessor',
+  },
   agentRunContextRetentionAccessor: {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/agent-run-context-retention.accessor',

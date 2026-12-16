@@ -583,10 +583,12 @@ it('reads retained workspace origins through the public owner before linkage and
   });
   for (const status of ['ARCHIVING', 'ARCHIVED'] as const) {
     await db.prisma.workspace.update({ where: { id: workspaceId }, data: { status } });
-    expect((await caller.runs(owner)).items[0]).toMatchObject({
+    const listed = (await caller.runs(owner)).items[0];
+    expect(listed).toMatchObject({
       workspaceState: 'LIVE',
       workspaceStatus: status,
     });
+    expect(await caller.runDetail({ ...owner, runId })).toEqual(listed);
   }
   const { captureWorkspaceRunResults } = await vi.importActual<
     typeof import('@/backend/orchestration/workspace-lifecycle/workspace-deletion.orchestrator')
@@ -598,6 +600,7 @@ it('reads retained workspace origins through the public owner before linkage and
     run: { result: { summary: 'Retained' } },
   });
   expect((await caller.runs(owner)).items[0]?.workspaceState).toBe('DELETED');
+  expect((await caller.runDetail({ ...owner, runId })).workspaceState).toBe('DELETED');
   await expect(caller.workspaceOrigin({ projectId: 'foreign', workspaceId })).rejects.toMatchObject(
     { code: 'NOT_FOUND' }
   );
@@ -672,7 +675,7 @@ it('rejects a live workspace whose retained origin disagrees with its creation i
 it('rejects a history run whose live workspace link disagrees with its reservation', async () => {
   const owner = await save();
   const unrelated = await db.prisma.workspace.create({ data: { projectId, name: 'Unrelated' } });
-  await db.prisma.agentRun.create({
+  const { id: runId } = await db.prisma.agentRun.create({
     data: {
       agentDefinitionId: owner.agentId,
       idempotencyKey: crypto.randomUUID(),
@@ -682,6 +685,7 @@ it('rejects a history run whose live workspace link disagrees with its reservati
       input: {},
     },
   });
+  await expect(caller.runDetail({ ...owner, runId })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   await expect(caller.runs(owner)).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });
 
@@ -690,7 +694,7 @@ it.each(['matching', 'absent'] as const)(
   async (reservation) => {
     const owner = await save();
     const ordinary = await db.prisma.workspace.create({ data: { projectId, name: 'Ordinary' } });
-    await db.prisma.agentRun.create({
+    const { id: runId } = await db.prisma.agentRun.create({
       data: {
         agentDefinitionId: owner.agentId,
         idempotencyKey: crypto.randomUUID(),
@@ -701,6 +705,9 @@ it.each(['matching', 'absent'] as const)(
       },
     });
     expect(await caller.workspaceOrigin({ projectId, workspaceId: ordinary.id })).toBeNull();
+    await expect(caller.runDetail({ ...owner, runId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
     await expect(caller.runs(owner)).rejects.toMatchObject({ code: 'NOT_FOUND' });
   }
 );

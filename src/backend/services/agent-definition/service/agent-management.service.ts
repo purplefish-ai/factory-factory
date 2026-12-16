@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
-import { publicEvaluationExplanation } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
 import { agentManagementHistoryAccessor } from '@/backend/services/agent-definition/resources/agent-management-history.accessor';
 import { agentManagementAccessor } from '@/backend/services/agent-definition/resources/agent-management.accessor';
 import { agentSourceAccessor } from '@/backend/services/agent-definition/resources/agent-source.accessor';
 import { agentRunPageSchema, agentEvaluationPageSchema } from '@/shared/agent-history';
 import {
   agentHistoryInputSchema,
+  agentRunOwnerInputSchema,
   agentManagementIdSchema,
   agentNavigationSummarySchema,
   savedAgentSpecificationSchema,
@@ -24,7 +24,7 @@ import {
   agentSourceValidationSchema,
 } from '@/shared/agent-management';
 import { agentRecoveryTargetInputSchema } from '@/shared/event-agent-recovery';
-import { publicReason, runHistoryProjection } from './agent-history-projection';
+import { evaluationHistoryProjection, runHistoryProjection } from './agent-history-projection';
 import {
   managementProjection,
   managementSummary,
@@ -32,6 +32,7 @@ import {
   readManagementCursor,
 } from './agent-management-projection';
 import { recoveryTargetProjection } from './agent-recovery-target';
+import { listEvents, eventDetail } from './automation-event-history';
 
 export class AgentManagementService {
   async recoveryTarget(input: unknown) {
@@ -67,6 +68,15 @@ export class AgentManagementService {
       agentSourceValidationSchema.parse(evidence)
     );
   }
+  async runDetail(input: unknown) {
+    const row = await agentManagementHistoryAccessor.runDetail(
+      agentRunOwnerInputSchema.parse(input)
+    );
+    if (!row) {
+      throw new ApplicationError('NOT_FOUND', 'Event run not found.');
+    }
+    return runHistoryProjection(row);
+  }
   async runs(input: unknown) {
     const parsed = agentHistoryInputSchema.parse(input);
     const scope = { projectId: parsed.projectId, agentId: parsed.agentId, kind: 'runs' as const };
@@ -78,6 +88,12 @@ export class AgentManagementService {
       items: rows.slice(0, parsed.limit).map(runHistoryProjection),
       nextCursor: nextManagementCursor(rows, parsed.limit, scope),
     });
+  }
+  listEvents(input: unknown) {
+    return listEvents(input);
+  }
+  eventDetail(input: unknown) {
+    return eventDetail(input);
   }
   async evaluations(input: unknown) {
     const parsed = agentHistoryInputSchema.parse(input);
@@ -91,15 +107,7 @@ export class AgentManagementService {
       readManagementCursor(parsed.cursor, scope)
     );
     return agentEvaluationPageSchema.parse({
-      items: rows.slice(0, parsed.limit).map(({ coalescedRunId, ...row }) => ({
-        ...row,
-        runId: row.runId ?? coalescedRunId,
-        reasonCode: publicReason(row.reasonCode),
-        explanation: publicEvaluationExplanation(row.explanation),
-        createdAt: row.createdAt.toISOString(),
-        nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,
-        expiresAt: row.expiresAt.toISOString(),
-      })),
+      items: rows.slice(0, parsed.limit).map(evaluationHistoryProjection),
       nextCursor: nextManagementCursor(rows, parsed.limit, scope),
     });
   }

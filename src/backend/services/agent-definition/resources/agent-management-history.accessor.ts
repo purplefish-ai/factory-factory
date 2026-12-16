@@ -1,9 +1,27 @@
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
-import type { agentRecoveryTargetInputSchema } from '@/shared/event-agent-recovery';
+import type { AgentRunOwner } from '@/shared/agent-management';
 import type { Prisma } from '@prisma-gen/client';
 import { ownedAgent, pageAfter, type ManagementCursor } from './agent-management.accessor';
+
+export const evaluationHistorySelect = {
+  id: true,
+  eventId: true,
+  triggerId: true,
+  runId: true,
+  coalescedRunId: true,
+  createdAt: true,
+  status: true,
+  reasonCode: true,
+  explanation: true,
+  definitionRevision: true,
+  triggerRevision: true,
+  activationGeneration: true,
+  attemptCount: true,
+  nextAttemptAt: true,
+  expiresAt: true,
+} satisfies Prisma.AgentEvaluationSelect;
 
 const runSelect = {
   contextExpiredAt: true,
@@ -51,17 +69,20 @@ const runSelect = {
     select: { state: true, sendingAt: true, acceptedAt: true, finishedAt: true, evidence: true },
   },
 } satisfies Prisma.AgentRunSelect;
+function ownedRun({ projectId, agentId, runId }: AgentRunOwner) {
+  return { id: runId, agentDefinitionId: agentId, agentDefinition: { projectId } };
+}
+
 export const agentManagementHistoryAccessor = {
+  runDetail(input: AgentRunOwner) {
+    return prisma.agentRun.findFirst({ where: ownedRun(input), select: runSelect });
+  },
   /** Read only: membership and current delivery identity share one transaction. */
-  recoveryTarget(input: z.infer<typeof agentRecoveryTargetInputSchema>) {
+  recoveryTarget(input: AgentRunOwner) {
     return prisma
       .$transaction((tx) =>
         tx.agentRun.findFirst({
-          where: {
-            id: input.runId,
-            agentDefinitionId: input.agentId,
-            agentDefinition: { projectId: input.projectId },
-          },
+          where: ownedRun(input),
           select: {
             id: true,
             status: true,
@@ -108,23 +129,7 @@ export const agentManagementHistoryAccessor = {
       await ownedAgent(tx, input.projectId, input.agentId);
       return tx.agentEvaluation.findMany({
         where: { agentDefinitionId: input.agentId, ...pageAfter(cursor) },
-        select: {
-          id: true,
-          eventId: true,
-          triggerId: true,
-          runId: true,
-          coalescedRunId: true,
-          createdAt: true,
-          status: true,
-          reasonCode: true,
-          explanation: true,
-          definitionRevision: true,
-          triggerRevision: true,
-          activationGeneration: true,
-          attemptCount: true,
-          nextAttemptAt: true,
-          expiresAt: true,
-        },
+        select: evaluationHistorySelect,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: input.limit + 1,
       });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useParams } from 'react-router';
 import { z } from 'zod';
 import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { Loading } from '@/client/components/loading';
@@ -13,6 +13,8 @@ import { AgentRunHistoryQuery } from './agent-run-history';
 import { AgentsDashboardShell } from './agents-dashboard-shell';
 import { EventAgentCreate } from './event-agent-create';
 import { EventAgentSelection } from './event-agent-selection';
+import { EventRunDetail } from './event-run-history';
+import { ProjectEvents } from './project-events';
 import { SlackReactionCreate } from './slack-reaction-create';
 import type { AgentProject } from './types';
 import { useAgentsController } from './use-agents-controller';
@@ -183,6 +185,7 @@ function AgentsPageSession({
   return (
     <>
       <AgentsDashboardShell
+        showProjectEvents
         projectSlug={project.slug}
         showChoicesWhenEmpty={!id && mode === 'detail'}
         revealEditorOnMount={revealEditorOnMount}
@@ -255,6 +258,8 @@ export function AgentsPage({
   renderEventCreation: EventCreationRenderer;
 }) {
   const location = useLocation();
+  const { id } = useParams();
+  const search = new URLSearchParams(location.search);
   const kind = getAgentRouteKind(location.search);
   const revealState = editorRevealState.safeParse(location.state);
   const revealEditor =
@@ -267,6 +272,22 @@ export function AgentsPage({
           Invalid automation kind. Use a single scheduled or event selection.
         </StatusCallout>
       </div>
+    );
+  }
+  // A project event and a pinned run are independent reads. Neither needs
+  // the dashboard controller's default selection or its editor lifecycle.
+  if (!id && search.get('view') === 'events') {
+    return <ProjectEvents key={project.id} projectId={project.id} projectSlug={project.slug} />;
+  }
+  const runId = search.get('runId');
+  if (kind === 'event' && id && runId) {
+    return (
+      <EventRunDetail
+        projectId={project.id}
+        projectSlug={project.slug}
+        agentId={id}
+        runId={runId}
+      />
     );
   }
   return (

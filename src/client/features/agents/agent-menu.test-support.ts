@@ -1,5 +1,12 @@
 import { createElement } from 'react';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
+import type { AgentCreationKind } from './types';
+
+const labels: Record<AgentCreationKind, string> = {
+  scheduled: 'Scheduled automation',
+  event: 'Event-triggered automation',
+  'slack-reaction': 'Slack reaction',
+};
 
 export function applyAgentPhoneLayout(): HTMLStyleElement {
   const style = document.createElement('style');
@@ -26,13 +33,16 @@ export function button(text: string, scope: ParentNode = document): HTMLButtonEl
   return found;
 }
 
-export async function chooseFirstScheduledAutomation(scope: ParentNode) {
+export async function chooseFirstAutomation(
+  scope: ParentNode,
+  kind: AgentCreationKind = 'scheduled'
+) {
   await waitForReact(() => {
     const button = scope.querySelector<HTMLButtonElement>(
-      'main button[aria-label="Scheduled automation"]'
+      `main button[aria-label="${labels[kind]}"]`
     );
     if (!button) {
-      throw new Error('Missing scheduled automation choice');
+      throw new Error(`Missing ${kind} automation choice`);
     }
     actFlushSync(() => button.click());
   });
@@ -40,7 +50,7 @@ export async function chooseFirstScheduledAutomation(scope: ParentNode) {
 
 export async function chooseAgentCreation(
   scope: ParentNode,
-  kind: 'scheduled' | 'event' | 'slack-reaction' = 'scheduled'
+  kind: AgentCreationKind = 'scheduled'
 ) {
   const trigger = [...scope.querySelectorAll('button')].find(
     (button) => button.textContent === 'Create automation'
@@ -51,11 +61,6 @@ export async function chooseAgentCreation(
   actFlushSync(() =>
     trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
   );
-  const labels = {
-    scheduled: 'Scheduled automation',
-    event: 'Event-triggered automation',
-    'slack-reaction': 'Slack reaction',
-  };
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
     (element) => element.getAttribute('aria-label') === labels[kind]
   );

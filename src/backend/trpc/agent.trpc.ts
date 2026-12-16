@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   agentRunPageSchema,
+  agentRunHistorySchema,
   agentEvaluationPageSchema,
   agentWorkspaceOriginSchema,
 } from '@/shared/agent-history';
@@ -9,6 +10,7 @@ import {
   agentDeleteResultSchema,
   agentManagementIdSchema,
   agentOwnerInputSchema,
+  agentRunOwnerInputSchema,
   agentGetInputSchema,
   agentHistoryInputSchema,
   agentListInputSchema,
@@ -31,6 +33,12 @@ import {
   agentDraftValidationSchema,
   createSlackReactionAutomationSchema,
 } from '@/shared/agent-validation';
+import {
+  eventListInputSchema,
+  eventDetailInputSchema,
+  eventPageSchema,
+  eventDetailSchema,
+} from '@/shared/automation-event-history';
 import {
   agentRecoveryTargetInputSchema,
   agentRecoveryTargetSchema,
@@ -105,18 +113,37 @@ export const agentRouter = router({
     .input(agentActivationInputSchema)
     .output(agentDeleteResultSchema)
     .mutation(({ ctx, input }) => ctx.appContext.services.agentManagement.delete(input)),
+  listEvents: trustedLocalProcedure
+    .input(
+      eventListInputSchema
+        .extend(infiniteQueryDirection)
+        .transform(({ direction: _direction, ...input }) => input)
+    )
+    .output(eventPageSchema)
+    .query(({ ctx, input }) => ctx.appContext.services.agentManagementService.listEvents(input)),
+  eventDetail: trustedLocalProcedure
+    .input(
+      eventDetailInputSchema
+        .extend(infiniteQueryDirection)
+        .transform(({ direction: _direction, ...input }) => input)
+    )
+    .output(eventDetailSchema)
+    .query(({ ctx, input }) => ctx.appContext.services.agentManagementService.eventDetail(input)),
   evaluations: trustedLocalProcedure
     .input(agentHistoryQueryInputSchema)
     .output(agentEvaluationPageSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagementService.evaluations(input)),
+  runDetail: trustedLocalProcedure
+    .input(agentRunOwnerInputSchema)
+    .output(agentRunHistorySchema)
+    .query(({ ctx, input }) => ctx.appContext.services.agentManagement.runDetail(input)),
   runs: trustedLocalProcedure
     .input(agentHistoryQueryInputSchema)
     .output(agentRunPageSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagement.runs(input)),
   reviewSlackDelivery: trustedLocalProcedure
     .input(
-      agentOwnerInputSchema.extend({
-        runId: z.string().min(1).max(256),
+      agentRunOwnerInputSchema.extend({
         deliveryId: z.string().min(1).max(256),
       })
     )

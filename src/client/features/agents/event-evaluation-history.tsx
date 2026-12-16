@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 import { useEventEvaluationPages } from '@/client/data/agent-query-cache';
 import { formatDateTime } from '@/client/lib/date-time';
+import {
+  getProjectEventsPath,
+  getProjectAgentRunPath,
+  getProjectAgentHistoryPath,
+} from '@/client/lib/project-navigation';
 import { Badge } from '@/components/ui/badge';
 import {
   EventHistoryDetails,
@@ -68,10 +74,16 @@ function addedExplanation({ reasonCode, explanation }: EventEvaluation) {
   return refines ? explanation : null;
 }
 
-function EventEvaluationItem({
+export function EventEvaluationItem({
+  projectSlug,
+  agentId,
+  agentName,
   evaluation,
   triggerLabel,
 }: {
+  projectSlug: string;
+  agentId: string;
+  agentName?: string;
   evaluation: EventEvaluation;
   triggerLabel?: string;
 }) {
@@ -79,27 +91,55 @@ function EventEvaluationItem({
   const explanation = addedExplanation(evaluation);
   return (
     <article data-evaluation-id={evaluation.id} className="min-w-0 space-y-2 p-4 text-xs">
+      {agentName !== undefined && (
+        <Link
+          to={getProjectAgentHistoryPath(projectSlug, agentId, 'events')}
+          className="inline-block max-w-full break-words text-sm font-medium text-primary hover:underline"
+        >
+          {agentName}
+        </Link>
+      )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant={status.variant}>{status.label}</Badge>
-        <EventTime value={evaluation.createdAt} prefix="Decided" />
+        <EventTime value={evaluation.createdAt} prefix="First evaluated" />
         <span className="min-w-0 break-words">
           Trigger: {triggerLabel ?? <span className="break-all">{evaluation.triggerId}</span>}
         </span>
       </div>
       <EventReason code={evaluation.reasonCode} fallback="No reason was recorded." />
       {explanation && <p className="break-words text-muted-foreground">{explanation}</p>}
-      {evaluation.runId && <p>Started a run</p>}
+      {evaluation.runRelation === 'COALESCED' && <p>Linked to existing run</p>}
+      {evaluation.runRelation === 'ASSOCIATED' && <p>Associated run</p>}
       {evaluation.nextAttemptAt && (
         <p>
           <EventTime value={evaluation.nextAttemptAt} prefix="Next attempt" />
         </p>
       )}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-primary">
+        {agentName === undefined && (
+          <Link
+            to={getProjectEventsPath(projectSlug, evaluation.eventId)}
+            className="hover:underline"
+          >
+            View event
+          </Link>
+        )}
+        {evaluation.runId && (
+          <Link
+            to={getProjectAgentRunPath(projectSlug, agentId, evaluation.runId)}
+            className="hover:underline"
+          >
+            View run
+          </Link>
+        )}
+      </div>
       <EventHistoryDetails rows={evaluationDetails(evaluation)} />
     </article>
   );
 }
 
 export interface EventEvaluationHistoryProps {
+  projectSlug: string;
   projectId: string;
   agentId: string;
   /** Trigger descriptions by trigger ID, so a row can name its trigger. */
@@ -108,6 +148,7 @@ export interface EventEvaluationHistoryProps {
 
 /** The Events view: why each event matched or was skipped. */
 export function EventEvaluationHistory({
+  projectSlug,
   projectId,
   agentId,
   triggerLabels,
@@ -126,6 +167,8 @@ export function EventEvaluationHistory({
         {evaluations?.map((evaluation) => (
           <EventEvaluationItem
             key={evaluation.id}
+            projectSlug={projectSlug}
+            agentId={agentId}
             evaluation={evaluation}
             triggerLabel={triggerLabels?.[evaluation.triggerId]}
           />

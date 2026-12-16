@@ -211,3 +211,27 @@ describe('invalidateDeletedAutomationQueries', () => {
     }
   });
 });
+
+it("drops all project event pages and only the deleted automation's run details", async () => {
+  const keys = (projectId: string) => [
+    getQueryKey(trpc.automation.listEvents, { projectId, provider: 'SLACK' }, 'infinite'),
+    getQueryKey(trpc.automation.listEvents, { projectId, repositoryId: 'repo' }, 'infinite'),
+    getQueryKey(trpc.automation.eventDetail, { projectId, eventId: 'e' }, 'infinite'),
+    getQueryKey(trpc.automation.eventDetail, { projectId, eventId: 'e2' }, 'infinite'),
+    getQueryKey(trpc.automation.runDetail, { projectId, agentId: 'a', runId: 'r' }, 'query'),
+  ];
+  const retained = [
+    ...keys('other'),
+    getQueryKey(trpc.automation.runDetail, { projectId: 'p', agentId: 'b', runId: 'r2' }, 'query'),
+  ];
+  for (const key of [...keys('p'), ...retained]) {
+    queryClient.setQueryData(key, { seeded: true });
+  }
+  await invalidateDeletedAutomationQueries(utils, queryClient, 'p', 'a');
+  for (const key of keys('p')) {
+    expect(queryClient.getQueryData(key)).toBeUndefined();
+  }
+  for (const key of retained) {
+    expect(queryClient.getQueryData(key)).toEqual({ seeded: true });
+  }
+});

@@ -354,6 +354,9 @@ it('opens an event outside page one, keeps equal IDs distinct and separates list
       (item) => item.path === 'periodicTask.get' || item.path === 'periodicTask.listExecutions'
     )
   ).toBe(false);
+  expect(container.querySelector('a[href="/projects/owner/agents?view=events"]')?.textContent).toBe(
+    'Events'
+  );
   expect(container.textContent).not.toContain('Next run');
   // The event detail has its own Delete (automation.delete, covered in event-agent-delete.test);
   // the scheduled controls, which call periodicTask, never appear.

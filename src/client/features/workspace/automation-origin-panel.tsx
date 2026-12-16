@@ -7,7 +7,7 @@ import { QueryErrorState, QueryRefreshError } from '@/client/components/query-er
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { EventRunItem } from '@/client/features/agents';
-import { getProjectAgentPath } from '@/client/lib/project-navigation';
+import { getProjectAgentPath, getProjectAgentRunPath } from '@/client/lib/project-navigation';
 import { Badge } from '@/components/ui/badge';
 
 /**
@@ -135,12 +135,20 @@ export function AutomationOriginPanel({
           />
         ) : null}
         {slug && (
-          <Link
-            to={getProjectAgentPath(slug, run.agentId, 'event')}
-            className="inline-block text-xs text-primary underline underline-offset-4"
-          >
-            Manage automation
-          </Link>
+          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-primary">
+            <Link
+              to={getProjectAgentRunPath(slug, run.agentId, run.id)}
+              className="underline underline-offset-4"
+            >
+              View run
+            </Link>
+            <Link
+              to={getProjectAgentPath(slug, run.agentId, 'event')}
+              className="underline underline-offset-4"
+            >
+              Manage automation
+            </Link>
+          </div>
         )}
       </PanelHeader>
       <section aria-label="This workspace's run" className="p-3">

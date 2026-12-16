@@ -15,6 +15,26 @@ export function getProjectAgentPath(
   return `${getProjectSectionPath(slug, 'agents')}/${encodeURIComponent(id)}${kind === 'event' ? '?kind=event' : ''}`;
 }
 
+export function getProjectEventsPath(slug: string, eventId?: string): string {
+  const search = new URLSearchParams({ view: 'events' });
+  if (eventId) {
+    search.set('eventId', eventId);
+  }
+  return `${getProjectSectionPath(slug, 'agents')}?${search}`;
+}
+
+export function getProjectAgentHistoryPath(
+  slug: string,
+  agentId: string,
+  history: 'runs' | 'events'
+) {
+  return `${getProjectAgentPath(slug, agentId, 'event')}&history=${history}`;
+}
+
+export function getProjectAgentRunPath(slug: string, agentId: string, runId: string) {
+  return `${getProjectAgentPath(slug, agentId, 'event')}&runId=${encodeURIComponent(runId)}`;
+}
+
 /** An explicit malformed discriminator must never fall back to a different owner. */
 export function getAgentRouteKind(search: string): AgentKind | null {
   const values = new URLSearchParams(search).getAll('kind');
@@ -38,6 +58,9 @@ export function getProjectSection(pathname: string): ProjectSection | null {
 export function getProjectSwitchPath(slug: string, pathname: string, search: string): string {
   const section = getProjectSection(pathname) ?? 'workspaces';
   const path = getProjectSectionPath(slug, section);
+  if (section === 'agents' && new URLSearchParams(search).get('view') === 'events') {
+    return getProjectEventsPath(slug);
+  }
   return section === 'agents' && getAgentRouteKind(search) === 'event'
     ? `${path}?kind=event`
     : path;

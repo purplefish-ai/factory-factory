@@ -8,6 +8,7 @@ function EvaluationHistoryStory() {
   return (
     <div className="max-w-2xl">
       <EventEvaluationHistory
+        projectSlug="demo"
         projectId="owner"
         agentId="event-agent"
         triggerLabels={{ 'saved-event:github': 'Investigate labeled issues' }}
@@ -34,9 +35,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * An errored decision that will retry, a skipped event and a match that started
- * a run. The skipped event also shows its stored explanation, which says which
- * label check failed.
+ * An errored decision that will retry, a skipped event and a match with an
+ * associated run. The skipped event explains which label check failed.
  */
 export const Populated: Story = {
   play: async ({ canvasElement }) => {
@@ -45,7 +45,7 @@ export const Populated: Story = {
       await canvas.findByText("The event's label doesn't match this trigger.")
     ).toBeVisible();
     await expect(canvas.getByText('The added label does not match.')).toBeVisible();
-    await expect(canvas.getByText('Started a run')).toBeVisible();
+    await expect(canvas.getByText('Associated run')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Load more events' })).toBeVisible();
   },
 };

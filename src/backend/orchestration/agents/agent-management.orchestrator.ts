@@ -16,6 +16,7 @@ import {
   savedAgentSpecificationSchema,
   type SavedAgentSpecification,
   type AgentSourceValidation,
+  type AgentRunOwner,
 } from '@/shared/agent-management';
 import {
   agentDraftValidationInputSchema,
@@ -219,6 +220,29 @@ function activationSources(
   }
   return { slackSources: [...slackSources.values()], sourceNames };
 }
+
+async function verifyRunWorkspace(
+  services: Services,
+  projectId: string,
+  run: Awaited<ReturnType<AgentManagementService['runDetail']>>
+) {
+  if (!run.reservedWorkspaceId) {
+    return;
+  }
+  const workspaceOrigin = await services.workspaceDataService.readEventOriginWithWorkspaceStatus({
+    projectId,
+    workspaceId: run.reservedWorkspaceId,
+  });
+  const origin = workspaceOrigin?.origin;
+  if ((!origin && run.workspaceId) || (origin && origin.runId !== run.id)) {
+    throw new ApplicationError('NOT_FOUND', 'Event origin does not match the run.');
+  }
+  if (workspaceOrigin) {
+    run.workspaceState = workspaceOrigin.origin.workspaceState;
+    run.workspaceStatus = workspaceOrigin.workspaceStatus;
+  }
+}
+
 export function createAgentManagement(getServices: () => Services) {
   return {
     async inspectRun(input: unknown) {
@@ -384,26 +408,17 @@ export function createAgentManagement(getServices: () => Services) {
         agentId: parsed.agentId,
       });
     },
+    async runDetail(input: AgentRunOwner) {
+      const services = getServices();
+      const run = await services.agentManagementService.runDetail(input);
+      await verifyRunWorkspace(services, input.projectId, run);
+      return run;
+    },
     async runs(input: { projectId: string; agentId: string; limit?: number; cursor?: string }) {
       const services = getServices();
       const page = await services.agentManagementService.runs(input);
       for (const run of page.items) {
-        if (!run.reservedWorkspaceId) {
-          continue;
-        }
-        const workspaceOrigin =
-          await services.workspaceDataService.readEventOriginWithWorkspaceStatus({
-            projectId: input.projectId,
-            workspaceId: run.reservedWorkspaceId,
-          });
-        const origin = workspaceOrigin?.origin;
-        if ((!origin && run.workspaceId) || (origin && origin.runId !== run.id)) {
-          throw new ApplicationError('NOT_FOUND', 'Event origin does not match the run.');
-        }
-        if (workspaceOrigin) {
-          run.workspaceState = workspaceOrigin.origin.workspaceState;
-          run.workspaceStatus = workspaceOrigin.workspaceStatus;
-        }
+        await verifyRunWorkspace(services, input.projectId, run);
       }
       return agentRunPageSchema.parse(page);
     },

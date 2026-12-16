@@ -3,6 +3,7 @@ import { getQueryKey } from '@trpc/react-query';
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { agentProposalSchema } from '@/shared/agent-proposal';
+import type { EventListInput } from '@/shared/automation-event-history';
 
 /** Refresh only the project that owns the completed mutation, including after navigation. */
 export function invalidateAgentProjectQueries(
@@ -87,6 +88,11 @@ export function invalidateDeletedAutomationQueries(
     utils.automation.runs.invalidate(owner, { refetchType: 'none' }),
     utils.automation.evaluations.invalidate(owner, { refetchType: 'none' }),
     utils.automation.workspaceOrigin.invalidate({ projectId }),
+    // Independent links can remain open after deletion. Drop their cached
+    // evidence immediately, including every filtered page in this project.
+    queryClient.resetQueries({ queryKey: getQueryKey(trpc.automation.runDetail, owner) }),
+    queryClient.resetQueries({ queryKey: getQueryKey(trpc.automation.listEvents, { projectId }) }),
+    queryClient.resetQueries({ queryKey: getQueryKey(trpc.automation.eventDetail, { projectId }) }),
     resetDeletedProposalCards(queryClient, agentId),
   ]);
 }
@@ -127,6 +133,9 @@ export function invalidateAllAutomationQueries(utils: ReturnType<typeof trpc.use
     utils.automation.navigationSummary.invalidate(),
     utils.automation.get.invalidate(),
     utils.automation.runs.invalidate(),
+    utils.automation.runDetail.invalidate(),
+    utils.automation.listEvents.invalidate(),
+    utils.automation.eventDetail.invalidate(),
     utils.automation.evaluations.invalidate(),
     utils.automation.workspaceOrigin.invalidate(),
   ]);
@@ -140,6 +149,9 @@ export function invalidateEventHistoryQueries(
 ) {
   return Promise.all([
     utils.automation.runs.invalidate({ projectId, agentId }),
+    utils.automation.runDetail.invalidate({ projectId, agentId }),
+    utils.automation.listEvents.invalidate({ projectId }),
+    utils.automation.eventDetail.invalidate({ projectId }),
     utils.automation.evaluations.invalidate({ projectId, agentId }),
     utils.automation.workspaceOrigin.invalidate({ projectId }),
   ]);
@@ -165,6 +177,17 @@ export function useEventRunPages({ projectId, agentId }: EventHistoryOwner) {
 export function useEventEvaluationPages({ projectId, agentId }: EventHistoryOwner) {
   return trpc.automation.evaluations.useInfiniteQuery(
     { projectId, agentId },
+    eventHistoryPageOptions
+  );
+}
+
+export function useProjectEventPages(filters: Omit<EventListInput, 'cursor'>) {
+  return trpc.automation.listEvents.useInfiniteQuery(filters, eventHistoryPageOptions);
+}
+
+export function useEventDecisionPages(projectId: string, eventId: string) {
+  return trpc.automation.eventDetail.useInfiniteQuery(
+    { projectId, eventId },
     eventHistoryPageOptions
   );
 }
