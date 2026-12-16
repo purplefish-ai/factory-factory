@@ -15,6 +15,10 @@ export const agentOwnerInputSchema = z.strictObject({
   projectId: agentManagementIdSchema,
   agentId: agentManagementIdSchema,
 });
+export const agentRunOwnerInputSchema = agentOwnerInputSchema.extend({
+  runId: agentManagementIdSchema,
+});
+export type AgentRunOwner = z.infer<typeof agentRunOwnerInputSchema>;
 export const agentPageFields = {
   limit: z.number().int().min(1).max(100).default(50),
   cursor: z.string().max(2000).optional(),

@@ -79,7 +79,12 @@ export function EventHistoryFrame({
         </div>
       )}
       {/* A loaded empty page stays visible under a failed refresh notice. */}
-      {count === 0 && (
+      {count === 0 && query.hasNextPage && (
+        <p className="text-sm text-muted-foreground">
+          No matches so far. Load more to search older activity.
+        </p>
+      )}
+      {count === 0 && !query.hasNextPage && (
         <EmptyState
           title={`No ${noun} yet`}
           description={emptyDescription}

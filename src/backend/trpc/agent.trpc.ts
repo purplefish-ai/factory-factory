@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   agentRunPageSchema,
+  agentRunHistorySchema,
   agentEvaluationPageSchema,
   agentWorkspaceOriginSchema,
 } from '@/shared/agent-history';
@@ -9,6 +10,7 @@ import {
   agentDeleteResultSchema,
   agentManagementIdSchema,
   agentOwnerInputSchema,
+  agentRunOwnerInputSchema,
   agentGetInputSchema,
   agentHistoryInputSchema,
   agentListInputSchema,
@@ -131,14 +133,17 @@ export const agentRouter = router({
     .input(agentHistoryQueryInputSchema)
     .output(agentEvaluationPageSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagementService.evaluations(input)),
+  runDetail: trustedLocalProcedure
+    .input(agentRunOwnerInputSchema)
+    .output(agentRunHistorySchema)
+    .query(({ ctx, input }) => ctx.appContext.services.agentManagement.runDetail(input)),
   runs: trustedLocalProcedure
     .input(agentHistoryQueryInputSchema)
     .output(agentRunPageSchema)
     .query(({ ctx, input }) => ctx.appContext.services.agentManagement.runs(input)),
   reviewSlackDelivery: trustedLocalProcedure
     .input(
-      agentOwnerInputSchema.extend({
-        runId: z.string().min(1).max(256),
+      agentRunOwnerInputSchema.extend({
         deliveryId: z.string().min(1).max(256),
       })
     )

@@ -36,6 +36,7 @@ type ScheduledRailAgent = Pick<
 type RailAgent = ScheduledRailAgent | (EventAgentSummary & { kind: 'event' });
 export interface AgentsDashboardShellProps {
   projectSlug: string;
+  eventsPath?: string;
   agents?: RailAgent[];
   selectedAgentId?: string;
   revealEditorOnMount?: boolean;
@@ -188,6 +189,7 @@ function AgentRailItem({
 export function AgentsDashboardShell({
   projectSlug,
   agents,
+  eventsPath,
   selectedAgentId,
   selectedKind = 'scheduled',
   revealEditorOnMount = false,
@@ -239,7 +241,16 @@ export function AgentsDashboardShell({
       title="Automations"
       hideTitle
       description="Run AI agents on a schedule or when events happen."
-      actions={<CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />}
+      actions={
+        <>
+          {eventsPath && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to={eventsPath}>Events</Link>
+            </Button>
+          )}
+          <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />
+        </>
+      }
       className="@container/agents"
     >
       <div

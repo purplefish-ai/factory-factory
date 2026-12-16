@@ -10,6 +10,8 @@ import {
 } from '@/backend/testing/integration-db';
 
 let db: IntegrationDatabase;
+let createAgentManagement: typeof import('@/backend/orchestration/agents/agent-management.orchestrator').createAgentManagement;
+let workspace: typeof import('@/backend/services/workspace');
 let agentRouter: typeof import('./agent.trpc').agentRouter;
 let service: InstanceType<
   typeof import('@/backend/services/agent-definition').AgentManagementService
@@ -23,6 +25,12 @@ beforeAll(async () => {
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
   const runtime = await vi.importActual<typeof import('@/backend/services/agent-definition')>(
     '@/backend/services/agent-definition'
+  );
+  ({ createAgentManagement } = await vi.importActual<
+    typeof import('@/backend/orchestration/agents/agent-management.orchestrator')
+  >('@/backend/orchestration/agents/agent-management.orchestrator'));
+  workspace = await vi.importActual<typeof import('@/backend/services/workspace')>(
+    '@/backend/services/workspace'
   );
   service = new runtime.AgentManagementService();
   const project = await db.prisma.project.create({
@@ -103,8 +111,13 @@ function context() {
     appContext: {
       services: {
         agentManagementService: service,
-        // The orchestrator adds workspace origins; none of these runs has a workspace.
-        agentManagement: { runs: (input: unknown) => service.runs(input) },
+        agentManagement: createAgentManagement(
+          () =>
+            ({
+              agentManagementService: service,
+              workspaceDataService: workspace.workspaceDataService,
+            }) as never
+        ),
       },
     },
   } as never;
@@ -187,3 +200,14 @@ it.each(['runs', 'evaluations'] as const)(
     await expect(caller[procedure](backward)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   }
 );
+
+it('looks up one older run only within its project and automation', async () => {
+  const caller = agentRouter.createCaller(context());
+  const input = { ...owner, runId: runIds[1]! };
+  expect(await caller.runDetail(input)).toEqual((await caller.runs(owner)).items[1]);
+  for (const other of [{ projectId: 'foreign' }, { agentId: 'foreign' }, { runId: 'missing' }]) {
+    await expect(caller.runDetail({ ...input, ...other })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  }
+});

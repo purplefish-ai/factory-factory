@@ -6,6 +6,7 @@ import { agentSourceAccessor } from '@/backend/services/agent-definition/resourc
 import { agentRunPageSchema, agentEvaluationPageSchema } from '@/shared/agent-history';
 import {
   agentHistoryInputSchema,
+  agentRunOwnerInputSchema,
   agentManagementIdSchema,
   agentNavigationSummarySchema,
   savedAgentSpecificationSchema,
@@ -66,6 +67,15 @@ export class AgentManagementService {
       savedAgentSpecificationSchema.parse(specification),
       agentSourceValidationSchema.parse(evidence)
     );
+  }
+  async runDetail(input: unknown) {
+    const row = await agentManagementHistoryAccessor.runDetail(
+      agentRunOwnerInputSchema.parse(input)
+    );
+    if (!row) {
+      throw new ApplicationError('NOT_FOUND', 'Event run not found.');
+    }
+    return runHistoryProjection(row);
   }
   async runs(input: unknown) {
     const parsed = agentHistoryInputSchema.parse(input);

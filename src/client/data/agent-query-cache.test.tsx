@@ -211,3 +211,21 @@ describe('invalidateDeletedAutomationQueries', () => {
     }
   });
 });
+
+it('drops deleted decisions from project pages and the exact run without clearing another project', async () => {
+  const keys = (projectId: string) => [
+    getQueryKey(trpc.automation.listEvents, { projectId, provider: 'SLACK' }, 'infinite'),
+    getQueryKey(trpc.automation.eventDetail, { projectId, eventId: 'e' }, 'infinite'),
+    getQueryKey(trpc.automation.runDetail, { projectId, agentId: 'a', runId: 'r' }, 'query'),
+  ];
+  for (const key of [...keys('p'), ...keys('other')]) {
+    queryClient.setQueryData(key, { seeded: true });
+  }
+  await invalidateDeletedAutomationQueries(utils, queryClient, 'p', 'a');
+  for (const key of keys('p')) {
+    expect(queryClient.getQueryData(key)).toBeUndefined();
+  }
+  for (const key of keys('other')) {
+    expect(queryClient.getQueryData(key)).toEqual({ seeded: true });
+  }
+});

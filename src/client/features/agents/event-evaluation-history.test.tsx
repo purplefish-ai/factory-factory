@@ -2,6 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
@@ -43,11 +44,14 @@ function render() {
     root.render(
       <trpc.Provider client={client} queryClient={queryClient}>
         <QueryClientProvider client={queryClient}>
-          <EventEvaluationHistory
-            projectId="owner"
-            agentId="event-agent"
-            triggerLabels={{ 'saved-event:github': 'Investigate labeled issues' }}
-          />
+          <MemoryRouter>
+            <EventEvaluationHistory
+              projectSlug="demo"
+              projectId="owner"
+              agentId="event-agent"
+              triggerLabels={{ 'saved-event:github': 'Investigate labeled issues' }}
+            />
+          </MemoryRouter>
         </QueryClientProvider>
       </trpc.Provider>
     )

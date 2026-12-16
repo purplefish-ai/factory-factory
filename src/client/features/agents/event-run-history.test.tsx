@@ -354,7 +354,11 @@ describe('EventRunHistory', () => {
     expect(completed.querySelector('a[href$="/workspaces/workspace-completed"]')).not.toBeNull();
 
     expect(runArticle('run-reserved').textContent).toContain('Workspace unavailable');
-    expect(runArticle('run-reserved').querySelector('a')).toBeNull();
+    const reserved = runArticle('run-reserved');
+    expect(reserved.querySelector('a[href*="/workspaces/"]')).toBeNull();
+    expect(
+      reserved.querySelector('a[href="/projects/owner-slug/agents?view=events&eventId=event-pr"]')
+    ).not.toBeNull();
     // Missing results are never presented as an empty or finished outcome.
     expect(container.textContent).not.toMatch(/no result|empty result/i);
   });

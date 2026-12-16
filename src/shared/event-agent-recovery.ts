@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { agentManagementIdSchema } from './agent-management';
+import { agentManagementIdSchema, agentRunOwnerInputSchema } from './agent-management';
 import {
   agentClaimResultSchema,
   agentLaunchPhaseSchema,
@@ -35,11 +35,7 @@ export type EventRunRecoveryContext = z.infer<typeof eventRunRecoveryContextSche
 export type EventRunRecoveryInput = z.infer<typeof eventRunRecoveryInputSchema>;
 
 // Deliberate operator surfaces: history and provenance do not supply send authority.
-export const agentRecoveryTargetInputSchema = z.strictObject({
-  projectId: agentManagementIdSchema,
-  agentId: agentManagementIdSchema,
-  runId: agentManagementIdSchema,
-});
+export const agentRecoveryTargetInputSchema = agentRunOwnerInputSchema;
 export const agentRecoveryContextSchema = eventRunRecoveryContextSchema.extend({
   agentId: agentManagementIdSchema,
 });

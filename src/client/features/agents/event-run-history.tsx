@@ -1,8 +1,14 @@
 import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import { Loading } from '@/client/components/loading';
+import { PageShell } from '@/client/components/page-shell';
+import { QueryErrorState } from '@/client/components/query-error-state';
 import { useEventRunPages } from '@/client/data/agent-query-cache';
+import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { formatDateTime } from '@/client/lib/date-time';
+import { getProjectEventsPath, getProjectAgentHistoryPath } from '@/client/lib/project-navigation';
 import { Badge } from '@/components/ui/badge';
 import {
   EventHistoryDetails,
@@ -163,6 +169,18 @@ export function EventRunItem({
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {run.eventId ? (
+          projectSlug && (
+            <Link
+              className="text-primary hover:underline"
+              to={getProjectEventsPath(projectSlug, run.eventId)}
+            >
+              View event
+            </Link>
+          )
+        ) : (
+          <span className="text-muted-foreground">History unavailable</span>
+        )}
         {slackSource && (
           <a
             href={slackSource}
@@ -260,5 +278,51 @@ export function EventRunHistory({
         ))}
       </div>
     </EventHistoryFrame>
+  );
+}
+
+/** A pinned run can outlive its event or sit beyond the first history page. */
+export function EventRunDetail({
+  projectId,
+  projectSlug,
+  agentId,
+  runId,
+}: {
+  projectId: string;
+  projectSlug: string;
+  agentId: string;
+  runId: string;
+}) {
+  const query = trpc.automation.runDetail.useQuery(
+    { projectId, agentId, runId },
+    { refetchInterval: POLL_INTERVAL_MS.activity }
+  );
+  return (
+    <PageShell
+      title="Automation run"
+      className="mx-auto max-w-4xl"
+      actions={
+        <Link
+          className="text-sm text-primary hover:underline"
+          to={getProjectAgentHistoryPath(projectSlug, agentId, 'runs')}
+        >
+          All runs
+        </Link>
+      }
+    >
+      {query.error?.data?.code === 'NOT_FOUND' ? (
+        <p role="status">History unavailable</p>
+      ) : query.error ? (
+        <QueryErrorState
+          title="Couldn't load run"
+          onRetry={() => void query.refetch()}
+          isRetrying={query.isFetching}
+        />
+      ) : query.data ? (
+        <EventRunItem projectSlug={projectSlug} run={query.data} />
+      ) : (
+        <Loading size="compact" message="Loading run…" />
+      )}
+    </PageShell>
   );
 }

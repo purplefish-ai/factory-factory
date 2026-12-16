@@ -8,6 +8,7 @@ function EvaluationHistoryStory() {
   return (
     <div className="max-w-2xl">
       <EventEvaluationHistory
+        projectSlug="demo"
         projectId="owner"
         agentId="event-agent"
         triggerLabels={{ 'saved-event:github': 'Investigate labeled issues' }}

@@ -80,6 +80,12 @@ describe('AutomationOriginPanel', () => {
       (link) => link.textContent === 'Manage automation'
     );
     expect(manage?.getAttribute('href')).toBe('/projects/demo/agents/event-agent?kind=event');
+    expect(
+      container.querySelector('a[href="/projects/demo/agents?view=events&eventId=event-pr"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('a[href="/projects/demo/agents/event-agent?kind=event&runId=run-pr"]')
+    ).not.toBeNull();
     // The panel already belongs to this workspace, so it does not link to itself.
     expect(container.querySelector('a[href$="/workspaces/workspace-pr"]')).toBeNull();
     expect(requests).toContainEqual({

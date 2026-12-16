@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router';
 import { TabButton, TabList } from '@/client/components/tab-button';
 import { EventEvaluationHistory } from './event-evaluation-history';
 import { EventRunHistory } from './event-run-history';
@@ -28,10 +29,18 @@ export function EventAgentHistory({
   /** Recovery actions are disabled in an archived project. */
   archived: boolean;
 }) {
-  const [view, setView] = useState<'runs' | 'events'>('runs');
+  const [search] = useSearchParams();
+  const history = search.get('history');
+  const [view, setView] = useState<'runs' | 'events'>(history === 'events' ? 'events' : 'runs');
+  const tabs = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (history === 'events' || history === 'runs') {
+      tabs.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+    }
+  }, [history]);
   return (
     <div className="min-w-0 space-y-4">
-      <TabList aria-label="Automation history" className="gap-1">
+      <TabList ref={tabs} aria-label="Automation history" className="gap-1">
         <TabButton label="Runs" isActive={view === 'runs'} onSelect={() => setView('runs')} />
         <TabButton label="Events" isActive={view === 'events'} onSelect={() => setView('events')} />
       </TabList>
@@ -53,6 +62,7 @@ export function EventAgentHistory({
         />
       ) : (
         <EventEvaluationHistory
+          projectSlug={projectSlug}
           projectId={agent.projectId}
           agentId={agent.id}
           triggerLabels={triggerLabels(agent)}
