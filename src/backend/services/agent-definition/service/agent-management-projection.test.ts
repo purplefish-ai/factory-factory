@@ -87,4 +87,13 @@ describe('triggerCapability for Slack messages', () => {
       reasonCode: 'UNSUPPORTED_ACTOR_FILTER',
     });
   });
+
+  it('blocks grouped activation even with a verified Slack source and intake on', () => {
+    const collection = { groupBy: 'THREAD' as const, quietSeconds: 15, maxSeconds: 120 };
+    const grouped = { ...slack, config: { ...slack.config, collection } };
+    expect(triggerCapability(grouped, true, 'CLAUDE', 'READY')).toMatchObject({
+      status: 'UNSUPPORTED',
+      reasonCode: 'UNSUPPORTED_SLACK_COLLECTION',
+    });
+  });
 });

@@ -1,5 +1,6 @@
 import { ApplicationError } from '@/backend/lib/application-error';
 import { agentProposalAccessor } from '@/backend/services/agent-definition/resources/agent-proposal.accessor';
+import { assertSlackCollectionSupported } from '@/backend/services/agent-definition/resources/slack/slack-collection-gate';
 import { agentSourceValidationSchema, type AgentSourceValidation } from '@/shared/agent-management';
 import {
   agentProposalSchema,
@@ -26,6 +27,7 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = proposeAgentInputSchema.parse(input);
+    assertSlackCollectionSupported(parsed.specification.triggers);
     parsed.specification.triggers = parsed.specification.triggers.map((trigger) => ({
       ...trigger,
       id: trigger.id ?? crypto.randomUUID(),
@@ -44,6 +46,7 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = createAgentFromProposalSchema.parse(input);
+    assertSlackCollectionSupported(parsed.specification.triggers);
     return publicProposal(
       await agentProposalAccessor.create({
         ...parsed,
@@ -58,6 +61,7 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = createAgentFromProposalSchema.parse(input);
+    assertSlackCollectionSupported(parsed.specification.triggers);
     return publicProposal(
       await agentProposalAccessor.update({
         ...parsed,

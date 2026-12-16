@@ -4,6 +4,10 @@ import {
   managementCursorSchema,
   type ManagementCursor,
 } from '@/backend/services/agent-definition/resources/agent-management.accessor';
+import {
+  blocksSlackCollection,
+  slackCollectionUnavailable,
+} from '@/backend/services/agent-definition/resources/slack/slack-collection-gate';
 import { slackVerificationMessage } from '@/backend/services/agent-definition/resources/slack/slack-verification';
 import { configService } from '@/backend/services/config.service';
 import {
@@ -49,6 +53,8 @@ export function triggerCapability(
   let reasonCode: AgentCapability['reasonCode'] = 'SUPPORTED';
   if (!trigger) {
     reasonCode = 'INVALID_STORED_DATA';
+  } else if (blocksSlackCollection(trigger)) {
+    reasonCode = 'UNSUPPORTED_SLACK_COLLECTION';
   } else if (
     (trigger.type === 'GITHUB_ISSUE' && trigger.config.creatorIds) ||
     (trigger.type === 'SLACK_MESSAGE' && trigger.config.senderIds)
@@ -78,6 +84,7 @@ const explanations: Record<AgentCapability['reasonCode'], string> = {
   REMOVED_TRIGGER: 'This event is retained for history and is not configured.',
   INVALID_STORED_DATA: 'Stored configuration is unavailable.',
   UNSUPPORTED_SCHEDULE: 'Use scheduled automations for time-based tasks.',
+  UNSUPPORTED_SLACK_COLLECTION: slackCollectionUnavailable,
   SLACK_INTAKE_UNAVAILABLE: 'Slack event intake is not available yet.',
   SLACK_APP_TOKEN_REQUIRED:
     "Add this Slack workspace's app-level token in Settings > Integrations > Slack, then enable again.",

@@ -113,6 +113,18 @@ const contextConfigSchema = z.strictObject({
   nearbyMessageCount: z.number().int().min(0).max(100).default(0),
 });
 
+const collectionSeconds = z.number().int().min(1).max(600);
+const slackCollectionSchema = z
+  .strictObject({
+    groupBy: z.enum(['THREAD', 'SENDER', 'CHANNEL']),
+    quietSeconds: collectionSeconds,
+    maxSeconds: collectionSeconds,
+  })
+  .refine(({ quietSeconds, maxSeconds }) => quietSeconds <= maxSeconds, {
+    path: ['quietSeconds'],
+    message: 'The quiet period cannot exceed the maximum wait.',
+  });
+
 const triggerFields = {
   // Preserve author intent independently of the configuration resolved by future NL tooling.
   description: instructions,
@@ -137,6 +149,7 @@ export const agentTriggerInputSchema = z
         channelIds: z.array(identifier).min(1),
         senderIds: z.array(identifier).min(1).optional(),
         messageContains: instructions.optional(),
+        collection: slackCollectionSchema.optional(),
         context: contextConfigSchema.default({ includeThread: true, nearbyMessageCount: 0 }),
       }),
     }),

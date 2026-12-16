@@ -3,6 +3,7 @@ import { ApplicationError } from '@/backend/lib/application-error';
 import { agentManagementHistoryAccessor } from '@/backend/services/agent-definition/resources/agent-management-history.accessor';
 import { agentManagementAccessor } from '@/backend/services/agent-definition/resources/agent-management.accessor';
 import { agentSourceAccessor } from '@/backend/services/agent-definition/resources/agent-source.accessor';
+import { assertSlackCollectionSupported } from '@/backend/services/agent-definition/resources/slack/slack-collection-gate';
 import { agentRunPageSchema, agentEvaluationPageSchema } from '@/shared/agent-history';
 import {
   agentHistoryInputSchema,
@@ -138,19 +139,20 @@ export class AgentManagementService {
       )
     );
   }
-  createSaved(projectId: string, specification: unknown, evidence: unknown) {
+  async createSaved(projectId: string, specification: unknown, evidence: unknown) {
+    const parsed = savedAgentSpecificationSchema.parse(specification);
+    assertSlackCollectionSupported(parsed.triggers);
     return agentManagementAccessor.createSaved(
       agentManagementIdSchema.parse(projectId),
-      savedAgentSpecificationSchema.parse(specification),
+      parsed,
       agentSourceValidationSchema.parse(evidence)
     );
   }
   async updateSaved(input: unknown, evidence: unknown) {
+    const parsed = agentSavedUpdateSchema.parse(input);
+    assertSlackCollectionSupported(parsed.specification.triggers);
     return managementProjection(
-      await agentManagementAccessor.updateSaved(
-        agentSavedUpdateSchema.parse(input),
-        agentSourceValidationSchema.parse(evidence)
-      )
+      await agentManagementAccessor.updateSaved(parsed, agentSourceValidationSchema.parse(evidence))
     );
   }
   async list(input: unknown) {

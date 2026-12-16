@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import {
   createLedgerFixture,
   validatedIntent,
@@ -118,6 +118,49 @@ async function enableInput() {
 async function begin(overrides: Record<string, unknown> = {}) {
   await activation().begin({ ...(await enableInput()), ...overrides }, signal());
 }
+
+it('rejects activation of stored grouped Slack settings before starting verification', async () => {
+  await pausedAutomation();
+  const { configService } = await vi.importActual<
+    typeof import('@/backend/services/config.service')
+  >('@/backend/services/config.service');
+  const limits = vi.spyOn(configService, 'getAgentRuntimeLimits').mockReturnValue({
+    ...configService.getAgentRuntimeLimits(),
+    slackIntakeEnabled: true,
+  });
+  onTestFinished(() => limits.mockRestore());
+  const source = { workspaceId: 'T1', appId: 'A1' };
+  const connection = await db.prisma.agentConnection.create({
+    data: {
+      provider: 'SLACK',
+      externalId: source.workspaceId,
+      appId: source.appId,
+      name: 'Company',
+      credentialsEncrypted: 'bot',
+      appCredentialsEncrypted: 'app',
+    },
+  });
+  await db.prisma.agentTrigger.update({
+    where: { id: fixture.triggerId },
+    data: {
+      type: 'SLACK_MESSAGE',
+      connectionId: connection.id,
+      config: {
+        version: 1,
+        channelIds: ['C1'],
+        collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+      },
+    },
+  });
+  await expect(
+    begin({ slackSources: [{ ...source, connectionId: connection.id }] })
+  ).rejects.toMatchObject({
+    code: 'PRECONDITION_FAILED',
+    message: expect.stringMatching(/grouped slack/i),
+  });
+  expect(await trigger()).toMatchObject({ activationState: 'PAUSED', pendingActivation: null });
+  expect(await definition()).toMatchObject({ isEnabled: false, managementRevision: 1 });
+});
 
 it('persists validated intent, waits STARTING for its baseline, then activates at that boundary', async () => {
   await pausedAutomation();
