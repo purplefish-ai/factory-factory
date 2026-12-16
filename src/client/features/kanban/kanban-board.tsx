@@ -313,6 +313,7 @@ function KanbanBoardContent() {
         key={column.id}
         column={column}
         workspaces={workspacesByColumn[column.id] ?? []}
+        filtered={search.trim().length > 0}
         projectSlug={projectSlug}
         waitingSortOrder={waitingSortOrder}
         onWaitingSortOrderChange={setWaitingSortOrder}
