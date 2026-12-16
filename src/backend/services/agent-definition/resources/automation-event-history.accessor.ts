@@ -15,35 +15,31 @@ const candidates = z.array(eventPositionSchema.extend({ valid: z.coerce.boolean(
 
 function eventBoundary(after: EventPosition) {
   if (!after.decisionId) {
-    return Prisma.sql`AND (e.observedAt,e.id) < (${after.observedAt},${after.id})`;
+    return Prisma.sql`AND (v.historyObservedAt, v.eventId) < (${after.observedAt}, ${after.id})`;
   }
   // A filtered scan can stop between two decisions on the same event.
-  return Prisma.sql`AND (e.observedAt,e.id) <= (${after.observedAt},${after.id})
-    AND (e.id != ${after.id} OR (v.createdAt,v.id) < (${after.createdAt},${after.decisionId}))`;
+  return Prisma.sql`AND (v.historyObservedAt, v.eventId, v.createdAt, v.id)
+    < (${after.observedAt}, ${after.id}, ${after.createdAt}, ${after.decisionId})`;
 }
 
-// CROSS JOIN fixes the loop order in SQLite. Walk events newest first, then
-// their decisions, checking project ownership before counting a candidate.
-// Neither the full project history nor a large event needs a temporary sort.
+// The index scopes both the seek and the sort. Its derived keys are never
+// evidence of ownership: recheck them against the original rows before LIMIT.
 export function candidateQuery(projectId: string, eventId?: string, after?: EventPosition) {
-  const decisionBoundary = after
-    ? Prisma.sql`AND (v.createdAt,v.id) < (${after.createdAt},${after.decisionId})`
+  const event = eventId
+    ? Prisma.sql`AND v.historyObservedAt = (SELECT observedAt FROM AgentEvent WHERE id = ${eventId})
+                 AND v.eventId = ${eventId}`
     : Prisma.empty;
-  const boundary = eventId
-    ? Prisma.sql`AND e.id = ${eventId} ${decisionBoundary}`
-    : after
-      ? eventBoundary(after)
-      : Prisma.empty;
   return Prisma.sql`
     SELECT CAST(e.observedAt AS TEXT) AS observedAt, e.id,
       CAST(v.createdAt AS TEXT) AS createdAt, v.id AS decisionId,
       json_valid(v.configurationSnapshot, 9) AND json_valid(e.payload, 9) AS valid
-    FROM AgentEvent e ${eventId ? Prisma.empty : Prisma.sql`INDEXED BY AgentEvent_observedAt_id_key`}
-    CROSS JOIN AgentEvaluation v INDEXED BY AgentEvaluation_eventId_createdAt_id_idx
-      ON v.eventId = e.id AND v.connectionId = e.connectionId
-    CROSS JOIN AgentDefinition d ON d.id = v.agentDefinitionId
-    WHERE d.projectId = ${projectId} AND e.payload IS NOT NULL ${boundary}
-    ORDER BY ${eventId ? Prisma.empty : Prisma.sql`e.observedAt DESC, e.id DESC,`} v.createdAt DESC, v.id DESC
+    FROM AgentEvaluation v INDEXED BY AgentEvaluation_projectHistory_idx
+    JOIN AgentDefinition d ON d.id = v.agentDefinitionId AND d.projectId = v.historyProjectId
+    JOIN AgentEvent e ON e.id = v.eventId AND e.connectionId = v.connectionId
+      AND e.observedAt = v.historyObservedAt
+    WHERE v.historyProjectId = ${projectId} AND e.payload IS NOT NULL ${event}
+      ${after ? eventBoundary(after) : Prisma.empty}
+    ORDER BY v.historyObservedAt DESC, v.eventId DESC, v.createdAt DESC, v.id DESC
     LIMIT ${scanBudget + 1}`;
 }
 

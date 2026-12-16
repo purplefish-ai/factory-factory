@@ -1096,8 +1096,6 @@ model AgentEvent {
   @@unique([connectionId, providerEventId])
   @@unique([connectionId, sourceOrder])
   @@unique([id, connectionId])
-  // Uniqueness lets SQLite stream the joined decisions in order within each event.
-  @@unique([observedAt, id])
   @@index([payloadExpiresAt])
   @@index([identityExpiresAt])
 }
@@ -1109,6 +1107,9 @@ model AgentEvaluation {
   event                 AgentEvent            @relation(fields: [eventId, connectionId], references: [id, connectionId], onDelete: Cascade)
   agentDefinitionId     String
   agentDefinition       AgentDefinition       @relation(fields: [agentDefinitionId], references: [id], onDelete: Cascade)
+  // SQLite maintains these index keys. Queries still verify the joined definition and event.
+  historyProjectId      String?               @ignore
+  historyObservedAt     DateTime?             @ignore
   triggerId             String
   trigger               AgentTrigger          @relation(fields: [triggerId, agentDefinitionId], references: [id, agentDefinitionId], onDelete: NoAction, onUpdate: NoAction)
   definitionRevision    Int
@@ -1130,7 +1131,7 @@ model AgentEvaluation {
   updatedAt             DateTime              @updatedAt
 
   @@unique([eventId, triggerId, definitionRevision, triggerRevision, activationGeneration])
-  @@index([eventId, createdAt, id])
+  @@index([historyProjectId, historyObservedAt, eventId, createdAt, id], map: "AgentEvaluation_projectHistory_idx")
   @@index([eventId, connectionId])
   @@index([triggerId, agentDefinitionId])
   @@index([agentDefinitionId, createdAt])

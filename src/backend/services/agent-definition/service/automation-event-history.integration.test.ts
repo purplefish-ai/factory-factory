@@ -1,5 +1,7 @@
+import { join } from 'node:path';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { runMigrations } from '@/backend/migrate';
 import {
   candidateQuery,
   type EventPosition,
@@ -10,6 +12,11 @@ import {
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
+import {
+  migrateToLastRelease,
+  loadSeed,
+  REPOSITORY_MIGRATIONS,
+} from '@/backend/testing/upgrade/last-release';
 import { Prisma } from '@prisma-gen/client';
 
 let db: IntegrationDatabase;
@@ -69,7 +76,7 @@ it('pages a large project in key order without sorting its evaluation history', 
       slug: 'second',
       repoPath: '/second',
       worktreeBasePath: '/second-wt',
-      agentDefinitions: { create: { name: 'Another', instructions: 'Help' } },
+      agentDefinitions: { create: { id: 'sparse', name: 'Another', instructions: 'Help' } },
     },
   });
   await db.prisma.$executeRaw`
@@ -84,7 +91,7 @@ it('pages a large project in key order without sorting its evaluation history', 
       json_set(v.configurationSnapshot,'$.input.eventId',e.id),v.expiresAt,v.updatedAt
     FROM AgentEvent e, AgentEvaluation v WHERE v.eventId = ${eventId} AND e.id LIKE 'bulk-%'`;
   const query = candidateQuery(projectId);
-  expect(await db.prisma.$queryRaw(candidateQuery(other.id))).toEqual([]);
+  const sparseQuery = candidateQuery(other.id);
   const keys = await db.prisma.$queryRaw<EventPosition[]>(query);
   expect(keys).toHaveLength(201);
   const next = candidateQuery(projectId, undefined, keys[199]);
@@ -102,26 +109,100 @@ it('pages a large project in key order without sorting its evaluation history', 
     reader.exec(
       'CREATE TEMP VIEW AgentDefinition AS SELECT id, visit(projectId) AS projectId FROM main.AgentDefinition'
     );
-    for (const statement of [query, next]) {
+    function checkVisits(statement: Prisma.Sql, count: number) {
       visits = 0;
-      expect(reader.prepare(statement.sql).all(...statement.values)).toHaveLength(201);
-      expect(visits).toBe(201);
+      expect(reader.prepare(statement.sql).all(...statement.values)).toHaveLength(count);
+      expect(visits).toBe(count);
+    }
+    checkVisits(sparseQuery, 0);
+    const trigger = await db.prisma.agentTrigger.create({
+      data: {
+        agentDefinitionId: 'sparse',
+        connectionId: github.connectionId,
+        type: 'GITHUB_ISSUE',
+        description: 'Labels',
+        activationGeneration: 1,
+        config: { version: 1, repositoryIds: ['repo-1'], actions: ['labeled'] },
+      },
+    });
+    await github.evaluation(eventId, { agentDefinitionId: 'sparse', triggerId: trigger.id });
+    checkVisits(sparseQuery, 1);
+    for (const statement of [query, next]) {
+      checkVisits(statement, 201);
     }
   } finally {
     reader.close();
   }
-  for (const statement of [query, next, candidateQuery(projectId, eventId)]) {
+  for (const statement of [
+    query,
+    next,
+    sparseQuery,
+    candidateQuery(projectId, eventId),
+    candidateQuery(projectId, eventId, keys[0]),
+  ]) {
     const plan = await db.prisma.$queryRaw<Array<{ detail: string }>>(
       Prisma.sql`EXPLAIN QUERY PLAN ${statement}`
     );
     const steps = plan.map((row) => row.detail);
     expect(steps).not.toContainEqual(expect.stringContaining('TEMP B-TREE'));
-    expect(steps).toContainEqual(expect.stringMatching(/^SEARCH v USING .*INDEX AgentEvaluation_/));
+    expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH v USING INDEX AgentEvaluation_projectHistory_idx /)
+    );
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH d USING .*INDEX /));
-    if (statement === next) {
-      expect(steps).toContainEqual(
-        expect.stringMatching(/^SEARCH e USING .*INDEX AgentEvent_observedAt_id_key/)
-      );
-    }
+    expect(steps).toContainEqual(expect.stringMatching(/^SEARCH e USING .*INDEX /));
   }
 });
+
+it('keeps index keys in sync with the owner and observation time', async () => {
+  const github = await createLedgerFixture(db, runtime);
+  const eventId = await github.event();
+  await github.evaluation(eventId);
+  const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({
+    where: { id: github.definitionId },
+  });
+  const newOwner = await db.prisma.project.create({
+    data: { name: 'New owner', slug: 'new-owner', repoPath: '/new', worktreeBasePath: '/new-wt' },
+  });
+  const observedAt = new Date('2026-02-11T11:11:00Z');
+  await db.prisma.agentDefinition.update({
+    where: { id: github.definitionId },
+    data: { projectId: newOwner.id },
+  });
+  await db.prisma.agentEvent.update({ where: { id: eventId }, data: { observedAt } });
+  const service = new runtime.AgentManagementService();
+  expect((await service.listEvents({ projectId })).items).toEqual([]);
+  expect((await service.listEvents({ projectId: newOwner.id })).items).toMatchObject([
+    { id: eventId, observedAt: observedAt.toISOString() },
+  ]);
+});
+
+it('checks actual project ownership even if an evaluation has a corrupted history key', async () => {
+  const github = await createLedgerFixture(db, runtime);
+  const eventId = await github.event();
+  await github.evaluation(eventId);
+  await db.prisma
+    .$executeRaw`UPDATE AgentEvaluation SET historyProjectId='wrong' WHERE eventId=${eventId}`;
+  const service = new runtime.AgentManagementService();
+  expect((await service.listEvents({ projectId: 'wrong' })).items).toEqual([]);
+  await expect(service.eventDetail({ projectId: 'wrong', eventId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('backfills existing evaluation history when the last release is upgraded', () => {
+  const databasePath = join(db.tempDir, 'history-upgrade.db');
+  migrateToLastRelease(databasePath);
+  loadSeed(databasePath);
+  runMigrations({ databasePath, migrationsPath: REPOSITORY_MIGRATIONS, log: () => undefined });
+  const reader = new Database(databasePath, { readonly: true });
+  try {
+    const rows = reader
+      .prepare(`SELECT v.id FROM AgentEvaluation v JOIN AgentDefinition d ON d.id=v.agentDefinitionId
+      JOIN AgentEvent e ON e.id=v.eventId WHERE v.historyProjectId=d.projectId AND v.historyObservedAt=e.observedAt`)
+      .all();
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBe(reader.prepare('SELECT COUNT(*) FROM AgentEvaluation').pluck().get());
+  } finally {
+    reader.close();
+  }
+}, 30_000);

@@ -270,15 +270,27 @@ it('pages decisions by creation time and id only after scope validation', async 
   });
 });
 
+// Fill more than a scan's worth of persisted decisions in one database write.
+async function fillScan(id: string) {
+  const sample = await db.prisma.agentEvaluation.findUniqueOrThrow({ where: { id } });
+  await db.prisma.agentEvaluation.createMany({
+    data: Array.from({ length: 204 }, (_, index) => ({
+      ...sample,
+      id: `decision-${index}`,
+      triggerRevision: index + 2,
+      classifier: undefined,
+      configurationSnapshot: sample.configurationSnapshot ?? {},
+    })),
+  });
+}
+
 it('continues after an empty filtered scan and never repeats a high fan-out event', async () => {
   const { projectId, automation, slack, decide } = await fixture();
   const old = await slack('C2');
   await db.prisma.agentEvent.update({ where: { id: old }, data: { observedAt: new Date(0) } });
   await decide(old, await automation('older', 'C2'));
   const newer = await slack();
-  for (let i = 0; i < 205; i++) {
-    await decide(newer, await automation(String(i)));
-  }
+  await fillScan(await decide(newer, await automation('Newer')));
   const filtered = await caller.listEvents({ projectId, channelId: 'C2' });
   expect(filtered.items).toEqual([]);
   expect(filtered.nextCursor).toBeTruthy();
@@ -298,9 +310,7 @@ it('finds a legitimate decision behind many more recent cross-channel skips', as
   const { projectId, automation, slack, decide } = await fixture();
   const eventId = await slack();
   const id = await decide(eventId, await automation('Visible'));
-  for (let i = 0; i < 205; i++) {
-    await decide(eventId, await automation(String(i), 'C2'));
-  }
+  await fillScan(await decide(eventId, await automation('Mismatch', 'C2')));
   const detail = await caller.eventDetail({ projectId, eventId });
   expect(detail.decisions.map((row) => row.evaluation.id)).toEqual([id]);
   expect(detail.nextCursor).toBeNull();
@@ -314,18 +324,14 @@ it.each([0, 25])(
     const oldest = await decide(eventId, await automation('Oldest'));
     // All 205 skips pass a simple channel check but have invalid frozen inputs.
     const invalid = await decide(eventId, await automation('Invalid'));
-    const sample = await db.prisma.agentEvaluation.findUniqueOrThrow({ where: { id: invalid } });
-    await db.prisma.agentEvaluation.delete({ where: { id: invalid } });
-    await db.prisma.agentEvaluation.createMany({
-      data: Array.from({ length: 205 }, (_, index) => ({
-        ...sample,
-        id: `invalid-${index}`,
-        triggerRevision: index + 1,
-        classifier: undefined,
+    await db.prisma.agentEvaluation.update({
+      where: { id: invalid },
+      data: {
         configurationSnapshot: { trigger: { config: { channelIds: ['C1'] } } },
         createdAt: new Date(1000),
-      })),
+      },
     });
+    await fillScan(invalid);
     await db.prisma.agentEvaluation.update({
       where: { id: oldest },
       data: { createdAt: new Date(0) },

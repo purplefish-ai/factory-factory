@@ -291,7 +291,6 @@ export type AgentEventWhereUniqueInput = Prisma.AtLeast<{
   connectionId_providerEventId?: Prisma.AgentEventConnectionIdProviderEventIdCompoundUniqueInput
   connectionId_sourceOrder?: Prisma.AgentEventConnectionIdSourceOrderCompoundUniqueInput
   id_connectionId?: Prisma.AgentEventIdConnectionIdCompoundUniqueInput
-  observedAt_id?: Prisma.AgentEventObservedAtIdCompoundUniqueInput
   AND?: Prisma.AgentEventWhereInput | Prisma.AgentEventWhereInput[]
   OR?: Prisma.AgentEventWhereInput[]
   NOT?: Prisma.AgentEventWhereInput | Prisma.AgentEventWhereInput[]
@@ -308,7 +307,7 @@ export type AgentEventWhereUniqueInput = Prisma.AtLeast<{
   connection?: Prisma.XOR<Prisma.AgentConnectionScalarRelationFilter, Prisma.AgentConnectionWhereInput>
   evaluations?: Prisma.AgentEvaluationListRelationFilter
   runs?: Prisma.AgentRunListRelationFilter
-}, "id" | "connectionId_providerEventId" | "connectionId_sourceOrder" | "id_connectionId" | "observedAt_id">
+}, "id" | "connectionId_providerEventId" | "connectionId_sourceOrder" | "id_connectionId">
 
 export type AgentEventOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
@@ -479,11 +478,6 @@ export type AgentEventConnectionIdSourceOrderCompoundUniqueInput = {
 export type AgentEventIdConnectionIdCompoundUniqueInput = {
   id: string
   connectionId: string
-}
-
-export type AgentEventObservedAtIdCompoundUniqueInput = {
-  observedAt: Date | string
-  id: string
 }
 
 export type AgentEventCountOrderByAggregateInput = {
