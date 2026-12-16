@@ -90,8 +90,7 @@ export function WorkspaceItemContent({
   isCurrent?: boolean;
 }) {
   const { text: action } = workspaceAction(workspace);
-  const summary =
-    action || workspace.statusReason?.tone === 'waiting' ? null : workspace.conversationSummary;
+  const summary = action ? null : workspace.conversationSummary;
   const reason = workspace.statusReason;
   const fallback =
     reason?.code === 'IDLE' || reason?.code === 'SETTING_UP' ? undefined : reason?.label;
@@ -111,7 +110,7 @@ export function WorkspaceItemContent({
           <WorkspaceLinksRow
             workspace={workspace}
             dense
-            className="ml-auto shrink-0 flex-nowrap gap-x-2 text-xs"
+            className="ml-auto shrink-0 flex-nowrap gap-x-2"
           />
         )}
       </div>
@@ -124,6 +123,9 @@ export function WorkspaceItemContent({
             )}
             title={summary ? getConversationSummaryTitle(summary) : detail}
           >
+            {summary && reason?.tone === 'waiting' && reason.label !== detail && (
+              <span className="text-foreground">{reason.label} · </span>
+            )}
             {detail}
           </p>
           {showStats && workspace.gitStats && (

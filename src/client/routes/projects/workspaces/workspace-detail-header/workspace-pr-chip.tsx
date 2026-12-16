@@ -25,7 +25,7 @@ function describePrChip(workspace: WorkspaceHeaderWorkspace) {
 /** The chip's accessible name. */
 export function getWorkspacePrChipLabel(workspace: WorkspaceHeaderWorkspace): string {
   const { prSummary, updates } = describePrChip(workspace);
-  return `Pull requests and updates: ${prSummary ?? 'no PR'}, updates ${updates}`;
+  return `Pull requests and updates: ${prSummary ?? 'no PR'}, PR updates ${updates}`;
 }
 
 function getWorkspacePrChipTooltip(workspace: WorkspaceHeaderWorkspace): string {

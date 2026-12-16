@@ -72,6 +72,7 @@ export const ConversationSummary: Story = {
     },
   },
   play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText(/Waiting for CI/)).toBeVisible();
     await expect(
       within(canvasElement).getByText('Evaluating conversation summaries')
     ).toBeVisible();

@@ -273,7 +273,11 @@ describe('KanbanCard', () => {
       },
     });
     expect(container.textContent).toContain('Your turn');
-    expect(container.textContent).toContain('Open workspace');
+    expect(
+      [...container.querySelectorAll('a')]
+        .find((link) => link.textContent === 'Open workspace')
+        ?.getAttribute('href')
+    ).toBe('/projects/project/workspaces/ws-1');
     expect(container.textContent).not.toContain('View PR');
     actFlushSync(() => root.unmount());
     container.remove();

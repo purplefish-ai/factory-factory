@@ -99,7 +99,7 @@ function MarkDoneControl({
         size="xs"
         variant="outline"
         className="relative z-10 ml-auto"
-        disabled={pending}
+        pending={pending}
         onClick={onClick}
       >
         <CheckIcon /> Mark done

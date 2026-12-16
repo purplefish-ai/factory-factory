@@ -113,7 +113,7 @@ const chip = (canvasElement: HTMLElement) =>
 export const NoPullRequest: Story = {
   play: async ({ canvasElement }) => {
     await expect(chip(canvasElement)).toHaveAccessibleName(
-      'Pull requests and updates: no PR, updates off'
+      'Pull requests and updates: no PR, PR updates off'
     );
     await expect(within(canvasElement).getByText('No PR')).toBeVisible();
   },
@@ -122,7 +122,7 @@ export const CiPassing: Story = {
   args: { enabled: true, prs: [{}] },
   play: async ({ canvasElement }) => {
     await expect(chip(canvasElement)).toHaveAccessibleName(
-      'Pull requests and updates: #42 CI Passing, updates on (Watching)'
+      'Pull requests and updates: #42 CI Passing, PR updates on (Watching)'
     );
     await expect(within(canvasElement).getByText('CI Passing')).toBeVisible();
   },
@@ -152,7 +152,7 @@ export const PhoneCompact: Story = {
   globals: { viewport: { value: 'phone', isRotated: false } },
   play: async ({ canvasElement }) => {
     await expect(chip(canvasElement)).toHaveAccessibleName(
-      'Pull requests and updates: #42 CI Failing, updates on (Watching)'
+      'Pull requests and updates: #42 CI Failing, PR updates on (Watching)'
     );
     await expect(within(canvasElement).getByText('#42')).toBeVisible();
     await expect(within(canvasElement).getByText('CI Failing')).not.toBeVisible();
