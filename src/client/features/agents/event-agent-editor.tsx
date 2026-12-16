@@ -112,11 +112,15 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
     return null;
   }
   const reaction = firstSlackReaction(draft.triggers);
-  const savedCapability = editor.baseline.configuredTriggers.find(
-    ({ capability }) =>
-      capability.reasonCode === 'UNSUPPORTED_SEMANTIC_FILTER' ||
-      capability.reasonCode === 'UNSUPPORTED_SLACK_COLLECTION'
-  )?.capability;
+  const savedExplanations = new Set(
+    editor.baseline.configuredTriggers
+      .filter(
+        ({ capability }) =>
+          capability.reasonCode === 'UNSUPPORTED_SEMANTIC_FILTER' ||
+          capability.reasonCode === 'UNSUPPORTED_SLACK_COLLECTION'
+      )
+      .map(({ capability }) => capability.explanation)
+  );
   const sourceNames =
     reaction && editor.sources?.slack.channels
       ? Object.fromEntries(
@@ -167,9 +171,9 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
           }
         />
       )}
-      {savedCapability && (
+      {savedExplanations.size > 0 && (
         <p className="text-sm">
-          Saved configuration · {savedCapability.explanation} Validate the draft to check your
+          Saved configuration · {[...savedExplanations].join(' ')} Validate the draft to check your
           changes.
         </p>
       )}

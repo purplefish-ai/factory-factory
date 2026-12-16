@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { Disclosure } from '@/client/components/disclosure';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { collectionFor } from '@/shared/agent-collection';
 import type { AgentSpecification } from '@/shared/agent-proposal';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import type { AgentProposalDraft } from './agent-proposal-draft';
@@ -112,6 +113,7 @@ export function AgentTriggerEditor({
         <SlackCollectionFields
           id={`${id}-collection-${index}`}
           fields={fields}
+          savedCollection={original && collectionFor(original)}
           triggerCount={triggerCount}
           onChange={(value) => onChange('event', value)}
         />

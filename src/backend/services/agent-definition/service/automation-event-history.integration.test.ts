@@ -26,10 +26,12 @@ import { Prisma } from '@prisma-gen/client';
 
 let db: IntegrationDatabase;
 let runtime: typeof import('../index');
+let membership: typeof import('../resources/agent-batch-membership');
 beforeAll(async () => {
   db = await createIntegrationDatabase();
   vi.stubEnv('BASE_DIR', db.tempDir);
   runtime = await vi.importActual('../index');
+  membership = await vi.importActual('../resources/agent-batch-membership');
 }, 30_000);
 afterAll(async () => {
   await destroyIntegrationDatabase(db);
@@ -161,6 +163,25 @@ it('pages a large project in key order without sorting its evaluation history', 
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH d USING .*INDEX /));
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH e USING .*INDEX /));
   }
+});
+
+it('validates shared members once per list scan and rechecks them on refresh', async () => {
+  const fixture = await createBatchFixture(db, runtime);
+  const opening = await fixture.post();
+  await fixture.post('13.0');
+  const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({
+    where: { id: fixture.definitionId },
+  });
+  const service = new runtime.AgentManagementService();
+  using validate = vi.spyOn(membership, 'frozenBatchMembers');
+  expect((await service.listEvents({ projectId })).items).toHaveLength(2);
+  expect(validate).toHaveBeenCalledTimes(1);
+  await db.prisma.agentEvent.update({
+    where: { id: opening },
+    data: { payloadExpiresAt: new Date(0) },
+  });
+  expect((await service.listEvents({ projectId })).items).toEqual([]);
+  expect(validate).toHaveBeenCalledTimes(2);
 });
 
 it('bounds probes and resumes the ordered merge in a project with only settled batches', async () => {

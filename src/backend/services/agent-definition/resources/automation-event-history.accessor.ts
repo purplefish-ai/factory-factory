@@ -5,6 +5,7 @@ import {
   AgentBatchRole,
   AgentBatchStatus,
   AgentBatchCloseReason,
+  AgentEvaluationStatus,
   Prisma,
 } from '@prisma-gen/client';
 import { evaluationHistorySelect } from './agent-management-history.accessor';
@@ -50,6 +51,7 @@ function boundary(batch: boolean, eventId?: string, after?: EventPosition) {
 // exhaust the entire evaluation index before the merge gets its first row.
 // Cast dates only after the ordered merge to keep both index seeks intact.
 export function candidateQuery(projectId: string, eventId?: string, after?: EventPosition) {
+  const evaluationStatuses = Prisma.join(Object.values(AgentEvaluationStatus));
   return Prisma.sql`
     SELECT CAST(observedAt AS TEXT) AS observedAt, id, CAST(createdAt AS TEXT) AS createdAt,
       evidenceId, batch, decisionId, batchId
@@ -57,6 +59,7 @@ export function candidateQuery(projectId: string, eventId?: string, after?: Even
       SELECT v.historyObservedAt AS observedAt, v.eventId AS id, v.createdAt, v.id AS evidenceId,
         0 AS batch,
         CASE WHEN NOT EXISTS (SELECT 1 FROM AgentBatch WHERE evaluationId = v.id)
+          AND v.status IN (${evaluationStatuses})
           AND json_valid(v.configurationSnapshot, 9) AND json_valid(e.payload, 9)
           THEN v.id END AS decisionId,
         NULL AS batchId
@@ -68,7 +71,8 @@ export function candidateQuery(projectId: string, eventId?: string, after?: Even
         ${boundary(false, eventId, after)}
       UNION ALL
       SELECT m.historyObservedAt, m.eventId, m.historyReceivedAt, m.batchId,
-        1, CASE WHEN json_valid(a.configurationSnapshot, 9) AND json_valid(opener.payload, 9)
+        1, CASE WHEN a.status IN (${evaluationStatuses})
+                AND json_valid(a.configurationSnapshot, 9) AND json_valid(opener.payload, 9)
                 THEN a.id END,
         -- Prisma cannot deserialize malformed JSON or unknown enum values.
         CASE WHEN json_valid(b.policy, 9)

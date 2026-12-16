@@ -90,9 +90,13 @@ people and conversations.
 
 To disable grouping across the server, set `AGENT_SLACK_GROUPING_ENABLED=false`
 and restart. The first evaluation pass pauses grouped automations, cancels open
-groups and queued runs, and preserves history. Claimed runs can finish.
-Immediate automations continue normally. To restore grouping, remove the
+groups and queued runs, and leaves retained history available. Claimed runs can
+finish. Immediate automations continue normally. To restore grouping, remove the
 setting, restart, then enable and verify each paused automation again.
+
+Event history is limited by retention. Group links disappear when any member’s
+payload or the group decision expires. An immediate decision can still appear
+after expiry until cleanup removes its decision or event data.
 
 ### Start a workspace with an emoji
 

@@ -33,6 +33,7 @@ const eventSummarySchema = z.strictObject({
 const eventDecisionSchema = z.strictObject({
   agentId: id,
   agentName: z.string(),
+  triggerLabel: z.string().min(1).optional(),
   evaluation: agentEvaluationHistorySchema,
 });
 const batchMember = eventSummarySchema.extend({

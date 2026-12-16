@@ -139,12 +139,13 @@ function visibleDecision(row: Decision) {
     decision: {
       agentId: row.agentDefinition.id,
       agentName: row.agentDefinition.name,
+      triggerLabel: trigger.description,
       evaluation: evaluationHistoryProjection(row),
     },
   };
 }
 
-function visibleBatch(batch: Batch, eventId: string, decision: EventDecision | null) {
+function visibleBatch(batch: Batch, decision: EventDecision | null) {
   const policy = slackCollectionSchema.safeParse(batch.policy).data;
   if (
     !policy ||
@@ -170,15 +171,10 @@ function visibleBatch(batch: Batch, eventId: string, decision: EventDecision | n
       receivedAt: event.createdAt.toISOString(),
     });
   }
-  const member = members.find(({ summary }) => summary.id === eventId);
-  if (!member) {
-    return null;
-  }
-  const link: EventBatch = {
+  const link: Omit<EventBatch, 'role'> = {
     batchId: batch.id,
     agentId: batch.agentDefinition.id,
     agentName: batch.agentDefinition.name,
-    role: member.role,
     status: batch.status === 'SETTLED' ? 'SEALED' : batch.status,
     readyAt: batch.readyAt.toISOString(),
     maximumWaitUntil: batch.maximumAt.toISOString(),
@@ -195,18 +191,33 @@ function visibleBatch(batch: Batch, eventId: string, decision: EventDecision | n
       })),
     decision,
   };
-  return { event: member.summary, batch: link };
+  return new Map(
+    members.map(({ summary, role }) => [summary.id, { event: summary, batch: { ...link, role } }])
+  );
 }
 
-function visibleEvidence({ decision, batch, position }: Row) {
+function validateEvidence({ decision, batch, position }: Row) {
+  // Standalone decisions remain inspectable while their own evidence survives pruning.
+  // Linking other messages requires unexpired evidence for the entire group.
   const expired =
     position.batch &&
     decision &&
     (decision.expiresAt <= new Date() || decision.event.payloadExpiresAt <= new Date());
   const result = decision && !expired ? visibleDecision(decision) : null;
+  return { result, group: batch && visibleBatch(batch, result?.decision ?? null) };
+}
+
+type BatchEvidence = Map<Batch, ReturnType<typeof validateEvidence>>;
+
+function visibleEvidence(row: Row, cache?: BatchEvidence) {
+  const { batch, position } = row;
+  const evidence = (batch && cache?.get(batch)) ?? validateEvidence(row);
+  if (batch) {
+    cache?.set(batch, evidence);
+  }
+  const { result, group } = evidence;
   // If members expire independently, only the opener can still rely on its decision.
-  const group = batch && visibleBatch(batch, position.id, result?.decision ?? null);
-  return group ?? (result?.event.id === position.id ? result : null);
+  return group?.get(position.id) ?? (result?.event.id === position.id ? result : null);
 }
 
 function matches(event: EventSummary, filters: EventListInput) {
@@ -227,6 +238,8 @@ export async function listEvents(input: unknown): Promise<EventPage> {
     after
   );
   const items: EventSummary[] = [];
+  // The accessor shares each hydrated batch object only within this scan.
+  const batches: BatchEvidence = new Map();
   let last: EventPosition | undefined;
   let nextCursor: string | null = null;
   for (const row of rows) {
@@ -238,7 +251,7 @@ export async function listEvents(input: unknown): Promise<EventPage> {
     ) {
       continue;
     }
-    const event = visibleEvidence(row)?.event;
+    const event = visibleEvidence(row, batches)?.event;
     if (!event || !matches(event, filters)) {
       continue;
     }

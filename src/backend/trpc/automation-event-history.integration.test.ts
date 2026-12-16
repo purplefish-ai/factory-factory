@@ -148,7 +148,7 @@ it('requires frozen scope per decision, including skipped evaluations on a share
   await decide(hidden, foreign);
   await db.prisma.agentTrigger.updateMany({
     where: { agentDefinitionId: a.id },
-    data: { config: { version: 1, channelIds: ['C2'] } },
+    data: { description: privateText, config: { version: 1, channelIds: ['C2'] } },
   });
 
   const page = await caller.listEvents({ projectId, direction: 'forward' });
@@ -164,6 +164,7 @@ it('requires frozen scope per decision, including skipped evaluations on a share
   });
   const detail = await caller.eventDetail({ projectId, eventId, direction: 'forward' });
   expect(detail.decisions.map((d) => d.agentId).sort()).toEqual([a.id, b.id].sort());
+  expect(detail.decisions.map((d) => d.triggerLabel)).toEqual(['Support', 'Support']);
   expect(JSON.stringify([page, detail])).not.toContain(privateText);
   expect(await caller.listEvents({ projectId, connectionId, channelId: 'C2' })).toEqual({
     items: [],
@@ -533,7 +534,10 @@ it('shows one sealed decision from either member, then falls back to the retaine
         status: 'SEALED',
         closedAt,
         closeReason: 'QUIET',
-        decision: { evaluation: { eventId: opening, runId: run.id, runRelation: 'ASSOCIATED' } },
+        decision: {
+          triggerLabel: 'Support',
+          evaluation: { eventId: opening, runId: run.id, runRelation: 'ASSOCIATED' },
+        },
       },
     ]);
   }
@@ -547,6 +551,32 @@ it('shows one sealed decision from either member, then falls back to the retaine
   expect((await caller.listEvents({ projectId })).items).toMatchObject([{ id: opening }]);
   await db.prisma.$executeRaw`UPDATE AgentEvent SET payload = NULL WHERE id = ${continuation}`;
   expect(await caller.eventDetail({ projectId, eventId: opening })).toEqual(detail);
+  await expect(caller.eventDetail({ projectId, eventId: continuation })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('skips unknown evaluation statuses for both standalone and grouped decisions', async () => {
+  const { projectId, slack, now, automation, decide } = await groupedFixture();
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  const opening = await slack();
+  const continuation = await slack();
+  vi.advanceTimersByTime(15_000);
+  await new runtime.AgentBatchEvaluationService({
+    resolveExecution: async () => ({ version: 1, provider: 'CLAUDE', model: 'sonnet' }),
+    resolveSlackContext: async () => ({ status: 'RESOLVED', context: [] }),
+  }).evaluateDue(new AbortController().signal);
+  await decide(opening, await automation('Invalid'));
+  const valid = await decide(opening, await automation('Valid'));
+  expect(
+    (await caller.eventDetail({ projectId, eventId: continuation })).batches[0]?.decision
+  ).toBeTruthy();
+  await db.prisma.$executeRaw`UPDATE AgentEvaluation SET status='unknown' WHERE id != ${valid}`;
+  expect((await caller.listEvents({ projectId })).items).toMatchObject([{ id: opening }]);
+  expect(await caller.eventDetail({ projectId, eventId: opening })).toMatchObject({
+    decisions: [{ agentName: 'Valid' }],
+    batches: [],
+  });
   await expect(caller.eventDetail({ projectId, eventId: continuation })).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });

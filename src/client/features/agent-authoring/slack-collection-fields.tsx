@@ -72,16 +72,18 @@ export function SlackCollectionSummary({ trigger }: { trigger: AgentTriggerInput
 export function SlackCollectionFields({
   id,
   fields,
+  savedCollection,
   triggerCount,
   onChange,
 }: {
   id: string;
   fields: unknown;
+  savedCollection?: SlackCollection;
   triggerCount: number;
   onChange: (value: string) => void;
 }) {
   const draft = slackDraft.safeParse(fields).data;
-  const collection = draft?.config.collection;
+  const collection = draft ? draft.config.collection : savedCollection;
   const multiple = triggerCount !== 1;
   const update = (next?: z.infer<typeof collectionDraft>) => {
     if (draft) {
@@ -119,6 +121,7 @@ export function SlackCollectionFields({
             <Label htmlFor={`${id}-group`}>Group by</Label>
             <select
               id={`${id}-group`}
+              disabled={!draft}
               aria-describedby={`${id}-examples`}
               className="focus-ring h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base md:text-sm"
               value={collection.groupBy}
@@ -137,9 +140,11 @@ export function SlackCollectionFields({
               Any natural-language filter applies to the whole group. Provider support is checked
               during validation.
             </p>
-            <StatusCallout tone="warning" size="sm">
-              {warning}
-            </StatusCallout>
+            {collection.groupBy === 'CHANNEL' && (
+              <StatusCallout tone="warning" size="sm">
+                {warning}
+              </StatusCallout>
+            )}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {(
@@ -153,6 +158,7 @@ export function SlackCollectionFields({
                 <Input
                   id={`${id}-${suffix}`}
                   type="number"
+                  disabled={!draft}
                   required
                   aria-invalid={error?.issues.some((issue) => issue.path[0] === field)}
                   aria-describedby={error && `${id}-error`}

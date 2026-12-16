@@ -136,6 +136,7 @@ it('refreshes a visible group on page two every five seconds through sealing, re
         {
           agentId: 'immediate',
           agentName: 'Immediate',
+          triggerLabel: 'Immediate rule',
           evaluation: eventEvaluationFixture({
             id: 'other',
             eventId: 'reply',
@@ -153,9 +154,13 @@ it('refreshes a visible group on page two every five seconds through sealing, re
   await settle();
   expect(container.textContent).toContain('Collecting');
   expect(container.textContent).toContain('Immediate');
+  expect(container.textContent).toContain('Trigger: Immediate rule');
   expect(container.textContent).not.toContain('Matched');
   const members = screen.getAllByRole('listitem');
   expect(members[0]?.textContent).toMatch(/Continuation.*2/);
+  expect(members[0]?.getAttribute('aria-current')).toBe('true');
+  expect(members[0]?.classList.contains('aria-[current=true]:bg-muted/50')).toBe(true);
+  expect(members[1]?.hasAttribute('aria-current')).toBe(false);
   expect(members[1]?.textContent).toMatch(/Opening.*1/);
   expect(container.querySelector('a[href*="eventId=opener"]')).not.toBeNull();
   expect(container.querySelector(`a[href="${opener.sourceUrl}"]`)).not.toBeNull();
@@ -189,6 +194,7 @@ it('refreshes a visible group on page two every five seconds through sealing, re
   const decision = {
     agentId: batch.agentId,
     agentName: batch.agentName,
+    triggerLabel: 'Thread rule',
     evaluation: eventEvaluationFixture({ eventId: opener.id }),
   };
   batch = {
@@ -207,6 +213,7 @@ it('refreshes a visible group on page two every five seconds through sealing, re
   };
   await advance(5000);
   expect(container.textContent).toContain('Next attempt');
+  expect(container.textContent).toContain('Trigger: Thread rule');
   batch = {
     ...batch,
     decision: {
@@ -228,7 +235,7 @@ it('refreshes a visible group on page two every five seconds through sealing, re
   expect(reads).toBe(settled);
 });
 
-it('stops refreshing cancelled groups and never infers a run from an elapsed deadline', async () => {
+it('stops refreshing cancelled groups and shows no pending decision or run', async () => {
   let reads = 0;
   await render(() => {
     reads++;

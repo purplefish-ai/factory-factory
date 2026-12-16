@@ -531,6 +531,34 @@ it('offers Retry after project sources fail to load, then refreshes once they lo
   expect(button('Refresh project sources')).toBeDefined();
 });
 
+it('shows each distinct saved filter and grouping restriction once', async () => {
+  const agent = eventAgentFixture();
+  const slack = slackTriggerFixture();
+  slack.capability = {
+    status: 'UNSUPPORTED',
+    reasonCode: 'UNSUPPORTED_SLACK_COLLECTION',
+    explanation: 'Grouping is paused.',
+  };
+  const github = agent.configuredTriggers[0]!;
+  github.capability = {
+    status: 'UNSUPPORTED',
+    reasonCode: 'UNSUPPORTED_SEMANTIC_FILTER',
+    explanation: 'Filtering is unavailable.',
+  };
+  agent.configuredTriggers.push(slack, { ...github, id: 'duplicate' });
+  await mount(
+    <EventAgentEditor
+      agent={agent}
+      onCancel={vi.fn()}
+      onSave={noSave}
+      onValidate={noPreview}
+      onSources={async () => sources()}
+    />
+  );
+  expect(container.textContent).toContain(slack.capability.explanation);
+  expect(container.textContent?.match(/Filtering is unavailable/g)).toHaveLength(1);
+});
+
 it('explains channel scope and the saved provider restriction before enabling and in the current preview', async () => {
   const agent = eventAgentFixture();
   const slack = slackTriggerFixture();

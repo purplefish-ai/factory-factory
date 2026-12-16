@@ -68,8 +68,12 @@ it('groups only by explicit choice and preserves other JSON edits through switch
     ...raw,
     config: { ...raw.config, collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 } },
   });
+  expect(container.textContent).not.toMatch(/unrelated/i);
+  expect(container.textContent).toContain('Channel groups all three');
+  await change('Group by', 'CHANNEL');
   expect(container.textContent).toMatch(/unrelated/i);
   await change('Group by', 'SENDER');
+  expect(container.textContent).not.toMatch(/unrelated/i);
   await change('Quiet period (seconds)', '');
   await change('Quiet period (seconds)', '125');
   const quiet = screen.getByLabelText('Quiet period (seconds)');
@@ -88,14 +92,26 @@ it('groups only by explicit choice and preserves other JSON edits through switch
   expect(JSON.parse(settings.value)).toEqual(raw);
 });
 
-it('never writes the original configuration over invalid or unfamiliar collection JSON', async () => {
-  const group = render();
+it('shows saved grouping without writing it over invalid or unfamiliar JSON', async () => {
+  const collection = { groupBy: 'SENDER', quietSeconds: 20, maxSeconds: 90 };
+  const grouped = { ...trigger, config: { ...trigger.config, collection } };
+  const group = render([grouped]);
   for (const raw of [
     '{',
     JSON.stringify({ ...trigger, config: { ...trigger.config, collection: { future: true } } }),
   ]) {
     await change('Event settings 1', raw);
+    expect(group.checked).toBe(true);
     expect(group.disabled).toBe(true);
+    expect(screen.getByLabelText('Group by')).toMatchObject({ value: 'SENDER', disabled: true });
+    expect(screen.getByLabelText('Quiet period (seconds)')).toMatchObject({
+      value: '20',
+      disabled: true,
+    });
+    expect(screen.getByLabelText('Maximum wait (seconds)')).toMatchObject({
+      value: '90',
+      disabled: true,
+    });
     act(() => group.click());
     expect(screen.getByLabelText('Event settings 1')).toMatchObject({ value: raw });
   }

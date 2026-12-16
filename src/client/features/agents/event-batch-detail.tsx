@@ -81,7 +81,7 @@ export function EventBatchDetail({
               return (
                 <li
                   key={member.id}
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 aria-current:bg-muted/50"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2 aria-[current=true]:bg-muted/50"
                   aria-current={current || undefined}
                 >
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -117,6 +117,7 @@ export function EventBatchDetail({
           <EventEvaluationItem
             projectSlug={projectSlug}
             agentId={batch.agentId}
+            triggerLabel={batch.decision?.triggerLabel}
             evaluation={evaluation}
             showEventLink={false}
           />
