@@ -148,6 +148,9 @@ it('pages a large project in key order without sorting its evaluation history', 
     expect(steps).toContainEqual(
       expect.stringMatching(/^SEARCH v USING INDEX AgentEvaluation_projectHistory_idx /)
     );
+    expect(steps).toContainEqual(
+      expect.stringMatching(/^SEARCH m USING INDEX AgentBatchEvent_projectHistory_idx /)
+    );
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH d USING .*INDEX /));
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH e USING .*INDEX /));
   }

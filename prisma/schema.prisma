@@ -1177,6 +1177,12 @@ model AgentBatchEvent {
   event        AgentEvent     @relation(fields: [eventId, connectionId], references: [id, connectionId], onDelete: NoAction, onUpdate: NoAction)
   position     Int
   role         AgentBatchRole
+  // SQLite maintains the seek keys for the ordered merge with evaluations.
+  historyProjectId  String?   @ignore
+  historyObservedAt DateTime? @ignore
+  historyReceivedAt DateTime? @ignore
+
+  @@index([historyProjectId, historyObservedAt, eventId, historyReceivedAt, batchId], map: "AgentBatchEvent_projectHistory_idx")
 
   @@id([batchId, position])
   @@unique([triggerId, eventId])

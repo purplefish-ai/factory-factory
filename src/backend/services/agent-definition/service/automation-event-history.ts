@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
+  compareSlackTimestamps,
+  sameRevisions,
+} from '@/backend/services/agent-definition/resources/agent-runtime-guards';
+import {
   automationEventHistoryAccessor,
   type EventPosition,
   eventPositionSchema,
 } from '@/backend/services/agent-definition/resources/automation-event-history.accessor';
 import { cryptoService } from '@/backend/services/crypto.service';
+import { isOrdinarySlackMessage, partition } from '@/shared/agent-collection';
 import {
   agentEvaluationFailureSnapshotSchema,
   agentEvaluationSnapshotSchema,
@@ -17,18 +22,24 @@ import {
   eventListInputSchema,
   eventDetailSchema,
   eventPageSchema,
+  type EventBatch,
   type EventDecision,
   type EventDetail,
   type EventListInput,
   type EventPage,
   type EventSummary,
 } from '@/shared/automation-event-history';
-import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
+import {
+  agentTriggerInputSchema,
+  slackCollectionSchema,
+} from '@/shared/schemas/agent-definition.schema';
 import { evaluationHistoryProjection } from './agent-history-projection';
 import { slackMessagePermalink } from './slack/slack-event-message';
 
 type Scan = Awaited<ReturnType<typeof automationEventHistoryAccessor.scan>>;
-type Decision = NonNullable<Scan['rows'][number]['decision']>;
+type Row = Scan['rows'][number];
+type Decision = NonNullable<Row['decision']>;
+type Batch = NonNullable<Row['batch']>;
 
 // The budget can end on an invisible event. Keep its ID and time out of the
 // response, even on pages where no decision qualified.
@@ -71,37 +82,20 @@ const frozenSnapshot = agentEvaluationSnapshotSchema.or(
   agentEvaluationFailureSnapshotSchema.extend({ trigger: agentTriggerInputSchema })
 );
 
-function visibleSummary(row: Decision): EventSummary | null {
-  const event = row.event;
-  const parsed = agentEventPayloadSchema.safeParse(event.payload);
-  const snapshot = (
-    row.status === 'MATCHED' ? agentEvaluationSnapshotSchema : frozenSnapshot
-  ).safeParse(row.configurationSnapshot);
-  if (!parsed.success || !snapshot.success || snapshot.data.input.eventId !== event.id) {
+function verifiedPayload(event: Decision['event']) {
+  const payload = agentEventPayloadSchema.safeParse(event.payload).data;
+  const { connection } = event;
+  if (!payload || connection.provider !== payload.provider) {
     return null;
   }
-  const { trigger } = snapshot.data;
-  const payload = parsed.data;
-  const connection = event.connection;
-  if (trigger.connectionId !== event.connectionId || connection.provider !== payload.provider) {
-    return null;
-  }
-  if (payload.provider === 'SLACK') {
-    if (
-      connection.externalId !== payload.workspaceId ||
-      connection.appId !== payload.appId ||
-      trigger.type !== (payload.action === 'message' ? 'SLACK_MESSAGE' : 'SLACK_REACTION') ||
-      !trigger.config.channelIds.includes(payload.channelId)
-    ) {
-      return null;
-    }
-  } else if (
-    connection.externalId !== `gh:${payload.repositoryId}` ||
-    trigger.type !== 'GITHUB_ISSUE' ||
-    !trigger.config.repositoryIds.includes(payload.repositoryId)
-  ) {
-    return null;
-  }
+  const verified =
+    payload.provider === 'SLACK'
+      ? connection.externalId === payload.workspaceId && connection.appId === payload.appId
+      : connection.externalId === `gh:${payload.repositoryId}`;
+  return verified ? payload : null;
+}
+
+function eventSummary(event: Decision['event'], payload: AgentEventPayload): EventSummary {
   return {
     id: event.id,
     provider: payload.provider,
@@ -111,6 +105,119 @@ function visibleSummary(row: Decision): EventSummary | null {
     observedAt: event.observedAt.toISOString(),
     sourceUrl: sourceUrl(payload),
   };
+}
+
+function visibleDecision(row: Decision) {
+  const event = row.event;
+  const payload = verifiedPayload(event);
+  const snapshot = (
+    row.status === 'MATCHED' ? agentEvaluationSnapshotSchema : frozenSnapshot
+  ).safeParse(row.configurationSnapshot).data;
+  if (!payload || !snapshot || snapshot.input.eventId !== event.id) {
+    return null;
+  }
+  const { trigger } = snapshot;
+  if (trigger.connectionId !== event.connectionId) {
+    return null;
+  }
+  if (payload.provider === 'SLACK') {
+    if (
+      trigger.type !== (payload.action === 'message' ? 'SLACK_MESSAGE' : 'SLACK_REACTION') ||
+      !trigger.config.channelIds.includes(payload.channelId)
+    ) {
+      return null;
+    }
+  } else if (
+    trigger.type !== 'GITHUB_ISSUE' ||
+    !trigger.config.repositoryIds.includes(payload.repositoryId)
+  ) {
+    return null;
+  }
+  return {
+    event: eventSummary(event, payload),
+    decision: {
+      agentId: row.agentDefinition.id,
+      agentName: row.agentDefinition.name,
+      evaluation: evaluationHistoryProjection(row),
+    },
+  };
+}
+
+function visibleBatch(batch: Batch, eventId: string, decision: EventDecision | null) {
+  const policy = slackCollectionSchema.safeParse(batch.policy).data;
+  if (
+    !policy ||
+    batch.members.length !== batch.memberCount ||
+    batch.memberCount > 25 ||
+    batch.members[0]?.event.id !== batch.openingEventId ||
+    (batch.status === 'SETTLED' && !decision) ||
+    (batch.evaluationId && (!decision || !sameRevisions(decision.evaluation, batch)))
+  ) {
+    return null;
+  }
+  const members = [];
+  for (const [index, { event, position, role }] of batch.members.entries()) {
+    const payload = verifiedPayload(event);
+    if (
+      event.payloadExpiresAt <= new Date() ||
+      payload?.provider !== 'SLACK' ||
+      payload.action !== 'message' ||
+      !isOrdinarySlackMessage(payload) ||
+      event.connectionId !== batch.connectionId ||
+      payload.workspaceId !== batch.workspaceId ||
+      payload.appId !== batch.appId ||
+      payload.channelId !== batch.channelId ||
+      partition(payload, policy.groupBy) !== batch.partition ||
+      position !== index + 1 ||
+      role !== (index === 0 ? 'TRIGGER' : 'CONTINUATION')
+    ) {
+      return null;
+    }
+    members.push({
+      ts: payload.eventTs,
+      summary: eventSummary(event, payload),
+      position,
+      role,
+      receivedAt: event.createdAt.toISOString(),
+    });
+  }
+  const member = members.find(({ summary }) => summary.id === eventId);
+  if (!member) {
+    return null;
+  }
+  const link: EventBatch = {
+    batchId: batch.id,
+    agentId: batch.agentDefinition.id,
+    agentName: batch.agentDefinition.name,
+    role: member.role,
+    status: batch.status === 'SETTLED' ? 'SEALED' : batch.status,
+    readyAt: batch.readyAt.toISOString(),
+    maximumWaitUntil: batch.maximumAt.toISOString(),
+    lastReceivedAt: batch.lastReceivedAt.toISOString(),
+    closedAt: batch.closedAt?.toISOString() ?? null,
+    closeReason: batch.closeReason,
+    members: members
+      .sort((a, b) => compareSlackTimestamps(a.ts, b.ts))
+      .map(({ summary, role, position, receivedAt }) => ({
+        ...summary,
+        role,
+        position,
+        receivedAt,
+      })),
+    decision,
+  };
+  return { event: member.summary, batch: link };
+}
+
+function visibleEvidence({ decision, batch, position }: Row) {
+  const expired =
+    position.batch &&
+    decision &&
+    (decision.expiresAt <= new Date() || decision.event.payloadExpiresAt <= new Date());
+  const result = decision && !expired ? visibleDecision(decision) : null;
+  // If members expire independently, only the opener can still rely on its decision.
+  const group = batch && visibleBatch(batch, position.id, result?.decision ?? null);
+  return group ?? (result?.event.id === position.id ? result : null);
 }
 
 function matches(event: EventSummary, filters: EventListInput) {
@@ -133,15 +240,16 @@ export async function listEvents(input: unknown): Promise<EventPage> {
   const items: EventSummary[] = [];
   let last: EventPosition | undefined;
   let nextCursor: string | null = null;
-  for (const { decision, position } of rows) {
+  for (const row of rows) {
+    const { position } = row;
+    const connectionId = row.batch?.connectionId ?? row.decision?.event.connectionId;
     if (
-      !decision ||
-      (filters.connectionId && filters.connectionId !== decision.event.connectionId) ||
+      (filters.connectionId && filters.connectionId !== connectionId) ||
       items.at(-1)?.id === position.id
     ) {
       continue;
     }
-    const event = visibleSummary(decision);
+    const event = visibleEvidence(row)?.event;
     if (!event || !matches(event, filters)) {
       continue;
     }
@@ -151,7 +259,7 @@ export async function listEvents(input: unknown): Promise<EventPage> {
     }
     items.push(event);
     // An emitted event is complete even if the scan ends midway through it.
-    last = { ...position, decisionId: '' };
+    last = { ...position, evidenceId: '' };
   }
   const tail = rows.at(-1)?.position;
   if (!nextCursor && more && tail) {
@@ -165,9 +273,10 @@ export async function eventDetail(input: unknown): Promise<EventDetail> {
   const { encode, after } = pagination(scope, cursor);
   let positionAfter = after;
   const decisions: EventDecision[] = [];
+  const batches: EventBatch[] = [];
   let summary: EventSummary | null = null;
   let last: EventPosition | undefined;
-  // Only a fully validated extra decision warrants a continuation. Keep
+  // Only a fully validated extra entry warrants a continuation. Keep
   // moving through this one event when a chunk contains no valid evidence.
   do {
     const { rows, more } = await automationEventHistoryAccessor.scan(
@@ -175,29 +284,31 @@ export async function eventDetail(input: unknown): Promise<EventDetail> {
       scope.eventId,
       positionAfter
     );
-    for (const { position, decision } of rows) {
-      if (!decision) {
+    for (const row of rows) {
+      const evidence = visibleEvidence(row);
+      if (!evidence) {
         continue;
       }
-      const event = visibleSummary(decision);
-      if (!event) {
-        continue;
+      if (decisions.length + batches.length === 25 && last) {
+        return eventDetailSchema.parse({
+          ...evidence.event,
+          decisions,
+          batches,
+          nextCursor: encode(last),
+        });
       }
-      if (decisions.length === 25 && last) {
-        return eventDetailSchema.parse({ ...event, decisions, nextCursor: encode(last) });
+      summary = evidence.event;
+      if ('batch' in evidence) {
+        batches.push(evidence.batch);
+      } else {
+        decisions.push(evidence.decision);
       }
-      summary = event;
-      decisions.push({
-        agentId: decision.agentDefinition.id,
-        agentName: decision.agentDefinition.name,
-        evaluation: evaluationHistoryProjection(decision),
-      });
-      last = position;
+      last = row.position;
     }
     positionAfter = more ? rows.at(-1)?.position : undefined;
   } while (positionAfter);
   if (!summary) {
     throw new ApplicationError('NOT_FOUND', 'Event history unavailable.');
   }
-  return eventDetailSchema.parse({ ...summary, decisions, nextCursor: null });
+  return eventDetailSchema.parse({ ...summary, decisions, batches, nextCursor: null });
 }

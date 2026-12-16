@@ -114,7 +114,7 @@ const contextConfigSchema = z.strictObject({
 });
 
 const collectionSeconds = z.number().int().min(1).max(600);
-const slackCollectionSchema = z
+export const slackCollectionSchema = z
   .strictObject({
     groupBy: z.enum(['THREAD', 'SENDER', 'CHANNEL']),
     quietSeconds: collectionSeconds,

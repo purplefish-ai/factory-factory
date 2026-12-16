@@ -42,6 +42,9 @@ CREATE TABLE "AgentBatchEvent" (
     "eventId" TEXT NOT NULL,
     "position" INTEGER NOT NULL,
     "role" TEXT NOT NULL,
+    "historyProjectId" TEXT,
+    "historyObservedAt" DATETIME,
+    "historyReceivedAt" DATETIME,
 
     PRIMARY KEY ("batchId", "position"),
     CONSTRAINT "AgentBatchEvent_batchId_triggerId_connectionId_fkey" FOREIGN KEY ("batchId", "triggerId", "connectionId") REFERENCES "AgentBatch" ("id", "triggerId", "connectionId") ON DELETE CASCADE ON UPDATE NO ACTION,
@@ -88,3 +91,31 @@ CREATE UNIQUE INDEX "AgentEvent_connectionId_slackReceiptOrder_key" ON "AgentEve
 CREATE UNIQUE INDEX "AgentBatch_collecting_partition_key" ON "AgentBatch"(
     "triggerId", "definitionRevision", "triggerRevision", "activationGeneration", "connectionId", "partition"
 ) WHERE "status" = 'COLLECTING';
+
+-- Mirror the evaluation index so SQLite can merge both streams in event order.
+CREATE INDEX "AgentBatchEvent_projectHistory_idx" ON "AgentBatchEvent"(
+    "historyProjectId", "historyObservedAt", "eventId", "historyReceivedAt", "batchId"
+);
+
+CREATE TRIGGER AgentBatchEvent_history_insert AFTER INSERT ON AgentBatchEvent
+BEGIN
+  UPDATE AgentBatchEvent
+  SET historyProjectId = (SELECT d.projectId FROM AgentBatch b JOIN AgentDefinition d
+                          ON d.id = b.agentDefinitionId WHERE b.id = NEW.batchId),
+      (historyObservedAt, historyReceivedAt) = (SELECT observedAt, createdAt FROM AgentEvent WHERE id = NEW.eventId)
+  WHERE batchId = NEW.batchId AND position = NEW.position;
+END;
+
+CREATE TRIGGER AgentDefinition_batch_history_move AFTER UPDATE OF projectId ON AgentDefinition
+WHEN OLD.projectId IS NOT NEW.projectId
+BEGIN
+  UPDATE AgentBatchEvent SET historyProjectId = NEW.projectId
+  WHERE batchId IN (SELECT id FROM AgentBatch WHERE agentDefinitionId = NEW.id);
+END;
+
+CREATE TRIGGER AgentEvent_batch_history_time AFTER UPDATE OF observedAt, createdAt ON AgentEvent
+WHEN OLD.observedAt IS NOT NEW.observedAt OR OLD.createdAt IS NOT NEW.createdAt
+BEGIN
+  UPDATE AgentBatchEvent SET historyObservedAt = NEW.observedAt, historyReceivedAt = NEW.createdAt
+  WHERE eventId = NEW.id;
+END;
