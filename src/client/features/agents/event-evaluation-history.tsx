@@ -80,12 +80,14 @@ export function EventEvaluationItem({
   agentName,
   evaluation,
   triggerLabel,
+  showEventLink = agentName === undefined,
 }: {
   projectSlug: string;
   agentId: string;
   agentName?: string;
   evaluation: EventEvaluation;
   triggerLabel?: string;
+  showEventLink?: boolean;
 }) {
   const status = STATUS[evaluation.status];
   const explanation = addedExplanation(evaluation);
@@ -116,7 +118,7 @@ export function EventEvaluationItem({
         </p>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-primary">
-        {agentName === undefined && (
+        {showEventLink && (
           <Link
             to={getProjectEventsPath(projectSlug, evaluation.eventId)}
             className="hover:underline"

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
 import { OutputBlock } from '@/client/components/output-block';
 import { StatusChip } from '@/client/components/status-indicators';
+import { SlackCollectionSummary } from '@/client/features/agent-authoring';
 import type { StatusTone } from '@/client/lib/status-tones';
 import type { AgentPausedReasonCode } from '@/shared/agent-management';
 import { SlackVerification } from './event-slack-verification';
@@ -150,6 +151,7 @@ export function EventTriggerCard({ trigger, action }: { trigger: Trigger; action
           {state.label}
         </StatusChip>
       </div>
+      {trigger.configuration && <SlackCollectionSummary trigger={trigger.configuration} />}
       {state.reason && <p className="break-words text-muted-foreground">{state.reason}</p>}
       <p className="break-words text-xs text-muted-foreground">
         Source: {trigger.sourceName ?? 'Name unavailable'} ·{' '}

@@ -14,6 +14,7 @@ import type { AgentProposal, AgentProposalReference } from '@/shared/agent-propo
 import { SLACK_REACTION_DEFAULT_INSTRUCTIONS } from '@/shared/schemas/agent-definition.schema';
 import { draftFrom, reconcileDraft, specificationFromDraft } from './agent-proposal-draft';
 import { AgentTriggerEditor } from './agent-trigger-editor';
+import { SlackCollectionSummary } from './slack-collection-fields';
 import {
   firstSlackReaction,
   moveSlackReactionRules,
@@ -231,6 +232,7 @@ export function AgentProposalEditor(props: EditorProps) {
             {draft.triggers.map((trigger, index) => (
               <div key={trigger.key} className="space-y-2">
                 <AgentTriggerEditor
+                  triggerCount={draft.triggers.length}
                   trigger={trigger}
                   original={originalTrigger(latest, trigger.key, index)}
                   index={index}
@@ -327,10 +329,11 @@ function AcceptedProposalSummary({
       )}
       {withOccurrenceKeys(specification.triggers, (trigger) => trigger.description).map(
         ({ item: trigger, key }) => (
-          <p key={key} className="break-words text-muted-foreground">
+          <div key={key} className="break-words text-muted-foreground">
             {trigger.type === 'SLACK_REACTION' && `:${trigger.config.emoji}: `}
             {trigger.description}
-          </p>
+            <SlackCollectionSummary trigger={trigger} />
+          </div>
         )
       )}
       <div className="flex flex-wrap gap-2">

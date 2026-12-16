@@ -114,6 +114,7 @@ it('keeps the next page reachable through an empty scan and follows a decision b
         }
         return {
           ...event,
+          batches: [],
           decisions: [
             {
               agentId: cursor ? 'another' : 'agent',
@@ -182,6 +183,7 @@ it('applies source and repository filters in the URL and clears detail and filte
       },
       'automation.eventDetail': () => ({
         ...github,
+        batches: [],
         decisions: [
           { agentId: 'one', agentName: 'Only in demo', evaluation: eventEvaluationFixture() },
         ],
@@ -255,6 +257,7 @@ it('keeps the event and its decisions visible when refreshing returns NOT_FOUND'
         }
         return {
           ...event,
+          batches: [],
           decisions: [
             {
               agentId: 'agent',

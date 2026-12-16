@@ -1,3 +1,4 @@
+import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import type { ReactNode } from 'react';
 import { Disclosure } from '@/client/components/disclosure';
 import { EmptyState } from '@/client/components/empty-state';
@@ -5,6 +6,7 @@ import { QueryErrorState, QueryRefreshError } from '@/client/components/query-er
 import { Timestamp } from '@/client/components/timestamp';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { EventSummary } from '@/shared/automation-event-history';
 import { DescriptionList } from './description-list';
 import { describeEventReason } from './event-history-reasons';
 
@@ -139,5 +141,22 @@ export function EventHistoryDetails({
     <Disclosure summary="Details" className="text-muted-foreground" contentClassName="mt-2">
       <DescriptionList rows={rows} valueClassName="break-all" />
     </Disclosure>
+  );
+}
+
+export function EventSourceLink({ event }: { event: EventSummary }) {
+  return (
+    event.sourceUrl && (
+      <a
+        href={event.sourceUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+      >
+        {event.provider === 'SLACK' ? 'View Slack message' : 'View GitHub issue'}{' '}
+        <ArrowSquareOutIcon className="size-3" aria-hidden="true" />
+        <span className="sr-only"> (opens in new tab)</span>
+      </a>
+    )
   );
 }

@@ -42,7 +42,9 @@ export function useEventAgentEditor(props: EventAgentEditorProps) {
   const [replacementMode, setReplacementMode] = useState(props.initialReplacement ?? false);
   const [replacement, setReplacement] = useState('');
   const [error, setError] = useState<string>();
-  const [preview, setPreview] = useState<EventDraftValidation>();
+  const [preview, setPreview] = useState<
+    EventDraftValidation & { specification: SavedAgentSpecification }
+  >();
   const [sources, setSources] = useState<EventProjectSources>();
   const [sourceError, setSourceError] = useState(false);
   const [busy, setBusy] = useState<'save' | 'validate' | 'sources' | 'reload' | null>(null);
@@ -130,7 +132,7 @@ export function useEventAgentEditor(props: EventAgentEditorProps) {
     try {
       const result = await props.onValidate(current);
       if (isCurrent(target.version) && previewRequest.current === request) {
-        setPreview(result);
+        setPreview({ ...result, specification: current });
       }
     } catch (failure) {
       if (previewRequest.current === request) {

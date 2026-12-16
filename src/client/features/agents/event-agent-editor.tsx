@@ -112,6 +112,11 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
     return null;
   }
   const reaction = firstSlackReaction(draft.triggers);
+  const savedCapability = editor.baseline.configuredTriggers.find(
+    ({ capability }) =>
+      capability.reasonCode === 'UNSUPPORTED_SEMANTIC_FILTER' ||
+      capability.reasonCode === 'UNSUPPORTED_SLACK_COLLECTION'
+  )?.capability;
   const sourceNames =
     reaction && editor.sources?.slack.channels
       ? Object.fromEntries(
@@ -162,10 +167,17 @@ function SavedEventFields({ editor, id }: { editor: Editor; id: string }) {
           }
         />
       )}
+      {savedCapability && (
+        <p className="text-sm">
+          Saved configuration · {savedCapability.explanation} Validate the draft to check your
+          changes.
+        </p>
+      )}
       {draft.triggers.map((trigger, index) => (
         <div key={trigger.key} className="min-w-0 space-y-2">
           <AgentTriggerEditor
             id={id}
+            triggerCount={draft.triggers.length}
             trigger={trigger}
             original={editor.baseline.specification?.triggers.find(
               (item) => item.id === trigger.savedId

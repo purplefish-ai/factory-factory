@@ -3,7 +3,7 @@ import { getQueryKey } from '@trpc/react-query';
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { agentProposalSchema } from '@/shared/agent-proposal';
-import type { EventListInput } from '@/shared/automation-event-history';
+import type { EventDecision, EventDetail, EventListInput } from '@/shared/automation-event-history';
 
 /** Refresh only the project that owns the completed mutation, including after navigation. */
 export function invalidateAgentProjectQueries(
@@ -185,9 +185,30 @@ export function useProjectEventPages(filters: Omit<EventListInput, 'cursor'>) {
   return trpc.automation.listEvents.useInfiniteQuery(filters, eventHistoryPageOptions);
 }
 
+function decisionPending({ evaluation }: EventDecision) {
+  return (
+    evaluation.nextAttemptAt !== null || (evaluation.status === 'MATCHED' && !evaluation.runId)
+  );
+}
+
+function detailPending(page: EventDetail) {
+  return (
+    page.decisions.some(decisionPending) ||
+    page.batches.some(
+      (batch) =>
+        batch.status === 'COLLECTING' ||
+        (batch.status === 'SEALED' && (!batch.decision || decisionPending(batch.decision)))
+    )
+  );
+}
+
 export function useEventDecisionPages(projectId: string, eventId: string) {
   return trpc.automation.eventDetail.useInfiniteQuery(
     { projectId, eventId },
-    eventHistoryPageOptions
+    {
+      ...eventHistoryPageOptions,
+      refetchInterval: ({ state }) =>
+        state.data?.pages.some(detailPending) ? POLL_INTERVAL_MS.eventDecision : false,
+    }
   );
 }

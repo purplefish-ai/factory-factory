@@ -8,3 +8,4 @@ export {
   newSlackReactionRule,
 } from './slack-reaction-draft';
 export { SlackReactionGroupFields } from './slack-reaction-fields';
+export { SlackCollectionSummary } from './slack-collection-fields';

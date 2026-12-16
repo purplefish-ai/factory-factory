@@ -13,7 +13,11 @@ import { waitForReact } from '@/test-utils/react-act';
 import { EventAgentInspection } from './event-agent-detail';
 import { EventAgentEditor } from './event-agent-editor';
 import { RetainedContinuation } from './event-agent-selection';
-import { eventAgentFixture, slackReactionAgentFixture } from './event-agent.test-support';
+import {
+  eventAgentFixture,
+  slackReactionAgentFixture,
+  slackTriggerFixture,
+} from './event-agent.test-support';
 import type { EventAgent } from './types';
 
 let root: Root;
@@ -525,4 +529,58 @@ it('offers Retry after project sources fail to load, then refreshes once they lo
   await click('Retry');
   await waitForReact(() => expect(container.textContent).toContain('A one'));
   expect(button('Refresh project sources')).toBeDefined();
+});
+
+it('explains channel scope and the saved provider restriction before enabling and in the current preview', async () => {
+  const agent = eventAgentFixture();
+  const slack = slackTriggerFixture();
+  if (slack.configuration?.type !== 'SLACK_MESSAGE') {
+    throw new Error('Expected a Slack trigger');
+  }
+  slack.configuration.config.collection = { groupBy: 'CHANNEL', quietSeconds: 20, maxSeconds: 60 };
+  slack.configuration.filterInstructions = 'Only unresolved issues';
+  slack.capability = {
+    status: 'UNSUPPORTED',
+    reasonCode: 'UNSUPPORTED_SEMANTIC_FILTER',
+    explanation: 'Provider cannot filter batches.',
+  };
+  agent.configuredTriggers = [slack];
+  agent.specification!.triggers = [{ ...slack.configuration, isEnabled: false, id: slack.id }];
+  await mount(<EventAgentInspection agent={agent} />);
+  expect(container.textContent).toContain(slack.capability.explanation);
+  expect(container.textContent).toMatch(/unrelated/);
+  const save = vi.fn(noSave);
+  await mount(
+    <EventAgentEditor
+      agent={agent}
+      onCancel={vi.fn()}
+      onSave={save}
+      onValidate={async () => ({
+        ...(await noPreview()),
+        triggers: [{ index: 0, triggerId: slack.id, capability: slack.capability }],
+      })}
+      onSources={async () => sources()}
+    />
+  );
+  expect(container.textContent).toContain(slack.capability.explanation);
+  await edit('input[id$="-quiet"]', '22');
+  await click('Validate draft');
+  const preview = container.querySelector('[aria-label="Draft preview"]');
+  expect(preview?.textContent).toContain(slack.capability.explanation);
+  expect(preview?.textContent).toMatch(/unrelated/);
+  expect(preview?.textContent).toContain('22');
+  await click('Save changes');
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      triggers: [
+        expect.objectContaining({
+          id: slack.id,
+          config: expect.objectContaining({
+            collection: { groupBy: 'CHANNEL', quietSeconds: 22, maxSeconds: 60 },
+          }),
+        }),
+      ],
+    }),
+    agent.managementRevision
+  );
 });
