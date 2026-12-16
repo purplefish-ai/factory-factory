@@ -2,9 +2,11 @@ import { z } from 'zod';
 import { Disclosure } from '@/client/components/disclosure';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { collectionFor } from '@/shared/agent-collection';
 import type { AgentSpecification } from '@/shared/agent-proposal';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import type { AgentProposalDraft } from './agent-proposal-draft';
+import { SlackCollectionFields } from './slack-collection-fields';
 import { readSlackReactionDraft } from './slack-reaction-draft';
 import { SlackReactionRuleFields } from './slack-reaction-fields';
 
@@ -19,14 +21,15 @@ function draftSource(
       ...fields,
       description: trigger.description,
     });
-    return parsed.success ? parsed.data : fallback;
+    return { source: parsed.success ? parsed.data : fallback, fields };
   } catch {
-    return fallback;
+    return { source: fallback, fields: undefined };
   }
 }
 export function AgentTriggerEditor({
   trigger,
   original,
+  triggerCount,
   index,
   id,
   sourceNames,
@@ -34,6 +37,7 @@ export function AgentTriggerEditor({
 }: {
   trigger: TriggerDraft;
   original: AgentSpecification['triggers'][number] | undefined;
+  triggerCount: number;
   index: number;
   id: string;
   sourceNames: Record<string, string>;
@@ -64,7 +68,7 @@ export function AgentTriggerEditor({
       </div>
     );
   }
-  const source = draftSource(trigger, original);
+  const { source, fields } = draftSource(trigger, original);
   const resources =
     source?.type === 'SLACK_MESSAGE'
       ? source.config.channelIds
@@ -105,6 +109,15 @@ export function AgentTriggerEditor({
           rows={3}
         />
       </div>
+      {(fields?.type === 'SLACK_MESSAGE' || source?.type === 'SLACK_MESSAGE') && (
+        <SlackCollectionFields
+          id={`${id}-collection-${index}`}
+          fields={fields}
+          savedCollection={original && collectionFor(original)}
+          triggerCount={triggerCount}
+          onChange={(value) => onChange('event', value)}
+        />
+      )}
       <Disclosure summary="Event settings" className="text-xs" contentClassName="mt-2">
         <Textarea
           aria-label={`Event settings ${index + 1}`}

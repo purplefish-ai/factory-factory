@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { slackHumanSubtypes } from '@/shared/agent-collection';
 import { agentEventInputSchema, type AgentEventInput } from '@/shared/agent-runtime';
 
 /** The stored text cap of the Slack event payload schema. */
@@ -15,12 +16,6 @@ const callbackSchema = z.object({
 const botAuthorizations = z.array(
   z.object({ is_bot: z.boolean(), user_id: z.string().nullable() })
 );
-/**
- * A person's message that shares files or also sends a thread reply to the channel is stored
- * like an ordinary message, text only; the files themselves are never stored or fetched, so a
- * file share without a comment carries nothing to act on and is ignored.
- */
-export const slackHumanSubtypes = ['file_share', 'thread_broadcast'] as const;
 const humanMessageSchema = z.object({
   type: z.literal('message'),
   subtype: z.enum(slackHumanSubtypes).optional(),

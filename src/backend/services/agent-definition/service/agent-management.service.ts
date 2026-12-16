@@ -138,19 +138,18 @@ export class AgentManagementService {
       )
     );
   }
-  createSaved(projectId: string, specification: unknown, evidence: unknown) {
+  async createSaved(projectId: string, specification: unknown, evidence: unknown) {
+    const parsed = savedAgentSpecificationSchema.parse(specification);
     return agentManagementAccessor.createSaved(
       agentManagementIdSchema.parse(projectId),
-      savedAgentSpecificationSchema.parse(specification),
+      parsed,
       agentSourceValidationSchema.parse(evidence)
     );
   }
   async updateSaved(input: unknown, evidence: unknown) {
+    const parsed = agentSavedUpdateSchema.parse(input);
     return managementProjection(
-      await agentManagementAccessor.updateSaved(
-        agentSavedUpdateSchema.parse(input),
-        agentSourceValidationSchema.parse(evidence)
-      )
+      await agentManagementAccessor.updateSaved(parsed, agentSourceValidationSchema.parse(evidence))
     );
   }
   async list(input: unknown) {

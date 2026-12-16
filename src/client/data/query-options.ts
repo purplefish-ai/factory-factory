@@ -17,6 +17,8 @@ export const POLL_INTERVAL_MS = {
   capture: 3000,
   /** Local machine and process state: system stats, an idle dev server, an update being applied. */
   localStatus: 5000,
+  /** Watching a Slack group collect messages or waiting for an event decision. */
+  eventDecision: 5000,
   /** Lists and details that change as agents work: projects, sessions, agents, runs, logs. */
   activity: 10_000,
   /**

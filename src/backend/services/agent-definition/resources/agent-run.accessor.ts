@@ -8,10 +8,12 @@ import {
   type AgentRuntimeReason,
 } from '@/shared/agent-runtime';
 import type { Prisma } from '@prisma-gen/client';
+import { applyBatchAdmission, leasedBatch } from './agent-batch.accessor';
 import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   eventEligibility,
+  requiresBatch,
   runtimeStateReason,
   runtimeTriggerInclude,
   sameRevisions,
@@ -21,7 +23,7 @@ import {
 import { prepareSlackReactionReservation } from './slack/slack-reaction-reservation.accessor';
 
 type Decision = Prisma.AgentEvaluationGetPayload<{ include: { event: true } }>;
-type AdmissionContext = { requested: Decision; trigger: RuntimeTrigger };
+type AdmissionContext = { requested: Decision; trigger: RuntimeTrigger; batchId?: string };
 type Owner = { owner: Decision; ownerTrigger: RuntimeTrigger };
 
 async function admissionContext(
@@ -41,10 +43,17 @@ async function admissionContext(
   if (requested.status !== 'MATCHED') {
     return { reason: 'NOT_MATCHED' };
   }
-  const trigger = await tx.agentTrigger.findUnique({
-    where: { id: requested.triggerId },
-    include: runtimeTriggerInclude,
-  });
+  const now = new Date();
+  const batch = input.batch && (await leasedBatch(tx, input.batch, now));
+  if (input.batch && batch?.evaluationId !== requested.id) {
+    return { reason: 'BATCH_REQUIRED' };
+  }
+  const trigger =
+    batch?.trigger ??
+    (await tx.agentTrigger.findUnique({
+      where: { id: requested.triggerId },
+      include: runtimeTriggerInclude,
+    }));
   if (
     !trigger ||
     trigger.agentDefinitionId !== requested.agentDefinitionId ||
@@ -56,11 +65,14 @@ async function admissionContext(
     return { reason: 'STALE_REVISION' };
   }
   const unavailable =
-    runtimeStateReason(trigger) ?? eventEligibility(trigger, requested.event, new Date());
+    runtimeStateReason(trigger) ?? eventEligibility(trigger, requested.event, now);
   if (unavailable) {
     return { reason: unavailable };
   }
-  return { requested, trigger };
+  if (!batch && requiresBatch(trigger)) {
+    return { reason: 'BATCH_REQUIRED' };
+  }
+  return { requested, trigger, batchId: input.batch?.id };
 }
 
 async function firstMatchedEvaluation(
@@ -108,6 +120,10 @@ async function firstMatchedEvaluation(
       return { reason: 'EARLIER_EVALUATION_ERROR' };
     }
     if (decision.status === 'MATCHED') {
+      // Immediate admission cannot select an owner that needs a batch lease.
+      if (requiresBatch(candidate)) {
+        return { reason: 'BATCH_REQUIRED' };
+      }
       return { owner: decision, ownerTrigger: candidate };
     }
   }
@@ -211,50 +227,62 @@ async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
     if ('reason' in context) {
       return { status: 'REJECTED', reason: context.reason };
     }
-    const { requested, trigger } = context;
-    const existing = await tx.agentRun.findUnique({
-      where: {
-        agentDefinitionId_eventId: {
-          agentDefinitionId: requested.agentDefinitionId,
-          eventId: requested.eventId,
-        },
-      },
-    });
-    if (existing) {
-      await tx.agentEvaluation.update({
-        where: { id: requested.id },
-        data: { runId: existing.id },
-      });
-      return { status: 'COALESCED', runId: existing.id };
+    const result = await admitMatch(tx, context);
+    if (context.batchId) {
+      await applyBatchAdmission(tx, context.batchId, result);
     }
-    const overflowed = await tx.agentEvaluation.findFirst({
-      where: {
+    return result;
+  });
+}
+
+async function admitMatch(
+  tx: Prisma.TransactionClient,
+  context: AdmissionContext
+): Promise<AdmissionResult> {
+  const { requested, trigger } = context;
+  const existing = await tx.agentRun.findUnique({
+    where: {
+      agentDefinitionId_eventId: {
         agentDefinitionId: requested.agentDefinitionId,
         eventId: requested.eventId,
-        reasonCode: 'QUEUE_OVERFLOW',
       },
-      select: { id: true },
-    });
-    if (overflowed) {
-      await tx.agentEvaluation.update({
-        where: { id: requested.id },
-        data: {
-          status: 'SKIPPED',
-          reasonCode: 'QUEUE_OVERFLOW',
-          explanation: evaluationExplanations.eventOverflowed,
-        },
-      });
-      return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
-    }
-    const selected =
-      trigger.type === 'SLACK_REACTION'
-        ? { owner: requested, ownerTrigger: trigger }
-        : await firstMatchedEvaluation(tx, requested, trigger);
-    if ('reason' in selected) {
-      return { status: 'DEFERRED', reason: selected.reason };
-    }
-    return reserveRun(tx, selected);
+    },
   });
+  if (existing) {
+    await tx.agentEvaluation.update({
+      where: { id: requested.id },
+      data: { runId: existing.id },
+    });
+    return { status: 'COALESCED', runId: existing.id };
+  }
+  const overflowed = await tx.agentEvaluation.findFirst({
+    where: {
+      agentDefinitionId: requested.agentDefinitionId,
+      eventId: requested.eventId,
+      reasonCode: 'QUEUE_OVERFLOW',
+    },
+    select: { id: true },
+  });
+  if (overflowed) {
+    await tx.agentEvaluation.update({
+      where: { id: requested.id },
+      data: {
+        status: 'SKIPPED',
+        reasonCode: 'QUEUE_OVERFLOW',
+        explanation: evaluationExplanations.eventOverflowed,
+      },
+    });
+    return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
+  }
+  // The validated lease already establishes a single configured trigger.
+  const selected =
+    context.batchId || trigger.type === 'SLACK_REACTION'
+      ? { owner: requested, ownerTrigger: trigger }
+      : await firstMatchedEvaluation(tx, requested, trigger);
+  if ('reason' in selected) {
+    return { status: 'DEFERRED', reason: selected.reason };
+  }
+  return reserveRun(tx, selected);
 }
 
 export const agentRunAccessor = { admitRun };

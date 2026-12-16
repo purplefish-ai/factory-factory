@@ -5,24 +5,26 @@ import Database from 'better-sqlite3';
 import { expect, it } from 'vitest';
 import { runMigrations } from '@/backend/migrate';
 
-it('upgrades evaluated history without moving its original source ownership', () => {
-  const tempDir = mkdtempSync(join(tmpdir(), 'ff-ledger-ownership-upgrade-'));
-  const migrationsPath = join(tempDir, 'migrations');
-  const databasePath = join(tempDir, 'upgrade.db');
-  const source = join(process.cwd(), 'prisma/migrations');
-  const currentMigration = '20261101150000_agent_evaluation_stable_trigger';
-  let database: Database.Database | undefined;
-  try {
-    for (const entry of readdirSync(source, { withFileTypes: true })) {
-      if (entry.isDirectory() && entry.name < currentMigration) {
-        cpSync(join(source, entry.name), join(migrationsPath, entry.name), { recursive: true });
+it.each(['20261101150000_agent_evaluation_stable_trigger', '20261216180000_agent_batches'])(
+  'upgrades evaluated history without moving its original source ownership in %s',
+  (currentMigration) => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'ff-ledger-ownership-upgrade-'));
+    const migrationsPath = join(tempDir, 'migrations');
+    const databasePath = join(tempDir, 'upgrade.db');
+    const source = join(process.cwd(), 'prisma/migrations');
+
+    let database: Database.Database | undefined;
+    try {
+      for (const entry of readdirSync(source, { withFileTypes: true })) {
+        if (entry.isDirectory() && entry.name < currentMigration) {
+          cpSync(join(source, entry.name), join(migrationsPath, entry.name), { recursive: true });
+        }
       }
-    }
-    const options = { databasePath, migrationsPath, log: () => undefined };
-    runMigrations(options);
-    database = new Database(databasePath);
-    database.pragma('foreign_keys = ON');
-    database.exec(`
+      const options = { databasePath, migrationsPath, log: () => undefined };
+      runMigrations(options);
+      database = new Database(databasePath);
+      database.pragma('foreign_keys = ON');
+      database.exec(`
       INSERT INTO Project (id, name, slug, repoPath, worktreeBasePath, updatedAt)
         VALUES ('project', 'Project', 'project', '/repo', '/worktrees', CURRENT_TIMESTAMP);
       INSERT INTO AgentDefinition (id, projectId, name, instructions, updatedAt)
@@ -39,24 +41,35 @@ it('upgrades evaluated history without moving its original source ownership', ()
       INSERT INTO AgentEvaluation (id, eventId, connectionId, agentDefinitionId, triggerId, definitionRevision, triggerRevision, activationGeneration, status, reasonCode, explanation, configurationSnapshot, runId, expiresAt, updatedAt)
         VALUES ('evaluation', 'event', 'old-source', 'definition', 'trigger', 1, 1, 1, 'MATCHED', 'MATCHED', 'Original decision', '{"trigger":{"connectionId":"old-source"}}', 'run', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
     `);
-    const historyBefore = database.prepare('SELECT * FROM AgentEvaluation').all();
-    const runBefore = database.prepare('SELECT * FROM AgentRun').all();
-    cpSync(join(source, currentMigration), join(migrationsPath, currentMigration), {
-      recursive: true,
-    });
-    runMigrations(options);
-    runMigrations(options);
-    database.exec(
-      `UPDATE AgentTrigger SET connectionId = 'new-source', triggerRevision = 2 WHERE id = 'trigger'`
-    );
-    expect(database.prepare('SELECT * FROM AgentEvaluation').all()).toEqual(historyBefore);
-    expect(database.prepare('SELECT * FROM AgentRun').all()).toEqual(runBefore);
-    expect(database.prepare('SELECT connectionId FROM AgentTrigger').get()).toEqual({
-      connectionId: 'new-source',
-    });
-    expect(database.pragma('foreign_key_check')).toEqual([]);
-  } finally {
-    database?.close();
-    rmSync(tempDir, { recursive: true, force: true });
+      const historyBefore = database.prepare('SELECT * FROM AgentEvaluation').all();
+      const runBefore = database.prepare('SELECT * FROM AgentRun').all();
+      cpSync(join(source, currentMigration), join(migrationsPath, currentMigration), {
+        recursive: true,
+      });
+      runMigrations(options);
+      runMigrations(options);
+      database.exec(
+        `UPDATE AgentTrigger SET connectionId = 'new-source', triggerRevision = 2 WHERE id = 'trigger'`
+      );
+      expect(database.prepare('SELECT * FROM AgentEvaluation').all()).toEqual(historyBefore);
+      expect(database.prepare('SELECT * FROM AgentRun').all()).toEqual(runBefore);
+      expect(database.prepare('SELECT connectionId FROM AgentTrigger').get()).toEqual({
+        connectionId: 'new-source',
+      });
+      if (currentMigration === '20261216180000_agent_batches') {
+        expect(database.prepare('SELECT * FROM AgentBatch').all()).toEqual([]);
+        expect(database.prepare('SELECT slackReceiptOrder FROM AgentEvent').get()).toEqual({
+          slackReceiptOrder: null,
+        });
+        database.exec("UPDATE AgentEvent SET observedAt = '2026-12-16' WHERE id = 'event'");
+        expect(database.prepare('SELECT historyObservedAt FROM AgentEvaluation').get()).toEqual({
+          historyObservedAt: '2026-12-16',
+        });
+      }
+      expect(database.pragma('foreign_key_check')).toEqual([]);
+    } finally {
+      database?.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
   }
-});
+);

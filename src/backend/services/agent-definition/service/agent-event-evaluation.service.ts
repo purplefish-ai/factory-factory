@@ -16,6 +16,7 @@ import {
   triggerRevisions,
 } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import { isRecordedSlackVerificationTarget } from '@/backend/services/agent-definition/resources/slack/slack-verification-target.accessor';
+import type { BatchMember } from '@/shared/agent-collection';
 import {
   agentEventPayloadSchema,
   agentResolvedExecutionConfigSchema,
@@ -39,7 +40,11 @@ import {
   unavailableDecision,
   unprovenProviderDecision,
 } from './agent-semantic-filter';
-import { isClassifierProven } from './semantic-filter-gate';
+import {
+  isBatchClassifierProven,
+  isClassifierProven,
+  semanticFilterSupported,
+} from './semantic-filter-gate';
 import {
   type SlackContextConfig,
   type SlackContextEvent,
@@ -63,6 +68,7 @@ export interface AgentEvaluationPorts {
   ) => Promise<SemanticFilterOutcome>;
   /** Defaults to the checked-in live classifier gate. */
   isClassifierProven?: (provider: SessionProvider) => boolean;
+  isBatchClassifierProven?: (provider: SessionProvider) => boolean;
   /** Bounded Slack thread and channel context; without it Slack matches never dispatch. */
   resolveSlackContext?: (
     event: SlackContextEvent,
@@ -82,7 +88,10 @@ type Candidate = Awaited<
 
 export class AgentEventEvaluationService {
   private cursor: EvaluationCursor | null = null;
-  constructor(private readonly ports: AgentEvaluationPorts) {}
+  private readonly pipeline: AgentEvaluationPipeline;
+  constructor(private readonly ports: AgentEvaluationPorts) {
+    this.pipeline = new AgentEvaluationPipeline(ports);
+  }
 
   /** Starts the next pass from the first trigger, so newly activated triggers are not passed over. */
   restartRotation() {
@@ -128,8 +137,8 @@ export class AgentEventEvaluationService {
       await agentRunAccessor.admitRun({ evaluationId: evaluation.id, ...revisions });
       return;
     }
-    const { decision, retryable, retryAfterMs } = await this.decide(
-      { event, trigger, evaluation },
+    const { decision, retryable, retryAfterMs } = await this.pipeline.decide(
+      { event, trigger },
       now,
       signal
     );
@@ -146,11 +155,17 @@ export class AgentEventEvaluationService {
       await agentRunAccessor.admitRun({ evaluationId: result.evaluationId, ...revisions });
     }
   }
+}
 
-  private async decide(
-    { event, trigger }: Candidate,
+/** A common decision pipeline. Batches match the opening event and supply a frozen conversation. */
+export class AgentEvaluationPipeline {
+  constructor(private readonly ports: AgentEvaluationPorts) {}
+
+  async decide(
+    { event, trigger }: Pick<Candidate, 'event' | 'trigger'>,
     now: Date,
-    signal: AbortSignal
+    signal: AbortSignal,
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     const decision: AgentEvaluationInput = {
       eventId: event.id,
@@ -191,7 +206,14 @@ export class AgentEventEvaluationService {
     if (decision.status !== 'MATCHED') {
       return { decision };
     }
-    return await this.finishMatched(decision, payload.data, settings.data, execution.data, signal);
+    return await this.finishMatched(
+      decision,
+      payload.data,
+      settings.data,
+      execution.data,
+      signal,
+      members
+    );
   }
 
   private async finishMatched(
@@ -199,7 +221,8 @@ export class AgentEventEvaluationService {
     payload: AgentEventPayload,
     settings: AgentTriggerInput,
     execution: AgentExecutionConfig,
-    signal: AbortSignal
+    signal: AbortSignal,
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     if (
       settings.type === 'SLACK_REACTION' &&
@@ -214,7 +237,7 @@ export class AgentEventEvaluationService {
         signal
       );
     }
-    const resolved = await this.resolveMatch(decision, payload, execution);
+    const resolved = await this.resolveMatch(decision, payload, execution, members);
     if (decision.status !== 'MATCHED') {
       return resolved;
     }
@@ -225,9 +248,15 @@ export class AgentEventEvaluationService {
       payload.provider === 'SLACK' &&
       payload.action === 'message'
     ) {
+      const first = members?.[0];
       const context = await this.slackContext(
         decision,
-        { id: decision.eventId, connectionId: settings.connectionId, payload },
+        {
+          id: decision.eventId,
+          connectionId: settings.connectionId,
+          payload,
+          ...(first ? { historyBeforeTs: first.payload.eventTs } : {}),
+        },
         settings.config,
         signal
       );
@@ -239,7 +268,22 @@ export class AgentEventEvaluationService {
     if (!filterInstructions) {
       return resolved;
     }
-    return await this.filterMatch(decision, filterInstructions, payload, signal);
+    const { provider } = agentResolvedExecutionConfigSchema.parse(decision.executionConfig);
+    const event: SemanticFilterInput['event'] = members
+      ? {
+          kind: 'SLACK_BATCH',
+          messages: members.map(({ role, payload }) => ({ role, text: payload.text })),
+        }
+      : payload;
+    const result = await this.semanticFilter(
+      decision,
+      { provider, filterInstructions, event },
+      signal,
+      execution.provider
+    );
+    const { retryable, retryAfterMs, ...fields } = result;
+    Object.assign(decision, fields);
+    return { decision, retryable, retryAfterMs };
   }
 
   private async finishSlackReaction(
@@ -307,36 +351,25 @@ export class AgentEventEvaluationService {
       };
       return { decision };
     }
-    const { reasonCode, explanation, retryable, retryAfterMs } = outcome;
-    Object.assign(decision, { status: 'ERROR', reasonCode, explanation });
-    return { decision, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
+    return markSlackContextFailure(decision, outcome);
   }
 
   /** Only a deterministic match reaches the classifier; anything but a clear match never runs. */
-  private async filterMatch(
-    decision: AgentEvaluationInput,
-    filterInstructions: string,
-    event: AgentEventPayload,
-    signal: AbortSignal
-  ): Promise<Decided> {
-    const { provider } = agentResolvedExecutionConfigSchema.parse(decision.executionConfig);
-    const result = await this.semanticFilter(
-      decision,
-      { provider, filterInstructions, event },
-      signal
-    );
-    const { retryable, retryAfterMs, ...fields } = result;
-    Object.assign(decision, fields);
-    return { decision, retryable, retryAfterMs };
-  }
-
   private async semanticFilter(
     decision: AgentEvaluationInput,
     input: SemanticFilterInput,
-    signal: AbortSignal
+    signal: AbortSignal,
+    configuredProvider: SessionProvider | undefined
   ) {
-    if (!(this.ports.isClassifierProven ?? isClassifierProven)(input.provider)) {
+    const grouped = 'kind' in input.event;
+    const proven = grouped
+      ? (this.ports.isBatchClassifierProven ?? isBatchClassifierProven)
+      : (this.ports.isClassifierProven ?? isClassifierProven);
+    if (!proven(input.provider)) {
       return unprovenProviderDecision(input.provider);
+    }
+    if (grouped && !configuredProvider && !semanticFilterSupported(undefined, proven)) {
+      return unavailableDecision();
     }
     if (input.filterInstructions.length > MAX_FILTER_INSTRUCTIONS_LENGTH) {
       return filterTooLongDecision();
@@ -356,13 +389,14 @@ export class AgentEventEvaluationService {
   private async resolveMatch(
     decision: AgentEvaluationInput,
     payload: AgentEventPayload,
-    execution: AgentExecutionConfig
+    execution: AgentExecutionConfig,
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     try {
       decision.executionConfig = agentResolvedExecutionConfigSchema.parse(
         await this.ports.resolveExecution(execution)
       );
-      decision.input = eventInput(decision.eventId, payload);
+      decision.input = eventInput(decision.eventId, payload, members);
       return { decision };
     } catch (error) {
       const classified = this.ports.classifyError?.(error) ?? {
@@ -419,7 +453,17 @@ function markSlackContextFailure(
   Object.assign(decision, { status: 'ERROR', reasonCode, explanation });
   return { decision, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
 }
-function eventInput(eventId: string, payload: AgentEventPayload) {
+function eventInput(eventId: string, payload: AgentEventPayload, members?: readonly BatchMember[]) {
+  if (members) {
+    return {
+      version: 1 as const,
+      eventId,
+      sourceUrl: payload.sourceUrl,
+      context: members.flatMap((member) =>
+        slackMessageItems(member.id, member.payload, member.role)
+      ),
+    };
+  }
   const context =
     payload.provider === 'GITHUB'
       ? [

@@ -6,6 +6,7 @@ import {
   createAgentFromProposalSchema,
   proposeAgentInputSchema,
 } from '@/shared/agent-proposal';
+import { slackGroupingCapabilities } from './agent-management-projection';
 
 function publicProposal(row: unknown) {
   // Prisma rows include timestamps; validate and select the public shape.
@@ -13,6 +14,8 @@ function publicProposal(row: unknown) {
 }
 
 export class AgentProposalService {
+  readonly slackGroupingCapabilities = slackGroupingCapabilities;
+
   async get(workspaceId: string, proposalId: string) {
     const row = await agentProposalAccessor.get(workspaceId, proposalId);
     if (!row) {

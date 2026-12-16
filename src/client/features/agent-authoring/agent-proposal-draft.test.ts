@@ -49,3 +49,47 @@ it('requires explicit reconciliation when chat removes an event with local edits
     filterInstructions: 'GitHub-specific filter',
   });
 });
+
+it('retains grouping and the opening filter through unrelated chat edits', () => {
+  const proposal = agentProposalSchema.parse({
+    id: 'proposal',
+    workspaceId: 'workspace',
+    revision: 1,
+    agentDefinitionId: null,
+    sourceNames: {},
+    specification: {
+      name: 'Support',
+      instructions: 'Investigate',
+      triggers: [
+        {
+          id: 'slack',
+          description: 'Support requests',
+          type: 'SLACK_MESSAGE',
+          connectionId: 'connection',
+          config: { version: 1, channelIds: ['C1'], messageContains: 'help' },
+        },
+      ],
+    },
+  });
+  const draft = draftFrom(proposal);
+  const event = JSON.parse(draft.triggers[0]!.event);
+  event.config.collection = { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 };
+  draft.triggers[0]!.event = JSON.stringify(event);
+  const latest = {
+    ...proposal,
+    revision: 2,
+    specification: { ...proposal.specification, name: 'New name' },
+  };
+  expect(specificationFromDraft(reconcileDraft(draft, latest))).toMatchObject({
+    name: 'New name',
+    triggers: [
+      {
+        id: 'slack',
+        config: {
+          messageContains: 'help',
+          collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+        },
+      },
+    ],
+  });
+});

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { collectionFor } from './agent-collection';
 import {
   agentDefinitionInputSchema,
   agentTriggerInputSchema,
@@ -75,6 +76,13 @@ export function createAgentSpecificationSchema(idLimit: number) {
         ctx.addIssue({ code: 'custom', message: 'Each event needs a unique stable ID.' });
       }
       validateReactionRules(specification, ctx);
+      if (specification.triggers.length > 1 && specification.triggers.some(collectionFor)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['triggers'],
+          message: 'Grouped Slack messages require exactly one trigger in the automation.',
+        });
+      }
       if (
         specification.triggers.some(
           (trigger) =>

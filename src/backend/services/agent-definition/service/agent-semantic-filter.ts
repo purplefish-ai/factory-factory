@@ -3,11 +3,8 @@ import {
   evaluationExplanations,
   unprovenProviderExplanation,
 } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
-import type {
-  AgentEvaluationInput,
-  AgentEventPayload,
-  agentClassifierIdentitySchema,
-} from '@/shared/agent-runtime';
+import type { ClassifierSubject } from '@/shared/agent-collection';
+import type { AgentEvaluationInput, agentClassifierIdentitySchema } from '@/shared/agent-runtime';
 import type { SessionProvider } from '@/shared/core/enums';
 
 type ClassifierIdentity = z.infer<typeof agentClassifierIdentitySchema>;
@@ -16,7 +13,7 @@ export interface SemanticFilterInput {
   provider: SessionProvider;
   filterInstructions: string;
   /** Untrusted event content; it is classified, never obeyed. */
-  event: AgentEventPayload;
+  event: ClassifierSubject;
 }
 
 export type SemanticFilterOutcome =

@@ -15,6 +15,7 @@ let db: IntegrationDatabase;
 let projectId: string;
 let connectionId: string;
 let intakeEnabled: boolean;
+let groupingEnabled: boolean;
 let services: ReturnType<typeof makeServices>;
 let caller: ReturnType<typeof agentRouter.createCaller>;
 
@@ -109,10 +110,12 @@ beforeEach(async () => {
     })
   ).id;
   intakeEnabled = true;
+  groupingEnabled = true;
   const limits = configService.getAgentRuntimeLimits();
   vi.spyOn(configService, 'getAgentRuntimeLimits').mockImplementation(() => ({
     ...limits,
     slackIntakeEnabled: intakeEnabled,
+    slackGroupingEnabled: groupingEnabled,
   }));
   services = makeServices();
   caller = agentRouter.createCaller({
@@ -122,7 +125,10 @@ beforeEach(async () => {
   } as never);
 });
 
-async function save(config: Record<string, unknown> = { channelIds: ['C1'] }) {
+async function save(
+  config: Record<string, unknown> = { channelIds: ['C1'] },
+  filterInstructions: string | null = null
+) {
   const row = await db.prisma.workspace.create({ data: { projectId, name: 'Author' } });
   const specification = {
     name: 'Responder',
@@ -133,7 +139,7 @@ async function save(config: Record<string, unknown> = { channelIds: ['C1'] }) {
         type: 'SLACK_MESSAGE' as const,
         connectionId,
         description: 'Support messages',
-        filterInstructions: null,
+        filterInstructions,
         isEnabled: false as const,
         config: { version: 1 as const, ...config },
       },
@@ -227,4 +233,39 @@ it('starts a supported Slack trigger and shows the test message for its channel'
     appId: 'A1',
     channels: [{ channelId: 'C1', name: '#support', eventTs: null }],
   });
+});
+
+it('keeps a grouped filter editable during rollback and requires explicit enable after restore', async () => {
+  groupingEnabled = false;
+  const owner = await save(
+    {
+      channelIds: ['C1'],
+      collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+    },
+    'Only unresolved bugs'
+  );
+  await expectRefused(owner, 'UNSUPPORTED_SLACK_COLLECTION', 'Grouped Slack messages');
+  const specification = (await caller.get(owner)).specification!;
+  const filterInstructions = 'Only unresolved billing bugs';
+  const edited = await caller.updateSaved({
+    ...owner,
+    expectedManagementRevision: 1,
+    specification: {
+      ...specification,
+      triggers: specification.triggers.map((trigger) => ({ ...trigger, filterInstructions })),
+    },
+  });
+  expect(edited.specification?.triggers).toMatchObject([{ filterInstructions }]);
+  groupingEnabled = true;
+  expect(await caller.get(owner)).toMatchObject({
+    isEnabled: false,
+    configuredTriggers: [{ activationState: 'PAUSED', capability: { status: 'SUPPORTED' } }],
+  });
+  const enabled = await caller.enable({
+    ...owner,
+    expectedManagementRevision: edited.managementRevision,
+  });
+  expect(enabled.configuredTriggers).toMatchObject([
+    { activationState: 'STARTING', capability: { status: 'SUPPORTED' } },
+  ]);
 });

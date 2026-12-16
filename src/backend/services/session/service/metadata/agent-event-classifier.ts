@@ -1,6 +1,11 @@
 import { createHash } from 'node:crypto';
 import { ZodError } from 'zod';
 import {
+  AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS,
+  AGENT_BATCH_CLASSIFICATION_PROMPT_VERSION,
+  buildBatchClassificationPrompt,
+} from '@/backend/prompts/agent-batch-classification';
+import {
   AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
   AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION,
   agentEventClassificationResultSchema,
@@ -11,7 +16,7 @@ import {
   DisposableInferenceError,
   runDisposableInference,
 } from '@/backend/services/session/service/inference/disposable-inference';
-import type { AgentEventPayload } from '@/shared/agent-runtime';
+import type { ClassifierSubject } from '@/shared/agent-collection';
 import type { SessionProvider } from '@/shared/core/enums';
 
 export interface AgentEventClassificationInput {
@@ -20,7 +25,7 @@ export interface AgentEventClassificationInput {
   accountId: string | null;
   filterInstructions: string;
   /** Untrusted event content; the prompt projects only its subject fields. */
-  eventContext: AgentEventPayload;
+  eventContext: ClassifierSubject;
 }
 
 export interface AgentEventClassifierIdentity {
@@ -100,15 +105,25 @@ export async function classifyAgentEvent(
 ) {
   const settings = configService.getAgentEventClassifierConfig();
   const model = input.provider === 'CLAUDE' ? settings.claudeModel : settings.codexModel;
-  const prompt = buildAgentEventClassificationPrompt(input.filterInstructions, input.eventContext);
+  const { eventContext, filterInstructions } = input;
+  const { prompt, instructions, promptVersion } =
+    'kind' in eventContext
+      ? {
+          prompt: buildBatchClassificationPrompt(filterInstructions, eventContext),
+          instructions: AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS,
+          promptVersion: AGENT_BATCH_CLASSIFICATION_PROMPT_VERSION,
+        }
+      : {
+          prompt: buildAgentEventClassificationPrompt(filterInstructions, eventContext),
+          instructions: AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+          promptVersion: AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION,
+        };
   const classifier: AgentEventClassifierIdentity = {
     provider: input.provider,
     model,
-    promptVersion: AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION,
+    promptVersion,
     inputHash: createHash('sha256')
-      .update(
-        JSON.stringify([AGENT_EVENT_CLASSIFICATION_PROMPT_VERSION, input.provider, model, prompt])
-      )
+      .update(JSON.stringify([promptVersion, input.provider, model, prompt]))
       .digest('hex'),
   };
   await acquireSlot(settings.maxConcurrent, signal);
@@ -119,7 +134,7 @@ export async function classifyAgentEvent(
         provider: input.provider,
         codexAccountId: input.accountId,
         model,
-        instructions: AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+        instructions,
         prompt,
         schema: agentEventClassificationResultSchema,
         timeoutMs: settings.timeoutMs,

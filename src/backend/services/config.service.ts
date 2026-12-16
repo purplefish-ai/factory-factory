@@ -445,6 +445,7 @@ function loadAgentRuntimeLimits() {
     retryDelaysMs: [30_000, 120_000, 600_000],
     /** Slack Socket Mode intake stays off until a live check against a test app passes. */
     slackIntakeEnabled: env.AGENT_SLACK_INTAKE_ENABLED,
+    slackGroupingEnabled: env.AGENT_SLACK_GROUPING_ENABLED,
   };
 }
 

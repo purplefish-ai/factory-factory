@@ -2,11 +2,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import {
+  AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS,
+  buildBatchClassificationPrompt,
+} from '@/backend/prompts/agent-batch-classification';
+import {
   AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
   agentEventClassificationResultSchema,
   buildAgentEventClassificationPrompt,
 } from '@/backend/prompts/agent-event-classification';
 import { agentEventPayloadSchema, type AgentEventPayload } from '@/shared/agent-runtime';
+import { batchClassifierCases } from './batch-classifier-fixtures';
 
 /**
  * Release gate for the event classifier's replay fixtures. These are fixture
@@ -98,6 +103,10 @@ const gateRecordSchema = z.strictObject({
         promptVersion: z.string().min(1),
         /** `classificationPromptSha256()` when the gate ran. */
         promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
+        fixturesSha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
         passed: z.boolean(),
         measuredAt: z.iso.datetime().nullable(),
         metrics: metricsSchema.nullable(),
@@ -119,8 +128,11 @@ function readRecord(name: string): unknown {
 export function loadClassifierFixtures() {
   return fixturesSchema.parse(readRecord('classifier-fixtures.json'));
 }
-export function loadClassifierGateRecord() {
-  return gateRecordSchema.parse(readRecord('classifier-gate.json'));
+type ClassifierKind = 'event' | 'batch';
+export function loadClassifierGateRecord(kind: ClassifierKind = 'event') {
+  return gateRecordSchema.parse(
+    readRecord(kind === 'batch' ? 'batch-classifier-gate.json' : 'classifier-gate.json')
+  );
 }
 
 /** Sample events whose prompts show the prompt's shape, truncation included. */
@@ -174,21 +186,38 @@ const PROMPT_SAMPLES = [
   },
 ].map((sample) => agentEventPayloadSchema.parse(sample));
 
+/** Covers the exact ordered conversations, filter instructions and expected labels. */
+export function batchFixturesSha256() {
+  return createHash('sha256').update(JSON.stringify(batchClassifierCases)).digest('hex');
+}
+
 /**
- * SHA-256 of what the classifier sends: its instructions, its result schema and
- * the prompts built for sample events. The gate record stores it beside the
- * prompt version, so changing the prompt under the same version fails the gate
- * test.
+ * Hashes the selected classifier's instructions and result schema with the
+ * prompts built for sample events or, for batch, one synthetic batch exchange.
+ * This catches prompt changes even when the version stays the same.
  */
-export function classificationPromptSha256() {
+export function classificationPromptSha256(kind: ClassifierKind = 'event') {
+  const batch = kind === 'batch';
+  const prompts = batch
+    ? [
+        buildBatchClassificationPrompt('Only billing bugs', {
+          kind: 'SLACK_BATCH',
+          messages: [
+            { role: 'TRIGGER', text: 'T'.repeat(16_000) },
+            { role: 'CONTINUATION', text: 'C'.repeat(16_000) },
+            { role: 'CONTINUATION', text: 'Fixed now.' },
+          ],
+        }),
+      ]
+    : PROMPT_SAMPLES.map((event) =>
+        buildAgentEventClassificationPrompt('Only billing bugs', event)
+      );
   return createHash('sha256')
     .update(
       JSON.stringify([
-        AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
+        batch ? AGENT_BATCH_CLASSIFICATION_INSTRUCTIONS : AGENT_EVENT_CLASSIFICATION_INSTRUCTIONS,
         z.toJSONSchema(agentEventClassificationResultSchema),
-        ...PROMPT_SAMPLES.map((event) =>
-          buildAgentEventClassificationPrompt('Only billing bugs', event)
-        ),
+        ...prompts,
       ])
     )
     .digest('hex');
@@ -266,7 +295,8 @@ export function gateFailures(metrics: ClassifierGateMetrics) {
   return failures;
 }
 
-function tally(cases: ClassifierFixtureCase[], byId: Map<string, ClassifierGateOutcome>) {
+type ScoredCase = Pick<ClassifierFixtureCase, 'id' | 'kind' | 'obvious' | 'split'>;
+function tally(cases: ScoredCase[], byId: Map<string, ClassifierGateOutcome>) {
   const counts = {
     decisions: { match: 0, skip: 0, uncertain: 0, error: 0 },
     truePositives: 0,
@@ -292,13 +322,11 @@ function tally(cases: ClassifierFixtureCase[], byId: Map<string, ClassifierGateO
 }
 
 /** Scores one split's outcomes; every case must have exactly one outcome. */
-export function scoreClassifierGate(
-  cases: ClassifierFixtureCase[],
-  outcomes: ClassifierGateOutcome[]
-) {
+export function scoreClassifierGate(cases: ScoredCase[], outcomes: ClassifierGateOutcome[]) {
   const caseIds = new Set(cases.map((item) => item.id));
   const byId = new Map(outcomes.map((outcome) => [outcome.id, outcome]));
   if (
+    caseIds.size !== cases.length ||
     byId.size !== outcomes.length ||
     byId.size !== caseIds.size ||
     [...caseIds].some((id) => !byId.has(id))

@@ -7,12 +7,18 @@ import {
   permitsPending,
   type StartingTrigger,
 } from '@/backend/services/agent-definition/resources/agent-activation-fences';
+import {
+  cancelUnadmittedBatches,
+  collectVerifiedPage,
+  latestSlackReceipt,
+} from '@/backend/services/agent-definition/resources/agent-batch.accessor';
 import { ledgerTransaction } from '@/backend/services/agent-definition/resources/agent-ledger-transaction';
 import {
   compareSlackTimestamps,
   runtimeTriggerInclude,
   type RuntimeTrigger,
 } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
+import { collectionFor } from '@/shared/agent-collection';
 import type { AgentPausedReasonCode } from '@/shared/agent-management';
 import {
   agentActivationBoundarySchema,
@@ -90,6 +96,8 @@ async function startSlackTrigger(
     );
   }
   const generation = trigger.activationGeneration + 1;
+  // A new verification challenge can replace an older generation without an explicit pause.
+  await cancelUnadmittedBatches(tx, [trigger.id], 'STALE_REVISION');
   const pending: AgentSlackPendingActivation = {
     version: 1,
     provider: 'SLACK',
@@ -101,6 +109,9 @@ async function startSlackTrigger(
     workspaceId: input.source.workspaceId,
     appId: input.source.appId,
     nonce: createSlackVerificationCode(),
+    ...(collectionFor(settings.data)
+      ? { receiptCursor: await latestSlackReceipt(tx, input.source.connectionId) }
+      : {}),
     ...(settings.data.type === 'SLACK_REACTION'
       ? {
           reaction: {
@@ -328,6 +339,20 @@ async function verifyChannels(tx: Tx, pending: AgentSlackPendingActivation) {
   };
 }
 
+function validatePending(
+  row: RuntimeTrigger
+): { pending: AgentSlackPendingActivation } | { reason: AgentPausedReasonCode | null } {
+  const pending = agentSlackPendingActivationSchema.safeParse(row.pendingActivation).data;
+  if (!pending || pending.activationGeneration !== row.activationGeneration) {
+    return { reason: 'ACTIVATION_EXPIRED' };
+  }
+  if ((row.type === 'SLACK_REACTION') !== Boolean(pending.reaction)) {
+    return { reason: 'SOURCE_ERROR' };
+  }
+  const reason = pauseReason(row, pending);
+  return reason === undefined ? { pending } : { reason };
+}
+
 /**
  * Applies test messages that arrived for one STARTING generation, then activates
  * it once every selected channel is verified, in one transaction that rechecks
@@ -343,52 +368,25 @@ async function completeSlack(trigger: StartingTrigger, now: Date): Promise<Slack
     if (row?.activationState !== 'STARTING' || row.activationGeneration !== trigger.generation) {
       return 'GONE';
     }
-    const parsed = agentSlackPendingActivationSchema.safeParse(row.pendingActivation);
-    if (!parsed.success || parsed.data.activationGeneration !== row.activationGeneration) {
-      await failStartingInTransaction(tx, trigger, 'ACTIVATION_EXPIRED');
+    const validation = validatePending(row);
+    if ('reason' in validation) {
+      await failStartingInTransaction(tx, trigger, validation.reason);
       return 'PAUSED';
     }
-    const pending = parsed.data;
-    const reason =
-      (row.type === 'SLACK_REACTION') !== Boolean(pending.reaction)
-        ? 'SOURCE_ERROR'
-        : pauseReason(row, pending);
-    if (reason !== undefined) {
-      await failStartingInTransaction(tx, trigger, reason);
-      return 'PAUSED';
-    }
-    return completeVerifiedChannels(tx, trigger, pending, now);
+    return completeVerifiedChannels(tx, trigger, row, validation.pending, now);
   });
 }
 
 async function completeVerifiedChannels(
   tx: Tx,
   trigger: StartingTrigger,
+  row: RuntimeTrigger,
   pending: AgentSlackPendingActivation,
   now: Date
 ): Promise<SlackActivationOutcome> {
   const { changed, channels } = await verifyChannels(tx, pending);
-  const verified = channels.flatMap(({ channelId, eventTs }) =>
-    eventTs === null ? [] : [{ channelId, eventTs }]
-  );
-  if (verified.length === channels.length) {
-    const boundary = agentActivationBoundarySchema.parse({
-      provider: 'SLACK',
-      workspaceId: pending.workspaceId,
-      appId: pending.appId,
-      channels: verified,
-    });
-    await tx.agentTrigger.update({
-      where: { id: trigger.triggerId },
-      data: {
-        isEnabled: true,
-        activationState: 'ACTIVE',
-        activationBoundary: boundary,
-        pendingActivation: Prisma.DbNull,
-        pausedReasonCode: null,
-      },
-    });
-    return 'ACTIVATED';
+  if (channels.every((channel) => channel.eventTs !== null)) {
+    return activateVerified(tx, row, { ...pending, channels });
   }
   if (Date.parse(pending.expiresAt) <= now.getTime()) {
     await failStartingInTransaction(tx, trigger, 'ACTIVATION_EXPIRED');
@@ -405,7 +403,76 @@ async function completeVerifiedChannels(
   return 'WAITING';
 }
 
+/**
+ * For each new receipt, process the oldest outstanding one on this connection.
+ * Once verified, the backlog cannot grow between activation passes.
+ */
+async function advanceVerified(tx: Tx, connectionId: string) {
+  const starting = await tx.agentTrigger.findMany({
+    where: { connectionId, type: 'SLACK_MESSAGE', activationState: 'STARTING', isConfigured: true },
+    include: runtimeTriggerInclude,
+  });
+  for (const row of starting) {
+    const validation = validatePending(row);
+    if ('reason' in validation) {
+      continue;
+    }
+    const { pending } = validation;
+    if (
+      pending.receiptCursor === undefined ||
+      pending.channels.some((channel) => channel.eventTs === null)
+    ) {
+      continue;
+    }
+    await activateVerified(tx, row, pending, 1);
+  }
+}
+
+async function activateVerified(
+  tx: Tx,
+  row: RuntimeTrigger,
+  pending: AgentSlackPendingActivation,
+  limit?: number
+): Promise<SlackActivationOutcome> {
+  const boundary = agentActivationBoundarySchema.parse({
+    provider: 'SLACK',
+    workspaceId: pending.workspaceId,
+    appId: pending.appId,
+    channels: pending.channels.map(({ channelId, eventTs }) => ({ channelId, eventTs })),
+  });
+  const active = {
+    isEnabled: true,
+    activationState: 'ACTIVE',
+    activationBoundary: boundary,
+  } as const;
+  if (pending.receiptCursor !== undefined) {
+    const receiptCursor = await collectVerifiedPage(
+      tx,
+      { ...row, ...active, connectionId: pending.connectionId },
+      pending.receiptCursor,
+      limit
+    );
+    if (receiptCursor != null) {
+      await tx.agentTrigger.update({
+        where: { id: row.id },
+        data: { pendingActivation: { ...pending, receiptCursor } },
+      });
+      return 'WAITING';
+    }
+  }
+  await tx.agentTrigger.update({
+    where: { id: row.id },
+    data: {
+      ...active,
+      pendingActivation: Prisma.DbNull,
+      pausedReasonCode: null,
+    },
+  });
+  return 'ACTIVATED';
+}
+
 export const slackActivationAccessor = {
+  advanceVerified,
   start: startSlackTrigger,
   listStarting: listStartingSlack,
   complete: completeSlack,

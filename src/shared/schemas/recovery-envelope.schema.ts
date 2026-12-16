@@ -225,9 +225,14 @@ const slackReactionModelCoverage = {
 const slackFollowupModelCoverage = {
   AgentSlackFollowup: excluded('Slack thread reply inbox and dispatch authority absent.'),
 };
+const batchModelCoverage = {
+  AgentBatch: excluded('Slack collection state and worker leases absent.'),
+  AgentBatchEvent: excluded('Slack batch membership absent.'),
+};
 export const questionResponsesModelCoverage = {
   ...slackReactionModelCoverage,
   ...slackFollowupModelCoverage,
+  ...batchModelCoverage,
   ...slackConnectionsModelCoverage,
   ClaudeAccount: partial(
     'identity and label metadata; local profile directory, credentials and timestamps excluded.'
@@ -374,6 +379,14 @@ export const recoveryMetadataSchema = z
     // Older envelopes never carried this inbox or its dispatch authority.
     if (metadata.profile === questionResponsesRecoveryProfile && !includesFollowup) {
       slackFollowupModels.forEach((model) => expected.delete(model));
+    }
+    // Collection state and membership were introduced together. Neither is restored.
+    const batchModels = Object.keys(batchModelCoverage);
+    if (
+      metadata.profile === questionResponsesRecoveryProfile &&
+      !metadata.coverage.some(({ model }) => batchModels.includes(model))
+    ) {
+      batchModels.forEach((model) => expected.delete(model));
     }
     // Earlier envelopes of this profile predate registered Claude accounts.
     if (

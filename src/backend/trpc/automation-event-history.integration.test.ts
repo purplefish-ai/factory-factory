@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { validatedIntent } from '@/backend/testing/agent-validated-intent.test-support';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -78,7 +79,7 @@ async function fixture() {
     });
   }
 
-  async function slack(channelId = 'C1', reaction = false) {
+  async function slack(channelId = 'C1', reaction = false, eventTs = '10.100') {
     const { eventId } = await runtime.ingestEvent({
       connectionId,
       providerEventId: crypto.randomUUID(),
@@ -96,7 +97,7 @@ async function fixture() {
           ? { action: 'reaction_added', messageTs: '10.100', reactionTs: '11.100', emoji: 'eyes' }
           : {
               action: 'message',
-              eventTs: '10.100',
+              eventTs,
               threadTs: '9.100',
               actorType: 'HUMAN',
               subtype: null,
@@ -147,7 +148,7 @@ it('requires frozen scope per decision, including skipped evaluations on a share
   await decide(hidden, foreign);
   await db.prisma.agentTrigger.updateMany({
     where: { agentDefinitionId: a.id },
-    data: { config: { version: 1, channelIds: ['C2'] } },
+    data: { description: privateText, config: { version: 1, channelIds: ['C2'] } },
   });
 
   const page = await caller.listEvents({ projectId, direction: 'forward' });
@@ -163,6 +164,7 @@ it('requires frozen scope per decision, including skipped evaluations on a share
   });
   const detail = await caller.eventDetail({ projectId, eventId, direction: 'forward' });
   expect(detail.decisions.map((d) => d.agentId).sort()).toEqual([a.id, b.id].sort());
+  expect(detail.decisions.map((d) => d.triggerLabel)).toEqual(['Support', 'Support']);
   expect(JSON.stringify([page, detail])).not.toContain(privateText);
   expect(await caller.listEvents({ projectId, connectionId, channelId: 'C2' })).toEqual({
     items: [],
@@ -397,3 +399,290 @@ it.each([0, 25])(
     }
   }
 );
+
+async function groupedFixture() {
+  const source = await fixture();
+  const { projectId, connectionId, automation } = source;
+  await db.prisma.agentConnection.update({
+    where: { id: connectionId },
+    data: { credentialsEncrypted: 'bot', sourceState: { create: { isReady: true } } },
+  });
+  async function enable(name: string, owner = projectId) {
+    const agent = await automation(name, 'C1', owner);
+    await db.prisma.agentDefinition.update({
+      where: { id: agent.id },
+      data: { isEnabled: true, validatedIntent: validatedIntent() },
+    });
+    await db.prisma.agentTrigger.update({
+      where: { id: agent.triggers[0]!.id },
+      data: {
+        activationBoundary: {
+          provider: 'SLACK',
+          workspaceId: 'T1',
+          appId: 'A1',
+          channels: [{ channelId: 'C1', eventTs: '1.0' }],
+        },
+        isConfigured: true,
+        isEnabled: true,
+        activationState: 'ACTIVE',
+        config: {
+          version: 1,
+          channelIds: ['C1'],
+          collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+        },
+      },
+    });
+    return agent;
+  }
+  const agent = await enable('Support');
+  return { ...source, agent, enable };
+}
+
+afterEach(() => vi.useRealTimers());
+
+it('lists collecting messages once and refreshes safe, project-owned links in Slack order', async () => {
+  const {
+    now,
+    other,
+    privateText,
+    projectId,
+    connectionId,
+    enable,
+    agent,
+    slack,
+    automation,
+    decide,
+  } = await groupedFixture();
+  await enable(privateText, other);
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  const opening = await slack();
+  const input = { projectId, eventId: opening };
+  const at = (seconds: number) => new Date(now.getTime() + seconds * 1000).toISOString();
+  expect((await caller.eventDetail(input)).batches).toMatchObject([
+    { readyAt: at(15), role: 'TRIGGER' },
+  ]);
+  vi.advanceTimersByTime(4000);
+  const continuation = await slack('C1', false, '10.099');
+  await decide(continuation, await automation('Immediate'));
+  const page = await caller.listEvents({ projectId, connectionId, channelId: 'C1', limit: 1 });
+  const next = await caller.listEvents({
+    projectId,
+    connectionId,
+    channelId: 'C1',
+    limit: 1,
+    cursor: page.nextCursor ?? '',
+  });
+  expect([...page.items, ...next.items].map((event) => event.id)).toEqual(
+    [opening, continuation].sort().reverse()
+  );
+  expect(next.nextCursor).toBeNull();
+  expect((await caller.listEvents({ projectId, channelId: 'C2' })).items).toEqual([]);
+  expect((await caller.listEvents({ projectId, connectionId: 'other' })).items).toEqual([]);
+  const detail = await caller.eventDetail({ projectId, eventId: continuation });
+  expect(detail.decisions).toMatchObject([{ agentName: 'Immediate' }]);
+  expect(detail.batches).toMatchObject([
+    {
+      agentName: 'Support',
+      agentId: agent.id,
+      status: 'COLLECTING',
+      role: 'CONTINUATION',
+      readyAt: at(19),
+      maximumWaitUntil: at(120),
+      lastReceivedAt: at(4),
+      closeReason: null,
+      closedAt: null,
+      decision: null,
+      members: [
+        {
+          id: continuation,
+          position: 2,
+          receivedAt: at(4),
+          role: 'CONTINUATION',
+          sourceUrl: 'https://slack.com/archives/C1/p10099?thread_ts=9.100&cid=C1',
+        },
+        { id: opening, position: 1, receivedAt: at(0), role: 'TRIGGER' },
+      ],
+    },
+  ]);
+  expect(JSON.stringify([page, next, detail])).not.toContain(privateText);
+});
+
+it('shows one sealed decision from either member, then falls back to the retained opening decision', async () => {
+  const { projectId, slack, now } = await groupedFixture();
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  const opening = await slack();
+  const continuation = await slack();
+  vi.advanceTimersByTime(15_000);
+  const closedAt = new Date().toISOString();
+  let pending;
+  await new runtime.AgentBatchEvaluationService({
+    resolveExecution: async () => ({ version: 1, provider: 'CLAUDE', model: 'sonnet' }),
+    resolveSlackContext: async () => {
+      pending = (await caller.eventDetail({ projectId, eventId: continuation })).batches;
+      return { status: 'RESOLVED', context: [] };
+    },
+  }).evaluateDue(new AbortController().signal);
+  expect(pending).toMatchObject([
+    { status: 'SEALED', closedAt, closeReason: 'QUIET', decision: null },
+  ]);
+  const run = await db.prisma.agentRun.findFirstOrThrow();
+  for (const eventId of [opening, continuation]) {
+    const detail = await caller.eventDetail({ projectId, eventId });
+    expect(detail.decisions).toEqual([]);
+    expect(detail.batches).toMatchObject([
+      {
+        status: 'SEALED',
+        closedAt,
+        closeReason: 'QUIET',
+        decision: {
+          triggerLabel: 'Support',
+          evaluation: { eventId: opening, runId: run.id, runRelation: 'ASSOCIATED' },
+        },
+      },
+    ]);
+  }
+  await db.prisma.agentEvent.update({
+    where: { id: continuation },
+    data: { payloadExpiresAt: now },
+  });
+  const detail = await caller.eventDetail({ projectId, eventId: opening });
+  expect(detail.batches).toEqual([]);
+  expect(detail.decisions).toMatchObject([{ evaluation: { runId: run.id } }]);
+  expect((await caller.listEvents({ projectId })).items).toMatchObject([{ id: opening }]);
+  await db.prisma.$executeRaw`UPDATE AgentEvent SET payload = NULL WHERE id = ${continuation}`;
+  expect(await caller.eventDetail({ projectId, eventId: opening })).toEqual(detail);
+  await expect(caller.eventDetail({ projectId, eventId: continuation })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('skips unknown evaluation statuses for both standalone and grouped decisions', async () => {
+  const { projectId, slack, now, automation, decide } = await groupedFixture();
+  vi.useFakeTimers({ toFake: ['Date'], now });
+  const opening = await slack();
+  const continuation = await slack();
+  vi.advanceTimersByTime(15_000);
+  await new runtime.AgentBatchEvaluationService({
+    resolveExecution: async () => ({ version: 1, provider: 'CLAUDE', model: 'sonnet' }),
+    resolveSlackContext: async () => ({ status: 'RESOLVED', context: [] }),
+  }).evaluateDue(new AbortController().signal);
+  await decide(opening, await automation('Invalid'));
+  const valid = await decide(opening, await automation('Valid'));
+  expect(
+    (await caller.eventDetail({ projectId, eventId: continuation })).batches[0]?.decision
+  ).toBeTruthy();
+  await db.prisma.$executeRaw`UPDATE AgentEvaluation SET status='unknown' WHERE id != ${valid}`;
+  expect((await caller.listEvents({ projectId })).items).toMatchObject([{ id: opening }]);
+  expect(await caller.eventDetail({ projectId, eventId: opening })).toMatchObject({
+    decisions: [{ agentName: 'Valid' }],
+    batches: [],
+  });
+  await expect(caller.eventDetail({ projectId, eventId: continuation })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('pages batch links and decisions together without counting another project or invalid scopes', async () => {
+  const { projectId, other, slack, enable, decide, automation } = await groupedFixture();
+  for (let i = 0; i < 25; i++) {
+    await enable(`Agent ${i}`);
+  }
+  await enable('Foreign', other);
+  const bad = await enable('Invalid');
+  const eventId = await slack();
+  await db.prisma.agentBatch.updateMany({
+    where: { agentDefinitionId: bad.id },
+    data: { channelId: 'C2' },
+  });
+  await decide(eventId, await automation('Immediate'));
+  const first = await caller.eventDetail({ projectId, eventId });
+  expect(first.batches.length + first.decisions.length).toBe(25);
+  const next = await caller.eventDetail({ projectId, eventId, cursor: first.nextCursor ?? '' });
+  expect(next.nextCursor).toBeNull();
+  const batches = [...first.batches, ...next.batches];
+  expect(new Set(batches.map((batch) => batch.batchId)).size).toBe(26);
+  expect(batches.map((batch) => batch.agentName)).not.toContain('Invalid');
+  expect(batches.map((batch) => batch.agentName)).not.toContain('Foreign');
+  expect([...first.decisions, ...next.decisions]).toMatchObject([{ agentName: 'Immediate' }]);
+});
+
+it('keeps cancelled evidence tied to its frozen scope after edits on a shared connection', async () => {
+  const { projectId, other, agent, slack, decide, automation } = await groupedFixture();
+  const eventId = await slack();
+  await decide(eventId, await automation('Out of scope', 'C2', other));
+  await db.prisma.agentTrigger.updateMany({
+    where: { agentDefinitionId: agent.id },
+    data: {
+      config: { version: 1, channelIds: ['C2'] },
+    },
+  });
+  await db.prisma.agentBatch.updateMany({
+    data: {
+      status: 'CANCELLED',
+      closedAt: new Date(),
+      closeReason: 'CANCELLED',
+    },
+  });
+  expect((await caller.eventDetail({ projectId, eventId })).batches).toMatchObject([
+    { status: 'CANCELLED', closeReason: 'CANCELLED', decision: null },
+  ]);
+  expect((await caller.listEvents({ projectId: other })).items).toEqual([]);
+  await expect(caller.eventDetail({ projectId: other, eventId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it.each([
+  "UPDATE AgentBatch SET status='SETTLED'",
+  "UPDATE AgentBatchEvent SET role='unknown' WHERE position=2",
+  "UPDATE AgentBatch SET appId='another'",
+  "UPDATE AgentBatch SET partition='wrong'",
+  'UPDATE AgentBatch SET memberCount=1',
+  'UPDATE AgentBatch SET characterCount=characterCount+1',
+  "UPDATE AgentBatch SET policy='{broken'",
+  "UPDATE AgentConnection SET externalId='another'",
+  'UPDATE AgentEvent SET payload=NULL WHERE slackReceiptOrder=2',
+  "UPDATE AgentEvent SET payload='{broken' WHERE slackReceiptOrder=2",
+  "UPDATE AgentEvent SET payload=json_set(payload,'$.channelId','C2') WHERE slackReceiptOrder=2",
+])('hides the entire group for incomplete evidence after %s', async (sql) => {
+  const { projectId, slack } = await groupedFixture();
+  const eventId = await slack();
+  await slack();
+  expect((await caller.listEvents({ projectId })).items).toHaveLength(2);
+  await db.prisma.$executeRawUnsafe(sql);
+  expect((await caller.listEvents({ projectId })).items).toEqual([]);
+  await expect(caller.eventDetail({ projectId, eventId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('does not use membership index keys as proof of project ownership', async () => {
+  const { projectId, other, slack, agent } = await groupedFixture();
+  const eventId = await slack();
+  const observedAt = new Date(0);
+  await db.prisma.agentEvent.update({ where: { id: eventId }, data: { observedAt } });
+  await db.prisma.agentDefinition.update({ where: { id: agent.id }, data: { projectId: other } });
+  expect((await caller.listEvents({ projectId: other })).items).toMatchObject([
+    { id: eventId, observedAt: observedAt.toISOString() },
+  ]);
+  await db.prisma.$executeRaw`UPDATE AgentBatchEvent SET historyProjectId = ${projectId}`;
+  expect((await caller.listEvents({ projectId })).items).toEqual([]);
+  await expect(caller.eventDetail({ projectId, eventId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('keeps independently retained immediate evidence when a member expires', async () => {
+  const { projectId, automation, decide, slack } = await groupedFixture();
+  const eventId = await slack();
+  const id = await decide(eventId, await automation('Immediate'));
+  await db.prisma.agentEvent.update({
+    where: { id: eventId },
+    data: { payloadExpiresAt: new Date(0) },
+  });
+  await db.prisma.agentEvaluation.update({ where: { id }, data: { expiresAt: new Date(0) } });
+  expect(await caller.eventDetail({ projectId, eventId })).toMatchObject({
+    decisions: [{ agentName: 'Immediate' }],
+    batches: [],
+  });
+});

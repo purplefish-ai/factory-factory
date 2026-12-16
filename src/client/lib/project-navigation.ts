@@ -15,10 +15,17 @@ export function getProjectAgentPath(
   return `${getProjectSectionPath(slug, 'agents')}/${encodeURIComponent(id)}${kind === 'event' ? '?kind=event' : ''}`;
 }
 
-export function getProjectEventsPath(slug: string, eventId?: string): string {
-  const search = new URLSearchParams({ view: 'events' });
+export function getProjectEventsPath(
+  slug: string,
+  eventId?: string,
+  filters?: URLSearchParams
+): string {
+  const search = new URLSearchParams(filters);
+  search.set('view', 'events');
   if (eventId) {
     search.set('eventId', eventId);
+  } else {
+    search.delete('eventId');
   }
   return `${getProjectSectionPath(slug, 'agents')}?${search}`;
 }

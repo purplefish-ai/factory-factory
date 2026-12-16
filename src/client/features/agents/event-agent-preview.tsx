@@ -1,16 +1,28 @@
+import { SlackCollectionSummary } from '@/client/features/agent-authoring';
+import type { SavedAgentSpecification } from '@/shared/agent-management';
 import type { EventDraftValidation, EventProjectSources } from './types';
 
-export function EventDraftPreview({ preview }: { preview: EventDraftValidation }) {
+export function EventDraftPreview({
+  preview,
+}: {
+  preview: EventDraftValidation & { specification?: SavedAgentSpecification };
+}) {
   const execution = preview.execution;
   return (
     <section aria-label="Draft preview" className="min-w-0 space-y-2 rounded-lg border p-3 text-sm">
       <h3 className="font-medium">Draft preview</h3>
       <p>This preview grants no activation, execution or account authority.</p>
-      {preview.triggers.map((trigger) => (
-        <p key={trigger.index}>
-          Event {trigger.index + 1}: {trigger.capability.status} · {trigger.capability.explanation}
-        </p>
-      ))}
+      {preview.triggers.map(({ index, capability }) => {
+        const trigger = preview.specification?.triggers[index];
+        return (
+          <div key={index} className="space-y-1">
+            <p>
+              Event {index + 1} · {capability.status} · {capability.explanation}
+            </p>
+            {trigger && <SlackCollectionSummary trigger={trigger} />}
+          </div>
+        );
+      })}
       {execution.status === 'VALIDATED' ? (
         <dl className="space-y-1 break-words">
           <div>

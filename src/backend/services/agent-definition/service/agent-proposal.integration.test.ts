@@ -305,6 +305,61 @@ for (const operation of ['remove first', 'reorder']) {
   });
 }
 
+it('preserves collection settings across proposals, acceptance and saved edits', async () => {
+  const { AgentManagementService } = await vi.importActual<
+    typeof import('./agent-management.service')
+  >('./agent-management.service');
+  const management = new AgentManagementService();
+  const draft = specification();
+  const grouped = {
+    ...draft,
+    triggers: draft.triggers.map((trigger) => ({
+      ...trigger,
+      config: {
+        ...trigger.config,
+        collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+      },
+    })),
+  };
+  const proposal = await service.propose({ workspaceId, specification: grouped });
+  const created = await service.create({
+    workspaceId,
+    proposalId: proposal.id,
+    revision: 1,
+    specification: proposal.specification,
+  });
+  const evidence = {
+    project: { id: projectId, githubOwner: null, githubRepo: null },
+    connections: [{ id: connectionId, provider: 'SLACK', externalId: 'T-company' }],
+    sourceNames: {},
+  };
+  const owner = { projectId, agentId: created.agentDefinitionId };
+  const before = await management.get(owner);
+  expect(before.specification).toMatchObject(grouped);
+  expect(before.isEnabled).toBe(false);
+  const revised = await management.updateSaved(
+    {
+      ...owner,
+      expectedManagementRevision: before.managementRevision,
+      specification: {
+        ...grouped,
+        triggers: grouped.triggers.map((trigger) => ({
+          ...trigger,
+          id: before.configuredTriggers[0]?.id,
+          config: {
+            ...trigger.config,
+            collection: { ...trigger.config.collection, groupBy: 'SENDER' },
+          },
+        })),
+      },
+    },
+    evidence
+  );
+  expect(revised.specification?.triggers).toMatchObject([
+    { config: { collection: { groupBy: 'SENDER', quietSeconds: 15, maxSeconds: 120 } } },
+  ]);
+});
+
 it('deletes the accepted proposal when its saved agent is deleted', async () => {
   const proposal = await service.propose({ workspaceId, specification: specification() });
   const created = await service.create({

@@ -3,7 +3,9 @@ import { ApplicationError } from '@/backend/lib/application-error';
 import {
   agentActivationAccessor,
   type StartingTrigger,
+  type GroupedCapability,
 } from '@/backend/services/agent-definition/resources/agent-activation.accessor';
+import { rawTriggerInput } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import { slackActivationAccessor } from '@/backend/services/agent-definition/resources/slack/slack-activation.accessor';
 import { configService } from '@/backend/services/config.service';
 import {
@@ -11,8 +13,20 @@ import {
   agentManagementIdSchema,
   agentNativeIntentSchema,
 } from '@/shared/agent-management';
-import { agentDefinitionRevisionSchema } from '@/shared/schemas/agent-definition.schema';
+import {
+  agentDefinitionRevisionSchema,
+  agentExecutionConfigSchema,
+  agentTriggerInputSchema,
+} from '@/shared/schemas/agent-definition.schema';
+import { slackGroupingCapabilities, triggerCapability } from './agent-management-projection';
 import type { AgentSourcePollService } from './agent-source-poll.service';
+
+const groupedCapability: GroupedCapability = (trigger, executionConfig) => {
+  const settings = agentTriggerInputSchema.safeParse(rawTriggerInput(trigger)).data;
+  const config = agentExecutionConfigSchema.safeParse(executionConfig).data;
+  // Source readiness is checked separately when starting a generation.
+  return triggerCapability(settings && config ? settings : null, true, config?.provider, 'READY');
+};
 
 const beginActivationSchema = agentActivationInputSchema.extend({
   definitionRevision: agentDefinitionRevisionSchema,
@@ -47,6 +61,9 @@ type Prepared = { ok: true; id: string } | { ok: false };
  * permits it.
  */
 export class AgentActivationService {
+  private checkedGrouping = false;
+  private groupingCursor?: string;
+
   constructor(
     private readonly source: BaselineSource,
     private readonly now: () => Date = () => new Date()
@@ -58,10 +75,15 @@ export class AgentActivationService {
     if (parsed.slackSources.length && !limits.slackIntakeEnabled) {
       throw new ApplicationError('PRECONDITION_FAILED', 'Slack event intake is not available yet.');
     }
-    const starting = await agentActivationAccessor.begin(parsed, this.now(), {
-      githubMs: limits.activationExpiryMs,
-      slackMs: limits.slackActivationExpiryMs,
-    });
+    const starting = await agentActivationAccessor.begin(
+      parsed,
+      this.now(),
+      {
+        githubMs: limits.activationExpiryMs,
+        slackMs: limits.slackActivationExpiryMs,
+      },
+      groupedCapability
+    );
     await this.advance(starting, signal);
   }
 
@@ -74,6 +96,24 @@ export class AgentActivationService {
    * within seconds. Returns how many triggers it activated.
    */
   async completeSlackPending(signal: AbortSignal) {
+    // The evaluation job completes Slack activations before evaluating or claiming any work.
+    // On rollback, retry a failed pause before letting that job proceed.
+    if (!this.checkedGrouping) {
+      const grouping = slackGroupingCapabilities();
+      if (!grouping.enabled || !grouping.semanticFilters.inherited) {
+        do {
+          if (signal.aborted) {
+            return 0;
+          }
+          // A rejected transaction leaves the last committed page cursor intact for the next pass.
+          this.groupingCursor = await agentActivationAccessor.pauseUnsupportedGroups(
+            groupedCapability,
+            this.groupingCursor
+          );
+        } while (this.groupingCursor);
+      }
+      this.checkedGrouping = true;
+    }
     let activated = 0;
     for (const trigger of await slackActivationAccessor.listStarting()) {
       if (signal.aborted) {

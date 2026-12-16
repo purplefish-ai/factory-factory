@@ -78,6 +78,26 @@ channel shows Received at the next refresh, and the trigger reads Listening once
 every channel has it. If the ten minutes pass first, the trigger returns to
 Paused; select **Enable** again for a new message.
 
+### Group Slack messages
+
+Immediate processing is the default. An automation with a single Slack message
+trigger can collect related messages before deciding. A keyword applies to the
+opening message. Later messages can extend the quiet period up to the maximum
+wait. Group by thread to keep separate conversations apart. Group by sender to
+collect one person's messages within a channel, keeping replies in each thread
+separate from top-level messages. Grouping by channel can combine unrelated
+people and conversations.
+
+To disable grouping across the server, set `AGENT_SLACK_GROUPING_ENABLED=false`
+and restart. The first evaluation pass pauses grouped automations, cancels open
+groups and queued runs, and leaves retained history available. Claimed runs can
+finish. Immediate automations continue normally. To restore grouping, remove the
+setting, restart, then enable and verify each paused automation again.
+
+Event history is limited by retention. Group links disappear when any member’s
+payload or the group decision expires. An immediate decision can still appear
+after expiry until cleanup removes its decision or event data.
+
 ### Start a workspace with an emoji
 
 Subscribe the bot to `reaction_added` and add the `reactions:read` bot scope.
@@ -140,8 +160,10 @@ check the Slack thread before selecting **Post a new notice** on the receipt.
 - Creator and sender filters cannot be enabled.
 - A schedule trigger cannot be enabled in an event automation; schedules belong
   to scheduled automations.
-- A natural-language filter judges only the triggering event's own text (issue
-  title and body, or the Slack message), not thread or channel context.
+- A natural-language filter judges the triggering issue title and body, Slack
+  message or collected exchange. It excludes additional thread and channel
+  history. Grouped filters require a validated classifier for the chosen
+  provider or for both providers when inheriting the default.
 - Logical export and import restore automation bodies paused and Slack
   connections without tokens, but omit GitHub connections, event configuration,
   activation, Slack reaction settings and delivery receipts, and run and event

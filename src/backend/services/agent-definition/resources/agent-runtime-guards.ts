@@ -11,7 +11,7 @@ import {
   agentTriggerInputSchema,
   type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
-import type { AgentEvent, Prisma } from '@prisma-gen/client';
+import type { AgentEvent, AgentTrigger, Prisma } from '@prisma-gen/client';
 import { isSlackVerificationText } from './slack/slack-verification';
 
 export const runtimeTriggerInclude = {
@@ -41,8 +41,19 @@ export function triggerRevisions(trigger: RuntimeTrigger): Revisions {
     activationGeneration: trigger.activationGeneration,
   };
 }
+
+/** Malformed grouping settings also exclude the immediate path. */
+export function requiresBatch(trigger: AgentTrigger) {
+  return (
+    trigger.type === 'SLACK_MESSAGE' &&
+    trigger.config !== null &&
+    typeof trigger.config === 'object' &&
+    Object.hasOwn(trigger.config, 'collection')
+  );
+}
+
 /** Raw durable fields: each consumer validates this projection with its boundary schema. */
-export function rawTriggerInput(trigger: RuntimeTrigger) {
+export function rawTriggerInput(trigger: AgentTrigger) {
   return {
     type: trigger.type,
     description: trigger.description,

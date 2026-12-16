@@ -746,6 +746,7 @@ model AgentDefinition {
   runs               AgentRun[]
   proposal           AgentProposal?
   evaluations        AgentEvaluation[]
+  batches            AgentBatch[]
 
   @@index([projectId, isEnabled])
 }
@@ -826,6 +827,7 @@ model AgentTrigger {
   updatedAt            DateTime             @updatedAt
   runs                 AgentRun[]
   evaluations          AgentEvaluation[]
+  batches              AgentBatch[]
 
   @@unique([id, agentDefinitionId])
   @@index([agentDefinitionId, isEnabled])
@@ -1083,6 +1085,7 @@ model AgentEvent {
   connection        AgentConnection   @relation(fields: [connectionId], references: [id], onDelete: Restrict)
   providerEventId   String
   sourceOrder       Int?
+  slackReceiptOrder Int?              // Slack messages only. createdAt is the locked receipt time.
   sourceEpoch       Int               @default(0) // Only the capture epoch can assign sourceOrder
   payload           Json? // agentEventPayloadSchema; null after ledger retention
   occurredAt        DateTime
@@ -1093,11 +1096,98 @@ model AgentEvent {
   evaluations       AgentEvaluation[]
   runs              AgentRun[]
 
+  openedBatches     AgentBatch[]
+  memberships       AgentBatchEvent[]
+
   @@unique([connectionId, providerEventId])
+  @@unique([connectionId, slackReceiptOrder])
   @@unique([connectionId, sourceOrder])
   @@unique([id, connectionId])
   @@index([payloadExpiresAt])
   @@index([identityExpiresAt])
+}
+
+enum AgentBatchStatus {
+  COLLECTING
+  SEALED
+  SETTLED
+  CANCELLED
+}
+
+enum AgentBatchCloseReason {
+  QUIET
+  MAXIMUM
+  SIZE
+  CANCELLED
+}
+
+enum AgentBatchRole {
+  TRIGGER
+  CONTINUATION
+}
+
+/// The trigger can change connection. Only the frozen event owns the source FK.
+/// SQLite also enforces one collecting batch per revision, activation and partition.
+model AgentBatch {
+  id                   String                 @id @default(cuid())
+  agentDefinitionId    String
+  agentDefinition      AgentDefinition        @relation(fields: [agentDefinitionId], references: [id], onDelete: Cascade)
+  triggerId            String
+  trigger              AgentTrigger           @relation(fields: [triggerId, agentDefinitionId], references: [id, agentDefinitionId], onDelete: NoAction, onUpdate: NoAction)
+  connectionId         String
+  definitionRevision   Int
+  triggerRevision      Int
+  activationGeneration Int
+  workspaceId          String
+  appId                String
+  channelId            String
+  policy               Json                   // SlackCollection
+  partition            String
+  openingEventId       String
+  openingEvent         AgentEvent             @relation(fields: [openingEventId, connectionId], references: [id, connectionId], onDelete: NoAction, onUpdate: NoAction)
+  firstReceivedAt      DateTime
+  lastReceivedAt       DateTime
+  readyAt              DateTime
+  maximumAt            DateTime
+  memberCount          Int
+  characterCount       Int
+  status               AgentBatchStatus       @default(COLLECTING)
+  closedAt             DateTime?
+  closeReason          AgentBatchCloseReason?
+  leaseExpiresAt       DateTime?
+  leaseGeneration      Int                    @default(0)
+  evaluationId         String?                @unique
+  evaluation           AgentEvaluation?       @relation(fields: [evaluationId, agentDefinitionId, openingEventId, triggerId], references: [id, agentDefinitionId, eventId, triggerId], onDelete: Cascade, onUpdate: NoAction)
+  members              AgentBatchEvent[]
+
+  @@unique([id, triggerId, connectionId])
+  @@unique([evaluationId, agentDefinitionId, openingEventId, triggerId])
+  @@index([agentDefinitionId])
+  @@index([triggerId, agentDefinitionId])
+  @@index([openingEventId, connectionId])
+  @@index([status, readyAt, id])
+}
+
+model AgentBatchEvent {
+  batchId      String
+  triggerId    String
+  connectionId String
+  batch        AgentBatch     @relation(fields: [batchId, triggerId, connectionId], references: [id, triggerId, connectionId], onDelete: Cascade, onUpdate: NoAction)
+  eventId      String
+  event        AgentEvent     @relation(fields: [eventId, connectionId], references: [id, connectionId], onDelete: NoAction, onUpdate: NoAction)
+  position     Int
+  role         AgentBatchRole
+  // SQLite maintains the seek keys for the ordered merge with evaluations.
+  historyProjectId  String?   @ignore
+  historyObservedAt DateTime? @ignore
+  historyReceivedAt DateTime? @ignore
+
+  @@index([historyProjectId, historyObservedAt, eventId, historyReceivedAt, batchId], map: "AgentBatchEvent_projectHistory_idx")
+
+  @@id([batchId, position])
+  @@unique([triggerId, eventId])
+  @@index([batchId, triggerId, connectionId])
+  @@index([eventId, connectionId])
 }
 
 model AgentEvaluation {
@@ -1130,6 +1220,9 @@ model AgentEvaluation {
   createdAt             DateTime              @default(now())
   updatedAt             DateTime              @updatedAt
 
+  batch                 AgentBatch?
+
+  @@unique([id, agentDefinitionId, eventId, triggerId])
   @@unique([eventId, triggerId, definitionRevision, triggerRevision, activationGeneration])
   @@index([historyProjectId, historyObservedAt, eventId, createdAt, id], map: "AgentEvaluation_projectHistory_idx")
   @@index([eventId, connectionId])

@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { validatedIntent } from '@/backend/testing/agent-validated-intent.test-support';
 import type { IntegrationDatabase } from '@/backend/testing/integration-db';
 import { agentEventPayloadSchema } from '@/shared/agent-runtime';
 import { agentGithubCursorSchema } from '@/shared/agent-source-state';
@@ -9,25 +10,7 @@ export const executionConfig = {
   model: 'sonnet',
 };
 
-/** The execution intent Enable persists; runtime gates require it for the current revision. */
-export function validatedIntent(definitionRevision = 1) {
-  return {
-    version: 1 as const,
-    definitionRevision,
-    validatedAt: new Date().toISOString(),
-    execution: {
-      version: 1 as const,
-      provider: 'CLAUDE' as const,
-      model: 'claude-sonnet',
-      requestedModel: 'sonnet',
-      reasoningEffort: null,
-      providerIntent: 'EXPLICIT' as const,
-      modelIntent: 'EXPLICIT' as const,
-      effortIntent: 'INHERITED' as const,
-      effortNormalization: 'NONE' as const,
-    },
-  };
-}
+export { validatedIntent };
 
 /**
  * Resource-level ledger state with a fabricated ACTIVE trigger at generation 1 and

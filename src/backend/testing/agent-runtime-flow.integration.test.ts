@@ -262,7 +262,7 @@ it('runs a filtered trigger only on a classifier match; skip and uncertain never
     [23, 'uncertain'],
   ]);
   f.classify.mockImplementation((input) => {
-    if (input.eventContext.provider !== 'GITHUB') {
+    if ('kind' in input.eventContext || input.eventContext.provider !== 'GITHUB') {
       return Promise.reject(new Error('Unexpected Slack event'));
     }
     const decision = decisions.get(input.eventContext.issue.number);

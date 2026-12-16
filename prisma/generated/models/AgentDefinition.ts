@@ -269,6 +269,7 @@ export type AgentDefinitionWhereInput = {
   runs?: Prisma.AgentRunListRelationFilter
   proposal?: Prisma.XOR<Prisma.AgentProposalNullableScalarRelationFilter, Prisma.AgentProposalWhereInput> | null
   evaluations?: Prisma.AgentEvaluationListRelationFilter
+  batches?: Prisma.AgentBatchListRelationFilter
 }
 
 export type AgentDefinitionOrderByWithRelationInput = {
@@ -289,6 +290,7 @@ export type AgentDefinitionOrderByWithRelationInput = {
   runs?: Prisma.AgentRunOrderByRelationAggregateInput
   proposal?: Prisma.AgentProposalOrderByWithRelationInput
   evaluations?: Prisma.AgentEvaluationOrderByRelationAggregateInput
+  batches?: Prisma.AgentBatchOrderByRelationAggregateInput
 }
 
 export type AgentDefinitionWhereUniqueInput = Prisma.AtLeast<{
@@ -312,6 +314,7 @@ export type AgentDefinitionWhereUniqueInput = Prisma.AtLeast<{
   runs?: Prisma.AgentRunListRelationFilter
   proposal?: Prisma.XOR<Prisma.AgentProposalNullableScalarRelationFilter, Prisma.AgentProposalWhereInput> | null
   evaluations?: Prisma.AgentEvaluationListRelationFilter
+  batches?: Prisma.AgentBatchListRelationFilter
 }, "id">
 
 export type AgentDefinitionOrderByWithAggregationInput = {
@@ -369,6 +372,7 @@ export type AgentDefinitionCreateInput = {
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateInput = {
@@ -388,6 +392,7 @@ export type AgentDefinitionUncheckedCreateInput = {
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUpdateInput = {
@@ -407,6 +412,7 @@ export type AgentDefinitionUpdateInput = {
   runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateInput = {
@@ -426,6 +432,7 @@ export type AgentDefinitionUncheckedUpdateInput = {
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionCreateManyInput = {
@@ -627,6 +634,20 @@ export type AgentDefinitionUpdateOneRequiredWithoutRunsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentDefinitionUpdateToOneWithWhereWithoutRunsInput, Prisma.AgentDefinitionUpdateWithoutRunsInput>, Prisma.AgentDefinitionUncheckedUpdateWithoutRunsInput>
 }
 
+export type AgentDefinitionCreateNestedOneWithoutBatchesInput = {
+  create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedCreateWithoutBatchesInput>
+  connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutBatchesInput
+  connect?: Prisma.AgentDefinitionWhereUniqueInput
+}
+
+export type AgentDefinitionUpdateOneRequiredWithoutBatchesNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedCreateWithoutBatchesInput>
+  connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutBatchesInput
+  upsert?: Prisma.AgentDefinitionUpsertWithoutBatchesInput
+  connect?: Prisma.AgentDefinitionWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentDefinitionUpdateToOneWithWhereWithoutBatchesInput, Prisma.AgentDefinitionUpdateWithoutBatchesInput>, Prisma.AgentDefinitionUncheckedUpdateWithoutBatchesInput>
+}
+
 export type AgentDefinitionCreateNestedOneWithoutEvaluationsInput = {
   create?: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutEvaluationsInput, Prisma.AgentDefinitionUncheckedCreateWithoutEvaluationsInput>
   connectOrCreate?: Prisma.AgentDefinitionCreateOrConnectWithoutEvaluationsInput
@@ -657,6 +678,7 @@ export type AgentDefinitionCreateWithoutProjectInput = {
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutProjectInput = {
@@ -675,6 +697,7 @@ export type AgentDefinitionUncheckedCreateWithoutProjectInput = {
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutProjectInput = {
@@ -736,6 +759,7 @@ export type AgentDefinitionCreateWithoutProposalInput = {
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutAgentDefinitionInput
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutProposalInput = {
@@ -754,6 +778,7 @@ export type AgentDefinitionUncheckedCreateWithoutProposalInput = {
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutAgentDefinitionInput
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutProposalInput = {
@@ -788,6 +813,7 @@ export type AgentDefinitionUpdateWithoutProposalInput = {
   triggers?: Prisma.AgentTriggerUpdateManyWithoutAgentDefinitionNestedInput
   runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutProposalInput = {
@@ -806,6 +832,7 @@ export type AgentDefinitionUncheckedUpdateWithoutProposalInput = {
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionCreateWithoutTriggersInput = {
@@ -824,6 +851,7 @@ export type AgentDefinitionCreateWithoutTriggersInput = {
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutTriggersInput = {
@@ -842,6 +870,7 @@ export type AgentDefinitionUncheckedCreateWithoutTriggersInput = {
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutTriggersInput = {
@@ -876,6 +905,7 @@ export type AgentDefinitionUpdateWithoutTriggersInput = {
   runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutTriggersInput = {
@@ -894,6 +924,7 @@ export type AgentDefinitionUncheckedUpdateWithoutTriggersInput = {
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionCreateWithoutRunsInput = {
@@ -912,6 +943,7 @@ export type AgentDefinitionCreateWithoutRunsInput = {
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutRunsInput = {
@@ -930,6 +962,7 @@ export type AgentDefinitionUncheckedCreateWithoutRunsInput = {
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutRunsInput = {
@@ -964,6 +997,7 @@ export type AgentDefinitionUpdateWithoutRunsInput = {
   triggers?: Prisma.AgentTriggerUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutRunsInput = {
@@ -980,6 +1014,99 @@ export type AgentDefinitionUncheckedUpdateWithoutRunsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
+  evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+}
+
+export type AgentDefinitionCreateWithoutBatchesInput = {
+  id?: string
+  name: string
+  instructions: string
+  isEnabled?: boolean
+  executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  definitionRevision?: number
+  managementRevision?: number
+  validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  project: Prisma.ProjectCreateNestedOneWithoutAgentDefinitionsInput
+  triggers?: Prisma.AgentTriggerCreateNestedManyWithoutAgentDefinitionInput
+  runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
+  proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
+  evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutAgentDefinitionInput
+}
+
+export type AgentDefinitionUncheckedCreateWithoutBatchesInput = {
+  id?: string
+  projectId: string
+  name: string
+  instructions: string
+  isEnabled?: boolean
+  executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  definitionRevision?: number
+  managementRevision?: number
+  validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
+  proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
+  evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutAgentDefinitionInput
+}
+
+export type AgentDefinitionCreateOrConnectWithoutBatchesInput = {
+  where: Prisma.AgentDefinitionWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedCreateWithoutBatchesInput>
+}
+
+export type AgentDefinitionUpsertWithoutBatchesInput = {
+  update: Prisma.XOR<Prisma.AgentDefinitionUpdateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedUpdateWithoutBatchesInput>
+  create: Prisma.XOR<Prisma.AgentDefinitionCreateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedCreateWithoutBatchesInput>
+  where?: Prisma.AgentDefinitionWhereInput
+}
+
+export type AgentDefinitionUpdateToOneWithWhereWithoutBatchesInput = {
+  where?: Prisma.AgentDefinitionWhereInput
+  data: Prisma.XOR<Prisma.AgentDefinitionUpdateWithoutBatchesInput, Prisma.AgentDefinitionUncheckedUpdateWithoutBatchesInput>
+}
+
+export type AgentDefinitionUpdateWithoutBatchesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  project?: Prisma.ProjectUpdateOneRequiredWithoutAgentDefinitionsNestedInput
+  triggers?: Prisma.AgentTriggerUpdateManyWithoutAgentDefinitionNestedInput
+  runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
+  proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
+  evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+}
+
+export type AgentDefinitionUncheckedUpdateWithoutBatchesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  projectId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  instructions?: Prisma.StringFieldUpdateOperationsInput | string
+  isEnabled?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  executionConfig?: Prisma.JsonNullValueInput | runtime.InputJsonValue
+  slackReactionSettings?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  definitionRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  managementRevision?: Prisma.IntFieldUpdateOperationsInput | number
+  validatedIntent?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
@@ -1000,6 +1127,7 @@ export type AgentDefinitionCreateWithoutEvaluationsInput = {
   triggers?: Prisma.AgentTriggerCreateNestedManyWithoutAgentDefinitionInput
   runs?: Prisma.AgentRunCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalCreateNestedOneWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionUncheckedCreateWithoutEvaluationsInput = {
@@ -1018,6 +1146,7 @@ export type AgentDefinitionUncheckedCreateWithoutEvaluationsInput = {
   triggers?: Prisma.AgentTriggerUncheckedCreateNestedManyWithoutAgentDefinitionInput
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutAgentDefinitionInput
   proposal?: Prisma.AgentProposalUncheckedCreateNestedOneWithoutAgentDefinitionInput
+  batches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutAgentDefinitionInput
 }
 
 export type AgentDefinitionCreateOrConnectWithoutEvaluationsInput = {
@@ -1052,6 +1181,7 @@ export type AgentDefinitionUpdateWithoutEvaluationsInput = {
   triggers?: Prisma.AgentTriggerUpdateManyWithoutAgentDefinitionNestedInput
   runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutEvaluationsInput = {
@@ -1070,6 +1200,7 @@ export type AgentDefinitionUncheckedUpdateWithoutEvaluationsInput = {
   triggers?: Prisma.AgentTriggerUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionCreateManyProjectInput = {
@@ -1102,6 +1233,7 @@ export type AgentDefinitionUpdateWithoutProjectInput = {
   runs?: Prisma.AgentRunUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateWithoutProjectInput = {
@@ -1120,6 +1252,7 @@ export type AgentDefinitionUncheckedUpdateWithoutProjectInput = {
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutAgentDefinitionNestedInput
   proposal?: Prisma.AgentProposalUncheckedUpdateOneWithoutAgentDefinitionNestedInput
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutAgentDefinitionNestedInput
+  batches?: Prisma.AgentBatchUncheckedUpdateManyWithoutAgentDefinitionNestedInput
 }
 
 export type AgentDefinitionUncheckedUpdateManyWithoutProjectInput = {
@@ -1145,12 +1278,14 @@ export type AgentDefinitionCountOutputType = {
   triggers: number
   runs: number
   evaluations: number
+  batches: number
 }
 
 export type AgentDefinitionCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   triggers?: boolean | AgentDefinitionCountOutputTypeCountTriggersArgs
   runs?: boolean | AgentDefinitionCountOutputTypeCountRunsArgs
   evaluations?: boolean | AgentDefinitionCountOutputTypeCountEvaluationsArgs
+  batches?: boolean | AgentDefinitionCountOutputTypeCountBatchesArgs
 }
 
 /**
@@ -1184,6 +1319,13 @@ export type AgentDefinitionCountOutputTypeCountEvaluationsArgs<ExtArgs extends r
   where?: Prisma.AgentEvaluationWhereInput
 }
 
+/**
+ * AgentDefinitionCountOutputType without action
+ */
+export type AgentDefinitionCountOutputTypeCountBatchesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentBatchWhereInput
+}
+
 
 export type AgentDefinitionSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1203,6 +1345,7 @@ export type AgentDefinitionSelect<ExtArgs extends runtime.Types.Extensions.Inter
   runs?: boolean | Prisma.AgentDefinition$runsArgs<ExtArgs>
   proposal?: boolean | Prisma.AgentDefinition$proposalArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentDefinition$evaluationsArgs<ExtArgs>
+  batches?: boolean | Prisma.AgentDefinition$batchesArgs<ExtArgs>
   _count?: boolean | Prisma.AgentDefinitionCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentDefinition"]>
 
@@ -1260,6 +1403,7 @@ export type AgentDefinitionInclude<ExtArgs extends runtime.Types.Extensions.Inte
   runs?: boolean | Prisma.AgentDefinition$runsArgs<ExtArgs>
   proposal?: boolean | Prisma.AgentDefinition$proposalArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentDefinition$evaluationsArgs<ExtArgs>
+  batches?: boolean | Prisma.AgentDefinition$batchesArgs<ExtArgs>
   _count?: boolean | Prisma.AgentDefinitionCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentDefinitionIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1277,6 +1421,7 @@ export type $AgentDefinitionPayload<ExtArgs extends runtime.Types.Extensions.Int
     runs: Prisma.$AgentRunPayload<ExtArgs>[]
     proposal: Prisma.$AgentProposalPayload<ExtArgs> | null
     evaluations: Prisma.$AgentEvaluationPayload<ExtArgs>[]
+    batches: Prisma.$AgentBatchPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1690,6 +1835,7 @@ export interface Prisma__AgentDefinitionClient<T, Null = never, ExtArgs extends 
   runs<T extends Prisma.AgentDefinition$runsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$runsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   proposal<T extends Prisma.AgentDefinition$proposalArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$proposalArgs<ExtArgs>>): Prisma.Prisma__AgentProposalClient<runtime.Types.Result.GetResult<Prisma.$AgentProposalPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   evaluations<T extends Prisma.AgentDefinition$evaluationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$evaluationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEvaluationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  batches<T extends Prisma.AgentDefinition$batchesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentDefinition$batchesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentBatchPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2218,6 +2364,30 @@ export type AgentDefinition$evaluationsArgs<ExtArgs extends runtime.Types.Extens
   take?: number
   skip?: number
   distinct?: Prisma.AgentEvaluationScalarFieldEnum | Prisma.AgentEvaluationScalarFieldEnum[]
+}
+
+/**
+ * AgentDefinition.batches
+ */
+export type AgentDefinition$batchesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentBatch
+   */
+  select?: Prisma.AgentBatchSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentBatch
+   */
+  omit?: Prisma.AgentBatchOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentBatchInclude<ExtArgs> | null
+  where?: Prisma.AgentBatchWhereInput
+  orderBy?: Prisma.AgentBatchOrderByWithRelationInput | Prisma.AgentBatchOrderByWithRelationInput[]
+  cursor?: Prisma.AgentBatchWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentBatchScalarFieldEnum | Prisma.AgentBatchScalarFieldEnum[]
 }
 
 /**

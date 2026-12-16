@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { agentSpecificationSchema } from '@/shared/agent-proposal';
 import {
   agentDefinitionInputSchema,
   agentRunInputSchema,
@@ -67,6 +68,79 @@ describe('agent triggers', () => {
 
   it('retains natural-language intent separately from resolved configuration', () => {
     expect(agentTriggerInputSchema.parse(slack)).toMatchObject(slack);
+  });
+
+  const collection = { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 };
+  const grouped = { ...slack, config: { ...slack.config, collection } };
+  const specification = { name: 'Feedback', instructions: 'Investigate', triggers: [grouped] };
+
+  it('preserves omitted collection through legacy round trips', () => {
+    const legacy = agentTriggerInputSchema.parse(
+      JSON.parse(JSON.stringify(agentTriggerInputSchema.parse(slack)))
+    );
+    expect(legacy.config).not.toHaveProperty('collection');
+  });
+
+  it.each([
+    collection,
+    { groupBy: 'SENDER', quietSeconds: 1, maxSeconds: 600 },
+    { groupBy: 'CHANNEL', quietSeconds: 600, maxSeconds: 600 },
+  ])('retains valid collection settings for a single Slack message trigger %j', (settings) => {
+    const trigger = { ...slack, config: { ...slack.config, collection: settings } };
+    expect(agentSpecificationSchema.parse({ ...specification, triggers: [trigger] })).toMatchObject(
+      {
+        triggers: [trigger],
+      }
+    );
+  });
+
+  it.each([
+    { quietSeconds: 0 },
+    { quietSeconds: 1.5 },
+    { maxSeconds: 120.5 },
+    { maxSeconds: 601 },
+    { maxSeconds: 14 },
+    { groupBy: 'WORKSPACE' },
+    { unknown: true },
+  ])('rejects invalid collection settings %j', (invalid) => {
+    expect(
+      agentTriggerInputSchema.safeParse({
+        ...slack,
+        config: { ...slack.config, collection: { ...collection, ...invalid } },
+      }).success
+    ).toBe(false);
+  });
+
+  it.each([
+    {
+      type: 'SLACK_REACTION',
+      connectionId: 'slack',
+      config: { version: 1, channelIds: ['C1'], emoji: 'eyes', promptTemplate: 'Review' },
+    },
+    { type: 'SCHEDULE', config: { version: 1, cadence: 'DAILY' } },
+    {
+      type: 'GITHUB_ISSUE',
+      connectionId: 'github',
+      config: { version: 1, repositoryIds: ['123'], actions: ['labeled'] },
+    },
+  ])('rejects collection on $type', (trigger) => {
+    const input = { ...trigger, description: 'Watch' };
+    expect(agentTriggerInputSchema.safeParse(input).success).toBe(true);
+    expect(
+      agentTriggerInputSchema.safeParse({ ...input, config: { ...input.config, collection } })
+        .success
+    ).toBe(false);
+  });
+
+  it('requires a grouped trigger to be the only configured trigger, including paused ones', () => {
+    const mixedTriggers = { ...specification, triggers: [slack, grouped] };
+    expect(agentSpecificationSchema.safeParse(mixedTriggers).success).toBe(false);
+    expect(
+      agentSpecificationSchema.safeParse({ ...specification, triggers: [grouped, grouped] }).success
+    ).toBe(false);
+    expect(
+      agentSpecificationSchema.safeParse({ ...specification, triggers: [slack, slack] }).success
+    ).toBe(true);
   });
 
   it.each([

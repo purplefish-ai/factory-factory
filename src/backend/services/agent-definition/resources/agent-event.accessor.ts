@@ -8,7 +8,9 @@ import {
   type AgentEventOrderInput,
 } from '@/shared/agent-runtime';
 import { Prisma, type AgentEvent } from '@prisma-gen/client';
+import { collectSlackMessage, latestSlackReceipt } from './agent-batch.accessor';
 import { ledgerTransaction } from './agent-ledger-transaction';
+import { slackActivationAccessor } from './slack/slack-activation.accessor';
 import { recordSlackVerificationTarget } from './slack/slack-verification-target.accessor';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -52,9 +54,13 @@ async function ingestEventInTransaction(tx: Prisma.TransactionClient, event: Age
     where: { connectionId: input.connectionId },
     select: { epoch: true },
   });
+  const message = payload.provider === 'SLACK' && payload.action === 'message';
+  const receipt = message ? (await latestSlackReceipt(tx, input.connectionId)) + 1 : null;
+  const now = new Date();
   const created = await tx.agentEvent.create({
     data: {
       ...input,
+      ...(message ? { slackReceiptOrder: receipt, createdAt: now } : {}),
       sourceEpoch: source?.epoch ?? 0,
       occurredAt,
       observedAt,
@@ -63,6 +69,10 @@ async function ingestEventInTransaction(tx: Prisma.TransactionClient, event: Age
     },
   });
   await recordSlackVerificationTarget(tx, input.connectionId, payload);
+  if (message) {
+    await collectSlackMessage(tx, created, now);
+    await slackActivationAccessor.advanceVerified(tx, created.connectionId);
+  }
   return { eventId: created.id, duplicate: false };
 }
 

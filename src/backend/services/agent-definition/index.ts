@@ -104,6 +104,7 @@ export {
   type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
 
+export { AgentBatchEvaluationService } from './service/agent-batch-evaluation.service';
 export { matchAgentEvent } from './service/agent-event-matcher';
 export {
   AgentEventEvaluationService,

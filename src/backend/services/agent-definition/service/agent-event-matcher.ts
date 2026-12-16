@@ -1,7 +1,7 @@
 import { evaluationExplanations } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
+import { isOrdinarySlackMessage, matchesSlackLiteral } from '@/shared/agent-collection';
 import { type AgentEventPayload, isAgentGithubExecutableAction } from '@/shared/agent-runtime';
 import type { AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
-import { slackHumanSubtypes } from './slack/slack-event-message';
 
 export type MatchResult = {
   status: 'MATCHED' | 'SKIPPED';
@@ -104,19 +104,13 @@ function matchSlack(
   event: Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>,
   trigger: Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>
 ): MatchResult {
-  if (
-    event.actorType !== 'HUMAN' ||
-    (event.subtype !== null && !slackHumanSubtypes.some((subtype) => subtype === event.subtype))
-  ) {
+  if (!isOrdinarySlackMessage(event)) {
     return skip('UNSUPPORTED_MESSAGE', evaluationExplanations.unsupportedMessage);
   }
   if (!trigger.config.channelIds.includes(event.channelId)) {
     return skip('SOURCE_IDENTITY_MISMATCH', evaluationExplanations.channelOutsideScope);
   }
-  if (
-    trigger.config.messageContains &&
-    !event.text.toLowerCase().includes(trigger.config.messageContains.toLowerCase())
-  ) {
+  if (!matchesSlackLiteral(event, trigger.config.messageContains)) {
     return skip('TEXT_MISMATCH', evaluationExplanations.textMismatch);
   }
   return matched();

@@ -162,6 +162,8 @@ export const agentSlackPendingActivationSchema = z.strictObject({
   workspaceId: id,
   appId: id,
   nonce: agentSlackVerificationCodeSchema,
+  // Grouped messages only. The last examined receipt for this generation.
+  receiptCursor: z.number().int().nonnegative().optional(),
   reaction: z
     .strictObject({
       emoji: slackEmojiNameSchema,
@@ -262,6 +264,7 @@ export const agentEvaluationInputSchema = z
   });
 export const agentAdmissionInputSchema = z.strictObject({
   evaluationId: id,
+  batch: z.strictObject({ id, leaseGeneration: revision }).optional(),
   definitionRevision: revision,
   triggerRevision: agentTriggerRevisionSchema,
   activationGeneration: generation,
@@ -286,6 +289,7 @@ export const agentRuntimeReasonSchema = z.enum([
   'INVALID_STORED_DATA',
   'VERIFICATION_MESSAGE',
   'NOT_MATCHED',
+  'BATCH_REQUIRED',
   'EARLIER_EVALUATION_PENDING',
   'EARLIER_EVALUATION_ERROR',
   'QUEUE_OVERFLOW',

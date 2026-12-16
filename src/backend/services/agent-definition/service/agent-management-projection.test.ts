@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { configService } from '@/backend/services/config.service';
 import type { AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
 import { triggerCapability } from './agent-management-projection';
 
 vi.mock('./semantic-filter-gate', () => ({
-  semanticFilterSupported: (provider: string | undefined) => provider === 'CLAUDE',
+  isBatchClassifierProven: (provider: string) => provider === 'CODEX',
+  semanticFilterSupported: (provider: string | undefined, proven = (p: string) => p === 'CLAUDE') =>
+    provider ? proven(provider) : proven('CLAUDE') && proven('CODEX'),
 }));
 
 const trigger: AgentTriggerInput = {
@@ -86,5 +89,35 @@ describe('triggerCapability for Slack messages', () => {
       status: 'UNSUPPORTED',
       reasonCode: 'UNSUPPORTED_ACTOR_FILTER',
     });
+  });
+
+  it('checks batch proof independently of immediate proof and literal filters', () => {
+    using limits = vi.spyOn(configService, 'getAgentRuntimeLimits');
+    limits.mockReturnValue({
+      ...configService.getAgentRuntimeLimits(),
+      slackGroupingEnabled: true,
+    });
+    const collection = { groupBy: 'THREAD' as const, quietSeconds: 15, maxSeconds: 120 };
+    const grouped = { ...slack, config: { ...slack.config, collection } };
+    const filtered = { ...grouped, filterInstructions: 'Only unresolved problems.' };
+    expect(triggerCapability(grouped, true, undefined, 'READY').status).toBe('SUPPORTED');
+    expect(triggerCapability(filtered, true, 'CODEX', 'READY').status).toBe('SUPPORTED');
+    expect(triggerCapability(filtered, true, undefined, 'READY', 'CODEX').reasonCode).toBe(
+      'UNSUPPORTED_SEMANTIC_FILTER'
+    );
+    expect(
+      triggerCapability(
+        { ...slack, filterInstructions: 'Only bugs' },
+        true,
+        undefined,
+        'READY',
+        'CLAUDE'
+      ).status
+    ).toBe('SUPPORTED');
+    for (const provider of [undefined, 'CLAUDE'] as const) {
+      expect(triggerCapability(filtered, true, provider, 'READY').reasonCode).toBe(
+        'UNSUPPORTED_SEMANTIC_FILTER'
+      );
+    }
   });
 });

@@ -643,6 +643,57 @@ export type EnumAgentLaunchPhaseWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumAgentLaunchPhaseFilter<$PrismaModel>
 }
 
+export type EnumAgentBatchStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchStatus | Prisma.EnumAgentBatchStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchStatus[]
+  notIn?: $Enums.AgentBatchStatus[]
+  not?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel> | $Enums.AgentBatchStatus
+}
+
+export type EnumAgentBatchCloseReasonNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchCloseReason | Prisma.EnumAgentBatchCloseReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.AgentBatchCloseReason[] | null
+  notIn?: $Enums.AgentBatchCloseReason[] | null
+  not?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel> | $Enums.AgentBatchCloseReason | null
+}
+
+export type EnumAgentBatchStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchStatus | Prisma.EnumAgentBatchStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchStatus[]
+  notIn?: $Enums.AgentBatchStatus[]
+  not?: Prisma.NestedEnumAgentBatchStatusWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel>
+}
+
+export type EnumAgentBatchCloseReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchCloseReason | Prisma.EnumAgentBatchCloseReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.AgentBatchCloseReason[] | null
+  notIn?: $Enums.AgentBatchCloseReason[] | null
+  not?: Prisma.NestedEnumAgentBatchCloseReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchCloseReason | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel>
+}
+
+export type EnumAgentBatchRoleFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchRole | Prisma.EnumAgentBatchRoleFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchRole[]
+  notIn?: $Enums.AgentBatchRole[]
+  not?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel> | $Enums.AgentBatchRole
+}
+
+export type EnumAgentBatchRoleWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchRole | Prisma.EnumAgentBatchRoleFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchRole[]
+  notIn?: $Enums.AgentBatchRole[]
+  not?: Prisma.NestedEnumAgentBatchRoleWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchRole
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel>
+}
+
 export type EnumAgentEvaluationStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.AgentEvaluationStatus | Prisma.EnumAgentEvaluationStatusFieldRefInput<$PrismaModel>
   in?: $Enums.AgentEvaluationStatus[]
@@ -1317,6 +1368,57 @@ export type NestedEnumAgentLaunchPhaseWithAggregatesFilter<$PrismaModel = never>
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumAgentLaunchPhaseFilter<$PrismaModel>
   _max?: Prisma.NestedEnumAgentLaunchPhaseFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentBatchStatusFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchStatus | Prisma.EnumAgentBatchStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchStatus[]
+  notIn?: $Enums.AgentBatchStatus[]
+  not?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel> | $Enums.AgentBatchStatus
+}
+
+export type NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchCloseReason | Prisma.EnumAgentBatchCloseReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.AgentBatchCloseReason[] | null
+  notIn?: $Enums.AgentBatchCloseReason[] | null
+  not?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel> | $Enums.AgentBatchCloseReason | null
+}
+
+export type NestedEnumAgentBatchStatusWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchStatus | Prisma.EnumAgentBatchStatusFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchStatus[]
+  notIn?: $Enums.AgentBatchStatus[]
+  not?: Prisma.NestedEnumAgentBatchStatusWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchStatus
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentBatchCloseReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchCloseReason | Prisma.EnumAgentBatchCloseReasonFieldRefInput<$PrismaModel> | null
+  in?: $Enums.AgentBatchCloseReason[] | null
+  notIn?: $Enums.AgentBatchCloseReason[] | null
+  not?: Prisma.NestedEnumAgentBatchCloseReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchCloseReason | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchCloseReasonNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumAgentBatchRoleFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchRole | Prisma.EnumAgentBatchRoleFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchRole[]
+  notIn?: $Enums.AgentBatchRole[]
+  not?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel> | $Enums.AgentBatchRole
+}
+
+export type NestedEnumAgentBatchRoleWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AgentBatchRole | Prisma.EnumAgentBatchRoleFieldRefInput<$PrismaModel>
+  in?: $Enums.AgentBatchRole[]
+  notIn?: $Enums.AgentBatchRole[]
+  not?: Prisma.NestedEnumAgentBatchRoleWithAggregatesFilter<$PrismaModel> | $Enums.AgentBatchRole
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAgentBatchRoleFilter<$PrismaModel>
 }
 
 export type NestedEnumAgentEvaluationStatusFilter<$PrismaModel = never> = {

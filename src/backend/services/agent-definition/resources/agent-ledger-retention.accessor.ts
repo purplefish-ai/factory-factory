@@ -3,6 +3,7 @@ import { type AgentEvent, Prisma } from '@prisma-gen/client';
 import { agentEventAccessor } from './agent-event.accessor';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
+  batchBlocksPruning,
   retentionDependency,
   validRetentionEvaluation,
   type RetentionReason,
@@ -82,6 +83,52 @@ async function remainingDependency(
   return null;
 }
 
+/**
+ * While any payload survives, the original membership prevents replay after a
+ * switch to immediate mode. Detach the expiring decision before its cascading
+ * FK fires. Delete the metadata with the last payload, before deleting identities.
+ */
+async function pruneBatchEvidence(
+  tx: Prisma.TransactionClient,
+  kind: Exclude<RetentionKind, 'runContext'>,
+  candidate: Candidate,
+  limit: number
+): Promise<RetentionReason | null> {
+  const eventId = 'event' in candidate ? candidate.eventId : candidate.id;
+  if (await batchBlocksPruning(tx, eventId)) {
+    return 'BATCH_DEPENDENCY';
+  }
+  if (kind === 'evaluation') {
+    await tx.agentBatch.updateMany({
+      where: { evaluationId: candidate.id },
+      data: { evaluationId: null },
+    });
+    return null;
+  }
+  const memberships = await tx.agentBatchEvent.findMany({
+    where: { eventId },
+    take: limit + 1,
+    select: { batchId: true },
+  });
+  if (!memberships.length) {
+    return null;
+  }
+  if (memberships.length > limit) {
+    return 'DEPENDENCY_LIMIT';
+  }
+  if (kind === 'identity') {
+    // The payload pass has its own cursor and may still be catching up.
+    return 'BATCH_DEPENDENCY';
+  }
+  await tx.agentBatch.deleteMany({
+    where: {
+      id: { in: memberships.map(({ batchId }) => batchId) },
+      members: { none: { eventId: { not: eventId }, event: { payload: { not: Prisma.DbNull } } } },
+    },
+  });
+  return null;
+}
+
 async function pruneCandidate(
   tx: Prisma.TransactionClient,
   kind: Exclude<RetentionKind, 'runContext'>,
@@ -102,6 +149,13 @@ async function pruneCandidate(
   assertCurrent();
   if (remaining) {
     return remaining;
+  }
+  if (event.slackReceiptOrder !== null) {
+    const dependency = await pruneBatchEvidence(tx, kind, candidate, limit);
+    assertCurrent();
+    if (dependency) {
+      return dependency;
+    }
   }
   if (kind === 'evaluation') {
     await tx.agentEvaluation.delete({ where: { id: candidate.id } });

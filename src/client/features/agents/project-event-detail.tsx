@@ -1,10 +1,10 @@
-import { ArrowSquareOutIcon } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
 import { Link } from 'react-router';
 import { useEventDecisionPages } from '@/client/data/agent-query-cache';
 import { Badge } from '@/components/ui/badge';
 import type { EventSummary } from '@/shared/automation-event-history';
+import { EventBatchDetail } from './event-batch-detail';
 import { EventEvaluationItem } from './event-evaluation-history';
-import { EventHistoryFrame, EventTime } from './event-history-frame';
+import { EventHistoryFrame, EventSourceLink, EventTime } from './event-history-frame';
 
 /** List and detail share only the provider metadata the server has validated. */
 export function EventSummaryRow({ event, to }: { event: EventSummary; to?: string }) {
@@ -39,18 +39,7 @@ export function EventSummaryRow({ event, to }: { event: EventSummary; to?: strin
           <EventTime value={event.observedAt} prefix="Observed" />
         </div>
       </div>
-      {event.sourceUrl && (
-        <a
-          href={event.sourceUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-        >
-          {slack ? 'View Slack message' : 'View GitHub issue'}{' '}
-          <ArrowSquareOutIcon className="size-3" aria-hidden="true" />
-          <span className="sr-only"> (opens in new tab)</span>
-        </a>
-      )}
+      <EventSourceLink event={event} />
     </div>
   );
 }
@@ -69,7 +58,15 @@ export function ProjectEventDetail({
     return <p role="status">History unavailable</p>;
   }
   const event = query.data?.pages[0];
-  const decisions = query.data?.pages.flatMap((page) => page.decisions);
+  const rows = query.data?.pages.flatMap((page) =>
+    [
+      ...page.decisions.map((decision) => ({ time: decision.evaluation.createdAt, decision })),
+      ...page.batches.map((batch) => ({
+        time: batch.members.find((member) => member.id === eventId)?.receivedAt ?? page.observedAt,
+        batch,
+      })),
+    ].sort((a, b) => b.time.localeCompare(a.time))
+  );
   return (
     <>
       {event && (
@@ -82,18 +79,25 @@ export function ProjectEventDetail({
         noun="decisions"
         emptyDescription="History unavailable"
         query={query}
-        count={decisions?.length}
+        count={rows?.length}
       >
         <div className="divide-y rounded-lg border">
-          {decisions?.map(({ agentId, agentName, evaluation }) => (
-            <EventEvaluationItem
-              key={evaluation.id}
-              projectSlug={projectSlug}
-              agentId={agentId}
-              agentName={agentName}
-              evaluation={evaluation}
-            />
-          ))}
+          {rows?.map((row) =>
+            'batch' in row ? (
+              <EventBatchDetail
+                key={row.batch.batchId}
+                projectSlug={projectSlug}
+                eventId={eventId}
+                batch={row.batch}
+              />
+            ) : (
+              <EventEvaluationItem
+                key={row.decision.evaluation.id}
+                projectSlug={projectSlug}
+                {...row.decision}
+              />
+            )
+          )}
         </div>
       </EventHistoryFrame>
     </>

@@ -2,6 +2,7 @@ import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import type {
   AgentActivationInput,
+  AgentCapability,
   AgentNativeIntent,
   AgentPausedReasonCode,
 } from '@/shared/agent-management';
@@ -20,7 +21,7 @@ import {
 } from './agent-activation-fences';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import { ownedAgent } from './agent-management.accessor';
-import { runtimeTriggerInclude, type RuntimeTrigger } from './agent-runtime-guards';
+import { requiresBatch, runtimeTriggerInclude, type RuntimeTrigger } from './agent-runtime-guards';
 import { pauseTriggers } from './agent-trigger-pause';
 import {
   type SlackActivationSource,
@@ -28,6 +29,10 @@ import {
 } from './slack/slack-activation.accessor';
 
 type Tx = Prisma.TransactionClient;
+export type GroupedCapability = (
+  trigger: AgentTrigger,
+  executionConfig: unknown
+) => AgentCapability;
 export type { StartingTrigger } from './agent-activation-fences';
 export type BeginActivationInput = AgentActivationInput & {
   definitionRevision: number;
@@ -139,7 +144,12 @@ async function startTrigger(
  * STARTING generation. Already-ACTIVE supported triggers keep listening;
  * configured triggers that are not supported are paused.
  */
-async function begin(input: BeginActivationInput, now: Date, expiry: ActivationExpiry) {
+async function begin(
+  input: BeginActivationInput,
+  now: Date,
+  expiry: ActivationExpiry,
+  groupedCapability: GroupedCapability
+) {
   return await ledgerTransaction(async (tx) => {
     const definition = await claimManagementRevision(tx, input);
     if (definition.definitionRevision !== input.definitionRevision) {
@@ -161,6 +171,19 @@ async function begin(input: BeginActivationInput, now: Date, expiry: ActivationE
       input.triggerIds,
       input.slackSources
     );
+    const grouped = supported.find(requiresBatch);
+    if (grouped) {
+      if (supported.length !== 1 || unsupportedIds.length) {
+        throw new ApplicationError(
+          'PRECONDITION_FAILED',
+          'Grouped Slack messages require exactly one trigger.'
+        );
+      }
+      const capability = groupedCapability(grouped, definition.executionConfig);
+      if (capability.status !== 'SUPPORTED') {
+        throw new ApplicationError('PRECONDITION_FAILED', capability.explanation);
+      }
+    }
     await tx.agentDefinition.update({
       where: { id: definition.id },
       data: {
@@ -393,7 +416,38 @@ async function pause(input: AgentActivationInput) {
   });
 }
 
+// Recheck under the ledger lock so a concurrent edit cannot pause a replacement trigger.
+async function pauseUnsupportedGroups(capability: GroupedCapability, after?: string) {
+  const pageSize = 100;
+  return ledgerTransaction(async (tx) => {
+    const rows = await tx.agentTrigger.findMany({
+      where: {
+        type: 'SLACK_MESSAGE',
+        activationState: { in: ['STARTING', 'ACTIVE'] },
+        ...(after ? { id: { gt: after } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take: pageSize,
+      include: { agentDefinition: { select: { executionConfig: true } } },
+    });
+    const groups = rows.filter(
+      (row) =>
+        requiresBatch(row) &&
+        capability(row, row.agentDefinition.executionConfig).status !== 'SUPPORTED'
+    );
+    if (groups.length) {
+      await pauseTriggers(tx, { id: { in: groups.map((row) => row.id) } });
+      await tx.agentDefinition.updateMany({
+        where: { id: { in: groups.map((row) => row.agentDefinitionId) } },
+        data: { isEnabled: false, managementRevision: { increment: 1 } },
+      });
+    }
+    return rows.length === pageSize ? rows.at(-1)?.id : undefined;
+  });
+}
+
 export const agentActivationAccessor = {
+  pauseUnsupportedGroups,
   begin,
   listStarting,
   recordBaseline,

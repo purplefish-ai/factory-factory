@@ -182,6 +182,29 @@ export const AgentActivationState = {
 } as const;
 export type AgentActivationState = (typeof AgentActivationState)[keyof typeof AgentActivationState];
 
+export const AgentBatchStatus = {
+  COLLECTING: 'COLLECTING',
+  SEALED: 'SEALED',
+  SETTLED: 'SETTLED', // Internal marker for sealed work that no longer needs a worker.
+  CANCELLED: 'CANCELLED',
+} as const;
+export type AgentBatchStatus = (typeof AgentBatchStatus)[keyof typeof AgentBatchStatus];
+
+export const AgentBatchCloseReason = {
+  QUIET: 'QUIET',
+  MAXIMUM: 'MAXIMUM',
+  SIZE: 'SIZE',
+  CANCELLED: 'CANCELLED',
+} as const;
+export type AgentBatchCloseReason =
+  (typeof AgentBatchCloseReason)[keyof typeof AgentBatchCloseReason];
+
+export const AgentBatchRole = {
+  TRIGGER: 'TRIGGER',
+  CONTINUATION: 'CONTINUATION',
+} as const;
+export type AgentBatchRole = (typeof AgentBatchRole)[keyof typeof AgentBatchRole];
+
 export const AgentEvaluationStatus = {
   MATCHED: 'MATCHED',
   SKIPPED: 'SKIPPED',

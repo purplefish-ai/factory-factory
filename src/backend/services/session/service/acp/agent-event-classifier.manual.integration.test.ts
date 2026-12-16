@@ -6,13 +6,14 @@ import {
   destroyIntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import {
-  type ClassifierFixtureCase,
+  batchFixturesSha256,
   type ClassifierGateOutcome,
   classificationPromptSha256,
   fixturePayload,
   loadClassifierFixtures,
   scoreClassifierGate,
 } from '@/test-utils/agent-event-classifier-gate';
+import { batchClassifierCases } from '@/test-utils/batch-classifier-fixtures';
 
 /**
  * Live replay gate for natural-language event filters. It calls the real
@@ -26,15 +27,31 @@ const provider = process.env.AGENT_EVENT_CLASSIFIER_EVAL_PROVIDER === 'CODEX' ? 
 const split = process.env.AGENT_EVENT_CLASSIFIER_EVAL_SPLIT === 'tuning' ? 'tuning' : 'heldOut';
 
 describe.skipIf(!enabled)('live event classifier replay gate', () => {
-  it(`${provider} ${split} fixtures`, async () => {
+  it(`${provider} ${split} fixtures`, () => replay('event'), 900_000);
+  it.skipIf(split !== 'heldOut')(
+    `${provider} batch heldOut fixtures`,
+    () => replay('batch'),
+    900_000
+  );
+
+  async function replay(kind: 'event' | 'batch') {
     const db = await createIntegrationDatabase();
     try {
       const { classifyAgentEvent } = await vi.importActual<
         typeof import('@/backend/services/session/service/metadata/agent-event-classifier')
       >('@/backend/services/session/service/metadata/agent-event-classifier');
       const fixtures = loadClassifierFixtures();
-      const cases = fixtures.cases.filter((item) => item.split === split);
-      const classifyCase = async (item: ClassifierFixtureCase) => {
+      const cases =
+        kind === 'batch'
+          ? batchClassifierCases
+          : fixtures.cases
+              .filter((item) => item.split === split)
+              .map((item) => ({
+                ...item,
+                filterInstructions: fixtures.filters[item.filter] ?? '',
+                eventContext: fixturePayload(item),
+              }));
+      const classifyCase = async (item: (typeof cases)[number]) => {
         const started = performance.now();
         const elapsed = () => Math.round(performance.now() - started);
         try {
@@ -42,8 +59,8 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
             {
               provider,
               accountId: null,
-              filterInstructions: fixtures.filters[item.filter] ?? '',
-              eventContext: fixturePayload(item),
+              filterInstructions: item.filterInstructions,
+              eventContext: item.eventContext,
             },
             AbortSignal.timeout(300_000)
           );
@@ -87,7 +104,8 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
         provider,
         model: identity?.model ?? null,
         promptVersion: identity?.promptVersion ?? null,
-        promptSha256: classificationPromptSha256(),
+        promptSha256: classificationPromptSha256(kind),
+        ...(kind === 'batch' ? { fixturesSha256: batchFixturesSha256() } : {}),
         split,
         measuredAt: new Date().toISOString(),
         ...score,
@@ -101,7 +119,10 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
       const output = process.env.AGENT_EVENT_CLASSIFIER_EVAL_OUTPUT;
       if (output) {
         await writeFile(
-          join(output, `${provider.toLowerCase()}-${split}.json`),
+          join(
+            output,
+            `${kind === 'batch' ? 'batch-' : ''}${provider.toLowerCase()}-${split}.json`
+          ),
           `${JSON.stringify(report, null, 2)}\n`
         );
       }
@@ -109,5 +130,5 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
     } finally {
       await destroyIntegrationDatabase(db);
     }
-  }, 900_000);
+  }
 });
