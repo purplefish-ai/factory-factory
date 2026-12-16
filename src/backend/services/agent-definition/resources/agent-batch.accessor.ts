@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
+  type BatchMember,
   type BatchMessage,
   isOrdinarySlackMessage,
   matchesSlackLiteral,
@@ -176,7 +177,7 @@ export function eligibleBatch(batch: Batch, now: Date) {
   ) {
     return null;
   }
-  const messages = [];
+  const messages: BatchMember[] = [];
   let characters = 0;
   for (const [index, member] of members.entries()) {
     const payload = ordinaryMessage(member.event);

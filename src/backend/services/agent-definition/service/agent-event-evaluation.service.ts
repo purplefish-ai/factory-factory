@@ -1,5 +1,4 @@
 import { ApplicationError } from '@/backend/lib/application-error';
-import type { BatchClaim } from '@/backend/services/agent-definition/resources/agent-batch-claim.accessor';
 import {
   agentEvaluationCandidatesAccessor,
   type EvaluationCursor,
@@ -17,6 +16,7 @@ import {
   triggerRevisions,
 } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import { isRecordedSlackVerificationTarget } from '@/backend/services/agent-definition/resources/slack/slack-verification-target.accessor';
+import type { BatchMember } from '@/shared/agent-collection';
 import {
   agentEventPayloadSchema,
   agentResolvedExecutionConfigSchema,
@@ -160,7 +160,7 @@ export class AgentEvaluationPipeline {
     { event, trigger }: Pick<Candidate, 'event' | 'trigger'>,
     now: Date,
     signal: AbortSignal,
-    members?: BatchClaim['members']
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     const decision: AgentEvaluationInput = {
       eventId: event.id,
@@ -217,7 +217,7 @@ export class AgentEvaluationPipeline {
     settings: AgentTriggerInput,
     execution: AgentExecutionConfig,
     signal: AbortSignal,
-    members?: BatchClaim['members']
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     if (
       settings.type === 'SLACK_REACTION' &&
@@ -247,9 +247,10 @@ export class AgentEvaluationPipeline {
       const context = await this.slackContext(
         decision,
         {
-          id: first?.id ?? decision.eventId,
+          id: decision.eventId,
           connectionId: settings.connectionId,
-          payload: first?.payload ?? payload,
+          payload,
+          ...(first ? { historyBeforeTs: first.payload.eventTs } : {}),
         },
         settings.config,
         signal
@@ -384,7 +385,7 @@ export class AgentEvaluationPipeline {
     decision: AgentEvaluationInput,
     payload: AgentEventPayload,
     execution: AgentExecutionConfig,
-    members?: BatchClaim['members']
+    members?: readonly BatchMember[]
   ): Promise<Decided> {
     try {
       decision.executionConfig = agentResolvedExecutionConfigSchema.parse(
@@ -447,7 +448,7 @@ function markSlackContextFailure(
   Object.assign(decision, { status: 'ERROR', reasonCode, explanation });
   return { decision, retryable, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
 }
-function eventInput(eventId: string, payload: AgentEventPayload, members?: BatchClaim['members']) {
+function eventInput(eventId: string, payload: AgentEventPayload, members?: readonly BatchMember[]) {
   if (members) {
     return {
       version: 1 as const,

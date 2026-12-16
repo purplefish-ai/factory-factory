@@ -72,7 +72,12 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: base });
 });
 
-async function post(eventTs = '12.0', text = 'Bug', actorId = 'U1', threadTs = '10.0') {
+async function post(
+  eventTs = '12.0',
+  text = 'Bug',
+  actorId = 'U1',
+  threadTs: string | null = '10.0'
+) {
   const result = await runtime.ingestEvent({
     connectionId: fixture.connectionId,
     providerEventId: crypto.randomUUID(),
@@ -165,6 +170,68 @@ it('seals at the deadline, freezes Slack order with receipt ties and admits one 
   expect(history).not.toContain('duplicate member');
   expect(history.match(/earlier thread/g)).toHaveLength(1);
   expect(history.match(/history/g)).toHaveLength(1);
+});
+
+it('keeps the opening thread and requires its history before a delayed standalone channel member', async () => {
+  await db.prisma.agentTrigger.update({
+    where: { id: fixture.triggerId },
+    data: {
+      config: {
+        ...immediate,
+        context: { includeThread: true, nearbyMessageCount: 0 },
+        collection: { groupBy: 'CHANNEL', quietSeconds: 15, maxSeconds: 120 },
+      },
+    },
+  });
+  const opener = await post();
+  await post('11.0', 'earlier standalone', 'U2', null);
+  vi.setSystemTime(at(15));
+  let unavailable = true;
+  const context: AgentEvaluationPorts['resolveSlackContext'] = (event, config, abort) =>
+    resolveSlackEventContext(
+      { event, config },
+      {
+        credentials: async () => ({ workspaceId: 'T1', token: 'token' }),
+        request: async (url) => {
+          const query = new URL(String(url)).searchParams;
+          if (
+            query.get('ts') !== '10.0' ||
+            query.get('latest') !== '11.0' ||
+            query.get('inclusive') !== 'false'
+          ) {
+            return Response.json({ ok: false, error: 'thread_not_found' });
+          }
+          return unavailable
+            ? Response.json({ ok: false, error: 'internal_error' })
+            : Response.json({
+                ok: true,
+                messages: [
+                  { type: 'message', user: 'U5', ts: '10.0', text: 'original thread' },
+                  { type: 'message', user: 'U6', ts: '11.0', text: 'at cutoff' },
+                ],
+              });
+        },
+      },
+      abort
+    );
+  await evaluate({ resolveSlackContext: context });
+  expect(await db.prisma.agentRun.count()).toBe(0);
+  expect((await batch()).evaluation).toMatchObject({
+    eventId: opener,
+    status: 'ERROR',
+    reasonCode: 'SLACK_CONTEXT_RETRY',
+    nextAttemptAt: at(45),
+  });
+  unavailable = false;
+  vi.setSystemTime(at(45));
+  await evaluate({ resolveSlackContext: context });
+  const run = await db.prisma.agentRun.findFirstOrThrow();
+  const history = agentRunInputSchema.parse(run.input).context.at(-1);
+  expect(history).toMatchObject({
+    id: `${opener}:thread`,
+    text: expect.stringContaining('original thread'),
+  });
+  expect(history?.text).not.toContain('at cutoff');
 });
 
 it('runs a second immediate automation independently and admits a size closure before its deadline', async () => {

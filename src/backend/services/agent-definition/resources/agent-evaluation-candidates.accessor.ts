@@ -7,6 +7,7 @@ import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   eventEligibility,
   permanentRuntimeStateReason,
+  requiresBatch,
   runtimeTriggerInclude,
   sameRevisions,
   triggerRevisions,
@@ -67,15 +68,7 @@ async function pending(cursor: EvaluationCursor | null) {
     const event = eventsById.get(row.eventId);
     const evaluation = evaluationsByPair.get(JSON.stringify([row.triggerId, row.eventId])) ?? null;
     // A policy edit can commit between the keyset query and bulk hydration.
-    if (
-      trigger?.type === 'SLACK_MESSAGE' &&
-      trigger.config &&
-      typeof trigger.config === 'object' &&
-      Object.hasOwn(trigger.config, 'collection')
-    ) {
-      continue;
-    }
-    if (trigger && event) {
+    if (trigger && event && !requiresBatch(trigger)) {
       candidates.push({ trigger, event, evaluation });
     }
   }

@@ -6,6 +6,11 @@ export type SlackCollection = NonNullable<
   Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>['config']['collection']
 >;
 export type BatchMessage = Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>;
+export type BatchMember = Readonly<{
+  id: string;
+  role: AgentBatchRole;
+  payload: BatchMessage;
+}>;
 export type BatchSubject = {
   kind: 'SLACK_BATCH';
   messages: { role: AgentBatchRole; text: string }[];

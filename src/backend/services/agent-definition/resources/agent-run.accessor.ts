@@ -10,11 +10,11 @@ import {
 import type { Prisma } from '@prisma-gen/client';
 import { leasedBatch } from './agent-batch.accessor';
 import { evaluationExplanations } from './agent-evaluation-explanations';
-import { requiresBatch } from './agent-evaluation.accessor';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   eventEligibility,
   runtimeStateReason,
+  requiresBatch,
   runtimeTriggerInclude,
   sameRevisions,
   triggerRevisions,
@@ -23,7 +23,7 @@ import {
 import { prepareSlackReactionReservation } from './slack/slack-reaction-reservation.accessor';
 
 type Decision = Prisma.AgentEvaluationGetPayload<{ include: { event: true } }>;
-type AdmissionContext = { requested: Decision; trigger: RuntimeTrigger };
+type AdmissionContext = { requested: Decision; trigger: RuntimeTrigger; batchId?: string };
 type Owner = { owner: Decision; ownerTrigger: RuntimeTrigger };
 
 async function admissionContext(
@@ -68,7 +68,7 @@ async function admissionContext(
       return { reason: 'BATCH_REQUIRED' };
     }
   }
-  return { requested, trigger };
+  return { requested, trigger, batchId: input.batch?.id };
 }
 
 async function firstMatchedEvaluation(
@@ -116,8 +116,8 @@ async function firstMatchedEvaluation(
       return { reason: 'EARLIER_EVALUATION_ERROR' };
     }
     if (decision.status === 'MATCHED') {
-      // Only the requested decision was fenced against a batch lease.
-      if (decision.id !== requested.id && requiresBatch(candidate)) {
+      // Immediate admission cannot select an owner that needs a batch lease.
+      if (requiresBatch(candidate)) {
         return { reason: 'BATCH_REQUIRED' };
       }
       return { owner: decision, ownerTrigger: candidate };
@@ -225,13 +225,13 @@ async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
     }
     const result = await admitMatch(tx, context);
     if (
-      input.batch &&
+      context.batchId &&
       (result.status === 'ADMITTED' ||
         result.status === 'COALESCED' ||
         result.reason === 'QUEUE_OVERFLOW')
     ) {
       await tx.agentBatch.update({
-        where: { id: input.batch.id },
+        where: { id: context.batchId },
         data: { status: 'SETTLED', leaseExpiresAt: null },
       });
     }
@@ -278,8 +278,9 @@ async function admitMatch(
     });
     return { status: 'REJECTED', reason: 'QUEUE_OVERFLOW' };
   }
+  // The validated lease already establishes a single configured trigger.
   const selected =
-    trigger.type === 'SLACK_REACTION'
+    context.batchId || trigger.type === 'SLACK_REACTION'
       ? { owner: requested, ownerTrigger: trigger }
       : await firstMatchedEvaluation(tx, requested, trigger);
   if ('reason' in selected) {

@@ -41,6 +41,17 @@ export function triggerRevisions(trigger: RuntimeTrigger): Revisions {
     activationGeneration: trigger.activationGeneration,
   };
 }
+
+/** Malformed grouping settings also exclude the immediate path. */
+export function requiresBatch(trigger: RuntimeTrigger) {
+  return (
+    trigger.type === 'SLACK_MESSAGE' &&
+    trigger.config !== null &&
+    typeof trigger.config === 'object' &&
+    Object.hasOwn(trigger.config, 'collection')
+  );
+}
+
 /** Raw durable fields: each consumer validates this projection with its boundary schema. */
 export function rawTriggerInput(trigger: RuntimeTrigger) {
   return {

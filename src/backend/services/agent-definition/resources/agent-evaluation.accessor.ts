@@ -13,6 +13,7 @@ import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   rawTriggerInput,
+  requiresBatch,
   runtimeTriggerInclude,
   sameRevisions,
   triggerRevisions,
@@ -151,15 +152,6 @@ export type EvaluationAttempt = {
   retryAfterMs?: number;
   expectedAttemptCount?: number;
 };
-/** Malformed grouping settings also exclude the immediate path. */
-export function requiresBatch(trigger: RuntimeTrigger) {
-  return (
-    trigger.type === 'SLACK_MESSAGE' &&
-    trigger.config !== null &&
-    typeof trigger.config === 'object' &&
-    Object.hasOwn(trigger.config, 'collection')
-  );
-}
 
 async function recordEvaluation(
   value: AgentEvaluationInput,

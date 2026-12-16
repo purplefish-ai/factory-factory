@@ -338,6 +338,20 @@ async function verifyChannels(tx: Tx, pending: AgentSlackPendingActivation) {
   };
 }
 
+function validatePending(
+  row: RuntimeTrigger
+): { pending: AgentSlackPendingActivation } | { reason: AgentPausedReasonCode | null } {
+  const pending = agentSlackPendingActivationSchema.safeParse(row.pendingActivation).data;
+  if (!pending || pending.activationGeneration !== row.activationGeneration) {
+    return { reason: 'ACTIVATION_EXPIRED' };
+  }
+  if ((row.type === 'SLACK_REACTION') !== Boolean(pending.reaction)) {
+    return { reason: 'SOURCE_ERROR' };
+  }
+  const reason = pauseReason(row, pending);
+  return reason === undefined ? { pending } : { reason };
+}
+
 /**
  * Applies test messages that arrived for one STARTING generation, then activates
  * it once every selected channel is verified, in one transaction that rechecks
@@ -353,21 +367,12 @@ async function completeSlack(trigger: StartingTrigger, now: Date): Promise<Slack
     if (row?.activationState !== 'STARTING' || row.activationGeneration !== trigger.generation) {
       return 'GONE';
     }
-    const parsed = agentSlackPendingActivationSchema.safeParse(row.pendingActivation);
-    if (!parsed.success || parsed.data.activationGeneration !== row.activationGeneration) {
-      await failStartingInTransaction(tx, trigger, 'ACTIVATION_EXPIRED');
+    const validation = validatePending(row);
+    if ('reason' in validation) {
+      await failStartingInTransaction(tx, trigger, validation.reason);
       return 'PAUSED';
     }
-    const pending = parsed.data;
-    const reason =
-      (row.type === 'SLACK_REACTION') !== Boolean(pending.reaction)
-        ? 'SOURCE_ERROR'
-        : pauseReason(row, pending);
-    if (reason !== undefined) {
-      await failStartingInTransaction(tx, trigger, reason);
-      return 'PAUSED';
-    }
-    return completeVerifiedChannels(tx, trigger, row, pending, now);
+    return completeVerifiedChannels(tx, trigger, row, validation.pending, now);
   });
 }
 
@@ -407,13 +412,14 @@ async function advanceVerified(tx: Tx, connectionId: string) {
     include: runtimeTriggerInclude,
   });
   for (const row of starting) {
-    const pending = agentSlackPendingActivationSchema.safeParse(row.pendingActivation).data;
+    const validation = validatePending(row);
+    if ('reason' in validation) {
+      continue;
+    }
+    const { pending } = validation;
     if (
-      pending?.receiptCursor === undefined ||
-      pending.reaction ||
-      pending.activationGeneration !== row.activationGeneration ||
-      pending.channels.some((channel) => channel.eventTs === null) ||
-      pauseReason(row, pending) !== undefined
+      pending.receiptCursor === undefined ||
+      pending.channels.some((channel) => channel.eventTs === null)
     ) {
       continue;
     }

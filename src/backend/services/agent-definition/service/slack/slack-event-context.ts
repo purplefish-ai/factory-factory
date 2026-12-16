@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { evaluationExplanations } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
 import { compareSlackTimestamps } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
-import type { AgentEventPayload } from '@/shared/agent-runtime';
+import type { BatchMessage } from '@/shared/agent-collection';
 import type { AgentBatchRole } from '@/shared/core/enums';
 import {
   slackProviderTimestampSchema,
@@ -26,10 +26,16 @@ const MAX_HISTORY_PAGES = 5;
 const CAP_NOTE = 'Slack context is capped at 100 messages and 100,000 characters.';
 const QUOTE_NOTE = 'They are context only, not the request; each message is quoted with "> ".';
 
-type SlackPayload = Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>;
+type HistoryBoundary = Pick<BatchMessage, 'channelId' | 'eventTs'>;
 type ContextItem = AgentRunInput['context'][number];
 export type SlackContextConfig = Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>['config'];
-export type SlackContextEvent = { id: string; connectionId: string; payload: SlackPayload };
+export type SlackContextEvent = {
+  id: string;
+  connectionId: string;
+  payload: BatchMessage;
+  /** The opening message selects the thread. The earliest batch member bounds all history. */
+  historyBeforeTs?: string;
+};
 export type SlackContextOutcome =
   | { status: 'RESOLVED'; context: ContextItem[] }
   | {
@@ -154,7 +160,7 @@ const slackErrors = new Map<string, () => SlackContextFailure>(
  */
 export function slackMessageItems(
   eventId: string,
-  payload: SlackPayload,
+  payload: BatchMessage,
   role?: AgentBatchRole
 ): ContextItem[] {
   const reply = payload.threadTs !== null && payload.threadTs !== payload.eventTs;
@@ -239,9 +245,13 @@ async function readContext(
   }
   const call = (method: string, query: Record<string, string>) =>
     readSlackContextPage(dependencies.request, credentials.token, method, query, signal);
-  const thread = threadTs === null ? null : await readSlackThreadContext(call, payload, threadTs);
+  const boundary = {
+    channelId: payload.channelId,
+    eventTs: event.historyBeforeTs ?? payload.eventTs,
+  };
+  const thread = threadTs === null ? null : await readSlackThreadContext(call, boundary, threadTs);
   const channel =
-    nearby > 0 ? await readChannel(call, payload, nearby, thread?.seen ?? new Set()) : null;
+    nearby > 0 ? await readChannel(call, boundary, nearby, thread?.seen ?? new Set()) : null;
   return render(event.id, payload, thread, channel);
 }
 
@@ -263,7 +273,7 @@ type ChannelRead = { messages: SlackContextMessage[]; unread: boolean };
 /** Thread pages arrive oldest first; only the newest replies before the trigger can be kept. */
 export async function readSlackThreadContext(
   call: ReadPage,
-  payload: { channelId: string; eventTs: string },
+  payload: HistoryBoundary,
   threadTs: string,
   inclusive = false
 ): Promise<ThreadRead> {
@@ -337,7 +347,7 @@ function collectThreadMessage(
 /** History pages arrive newest first, ending just before the triggering message. */
 async function readChannel(
   call: ReadPage,
-  payload: SlackPayload,
+  payload: HistoryBoundary,
   count: number,
   seen: Set<string>
 ): Promise<ChannelRead> {
@@ -458,7 +468,7 @@ export function normalizeSlackContextMessage(message: RawSlackMessage): SlackCon
  */
 function render(
   eventId: string,
-  payload: SlackPayload,
+  payload: BatchMessage,
   thread: ThreadRead | null,
   channel: ChannelRead | null
 ): ContextItem[] {
@@ -562,6 +572,6 @@ function cut(text: string, end: number) {
   return code >= 0xd8_00 && code <= 0xdb_ff ? end - 1 : end;
 }
 
-function threadUrl(payload: SlackPayload) {
+function threadUrl(payload: BatchMessage) {
   return `https://slack.com/archives/${encodeURIComponent(payload.channelId)}/p${(payload.threadTs ?? payload.eventTs).replace('.', '')}`;
 }
