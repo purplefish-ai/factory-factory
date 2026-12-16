@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { SlackSocketHandlers } from '@/backend/services/agent-definition';
+import { validatedIntent } from '@/backend/testing/agent-validated-intent.test-support';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -13,9 +14,10 @@ let connectionId: string;
 let enabled: boolean;
 let sockets: Array<{ token: string; handlers: SlackSocketHandlers; disconnects: number }>;
 
-function intake() {
+function intake(registered = false) {
   return orchestrator.createSlackIntake(
     () => ({
+      slackFollowupRouting: { persistThreadReply: () => Promise.resolve(registered) },
       slackConnectionService: {
         getAppCredentials: (id) =>
           Promise.resolve({
@@ -61,6 +63,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
+  await db.prisma.agentEvent.deleteMany();
   await db.prisma.agentConnection.deleteMany();
   await db.prisma.project.deleteMany();
   const project = await db.prisma.project.create({
@@ -144,4 +147,60 @@ it('opens no Slack connection while the intake gate is off', async () => {
   expect(jobRunner.isRunning('agent-slack-intake')).toBe(true);
   expect(sockets).toEqual([]);
   await runtime.stop();
+});
+
+it('acknowledges durable membership and leaves registered replies with follow-up routing', async () => {
+  enabled = true;
+  const appId = `A-${connectionId}`;
+  await db.prisma.agentDefinition.updateMany({ data: { validatedIntent: validatedIntent() } });
+  await db.prisma.agentConnection.update({ where: { id: connectionId }, data: { appId } });
+  await db.prisma.agentTrigger.updateMany({
+    data: {
+      activationGeneration: 1,
+      activationBoundary: {
+        provider: 'SLACK',
+        workspaceId: 'T1',
+        appId,
+        channels: [{ channelId: 'C1', eventTs: '1.0' }],
+      },
+      config: {
+        version: 1,
+        channelIds: ['C1'],
+        collection: { groupBy: 'THREAD', quietSeconds: 15, maxSeconds: 120 },
+      },
+    },
+  });
+  const runtime = intake(true);
+  runtime.start();
+  await jobRunner.waitForCurrentRun('agent-slack-intake');
+  const root = Math.floor(Date.now() / 1000);
+  const acknowledgements: number[] = [];
+  try {
+    for (const reply of [false, true, false]) {
+      await sockets[0]?.handlers.onEnvelope({
+        type: 'events_api',
+        body: {
+          team_id: 'T1',
+          api_app_id: appId,
+          type: 'event_callback',
+          event_id: reply ? 'reply' : 'seed',
+          event: {
+            type: 'message',
+            channel: 'C1',
+            user: 'U1',
+            text: 'Help',
+            ts: reply ? `${root}.2` : `${root}.1`,
+            ...(reply ? { thread_ts: `${root}.1` } : {}),
+          },
+        },
+        ack: async () => {
+          acknowledgements.push(await db.prisma.agentBatchEvent.count());
+        },
+      });
+    }
+    expect(acknowledgements).toEqual([1, 1, 1]);
+    expect(await db.prisma.agentEvent.count()).toBe(1);
+  } finally {
+    await runtime.stop();
+  }
 });

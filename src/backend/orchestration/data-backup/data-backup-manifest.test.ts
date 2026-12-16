@@ -32,6 +32,16 @@ it('declares question response and Claude profile recovery in the current manife
         status: 'EXCLUDED',
         limitation: 'Slack thread reply inbox and dispatch authority absent.',
       },
+      {
+        model: 'AgentBatch',
+        status: 'EXCLUDED',
+        limitation: 'Slack collection state and worker leases absent.',
+      },
+      {
+        model: 'AgentBatchEvent',
+        status: 'EXCLUDED',
+        limitation: 'Slack batch membership absent.',
+      },
       ...fixed.meta.recovery.coverage,
       {
         model: 'ClaudeAccount',
@@ -101,6 +111,18 @@ it('accepts question-response backups with Slack reaction models and no follow-u
     recoveryMetadataSchema.safeParse({
       ...manifest,
       coverage: manifest.coverage.filter(({ model }) => model !== 'AgentSlackFollowup'),
+    }).success
+  ).toBe(true);
+});
+
+it('accepts prior backups without batch history and rejects incomplete batch classifications', () => {
+  const manifest = createBaseRecoveryManifest();
+  const coverage = manifest.coverage.filter(({ model }) => model !== 'AgentBatch');
+  expect(recoveryMetadataSchema.safeParse({ ...manifest, coverage }).success).toBe(false);
+  expect(
+    recoveryMetadataSchema.safeParse({
+      ...manifest,
+      coverage: coverage.filter(({ model }) => model !== 'AgentBatchEvent'),
     }).success
   ).toBe(true);
 });

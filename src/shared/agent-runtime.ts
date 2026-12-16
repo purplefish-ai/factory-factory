@@ -162,6 +162,8 @@ export const agentSlackPendingActivationSchema = z.strictObject({
   workspaceId: id,
   appId: id,
   nonce: agentSlackVerificationCodeSchema,
+  // Grouped messages only. The last examined receipt for this generation.
+  receiptCursor: z.number().int().nonnegative().optional(),
   reaction: z
     .strictObject({
       emoji: slackEmojiNameSchema,

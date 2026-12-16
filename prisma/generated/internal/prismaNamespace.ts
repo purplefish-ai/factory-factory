@@ -431,6 +431,8 @@ export const ModelName = {
   AgentSourceHead: 'AgentSourceHead',
   AgentSourceBaseline: 'AgentSourceBaseline',
   AgentEvent: 'AgentEvent',
+  AgentBatch: 'AgentBatch',
+  AgentBatchEvent: 'AgentBatchEvent',
   AgentEvaluation: 'AgentEvaluation',
   AgentInitialDelivery: 'AgentInitialDelivery',
   PeriodicTask: 'PeriodicTask',
@@ -455,7 +457,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
+    modelProps: "project" | "decisionLog" | "workspace" | "workspaceMetadata" | "workspacePR" | "workspacePRMonitoring" | "workspacePRDedicatedSession" | "workspacePRDelivery" | "workspacePREvent" | "workspacePRDiscovery" | "workspaceRunScript" | "codexAccount" | "claudeAccount" | "agentSession" | "sessionQuestionResponse" | "sessionLifecycleEvent" | "terminalSession" | "closedSession" | "userSettings" | "agentDefinition" | "agentProposal" | "agentConnection" | "agentSlackVerificationTarget" | "agentTrigger" | "agentRun" | "agentSlackThreadBinding" | "agentSlackDelivery" | "agentSlackFollowup" | "agentSourceState" | "agentSourcePage" | "agentSourceCheckpoint" | "agentSourceHead" | "agentSourceBaseline" | "agentEvent" | "agentBatch" | "agentBatchEvent" | "agentEvaluation" | "agentInitialDelivery" | "periodicTask" | "periodicTaskExecution" | "workspaceNotification" | "workspaceMailState" | "workspaceLaunchOrigin" | "agentSessionLaunchOrigin" | "workspaceChildOrigin"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2975,6 +2977,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AgentBatch: {
+      payload: Prisma.$AgentBatchPayload<ExtArgs>
+      fields: Prisma.AgentBatchFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentBatchFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentBatchFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentBatchFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentBatchFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        findMany: {
+          args: Prisma.AgentBatchFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>[]
+        }
+        create: {
+          args: Prisma.AgentBatchCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        createMany: {
+          args: Prisma.AgentBatchCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentBatchCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentBatchDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        update: {
+          args: Prisma.AgentBatchUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentBatchDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentBatchUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentBatchUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentBatchUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentBatchAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentBatch>
+        }
+        groupBy: {
+          args: Prisma.AgentBatchGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBatchGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentBatchCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBatchCountAggregateOutputType> | number
+        }
+      }
+    }
+    AgentBatchEvent: {
+      payload: Prisma.$AgentBatchEventPayload<ExtArgs>
+      fields: Prisma.AgentBatchEventFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AgentBatchEventFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AgentBatchEventFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        findFirst: {
+          args: Prisma.AgentBatchEventFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AgentBatchEventFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        findMany: {
+          args: Prisma.AgentBatchEventFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>[]
+        }
+        create: {
+          args: Prisma.AgentBatchEventCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        createMany: {
+          args: Prisma.AgentBatchEventCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AgentBatchEventCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>[]
+        }
+        delete: {
+          args: Prisma.AgentBatchEventDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        update: {
+          args: Prisma.AgentBatchEventUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        deleteMany: {
+          args: Prisma.AgentBatchEventDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AgentBatchEventUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AgentBatchEventUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>[]
+        }
+        upsert: {
+          args: Prisma.AgentBatchEventUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AgentBatchEventPayload>
+        }
+        aggregate: {
+          args: Prisma.AgentBatchEventAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAgentBatchEvent>
+        }
+        groupBy: {
+          args: Prisma.AgentBatchEventGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBatchEventGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AgentBatchEventCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AgentBatchEventCountAggregateOutputType> | number
+        }
+      }
+    }
     AgentEvaluation: {
       payload: Prisma.$AgentEvaluationPayload<ExtArgs>
       fields: Prisma.AgentEvaluationFieldRefs
@@ -4314,6 +4464,7 @@ export const AgentEventScalarFieldEnum = {
   connectionId: 'connectionId',
   providerEventId: 'providerEventId',
   sourceOrder: 'sourceOrder',
+  slackReceiptOrder: 'slackReceiptOrder',
   sourceEpoch: 'sourceEpoch',
   payload: 'payload',
   occurredAt: 'occurredAt',
@@ -4324,6 +4475,49 @@ export const AgentEventScalarFieldEnum = {
 } as const
 
 export type AgentEventScalarFieldEnum = (typeof AgentEventScalarFieldEnum)[keyof typeof AgentEventScalarFieldEnum]
+
+
+export const AgentBatchScalarFieldEnum = {
+  id: 'id',
+  agentDefinitionId: 'agentDefinitionId',
+  triggerId: 'triggerId',
+  connectionId: 'connectionId',
+  definitionRevision: 'definitionRevision',
+  triggerRevision: 'triggerRevision',
+  activationGeneration: 'activationGeneration',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  policy: 'policy',
+  partition: 'partition',
+  openingEventId: 'openingEventId',
+  firstReceivedAt: 'firstReceivedAt',
+  lastReceivedAt: 'lastReceivedAt',
+  readyAt: 'readyAt',
+  maximumAt: 'maximumAt',
+  memberCount: 'memberCount',
+  characterCount: 'characterCount',
+  status: 'status',
+  closedAt: 'closedAt',
+  closeReason: 'closeReason',
+  leaseExpiresAt: 'leaseExpiresAt',
+  leaseGeneration: 'leaseGeneration',
+  evaluationId: 'evaluationId'
+} as const
+
+export type AgentBatchScalarFieldEnum = (typeof AgentBatchScalarFieldEnum)[keyof typeof AgentBatchScalarFieldEnum]
+
+
+export const AgentBatchEventScalarFieldEnum = {
+  batchId: 'batchId',
+  triggerId: 'triggerId',
+  connectionId: 'connectionId',
+  eventId: 'eventId',
+  position: 'position',
+  role: 'role'
+} as const
+
+export type AgentBatchEventScalarFieldEnum = (typeof AgentBatchEventScalarFieldEnum)[keyof typeof AgentBatchEventScalarFieldEnum]
 
 
 export const AgentEvaluationScalarFieldEnum = {
@@ -4712,6 +4906,27 @@ export type EnumAgentLaunchPhaseFieldRefInput<$PrismaModel> = FieldRefInputType<
 
 
 /**
+ * Reference to a field of type 'AgentBatchStatus'
+ */
+export type EnumAgentBatchStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentBatchStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentBatchCloseReason'
+ */
+export type EnumAgentBatchCloseReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentBatchCloseReason'>
+    
+
+
+/**
+ * Reference to a field of type 'AgentBatchRole'
+ */
+export type EnumAgentBatchRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentBatchRole'>
+    
+
+
+/**
  * Reference to a field of type 'AgentEvaluationStatus'
  */
 export type EnumAgentEvaluationStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AgentEvaluationStatus'>
@@ -4930,6 +5145,8 @@ export type GlobalOmitConfig = {
   agentSourceHead?: Prisma.AgentSourceHeadOmit
   agentSourceBaseline?: Prisma.AgentSourceBaselineOmit
   agentEvent?: Prisma.AgentEventOmit
+  agentBatch?: Prisma.AgentBatchOmit
+  agentBatchEvent?: Prisma.AgentBatchEventOmit
   agentEvaluation?: Prisma.AgentEvaluationOmit
   agentInitialDelivery?: Prisma.AgentInitialDeliveryOmit
   periodicTask?: Prisma.PeriodicTaskOmit

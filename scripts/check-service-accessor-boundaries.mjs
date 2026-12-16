@@ -91,6 +91,10 @@ const ACCESSOR_POLICIES = {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/agent-event.accessor',
   },
+  agentBatchAccessor: {
+    owner: 'agent-definition',
+    module: 'src/backend/services/agent-definition/resources/agent-batch.accessor',
+  },
   agentEvaluationCandidatesAccessor: {
     owner: 'agent-definition',
     module: 'src/backend/services/agent-definition/resources/agent-evaluation-candidates.accessor',

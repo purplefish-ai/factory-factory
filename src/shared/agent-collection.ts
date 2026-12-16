@@ -1,4 +1,5 @@
 import type { AgentEventPayload } from './agent-runtime';
+import type { AgentBatchRole } from './core/enums';
 import type { AgentTriggerInput } from './schemas/agent-definition.schema';
 
 export type SlackCollection = NonNullable<
@@ -7,7 +8,7 @@ export type SlackCollection = NonNullable<
 export type BatchMessage = Extract<AgentEventPayload, { provider: 'SLACK'; action: 'message' }>;
 export type BatchSubject = {
   kind: 'SLACK_BATCH';
-  messages: { role: 'TRIGGER' | 'CONTINUATION'; text: string }[];
+  messages: { role: AgentBatchRole; text: string }[];
 };
 
 export function collectionFor(trigger: AgentTriggerInput): SlackCollection | undefined {
@@ -31,4 +32,22 @@ export function partition(message: BatchMessage, mode: SlackCollection['groupBy'
 /** Exclusive membership deadline, based on ledger receipt times in milliseconds. */
 export function readyAt(firstMs: number, lastMs: number, policy: SlackCollection): number {
   return Math.min(lastMs + policy.quietSeconds * 1000, firstMs + policy.maxSeconds * 1000);
+}
+
+/**
+ * A person's message that shares files or also sends a thread reply to the channel is stored
+ * like an ordinary message, text only; the files themselves are never stored or fetched, so a
+ * file share without a comment carries nothing to act on and is ignored.
+ */
+export const slackHumanSubtypes = ['file_share', 'thread_broadcast'] as const;
+
+export function isOrdinarySlackMessage(message: BatchMessage) {
+  return (
+    message.actorType === 'HUMAN' &&
+    (message.subtype === null || slackHumanSubtypes.some((type) => type === message.subtype))
+  );
+}
+
+export function matchesSlackLiteral(message: BatchMessage, literal?: string) {
+  return !literal || message.text.toLowerCase().includes(literal.toLowerCase());
 }

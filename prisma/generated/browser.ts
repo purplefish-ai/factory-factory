@@ -230,6 +230,17 @@ export type AgentSourceBaseline = Prisma.AgentSourceBaselineModel
  */
 export type AgentEvent = Prisma.AgentEventModel
 /**
+ * Model AgentBatch
+ * The trigger can change connection. Only the frozen event owns the source FK.
+ * SQLite also enforces one collecting batch per revision, activation and partition.
+ */
+export type AgentBatch = Prisma.AgentBatchModel
+/**
+ * Model AgentBatchEvent
+ * 
+ */
+export type AgentBatchEvent = Prisma.AgentBatchEventModel
+/**
  * Model AgentEvaluation
  * 
  */

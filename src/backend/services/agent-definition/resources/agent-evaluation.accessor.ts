@@ -9,6 +9,7 @@ import {
   type AgentRuntimeReason,
 } from '@/shared/agent-runtime';
 import { type AgentEvent, type AgentEvaluation, Prisma } from '@prisma-gen/client';
+import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   rawTriggerInput,
@@ -45,22 +46,25 @@ function evaluationFence(
   }
   return null;
 }
+function nonDispatchingSnapshot(input: Evaluation, event: AgentEvent, trigger: RuntimeTrigger) {
+  const snapshot = {
+    version: 1,
+    kind: 'NON_DISPATCHING',
+    definition: {
+      name: trigger.agentDefinition.name,
+      instructions: trigger.agentDefinition.instructions,
+      isEnabled: trigger.agentDefinition.isEnabled,
+      executionConfig: trigger.agentDefinition.executionConfig,
+    },
+    trigger: rawTriggerInput(trigger),
+    input: { ...input.input, eventId: event.id },
+  };
+  agentEvaluationFailureSnapshotSchema.parse(snapshot);
+  return snapshot;
+}
 function evaluationSnapshot(input: Evaluation, event: AgentEvent, trigger: RuntimeTrigger) {
   if (input.status !== 'MATCHED') {
-    const snapshot = {
-      version: 1,
-      kind: 'NON_DISPATCHING',
-      definition: {
-        name: trigger.agentDefinition.name,
-        instructions: trigger.agentDefinition.instructions,
-        isEnabled: trigger.agentDefinition.isEnabled,
-        executionConfig: trigger.agentDefinition.executionConfig,
-      },
-      trigger: rawTriggerInput(trigger),
-      input: { ...input.input, eventId: event.id },
-    };
-    agentEvaluationFailureSnapshotSchema.parse(snapshot);
-    return { success: true as const, data: snapshot };
+    return { success: true as const, data: nonDispatchingSnapshot(input, event, trigger) };
   }
   const definition = trigger.agentDefinition;
   return agentEvaluationSnapshotSchema.safeParse({
@@ -117,6 +121,27 @@ async function persistEvaluation(
       expiresAt: event.payloadExpiresAt,
     },
   });
+}
+
+// Intake has already fenced the trigger and owns this new event/trigger pair.
+export async function recordOpeningMiss(
+  tx: Prisma.TransactionClient,
+  trigger: RuntimeTrigger,
+  event: AgentEvent
+) {
+  const input = agentEvaluationInputSchema.parse({
+    eventId: event.id,
+    triggerId: trigger.id,
+    agentDefinitionId: trigger.agentDefinitionId,
+    ...triggerRevisions(trigger),
+    status: 'SKIPPED',
+    reasonCode: 'TEXT_MISMATCH',
+    explanation: evaluationExplanations.textMismatch,
+    executionConfig: { version: 1 },
+    input: { version: 1, eventId: event.id },
+  });
+  const snapshot = nonDispatchingSnapshot(input, event, trigger);
+  return persistEvaluation(tx, input, event, trigger, snapshot, null);
 }
 
 export type EvaluationAttempt = {

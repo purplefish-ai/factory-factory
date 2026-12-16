@@ -30,6 +30,9 @@ async function pending(cursor: EvaluationCursor | null) {
     FROM AgentTrigger t JOIN AgentEvent e ON e.connectionId = t.connectionId
     WHERE t.type != 'SCHEDULE' AND t.activationState != 'STARTING'
       AND e.payload IS NOT NULL
+      AND (t.type != 'SLACK_MESSAGE' OR CASE WHEN json_valid(t.config, 9)
+        THEN json_type(t.config, '$.collection') IS NULL ELSE 0 END)
+      AND NOT EXISTS (SELECT 1 FROM AgentBatchEvent m WHERE m.triggerId = t.id AND m.eventId = e.id)
       AND ((t.isConfigured = 1
           AND ((t.type = 'GITHUB_ISSUE' AND e.sourceOrder IS NOT NULL)
             OR (t.type = 'SLACK_MESSAGE' AND CASE WHEN json_valid(e.payload, 9) THEN json_extract(e.payload, '$.action') IS NOT 'reaction_added' ELSE 1 END)
@@ -63,6 +66,15 @@ async function pending(cursor: EvaluationCursor | null) {
     const trigger = triggersById.get(row.triggerId);
     const event = eventsById.get(row.eventId);
     const evaluation = evaluationsByPair.get(JSON.stringify([row.triggerId, row.eventId])) ?? null;
+    // A policy edit can commit between the keyset query and bulk hydration.
+    if (
+      trigger?.type === 'SLACK_MESSAGE' &&
+      trigger.config &&
+      typeof trigger.config === 'object' &&
+      Object.hasOwn(trigger.config, 'collection')
+    ) {
+      continue;
+    }
     if (trigger && event) {
       candidates.push({ trigger, event, evaluation });
     }

@@ -28,11 +28,13 @@ export type AggregateAgentEvent = {
 
 export type AgentEventAvgAggregateOutputType = {
   sourceOrder: number | null
+  slackReceiptOrder: number | null
   sourceEpoch: number | null
 }
 
 export type AgentEventSumAggregateOutputType = {
   sourceOrder: number | null
+  slackReceiptOrder: number | null
   sourceEpoch: number | null
 }
 
@@ -41,6 +43,7 @@ export type AgentEventMinAggregateOutputType = {
   connectionId: string | null
   providerEventId: string | null
   sourceOrder: number | null
+  slackReceiptOrder: number | null
   sourceEpoch: number | null
   occurredAt: Date | null
   observedAt: Date | null
@@ -54,6 +57,7 @@ export type AgentEventMaxAggregateOutputType = {
   connectionId: string | null
   providerEventId: string | null
   sourceOrder: number | null
+  slackReceiptOrder: number | null
   sourceEpoch: number | null
   occurredAt: Date | null
   observedAt: Date | null
@@ -67,6 +71,7 @@ export type AgentEventCountAggregateOutputType = {
   connectionId: number
   providerEventId: number
   sourceOrder: number
+  slackReceiptOrder: number
   sourceEpoch: number
   payload: number
   occurredAt: number
@@ -80,11 +85,13 @@ export type AgentEventCountAggregateOutputType = {
 
 export type AgentEventAvgAggregateInputType = {
   sourceOrder?: true
+  slackReceiptOrder?: true
   sourceEpoch?: true
 }
 
 export type AgentEventSumAggregateInputType = {
   sourceOrder?: true
+  slackReceiptOrder?: true
   sourceEpoch?: true
 }
 
@@ -93,6 +100,7 @@ export type AgentEventMinAggregateInputType = {
   connectionId?: true
   providerEventId?: true
   sourceOrder?: true
+  slackReceiptOrder?: true
   sourceEpoch?: true
   occurredAt?: true
   observedAt?: true
@@ -106,6 +114,7 @@ export type AgentEventMaxAggregateInputType = {
   connectionId?: true
   providerEventId?: true
   sourceOrder?: true
+  slackReceiptOrder?: true
   sourceEpoch?: true
   occurredAt?: true
   observedAt?: true
@@ -119,6 +128,7 @@ export type AgentEventCountAggregateInputType = {
   connectionId?: true
   providerEventId?: true
   sourceOrder?: true
+  slackReceiptOrder?: true
   sourceEpoch?: true
   payload?: true
   occurredAt?: true
@@ -220,6 +230,7 @@ export type AgentEventGroupByOutputType = {
   connectionId: string
   providerEventId: string
   sourceOrder: number | null
+  slackReceiptOrder: number | null
   sourceEpoch: number
   payload: runtime.JsonValue | null
   occurredAt: Date
@@ -257,6 +268,7 @@ export type AgentEventWhereInput = {
   connectionId?: Prisma.StringFilter<"AgentEvent"> | string
   providerEventId?: Prisma.StringFilter<"AgentEvent"> | string
   sourceOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
+  slackReceiptOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
   sourceEpoch?: Prisma.IntFilter<"AgentEvent"> | number
   payload?: Prisma.JsonNullableFilter<"AgentEvent">
   occurredAt?: Prisma.DateTimeFilter<"AgentEvent"> | Date | string
@@ -267,6 +279,8 @@ export type AgentEventWhereInput = {
   connection?: Prisma.XOR<Prisma.AgentConnectionScalarRelationFilter, Prisma.AgentConnectionWhereInput>
   evaluations?: Prisma.AgentEvaluationListRelationFilter
   runs?: Prisma.AgentRunListRelationFilter
+  openedBatches?: Prisma.AgentBatchListRelationFilter
+  memberships?: Prisma.AgentBatchEventListRelationFilter
 }
 
 export type AgentEventOrderByWithRelationInput = {
@@ -274,6 +288,7 @@ export type AgentEventOrderByWithRelationInput = {
   connectionId?: Prisma.SortOrder
   providerEventId?: Prisma.SortOrder
   sourceOrder?: Prisma.SortOrderInput | Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
   payload?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
@@ -284,11 +299,14 @@ export type AgentEventOrderByWithRelationInput = {
   connection?: Prisma.AgentConnectionOrderByWithRelationInput
   evaluations?: Prisma.AgentEvaluationOrderByRelationAggregateInput
   runs?: Prisma.AgentRunOrderByRelationAggregateInput
+  openedBatches?: Prisma.AgentBatchOrderByRelationAggregateInput
+  memberships?: Prisma.AgentBatchEventOrderByRelationAggregateInput
 }
 
 export type AgentEventWhereUniqueInput = Prisma.AtLeast<{
   id?: string
   connectionId_providerEventId?: Prisma.AgentEventConnectionIdProviderEventIdCompoundUniqueInput
+  connectionId_slackReceiptOrder?: Prisma.AgentEventConnectionIdSlackReceiptOrderCompoundUniqueInput
   connectionId_sourceOrder?: Prisma.AgentEventConnectionIdSourceOrderCompoundUniqueInput
   id_connectionId?: Prisma.AgentEventIdConnectionIdCompoundUniqueInput
   AND?: Prisma.AgentEventWhereInput | Prisma.AgentEventWhereInput[]
@@ -297,6 +315,7 @@ export type AgentEventWhereUniqueInput = Prisma.AtLeast<{
   connectionId?: Prisma.StringFilter<"AgentEvent"> | string
   providerEventId?: Prisma.StringFilter<"AgentEvent"> | string
   sourceOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
+  slackReceiptOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
   sourceEpoch?: Prisma.IntFilter<"AgentEvent"> | number
   payload?: Prisma.JsonNullableFilter<"AgentEvent">
   occurredAt?: Prisma.DateTimeFilter<"AgentEvent"> | Date | string
@@ -307,13 +326,16 @@ export type AgentEventWhereUniqueInput = Prisma.AtLeast<{
   connection?: Prisma.XOR<Prisma.AgentConnectionScalarRelationFilter, Prisma.AgentConnectionWhereInput>
   evaluations?: Prisma.AgentEvaluationListRelationFilter
   runs?: Prisma.AgentRunListRelationFilter
-}, "id" | "connectionId_providerEventId" | "connectionId_sourceOrder" | "id_connectionId">
+  openedBatches?: Prisma.AgentBatchListRelationFilter
+  memberships?: Prisma.AgentBatchEventListRelationFilter
+}, "id" | "connectionId_providerEventId" | "connectionId_slackReceiptOrder" | "connectionId_sourceOrder" | "id_connectionId">
 
 export type AgentEventOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   connectionId?: Prisma.SortOrder
   providerEventId?: Prisma.SortOrder
   sourceOrder?: Prisma.SortOrderInput | Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrderInput | Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
   payload?: Prisma.SortOrderInput | Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
@@ -336,6 +358,7 @@ export type AgentEventScalarWhereWithAggregatesInput = {
   connectionId?: Prisma.StringWithAggregatesFilter<"AgentEvent"> | string
   providerEventId?: Prisma.StringWithAggregatesFilter<"AgentEvent"> | string
   sourceOrder?: Prisma.IntNullableWithAggregatesFilter<"AgentEvent"> | number | null
+  slackReceiptOrder?: Prisma.IntNullableWithAggregatesFilter<"AgentEvent"> | number | null
   sourceEpoch?: Prisma.IntWithAggregatesFilter<"AgentEvent"> | number
   payload?: Prisma.JsonNullableWithAggregatesFilter<"AgentEvent">
   occurredAt?: Prisma.DateTimeWithAggregatesFilter<"AgentEvent"> | Date | string
@@ -349,6 +372,7 @@ export type AgentEventCreateInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -359,6 +383,8 @@ export type AgentEventCreateInput = {
   connection: Prisma.AgentConnectionCreateNestedOneWithoutEventsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutEventInput
   runs?: Prisma.AgentRunCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventUncheckedCreateInput = {
@@ -366,6 +392,7 @@ export type AgentEventUncheckedCreateInput = {
   connectionId: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -375,12 +402,15 @@ export type AgentEventUncheckedCreateInput = {
   createdAt?: Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutEventInput
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventUncheckedCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -391,6 +421,8 @@ export type AgentEventUpdateInput = {
   connection?: Prisma.AgentConnectionUpdateOneRequiredWithoutEventsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutEventNestedInput
   runs?: Prisma.AgentRunUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventUncheckedUpdateInput = {
@@ -398,6 +430,7 @@ export type AgentEventUncheckedUpdateInput = {
   connectionId?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -407,6 +440,8 @@ export type AgentEventUncheckedUpdateInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutEventNestedInput
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUncheckedUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUncheckedUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventCreateManyInput = {
@@ -414,6 +449,7 @@ export type AgentEventCreateManyInput = {
   connectionId: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -427,6 +463,7 @@ export type AgentEventUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -441,6 +478,7 @@ export type AgentEventUncheckedUpdateManyInput = {
   connectionId?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -470,6 +508,11 @@ export type AgentEventConnectionIdProviderEventIdCompoundUniqueInput = {
   providerEventId: string
 }
 
+export type AgentEventConnectionIdSlackReceiptOrderCompoundUniqueInput = {
+  connectionId: string
+  slackReceiptOrder: number
+}
+
 export type AgentEventConnectionIdSourceOrderCompoundUniqueInput = {
   connectionId: string
   sourceOrder: number
@@ -485,6 +528,7 @@ export type AgentEventCountOrderByAggregateInput = {
   connectionId?: Prisma.SortOrder
   providerEventId?: Prisma.SortOrder
   sourceOrder?: Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
   payload?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
@@ -496,6 +540,7 @@ export type AgentEventCountOrderByAggregateInput = {
 
 export type AgentEventAvgOrderByAggregateInput = {
   sourceOrder?: Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
 }
 
@@ -504,6 +549,7 @@ export type AgentEventMaxOrderByAggregateInput = {
   connectionId?: Prisma.SortOrder
   providerEventId?: Prisma.SortOrder
   sourceOrder?: Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   observedAt?: Prisma.SortOrder
@@ -517,6 +563,7 @@ export type AgentEventMinOrderByAggregateInput = {
   connectionId?: Prisma.SortOrder
   providerEventId?: Prisma.SortOrder
   sourceOrder?: Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
   occurredAt?: Prisma.SortOrder
   observedAt?: Prisma.SortOrder
@@ -527,6 +574,7 @@ export type AgentEventMinOrderByAggregateInput = {
 
 export type AgentEventSumOrderByAggregateInput = {
   sourceOrder?: Prisma.SortOrder
+  slackReceiptOrder?: Prisma.SortOrder
   sourceEpoch?: Prisma.SortOrder
 }
 
@@ -593,6 +641,34 @@ export type AgentEventUpdateOneWithoutRunsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.AgentEventUpdateToOneWithWhereWithoutRunsInput, Prisma.AgentEventUpdateWithoutRunsInput>, Prisma.AgentEventUncheckedUpdateWithoutRunsInput>
 }
 
+export type AgentEventCreateNestedOneWithoutOpenedBatchesInput = {
+  create?: Prisma.XOR<Prisma.AgentEventCreateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedCreateWithoutOpenedBatchesInput>
+  connectOrCreate?: Prisma.AgentEventCreateOrConnectWithoutOpenedBatchesInput
+  connect?: Prisma.AgentEventWhereUniqueInput
+}
+
+export type AgentEventUpdateOneRequiredWithoutOpenedBatchesNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentEventCreateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedCreateWithoutOpenedBatchesInput>
+  connectOrCreate?: Prisma.AgentEventCreateOrConnectWithoutOpenedBatchesInput
+  upsert?: Prisma.AgentEventUpsertWithoutOpenedBatchesInput
+  connect?: Prisma.AgentEventWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentEventUpdateToOneWithWhereWithoutOpenedBatchesInput, Prisma.AgentEventUpdateWithoutOpenedBatchesInput>, Prisma.AgentEventUncheckedUpdateWithoutOpenedBatchesInput>
+}
+
+export type AgentEventCreateNestedOneWithoutMembershipsInput = {
+  create?: Prisma.XOR<Prisma.AgentEventCreateWithoutMembershipsInput, Prisma.AgentEventUncheckedCreateWithoutMembershipsInput>
+  connectOrCreate?: Prisma.AgentEventCreateOrConnectWithoutMembershipsInput
+  connect?: Prisma.AgentEventWhereUniqueInput
+}
+
+export type AgentEventUpdateOneRequiredWithoutMembershipsNestedInput = {
+  create?: Prisma.XOR<Prisma.AgentEventCreateWithoutMembershipsInput, Prisma.AgentEventUncheckedCreateWithoutMembershipsInput>
+  connectOrCreate?: Prisma.AgentEventCreateOrConnectWithoutMembershipsInput
+  upsert?: Prisma.AgentEventUpsertWithoutMembershipsInput
+  connect?: Prisma.AgentEventWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgentEventUpdateToOneWithWhereWithoutMembershipsInput, Prisma.AgentEventUpdateWithoutMembershipsInput>, Prisma.AgentEventUncheckedUpdateWithoutMembershipsInput>
+}
+
 export type AgentEventCreateNestedOneWithoutEvaluationsInput = {
   create?: Prisma.XOR<Prisma.AgentEventCreateWithoutEvaluationsInput, Prisma.AgentEventUncheckedCreateWithoutEvaluationsInput>
   connectOrCreate?: Prisma.AgentEventCreateOrConnectWithoutEvaluationsInput
@@ -611,6 +687,7 @@ export type AgentEventCreateWithoutConnectionInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -620,12 +697,15 @@ export type AgentEventCreateWithoutConnectionInput = {
   createdAt?: Date | string
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutEventInput
   runs?: Prisma.AgentRunCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventUncheckedCreateWithoutConnectionInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -635,6 +715,8 @@ export type AgentEventUncheckedCreateWithoutConnectionInput = {
   createdAt?: Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutEventInput
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventUncheckedCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventCreateOrConnectWithoutConnectionInput = {
@@ -670,6 +752,7 @@ export type AgentEventScalarWhereInput = {
   connectionId?: Prisma.StringFilter<"AgentEvent"> | string
   providerEventId?: Prisma.StringFilter<"AgentEvent"> | string
   sourceOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
+  slackReceiptOrder?: Prisma.IntNullableFilter<"AgentEvent"> | number | null
   sourceEpoch?: Prisma.IntFilter<"AgentEvent"> | number
   payload?: Prisma.JsonNullableFilter<"AgentEvent">
   occurredAt?: Prisma.DateTimeFilter<"AgentEvent"> | Date | string
@@ -683,6 +766,7 @@ export type AgentEventCreateWithoutRunsInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -692,6 +776,8 @@ export type AgentEventCreateWithoutRunsInput = {
   createdAt?: Date | string
   connection: Prisma.AgentConnectionCreateNestedOneWithoutEventsInput
   evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventUncheckedCreateWithoutRunsInput = {
@@ -699,6 +785,7 @@ export type AgentEventUncheckedCreateWithoutRunsInput = {
   connectionId: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -707,6 +794,8 @@ export type AgentEventUncheckedCreateWithoutRunsInput = {
   identityExpiresAt: Date | string
   createdAt?: Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventUncheckedCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventCreateOrConnectWithoutRunsInput = {
@@ -729,6 +818,7 @@ export type AgentEventUpdateWithoutRunsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -738,6 +828,8 @@ export type AgentEventUpdateWithoutRunsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   connection?: Prisma.AgentConnectionUpdateOneRequiredWithoutEventsNestedInput
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventUncheckedUpdateWithoutRunsInput = {
@@ -745,6 +837,7 @@ export type AgentEventUncheckedUpdateWithoutRunsInput = {
   connectionId?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -753,12 +846,191 @@ export type AgentEventUncheckedUpdateWithoutRunsInput = {
   identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUncheckedUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUncheckedUpdateManyWithoutEventNestedInput
+}
+
+export type AgentEventCreateWithoutOpenedBatchesInput = {
+  id?: string
+  providerEventId: string
+  sourceOrder?: number | null
+  slackReceiptOrder?: number | null
+  sourceEpoch?: number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt: Date | string
+  observedAt: Date | string
+  payloadExpiresAt: Date | string
+  identityExpiresAt: Date | string
+  createdAt?: Date | string
+  connection: Prisma.AgentConnectionCreateNestedOneWithoutEventsInput
+  evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutEventInput
+  runs?: Prisma.AgentRunCreateNestedManyWithoutEventInput
+  memberships?: Prisma.AgentBatchEventCreateNestedManyWithoutEventInput
+}
+
+export type AgentEventUncheckedCreateWithoutOpenedBatchesInput = {
+  id?: string
+  connectionId: string
+  providerEventId: string
+  sourceOrder?: number | null
+  slackReceiptOrder?: number | null
+  sourceEpoch?: number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt: Date | string
+  observedAt: Date | string
+  payloadExpiresAt: Date | string
+  identityExpiresAt: Date | string
+  createdAt?: Date | string
+  evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutEventInput
+  runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutEventInput
+  memberships?: Prisma.AgentBatchEventUncheckedCreateNestedManyWithoutEventInput
+}
+
+export type AgentEventCreateOrConnectWithoutOpenedBatchesInput = {
+  where: Prisma.AgentEventWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentEventCreateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedCreateWithoutOpenedBatchesInput>
+}
+
+export type AgentEventUpsertWithoutOpenedBatchesInput = {
+  update: Prisma.XOR<Prisma.AgentEventUpdateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedUpdateWithoutOpenedBatchesInput>
+  create: Prisma.XOR<Prisma.AgentEventCreateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedCreateWithoutOpenedBatchesInput>
+  where?: Prisma.AgentEventWhereInput
+}
+
+export type AgentEventUpdateToOneWithWhereWithoutOpenedBatchesInput = {
+  where?: Prisma.AgentEventWhereInput
+  data: Prisma.XOR<Prisma.AgentEventUpdateWithoutOpenedBatchesInput, Prisma.AgentEventUncheckedUpdateWithoutOpenedBatchesInput>
+}
+
+export type AgentEventUpdateWithoutOpenedBatchesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
+  sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  observedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payloadExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  connection?: Prisma.AgentConnectionUpdateOneRequiredWithoutEventsNestedInput
+  evaluations?: Prisma.AgentEvaluationUpdateManyWithoutEventNestedInput
+  runs?: Prisma.AgentRunUpdateManyWithoutEventNestedInput
+  memberships?: Prisma.AgentBatchEventUpdateManyWithoutEventNestedInput
+}
+
+export type AgentEventUncheckedUpdateWithoutOpenedBatchesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  connectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
+  sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  observedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payloadExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutEventNestedInput
+  runs?: Prisma.AgentRunUncheckedUpdateManyWithoutEventNestedInput
+  memberships?: Prisma.AgentBatchEventUncheckedUpdateManyWithoutEventNestedInput
+}
+
+export type AgentEventCreateWithoutMembershipsInput = {
+  id?: string
+  providerEventId: string
+  sourceOrder?: number | null
+  slackReceiptOrder?: number | null
+  sourceEpoch?: number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt: Date | string
+  observedAt: Date | string
+  payloadExpiresAt: Date | string
+  identityExpiresAt: Date | string
+  createdAt?: Date | string
+  connection: Prisma.AgentConnectionCreateNestedOneWithoutEventsInput
+  evaluations?: Prisma.AgentEvaluationCreateNestedManyWithoutEventInput
+  runs?: Prisma.AgentRunCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchCreateNestedManyWithoutOpeningEventInput
+}
+
+export type AgentEventUncheckedCreateWithoutMembershipsInput = {
+  id?: string
+  connectionId: string
+  providerEventId: string
+  sourceOrder?: number | null
+  slackReceiptOrder?: number | null
+  sourceEpoch?: number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt: Date | string
+  observedAt: Date | string
+  payloadExpiresAt: Date | string
+  identityExpiresAt: Date | string
+  createdAt?: Date | string
+  evaluations?: Prisma.AgentEvaluationUncheckedCreateNestedManyWithoutEventInput
+  runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutOpeningEventInput
+}
+
+export type AgentEventCreateOrConnectWithoutMembershipsInput = {
+  where: Prisma.AgentEventWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgentEventCreateWithoutMembershipsInput, Prisma.AgentEventUncheckedCreateWithoutMembershipsInput>
+}
+
+export type AgentEventUpsertWithoutMembershipsInput = {
+  update: Prisma.XOR<Prisma.AgentEventUpdateWithoutMembershipsInput, Prisma.AgentEventUncheckedUpdateWithoutMembershipsInput>
+  create: Prisma.XOR<Prisma.AgentEventCreateWithoutMembershipsInput, Prisma.AgentEventUncheckedCreateWithoutMembershipsInput>
+  where?: Prisma.AgentEventWhereInput
+}
+
+export type AgentEventUpdateToOneWithWhereWithoutMembershipsInput = {
+  where?: Prisma.AgentEventWhereInput
+  data: Prisma.XOR<Prisma.AgentEventUpdateWithoutMembershipsInput, Prisma.AgentEventUncheckedUpdateWithoutMembershipsInput>
+}
+
+export type AgentEventUpdateWithoutMembershipsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
+  sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  observedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payloadExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  connection?: Prisma.AgentConnectionUpdateOneRequiredWithoutEventsNestedInput
+  evaluations?: Prisma.AgentEvaluationUpdateManyWithoutEventNestedInput
+  runs?: Prisma.AgentRunUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUpdateManyWithoutOpeningEventNestedInput
+}
+
+export type AgentEventUncheckedUpdateWithoutMembershipsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  connectionId?: Prisma.StringFieldUpdateOperationsInput | string
+  providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
+  sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
+  payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
+  occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  observedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  payloadExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutEventNestedInput
+  runs?: Prisma.AgentRunUncheckedUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUncheckedUpdateManyWithoutOpeningEventNestedInput
 }
 
 export type AgentEventCreateWithoutEvaluationsInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -768,6 +1040,8 @@ export type AgentEventCreateWithoutEvaluationsInput = {
   createdAt?: Date | string
   connection: Prisma.AgentConnectionCreateNestedOneWithoutEventsInput
   runs?: Prisma.AgentRunCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventUncheckedCreateWithoutEvaluationsInput = {
@@ -775,6 +1049,7 @@ export type AgentEventUncheckedCreateWithoutEvaluationsInput = {
   connectionId: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -783,6 +1058,8 @@ export type AgentEventUncheckedCreateWithoutEvaluationsInput = {
   identityExpiresAt: Date | string
   createdAt?: Date | string
   runs?: Prisma.AgentRunUncheckedCreateNestedManyWithoutEventInput
+  openedBatches?: Prisma.AgentBatchUncheckedCreateNestedManyWithoutOpeningEventInput
+  memberships?: Prisma.AgentBatchEventUncheckedCreateNestedManyWithoutEventInput
 }
 
 export type AgentEventCreateOrConnectWithoutEvaluationsInput = {
@@ -805,6 +1082,7 @@ export type AgentEventUpdateWithoutEvaluationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -814,6 +1092,8 @@ export type AgentEventUpdateWithoutEvaluationsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   connection?: Prisma.AgentConnectionUpdateOneRequiredWithoutEventsNestedInput
   runs?: Prisma.AgentRunUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventUncheckedUpdateWithoutEvaluationsInput = {
@@ -821,6 +1101,7 @@ export type AgentEventUncheckedUpdateWithoutEvaluationsInput = {
   connectionId?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -829,12 +1110,15 @@ export type AgentEventUncheckedUpdateWithoutEvaluationsInput = {
   identityExpiresAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUncheckedUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUncheckedUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventCreateManyConnectionInput = {
   id?: string
   providerEventId: string
   sourceOrder?: number | null
+  slackReceiptOrder?: number | null
   sourceEpoch?: number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt: Date | string
@@ -848,6 +1132,7 @@ export type AgentEventUpdateWithoutConnectionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -857,12 +1142,15 @@ export type AgentEventUpdateWithoutConnectionInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   evaluations?: Prisma.AgentEvaluationUpdateManyWithoutEventNestedInput
   runs?: Prisma.AgentRunUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventUncheckedUpdateWithoutConnectionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -872,12 +1160,15 @@ export type AgentEventUncheckedUpdateWithoutConnectionInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   evaluations?: Prisma.AgentEvaluationUncheckedUpdateManyWithoutEventNestedInput
   runs?: Prisma.AgentRunUncheckedUpdateManyWithoutEventNestedInput
+  openedBatches?: Prisma.AgentBatchUncheckedUpdateManyWithoutOpeningEventNestedInput
+  memberships?: Prisma.AgentBatchEventUncheckedUpdateManyWithoutEventNestedInput
 }
 
 export type AgentEventUncheckedUpdateManyWithoutConnectionInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   providerEventId?: Prisma.StringFieldUpdateOperationsInput | string
   sourceOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  slackReceiptOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   sourceEpoch?: Prisma.IntFieldUpdateOperationsInput | number
   payload?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   occurredAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -895,11 +1186,15 @@ export type AgentEventUncheckedUpdateManyWithoutConnectionInput = {
 export type AgentEventCountOutputType = {
   evaluations: number
   runs: number
+  openedBatches: number
+  memberships: number
 }
 
 export type AgentEventCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   evaluations?: boolean | AgentEventCountOutputTypeCountEvaluationsArgs
   runs?: boolean | AgentEventCountOutputTypeCountRunsArgs
+  openedBatches?: boolean | AgentEventCountOutputTypeCountOpenedBatchesArgs
+  memberships?: boolean | AgentEventCountOutputTypeCountMembershipsArgs
 }
 
 /**
@@ -926,12 +1221,27 @@ export type AgentEventCountOutputTypeCountRunsArgs<ExtArgs extends runtime.Types
   where?: Prisma.AgentRunWhereInput
 }
 
+/**
+ * AgentEventCountOutputType without action
+ */
+export type AgentEventCountOutputTypeCountOpenedBatchesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentBatchWhereInput
+}
+
+/**
+ * AgentEventCountOutputType without action
+ */
+export type AgentEventCountOutputTypeCountMembershipsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AgentBatchEventWhereInput
+}
+
 
 export type AgentEventSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   connectionId?: boolean
   providerEventId?: boolean
   sourceOrder?: boolean
+  slackReceiptOrder?: boolean
   sourceEpoch?: boolean
   payload?: boolean
   occurredAt?: boolean
@@ -942,6 +1252,8 @@ export type AgentEventSelect<ExtArgs extends runtime.Types.Extensions.InternalAr
   connection?: boolean | Prisma.AgentConnectionDefaultArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentEvent$evaluationsArgs<ExtArgs>
   runs?: boolean | Prisma.AgentEvent$runsArgs<ExtArgs>
+  openedBatches?: boolean | Prisma.AgentEvent$openedBatchesArgs<ExtArgs>
+  memberships?: boolean | Prisma.AgentEvent$membershipsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentEventCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["agentEvent"]>
 
@@ -950,6 +1262,7 @@ export type AgentEventSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ex
   connectionId?: boolean
   providerEventId?: boolean
   sourceOrder?: boolean
+  slackReceiptOrder?: boolean
   sourceEpoch?: boolean
   payload?: boolean
   occurredAt?: boolean
@@ -965,6 +1278,7 @@ export type AgentEventSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ex
   connectionId?: boolean
   providerEventId?: boolean
   sourceOrder?: boolean
+  slackReceiptOrder?: boolean
   sourceEpoch?: boolean
   payload?: boolean
   occurredAt?: boolean
@@ -980,6 +1294,7 @@ export type AgentEventSelectScalar = {
   connectionId?: boolean
   providerEventId?: boolean
   sourceOrder?: boolean
+  slackReceiptOrder?: boolean
   sourceEpoch?: boolean
   payload?: boolean
   occurredAt?: boolean
@@ -989,11 +1304,13 @@ export type AgentEventSelectScalar = {
   createdAt?: boolean
 }
 
-export type AgentEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "providerEventId" | "sourceOrder" | "sourceEpoch" | "payload" | "occurredAt" | "observedAt" | "payloadExpiresAt" | "identityExpiresAt" | "createdAt", ExtArgs["result"]["agentEvent"]>
+export type AgentEventOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "connectionId" | "providerEventId" | "sourceOrder" | "slackReceiptOrder" | "sourceEpoch" | "payload" | "occurredAt" | "observedAt" | "payloadExpiresAt" | "identityExpiresAt" | "createdAt", ExtArgs["result"]["agentEvent"]>
 export type AgentEventInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   connection?: boolean | Prisma.AgentConnectionDefaultArgs<ExtArgs>
   evaluations?: boolean | Prisma.AgentEvent$evaluationsArgs<ExtArgs>
   runs?: boolean | Prisma.AgentEvent$runsArgs<ExtArgs>
+  openedBatches?: boolean | Prisma.AgentEvent$openedBatchesArgs<ExtArgs>
+  memberships?: boolean | Prisma.AgentEvent$membershipsArgs<ExtArgs>
   _count?: boolean | Prisma.AgentEventCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type AgentEventIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1009,12 +1326,15 @@ export type $AgentEventPayload<ExtArgs extends runtime.Types.Extensions.Internal
     connection: Prisma.$AgentConnectionPayload<ExtArgs>
     evaluations: Prisma.$AgentEvaluationPayload<ExtArgs>[]
     runs: Prisma.$AgentRunPayload<ExtArgs>[]
+    openedBatches: Prisma.$AgentBatchPayload<ExtArgs>[]
+    memberships: Prisma.$AgentBatchEventPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     connectionId: string
     providerEventId: string
     sourceOrder: number | null
+    slackReceiptOrder: number | null
     sourceEpoch: number
     payload: runtime.JsonValue | null
     occurredAt: Date
@@ -1419,6 +1739,8 @@ export interface Prisma__AgentEventClient<T, Null = never, ExtArgs extends runti
   connection<T extends Prisma.AgentConnectionDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentConnectionDefaultArgs<ExtArgs>>): Prisma.Prisma__AgentConnectionClient<runtime.Types.Result.GetResult<Prisma.$AgentConnectionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   evaluations<T extends Prisma.AgentEvent$evaluationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvent$evaluationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentEvaluationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   runs<T extends Prisma.AgentEvent$runsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvent$runsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  openedBatches<T extends Prisma.AgentEvent$openedBatchesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvent$openedBatchesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentBatchPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  memberships<T extends Prisma.AgentEvent$membershipsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgentEvent$membershipsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AgentBatchEventPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1452,6 +1774,7 @@ export interface AgentEventFieldRefs {
   readonly connectionId: Prisma.FieldRef<"AgentEvent", 'String'>
   readonly providerEventId: Prisma.FieldRef<"AgentEvent", 'String'>
   readonly sourceOrder: Prisma.FieldRef<"AgentEvent", 'Int'>
+  readonly slackReceiptOrder: Prisma.FieldRef<"AgentEvent", 'Int'>
   readonly sourceEpoch: Prisma.FieldRef<"AgentEvent", 'Int'>
   readonly payload: Prisma.FieldRef<"AgentEvent", 'Json'>
   readonly occurredAt: Prisma.FieldRef<"AgentEvent", 'DateTime'>
@@ -1903,6 +2226,54 @@ export type AgentEvent$runsArgs<ExtArgs extends runtime.Types.Extensions.Interna
   take?: number
   skip?: number
   distinct?: Prisma.AgentRunScalarFieldEnum | Prisma.AgentRunScalarFieldEnum[]
+}
+
+/**
+ * AgentEvent.openedBatches
+ */
+export type AgentEvent$openedBatchesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentBatch
+   */
+  select?: Prisma.AgentBatchSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentBatch
+   */
+  omit?: Prisma.AgentBatchOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentBatchInclude<ExtArgs> | null
+  where?: Prisma.AgentBatchWhereInput
+  orderBy?: Prisma.AgentBatchOrderByWithRelationInput | Prisma.AgentBatchOrderByWithRelationInput[]
+  cursor?: Prisma.AgentBatchWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentBatchScalarFieldEnum | Prisma.AgentBatchScalarFieldEnum[]
+}
+
+/**
+ * AgentEvent.memberships
+ */
+export type AgentEvent$membershipsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgentBatchEvent
+   */
+  select?: Prisma.AgentBatchEventSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AgentBatchEvent
+   */
+  omit?: Prisma.AgentBatchEventOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgentBatchEventInclude<ExtArgs> | null
+  where?: Prisma.AgentBatchEventWhereInput
+  orderBy?: Prisma.AgentBatchEventOrderByWithRelationInput | Prisma.AgentBatchEventOrderByWithRelationInput[]
+  cursor?: Prisma.AgentBatchEventWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AgentBatchEventScalarFieldEnum | Prisma.AgentBatchEventScalarFieldEnum[]
 }
 
 /**

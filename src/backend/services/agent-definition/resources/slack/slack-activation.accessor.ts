@@ -7,12 +7,17 @@ import {
   permitsPending,
   type StartingTrigger,
 } from '@/backend/services/agent-definition/resources/agent-activation-fences';
+import {
+  collectVerifiedPage,
+  latestSlackReceipt,
+} from '@/backend/services/agent-definition/resources/agent-batch.accessor';
 import { ledgerTransaction } from '@/backend/services/agent-definition/resources/agent-ledger-transaction';
 import {
   compareSlackTimestamps,
   runtimeTriggerInclude,
   type RuntimeTrigger,
 } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
+import { collectionFor } from '@/shared/agent-collection';
 import type { AgentPausedReasonCode } from '@/shared/agent-management';
 import {
   agentActivationBoundarySchema,
@@ -103,6 +108,9 @@ async function startSlackTrigger(
     workspaceId: input.source.workspaceId,
     appId: input.source.appId,
     nonce: createSlackVerificationCode(),
+    ...(collectionFor(settings.data)
+      ? { receiptCursor: await latestSlackReceipt(tx, input.source.connectionId) }
+      : {}),
     ...(settings.data.type === 'SLACK_REACTION'
       ? {
           reaction: {
@@ -359,13 +367,14 @@ async function completeSlack(trigger: StartingTrigger, now: Date): Promise<Slack
       await failStartingInTransaction(tx, trigger, reason);
       return 'PAUSED';
     }
-    return completeVerifiedChannels(tx, trigger, pending, now);
+    return completeVerifiedChannels(tx, trigger, row, pending, now);
   });
 }
 
 async function completeVerifiedChannels(
   tx: Tx,
   trigger: StartingTrigger,
+  row: RuntimeTrigger,
   pending: AgentSlackPendingActivation,
   now: Date
 ): Promise<SlackActivationOutcome> {
@@ -380,12 +389,29 @@ async function completeVerifiedChannels(
       appId: pending.appId,
       channels: verified,
     });
+    const active = {
+      isEnabled: true,
+      activationState: 'ACTIVE',
+      activationBoundary: boundary,
+    } as const;
+    if (pending.receiptCursor !== undefined) {
+      const receiptCursor = await collectVerifiedPage(
+        tx,
+        { ...row, ...active, connectionId: pending.connectionId },
+        pending.receiptCursor
+      );
+      if (receiptCursor != null) {
+        await tx.agentTrigger.update({
+          where: { id: trigger.triggerId },
+          data: { pendingActivation: { ...pending, channels, receiptCursor } },
+        });
+        return 'WAITING';
+      }
+    }
     await tx.agentTrigger.update({
       where: { id: trigger.triggerId },
       data: {
-        isEnabled: true,
-        activationState: 'ACTIVE',
-        activationBoundary: boundary,
+        ...active,
         pendingActivation: Prisma.DbNull,
         pausedReasonCode: null,
       },

@@ -85,6 +85,8 @@ export const ModelName = {
   AgentSourceHead: 'AgentSourceHead',
   AgentSourceBaseline: 'AgentSourceBaseline',
   AgentEvent: 'AgentEvent',
+  AgentBatch: 'AgentBatch',
+  AgentBatchEvent: 'AgentBatchEvent',
   AgentEvaluation: 'AgentEvaluation',
   AgentInitialDelivery: 'AgentInitialDelivery',
   PeriodicTask: 'PeriodicTask',
@@ -746,6 +748,7 @@ export const AgentEventScalarFieldEnum = {
   connectionId: 'connectionId',
   providerEventId: 'providerEventId',
   sourceOrder: 'sourceOrder',
+  slackReceiptOrder: 'slackReceiptOrder',
   sourceEpoch: 'sourceEpoch',
   payload: 'payload',
   occurredAt: 'occurredAt',
@@ -756,6 +759,49 @@ export const AgentEventScalarFieldEnum = {
 } as const
 
 export type AgentEventScalarFieldEnum = (typeof AgentEventScalarFieldEnum)[keyof typeof AgentEventScalarFieldEnum]
+
+
+export const AgentBatchScalarFieldEnum = {
+  id: 'id',
+  agentDefinitionId: 'agentDefinitionId',
+  triggerId: 'triggerId',
+  connectionId: 'connectionId',
+  definitionRevision: 'definitionRevision',
+  triggerRevision: 'triggerRevision',
+  activationGeneration: 'activationGeneration',
+  workspaceId: 'workspaceId',
+  appId: 'appId',
+  channelId: 'channelId',
+  policy: 'policy',
+  partition: 'partition',
+  openingEventId: 'openingEventId',
+  firstReceivedAt: 'firstReceivedAt',
+  lastReceivedAt: 'lastReceivedAt',
+  readyAt: 'readyAt',
+  maximumAt: 'maximumAt',
+  memberCount: 'memberCount',
+  characterCount: 'characterCount',
+  status: 'status',
+  closedAt: 'closedAt',
+  closeReason: 'closeReason',
+  leaseExpiresAt: 'leaseExpiresAt',
+  leaseGeneration: 'leaseGeneration',
+  evaluationId: 'evaluationId'
+} as const
+
+export type AgentBatchScalarFieldEnum = (typeof AgentBatchScalarFieldEnum)[keyof typeof AgentBatchScalarFieldEnum]
+
+
+export const AgentBatchEventScalarFieldEnum = {
+  batchId: 'batchId',
+  triggerId: 'triggerId',
+  connectionId: 'connectionId',
+  eventId: 'eventId',
+  position: 'position',
+  role: 'role'
+} as const
+
+export type AgentBatchEventScalarFieldEnum = (typeof AgentBatchEventScalarFieldEnum)[keyof typeof AgentBatchEventScalarFieldEnum]
 
 
 export const AgentEvaluationScalarFieldEnum = {
