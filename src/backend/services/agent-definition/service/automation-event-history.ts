@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
+import { frozenBatchMembers } from '@/backend/services/agent-definition/resources/agent-batch-membership';
 import {
   compareSlackTimestamps,
   sameRevisions,
@@ -10,7 +11,6 @@ import {
   eventPositionSchema,
 } from '@/backend/services/agent-definition/resources/automation-event-history.accessor';
 import { cryptoService } from '@/backend/services/crypto.service';
-import { isOrdinarySlackMessage, partition } from '@/shared/agent-collection';
 import {
   agentEvaluationFailureSnapshotSchema,
   agentEvaluationSnapshotSchema,
@@ -82,17 +82,13 @@ const frozenSnapshot = agentEvaluationSnapshotSchema.or(
   agentEvaluationFailureSnapshotSchema.extend({ trigger: agentTriggerInputSchema })
 );
 
-function verifiedPayload(event: Decision['event']) {
-  const payload = agentEventPayloadSchema.safeParse(event.payload).data;
-  const { connection } = event;
-  if (!payload || connection.provider !== payload.provider) {
-    return null;
+function verifiedSource({ connection }: Decision['event'], payload: AgentEventPayload) {
+  if (connection.provider !== payload.provider) {
+    return false;
   }
-  const verified =
-    payload.provider === 'SLACK'
-      ? connection.externalId === payload.workspaceId && connection.appId === payload.appId
-      : connection.externalId === `gh:${payload.repositoryId}`;
-  return verified ? payload : null;
+  return payload.provider === 'SLACK'
+    ? connection.externalId === payload.workspaceId && connection.appId === payload.appId
+    : connection.externalId === `gh:${payload.repositoryId}`;
 }
 
 function eventSummary(event: Decision['event'], payload: AgentEventPayload): EventSummary {
@@ -109,11 +105,16 @@ function eventSummary(event: Decision['event'], payload: AgentEventPayload): Eve
 
 function visibleDecision(row: Decision) {
   const event = row.event;
-  const payload = verifiedPayload(event);
+  const payload = agentEventPayloadSchema.safeParse(event.payload).data;
   const snapshot = (
     row.status === 'MATCHED' ? agentEvaluationSnapshotSchema : frozenSnapshot
   ).safeParse(row.configurationSnapshot).data;
-  if (!payload || !snapshot || snapshot.input.eventId !== event.id) {
+  if (
+    !payload ||
+    !verifiedSource(event, payload) ||
+    !snapshot ||
+    snapshot.input.eventId !== event.id
+  ) {
     return null;
   }
   const { trigger } = snapshot;
@@ -147,30 +148,18 @@ function visibleBatch(batch: Batch, eventId: string, decision: EventDecision | n
   const policy = slackCollectionSchema.safeParse(batch.policy).data;
   if (
     !policy ||
-    batch.members.length !== batch.memberCount ||
-    batch.memberCount > 25 ||
-    batch.members[0]?.event.id !== batch.openingEventId ||
     (batch.status === 'SETTLED' && !decision) ||
     (batch.evaluationId && (!decision || !sameRevisions(decision.evaluation, batch)))
   ) {
     return null;
   }
+  const validated = frozenBatchMembers(batch, policy.groupBy);
+  if (!validated) {
+    return null;
+  }
   const members = [];
-  for (const [index, { event, position, role }] of batch.members.entries()) {
-    const payload = verifiedPayload(event);
-    if (
-      event.payloadExpiresAt <= new Date() ||
-      payload?.provider !== 'SLACK' ||
-      payload.action !== 'message' ||
-      !isOrdinarySlackMessage(payload) ||
-      event.connectionId !== batch.connectionId ||
-      payload.workspaceId !== batch.workspaceId ||
-      payload.appId !== batch.appId ||
-      payload.channelId !== batch.channelId ||
-      partition(payload, policy.groupBy) !== batch.partition ||
-      position !== index + 1 ||
-      role !== (index === 0 ? 'TRIGGER' : 'CONTINUATION')
-    ) {
+  for (const { event, position, role, payload } of validated) {
+    if (event.payloadExpiresAt <= new Date() || !verifiedSource(event, payload)) {
       return null;
     }
     members.push({

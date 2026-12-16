@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MAX_BATCH_MEMBERS } from './agent-collection';
 import { agentEvaluationHistorySchema } from './agent-history';
 import { agentManagementIdSchema as id } from './agent-management';
 import { AgentBatchRole, AgentBatchCloseReason } from './core/enums';
@@ -35,7 +36,7 @@ const eventDecisionSchema = z.strictObject({
   evaluation: agentEvaluationHistorySchema,
 });
 const batchMember = eventSummarySchema.extend({
-  position: z.number().int().min(1).max(25),
+  position: z.number().int().min(1).max(MAX_BATCH_MEMBERS),
   role: z.enum(AgentBatchRole),
   receivedAt: z.iso.datetime(),
 });
@@ -50,7 +51,7 @@ const eventBatchSchema = z.strictObject({
   maximumWaitUntil: z.iso.datetime(),
   closedAt: z.iso.datetime().nullable(),
   closeReason: z.enum(AgentBatchCloseReason).nullable(),
-  members: z.array(batchMember).min(1).max(25),
+  members: z.array(batchMember).min(1).max(MAX_BATCH_MEMBERS),
   decision: eventDecisionSchema.nullable(),
 });
 export const eventPageSchema = z.strictObject({

@@ -608,6 +608,7 @@ it.each([
   "UPDATE AgentBatch SET appId='another'",
   "UPDATE AgentBatch SET partition='wrong'",
   'UPDATE AgentBatch SET memberCount=1',
+  'UPDATE AgentBatch SET characterCount=characterCount+1',
   "UPDATE AgentBatch SET policy='{broken'",
   "UPDATE AgentConnection SET externalId='another'",
   'UPDATE AgentEvent SET payload=NULL WHERE slackReceiptOrder=2',

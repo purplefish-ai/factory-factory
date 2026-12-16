@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
+import { MAX_BATCH_MEMBERS } from '@/shared/agent-collection';
 import {
   AgentBatchRole,
   AgentBatchStatus,
@@ -127,7 +128,7 @@ async function scan(projectId: string, eventId?: string, after?: EventPosition) 
         agentDefinition,
         members: {
           orderBy: { position: 'asc' },
-          take: 26,
+          take: MAX_BATCH_MEMBERS + 1,
           select: { event, role: true, position: true },
         },
       },

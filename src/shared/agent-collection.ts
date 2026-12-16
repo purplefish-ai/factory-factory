@@ -2,6 +2,9 @@ import type { AgentEventPayload } from './agent-runtime';
 import type { AgentBatchRole } from './core/enums';
 import type { AgentTriggerInput } from './schemas/agent-definition.schema';
 
+export const MAX_BATCH_MEMBERS = 25;
+export const MAX_BATCH_CHARACTERS = 100_000;
+
 export type SlackCollection = NonNullable<
   Extract<AgentTriggerInput, { type: 'SLACK_MESSAGE' }>['config']['collection']
 >;

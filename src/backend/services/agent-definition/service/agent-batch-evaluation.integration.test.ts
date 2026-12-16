@@ -94,6 +94,7 @@ it('seals at the deadline, freezes Slack order with receipt ties and admits one 
   expect(await db.prisma.agentEvaluation.count()).toBe(1);
   expect(await batch()).toMatchObject({
     status: 'SETTLED',
+    leaseExpiresAt: null,
     closeReason: 'QUIET',
     closedAt: at(15),
     evaluation: { eventId: seed, status: 'MATCHED', runId: run?.id },
@@ -317,6 +318,7 @@ it('settles queue overflow without a second run or a retry loop', async () => {
     })
   ).toMatchObject({
     status: 'SETTLED',
+    leaseExpiresAt: null,
     evaluation: { status: 'SKIPPED', reasonCode: 'QUEUE_OVERFLOW', runId: null },
   });
 });

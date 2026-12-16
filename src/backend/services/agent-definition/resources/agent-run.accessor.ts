@@ -8,7 +8,7 @@ import {
   type AgentRuntimeReason,
 } from '@/shared/agent-runtime';
 import type { Prisma } from '@prisma-gen/client';
-import { cancelBatches, leasedBatch } from './agent-batch.accessor';
+import { applyBatchAdmission, leasedBatch } from './agent-batch.accessor';
 import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
@@ -228,23 +228,8 @@ async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
       return { status: 'REJECTED', reason: context.reason };
     }
     const result = await admitMatch(tx, context);
-    if (
-      context.batchId &&
-      result.status === 'REJECTED' &&
-      result.reason === 'INVALID_STORED_DATA'
-    ) {
-      await cancelBatches(tx, { id: context.batchId }, result.reason);
-    }
-    if (
-      context.batchId &&
-      (result.status === 'ADMITTED' ||
-        result.status === 'COALESCED' ||
-        result.reason === 'QUEUE_OVERFLOW')
-    ) {
-      await tx.agentBatch.update({
-        where: { id: context.batchId },
-        data: { status: 'SETTLED', leaseExpiresAt: null },
-      });
+    if (context.batchId) {
+      await applyBatchAdmission(tx, context.batchId, result);
     }
     return result;
   });

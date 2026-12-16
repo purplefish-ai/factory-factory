@@ -3,14 +3,16 @@ import { z } from 'zod';
 import {
   type BatchMember,
   type BatchMessage,
-  isOrdinarySlackMessage,
+  MAX_BATCH_CHARACTERS,
+  MAX_BATCH_MEMBERS,
   matchesSlackLiteral,
   partition,
   readyAt,
 } from '@/shared/agent-collection';
-import { agentEventPayloadSchema, type AgentRuntimeReason } from '@/shared/agent-runtime';
+import type { AdmissionResult, AgentRuntimeReason } from '@/shared/agent-runtime';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import { type AgentBatch, type AgentEvent, Prisma } from '@prisma-gen/client';
+import { frozenBatchMembers, ordinaryMessage } from './agent-batch-membership';
 import { recordOpeningMiss, settlePendingEvaluations } from './agent-evaluation.accessor';
 import {
   eventEligibility,
@@ -22,8 +24,6 @@ import {
   type RuntimeTrigger,
 } from './agent-runtime-guards';
 
-const MAX_MEMBERS = 25;
-const MAX_CHARACTERS = 100_000;
 const CATCH_UP_PAGE = 25;
 type Tx = Prisma.TransactionClient;
 
@@ -64,6 +64,23 @@ export async function cancelBatches(
           WHEN readyAt >= maximumAt THEN 'MAXIMUM'
           ELSE 'QUIET' END
     WHERE ${target} AND status IN ('COLLECTING', 'SEALED')`;
+}
+
+/** Apply the result under the same ledger lock as reservation. Retries retain the lease. */
+export async function applyBatchAdmission(tx: Tx, id: string, result: AdmissionResult) {
+  if (result.status === 'REJECTED' && result.reason === 'INVALID_STORED_DATA') {
+    return cancelBatches(tx, { id }, result.reason);
+  }
+  if (
+    result.status === 'ADMITTED' ||
+    result.status === 'COALESCED' ||
+    result.reason === 'QUEUE_OVERFLOW'
+  ) {
+    await tx.agentBatch.update({
+      where: { id },
+      data: { status: 'SETTLED', leaseExpiresAt: null },
+    });
+  }
 }
 
 // The ledger serializes allocation. Retention pins the connection's events while STARTING.
@@ -128,7 +145,7 @@ async function assign(
   };
   let batch = await tx.agentBatch.findFirst({ where: { ...scope, status: 'COLLECTING' } });
   const length = message.text.length;
-  if (batch && (now >= batch.readyAt || batch.characterCount + length > MAX_CHARACTERS)) {
+  if (batch && (now >= batch.readyAt || batch.characterCount + length > MAX_BATCH_CHARACTERS)) {
     await tx.agentBatch.update({
       where: { id: batch.id },
       data: now >= batch.readyAt ? deadlineClosure(batch) : sizeClosure(now),
@@ -147,7 +164,9 @@ async function assign(
     characterCount,
     lastReceivedAt: now,
     readyAt: new Date(readyAt(firstReceivedAt.getTime(), now.getTime(), policy)),
-    ...(memberCount === MAX_MEMBERS || characterCount === MAX_CHARACTERS ? sizeClosure(now) : {}),
+    ...(memberCount === MAX_BATCH_MEMBERS || characterCount === MAX_BATCH_CHARACTERS
+      ? sizeClosure(now)
+      : {}),
   };
   const saved = batch
     ? await tx.agentBatch.update({ where: { id: batch.id }, data: progress })
@@ -177,15 +196,6 @@ async function assign(
   });
 }
 
-function ordinaryMessage(event: AgentEvent) {
-  const payload = agentEventPayloadSchema.safeParse(event.payload).data;
-  return payload?.provider === 'SLACK' &&
-    payload.action === 'message' &&
-    isOrdinarySlackMessage(payload)
-    ? payload
-    : null;
-}
-
 export const batchInclude = {
   trigger: { include: runtimeTriggerInclude },
   agentDefinition: {
@@ -197,14 +207,14 @@ export const batchInclude = {
       },
     },
   },
-  members: { orderBy: { position: 'asc' }, include: { event: true }, take: MAX_MEMBERS + 1 },
+  members: { orderBy: { position: 'asc' }, include: { event: true }, take: MAX_BATCH_MEMBERS + 1 },
   evaluation: true,
 } satisfies Prisma.AgentBatchInclude;
 type Batch = Prisma.AgentBatchGetPayload<{ include: typeof batchInclude }>;
 
 /** Recheck the whole sealed input at every handoff, including admission after a restart. */
 function validateBatch(batch: Batch, now: Date): BatchMember[] | AgentRuntimeReason {
-  const { trigger, members } = batch;
+  const { trigger } = batch;
   const unavailable = permanentRuntimeStateReason(trigger);
   if (unavailable) {
     return unavailable;
@@ -217,39 +227,26 @@ function validateBatch(batch: Batch, now: Date): BatchMember[] | AgentRuntimeRea
     !settings?.collection ||
     batch.agentDefinition.triggers.length !== 1 ||
     !isDeepStrictEqual(settings.collection, batch.policy) ||
-    members.length !== batch.memberCount ||
-    members.length > MAX_MEMBERS ||
-    members[0]?.eventId !== batch.openingEventId ||
     (batch.evaluation && !sameRevisions(batch.evaluation, batch))
   ) {
     return 'INVALID_STORED_DATA';
   }
+  const members = frozenBatchMembers(batch, settings.collection.groupBy);
+  if (!members) {
+    return 'INVALID_STORED_DATA';
+  }
   const messages: BatchMember[] = [];
-  let characters = 0;
-  for (const [index, member] of members.entries()) {
-    const payload = ordinaryMessage(member.event);
-    if (
-      !payload ||
-      member.position !== index + 1 ||
-      member.role !== (index === 0 ? 'TRIGGER' : 'CONTINUATION') ||
-      payload.channelId !== batch.channelId ||
-      payload.workspaceId !== batch.workspaceId ||
-      payload.appId !== batch.appId ||
-      partition(payload, settings.collection.groupBy) !== batch.partition ||
-      (index === 0 && !matchesSlackLiteral(payload, settings.messageContains))
-    ) {
+  for (const { event, role, payload } of members) {
+    if (role === 'TRIGGER' && !matchesSlackLiteral(payload, settings.messageContains)) {
       return 'INVALID_STORED_DATA';
     }
-    const reason = memberIneligible(trigger, member.event, payload, now);
+    const reason = memberIneligible(trigger, event, payload, now);
     if (reason) {
       return reason;
     }
-    characters += payload.text.length;
-    messages.push({ id: member.eventId, role: member.role, payload });
+    messages.push({ id: event.id, role, payload });
   }
-  return characters === batch.characterCount && characters <= MAX_CHARACTERS
-    ? messages
-    : 'INVALID_STORED_DATA';
+  return messages;
 }
 
 export async function validateOrCancelBatch(tx: Tx, batch: Batch, now: Date) {
