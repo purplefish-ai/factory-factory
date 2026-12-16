@@ -41,7 +41,7 @@ function ExternalTextLink({
       asChild
       variant="link"
       size="inline"
-      className="text-2xs font-normal text-muted-foreground hover:text-foreground"
+      className="text-[length:inherit] font-normal text-foreground/75 hover:text-foreground"
     >
       <a
         href={href}
@@ -105,7 +105,8 @@ export function WorkspaceLinksRow({
     <div
       {...props}
       className={cn(
-        'pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground [&_a]:pointer-events-auto [&_button]:pointer-events-auto',
+        'pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75 [&_a]:pointer-events-auto [&_button]:pointer-events-auto',
+        dense && 'text-2xs',
         className
       )}
     >
@@ -129,7 +130,7 @@ export function WorkspaceLinksRow({
               variant="ghost"
               size="inline"
               aria-label={`Pull requests: ${pr.label}`}
-              className="-mx-0.5 gap-1 px-0.5 text-2xs text-muted-foreground hover:text-foreground"
+              className="-mx-0.5 gap-1 px-0.5 text-[length:inherit] text-foreground/75 hover:text-foreground"
               onClick={(event) => event.stopPropagation()}
               onPointerDown={(event) => event.stopPropagation()}
               onPointerUp={(event) => event.stopPropagation()}

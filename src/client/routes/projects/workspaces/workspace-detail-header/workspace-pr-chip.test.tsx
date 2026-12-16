@@ -267,21 +267,25 @@ it.each(['ARCHIVED', 'ARCHIVING'] as const)(
 );
 
 it.each([
-  { enabled: false, state: 'CI_RUNNING', label: 'Pull requests and updates: no PR, updates off' },
+  {
+    enabled: false,
+    state: 'CI_RUNNING',
+    label: 'Pull requests and updates: no PR, PR updates off',
+  },
   {
     enabled: true,
     state: 'IDLE',
-    label: 'Pull requests and updates: no PR, updates on (Watching)',
+    label: 'Pull requests and updates: no PR, PR updates on (Watching)',
   },
   {
     enabled: true,
     state: 'CI_RUNNING',
-    label: 'Pull requests and updates: no PR, updates on (CI in progress)',
+    label: 'Pull requests and updates: no PR, PR updates on (CI in progress)',
   },
   {
     enabled: true,
     state: 'REVIEW_PENDING',
-    label: 'Pull requests and updates: no PR, updates on (Addressing reviews)',
+    label: 'Pull requests and updates: no PR, PR updates on (Addressing reviews)',
   },
 ] as const)(
   'includes monitoring state in the accessible name: $label',
@@ -317,7 +321,7 @@ it.each([
   await renderToggle({ prs: [pr(facts)] });
   const trigger = container.querySelector('button')!;
   expect(trigger.getAttribute('aria-label')).toBe(
-    `Pull requests and updates: #42 ${text}, updates off`
+    `Pull requests and updates: #42 ${text}, PR updates off`
   );
   expect(trigger.textContent).toContain('#42');
   const chip = [...trigger.querySelectorAll<HTMLElement>('[data-status-tone]')].find(
@@ -332,7 +336,7 @@ it('counts the other PRs next to the selected one', async () => {
   });
   const trigger = container.querySelector('button')!;
   expect(trigger.getAttribute('aria-label')).toBe(
-    'Pull requests and updates: #42 CI Passing and 1 more, updates off'
+    'Pull requests and updates: #42 CI Passing and 1 more, PR updates off'
   );
   expect(trigger.textContent).toContain('+1');
 });

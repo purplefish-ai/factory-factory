@@ -246,9 +246,39 @@ describe('KanbanCard', () => {
 
     expect(chips).toHaveLength(1);
     expect(chips[0]?.textContent).toBe('CI Running');
+    expect(
+      container.querySelector('a[href="https://github.com/example/repo/pull/42/checks"]')
+        ?.textContent
+    ).toBe('View checks');
+    expect(container.textContent).not.toContain('Your turn');
     expect(container.textContent).not.toContain('Waiting for CI');
     expect(container.textContent).not.toMatch(/\bCI\b(?! Running)/);
 
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it('keeps paused PR updates actionable in the workspace', () => {
+    const { container, root } = renderCard({
+      ...baseWorkspace,
+      kanbanColumn: 'WAITING',
+      prUrl: 'https://github.com/example/repo/pull/42',
+      prNumber: 42,
+      prState: 'OPEN',
+      statusReason: {
+        code: 'PR_UPDATES_PAUSED',
+        label: 'Resume PR updates',
+        tone: 'waiting',
+        needsUser: true,
+      },
+    });
+    expect(container.textContent).toContain('Your turn');
+    expect(
+      [...container.querySelectorAll('a')]
+        .find((link) => link.textContent === 'Open workspace')
+        ?.getAttribute('href')
+    ).toBe('/projects/project/workspaces/ws-1');
+    expect(container.textContent).not.toContain('View PR');
     actFlushSync(() => root.unmount());
     container.remove();
   });
@@ -323,6 +353,8 @@ describe('KanbanCard', () => {
 
     expect(chips).toHaveLength(1);
     expect(chips[0]?.textContent).toBe('Needs permission');
+    expect(container.textContent).toContain('Your turn');
+    expect(container.textContent).toContain('Review request');
     expect(
       container.querySelector('a[href="/projects/project/workspaces/ws-1"]')?.textContent
     ).toBe(baseWorkspace.name);

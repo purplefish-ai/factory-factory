@@ -7,7 +7,6 @@ import { memo, useState } from 'react';
 import { Link } from 'react-router';
 import { AttentionIndicator } from '@/client/components/attention-indicator';
 import { IconButton } from '@/client/components/icon-button';
-import { MarkAttentionDone } from '@/client/components/mark-attention-done';
 import { WorkspaceLinksRow } from '@/client/components/workspace-links-row';
 import { UnreadMailBadge } from '@/client/features/inbox';
 import {
@@ -35,6 +34,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import type { WorkspaceStatusReason } from '@/shared/workspace-status-reason';
 import type { WorkspaceSummary } from '@/shared/workspace-summary';
+import { CardActions, CardSummary } from './card-details';
 import { deriveCardState } from './kanban-card-state';
 import { KanbanStatusChip } from './kanban-card-status-chip';
 import { useKanbanFamilyHighlight } from './kanban-family-highlight';
@@ -69,50 +69,34 @@ export interface KanbanCardProps {
 }
 
 /**
- * The card's one status line. The agent's own words (a question or the action
- * a turn ended on) read as text beside a Done button; a categorical status is a
- * chip; and an idle workspace shows nothing, since "No action needed" is the
- * absence of news.
+ * Render the reason once. Let requests wrap in full, including on narrow cards.
  */
 function CardStatus({
   workspace,
   status,
   prose,
-  selectionMode,
 }: {
   workspace: WorkspaceWithKanban;
   status: WorkspaceStatusReason;
   prose: boolean;
-  selectionMode: boolean;
 }) {
   if (status.code === 'IDLE' || prIconShowsStatus(workspace, status)) {
     return null;
   }
   if (!prose) {
-    // A dismissable status, such as a merge conflict, can still be marked done.
-    return status.dismissKey && !selectionMode ? (
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <KanbanStatusChip statusReason={status} />
-        <MarkAttentionDone workspace={workspace} variant="outline" />
-      </div>
-    ) : (
-      <KanbanStatusChip statusReason={status} />
-    );
+    return <KanbanStatusChip statusReason={status} />;
   }
   const tone = getStatusToneStyle(status.tone === 'danger' ? 'danger' : 'attention');
   const ToneIcon = tone.icon;
   return (
-    <div className="flex min-w-0 items-start gap-2">
-      <p
-        data-testid="kanban-status-chip"
-        data-status-tone={status.tone}
-        className="flex min-w-0 flex-1 items-start gap-1.5 text-xs leading-snug text-foreground"
-      >
-        <ToneIcon aria-hidden="true" className={cn('mt-[0.2lh] size-3 shrink-0', tone.text)} />
-        <span className="min-w-0 line-clamp-3 [overflow-wrap:anywhere]">{status.label}</span>
-      </p>
-      {!selectionMode && <MarkAttentionDone workspace={workspace} variant="outline" />}
-    </div>
+    <p
+      data-testid="kanban-status-chip"
+      data-status-tone={status.tone}
+      className="flex min-w-0 flex-1 items-start gap-1.5 text-sm leading-snug text-foreground"
+    >
+      <ToneIcon aria-hidden="true" className={cn('mt-[0.2lh] size-3 shrink-0', tone.text)} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{status.label}</span>
+    </p>
   );
 }
 
@@ -163,7 +147,7 @@ function CardFamilyLinks({
 /** A problem the card must spell out: a crashed session or a failed setup. */
 function CardError({ message }: { message: string }) {
   return (
-    <p className="flex min-w-0 items-start gap-1.5 text-2xs text-destructive" title={message}>
+    <p className="flex min-w-0 items-start gap-1.5 text-xs text-destructive" title={message}>
       <WarningIcon className="mt-px size-3 shrink-0" />
       <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere]">{message}</span>
     </p>
@@ -196,6 +180,15 @@ export function shortBranchName(branchName: string) {
   return slash > 0 && slash < branchName.length - 1 ? branchName.slice(slash + 1) : branchName;
 }
 
+function BranchName({ name }: { name: string }) {
+  return (
+    <span className="flex min-w-0 font-mono">
+      <span className="truncate">{name.slice(0, -8)}</span>
+      <span className="max-w-full shrink-0 truncate">{name.slice(-8)}</span>
+    </span>
+  );
+}
+
 /**
  * One metadata line: the issue, pull request and family links, then the
  * branch, which takes the rest of the line and truncates (or wraps below when
@@ -212,7 +205,7 @@ function CardMetaLine({
     return null;
   }
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-foreground/75">
       <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
         {familyLinks && <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />}
       </WorkspaceLinksRow>
@@ -222,7 +215,7 @@ function CardMetaLine({
           title={workspace.branchName ?? undefined}
         >
           <GitBranchIcon className="size-3 shrink-0" />
-          <span className="font-mono truncate">{shortBranchName(workspace.branchName ?? '')}</span>
+          <BranchName name={shortBranchName(workspace.branchName ?? '')} />
           {devServer && <DevServerRunning />}
         </span>
       ) : (
@@ -439,7 +432,8 @@ function CardName({
       ) : (
         <Link
           to={getWorkspacePath(projectSlug, workspace)}
-          className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
+          title={workspace.name}
+          className="min-w-0 line-clamp-2 focus-visible:line-clamp-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
         >
           {workspace.name}
         </Link>
@@ -510,31 +504,34 @@ export const KanbanCard = memo(function KanbanCard({
             onArchive={onArchive}
           />
         </div>
-        {summary && summary !== status.label && (
-          <p
-            className="line-clamp-2 text-xs text-muted-foreground"
-            title={
-              !action && workspace.conversationSummary
-                ? getConversationSummaryTitle(workspace.conversationSummary)
-                : summary
-            }
-          >
-            {summary}
-          </p>
-        )}
+        {summary &&
+          summary !== status.label &&
+          (action ? (
+            <p className="text-sm [overflow-wrap:anywhere]">{summary}</p>
+          ) : (
+            <CardSummary
+              key={summary}
+              text={summary}
+              title={
+                workspace.conversationSummary
+                  ? getConversationSummaryTitle(workspace.conversationSummary)
+                  : summary
+              }
+            />
+          ))}
         <CardStatus
           workspace={workspace}
           status={status}
           prose={Boolean(question) || status.code === 'TURN_ACTION'}
-          selectionMode={selectionMode}
         />
         {isWorkspaceArchiveIncomplete(workspace) && (
-          <p className="text-2xs text-muted-foreground">
+          <p className="text-xs text-foreground/75">
             The last archive stopped partway. Archive again to finish.
           </p>
         )}
         {sessionRuntimeError && <CardError message={sessionRuntimeError} />}
         {setupError && <CardError message={setupError} />}
+        {!selectionMode && <CardActions workspace={workspace} projectSlug={projectSlug} />}
         <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
       </CardContent>
     </Card>
