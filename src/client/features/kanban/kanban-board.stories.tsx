@@ -156,9 +156,10 @@ export const FamilyAcrossColumns: Story = {
     ).toEqual(['child', 'parent', 'sibling']);
     (canvasElement.ownerDocument.activeElement as HTMLElement).blur();
     const parentCard = canvasElement.querySelector('[data-workspace-id="parent"]')!;
-    const controls = parentCard.querySelector(
-      'button[aria-label="Navigate workspace family"]'
-    )!.parentElement!;
+    // The metadata line's empty end, past the family menu, still opens the card.
+    const controls = parentCard
+      .querySelector('button[aria-label="Navigate workspace family"]')!
+      .closest('[data-testid="issue-pr-row"]')!.parentElement!;
     const rect = controls.getBoundingClientRect();
     const hit = canvasElement.ownerDocument.elementFromPoint(
       rect.right - 3,

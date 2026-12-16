@@ -23,7 +23,11 @@ import {
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
 import { workspaceAction } from '@/client/lib/workspace-attention';
-import { getConversationSummaryTitle } from '@/client/lib/workspace-links';
+import {
+  getConversationSummaryTitle,
+  getWorkspacePrLink,
+  hasWorkspaceLinks,
+} from '@/client/lib/workspace-links';
 import { getWorkspacePath } from '@/client/lib/workspace-navigation';
 import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,10 +44,10 @@ import { useKanbanFamilyHighlight } from './kanban-family-highlight';
  * follow that endpoint rather than the database row. Anything a card needs is
  * added to the list payload once, for every surface that reads it.
  *
- * Layout, top to bottom: the title, which owns its line (only passive markers
- * beside it); the summary; one status line, shown only when it says something;
- * the issue, pull request and family links; and a footer with the branch on
- * the left and the card's actions in its bottom-right corner.
+ * Layout, top to bottom: the title, with its markers and actions at the
+ * right of its first line; the summary; one status line, shown only when it
+ * says something; and one metadata line with the issue, pull request, family
+ * links and branch.
  */
 export type WorkspaceWithKanban = WorkspaceSummary<Date>;
 
@@ -81,7 +85,7 @@ function CardStatus({
   prose: boolean;
   selectionMode: boolean;
 }) {
-  if (status.code === 'IDLE') {
+  if (status.code === 'IDLE' || prIconShowsStatus(workspace, status)) {
     return null;
   }
   if (!prose) {
@@ -109,6 +113,20 @@ function CardStatus({
       </p>
       {!selectionMode && <MarkAttentionDone workspace={workspace} variant="outline" />}
     </div>
+  );
+}
+
+/** Statuses that only restate a pull request's state, which its icon already shows. */
+const PR_STATE_STATUS_CODES: ReadonlySet<WorkspaceStatusReason['code']> = new Set([
+  'MERGED',
+  'PR_CLOSED',
+]);
+
+function prIconShowsStatus(workspace: WorkspaceWithKanban, status: WorkspaceStatusReason) {
+  return (
+    PR_STATE_STATUS_CODES.has(status.code) &&
+    !status.dismissKey &&
+    Boolean(workspace.prs?.length || getWorkspacePrLink(workspace))
   );
 }
 
@@ -169,10 +187,62 @@ function DevServerRunning() {
   );
 }
 
-/** The branch on the left and the card's actions in its bottom-right corner. */
-function CardFooter({
+/**
+ * The branch without its owner prefix, which every card repeats ("owner/topic"
+ * shows "topic"). The full name is the tooltip.
+ */
+export function shortBranchName(branchName: string) {
+  const slash = branchName.indexOf('/');
+  return slash > 0 && slash < branchName.length - 1 ? branchName.slice(slash + 1) : branchName;
+}
+
+/**
+ * One metadata line: the issue, pull request and family links, then the
+ * branch, which takes the rest of the line and truncates (or wraps below when
+ * the links leave it too little room).
+ */
+function CardMetaLine({
   workspace,
+  projectSlug,
   showBranch,
+}: Pick<KanbanCardProps, 'workspace' | 'projectSlug'> & { showBranch: boolean }) {
+  const devServer = workspace.runScriptStatus === 'RUNNING';
+  const familyLinks = hasFamilyLinks(workspace);
+  if (!(showBranch || devServer || familyLinks || hasWorkspaceLinks(workspace))) {
+    return null;
+  }
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-muted-foreground">
+      <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
+        {familyLinks && <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />}
+      </WorkspaceLinksRow>
+      {showBranch ? (
+        <span
+          className="flex min-w-0 grow basis-20 items-center gap-1"
+          title={workspace.branchName ?? undefined}
+        >
+          <GitBranchIcon className="size-3 shrink-0" />
+          <span className="font-mono truncate">{shortBranchName(workspace.branchName ?? '')}</span>
+          {devServer && <DevServerRunning />}
+        </span>
+      ) : (
+        devServer && <DevServerRunning />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The end of the title's first line: Archive, the passive markers, then the
+ * wrench in the corner. Archive is often hidden until hover but keeps its
+ * space, so it leads and the markers sit beside the always-visible wrench.
+ * The line is one title line tall and the 24px buttons overflow it evenly, so
+ * they center on the title's first line without making it taller; the
+ * negative right margin puts the wrench's edge on the card's content edge.
+ */
+function CardTitleEnd({
+  workspace,
+  unreadCount,
   showActions,
   ratchetEnabled,
   isTogglePending,
@@ -181,7 +251,7 @@ function CardFooter({
   onArchive,
 }: {
   workspace: WorkspaceWithKanban;
-  showBranch: boolean;
+  unreadCount?: number;
   showActions: boolean;
   ratchetEnabled: boolean;
   isTogglePending: boolean;
@@ -189,28 +259,17 @@ function CardFooter({
   onToggleRatcheting?: (workspaceId: string, enabled: boolean) => void;
   onArchive?: (workspaceId: string) => void;
 }) {
-  const devServer = workspace.runScriptStatus === 'RUNNING';
-  if (!(showBranch || showActions || devServer)) {
-    return null;
-  }
   return (
-    <div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
-      {showBranch && (
-        <span
-          className="flex min-w-0 items-center gap-1.5"
-          title={workspace.branchName ?? undefined}
-        >
-          <GitBranchIcon className="size-3 shrink-0" />
-          <span className="font-mono truncate">{workspace.branchName}</span>
+    <div className="flex h-[1lh] shrink-0 items-center gap-1.5 text-muted-foreground empty:hidden">
+      {showActions && !isArchived && onArchive && (
+        <span className="relative z-10 flex">
+          <CardArchiveControl workspace={workspace} onArchive={onArchive} />
         </span>
       )}
-      {devServer && <DevServerRunning />}
-      <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5 [@media(any-pointer:coarse)]:gap-0">
-        {/* Archive is often hidden until hover, so the always-visible wrench holds the corner. */}
-        {showActions && !isArchived && onArchive && (
-          <CardArchiveControl workspace={workspace} onArchive={onArchive} />
-        )}
-        {showActions && (
+      {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
+      <UnreadMailBadge count={unreadCount} />
+      {showActions && (
+        <span className="relative z-10 -mr-1.5 flex">
           <RatchetToggleButton
             enabled={ratchetEnabled}
             state={workspace.ratchetState}
@@ -224,8 +283,8 @@ function CardFooter({
               onToggleRatcheting?.(workspace.id, enabled);
             }}
           />
-        )}
-      </div>
+        </span>
+      )}
     </div>
   );
 }
@@ -347,14 +406,12 @@ function selectableCardProps(
 function CardName({
   workspace,
   projectSlug,
-  unreadCount,
   selectionMode,
   selected,
   onToggleSelected,
-}: Pick<
-  KanbanCardProps,
-  'workspace' | 'projectSlug' | 'unreadCount' | 'selected' | 'onToggleSelected'
-> & { selectionMode: boolean }) {
+}: Pick<KanbanCardProps, 'workspace' | 'projectSlug' | 'selected' | 'onToggleSelected'> & {
+  selectionMode: boolean;
+}) {
   return (
     <CardTitle className="flex flex-1 items-start gap-1.5 min-w-0 text-sm font-medium leading-snug">
       {workspace.creationSource === 'PERIODIC_TASK' && (
@@ -387,11 +444,6 @@ function CardName({
           {workspace.name}
         </Link>
       )}
-      {/* Passive markers only, one line tall so they sit beside a wrapped title's first line. */}
-      <span className="ml-auto flex h-[1lh] shrink-0 items-center gap-1.5 empty:hidden">
-        {workspace.kanbanColumn === 'WAITING' && <AttentionIndicator workspace={workspace} />}
-        <UnreadMailBadge count={unreadCount} />
-      </span>
     </CardTitle>
   );
 }
@@ -438,18 +490,29 @@ export const KanbanCard = memo(function KanbanCard({
         selectableCardClassName(selectionMode, selected)
       )}
     >
-      <CardContent className="flex flex-col gap-2 p-3">
-        <CardName
-          workspace={workspace}
-          projectSlug={projectSlug}
-          unreadCount={unreadCount}
-          selectionMode={selectionMode}
-          selected={selected}
-          onToggleSelected={onToggleSelected}
-        />
+      <CardContent className="flex flex-col gap-1.5 p-3">
+        <div className="flex min-w-0 items-start gap-1.5 text-sm leading-snug">
+          <CardName
+            workspace={workspace}
+            projectSlug={projectSlug}
+            selectionMode={selectionMode}
+            selected={selected}
+            onToggleSelected={onToggleSelected}
+          />
+          <CardTitleEnd
+            workspace={workspace}
+            unreadCount={unreadCount}
+            showActions={!selectionMode}
+            ratchetEnabled={ratchetEnabled}
+            isTogglePending={isTogglePending}
+            isArchived={isArchived}
+            onToggleRatcheting={onToggleRatcheting}
+            onArchive={onArchive}
+          />
+        </div>
         {summary && summary !== status.label && (
           <p
-            className="-mt-1 line-clamp-2 text-xs text-muted-foreground"
+            className="line-clamp-2 text-xs text-muted-foreground"
             title={
               !action && workspace.conversationSummary
                 ? getConversationSummaryTitle(workspace.conversationSummary)
@@ -472,21 +535,7 @@ export const KanbanCard = memo(function KanbanCard({
         )}
         {sessionRuntimeError && <CardError message={sessionRuntimeError} />}
         {setupError && <CardError message={setupError} />}
-        <WorkspaceLinksRow data-testid="issue-pr-row" workspace={workspace}>
-          {hasFamilyLinks(workspace) && (
-            <CardFamilyLinks workspace={workspace} projectSlug={projectSlug} />
-          )}
-        </WorkspaceLinksRow>
-        <CardFooter
-          workspace={workspace}
-          showBranch={showBranch}
-          showActions={!selectionMode}
-          ratchetEnabled={ratchetEnabled}
-          isTogglePending={isTogglePending}
-          isArchived={isArchived}
-          onToggleRatcheting={onToggleRatcheting}
-          onArchive={onArchive}
-        />
+        <CardMetaLine workspace={workspace} projectSlug={projectSlug} showBranch={showBranch} />
       </CardContent>
     </Card>
   );

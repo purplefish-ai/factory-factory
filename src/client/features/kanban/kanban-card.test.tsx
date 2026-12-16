@@ -4,7 +4,7 @@ import { createElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { actFlushSync } from '@/test-utils/react-act';
-import { KanbanCard, type WorkspaceWithKanban } from './kanban-card';
+import { KanbanCard, shortBranchName, type WorkspaceWithKanban } from './kanban-card';
 
 vi.mock('@phosphor-icons/react/dist/csr/Archive', () => ({ ArchiveIcon: () => null }));
 vi.mock('@phosphor-icons/react/dist/csr/DotOutline', () => ({ DotOutlineIcon: () => null }));
@@ -525,13 +525,74 @@ describe('KanbanCard', () => {
       'https://github.com/example/repo/issues/1905',
       'https://github.com/example/repo/pull/57',
     ]);
-    expect(row?.nextElementSibling?.textContent).toContain('feature/card-style');
+    // The branch shares the line, without the prefix every card repeats.
+    const branch = row?.nextElementSibling;
+    expect(branch?.textContent).toBe('card-style');
+    expect(branch?.getAttribute('title')).toBe('feature/card-style');
 
     for (const link of links) {
       link.addEventListener('click', (event) => event.preventDefault());
       link.click();
     }
     expect(onCardClick).not.toHaveBeenCalled();
+
+    actFlushSync(() => root.unmount());
+    container.remove();
+  });
+
+  it.each([
+    ['owner/topic', 'topic'],
+    ['owner/feature/topic', 'feature/topic'],
+    ['main', 'main'],
+    ['/leading', '/leading'],
+    ['trailing/', 'trailing/'],
+  ])('shortens branch %s to %s', (branchName, short) => {
+    expect(shortBranchName(branchName)).toBe(short);
+  });
+
+  it.each([
+    ['MERGED', 'MERGED', 'Merged', 'merged'],
+    ['CLOSED', 'PR_CLOSED', 'PR closed', 'danger'],
+  ] as const)(
+    'leaves a %s status to the PR icon instead of repeating it as a chip',
+    (prState, code, label, tone) => {
+      const statusReason = { code, label, tone, needsUser: false };
+      const withPr = renderCard({
+        ...baseWorkspace,
+        prUrl: 'https://github.com/example/repo/pull/57',
+        prNumber: 57,
+        prState,
+        statusReason,
+      });
+      expect(withPr.container.querySelector('[data-testid="kanban-status-chip"]')).toBeNull();
+      expect(withPr.container.querySelector(`[data-pr-state="${prState}"]`)).not.toBeNull();
+      actFlushSync(() => withPr.root.unmount());
+      withPr.container.remove();
+
+      // Without a PR on the card, the chip is the only place the state shows.
+      const withoutPr = renderCard({ ...baseWorkspace, statusReason });
+      expect(
+        withoutPr.container.querySelector('[data-testid="kanban-status-chip"]')?.textContent
+      ).toBe(label);
+      actFlushSync(() => withoutPr.root.unmount());
+      withoutPr.container.remove();
+    }
+  );
+
+  it('puts the actions on the title line, after its markers', () => {
+    const { container, root } = renderCard(
+      { ...baseWorkspace, kanbanColumn: 'WAITING' },
+      undefined,
+      3,
+      vi.fn()
+    );
+    const archive = container.querySelector('button[aria-label="Archive workspace"]');
+    // The title line holds the title (whose link names the workspace) and its end.
+    const titleLine = container.querySelector('[data-testid="card-content"]')?.firstElementChild;
+    expect(titleLine?.textContent).toContain(baseWorkspace.name);
+
+    expect(titleLine?.contains(archive ?? null)).toBe(true);
+    expect(titleLine?.textContent).toContain('3');
 
     actFlushSync(() => root.unmount());
     container.remove();

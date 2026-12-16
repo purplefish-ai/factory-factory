@@ -815,9 +815,9 @@ export const DecisionAfterTurn: Story = {
 };
 
 /**
- * A busy card. The title has its line to itself; the question reads as text
- * beside its Done button; the PR leads with its state; and the branch and the
- * card's actions share the footer, with the actions in the bottom-right corner.
+ * A busy card. The card's actions sit at the end of the title's first line;
+ * the question reads as text beside its Done button; and the PR, leading with
+ * its state, shares one line with the branch.
  */
 export const AttentionWithPRAndBranch: Story = {
   parameters: DecisionAfterTurn.parameters,
@@ -855,13 +855,24 @@ export const AttentionWithPRAndBranch: Story = {
     await expect(
       canvas.getByRole('button', { name: 'Pull requests: #3581: Open' })
     ).toHaveTextContent('#3581');
+    const pr = canvas.getByRole('button', { name: 'Pull requests: #3581: Open' });
     const branch = canvas.getByTitle('purplefish-ai/navigate-workspaces-keyboard');
+    // The branch drops the owner prefix every card repeats, and shares the PR's line.
+    await expect(branch).toHaveTextContent(/^navigate-workspaces-keyboard$/);
+    const prBox = pr.getBoundingClientRect();
+    const branchBox = branch.getBoundingClientRect();
+    await expect(
+      Math.abs(prBox.top + prBox.height / 2 - (branchBox.top + branchBox.height / 2))
+    ).toBeLessThan(2);
+    // The always-visible wrench holds the top-right corner, centered on the title's first line.
     const wrench = canvas.getByRole('button', { name: /PR updates/ }).getBoundingClientRect();
-    // The always-visible wrench holds the bottom-right corner, on the branch's line.
+    const titleTop = title.getBoundingClientRect().top;
+    const titleLineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
     await expect(card.right - wrench.right).toBeLessThan(16);
-    await expect(card.bottom - wrench.bottom).toBeLessThan(16);
-    await expect(branch.getBoundingClientRect().top).toBeLessThan(wrench.bottom);
-    await expect(branch.getBoundingClientRect().right).toBeLessThanOrEqual(wrench.left);
+    await expect(
+      Math.abs(wrench.top + wrench.height / 2 - (titleTop + titleLineHeight / 2))
+    ).toBeLessThan(2);
+    await expect(wrench.bottom).toBeLessThan(prBox.top);
   },
 };
 
