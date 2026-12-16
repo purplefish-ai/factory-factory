@@ -5,7 +5,7 @@ import { Loading } from '@/client/components/loading';
 import { PAGE_PADDING, PageShell } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
 import { StatusDot } from '@/client/components/status-indicators';
-import { getProjectAgentPath } from '@/client/lib/project-navigation';
+import { getProjectAgentPath, getProjectEventsPath } from '@/client/lib/project-navigation';
 import type { StatusTone } from '@/client/lib/status-tones';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ type ScheduledRailAgent = Pick<
 type RailAgent = ScheduledRailAgent | (EventAgentSummary & { kind: 'event' });
 export interface AgentsDashboardShellProps {
   projectSlug: string;
-  eventsPath?: string;
+  showProjectEvents?: boolean;
   agents?: RailAgent[];
   showChoicesWhenEmpty?: boolean;
   selectedAgentId?: string;
@@ -127,7 +127,7 @@ function AgentRailItem({
 export function AgentsDashboardShell({
   projectSlug,
   agents,
-  eventsPath,
+  showProjectEvents,
   showChoicesWhenEmpty,
   selectedAgentId,
   selectedKind = 'scheduled',
@@ -183,11 +183,11 @@ export function AgentsDashboardShell({
       hideTitle
       description={!choosing && 'Run AI agents on a schedule or when events happen.'}
       actions={
-        (!choosing || eventsPath) && (
+        (!choosing || showProjectEvents) && (
           <>
-            {eventsPath && (
+            {showProjectEvents && (
               <Button size="sm" variant="outline" asChild>
-                <Link to={eventsPath}>Events</Link>
+                <Link to={getProjectEventsPath(projectSlug)}>Events</Link>
               </Button>
             )}
             {!choosing && <CreateAgentMenu onCreate={createAgent} disabled={createDisabled} />}

@@ -18,7 +18,7 @@ import {
   applyAgentPhoneLayout,
   button,
   chooseAgentCreation,
-  chooseFirstScheduledAutomation,
+  chooseFirstAutomation,
   confirmButton,
   fillAgentDraft,
   renderEventCreationCancel,
@@ -932,7 +932,7 @@ describe('AgentsPage coordination', () => {
   });
   it('exits Create when explicitly reopening the same idless project index', async () => {
     render('/projects/stale/agents');
-    await chooseFirstScheduledAutomation(container);
+    await chooseFirstAutomation(container);
     expect(container.querySelector('form')).not.toBeNull();
     actFlushSync(() => button('Open current index').click());
     await waitForReact(() => expect(container.querySelector('form')).toBeNull());
@@ -940,7 +940,7 @@ describe('AgentsPage coordination', () => {
   });
   it('preserves Create and its draft when polling discovers the first agent in an empty project', async () => {
     render('/projects/stale/agents');
-    await chooseFirstScheduledAutomation(container);
+    await chooseFirstAutomation(container);
     const form = container.querySelector('form');
     const input = container.querySelector<HTMLInputElement>('input[name="name"]');
     actFlushSync(() => {

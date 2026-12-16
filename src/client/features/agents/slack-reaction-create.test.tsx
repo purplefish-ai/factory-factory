@@ -9,7 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { trpc } from '@/client/data/trpc';
 import { waitForReact } from '@/test-utils/react-act';
-import { chooseAgentCreation, renderEventCreationCancel } from './agent-menu.test-support';
+import {
+  chooseAgentCreation,
+  chooseFirstAutomation,
+  renderEventCreationCancel,
+} from './agent-menu.test-support';
 import { AgentsPage } from './agents-page';
 import { eventAgentFixture } from './event-agent.test-support';
 
@@ -155,7 +159,7 @@ it('creates a paused Slack reaction directly and preserves the draft after a fai
     })
     .mockReturnValue({ id: 'created-reaction' });
   await render(create);
-  await chooseAgentCreation(container, 'slack-reaction');
+  await chooseFirstAutomation(container, 'slack-reaction');
   const moreChannels = () =>
     Array.from(container.querySelectorAll('button')).find(
       (button) => button.textContent === 'More Slack channels'
@@ -192,7 +196,7 @@ it.each(['failure', 'success'] as const)(
     const pending = Promise.withResolvers<{ id: string }>();
     const create = vi.fn(() => pending.promise);
     await render(create);
-    await chooseAgentCreation(container, 'slack-reaction');
+    await chooseFirstAutomation(container, 'slack-reaction');
     const { submit } = await fillReactionDraft('C123');
     await act(() => submit.click());
     await waitForReact(() => expect(create).toHaveBeenCalledOnce());

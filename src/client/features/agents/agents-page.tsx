@@ -5,11 +5,7 @@ import { ConfirmDialog } from '@/client/components/confirm-dialog';
 import { Loading } from '@/client/components/loading';
 import { PageSectionTitle } from '@/client/components/page-shell';
 import { StatusCallout } from '@/client/components/status-callout';
-import {
-  getAgentRouteKind,
-  getProjectEventsPath,
-  type AgentKind,
-} from '@/client/lib/project-navigation';
+import { getAgentRouteKind, type AgentKind } from '@/client/lib/project-navigation';
 import { Button } from '@/components/ui/button';
 import { AgentDetail } from './agent-detail';
 import { AgentForm } from './agent-form';
@@ -189,7 +185,7 @@ function AgentsPageSession({
   return (
     <>
       <AgentsDashboardShell
-        eventsPath={getProjectEventsPath(project.slug)}
+        showProjectEvents
         projectSlug={project.slug}
         showChoicesWhenEmpty={!id && mode === 'detail'}
         revealEditorOnMount={revealEditorOnMount}

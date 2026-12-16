@@ -147,7 +147,7 @@ it('keeps the next page reachable through an empty scan and follows a decision b
     '/projects/demo/agents/agent?kind=event&runId=run-pr'
   );
   expect(container.querySelector(`a[href="${event.sourceUrl}"]`)).not.toBeNull();
-  for (const prefix of ['Occurred', 'Observed', 'Decided']) {
+  for (const prefix of ['Occurred', 'Observed', 'First evaluated']) {
     expect(container.textContent).toContain(prefix);
   }
   await act(() => screen.getByText('Load more decisions').click());
@@ -286,10 +286,19 @@ it('links from run and evaluation rows and resolves the exact run even after exp
       '[data-run-id="run-pr"] a[href="/projects/demo/workspaces/workspace-pr"]'
     )
   ).not.toBeNull();
+  await act(() => screen.getByText('Back').click());
+  await waitForReact(() =>
+    expect(container.querySelector(`[data-evaluation-id] ${selector}`)).not.toBeNull()
+  );
+  expect(screen.getByRole('tab', { name: 'Events' }).getAttribute('aria-selected')).toBe('true');
+  expect(container.querySelector('output')?.textContent).toBe(`${automationPath}&history=events`);
 });
 
 it('opens linked history directly on its decisions', async () => {
   render(historyHandlers, `${automationPath}&history=events`);
   await waitForReact(() => expect(container.querySelector('[data-evaluation-id]')).not.toBeNull());
   expect(document.activeElement).toBe(screen.getByRole('tab', { name: 'Events' }));
+  await act(() => screen.getByRole('tab', { name: 'Runs' }).click());
+  await waitForReact(() => expect(container.querySelector('[data-run-id]')).not.toBeNull());
+  expect(container.querySelector('output')?.textContent).toBe(`${automationPath}&history=runs`);
 });

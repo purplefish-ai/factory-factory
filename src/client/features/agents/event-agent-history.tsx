@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { TabButton, TabList } from '@/client/components/tab-button';
 import { EventEvaluationHistory } from './event-evaluation-history';
@@ -29,9 +29,16 @@ export function EventAgentHistory({
   /** Recovery actions are disabled in an archived project. */
   archived: boolean;
 }) {
-  const [search] = useSearchParams();
+  const [search, setSearch] = useSearchParams();
   const history = search.get('history');
-  const [view, setView] = useState<'runs' | 'events'>(history === 'events' ? 'events' : 'runs');
+  const view = history === 'events' ? 'events' : 'runs';
+  function setView(next: 'runs' | 'events') {
+    if (next !== view) {
+      const params = new URLSearchParams(search);
+      params.set('history', next);
+      setSearch(params);
+    }
+  }
   const tabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (history === 'events' || history === 'runs') {

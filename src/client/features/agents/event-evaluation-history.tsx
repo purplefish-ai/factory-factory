@@ -101,7 +101,7 @@ export function EventEvaluationItem({
       )}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Badge variant={status.variant}>{status.label}</Badge>
-        <EventTime value={evaluation.createdAt} prefix="Decided" />
+        <EventTime value={evaluation.createdAt} prefix="First evaluated" />
         <span className="min-w-0 break-words">
           Trigger: {triggerLabel ?? <span className="break-all">{evaluation.triggerId}</span>}
         </span>
