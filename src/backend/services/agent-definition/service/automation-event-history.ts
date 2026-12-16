@@ -162,40 +162,41 @@ export async function listEvents(input: unknown): Promise<EventPage> {
 export async function eventDetail(input: unknown): Promise<EventDetail> {
   const { cursor, ...scope } = eventDetailInputSchema.parse(input);
   const { encode, after } = pagination(scope, cursor);
-  const { rows, more } = await automationEventHistoryAccessor.scan(
-    scope.projectId,
-    scope.eventId,
-    after
-  );
+  let positionAfter = after;
   const decisions: EventDecision[] = [];
   let summary: EventSummary | null = null;
   let last: EventPosition | undefined;
-  for (const { position, decision } of rows) {
-    if (!decision) {
-      continue;
+  // Only a fully validated extra decision warrants a continuation. Keep
+  // moving through this one event when a chunk contains no valid evidence.
+  do {
+    const { rows, more } = await automationEventHistoryAccessor.scan(
+      scope.projectId,
+      scope.eventId,
+      positionAfter
+    );
+    for (const { position, decision } of rows) {
+      if (!decision) {
+        continue;
+      }
+      const event = visibleSummary(decision);
+      if (!event) {
+        continue;
+      }
+      if (decisions.length === 25 && last) {
+        return eventDetailSchema.parse({ ...event, decisions, nextCursor: encode(last) });
+      }
+      summary = event;
+      decisions.push({
+        agentId: decision.agentDefinition.id,
+        agentName: decision.agentDefinition.name,
+        evaluation: evaluationHistoryProjection(decision),
+      });
+      last = position;
     }
-    const event = visibleSummary(decision);
-    if (!event) {
-      continue;
-    }
-    if (decisions.length === 25 && last) {
-      return eventDetailSchema.parse({ ...event, decisions, nextCursor: encode(last) });
-    }
-    summary = event;
-    decisions.push({
-      agentId: decision.agentDefinition.id,
-      agentName: decision.agentDefinition.name,
-      evaluation: evaluationHistoryProjection(decision),
-    });
-    last = position;
-  }
+    positionAfter = more ? rows.at(-1)?.position : undefined;
+  } while (positionAfter);
   if (!summary) {
     throw new ApplicationError('NOT_FOUND', 'Event history unavailable.');
   }
-  const tail = rows.at(-1)?.position;
-  return eventDetailSchema.parse({
-    ...summary,
-    decisions,
-    nextCursor: more && tail ? encode(tail) : null,
-  });
+  return eventDetailSchema.parse({ ...summary, decisions, nextCursor: null });
 }

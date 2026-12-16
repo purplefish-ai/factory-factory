@@ -1,5 +1,9 @@
+import Database from 'better-sqlite3';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { candidateQuery } from '@/backend/services/agent-definition/resources/automation-event-history.accessor';
+import {
+  candidateQuery,
+  type EventPosition,
+} from '@/backend/services/agent-definition/resources/automation-event-history.accessor';
 import { createLedgerFixture } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
 import {
   createIntegrationDatabase,
@@ -52,14 +56,14 @@ it('filters by repository, rebuilds links and shares run attribution with automa
   });
 });
 
-it('uses indexed project and event joins across projects', async () => {
+it('pages a large project in key order without sorting its evaluation history', async () => {
   const github = await createLedgerFixture(db, runtime);
   const { projectId } = await db.prisma.agentDefinition.findUniqueOrThrow({
     where: { id: github.definitionId },
   });
   const eventId = await github.event();
   await github.evaluation(eventId);
-  await db.prisma.project.create({
+  const other = await db.prisma.project.create({
     data: {
       name: 'Second',
       slug: 'second',
@@ -68,14 +72,56 @@ it('uses indexed project and event joins across projects', async () => {
       agentDefinitions: { create: { name: 'Another', instructions: 'Help' } },
     },
   });
-  for (const id of [undefined, eventId]) {
+  await db.prisma.$executeRaw`
+    WITH RECURSIVE series(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM series WHERE n < 5000)
+    INSERT INTO AgentEvent(id, connectionId, providerEventId, payload, occurredAt, observedAt, payloadExpiresAt, identityExpiresAt)
+    SELECT printf('bulk-%05d',n), connectionId, 'bulk-'||n, payload, occurredAt, observedAt, payloadExpiresAt, identityExpiresAt
+    FROM series, AgentEvent WHERE id = ${eventId}`;
+  await db.prisma.$executeRaw`
+    INSERT INTO AgentEvaluation(id, eventId, connectionId, agentDefinitionId, triggerId, definitionRevision, triggerRevision,
+      activationGeneration,status,reasonCode,explanation,configurationSnapshot,expiresAt,updatedAt)
+    SELECT e.id, e.id, e.connectionId, v.agentDefinitionId, v.triggerId, 1,1,1,v.status,v.reasonCode,v.explanation,
+      json_set(v.configurationSnapshot,'$.input.eventId',e.id),v.expiresAt,v.updatedAt
+    FROM AgentEvent e, AgentEvaluation v WHERE v.eventId = ${eventId} AND e.id LIKE 'bulk-%'`;
+  const query = candidateQuery(projectId);
+  expect(await db.prisma.$queryRaw(candidateQuery(other.id))).toEqual([]);
+  const keys = await db.prisma.$queryRaw<EventPosition[]>(query);
+  expect(keys).toHaveLength(201);
+  const next = candidateQuery(projectId, undefined, keys[199]);
+  const nextKeys = await db.prisma.$queryRaw<EventPosition[]>(next);
+  expect(nextKeys[0]?.id).toBe(keys[200]?.id);
+  // Count ownership checks on the real SQLite statement. A LIMIT on a
+  // temporary sort would still have to inspect all 5,001 evaluation owners.
+  const reader = new Database(db.databasePath, { readonly: true });
+  try {
+    let visits = 0;
+    reader.function('visit', (value: unknown) => {
+      visits++;
+      return value;
+    });
+    reader.exec(
+      'CREATE TEMP VIEW AgentDefinition AS SELECT id, visit(projectId) AS projectId FROM main.AgentDefinition'
+    );
+    for (const statement of [query, next]) {
+      visits = 0;
+      expect(reader.prepare(statement.sql).all(...statement.values)).toHaveLength(201);
+      expect(visits).toBe(201);
+    }
+  } finally {
+    reader.close();
+  }
+  for (const statement of [query, next, candidateQuery(projectId, eventId)]) {
     const plan = await db.prisma.$queryRaw<Array<{ detail: string }>>(
-      Prisma.sql`EXPLAIN QUERY PLAN ${candidateQuery(projectId, id)}`
+      Prisma.sql`EXPLAIN QUERY PLAN ${statement}`
     );
     const steps = plan.map((row) => row.detail);
-    expect(steps.some((step) => /^SCAN [dev]\b/.test(step))).toBe(false);
-    expect(steps.some((step) => step.startsWith('SEARCH v USING INDEX AgentEvaluation_'))).toBe(
-      true
-    );
+    expect(steps).not.toContainEqual(expect.stringContaining('TEMP B-TREE'));
+    expect(steps).toContainEqual(expect.stringMatching(/^SEARCH v USING .*INDEX AgentEvaluation_/));
+    expect(steps).toContainEqual(expect.stringMatching(/^SEARCH d USING .*INDEX /));
+    if (statement === next) {
+      expect(steps).toContainEqual(
+        expect.stringMatching(/^SEARCH e USING .*INDEX AgentEvent_observedAt_id_key/)
+      );
+    }
   }
 });

@@ -305,3 +305,50 @@ it('finds a legitimate decision behind many more recent cross-channel skips', as
   expect(detail.decisions.map((row) => row.evaluation.id)).toEqual([id]);
   expect(detail.nextCursor).toBeNull();
 });
+
+it.each([0, 25])(
+  'finds older validated decisions beyond a corrupt chunk after %i good decisions',
+  async (newest) => {
+    const { projectId, automation, slack, decide } = await fixture();
+    const eventId = await slack();
+    const oldest = await decide(eventId, await automation('Oldest'));
+    // All 205 skips pass a simple channel check but have invalid frozen inputs.
+    const invalid = await decide(eventId, await automation('Invalid'));
+    const sample = await db.prisma.agentEvaluation.findUniqueOrThrow({ where: { id: invalid } });
+    await db.prisma.agentEvaluation.delete({ where: { id: invalid } });
+    await db.prisma.agentEvaluation.createMany({
+      data: Array.from({ length: 205 }, (_, index) => ({
+        ...sample,
+        id: `invalid-${index}`,
+        triggerRevision: index + 1,
+        classifier: undefined,
+        configurationSnapshot: { trigger: { config: { channelIds: ['C1'] } } },
+        createdAt: new Date(1000),
+      })),
+    });
+    await db.prisma.agentEvaluation.update({
+      where: { id: oldest },
+      data: { createdAt: new Date(0) },
+    });
+    for (let i = 0; i < newest; i++) {
+      await decide(eventId, await automation(`Newest ${i}`));
+    }
+    const input = { projectId, eventId };
+    const first = await caller.eventDetail(input);
+    if (newest) {
+      expect(first.decisions).toHaveLength(newest);
+      expect(first.nextCursor).toBeTruthy();
+    }
+    const last = first.nextCursor
+      ? await caller.eventDetail({ ...input, cursor: first.nextCursor })
+      : first;
+    expect(last.decisions.map((row) => row.evaluation.id)).toEqual([oldest]);
+    expect(last.nextCursor).toBeNull();
+    await db.prisma.agentEvaluation.delete({ where: { id: oldest } });
+    if (newest) {
+      expect((await caller.eventDetail(input)).nextCursor).toBeNull();
+    } else {
+      await expect(caller.eventDetail(input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+  }
+);

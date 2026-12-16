@@ -1096,6 +1096,8 @@ model AgentEvent {
   @@unique([connectionId, providerEventId])
   @@unique([connectionId, sourceOrder])
   @@unique([id, connectionId])
+  // Uniqueness lets SQLite stream the joined decisions in order within each event.
+  @@unique([observedAt, id])
   @@index([payloadExpiresAt])
   @@index([identityExpiresAt])
 }
@@ -1128,6 +1130,7 @@ model AgentEvaluation {
   updatedAt             DateTime              @updatedAt
 
   @@unique([eventId, triggerId, definitionRevision, triggerRevision, activationGeneration])
+  @@index([eventId, createdAt, id])
   @@index([eventId, connectionId])
   @@index([triggerId, agentDefinitionId])
   @@index([agentDefinitionId, createdAt])
