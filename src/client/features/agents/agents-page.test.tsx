@@ -16,8 +16,10 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import {
   applyAgentPhoneLayout,
+  button,
   chooseAgentCreation,
   chooseFirstScheduledAutomation,
+  confirmButton,
   fillAgentDraft,
   renderEventCreationCancel,
 } from './agent-menu.test-support';
@@ -298,18 +300,6 @@ function render(path = '/projects/owner-slug/agents/agent') {
       </trpc.Provider>
     )
   );
-}
-function confirmButton(): HTMLButtonElement {
-  return button('Delete', document.querySelector('[role="alertdialog"]')!);
-}
-function button(text: string, scope: ParentNode = document): HTMLButtonElement {
-  const found = [...scope.querySelectorAll('button')].find(
-    (candidate) => candidate.textContent === text
-  );
-  if (!found) {
-    throw new Error(`Missing button: ${text}`);
-  }
-  return found;
 }
 beforeEach(() => {
   // Also sets IS_REACT_ACT_ENVIRONMENT. Tooltips reopen when focus returns to

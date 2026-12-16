@@ -8,6 +8,24 @@ export function applyAgentPhoneLayout(): HTMLStyleElement {
   return style;
 }
 
+export function confirmButton(): HTMLButtonElement {
+  const dialog = document.querySelector('[role="alertdialog"]');
+  if (!dialog) {
+    throw new Error('Missing delete confirmation dialog');
+  }
+  return button('Delete', dialog);
+}
+
+export function button(text: string, scope: ParentNode = document): HTMLButtonElement {
+  const found = [...scope.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent === text
+  );
+  if (!found) {
+    throw new Error(`Missing button: ${text}`);
+  }
+  return found;
+}
+
 export async function chooseFirstScheduledAutomation(scope: ParentNode) {
   await waitForReact(() => {
     const button = scope.querySelector<HTMLButtonElement>(

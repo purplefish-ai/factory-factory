@@ -115,9 +115,13 @@ it('groups both kinds and keeps event continuation inside the event section', ()
   }
 });
 
-it.each([true, false])(
-  'offers every type directly on first use with Slack connected = %s',
-  async (connected) => {
+it.each([
+  ['connected', undefined],
+  ['disconnected', 'Connect Slack'],
+  ['unavailable', 'Open integration settings'],
+] as const)(
+  'offers every type directly on first use with Slack %s',
+  async (state, expectedLink) => {
     const container = document.createElement('div');
     const root = createRoot(container);
     const onCreate = vi.fn();
@@ -125,7 +129,12 @@ it.each([true, false])(
       root.render(
         <StoryTrpcProvider
           handlers={{
-            'slack.list': () => (connected ? [{ isEnabled: true, hasCredentials: true }] : []),
+            'slack.list': () => {
+              if (state === 'unavailable') {
+                throw new Error('Could not fetch Slack connections');
+              }
+              return state === 'connected' ? [{ isEnabled: true, hasCredentials: true }] : [];
+            },
           }}
         >
           <MemoryRouter>
@@ -151,10 +160,16 @@ it.each([true, false])(
         'Slack reaction',
       ]);
       await waitForReact(() =>
-        expect(container.querySelector('main a[href="/admin/integrations"]')?.textContent).toBe(
-          connected ? undefined : 'Connect Slack'
+        expect(container.querySelector('main [role="status"]')?.getAttribute('aria-busy')).toBe(
+          'false'
         )
       );
+      expect(container.querySelector('main a[href="/admin/integrations"]')?.textContent).toBe(
+        expectedLink
+      );
+      if (state === 'unavailable') {
+        expect(container.textContent).toContain('Couldn’t check Slack connections.');
+      }
       for (const button of buttons) {
         actFlushSync(() => button.click());
       }

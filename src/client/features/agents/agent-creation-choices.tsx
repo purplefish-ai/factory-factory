@@ -75,14 +75,18 @@ export function FirstAutomation({ onCreate, disabled }: CreationProps) {
           <Choice {...choice} />
         </Button>
       ))}
-      {disconnected && (
-        <Link
-          to="/admin/integrations"
-          className="text-sm font-medium text-primary underline underline-offset-4"
-        >
-          Connect Slack
-        </Link>
-      )}
+      <p role="status" aria-busy={slack.isPending} className="text-sm text-muted-foreground">
+        {slack.isPending && 'Checking Slack connections…'}
+        {slack.isError && 'Couldn’t check Slack connections. '}
+        {(disconnected || slack.isError) && (
+          <Link
+            to="/admin/integrations"
+            className="font-medium text-primary underline underline-offset-4"
+          >
+            {slack.isError ? 'Open integration settings' : 'Connect Slack'}
+          </Link>
+        )}
+      </p>
     </section>
   );
 }
