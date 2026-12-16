@@ -211,11 +211,9 @@ for (const viewport of mobileViewports) {
         exact: false,
       })
     ).toBeVisible();
-    await expect(
-      form.getByRole('button', { name: 'Create automation', exact: true })
-    ).toBeEnabled();
+    await expect(form.getByRole('button', { name: 'Create and run', exact: true })).toBeEnabled();
     await form
-      .getByRole('button', { name: 'Create automation', exact: true })
+      .getByRole('button', { name: 'Create and run', exact: true })
       .scrollIntoViewIfNeeded();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

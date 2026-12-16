@@ -16,6 +16,7 @@ export type AgentCadence = Agent['cadence'];
 export type AgentProject = { id: string; name: string; slug: string; isArchived?: boolean };
 export type AgentCreationKind = AgentKind | 'slack-reaction';
 export interface AgentFormValues {
+  runOnCreate?: boolean;
   name: string;
   prompt: string;
   cadence: AgentCadence;

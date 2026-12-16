@@ -15,6 +15,7 @@ export const workspaceCreationDraftSchema = z.object({
   mode: z.enum(['STANDARD', 'PERIODIC_TASK']),
   cadence: z.enum(['EVERY_MINUTE', 'EVERY_FIVE_MINUTES', 'DAILY', 'WEEKLY', 'MONTHLY']),
   scheduledTime: z.string(),
+  runOnCreate: z.boolean().default(true),
 });
 export type WorkspaceCreationDraft = z.infer<typeof workspaceCreationDraftSchema>;
 export function createWorkspaceCreationDraft(): WorkspaceCreationDraft {
@@ -28,6 +29,7 @@ export function createWorkspaceCreationDraft(): WorkspaceCreationDraft {
     mode: 'STANDARD',
     cadence: 'DAILY',
     scheduledTime: '',
+    runOnCreate: true,
   };
 }
 

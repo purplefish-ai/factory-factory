@@ -53,6 +53,7 @@ export const periodicTaskRouter = router({
         cadence: z.enum(['EVERY_MINUTE', 'EVERY_FIVE_MINUTES', 'DAILY', 'WEEKLY', 'MONTHLY']),
         scheduledTime: scheduledTimeSchema,
         timezone: timezoneSchema,
+        runOnCreate: z.boolean().optional(),
       })
     )
     .mutation(({ ctx, input }) => {

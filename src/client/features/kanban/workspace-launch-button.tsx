@@ -1,5 +1,6 @@
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { RobotIcon } from '@phosphor-icons/react/dist/csr/Robot';
+import { getAgentCreateLabel } from '@/client/features/agents';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,6 +13,7 @@ import { cn } from '@/lib/utils';
 type LaunchMode = 'STANDARD' | 'PERIODIC_TASK';
 export function WorkspaceLaunchButton({
   mode,
+  runOnCreate,
   purpose,
   isCreating,
   isBusy,
@@ -21,6 +23,7 @@ export function WorkspaceLaunchButton({
   onModeChange,
 }: {
   mode: LaunchMode;
+  runOnCreate: boolean;
   purpose?: 'event-agent';
   isCreating: boolean;
   isBusy: boolean;
@@ -40,7 +43,7 @@ export function WorkspaceLaunchButton({
         title={reason}
         aria-description={reason}
       >
-        {mode === 'PERIODIC_TASK' ? 'Create automation' : 'Launch'}
+        {mode === 'PERIODIC_TASK' ? getAgentCreateLabel(runOnCreate) : 'Launch'}
       </Button>
       {!purpose && (
         <DropdownMenu>

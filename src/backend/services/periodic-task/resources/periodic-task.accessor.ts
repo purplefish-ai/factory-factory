@@ -413,6 +413,7 @@ function buildDispatchedTaskData(task: PeriodicTask, dispatchedAt: Date) {
 // ─── Public types ───────────────────────────────────────────────────────────
 
 interface CreatePeriodicTaskInput {
+  runOnCreate?: boolean;
   projectId: string;
   name: string;
   prompt: string;
@@ -513,7 +514,16 @@ export const periodicTaskAccessor = {
         scheduledTime: input.scheduledTime ?? null,
         timezone: input.timezone ?? null,
         scheduledDayOfMonth,
-        nextRunAt: now, // Run immediately for first execution
+        nextRunAt:
+          input.runOnCreate === false
+            ? computeFirstRunAfter(
+                input.cadence,
+                now,
+                input.scheduledTime ?? null,
+                input.timezone ?? null,
+                scheduledDayOfMonth
+              )
+            : now,
       },
     });
   },

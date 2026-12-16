@@ -789,24 +789,20 @@ describe('AgentsPage coordination', () => {
     );
     await chooseAgentCreation(container);
     expect(container.textContent).toContain('first run starts shortly after creation');
+    const form = container.querySelector('form')!;
+    expect(button('Create and run', form).disabled).toBe(false);
+    await act(() => container.querySelector<HTMLInputElement>('[value=scheduled]')?.click());
+    expect(button('Create automation', form).disabled).toBe(false);
     fillAgentDraft(container, 'Daily agent', 'Review code');
     failMutation = 'periodicTask.create';
-    await act(async () =>
-      container
-        .querySelector('form')
-        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    );
+    await act(async () => button('Create automation', form).click());
     await waitForReact(() => expect(container.textContent).toContain('Server refused the change'));
     expect(container.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe(
       'Daily agent'
     );
     expect(errorToast).not.toHaveBeenCalled();
     failMutation = null;
-    await act(async () =>
-      container
-        .querySelector('form')
-        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
-    );
+    await act(async () => button('Create automation', form).click());
     await waitForReact(() =>
       expect(container.querySelector('output')?.textContent).toBe(
         '/projects/owner-slug/agents/created'
@@ -818,6 +814,7 @@ describe('AgentsPage coordination', () => {
         projectId: 'owner',
         name: 'Daily agent',
         prompt: 'Review code',
+        runOnCreate: false,
         cadence: 'DAILY',
         scheduledTime: null,
         timezone: null,
