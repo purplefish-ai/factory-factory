@@ -4,7 +4,7 @@ import type { IntegrationDatabase } from '@/backend/testing/integration-db';
 export const base = Date.now();
 export const at = (seconds: number) => new Date(base + seconds * 1000);
 export const immediate = {
-  version: 1,
+  version: 1 as const,
   channelIds: ['C1'],
   messageContains: 'bug',
   context: { includeThread: true, nearbyMessageCount: 5 },
@@ -21,7 +21,7 @@ export const settings = {
 
 export async function createBatchFixture(
   db: IntegrationDatabase,
-  runtime: typeof import('../index')
+  runtime: typeof import('../../index')
 ) {
   const fixture = await createLedgerFixture(db, runtime);
   await db.prisma.agentConnection.update({
@@ -48,7 +48,7 @@ export async function createBatchFixture(
       connectionId: fixture.connectionId,
       providerEventId: crypto.randomUUID(),
       payload: {
-        version: 1,
+        version: 1 as const,
         provider: 'SLACK',
         action: 'message',
         workspaceId: 'T1',

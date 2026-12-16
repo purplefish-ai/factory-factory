@@ -26,12 +26,41 @@ import type {
 export type RetentionReason =
   | 'RECOVERY_DEPENDENCY'
   | 'ACTIVE_RUN'
+  | 'BATCH_DEPENDENCY'
   | 'UNRESOLVED_DECISION'
   | 'ACTIVATION_DEPENDENCY'
   | 'INVALID_STORED_DATA'
   | 'DEPENDENCY_LIMIT'
   | 'SOURCE_DEPENDENCY'
   | 'EVALUATIONS_REMAIN';
+
+/** Continuations have no evaluation or run of their own. Follow the opener's lease. */
+export async function batchBlocksPruning(tx: Prisma.TransactionClient, eventId: string) {
+  const pending = await tx.agentBatchEvent.findFirst({
+    where: {
+      eventId,
+      batch: {
+        OR: [
+          { status: { in: ['COLLECTING', 'SEALED'] } },
+          {
+            evaluation: {
+              run: {
+                OR: [
+                  { status: { in: ['QUEUED', 'RUNNING'] } },
+                  { launchPhase: { not: 'FINISHED' } },
+                  { nextAttemptAt: { not: null } },
+                  { leaseExpiresAt: { not: null } },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    },
+    select: { batchId: true },
+  });
+  return !!pending;
+}
 
 /** Resolve only the dependencies needed by this candidate, with bounded projections. */
 export async function retentionDependency(

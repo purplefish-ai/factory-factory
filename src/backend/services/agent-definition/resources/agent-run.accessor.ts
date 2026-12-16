@@ -8,7 +8,7 @@ import {
   type AgentRuntimeReason,
 } from '@/shared/agent-runtime';
 import type { Prisma } from '@prisma-gen/client';
-import { leasedBatch } from './agent-batch.accessor';
+import { cancelBatches, leasedBatch } from './agent-batch.accessor';
 import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
@@ -43,10 +43,17 @@ async function admissionContext(
   if (requested.status !== 'MATCHED') {
     return { reason: 'NOT_MATCHED' };
   }
-  const trigger = await tx.agentTrigger.findUnique({
-    where: { id: requested.triggerId },
-    include: runtimeTriggerInclude,
-  });
+  const now = new Date();
+  const batch = input.batch && (await leasedBatch(tx, input.batch, now));
+  if (input.batch && batch?.evaluationId !== requested.id) {
+    return { reason: 'BATCH_REQUIRED' };
+  }
+  const trigger =
+    batch?.trigger ??
+    (await tx.agentTrigger.findUnique({
+      where: { id: requested.triggerId },
+      include: runtimeTriggerInclude,
+    }));
   if (
     !trigger ||
     trigger.agentDefinitionId !== requested.agentDefinitionId ||
@@ -58,15 +65,12 @@ async function admissionContext(
     return { reason: 'STALE_REVISION' };
   }
   const unavailable =
-    runtimeStateReason(trigger) ?? eventEligibility(trigger, requested.event, new Date());
+    runtimeStateReason(trigger) ?? eventEligibility(trigger, requested.event, now);
   if (unavailable) {
     return { reason: unavailable };
   }
-  if (input.batch || requiresBatch(trigger)) {
-    const batch = input.batch && (await leasedBatch(tx, input.batch, new Date()));
-    if (batch?.evaluationId !== requested.id) {
-      return { reason: 'BATCH_REQUIRED' };
-    }
+  if (!batch && requiresBatch(trigger)) {
+    return { reason: 'BATCH_REQUIRED' };
   }
   return { requested, trigger, batchId: input.batch?.id };
 }
@@ -224,6 +228,13 @@ async function admitRun(value: AgentAdmissionInput): Promise<AdmissionResult> {
       return { status: 'REJECTED', reason: context.reason };
     }
     const result = await admitMatch(tx, context);
+    if (
+      context.batchId &&
+      result.status === 'REJECTED' &&
+      result.reason === 'INVALID_STORED_DATA'
+    ) {
+      await cancelBatches(tx, { id: context.batchId }, result.reason);
+    }
     if (
       context.batchId &&
       (result.status === 'ADMITTED' ||

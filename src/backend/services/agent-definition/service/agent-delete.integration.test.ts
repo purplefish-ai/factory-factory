@@ -1,5 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { createLedgerFixture } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
+import { createBatchFixture } from '@/backend/services/agent-definition/resources/testing/agent-batch.test-support';
+import {
+  createLedgerFixture,
+  executionConfig,
+} from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -44,7 +48,7 @@ async function owner() {
     where: { id: fixture.definitionId },
   });
   return {
-    projectId,
+    projectId: definition.projectId,
     agentId: definition.id,
     expectedManagementRevision: definition.managementRevision,
   };
@@ -59,6 +63,9 @@ async function admitted(providerEventId: string) {
 /** A run that has been claimed and settled, as settlement writes it. */
 async function finished(providerEventId: string, workspaceId: string | null = null) {
   const runId = await admitted(providerEventId);
+  return finishRun(runId, workspaceId);
+}
+async function finishRun(runId: string, workspaceId: string | null = null) {
   expect(await runtime.claimNextRun()).toMatchObject({ status: 'CLAIMED', runId });
   const now = new Date();
   await db.prisma.agentRun.update({
@@ -143,6 +150,24 @@ it('removes the definition, its triggers, run history, evaluations and accepted 
   await expect(service().get({ projectId, agentId: fixture.definitionId })).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
+});
+
+it('deletes completed and collecting batches with their memberships and preserves source events', async () => {
+  const grouped = await createBatchFixture(db, runtime);
+  fixture = grouped;
+  await grouped.post('12.0', 'Bug'.padEnd(100_000, 'x'));
+  await new runtime.AgentBatchEvaluationService({
+    resolveExecution: async () => executionConfig,
+    resolveSlackContext: async () => ({ status: 'RESOLVED', context: [] }),
+  }).evaluateDue(signal());
+  await finishRun((await db.prisma.agentRun.findFirstOrThrow()).id);
+  await grouped.post('13.0');
+  expect(await db.prisma.agentBatch.count()).toBe(2);
+  expect(await service().delete(await owner())).toEqual({ deleted: true });
+  expect(await db.prisma.agentBatch.count()).toBe(0);
+  expect(await db.prisma.agentBatchEvent.count()).toBe(0);
+  expect(await db.prisma.agentEvent.count()).toBe(2);
+  expect(await db.prisma.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
 });
 
 it.each(['PROVISIONING', 'READY', 'DISPATCHING', 'ACTIVE', 'NEEDS_ATTENTION'] as const)(

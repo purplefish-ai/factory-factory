@@ -1,5 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
+  createBatchFixture,
+  at,
+  base,
+  settings,
+  immediate,
+} from '@/backend/services/agent-definition/resources/testing/agent-batch.test-support';
+import {
   executionConfig,
   validatedIntent,
 } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
@@ -9,13 +16,6 @@ import {
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import { agentRunInputSchema } from '@/shared/schemas/agent-definition.schema';
-import {
-  createBatchFixture,
-  at,
-  base,
-  settings,
-  immediate,
-} from './agent-batch-evaluation.test-support';
 import type { AgentEvaluationPorts } from './agent-event-evaluation.service';
 import { resolveSlackEventContext } from './slack/slack-event-context';
 
@@ -405,7 +405,10 @@ it('checks every continuation again inside reservation after the decision commit
     return admit(input);
   });
   await evaluate();
-  expect((await batch()).evaluation).toMatchObject({ status: 'MATCHED', runId: null });
+  expect(await batch()).toMatchObject({
+    status: 'CANCELLED',
+    evaluation: { status: 'SKIPPED', reasonCode: 'EVENT_EXPIRED', runId: null },
+  });
   expect(await db.prisma.agentRun.count()).toBe(0);
 });
 

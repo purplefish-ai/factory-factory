@@ -1,5 +1,11 @@
 import { agentEvaluationInputSchema, type AgentEvaluationInput } from '@/shared/agent-runtime';
-import { batchInclude, deadlineClosure, eligibleBatch, leasedBatch } from './agent-batch.accessor';
+import {
+  batchInclude,
+  cancelBatches,
+  deadlineClosure,
+  validateOrCancelBatch,
+  leasedBatch,
+} from './agent-batch.accessor';
 import { type EvaluationAttempt, writeEvaluation } from './agent-evaluation.accessor';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import { agentRunAccessor } from './agent-run.accessor';
@@ -12,8 +18,7 @@ export type BatchClaim = NonNullable<Awaited<ReturnType<typeof claimDueBatch>>>;
 
 /** A size closure may precede readyAt. STARTING catch-up can still append earlier receipts. */
 export async function claimDueBatch(now?: Date) {
-  // Temporarily fence invalid rows for lifecycle reconciliation. A bounded scan in
-  // separate transactions lets later work progress without holding the ledger lock.
+  // Cancel invalid rows in separate transactions so the ledger lock stays short.
   for (let skipped = 0; skipped < 5; skipped++) {
     const claim = await claimNext(now);
     if (claim !== undefined) {
@@ -28,7 +33,7 @@ function claimNext(now?: Date) {
     const at = now ?? new Date();
     const batch = await tx.agentBatch.findFirst({
       where: {
-        trigger: { activationState: 'ACTIVE', isConfigured: true, isEnabled: true },
+        trigger: { activationState: { not: 'STARTING' } },
         OR: [
           { status: 'COLLECTING', readyAt: { lte: at } },
           {
@@ -50,6 +55,11 @@ function claimNext(now?: Date) {
     if (!batch) {
       return null;
     }
+    const members = await validateOrCancelBatch(tx, batch, at);
+    const opening = batch.members[0];
+    if (!members || !opening) {
+      return undefined;
+    }
     const lease = await tx.agentBatch.update({
       where: { id: batch.id },
       data: {
@@ -59,11 +69,6 @@ function claimNext(now?: Date) {
       },
       select: { leaseGeneration: true },
     });
-    const members = eligibleBatch(batch, at);
-    const opening = batch.members[0];
-    if (!members || !opening) {
-      return undefined;
-    }
     return {
       batchId: batch.id,
       ...lease,
@@ -120,6 +125,9 @@ export async function settleBatch(
       { ...attempt, now, expectedAttemptCount: claim.evaluation?.attemptCount }
     );
     if (result.status !== 'RECORDED') {
+      if (result.status === 'REJECTED') {
+        await cancelBatches(tx, { id: batch.id }, result.reason);
+      }
       return null;
     }
     const pendingAdmission = input.status === 'MATCHED';

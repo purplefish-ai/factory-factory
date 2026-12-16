@@ -8,6 +8,7 @@ import {
   type StartingTrigger,
 } from '@/backend/services/agent-definition/resources/agent-activation-fences';
 import {
+  cancelUnadmittedBatches,
   collectVerifiedPage,
   latestSlackReceipt,
 } from '@/backend/services/agent-definition/resources/agent-batch.accessor';
@@ -97,6 +98,8 @@ async function startSlackTrigger(
     );
   }
   const generation = trigger.activationGeneration + 1;
+  // A new verification challenge can replace an older generation without an explicit pause.
+  await cancelUnadmittedBatches(tx, [trigger.id], 'STALE_REVISION');
   const pending: AgentSlackPendingActivation = {
     version: 1,
     provider: 'SLACK',

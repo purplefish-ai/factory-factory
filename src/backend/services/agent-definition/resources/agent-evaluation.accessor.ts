@@ -246,6 +246,26 @@ export async function writeEvaluation(
 
 export const agentEvaluationAccessor = { recordEvaluation };
 
+export async function settlePendingEvaluations(
+  tx: Prisma.TransactionClient,
+  where: Prisma.AgentEvaluationWhereInput,
+  reasonCode: string
+) {
+  await tx.agentEvaluation.updateMany({
+    where: {
+      ...where,
+      runId: null,
+      OR: [{ status: 'MATCHED' }, { status: 'ERROR', nextAttemptAt: { not: null } }],
+    },
+    data: {
+      status: 'SKIPPED',
+      reasonCode,
+      nextAttemptAt: null,
+      explanation: evaluationExplanations.pendingIneligible,
+    },
+  });
+}
+
 function canRetry(existing: AgentEvaluation, attempt: EvaluationAttempt, now: Date) {
   return (
     existing.status === 'ERROR' &&

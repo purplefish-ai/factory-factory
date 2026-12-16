@@ -283,6 +283,15 @@ async function begin() {
   };
 }
 
+it('revokes old membership when starting a replacement verification challenge', async () => {
+  vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
+  await post(0, 'prior');
+  await begin();
+  expect(await batches()).toMatchObject([
+    { status: 'CANCELLED', activationGeneration: 1, leaseGeneration: 1 },
+  ]);
+});
+
 it('reconciles only the replacement generation after each verified boundary in bounded receipt order', async () => {
   vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
   await db.prisma.agentTrigger.update({

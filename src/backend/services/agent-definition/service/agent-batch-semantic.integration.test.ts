@@ -1,11 +1,15 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import {
+  createBatchFixture,
+  at,
+  base,
+} from '@/backend/services/agent-definition/resources/testing/agent-batch.test-support';
 import { executionConfig } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
-import { createBatchFixture, at, base } from './agent-batch-evaluation.test-support';
 import type { AgentEvaluationPorts } from './agent-event-evaluation.service';
 
 let db: IntegrationDatabase;
