@@ -18,10 +18,10 @@ let connectionId: string;
 let enabled: boolean;
 let sockets: Array<{ token: string; handlers: SlackSocketHandlers; disconnects: number }>;
 
-function intake(registered = false) {
+function intake(persistThreadReply = async () => false) {
   return orchestrator.createSlackIntake(
     () => ({
-      slackFollowupRouting: { persistThreadReply: () => Promise.resolve(registered) },
+      slackFollowupRouting: { persistThreadReply },
       slackConnectionService: {
         getAppCredentials: (id) =>
           Promise.resolve({
@@ -177,7 +177,8 @@ it('acknowledges durable membership and leaves registered replies with follow-up
       },
     },
   });
-  const runtime = intake(true);
+  const persistThreadReply = vi.fn(async () => true);
+  const runtime = intake(persistThreadReply);
   runtime.start();
   await jobRunner.waitForCurrentRun('agent-slack-intake');
   const root = Math.floor(Date.now() / 1000);
@@ -206,6 +207,16 @@ it('acknowledges durable membership and leaves registered replies with follow-up
       });
     }
     expect(acknowledgements).toEqual([1, 1, 1]);
+    expect(persistThreadReply).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        connectionId,
+        payload: expect.objectContaining({
+          channelId: 'C1',
+          eventTs: `${root}.2`,
+          threadTs: `${root}.1`,
+        }),
+      })
+    );
     expect(await db.prisma.agentEvent.count()).toBe(1);
   } finally {
     await runtime.stop();

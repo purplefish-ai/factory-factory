@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, assert, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import {
   createBatchFixture,
   at,
@@ -228,7 +228,8 @@ it('reclaims a crashed worker and ignores its stale context result even before t
     resolveSlackContext: async () => {
       const sealed = await batch();
       expect(sealed.status).toBe('SEALED');
-      vi.setSystemTime(sealed.leaseExpiresAt ?? at(15));
+      assert.isNotNull(sealed.leaseExpiresAt);
+      vi.setSystemTime(sealed.leaseExpiresAt);
       const abort = new AbortController();
       await new runtime.AgentBatchEvaluationService({
         ...ports,
@@ -242,7 +243,8 @@ it('reclaims a crashed worker and ignores its stale context result even before t
   });
   expect(await batch()).toMatchObject({ leaseGeneration: 2, evaluationId: null });
   const sealed = await batch();
-  vi.setSystemTime(sealed.leaseExpiresAt ?? at(15));
+  assert.isNotNull(sealed.leaseExpiresAt);
+  vi.setSystemTime(sealed.leaseExpiresAt);
   await evaluate();
   expect(await batch()).toMatchObject({ leaseGeneration: 3, status: 'SETTLED' });
   expect(await db.prisma.agentRun.count()).toBe(1);
@@ -258,7 +260,8 @@ it('resumes a saved match after interruption without resolving execution or cont
     status: 'SEALED',
     evaluation: { status: 'MATCHED', runId: null },
   });
-  vi.setSystemTime(sealed.leaseExpiresAt ?? at(16));
+  assert.isNotNull(sealed.leaseExpiresAt);
+  vi.setSystemTime(sealed.leaseExpiresAt);
   await evaluate({
     resolveExecution: async () => {
       throw new Error('resolver offline');

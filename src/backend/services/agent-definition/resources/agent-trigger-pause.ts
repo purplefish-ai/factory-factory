@@ -32,9 +32,9 @@ export async function cancelQueuedRuns(tx: Tx, where: Prisma.AgentRunWhereInput)
 }
 
 /**
- * Pauses matching triggers: advances each activation generation, clears the
- * boundary and any pending activation, and cancels their unclaimed runs. The
- * new generation fences every earlier evaluation, admission and claim.
+ * Pauses matching triggers by advancing each activation generation, clearing the
+ * boundary and any pending activation, and cancelling unadmitted batches and
+ * unclaimed runs. The new generation fences every earlier evaluation, admission and claim.
  */
 export async function pauseTriggers(tx: Tx, where: Prisma.AgentTriggerWhereInput) {
   const triggers = await tx.agentTrigger.findMany({ where, select: { id: true, type: true } });

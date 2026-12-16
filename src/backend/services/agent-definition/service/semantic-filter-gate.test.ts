@@ -5,6 +5,7 @@ import { configService } from '@/backend/services/config.service';
 import type { SessionProvider } from '@/shared/core/enums';
 import type { AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
 import {
+  batchFixturesSha256,
   type ClassifierGateOutcome,
   classificationPromptSha256,
   fixturePayload,
@@ -134,8 +135,13 @@ describe.each([
       expect(entry.model).toBe(
         entry.provider === 'CLAUDE' ? settings.claudeModel : settings.codexModel
       );
-      expect(entry.promptVersion).toBe(version);
-      expect(entry.promptSha256).toBe(classificationPromptSha256(kind));
+      const rerun = `Rerun the ${entry.provider} ${kind} held-out replay in agent-event-classifier.manual.integration.test.ts and record the new hashes and metrics.`;
+      const promptChanged = `Check AGENT_${kind.toUpperCase()}_CLASSIFICATION_PROMPT_VERSION for the changed prompt. ${rerun}`;
+      expect(entry.promptVersion, promptChanged).toBe(version);
+      expect(entry.promptSha256, promptChanged).toBe(classificationPromptSha256(kind));
+      if (kind === 'batch') {
+        expect(entry.fixturesSha256, rerun).toBe(batchFixturesSha256());
+      }
       expect(entry.measuredAt).not.toBeNull();
       expect(entry.metrics).not.toBeNull();
       expect(entry.metrics && gateFailures(entry.metrics)).toEqual([]);

@@ -13,8 +13,8 @@ import { evaluationExplanations } from './agent-evaluation-explanations';
 import { ledgerTransaction } from './agent-ledger-transaction';
 import {
   eventEligibility,
-  runtimeStateReason,
   requiresBatch,
+  runtimeStateReason,
   runtimeTriggerInclude,
   sameRevisions,
   triggerRevisions,

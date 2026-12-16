@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { configService } from '@/backend/services/config.service';
 import type { AgentTriggerInput } from '@/shared/schemas/agent-definition.schema';
 import { triggerCapability } from './agent-management-projection';
 
@@ -91,6 +92,11 @@ describe('triggerCapability for Slack messages', () => {
   });
 
   it('checks batch proof independently of immediate proof and literal filters', () => {
+    using limits = vi.spyOn(configService, 'getAgentRuntimeLimits');
+    limits.mockReturnValue({
+      ...configService.getAgentRuntimeLimits(),
+      slackGroupingEnabled: true,
+    });
     const collection = { groupBy: 'THREAD' as const, quietSeconds: 15, maxSeconds: 120 };
     const grouped = { ...slack, config: { ...slack.config, collection } };
     const filtered = { ...grouped, filterInstructions: 'Only unresolved problems.' };

@@ -45,6 +45,7 @@ type LaunchLifetime = Pick<
 type LaunchClaim = Extract<AgentClaimResult, { status: 'CLAIMED' }>;
 type EvaluationWorker = {
   evaluatePendingEvents(signal: AbortSignal): Promise<void>;
+  evaluateDueBatches?: (signal: AbortSignal) => Promise<void>;
   /** Forget the rotation cursor so the next pass starts from the first trigger. */
   restartRotation?: () => void;
   maintainQueue(): Promise<void>;
@@ -116,10 +117,8 @@ export function createAgentRuntime(
   const lifecycle = createAgentRuntimeLifecycle(
     poller,
     {
-      evaluatePendingEvents: async (signal) => {
-        await evaluator.evaluatePendingEvents(signal);
-        await batches.evaluateDue(signal);
-      },
+      evaluatePendingEvents: (signal) => evaluator.evaluatePendingEvents(signal),
+      evaluateDueBatches: (signal) => batches.evaluateDue(signal),
       restartRotation: () => evaluator.restartRotation(),
       maintainQueue,
       pruneExpired: (signal) => retention.pruneExpired(signal),
@@ -229,6 +228,10 @@ export function createAgentRuntimeLifecycle(
           return;
         }
         await worker.evaluatePendingEvents(signal);
+        if (signal.aborted) {
+          return;
+        }
+        await evaluateDueBatches(worker, signal);
         if (
           signal.aborted ||
           applicationUpdateAdmission.isClosed() ||
@@ -322,6 +325,18 @@ async function pruneLedger(worker: EvaluationWorker, signal: AbortSignal) {
     if (!signal.aborted) {
       logger.warn('Agent ledger retention failed; evaluation will continue.', {
         reason: 'RETENTION_FAILED',
+      });
+    }
+  }
+}
+
+async function evaluateDueBatches(worker: EvaluationWorker, signal: AbortSignal) {
+  try {
+    await worker.evaluateDueBatches?.(signal);
+  } catch {
+    if (!signal.aborted) {
+      logger.warn('Agent batch evaluation failed. Run claims will continue.', {
+        reason: 'BATCH_EVALUATION_FAILED',
       });
     }
   }

@@ -117,28 +117,39 @@ it('yields to a queued run between slow classifications and resumes the unclaime
   expect(await db.prisma.agentEvaluation.count({ where: { status: 'SKIPPED' } })).toBe(3);
 });
 
-it.each([false, true])(
-  'never substitutes single-event proof for a missing batch proof (inherited %s)',
-  async (inherited) => {
-    if (!inherited) {
-      await db.prisma.agentDefinition.update({
-        where: { id: fixture.definitionId },
-        data: { executionConfig },
-      });
-    }
-    const classify = vi.fn<Classify>().mockResolvedValue(match);
-    await evaluate(classify, {
-      isClassifierProven: () => true,
-      isBatchClassifierProven: (provider) => inherited && provider === 'CLAUDE',
-    });
-    expect(classify).not.toHaveBeenCalled();
-    expect(await db.prisma.agentEvaluation.findFirstOrThrow()).toMatchObject({
-      status: 'SKIPPED',
-      classifier: null,
-    });
-    expect(await db.prisma.agentRun.count()).toBe(0);
-  }
-);
+it('rejects single-event proof when the configured Claude provider lacks batch proof', async () => {
+  await db.prisma.agentDefinition.update({
+    where: { id: fixture.definitionId },
+    data: { executionConfig },
+  });
+  const classify = vi.fn<Classify>().mockResolvedValue(match);
+  await evaluate(classify, {
+    isClassifierProven: () => true,
+    isBatchClassifierProven: (provider) => provider === 'CODEX',
+  });
+  expect(classify).not.toHaveBeenCalled();
+  expect(await db.prisma.agentEvaluation.findFirstOrThrow()).toMatchObject({
+    status: 'SKIPPED',
+    reasonCode: 'SEMANTIC_FILTER_PROVIDER_UNPROVEN',
+    classifier: null,
+  });
+  expect(await db.prisma.agentRun.count()).toBe(0);
+});
+
+it('requires Codex batch proof when the inherited provider resolves to proven Claude', async () => {
+  const classify = vi.fn<Classify>().mockResolvedValue(match);
+  await evaluate(classify, {
+    isClassifierProven: () => true,
+    isBatchClassifierProven: (provider) => provider === 'CLAUDE',
+  });
+  expect(classify).not.toHaveBeenCalled();
+  expect(await db.prisma.agentEvaluation.findFirstOrThrow()).toMatchObject({
+    status: 'SKIPPED',
+    reasonCode: 'SEMANTIC_FILTER_UNAVAILABLE',
+    classifier: null,
+  });
+  expect(await db.prisma.agentRun.count()).toBe(0);
+});
 
 it('uses identical classification inputs across bounded retries despite changing fetched history', async () => {
   const classify = vi

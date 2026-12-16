@@ -403,8 +403,19 @@ it('rechecks grouping when an edit races immediate candidate hydration', async (
 it.each(['C1', 'C2'])(
   'finishes verified catch-up despite sustained arrivals in %s',
   async (channelId) => {
+    const channelIds = ['C1', 'C2'];
+    await db.prisma.agentTrigger.update({
+      where: { id: fixture.triggerId },
+      data: { config: { ...grouped, channelIds } },
+    });
     const current = await begin();
-    await post(0, 'verify', current.message, { threadTs: null, eventTs: '2.0' });
+    for (const channel of channelIds) {
+      await post(0, `verify-${channel}`, current.message, {
+        channelId: channel,
+        threadTs: null,
+        eventTs: '2.0',
+      });
+    }
     const ids: string[] = [];
     for (let tick = 0; tick < 2; tick++) {
       for (let i = 0; i < 36; i++) {
@@ -412,9 +423,7 @@ it.each(['C1', 'C2'])(
         const { eventId } = await post(tick * 5 + i / 10, `${tick}-${i}`, 'BUG', {
           channelId: channel,
         });
-        if (channel === 'C1') {
-          ids.push(eventId);
-        }
+        ids.push(eventId);
       }
       expect(await current.complete()).toBe(tick === 0 ? 'WAITING' : 'ACTIVATED');
     }

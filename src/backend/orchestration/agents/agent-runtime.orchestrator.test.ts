@@ -335,6 +335,47 @@ it.each([false, true])(
   }
 );
 
+it.each([false, true])(
+  'isolates batch failures from run claims unless stopping (shutdown %s)',
+  async (shutdown) => {
+    vi.useFakeTimers();
+    const claimNextRun = vi.fn(async () => ({ status: 'DEFERRED', reason: 'EMPTY' }) as const);
+    const evaluateDueBatches = vi.fn(async (signal: AbortSignal) => {
+      if (shutdown) {
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        );
+      }
+      throw new Error('private batch data');
+    });
+    const runtime = createAgentRuntime(
+      { pollCycle: async () => undefined },
+      {
+        maintainQueue: async () => undefined,
+        evaluatePendingEvents: async () => undefined,
+        evaluateDueBatches,
+        claimNextRun,
+        consumeClaim: async () => undefined,
+      }
+    );
+    runtime.start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(evaluateDueBatches).toHaveBeenCalledOnce();
+    await runtime.stop();
+    expect(claimNextRun).toHaveBeenCalledTimes(shutdown ? 0 : 1);
+    expect(mockLogger.warn.mock.calls).toEqual(
+      shutdown
+        ? []
+        : [
+            [
+              'Agent batch evaluation failed. Run claims will continue.',
+              { reason: 'BATCH_EVALUATION_FAILED' },
+            ],
+          ]
+    );
+  }
+);
+
 it('leaves an absent inherited effort absent instead of pinning the native default', async () => {
   const services = {
     sessionProviderResolverService: {

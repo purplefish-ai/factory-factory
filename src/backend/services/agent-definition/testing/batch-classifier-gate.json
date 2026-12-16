@@ -11,6 +11,7 @@
       "model": "haiku",
       "promptVersion": "agent-batch-classification-v1",
       "promptSha256": "791d36d7923916c59be021dae7f395b254138b034dc651f368a6d872592961fd",
+      "fixturesSha256": "1b2be45ce6e41c48a91c26ba173ba4cbe5422c3ad33888d629e875a78ad2e39f",
       "passed": true,
       "measuredAt": "2026-12-16T15:52:43.542Z",
       "metrics": {
@@ -45,6 +46,7 @@
       "model": "gpt-6-luna",
       "promptVersion": "agent-batch-classification-v1",
       "promptSha256": "791d36d7923916c59be021dae7f395b254138b034dc651f368a6d872592961fd",
+      "fixturesSha256": "1b2be45ce6e41c48a91c26ba173ba4cbe5422c3ad33888d629e875a78ad2e39f",
       "passed": true,
       "measuredAt": "2026-12-16T15:53:19.678Z",
       "metrics": {

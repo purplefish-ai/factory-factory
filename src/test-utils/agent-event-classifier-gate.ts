@@ -11,6 +11,7 @@ import {
   buildAgentEventClassificationPrompt,
 } from '@/backend/prompts/agent-event-classification';
 import { agentEventPayloadSchema, type AgentEventPayload } from '@/shared/agent-runtime';
+import { batchClassifierCases } from './batch-classifier-fixtures';
 
 /**
  * Release gate for the event classifier's replay fixtures. These are fixture
@@ -102,6 +103,10 @@ const gateRecordSchema = z.strictObject({
         promptVersion: z.string().min(1),
         /** `classificationPromptSha256()` when the gate ran. */
         promptSha256: z.string().regex(/^[0-9a-f]{64}$/),
+        fixturesSha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
         passed: z.boolean(),
         measuredAt: z.iso.datetime().nullable(),
         metrics: metricsSchema.nullable(),
@@ -181,11 +186,15 @@ const PROMPT_SAMPLES = [
   },
 ].map((sample) => agentEventPayloadSchema.parse(sample));
 
+/** Covers the exact ordered conversations, filter instructions and expected labels. */
+export function batchFixturesSha256() {
+  return createHash('sha256').update(JSON.stringify(batchClassifierCases)).digest('hex');
+}
+
 /**
- * SHA-256 of what the classifier sends: its instructions, its result schema and
- * the prompts built for sample events. The gate record stores it beside the
- * prompt version, so changing the prompt under the same version fails the gate
- * test.
+ * Hashes the selected classifier's instructions and result schema with the
+ * prompts built for sample events or, for batch, one synthetic batch exchange.
+ * This catches prompt changes even when the version stays the same.
  */
 export function classificationPromptSha256(kind: ClassifierKind = 'event') {
   const batch = kind === 'batch';

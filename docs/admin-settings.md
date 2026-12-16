@@ -83,8 +83,10 @@ Paused; select **Enable** again for a new message.
 Immediate processing is the default. An automation with a single Slack message
 trigger can collect related messages before deciding. A keyword applies to the
 opening message. Later messages can extend the quiet period up to the maximum
-wait. Group by thread to keep separate conversations apart. Grouping by channel
-can combine unrelated people and conversations.
+wait. Group by thread to keep separate conversations apart. Group by sender to
+collect one person's messages within a channel, keeping replies in each thread
+separate from top-level messages. Grouping by channel can combine unrelated
+people and conversations.
 
 To disable grouping across the server, set `AGENT_SLACK_GROUPING_ENABLED=false`
 and restart. The first evaluation pass pauses grouped automations, cancels open

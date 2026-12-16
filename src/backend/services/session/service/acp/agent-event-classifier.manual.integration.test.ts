@@ -6,6 +6,7 @@ import {
   destroyIntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import {
+  batchFixturesSha256,
   type ClassifierGateOutcome,
   classificationPromptSha256,
   fixturePayload,
@@ -104,6 +105,7 @@ describe.skipIf(!enabled)('live event classifier replay gate', () => {
         model: identity?.model ?? null,
         promptVersion: identity?.promptVersion ?? null,
         promptSha256: classificationPromptSha256(kind),
+        ...(kind === 'batch' ? { fixturesSha256: batchFixturesSha256() } : {}),
         split,
         measuredAt: new Date().toISOString(),
         ...score,
