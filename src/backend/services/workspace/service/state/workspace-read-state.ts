@@ -1,9 +1,8 @@
 import type { WorkspaceDerivedStateInput } from '@/backend/lib/workspace-derived-state';
 import type { RunScriptStatus } from '@/shared/core';
 import {
-  selectActionSession,
+  workspaceTurn,
   findWorkspaceSessionRuntimeError,
-  hasOnlyAnswersAwaitingBackgroundWork,
   hasOnlyBackgroundWork,
   hasStartingSessionSummary,
   hasWorkspaceBackgroundProcesses,
@@ -52,7 +51,6 @@ export function toWorkspaceDerivedStateInput(
   source: WorkspaceDerivedStateSource,
   runtime: WorkspaceDerivedRuntimeInput
 ): WorkspaceDerivedStateInput {
-  const action = selectActionSession(runtime.sessionSummaries)?.inferredAction;
   const error = findWorkspaceSessionRuntimeError(runtime.sessionSummaries);
   return {
     lifecycle: source.status,
@@ -69,9 +67,7 @@ export function toWorkspaceDerivedStateInput(
     sessionIsWorking: runtime.sessionIsWorking,
     pendingRequestType: runtime.pendingRequestType,
     onlyBackgroundWork: hasOnlyBackgroundWork(runtime.sessionSummaries),
-    inferredAction: action?.text,
-    answersAwaitBackgroundWork: hasOnlyAnswersAwaitingBackgroundWork(runtime.sessionSummaries),
-    delegatedMerge: action?.kind === 'reply' && action.delegatedMerge,
+    ...workspaceTurn(runtime.sessionSummaries),
     dismissedKeys: runtime.sessionSummaries.flatMap((s) =>
       s.dismissedAttentionKey ? [s.dismissedAttentionKey] : []
     ),

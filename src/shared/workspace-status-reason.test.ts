@@ -486,7 +486,7 @@ describe('an answer while the agent keeps watching', () => {
   const watching = {
     isWorking: true,
     onlyBackgroundWork: true,
-    inferredAction: 'Watching CI on PR #3588 before merge queue',
+    reply: 'Watching CI on PR #3588 before merge queue',
     answersAwaitBackgroundWork: true,
     flowPhase: 'CI_WAIT',
     prState: 'OPEN',
@@ -500,26 +500,46 @@ describe('an answer while the agent keeps watching', () => {
       needsUser: false,
     });
     expect(
-      deriveWorkspaceStatusReason(makeInput({ ...watching, inferredAction: 'Answer ready' }))
+      deriveWorkspaceStatusReason(makeInput({ ...watching, reply: 'Answer ready' }))
     ).toMatchObject({ code: 'AGENT_WORKING', label: 'Background work in progress' });
   });
 
-  it('returns to Needs attention once the background work ends', () => {
+  it('keeps the passive CI wait after the background work ends', () => {
+    expect(deriveWorkspaceStatusReason(makeInput({ ...watching, isWorking: false }))).toMatchObject(
+      { code: 'WAITING_FOR_CI', needsUser: false }
+    );
+  });
+
+  it.each([
+    ['REVIEW_REQUIRED', 'WAITING_FOR_REVIEW', false],
+    ['CHANGES_REQUESTED', 'PR_NEEDS_ATTENTION', true],
+    ['APPROVED', 'READY_TO_MERGE', true],
+  ] as const)('respects %s even without PR automation', (reviewState, code, needsUser) => {
     expect(
       deriveWorkspaceStatusReason(
-        makeInput({ ...watching, isWorking: false, onlyBackgroundWork: false })
+        makeInput({
+          flowPhase: 'READY',
+          ciObservation: 'CHECKS_PASSED',
+          prState: 'OPEN',
+          prs: [{ state: 'OPEN', reviewState }],
+          reply: 'Report ready',
+        })
+      )
+    ).toMatchObject({ code, needsUser });
+  });
+
+  it('keeps an outstanding decision ahead of a review wait', () => {
+    expect(
+      deriveWorkspaceStatusReason(
+        makeInput({
+          ...watching,
+          flowPhase: 'READY',
+          prs: [{ state: 'OPEN', reviewState: 'REVIEW_REQUIRED' }],
+          inferredAction: 'Choose a region',
+        })
       )
     ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
   });
-
-  it.each([false, undefined] as const)(
-    'keeps an answer that is not awaiting the agent in Needs attention (%s)',
-    (answersAwaitBackgroundWork) => {
-      expect(
-        deriveWorkspaceStatusReason(makeInput({ ...watching, answersAwaitBackgroundWork }))
-      ).toMatchObject({ code: 'TURN_ACTION', needsUser: true });
-    }
-  );
 
   it('defers a delegated merge that is ready to the agent and still finishes after the merge', () => {
     const ready = { ...watching, delegatedMerge: true, flowPhase: 'READY' } as const;
@@ -536,7 +556,7 @@ describe('an answer while the agent keeps watching', () => {
       deriveWorkspaceStatusReason(makeInput({ ...watching, onlyBackgroundWork: false }))
     ).toMatchObject({ code: 'AGENT_WORKING', label: 'Agent working' });
     expect(deriveWorkspaceStatusReason(makeInput({ ...watching, isWorking: false }))).toMatchObject(
-      { code: 'TURN_ACTION' }
+      { code: 'WAITING_FOR_CI' }
     );
   });
 

@@ -13,14 +13,11 @@ test.afterEach(async () => {
 
 const NAMES = { wren: /donewren/i, kite: /donekite/i };
 
-async function markDone(page: Page, name: RegExp) {
+async function expectDone(page: Page, name: RegExp) {
   const row = page
     .locator('[data-sidebar="content"]')
     .getByRole('listitem')
     .filter({ has: page.getByRole('link', { name }) });
-  // The collapsed Done group lists only the open workspace, so open it first to keep its row.
-  await row.getByRole('link').click();
-  await row.getByRole('button', { name: 'Mark done' }).click({ timeout: 60_000 });
   await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
     timeout: 30_000,
   });
@@ -45,22 +42,21 @@ test('Done keeps its newest-first entry order across a server crash and restart'
   await openBoard(page, sandbox);
   await launchWorkspace(page, 'Donewren report', NAMES.wren);
   const wren = workspaceIdOf(page);
+  await expectDone(page, NAMES.wren);
   await openBoard(page, sandbox);
   await launchWorkspace(page, 'Donekite report', NAMES.kite);
   const kite = workspaceIdOf(page);
-
-  await markDone(page, NAMES.kite);
-  await markDone(page, NAMES.wren);
+  await expectDone(page, NAMES.kite);
   await openBoard(page, sandbox);
-  await expect.poll(() => boardOrder(page), { timeout: 60_000 }).toEqual(['wren', 'kite']);
+  await expect.poll(() => boardOrder(page), { timeout: 60_000 }).toEqual(['kite', 'wren']);
 
   await expect
     .poll(() => [wren, kite].every((id) => hasStoredDoneEntry(sandbox, id)), { timeout: 30_000 })
     .toBe(true);
   expect(await killBackend('SIGKILL')).toMatchObject({ lastExit: { signal: 'SIGKILL' } });
-  setLatestActivity(sandbox, kite, new Date(Date.now() + 60 * 60_000));
+  setLatestActivity(sandbox, wren, new Date(Date.now() + 60 * 60_000));
   await restartBackend();
 
   await page.reload();
-  await expect.poll(() => boardOrder(page), { timeout: 120_000 }).toEqual(['wren', 'kite']);
+  await expect.poll(() => boardOrder(page), { timeout: 120_000 }).toEqual(['kite', 'wren']);
 });

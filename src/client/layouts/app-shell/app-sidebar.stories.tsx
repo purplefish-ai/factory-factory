@@ -15,7 +15,7 @@ import { SidebarProvider, useSidebar } from '@/components/ui/sidebar';
 import { AppSidebar } from './app-sidebar';
 
 type State =
-  | 'answer-ready'
+  | 'decision-ready'
   | 'async-question'
   | 'board-counts'
   | 'healthy'
@@ -123,7 +123,7 @@ function getStoryWorkspaces(state: State) {
   if (state === 'loading' || state === 'load-error') {
     return undefined;
   }
-  if (state === 'answer-ready') {
+  if (state === 'decision-ready') {
     const timestamp = '2026-12-01T10:00:00.000Z';
     return getStoryWorkspacesForCounts().map((workspace) =>
       workspace.kanbanColumn === 'WAITING'
@@ -134,7 +134,7 @@ function getStoryWorkspaces(state: State) {
             isWorking: false,
             statusReason: {
               code: 'TURN_ACTION' as const,
-              label: 'Two redundant checks found',
+              label: 'Remove the redundant checks?',
               tone: 'attention' as const,
               needsUser: true,
             },
@@ -151,11 +151,11 @@ function getStoryWorkspaces(state: State) {
                 activity: 'IDLE' as const,
                 updatedAt: timestamp,
                 inferredAction: {
-                  kind: 'reply' as const,
+                  kind: 'decision' as const,
                   turnId: 'answer',
                   sourceMessageId: 'report',
                   timestamp,
-                  text: 'Two redundant checks found',
+                  text: 'Remove the redundant checks?',
                 },
               },
             ],
@@ -362,7 +362,7 @@ const meta = {
     state: {
       control: 'select',
       options: [
-        'answer-ready',
+        'decision-ready',
         'async-question',
         'board-counts',
         'healthy',
@@ -422,8 +422,8 @@ export const NewWorkspaceImageDrop: Story = {
 
 const boardHref = '/projects/factory/workspaces';
 
-export const AnswerReady: Story = {
-  args: { state: 'answer-ready', path: boardHref },
+export const DecisionReady: Story = {
+  args: { state: 'decision-ready', path: boardHref },
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement);
     await expect(await screen.findByRole('link', { name: 'Workflow audit' })).toHaveAttribute(

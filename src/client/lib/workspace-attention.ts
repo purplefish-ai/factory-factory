@@ -105,6 +105,9 @@ export function attentionDismissal(row: AttentionRow, chat?: string | null) {
   if (!owner) {
     return null;
   }
+  if (row.statusReason.code === 'TURN_ACTION' && owner.inferredAction?.kind === 'reply') {
+    return null;
+  }
   const turnId = owner.inferredAction?.turnId ?? null;
   if (row.statusReason.code === 'TURN_ACTION' ? !turnId : !key) {
     return null;

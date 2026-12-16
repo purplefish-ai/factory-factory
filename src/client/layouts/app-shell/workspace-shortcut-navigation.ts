@@ -43,8 +43,13 @@ export function getAdjacentAttentionTarget(
       const sessions = workspace.sessionSummaries?.filter((session) =>
         explicit
           ? session.pendingRequestType
-          : workspace.statusReason?.code === 'TURN_ACTION' && session.inferredAction
+          : workspace.statusReason?.code === 'TURN_ACTION' &&
+            session.inferredAction &&
+            session.inferredAction.kind !== 'reply'
       );
+      if (!explicit && workspace.statusReason?.code === 'TURN_ACTION' && !sessions?.length) {
+        return [];
+      }
       return sessions?.length
         ? sessions.map((session) => ({ ...workspace, sessionSummaries: [session] }))
         : [workspace];

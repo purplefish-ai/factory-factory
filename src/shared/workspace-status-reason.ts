@@ -8,6 +8,9 @@ import { PENDING_REQUEST_TYPES, type PendingRequestType } from './pending-reques
 import { PR_DELIVERY_BLOCKED_PAUSE_REASON, type PRMonitoringProjection } from './pr-monitoring';
 import { PENDING_REPLY_LABEL } from './workspace-conversation-summary';
 import { formatQueuePositionShort } from './workspace-init-queue-copy';
+import type { WorkspacePullRequest } from './workspace-pr';
+
+export const WAITING_FOR_REVIEW_STATUS = { label: 'Waiting for review', tone: 'waiting' } as const;
 
 export const WORKSPACE_PENDING_REQUEST_TYPES = PENDING_REQUEST_TYPES;
 
@@ -54,10 +57,9 @@ export interface WorkspaceStatusReasonInput {
   /** Every active chat has finished its prompt and is running only background jobs. */
   onlyBackgroundWork?: boolean;
   inferredAction?: string | null;
-  /**
-   * Every surfaced answer is a plain reply, with no request, from a chat
-   * still running only its agent's own background work. Absent means no.
-   */
+  reply?: string;
+  prs?: readonly Pick<WorkspacePullRequest, 'state' | 'reviewState'>[];
+  /** A chat with a plain reply is still monitoring its work. */
   answersAwaitBackgroundWork?: boolean;
   delegatedMerge?: boolean;
   flowPhase: WorkspaceFlowPhase;
@@ -129,14 +131,13 @@ const AGENT_HANDLED_PR_CODES: ReadonlySet<WorkspaceStatusReasonCode> = new Set([
 
 function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStatusReason {
   const actionText = input.inferredAction?.trim();
-  const action = input.inferredAction?.trim()
-    ? reason('TURN_ACTION', input.inferredAction, 'attention')
-    : null;
+  const action = actionText ? reason('TURN_ACTION', actionText, 'attention') : null;
   // The turn ended with a plain answer and no request, and the agent's own
   // monitors, subagents or goals are still running. The agent has said what
   // it does next, so its answer waits until that work ends. Shells such as
   // dev servers never count as agent work here.
   const agentContinues =
+    !action &&
     input.isWorking &&
     input.onlyBackgroundWork === true &&
     input.answersAwaitBackgroundWork === true;
@@ -160,7 +161,9 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
   if (agentContinues) {
     return reason(
       'AGENT_WORKING',
-      actionText && actionText !== PENDING_REPLY_LABEL ? actionText : 'Background work in progress',
+      input.reply && input.reply !== PENDING_REPLY_LABEL
+        ? input.reply
+        : 'Background work in progress',
       'working'
     );
   }
@@ -169,7 +172,9 @@ function deriveRemainingReason(input: WorkspaceStatusReasonInput): WorkspaceStat
     (input.isWorking ? reason('AGENT_WORKING', 'Background work in progress', 'working') : null) ??
     pr ??
     deriveUnmergedChangesReason(input) ??
-    reason('IDLE', 'No action needed', 'neutral')
+    (input.reply
+      ? reason('ANSWER_AVAILABLE', 'Answer available', 'neutral')
+      : reason('IDLE', 'No action needed', 'neutral'))
   );
 }
 
@@ -374,6 +379,28 @@ function derivePrFlowReason(input: WorkspaceStatusReasonInput): OptionalWorkspac
 
   if (input.flowPhase === 'RATCHET_VERIFY') {
     return reason('CHECKING_PR', 'Checking PR', 'waiting');
+  }
+
+  if (input.flowPhase === 'READY') {
+    const active = input.prs?.filter((pr) => pr.state !== 'MERGED' && pr.state !== 'CLOSED');
+    if (
+      input.prState === 'CHANGES_REQUESTED' ||
+      active?.some(
+        (pr) => pr.reviewState === 'CHANGES_REQUESTED' || pr.state === 'CHANGES_REQUESTED'
+      )
+    ) {
+      return reason('PR_NEEDS_ATTENTION', 'Address review feedback', 'attention');
+    }
+    if (input.prState === 'DRAFT' || active?.some((pr) => pr.state === 'DRAFT')) {
+      return reason('READY_FOR_REVIEW', 'Review draft PR', 'neutral');
+    }
+    if (active?.length && active.every((pr) => pr.reviewState === 'REVIEW_REQUIRED')) {
+      return reason(
+        'WAITING_FOR_REVIEW',
+        WAITING_FOR_REVIEW_STATUS.label,
+        WAITING_FOR_REVIEW_STATUS.tone
+      );
+    }
   }
 
   if (input.flowPhase === 'READY' && input.ciObservation === 'CHECKS_PASSED') {

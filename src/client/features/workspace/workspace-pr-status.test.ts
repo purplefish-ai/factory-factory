@@ -5,6 +5,7 @@ const open = { state: 'OPEN', ciStatus: 'SUCCESS', hasMergeConflict: false } as 
 
 describe('PR chip status', () => {
   it.each([
+    [{ ...open, reviewState: 'REVIEW_REQUIRED' }, 'waiting', 'Waiting for review'],
     [{ ...open }, 'success', 'CI Passing'],
     [{ ...open, ciStatus: 'PENDING' }, 'waiting', 'CI Running'],
     [{ ...open, ciStatus: 'FAILURE' }, 'danger', 'CI Failing'],
