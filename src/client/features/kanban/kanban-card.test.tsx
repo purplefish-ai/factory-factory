@@ -86,7 +86,8 @@ vi.mock('@/client/features/workspace', async () => ({
   WorkspaceFamilyMenu: () => createElement('button', { type: 'button' }, 'Family'),
   ArchiveWorkspaceDialog: archiveDialogMock,
   useArchiveChildCount: archiveChildCountMock,
-  RatchetToggleButton: () => null,
+  RatchetToggleButton: () =>
+    createElement('button', { type: 'button', 'aria-label': 'PR updates' }),
 }));
 
 const baseWorkspace = {
@@ -579,20 +580,28 @@ describe('KanbanCard', () => {
     }
   );
 
-  it('puts the actions on the title line, after its markers', () => {
+  it('puts Archive, the markers and the wrench on the title line, in that order', () => {
     const { container, root } = renderCard(
       { ...baseWorkspace, kanbanColumn: 'WAITING' },
       undefined,
       3,
       vi.fn()
     );
-    const archive = container.querySelector('button[aria-label="Archive workspace"]');
     // The title line holds the title (whose link names the workspace) and its end.
     const titleLine = container.querySelector('[data-testid="card-content"]')?.firstElementChild;
     expect(titleLine?.textContent).toContain(baseWorkspace.name);
+    const archive = titleLine?.querySelector('button[aria-label="Archive workspace"]');
+    const badge = titleLine?.querySelector('[role="img"][aria-label="3 unread inbox messages"]');
+    const wrench = titleLine?.querySelector('button[aria-label="PR updates"]');
+    expect(archive).toBeTruthy();
+    expect(badge).toBeTruthy();
+    expect(wrench).toBeTruthy();
 
-    expect(titleLine?.contains(archive ?? null)).toBe(true);
-    expect(titleLine?.textContent).toContain('3');
+    // Archive, often hidden until hover, leads, so the markers sit beside the wrench in the corner.
+    expect(
+      archive!.compareDocumentPosition(badge!) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(badge!.compareDocumentPosition(wrench!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     actFlushSync(() => root.unmount());
     container.remove();
