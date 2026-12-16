@@ -119,7 +119,7 @@ async function begin(overrides: Record<string, unknown> = {}) {
   await activation().begin({ ...(await enableInput()), ...overrides }, signal());
 }
 
-it('rejects activation of stored grouped Slack settings before starting verification', async () => {
+it('blocks grouped Slack verification during rollback, then allows an explicit enable', async () => {
   await pausedAutomation();
   const { configService } = await vi.importActual<
     typeof import('@/backend/services/config.service')
@@ -127,6 +127,7 @@ it('rejects activation of stored grouped Slack settings before starting verifica
   const limits = vi.spyOn(configService, 'getAgentRuntimeLimits').mockReturnValue({
     ...configService.getAgentRuntimeLimits(),
     slackIntakeEnabled: true,
+    slackGroupingEnabled: false,
   });
   onTestFinished(() => limits.mockRestore());
   const source = { workspaceId: 'T1', appId: 'A1' };
@@ -160,6 +161,12 @@ it('rejects activation of stored grouped Slack settings before starting verifica
   });
   expect(await trigger()).toMatchObject({ activationState: 'PAUSED', pendingActivation: null });
   expect(await definition()).toMatchObject({ isEnabled: false, managementRevision: 1 });
+  limits.mockReturnValue({ ...configService.getAgentRuntimeLimits(), slackGroupingEnabled: true });
+  await begin({ slackSources: [{ ...source, connectionId: connection.id }] });
+  expect(await trigger()).toMatchObject({
+    activationState: 'STARTING',
+    pendingActivation: { receiptCursor: 0 },
+  });
 });
 
 it('persists validated intent, waits STARTING for its baseline, then activates at that boundary', async () => {

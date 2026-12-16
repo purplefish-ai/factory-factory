@@ -305,7 +305,7 @@ for (const operation of ['remove first', 'reorder']) {
   });
 }
 
-it('refuses grouped proposal and saved writes without changing the immediate automation', async () => {
+it('preserves collection settings across proposals, acceptance and saved edits', async () => {
   const { AgentManagementService } = await vi.importActual<
     typeof import('./agent-management.service')
   >('./agent-management.service');
@@ -321,19 +321,13 @@ it('refuses grouped proposal and saved writes without changing the immediate aut
       },
     })),
   };
-  const unavailable = {
-    code: 'PRECONDITION_FAILED',
-    message: expect.stringMatching(/grouped slack/i),
-  };
-  await expect(service.propose({ workspaceId, specification: grouped })).rejects.toMatchObject(
-    unavailable
-  );
-  const proposal = await service.propose({ workspaceId, specification: draft });
-  const input = { workspaceId, proposalId: proposal.id, revision: 1, specification: grouped };
-  await expect(service.create(input)).rejects.toMatchObject(unavailable);
-  const created = await service.create({ ...input, specification: proposal.specification });
-  await expect(service.update(input)).rejects.toMatchObject(unavailable);
-
+  const proposal = await service.propose({ workspaceId, specification: grouped });
+  const created = await service.create({
+    workspaceId,
+    proposalId: proposal.id,
+    revision: 1,
+    specification: proposal.specification,
+  });
   const evidence = {
     project: { id: projectId, githubOwner: null, githubRepo: null },
     connections: [{ id: connectionId, provider: 'SLACK', externalId: 'T-company' }],
@@ -341,20 +335,29 @@ it('refuses grouped proposal and saved writes without changing the immediate aut
   };
   const owner = { projectId, agentId: created.agentDefinitionId };
   const before = await management.get(owner);
-  await expect(management.createSaved(projectId, grouped, evidence)).rejects.toMatchObject(
-    unavailable
-  );
-  await expect(
-    management.updateSaved(
-      {
-        ...owner,
-        expectedManagementRevision: before.managementRevision,
-        specification: grouped,
+  expect(before.specification).toMatchObject(grouped);
+  expect(before.isEnabled).toBe(false);
+  const revised = await management.updateSaved(
+    {
+      ...owner,
+      expectedManagementRevision: before.managementRevision,
+      specification: {
+        ...grouped,
+        triggers: grouped.triggers.map((trigger) => ({
+          ...trigger,
+          id: before.configuredTriggers[0]?.id,
+          config: {
+            ...trigger.config,
+            collection: { ...trigger.config.collection, groupBy: 'SENDER' },
+          },
+        })),
       },
-      evidence
-    )
-  ).rejects.toMatchObject(unavailable);
-  expect(await management.get(owner)).toEqual(before);
+    },
+    evidence
+  );
+  expect(revised.specification?.triggers).toMatchObject([
+    { config: { collection: { groupBy: 'SENDER', quietSeconds: 15, maxSeconds: 120 } } },
+  ]);
 });
 
 it('deletes the accepted proposal when its saved agent is deleted', async () => {

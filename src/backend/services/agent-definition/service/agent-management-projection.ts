@@ -4,12 +4,9 @@ import {
   managementCursorSchema,
   type ManagementCursor,
 } from '@/backend/services/agent-definition/resources/agent-management.accessor';
-import {
-  blocksSlackCollection,
-  slackCollectionUnavailable,
-} from '@/backend/services/agent-definition/resources/slack/slack-collection-gate';
 import { slackVerificationMessage } from '@/backend/services/agent-definition/resources/slack/slack-verification';
 import { configService } from '@/backend/services/config.service';
+import { collectionFor } from '@/shared/agent-collection';
 import {
   agentCapabilitySchema,
   agentPausedReasonCodeSchema,
@@ -32,7 +29,7 @@ import {
   isSlackAgentTriggerType,
   type AgentTriggerInput,
 } from '@/shared/schemas/agent-definition.schema';
-import { semanticFilterSupported } from './semantic-filter-gate';
+import { isBatchClassifierProven, semanticFilterSupported } from './semantic-filter-gate';
 
 /**
  * Whether a Slack trigger could listen: intake must be switched on
@@ -40,27 +37,48 @@ import { semanticFilterSupported } from './semantic-filter-gate';
  */
 export type SlackIntakeReadiness = 'INTAKE_OFF' | 'APP_TOKEN_REQUIRED' | 'READY';
 
+export function slackGroupingCapabilities() {
+  const enabled = configService.getAgentRuntimeLimits().slackGroupingEnabled;
+  const supports = (provider?: SessionProvider) =>
+    enabled && semanticFilterSupported(provider, isBatchClassifierProven);
+  return {
+    enabled,
+    semanticFilters: {
+      CLAUDE: supports('CLAUDE'),
+      CODEX: supports('CODEX'),
+      inherited: supports(),
+    },
+  };
+}
+
 /**
- * `provider` is the automation's provider; undefined means it inherits the user
- * default, so natural-language filters need every provider's classifier proven.
+ * Grouped filters must stay supported across changes to an inherited default.
+ * Immediate filters can use the provider resolved during validation.
  */
 export function triggerCapability(
   trigger: AgentTriggerInput | null,
   verified = false,
   provider?: SessionProvider,
-  slack: SlackIntakeReadiness = 'INTAKE_OFF'
+  slack: SlackIntakeReadiness = 'INTAKE_OFF',
+  resolvedProvider = provider
 ): AgentCapability {
+  const grouping = trigger && collectionFor(trigger) ? slackGroupingCapabilities() : null;
   let reasonCode: AgentCapability['reasonCode'] = 'SUPPORTED';
   if (!trigger) {
     reasonCode = 'INVALID_STORED_DATA';
-  } else if (blocksSlackCollection(trigger)) {
+  } else if (grouping && !grouping.enabled) {
     reasonCode = 'UNSUPPORTED_SLACK_COLLECTION';
   } else if (
     (trigger.type === 'GITHUB_ISSUE' && trigger.config.creatorIds) ||
     (trigger.type === 'SLACK_MESSAGE' && trigger.config.senderIds)
   ) {
     reasonCode = 'UNSUPPORTED_ACTOR_FILTER';
-  } else if (trigger.filterInstructions && !semanticFilterSupported(provider)) {
+  } else if (
+    trigger.filterInstructions &&
+    !(grouping
+      ? grouping.semanticFilters[provider ?? 'inherited']
+      : semanticFilterSupported(resolvedProvider))
+  ) {
     reasonCode = 'UNSUPPORTED_SEMANTIC_FILTER';
   } else if (trigger.type === 'SCHEDULE') {
     reasonCode = 'UNSUPPORTED_SCHEDULE';
@@ -84,7 +102,7 @@ const explanations: Record<AgentCapability['reasonCode'], string> = {
   REMOVED_TRIGGER: 'This event is retained for history and is not configured.',
   INVALID_STORED_DATA: 'Stored configuration is unavailable.',
   UNSUPPORTED_SCHEDULE: 'Use scheduled automations for time-based tasks.',
-  UNSUPPORTED_SLACK_COLLECTION: slackCollectionUnavailable,
+  UNSUPPORTED_SLACK_COLLECTION: 'Grouped Slack messages are disabled on this server.',
   SLACK_INTAKE_UNAVAILABLE: 'Slack event intake is not available yet.',
   SLACK_APP_TOKEN_REQUIRED:
     "Add this Slack workspace's app-level token in Settings > Integrations > Slack, then enable again.",

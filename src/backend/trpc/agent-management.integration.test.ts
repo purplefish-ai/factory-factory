@@ -10,6 +10,7 @@ import {
 const gate = vi.hoisted(() => ({ proven: ['CLAUDE', 'CODEX'] }));
 vi.mock('@/backend/services/agent-definition/service/semantic-filter-gate', () => ({
   isClassifierProven: (provider: string) => gate.proven.includes(provider),
+  isBatchClassifierProven: (provider: string) => gate.proven.includes(provider),
   semanticFilterSupported: (provider: string | undefined) =>
     provider ? gate.proven.includes(provider) : gate.proven.length === 2,
 }));

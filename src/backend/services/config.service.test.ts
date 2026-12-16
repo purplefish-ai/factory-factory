@@ -485,6 +485,15 @@ describe('Slack event intake gate', () => {
     configService.reload();
     expect(configService.getAgentRuntimeLimits().slackIntakeEnabled).toBe(false);
   });
+  it('can roll back grouping while continuing Slack intake', () => {
+    process.env.AGENT_SLACK_INTAKE_ENABLED = 'true';
+    process.env.AGENT_SLACK_GROUPING_ENABLED = 'false';
+    configService.reload();
+    expect(configService.getAgentRuntimeLimits()).toMatchObject({
+      slackIntakeEnabled: true,
+      slackGroupingEnabled: false,
+    });
+  });
   it('turns on only for an explicit true', () => {
     process.env.AGENT_SLACK_INTAKE_ENABLED = 'true';
     configService.reload();

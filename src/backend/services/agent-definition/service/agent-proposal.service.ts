@@ -1,12 +1,12 @@
 import { ApplicationError } from '@/backend/lib/application-error';
 import { agentProposalAccessor } from '@/backend/services/agent-definition/resources/agent-proposal.accessor';
-import { assertSlackCollectionSupported } from '@/backend/services/agent-definition/resources/slack/slack-collection-gate';
 import { agentSourceValidationSchema, type AgentSourceValidation } from '@/shared/agent-management';
 import {
   agentProposalSchema,
   createAgentFromProposalSchema,
   proposeAgentInputSchema,
 } from '@/shared/agent-proposal';
+import { slackGroupingCapabilities } from './agent-management-projection';
 
 function publicProposal(row: unknown) {
   // Prisma rows include timestamps; validate and select the public shape.
@@ -14,6 +14,8 @@ function publicProposal(row: unknown) {
 }
 
 export class AgentProposalService {
+  readonly slackGroupingCapabilities = slackGroupingCapabilities;
+
   async get(workspaceId: string, proposalId: string) {
     const row = await agentProposalAccessor.get(workspaceId, proposalId);
     if (!row) {
@@ -27,7 +29,6 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = proposeAgentInputSchema.parse(input);
-    assertSlackCollectionSupported(parsed.specification.triggers);
     parsed.specification.triggers = parsed.specification.triggers.map((trigger) => ({
       ...trigger,
       id: trigger.id ?? crypto.randomUUID(),
@@ -46,7 +47,6 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = createAgentFromProposalSchema.parse(input);
-    assertSlackCollectionSupported(parsed.specification.triggers);
     return publicProposal(
       await agentProposalAccessor.create({
         ...parsed,
@@ -61,7 +61,6 @@ export class AgentProposalService {
     evidence?: AgentSourceValidation
   ) {
     const parsed = createAgentFromProposalSchema.parse(input);
-    assertSlackCollectionSupported(parsed.specification.triggers);
     return publicProposal(
       await agentProposalAccessor.update({
         ...parsed,

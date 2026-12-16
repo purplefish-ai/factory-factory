@@ -95,6 +95,9 @@ it('discovers safe, project-scoped Slack and GitHub resources', async () => {
   const sources = await caller.sources({ workspaceId, connectionId: slackId });
   expect(sources.slack.channels).toContainEqual({ id: 'C-feedback', name: 'customer-feedback' });
   expect(sources.github).toMatchObject({ repository });
+  expect(sources.slack).toMatchObject({
+    grouping: { enabled: true, semanticFilters: { CLAUDE: true, CODEX: true, inherited: true } },
+  });
   expect(JSON.stringify(sources)).not.toMatch(/ciphertext|test-token/);
 });
 

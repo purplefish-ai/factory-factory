@@ -28,7 +28,6 @@ import {
 } from '@/shared/agent-runtime';
 import { agentTriggerInputSchema } from '@/shared/schemas/agent-definition.schema';
 import { Prisma, type AgentEvent, type AgentTrigger } from '@prisma-gen/client';
-import { assertSlackCollectionSupported } from './slack-collection-gate';
 import {
   createSlackVerificationCode,
   isSlackVerificationFor,
@@ -89,7 +88,6 @@ async function startSlackTrigger(
   ) {
     throw new ApplicationError('CONFLICT', 'The automation triggers changed. Retry.');
   }
-  assertSlackCollectionSupported([settings.data]);
   const channelIds = [...new Set(settings.data.config.channelIds)];
   if (channelIds.length > MAX_CHANNELS) {
     throw new ApplicationError(

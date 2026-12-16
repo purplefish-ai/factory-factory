@@ -325,3 +325,61 @@ it('expires the opening decision without replaying a later member through an imm
   expect(await db.prisma.agentEvent.findUnique({ where: { id: member } })).toBeNull();
   expect(await db.prisma.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
 });
+
+it('pauses grouping on rollback without touching claimed work, immediate triggers or evidence', async () => {
+  const first = await fixture.post();
+  vi.setSystemTime(at(15));
+  await evaluate();
+  expect(await runtime.claimNextRun()).toMatchObject({ status: 'CLAIMED' });
+  await fixture.post('16.0');
+  vi.setSystemTime(at(30));
+  await evaluate();
+  await fixture.post('31.0');
+  const { projectId } = await db.prisma.agentDefinition.findFirstOrThrow();
+  const other = await db.prisma.agentDefinition.create({
+    data: {
+      projectId,
+      name: 'Immediate',
+      instructions: 'Help',
+      isEnabled: true,
+      triggers: {
+        create: {
+          type: 'SLACK_MESSAGE',
+          connectionId: fixture.connectionId,
+          description: 'Immediate',
+          isConfigured: true,
+          isEnabled: true,
+          activationState: 'ACTIVE',
+          config: immediate,
+        },
+      },
+    },
+  });
+  const { configService } = await vi.importActual<
+    typeof import('@/backend/services/config.service')
+  >('@/backend/services/config.service');
+  vi.spyOn(configService, 'getAgentRuntimeLimits').mockReturnValue({
+    ...configService.getAgentRuntimeLimits(),
+    slackGroupingEnabled: false,
+  });
+  const activation = new runtime.AgentActivationService({
+    prepareBaseline: () => Promise.reject(new Error('No GitHub source')),
+  });
+  await activation.completeSlackPending(signal);
+  await activation.completeSlackPending(signal);
+  expect(
+    await db.prisma.agentDefinition.findUniqueOrThrow({ where: { id: fixture.definitionId } })
+  ).toMatchObject({ isEnabled: false, managementRevision: 2 });
+  expect(
+    await db.prisma.agentTrigger.findUniqueOrThrow({ where: { id: fixture.triggerId } })
+  ).toMatchObject({ activationState: 'PAUSED', activationGeneration: 2 });
+  expect(
+    await db.prisma.agentTrigger.findFirstOrThrow({ where: { agentDefinitionId: other.id } })
+  ).toMatchObject({ activationState: 'ACTIVE', isEnabled: true });
+  expect(await db.prisma.agentBatchEvent.count()).toBe(3);
+  expect(await db.prisma.agentBatch.count({ where: { status: 'CANCELLED' } })).toBe(1);
+  expect(await db.prisma.agentRun.findMany({ orderBy: { status: 'asc' } })).toMatchObject([
+    { status: 'CANCELLED' },
+    { status: 'RUNNING', eventId: first },
+  ]);
+});

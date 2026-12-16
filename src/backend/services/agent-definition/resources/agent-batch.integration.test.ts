@@ -13,7 +13,6 @@ let db: IntegrationDatabase;
 let runtime: typeof import('../index');
 let candidates: typeof import('./agent-evaluation-candidates.accessor');
 let activation: typeof import('./slack/slack-activation.accessor');
-let gate: typeof import('./slack/slack-collection-gate');
 let fixture: Awaited<ReturnType<typeof createLedgerFixture>>;
 
 const base = Date.now();
@@ -36,7 +35,6 @@ beforeAll(async () => {
   runtime = await vi.importActual('../index');
   candidates = await vi.importActual('./agent-evaluation-candidates.accessor');
   activation = await vi.importActual('./slack/slack-activation.accessor');
-  gate = await vi.importActual('./slack/slack-collection-gate');
 }, 30_000);
 afterAll(async () => {
   await destroyIntegrationDatabase(db);
@@ -284,7 +282,6 @@ async function begin() {
 }
 
 it('revokes old membership when starting a replacement verification challenge', async () => {
-  vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
   await post(0, 'prior');
   await begin();
   expect(await batches()).toMatchObject([
@@ -293,7 +290,6 @@ it('revokes old membership when starting a replacement verification challenge', 
 });
 
 it('reconciles only the replacement generation after each verified boundary in bounded receipt order', async () => {
-  vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
   await db.prisma.agentTrigger.update({
     where: { id: fixture.triggerId },
     data: { config: { ...grouped, channelIds: ['C1', 'C2'] } },
@@ -407,7 +403,6 @@ it('rechecks grouping when an edit races immediate candidate hydration', async (
 it.each(['C1', 'C2'])(
   'finishes verified catch-up despite sustained arrivals in %s',
   async (channelId) => {
-    vi.spyOn(gate, 'assertSlackCollectionSupported').mockImplementation(() => undefined);
     const current = await begin();
     await post(0, 'verify', current.message, { threadTs: null, eventTs: '2.0' });
     const ids: string[] = [];

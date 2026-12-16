@@ -26,7 +26,7 @@ type Services = AgentSourceServices & {
   };
   agentProposalService: Pick<
     AgentProposalService,
-    'get' | 'propose' | 'create' | 'update' | 'saveGitHubConnection'
+    'get' | 'propose' | 'create' | 'update' | 'saveGitHubConnection' | 'slackGroupingCapabilities'
   >;
 };
 async function authoringProject(workspaceId: string, services: Services) {
@@ -58,7 +58,13 @@ export function createAgentAuthoring(getServices: () => Services) {
       ) {
         throw new ApplicationError('CONFLICT', 'The project sources changed.');
       }
-      return result;
+      return {
+        ...result,
+        slack: {
+          ...result.slack,
+          grouping: services.agentProposalService.slackGroupingCapabilities(),
+        },
+      };
     },
     async propose(input: z.infer<typeof proposeAgentInputSchema>) {
       const services = getServices();

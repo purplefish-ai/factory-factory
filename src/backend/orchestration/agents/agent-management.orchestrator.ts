@@ -104,7 +104,7 @@ async function slackReadiness(
 async function validateTriggers(
   project: AgentSourceProject,
   specification: SavedAgentSpecification,
-  provider: SessionProvider | undefined,
+  resolvedProvider: SessionProvider | undefined,
   services: Services
 ) {
   const results = [];
@@ -116,12 +116,20 @@ async function validateTriggers(
   const slackApps = new Map<string, SlackApp | null>();
   for (const [index, trigger] of specification.triggers.entries()) {
     const slack = await slackReadiness(trigger, slackApps, services);
-    let result = triggerCapability(trigger, false, provider, slack);
+    const capability = (verified: boolean) =>
+      triggerCapability(
+        trigger,
+        verified,
+        specification.executionConfig.provider,
+        slack,
+        resolvedProvider
+      );
+    let result = capability(false);
     try {
       const selected = { ...specification, triggers: [trigger] };
       const evidence = await resolveProjectAgentSources(project, selected, services);
       verified.push({ index, specification: selected, evidence });
-      result = triggerCapability(trigger, true, provider, slack);
+      result = capability(true);
     } catch {
       if (result.reasonCode === 'SOURCE_UNVERIFIED') {
         result = {
@@ -164,7 +172,6 @@ async function validateSpecification(
   services: Services
 ) {
   const execution = await validateAgentExecution(specification.executionConfig, services);
-  // Natural-language filters are gated on the provider resolved now, including an inherited one.
   const provider =
     execution.status === 'VALIDATED'
       ? execution.intent.provider
