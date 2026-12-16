@@ -33,6 +33,7 @@ afterAll(async () => {
   await destroyIntegrationDatabase(db);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 beforeEach(async () => {
@@ -91,6 +92,30 @@ it.each([
     expect(await db.prisma.agentRun.count()).toBe(runs);
   }
 );
+
+it('yields to a queued run between slow classifications and resumes the unclaimed group', async () => {
+  await evaluate(async () => match);
+  const queued = await db.prisma.agentRun.findFirstOrThrow({ where: { status: 'QUEUED' } });
+  for (const ts of ['20.0', '21.0', '22.0']) {
+    await fixture.post(ts, 'Bug', 'U1', null);
+  }
+  vi.setSystemTime(at(30));
+  let elapsed = 0;
+  vi.spyOn(performance, 'now').mockImplementation(() => elapsed);
+  const slowSkip: Classify = async () => {
+    elapsed += 4400;
+    return { ...match, decision: 'skip' };
+  };
+
+  await evaluate(slowSkip);
+  expect(await runtime.claimNextRun()).toMatchObject({ status: 'CLAIMED', runId: queued.id });
+  expect(elapsed).toBe(8800);
+  expect(await db.prisma.agentBatch.count({ where: { leaseGeneration: 0 } })).toBe(1);
+
+  await evaluate(slowSkip);
+  expect(await db.prisma.agentBatch.count({ where: { status: 'SETTLED' } })).toBe(4);
+  expect(await db.prisma.agentEvaluation.count({ where: { status: 'SKIPPED' } })).toBe(3);
+});
 
 it.each([false, true])(
   'never substitutes single-event proof for a missing batch proof (inherited %s)',

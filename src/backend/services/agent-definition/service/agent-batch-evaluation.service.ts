@@ -5,6 +5,7 @@ import {
 } from '@/backend/services/agent-definition/resources/agent-batch-claim.accessor';
 import { compareSlackTimestamps } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import { configService } from '@/backend/services/config.service';
+import { SERVICE_INTERVAL_MS } from '@/backend/services/constants';
 import {
   AgentEvaluationPipeline,
   type AgentEvaluationPorts,
@@ -20,7 +21,12 @@ export class AgentBatchEvaluationService {
   async evaluateDue(signal: AbortSignal): Promise<void> {
     // A separate, bounded page keeps a continuous immediate backlog from starving batches.
     const limit = configService.getAgentRuntimeLimits().evaluationBatchSize;
+    const deadline = performance.now() + SERVICE_INTERVAL_MS.agentEventEvaluation;
     for (let index = 0; index < limit && !signal.aborted; index++) {
+      // Yield to queued runs between groups, even when a single decision takes a full interval.
+      if (index > 0 && performance.now() >= deadline) {
+        return;
+      }
       const claim = await claimDueBatch(this.ports.now?.());
       if (!claim || signal.aborted) {
         return;
