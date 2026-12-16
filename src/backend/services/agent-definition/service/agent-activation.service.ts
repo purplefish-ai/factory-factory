@@ -62,6 +62,7 @@ type Prepared = { ok: true; id: string } | { ok: false };
  */
 export class AgentActivationService {
   private checkedGrouping = false;
+  private groupingCursor?: string;
 
   constructor(
     private readonly source: BaselineSource,
@@ -100,13 +101,16 @@ export class AgentActivationService {
     if (!this.checkedGrouping) {
       const grouping = slackGroupingCapabilities();
       if (!grouping.enabled || !grouping.semanticFilters.inherited) {
-        let cursor: string | undefined;
         do {
           if (signal.aborted) {
             return 0;
           }
-          cursor = await agentActivationAccessor.pauseUnsupportedGroups(groupedCapability, cursor);
-        } while (cursor);
+          // A rejected transaction leaves the last committed page cursor intact for the next pass.
+          this.groupingCursor = await agentActivationAccessor.pauseUnsupportedGroups(
+            groupedCapability,
+            this.groupingCursor
+          );
+        } while (this.groupingCursor);
       }
       this.checkedGrouping = true;
     }

@@ -326,6 +326,19 @@ it('expires the opening decision without replaying a later member through an imm
   expect(await db.prisma.$queryRawUnsafe('PRAGMA foreign_key_check')).toEqual([]);
 });
 
+async function rollbackActivation() {
+  const { configService } = await vi.importActual<
+    typeof import('@/backend/services/config.service')
+  >('@/backend/services/config.service');
+  vi.spyOn(configService, 'getAgentRuntimeLimits').mockReturnValue({
+    ...configService.getAgentRuntimeLimits(),
+    slackGroupingEnabled: false,
+  });
+  return new runtime.AgentActivationService({
+    prepareBaseline: () => Promise.reject(new Error('No GitHub source')),
+  });
+}
+
 it('pauses grouping on rollback without touching claimed work, immediate triggers or evidence', async () => {
   const first = await fixture.post();
   vi.setSystemTime(at(15));
@@ -355,16 +368,7 @@ it('pauses grouping on rollback without touching claimed work, immediate trigger
       },
     },
   });
-  const { configService } = await vi.importActual<
-    typeof import('@/backend/services/config.service')
-  >('@/backend/services/config.service');
-  vi.spyOn(configService, 'getAgentRuntimeLimits').mockReturnValue({
-    ...configService.getAgentRuntimeLimits(),
-    slackGroupingEnabled: false,
-  });
-  const activation = new runtime.AgentActivationService({
-    prepareBaseline: () => Promise.reject(new Error('No GitHub source')),
-  });
+  const activation = await rollbackActivation();
   await activation.completeSlackPending(signal);
   await activation.completeSlackPending(signal);
   expect(
@@ -382,4 +386,46 @@ it('pauses grouping on rollback without touching claimed work, immediate trigger
     { status: 'CANCELLED' },
     { status: 'RUNNING', eventId: first },
   ]);
+});
+
+it('retries the failed rollback page without rescanning 100 immediate triggers', async () => {
+  const { projectId } = await db.prisma.agentDefinition.findFirstOrThrow();
+  const ids = Array.from({ length: 100 }, (_, i) => `immediate-${i}`);
+  await db.prisma.agentDefinition.createMany({
+    data: ids.map((id) => ({ id, projectId, name: id, instructions: 'Help', isEnabled: true })),
+  });
+  await db.prisma.agentTrigger.createMany({
+    data: ids.map((id) => ({
+      id,
+      agentDefinitionId: id,
+      connectionId: fixture.connectionId,
+      type: 'SLACK_MESSAGE' as const,
+      description: 'Immediate',
+      isConfigured: true,
+      isEnabled: true,
+      activationState: 'ACTIVE' as const,
+      config: immediate,
+    })),
+  });
+  const activation = await rollbackActivation();
+  const { agentActivationAccessor } = await vi.importActual<
+    typeof import('./agent-activation.accessor')
+  >('./agent-activation.accessor');
+  const pages = vi.spyOn(agentActivationAccessor, 'pauseUnsupportedGroups');
+  const trigger = () =>
+    db.prisma.agentTrigger.findUniqueOrThrow({ where: { id: fixture.triggerId } });
+  // The grouped trigger sorts onto page two. Abort after its pause, before commit.
+  await db.prisma.$executeRaw`CREATE TRIGGER fail_pause BEFORE UPDATE ON AgentDefinition
+    BEGIN SELECT RAISE(ABORT, 'pause failed'); END`;
+  try {
+    await expect(activation.completeSlackPending(signal)).rejects.toThrow();
+    expect(await trigger()).toMatchObject({ activationState: 'ACTIVE', activationGeneration: 1 });
+  } finally {
+    await db.prisma.$executeRaw`DROP TRIGGER fail_pause`;
+  }
+
+  pages.mockClear();
+  await activation.completeSlackPending(signal);
+  expect(await trigger()).toMatchObject({ activationState: 'PAUSED', activationGeneration: 2 });
+  expect(pages).toHaveBeenCalledOnce();
 });
