@@ -30,23 +30,17 @@ export function WorkspaceLaunchButton({
   onModeChange: (mode: LaunchMode) => void;
 }) {
   return (
-    <div className="flex min-w-0">
+    <div className="flex shrink-0">
       <Button
         size="compact"
-        className={cn(
-          'min-w-0 shrink whitespace-nowrap',
-          !purpose && 'rounded-r-none',
-          mode !== 'STANDARD' && 'bg-primary/90'
-        )}
+        className={cn(!purpose && 'rounded-r-none', mode !== 'STANDARD' && 'bg-primary/90')}
         onClick={onLaunch}
         pending={isCreating}
         disabled={disabled}
         title={reason}
         aria-description={reason}
       >
-        <span className="truncate">
-          {mode === 'PERIODIC_TASK' ? 'Create automation' : 'Launch'}
-        </span>
+        {mode === 'PERIODIC_TASK' ? 'Create automation' : 'Launch'}
       </Button>
       {!purpose && (
         <DropdownMenu>
