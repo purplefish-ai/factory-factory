@@ -44,8 +44,9 @@ function boundary(batch: boolean, eventId?: string, after?: EventPosition) {
     ${compare} (${after.observedAt}, ${after.id}, ${after.createdAt}, ${after.evidenceId})`;
 }
 
-// Recheck both indexes against actual ownership. A linked evaluation travels
-// with its batch, even for the opener, so it never consumes two page slots.
+// Recheck both indexes against actual ownership. Linked evaluations consume
+// scan budget but only their membership emits. Filtering them in WHERE can
+// exhaust the entire evaluation index before the merge gets its first row.
 // Cast dates only after the ordered merge to keep both index seeks intact.
 export function candidateQuery(projectId: string, eventId?: string, after?: EventPosition) {
   return Prisma.sql`
@@ -54,14 +55,15 @@ export function candidateQuery(projectId: string, eventId?: string, after?: Even
     FROM (
       SELECT v.historyObservedAt AS observedAt, v.eventId AS id, v.createdAt, v.id AS evidenceId,
         0 AS batch,
-        CASE WHEN json_valid(v.configurationSnapshot, 9) AND json_valid(e.payload, 9) THEN v.id END AS decisionId,
+        CASE WHEN NOT EXISTS (SELECT 1 FROM AgentBatch WHERE evaluationId = v.id)
+          AND json_valid(v.configurationSnapshot, 9) AND json_valid(e.payload, 9)
+          THEN v.id END AS decisionId,
         NULL AS batchId
       FROM AgentEvaluation v INDEXED BY AgentEvaluation_projectHistory_idx
       JOIN AgentDefinition d ON d.id = v.agentDefinitionId AND d.projectId = v.historyProjectId
       JOIN AgentEvent e ON e.id = v.eventId AND e.connectionId = v.connectionId
         AND e.observedAt = v.historyObservedAt
       WHERE v.historyProjectId = ${projectId} AND e.payload IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM AgentBatch WHERE evaluationId = v.id)
         ${boundary(false, eventId, after)}
       UNION ALL
       SELECT m.historyObservedAt, m.eventId, m.historyReceivedAt, m.batchId,

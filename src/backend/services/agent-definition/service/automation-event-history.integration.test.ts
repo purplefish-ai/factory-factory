@@ -6,7 +6,11 @@ import {
   candidateQuery,
   type EventPosition,
 } from '@/backend/services/agent-definition/resources/automation-event-history.accessor';
-import { createLedgerFixture } from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
+import { createBatchFixture } from '@/backend/services/agent-definition/resources/testing/agent-batch.test-support';
+import {
+  createLedgerFixture,
+  executionConfig,
+} from '@/backend/services/agent-definition/resources/testing/agent-ledger.test-support';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
@@ -17,16 +21,19 @@ import {
   loadSeed,
   REPOSITORY_MIGRATIONS,
 } from '@/backend/testing/upgrade/last-release';
+import { agentEvaluationSnapshotSchema } from '@/shared/agent-runtime';
 import { Prisma } from '@prisma-gen/client';
 
 let db: IntegrationDatabase;
 let runtime: typeof import('../index');
 beforeAll(async () => {
   db = await createIntegrationDatabase();
+  vi.stubEnv('BASE_DIR', db.tempDir);
   runtime = await vi.importActual('../index');
 }, 30_000);
 afterAll(async () => {
   await destroyIntegrationDatabase(db);
+  vi.unstubAllEnvs();
 });
 
 it('filters by repository, rebuilds links and shares run attribution with automation history', async () => {
@@ -154,6 +161,82 @@ it('pages a large project in key order without sorting its evaluation history', 
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH d USING .*INDEX /));
     expect(steps).toContainEqual(expect.stringMatching(/^SEARCH e USING .*INDEX /));
   }
+});
+
+it('bounds probes and resumes the ordered merge in a project with only settled batches', async () => {
+  const fixture = await createBatchFixture(db, runtime);
+  await fixture.post();
+  const now = new Date(Date.now() + 15_000);
+  await new runtime.AgentBatchEvaluationService({
+    now: () => now,
+    resolveExecution: async () => executionConfig,
+    resolveSlackContext: async () => ({ status: 'RESOLVED', context: [] }),
+  }).evaluateDue(new AbortController().signal);
+  const { projectId } = await db.prisma.agentDefinition.findFirstOrThrow();
+  const event = await db.prisma.agentEvent.findFirstOrThrow();
+  const decision = await db.prisma.agentEvaluation.findFirstOrThrow();
+  const batch = await db.prisma.agentBatch.findFirstOrThrow({ where: { status: 'SETTLED' } });
+  const snapshot = agentEvaluationSnapshotSchema.parse(decision.configurationSnapshot);
+  // Clone the singleton in bulk, preserving tied observation times.
+  const ids = Array.from({ length: 400 }, (_, i) => `group-${i}`);
+  await db.prisma.agentEvent.createMany({
+    data: ids.map((id, i) => ({
+      ...event,
+      id,
+      providerEventId: id,
+      slackReceiptOrder: i + 2,
+      payload: event.payload ?? {},
+    })),
+  });
+  await db.prisma.agentEvaluation.createMany({
+    data: ids.map((id) => ({
+      ...decision,
+      id,
+      eventId: id,
+      runId: null,
+      classifier: undefined,
+      configurationSnapshot: { ...snapshot, input: { ...snapshot.input, eventId: id } },
+    })),
+  });
+  await db.prisma.agentBatch.createMany({
+    data: ids.map((id) => ({
+      ...batch,
+      id,
+      openingEventId: id,
+      evaluationId: id,
+      policy: batch.policy ?? {},
+    })),
+  });
+  await db.prisma.agentBatchEvent.createMany({
+    data: ids.map((id) => ({
+      batchId: id,
+      eventId: id,
+      connectionId: batch.connectionId,
+      triggerId: batch.triggerId,
+      role: 'TRIGGER',
+      position: 1,
+    })),
+  });
+  const reader = new Database(db.databasePath, { readonly: true });
+  try {
+    let visits = 0;
+    reader.function('visit', () => ++visits);
+    reader.exec('CREATE TEMP VIEW AgentBatch AS SELECT * FROM main.AgentBatch WHERE visit()');
+    const query = candidateQuery(projectId);
+    expect(reader.prepare(query.sql).all(...query.values)).toHaveLength(201);
+    // The merge may have one buffered head from the other stream.
+    expect(visits).toBeGreaterThanOrEqual(201);
+    expect(visits).toBeLessThanOrEqual(202);
+  } finally {
+    reader.close();
+  }
+  const service = new runtime.AgentManagementService();
+  const input = { projectId, limit: 100 };
+  const first = await service.listEvents(input);
+  const second = await service.listEvents({ ...input, cursor: first.nextCursor ?? '' });
+  expect([...first.items, ...second.items].map((row) => row.id)).toEqual(
+    ids.sort().reverse().slice(0, 200)
+  );
 });
 
 it('keeps index keys in sync with the owner and observation time', async () => {
