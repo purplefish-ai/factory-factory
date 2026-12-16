@@ -79,7 +79,7 @@ export function SlackReactionCreate({
             to="/admin/integrations"
             className="font-medium text-primary underline underline-offset-4"
           >
-            Open integration settings
+            Connect Slack
           </Link>
         </p>
       )}

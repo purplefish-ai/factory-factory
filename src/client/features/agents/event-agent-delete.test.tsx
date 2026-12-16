@@ -104,6 +104,7 @@ function respond(path: string, input: unknown) {
       return { totalCount: deleted ? 0 : 1, failedCount: 0 };
     case 'periodicTask.navigationSummary':
       return { totalCount: 0, failedCount: 0 };
+    case 'slack.list':
     case 'periodicTask.list':
       return [];
     default:
@@ -251,7 +252,7 @@ it('confirms what is removed and kept, deletes with the loaded revision and retu
   await waitForReact(() =>
     expect(container.querySelector('output')?.textContent).toBe('/projects/owner/agents?kind=event')
   );
-  expect(container.querySelector('main h2')).toBeNull();
+  expect(container.querySelector('main h2')?.textContent).toBe('Create your first automation');
   expect(container.textContent).not.toContain('Automation not found');
   expect(container.textContent).not.toContain('Investigate labeled issues');
   await waitForReact(() => expect(queryClient.getQueryState(summary)?.isInvalidated).toBe(true));

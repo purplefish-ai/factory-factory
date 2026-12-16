@@ -611,7 +611,7 @@ it.each(['STANDARD', 'PERIODIC_TASK'] as const)(
     actFlushSync(() => root.render(createFormElement(props)));
     expect(textarea.value).toBe('Propose my edited event');
     const launch = [...container.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Launch'
+      (button) => button.textContent === 'Start setup workspace'
     );
     actFlushSync(() => launch?.click());
     expect(mocks.createWorkspaceMutateMock).toHaveBeenCalledWith(

@@ -29,6 +29,7 @@ export function WorkspaceLaunchButton({
   onLaunch: () => void;
   onModeChange: (mode: LaunchMode) => void;
 }) {
+  const standardLabel = purpose === 'event-agent' ? 'Start setup workspace' : 'Launch';
   return (
     <div className="flex min-w-0">
       <Button
@@ -45,7 +46,7 @@ export function WorkspaceLaunchButton({
         aria-description={reason}
       >
         <span className="truncate">
-          {mode === 'PERIODIC_TASK' ? 'Create automation' : 'Launch'}
+          {mode === 'PERIODIC_TASK' ? 'Create automation' : standardLabel}
         </span>
       </Button>
       {!purpose && (

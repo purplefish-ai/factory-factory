@@ -8,6 +8,18 @@ export function applyAgentPhoneLayout(): HTMLStyleElement {
   return style;
 }
 
+export async function chooseFirstScheduledAutomation(scope: ParentNode) {
+  await waitForReact(() => {
+    const button = scope.querySelector<HTMLButtonElement>(
+      'main button[aria-label="Scheduled automation"]'
+    );
+    if (!button) {
+      throw new Error('Missing scheduled automation choice');
+    }
+    actFlushSync(() => button.click());
+  });
+}
+
 export async function chooseAgentCreation(
   scope: ParentNode,
   kind: 'scheduled' | 'event' | 'slack-reaction' = 'scheduled'
@@ -27,7 +39,7 @@ export async function chooseAgentCreation(
     'slack-reaction': 'Slack reaction',
   };
   const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-    (element) => element.textContent === labels[kind]
+    (element) => element.getAttribute('aria-label') === labels[kind]
   );
   if (!item) {
     throw new Error(`Missing ${kind} creation choice`);
