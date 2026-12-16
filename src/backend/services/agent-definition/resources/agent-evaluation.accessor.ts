@@ -24,7 +24,7 @@ function evaluationFence(
   input: Evaluation,
   event: AgentEvent,
   trigger: RuntimeTrigger
-): AgentEvaluationResult | null {
+): Extract<AgentEvaluationResult, { status: 'REJECTED' | 'DEFERRED' }> | null {
   if (!sameRevisions(triggerRevisions(trigger), input)) {
     return { status: 'REJECTED', reason: 'STALE_REVISION' };
   }
@@ -89,10 +89,11 @@ async function persistEvaluation(
   event: AgentEvent,
   trigger: RuntimeTrigger,
   snapshot: Prisma.InputJsonObject,
-  nextAttemptAt: Date | null
+  nextAttemptAt: Date | null,
+  grouped = false
 ) {
   const run =
-    input.status === 'MATCHED'
+    input.status === 'MATCHED' && !grouped
       ? await tx.agentRun.findUnique({
           where: {
             agentDefinitionId_eventId: {
@@ -150,66 +151,105 @@ export type EvaluationAttempt = {
   retryAfterMs?: number;
   expectedAttemptCount?: number;
 };
+/** Malformed grouping settings also exclude the immediate path. */
+export function requiresBatch(trigger: RuntimeTrigger) {
+  return (
+    trigger.type === 'SLACK_MESSAGE' &&
+    trigger.config !== null &&
+    typeof trigger.config === 'object' &&
+    Object.hasOwn(trigger.config, 'collection')
+  );
+}
+
 async function recordEvaluation(
   value: AgentEvaluationInput,
   attempt: EvaluationAttempt = {}
 ): Promise<AgentEvaluationResult> {
   const input = agentEvaluationInputSchema.parse(value);
-  const now = attempt.now ?? new Date();
-  // Identity describes the latest attempt; a retry that never classified clears it.
-  const classifier = input.classifier ?? Prisma.DbNull;
-  return await ledgerTransaction(async (tx) => {
+  return ledgerTransaction(async (tx) => {
     const context = await evaluationContext(tx, input);
     if ('reason' in context) {
       return { status: 'REJECTED', reason: context.reason };
     }
-    const { event, trigger } = context;
-    const existing = await tx.agentEvaluation.findUnique({
-      where: {
-        eventId_triggerId_definitionRevision_triggerRevision_activationGeneration: {
-          eventId: input.eventId,
-          triggerId: input.triggerId,
-          definitionRevision: input.definitionRevision,
-          triggerRevision: input.triggerRevision,
-          activationGeneration: input.activationGeneration,
-        },
-      },
-    });
-    if (existing && !canRetry(existing, attempt, now)) {
-      return { status: 'DUPLICATE', evaluationId: existing.id };
+    if (requiresBatch(context.trigger)) {
+      return { status: 'REJECTED', reason: 'BATCH_REQUIRED' };
     }
-    const fence = evaluationFence(input, event, trigger);
-    if (fence) {
-      return fence;
-    }
-    const prior = await tx.agentEvaluation.findFirst({
-      where: { eventId: event.id, triggerId: trigger.id },
-    });
-    if (prior && !existing) {
-      return { status: 'REJECTED', reason: 'STALE_EVENT_COHORT' };
-    }
-    const snapshot = evaluationSnapshot(input, event, trigger);
-    if (!snapshot.success) {
-      return { status: 'REJECTED', reason: 'INVALID_STORED_DATA' };
-    }
-    const attemptCount = (existing?.attemptCount ?? 0) + 1;
-    const nextAttemptAt = retryAt(input, attempt, attemptCount, now);
-    const evaluation = existing
-      ? await tx.agentEvaluation.update({
-          where: { id: existing.id },
-          data: {
-            status: input.status,
-            reasonCode: input.reasonCode,
-            explanation: input.explanation,
-            configurationSnapshot: snapshot.data,
-            classifier,
-            attemptCount,
-            nextAttemptAt,
-          },
-        })
-      : await persistEvaluation(tx, input, event, trigger, snapshot.data, nextAttemptAt);
-    return { status: 'RECORDED', evaluationId: evaluation.id };
+    const result = await writeEvaluation(tx, input, context, attempt);
+    return result.status === 'RECORDED'
+      ? { status: 'RECORDED', evaluationId: result.evaluationId }
+      : result;
   });
+}
+
+// The caller owns the ledger lock and, for a batch, has fenced the current lease.
+export async function writeEvaluation(
+  tx: Prisma.TransactionClient,
+  input: Evaluation,
+  {
+    event,
+    trigger,
+    batch,
+  }: {
+    event: AgentEvent;
+    trigger: RuntimeTrigger;
+    batch?: { evaluationId: string | null };
+  },
+  attempt: EvaluationAttempt
+): Promise<
+  | Exclude<AgentEvaluationResult, { status: 'RECORDED' }>
+  | { status: 'RECORDED'; evaluationId: string; nextAttemptAt: Date | null }
+> {
+  const now = attempt.now ?? new Date();
+  // Identity describes the latest attempt; a retry that never classified clears it.
+  const classifier = input.classifier ?? Prisma.DbNull;
+  const existing = await tx.agentEvaluation.findUnique({
+    where: {
+      eventId_triggerId_definitionRevision_triggerRevision_activationGeneration: {
+        eventId: input.eventId,
+        triggerId: input.triggerId,
+        definitionRevision: input.definitionRevision,
+        triggerRevision: input.triggerRevision,
+        activationGeneration: input.activationGeneration,
+      },
+    },
+  });
+  if (batch && batch.evaluationId !== (existing?.id ?? null)) {
+    return { status: 'REJECTED', reason: 'OWNERSHIP_MISMATCH' };
+  }
+  if (existing && !canRetry(existing, attempt, now)) {
+    return { status: 'DUPLICATE', evaluationId: existing.id };
+  }
+  const fence = evaluationFence(input, event, trigger);
+  if (fence) {
+    return fence;
+  }
+  const prior = await tx.agentEvaluation.findFirst({
+    where: { eventId: event.id, triggerId: trigger.id },
+  });
+  if (prior && !existing) {
+    return { status: 'REJECTED', reason: 'STALE_EVENT_COHORT' };
+  }
+  const snapshot = evaluationSnapshot(input, event, trigger);
+  if (!snapshot.success) {
+    return { status: 'REJECTED', reason: 'INVALID_STORED_DATA' };
+  }
+  const attemptCount = (existing?.attemptCount ?? 0) + 1;
+  const nextAttemptAt = retryAt(input, attempt, attemptCount, now);
+  const evaluation = existing
+    ? await tx.agentEvaluation.update({
+        where: { id: existing.id },
+        data: {
+          status: input.status,
+          reasonCode: input.reasonCode,
+          explanation: input.explanation,
+          configurationSnapshot: snapshot.data,
+          classifier,
+          attemptCount,
+          nextAttemptAt,
+        },
+      })
+    : await persistEvaluation(tx, input, event, trigger, snapshot.data, nextAttemptAt, !!batch);
+  return { status: 'RECORDED', evaluationId: evaluation.id, nextAttemptAt };
 }
 
 export const agentEvaluationAccessor = { recordEvaluation };

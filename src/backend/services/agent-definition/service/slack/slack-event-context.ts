@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { evaluationExplanations } from '@/backend/services/agent-definition/resources/agent-evaluation-explanations';
 import { compareSlackTimestamps } from '@/backend/services/agent-definition/resources/agent-runtime-guards';
 import type { AgentEventPayload } from '@/shared/agent-runtime';
+import type { AgentBatchRole } from '@/shared/core/enums';
 import {
   slackProviderTimestampSchema,
   type AgentRunInput,
@@ -151,13 +152,19 @@ const slackErrors = new Map<string, () => SlackContextFailure>(
  * The triggering message as run input: a labelled source item, then its text.
  * Context read from Slack follows these items and is marked as context.
  */
-export function slackMessageItems(eventId: string, payload: SlackPayload): ContextItem[] {
+export function slackMessageItems(
+  eventId: string,
+  payload: SlackPayload,
+  role?: AgentBatchRole
+): ContextItem[] {
   const reply = payload.threadTs !== null && payload.threadTs !== payload.eventTs;
   const thread = reply
     ? `a reply in the thread started at ${payload.threadTs}${payload.subtype === 'thread_broadcast' ? ', also sent to the channel' : ''}`
     : 'none, posted in the channel';
   const source = [
-    'Slack message that started this run',
+    role
+      ? `Slack message batch — ${role === 'TRIGGER' ? 'trigger' : 'continuation'}`
+      : 'Slack message that started this run',
     `Channel: ${payload.channelId}`,
     `Author: person ${payload.actorId}`,
     `Posted: ${payload.occurredAt}`,
@@ -369,6 +376,7 @@ function collectChannelPage(
     }
     const message = normalizeSlackContextMessage(raw);
     if (message) {
+      seen.add(message.ts);
       collected.push(message);
     }
   }

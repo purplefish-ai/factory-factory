@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import {
   type BatchMessage,
@@ -15,6 +16,7 @@ import {
   permanentRuntimeStateReason,
   rawTriggerInput,
   runtimeTriggerInclude,
+  sameRevisions,
   triggerRevisions,
   type RuntimeTrigger,
 } from './agent-runtime-guards';
@@ -46,6 +48,24 @@ function sizeClosure(now: Date) {
   return { status: 'SEALED', closedAt: now, closeReason: 'SIZE' } as const;
 }
 
+function collectionSettings(trigger: RuntimeTrigger) {
+  const settings = agentTriggerInputSchema.safeParse(rawTriggerInput(trigger)).data;
+  return settings?.type === 'SLACK_MESSAGE' &&
+    !settings.config.senderIds &&
+    !permanentRuntimeStateReason(trigger)
+    ? settings.config
+    : null;
+}
+
+function eligibleMember(
+  trigger: RuntimeTrigger,
+  event: AgentEvent,
+  message: BatchMessage,
+  now: Date
+) {
+  return trigger.connection?.appId === message.appId && !eventEligibility(trigger, event, now);
+}
+
 async function assign(
   tx: Tx,
   trigger: RuntimeTrigger,
@@ -53,18 +73,11 @@ async function assign(
   message: BatchMessage,
   now: Date
 ) {
-  const settings = agentTriggerInputSchema.safeParse(rawTriggerInput(trigger)).data;
-  if (
-    settings?.type !== 'SLACK_MESSAGE' ||
-    !settings.config.collection ||
-    settings.config.senderIds ||
-    trigger.connection?.appId !== message.appId ||
-    permanentRuntimeStateReason(trigger) ||
-    eventEligibility(trigger, event, now)
-  ) {
+  const settings = collectionSettings(trigger);
+  if (!settings?.collection || !eligibleMember(trigger, event, message, now)) {
     return;
   }
-  const policy = settings.config.collection;
+  const policy = settings.collection;
   const scope = {
     triggerId: trigger.id,
     connectionId: event.connectionId,
@@ -80,7 +93,7 @@ async function assign(
     });
     batch = null;
   }
-  if (!batch && !matchesSlackLiteral(message, settings.config.messageContains)) {
+  if (!batch && !matchesSlackLiteral(message, settings.messageContains)) {
     await recordOpeningMiss(tx, trigger, event);
     return;
   }
@@ -129,6 +142,78 @@ function ordinaryMessage(event: AgentEvent) {
     isOrdinarySlackMessage(payload)
     ? payload
     : null;
+}
+
+export const batchInclude = {
+  trigger: { include: runtimeTriggerInclude },
+  agentDefinition: {
+    select: {
+      triggers: {
+        where: { OR: [{ isConfigured: true }, { isConfigured: null }] },
+        select: { id: true },
+        take: 2,
+      },
+    },
+  },
+  members: { orderBy: { position: 'asc' }, include: { event: true }, take: MAX_MEMBERS + 1 },
+  evaluation: true,
+} satisfies Prisma.AgentBatchInclude;
+type Batch = Prisma.AgentBatchGetPayload<{ include: typeof batchInclude }>;
+
+/** Recheck the whole sealed input at every handoff, including admission after a restart. */
+export function eligibleBatch(batch: Batch, now: Date) {
+  const { trigger, members } = batch;
+  const settings = collectionSettings(trigger);
+  if (
+    !settings?.collection ||
+    batch.agentDefinition.triggers.length !== 1 ||
+    !sameRevisions(triggerRevisions(trigger), batch) ||
+    !isDeepStrictEqual(settings.collection, batch.policy) ||
+    members.length !== batch.memberCount ||
+    members.length > MAX_MEMBERS ||
+    members[0]?.eventId !== batch.openingEventId ||
+    (batch.evaluation && !sameRevisions(batch.evaluation, batch))
+  ) {
+    return null;
+  }
+  const messages = [];
+  let characters = 0;
+  for (const [index, member] of members.entries()) {
+    const payload = ordinaryMessage(member.event);
+    if (
+      !payload ||
+      member.position !== index + 1 ||
+      member.role !== (index === 0 ? 'TRIGGER' : 'CONTINUATION') ||
+      !eligibleMember(trigger, member.event, payload, now) ||
+      payload.channelId !== batch.channelId ||
+      payload.workspaceId !== batch.workspaceId ||
+      payload.appId !== batch.appId ||
+      partition(payload, settings.collection.groupBy) !== batch.partition ||
+      (index === 0 && !matchesSlackLiteral(payload, settings.messageContains))
+    ) {
+      return null;
+    }
+    characters += payload.text.length;
+    messages.push({ id: member.eventId, role: member.role, payload });
+  }
+  return characters === batch.characterCount && characters <= MAX_CHARACTERS ? messages : null;
+}
+
+export async function leasedBatch(
+  tx: Tx,
+  lease: { id: string; leaseGeneration: number },
+  now: Date
+) {
+  const batch = await tx.agentBatch.findUnique({
+    where: {
+      id: lease.id,
+      status: 'SEALED',
+      leaseGeneration: lease.leaseGeneration,
+      leaseExpiresAt: { gt: now },
+    },
+    include: batchInclude,
+  });
+  return batch && eligibleBatch(batch, now) ? batch : null;
 }
 
 /** Called once per new message, inside the locked ingest transaction. */

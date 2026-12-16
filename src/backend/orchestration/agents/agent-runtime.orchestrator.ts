@@ -4,6 +4,8 @@ import {
   AgentSourcePollService,
   AgentLedgerRetentionService,
   AgentEventEvaluationService,
+  AgentBatchEvaluationService,
+  type AgentEvaluationPorts,
   claimNextRun,
   maintainQueue,
   agentResolvedExecutionConfigSchema,
@@ -89,7 +91,7 @@ export function createAgentRuntime(
   );
   const activation = new AgentActivationService(poller);
   const retention = new AgentLedgerRetentionService();
-  const evaluator = new AgentEventEvaluationService({
+  const evaluationPorts: AgentEvaluationPorts = {
     resolveExecution: async (config) => resolveAgentExecutionConfig(getServices(), config),
     classifyEvent: createEventClassifierPort((input, signal) =>
       getServices().classifyAgentEvent(input, signal)
@@ -108,11 +110,16 @@ export function createAgentRuntime(
       }
       return slack.resolveReactionContext(event, config, signal);
     },
-  });
+  };
+  const evaluator = new AgentEventEvaluationService(evaluationPorts);
+  const batches = new AgentBatchEvaluationService(evaluationPorts);
   const lifecycle = createAgentRuntimeLifecycle(
     poller,
     {
-      evaluatePendingEvents: (signal) => evaluator.evaluatePendingEvents(signal),
+      evaluatePendingEvents: async (signal) => {
+        await evaluator.evaluatePendingEvents(signal);
+        await batches.evaluateDue(signal);
+      },
       restartRotation: () => evaluator.restartRotation(),
       maintainQueue,
       pruneExpired: (signal) => retention.pruneExpired(signal),
