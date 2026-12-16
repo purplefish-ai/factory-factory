@@ -5,6 +5,24 @@ import type { agentRecoveryTargetInputSchema } from '@/shared/event-agent-recove
 import type { Prisma } from '@prisma-gen/client';
 import { ownedAgent, pageAfter, type ManagementCursor } from './agent-management.accessor';
 
+export const evaluationHistorySelect = {
+  id: true,
+  eventId: true,
+  triggerId: true,
+  runId: true,
+  coalescedRunId: true,
+  createdAt: true,
+  status: true,
+  reasonCode: true,
+  explanation: true,
+  definitionRevision: true,
+  triggerRevision: true,
+  activationGeneration: true,
+  attemptCount: true,
+  nextAttemptAt: true,
+  expiresAt: true,
+} satisfies Prisma.AgentEvaluationSelect;
+
 const runSelect = {
   contextExpiredAt: true,
   id: true,
@@ -108,23 +126,7 @@ export const agentManagementHistoryAccessor = {
       await ownedAgent(tx, input.projectId, input.agentId);
       return tx.agentEvaluation.findMany({
         where: { agentDefinitionId: input.agentId, ...pageAfter(cursor) },
-        select: {
-          id: true,
-          eventId: true,
-          triggerId: true,
-          runId: true,
-          coalescedRunId: true,
-          createdAt: true,
-          status: true,
-          reasonCode: true,
-          explanation: true,
-          definitionRevision: true,
-          triggerRevision: true,
-          activationGeneration: true,
-          attemptCount: true,
-          nextAttemptAt: true,
-          expiresAt: true,
-        },
+        select: evaluationHistorySelect,
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: input.limit + 1,
       });

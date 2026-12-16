@@ -31,6 +31,7 @@ import {
   readManagementCursor,
 } from './agent-management-projection';
 import { recoveryTargetProjection } from './agent-recovery-target';
+import { listEvents, eventDetail } from './automation-event-history';
 
 export class AgentManagementService {
   async recoveryTarget(input: unknown) {
@@ -77,6 +78,12 @@ export class AgentManagementService {
       items: rows.slice(0, parsed.limit).map(runHistoryProjection),
       nextCursor: nextManagementCursor(rows, parsed.limit, scope),
     });
+  }
+  listEvents(input: unknown) {
+    return listEvents(input);
+  }
+  eventDetail(input: unknown) {
+    return eventDetail(input);
   }
   async evaluations(input: unknown) {
     const parsed = agentHistoryInputSchema.parse(input);
