@@ -67,13 +67,16 @@ export function WorkspacePrChip({
             <Button
               variant="outline"
               size="compact"
-              className="max-w-[16rem] gap-1 px-1.5 data-[state=open]:bg-accent @[48rem]/header:gap-1.5 @[48rem]/header:px-2"
+              className="max-w-[16rem] @[88rem]/header:max-w-[24rem] gap-1 px-1.5 data-[state=open]:bg-accent @[48rem]/header:gap-1.5 @[48rem]/header:px-2"
               aria-label={label}
             >
               <RatchetWrenchIcon
                 enabled={enabled}
                 animated={workspace.ratchetButtonAnimated ?? false}
               />
+              <span className="hidden text-xs @[88rem]/header:inline">
+                PR updates {enabled ? 'on' : 'off'}
+              </span>
               {pr && status ? (
                 <>
                   <span className="font-medium tabular-nums">

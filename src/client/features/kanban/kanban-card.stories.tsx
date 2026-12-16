@@ -38,13 +38,24 @@ export const ConversationSummary: Story = {
         title: 'Clearer workspace names and summaries',
         branch: 'workspace-discoverability',
         summary:
-          'Tested a small model on this conversation. Summary wording needs refinement before implementation.',
+          'Tested a small model on this conversation. Summary wording needs refinement before implementation. Next we will compare the results across longer conversations.',
         sidebarSummary: 'Evaluating conversation summaries',
         generatedAt: '2026-10-31T12:00:00.000Z',
         sourceSessionId: 's',
         sourceMessageId: 'm',
       },
     },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const more = await canvas.findByRole('button', { name: 'Show more' });
+    const summary = canvas.getByText(/Tested a small model/);
+    await expect(summary.scrollHeight).toBeGreaterThan(summary.clientHeight);
+    await userEvent.click(more);
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(summary.scrollHeight).toBe(summary.clientHeight);
+    await userEvent.click(canvas.getByRole('button', { name: 'Show less' }));
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
@@ -794,8 +805,8 @@ export const DecisionAfterTurn: Story = {
     await expect(done.getBoundingClientRect().right).toBeLessThanOrEqual(
       card.getBoundingClientRect().right
     );
-    await expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(
-      done.getBoundingClientRect().left
+    await expect(action.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      done.getBoundingClientRect().top
     );
     await userEvent.click(done);
     await waitFor(() =>
@@ -816,7 +827,7 @@ export const DecisionAfterTurn: Story = {
 
 /**
  * A busy card. The card's actions sit at the end of the title's first line;
- * the question reads as text beside its Done button; and the PR, leading with
+ * the question reads as text above its Done button; and the PR, leading with
  * its state, shares one line with the branch.
  */
 export const AttentionWithPRAndBranch: Story = {
@@ -849,8 +860,8 @@ export const AttentionWithPRAndBranch: Story = {
     await expect(within(title as HTMLElement).queryAllByRole('button')).toEqual([]);
     const done = canvas.getByRole('button', { name: 'Mark done' });
     const question = canvas.getByText('Follow-up navigation fix passes; unmerged');
-    await expect(question.getBoundingClientRect().right).toBeLessThanOrEqual(
-      done.getBoundingClientRect().left
+    await expect(question.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      done.getBoundingClientRect().top
     );
     await expect(
       canvas.getByRole('button', { name: 'Pull requests: #3581: Open' })
