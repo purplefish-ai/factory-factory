@@ -28,7 +28,9 @@ async function assertEditorBounds(page: Page) {
     const formWidth = (await main.locator('form').boundingBox())?.width ?? 0;
     expect(schedule && time && Math.abs(schedule.y - time.y) < 1).toBe(formWidth >= 416);
   }
-  for (const control of await main.locator('input, textarea, [role="combobox"]').all()) {
+  for (const control of await main
+    .locator('input:not([type=radio]), textarea, [role="combobox"]')
+    .all()) {
     const box = await control.boundingBox();
     if (!box) {
       throw new Error('Missing form control');

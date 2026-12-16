@@ -39,3 +39,7 @@ export function describeAgentSchedule(agent: {
     ? `${label} at ${agent.scheduledTime}${agent.timezone ? ` (${agent.timezone})` : ''}`
     : label;
 }
+
+export function getAgentCreateLabel(runOnCreate: boolean) {
+  return runOnCreate ? 'Create and run' : 'Create automation';
+}

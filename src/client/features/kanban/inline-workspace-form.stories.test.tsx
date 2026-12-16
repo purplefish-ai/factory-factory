@@ -131,7 +131,7 @@ it('allows opening the real launch menu and switching to periodic mode before ch
     await act(() => periodic?.click());
     expect(
       [...container.querySelectorAll<HTMLButtonElement>('button')].find(
-        (button) => button.textContent === 'Create automation'
+        (button) => button.textContent === 'Create and run'
       )?.disabled
     ).toBe(false);
   } finally {

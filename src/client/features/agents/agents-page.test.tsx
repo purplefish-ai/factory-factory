@@ -789,6 +789,8 @@ describe('AgentsPage coordination', () => {
     );
     await chooseAgentCreation(container);
     expect(container.textContent).toContain('first run starts shortly after creation');
+    expect(button('Create and run').disabled).toBe(false);
+    await act(() => container.querySelector<HTMLInputElement>('[value=scheduled]')?.click());
     fillAgentDraft(container, 'Daily agent', 'Review code');
     failMutation = 'periodicTask.create';
     await act(async () =>
@@ -818,6 +820,7 @@ describe('AgentsPage coordination', () => {
         projectId: 'owner',
         name: 'Daily agent',
         prompt: 'Review code',
+        runOnCreate: false,
         cadence: 'DAILY',
         scheduledTime: null,
         timezone: null,

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
   periodicTask: {
+    create: vi.fn(),
     findMany: vi.fn(),
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
@@ -55,6 +56,39 @@ function localTime(date: Date, timezone: string): string {
   const parts = getLocalParts(date, timezone);
   return `${parts.hour}:${parts.minute}`;
 }
+
+describe('periodicTaskAccessor.create', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.each([
+    [undefined, 'DAILY', '09:00', '2026-01-31T13:00:00Z'],
+    [true, 'DAILY', '09:00', '2026-01-31T13:00:00Z'],
+    [false, 'DAILY', '09:00', '2026-01-31T14:00:00Z'],
+    [false, 'DAILY', '08:00', '2026-02-01T13:00:00Z'],
+    [false, 'MONTHLY', '07:00', '2026-02-28T12:00:00Z'],
+    [false, 'EVERY_FIVE_MINUTES', null, '2026-01-31T13:05:00Z'],
+  ] as const)(
+    'schedules runOnCreate=%s, %s at %s',
+    async (runOnCreate, cadence, scheduledTime, due) => {
+      vi.useFakeTimers().setSystemTime(new Date('2026-01-31T13:00:00Z'));
+      await periodicTaskAccessor.create({
+        projectId: 'project',
+        name: 'Review',
+        prompt: 'Check recent changes',
+        cadence,
+        scheduledTime,
+        timezone: scheduledTime ? 'America/New_York' : null,
+        runOnCreate,
+      });
+      expect(prismaMock.periodicTask.create).toHaveBeenLastCalledWith({
+        data: expect.objectContaining({
+          nextRunAt: new Date(due),
+          scheduledDayOfMonth: cadence === 'MONTHLY' ? 31 : null,
+        }),
+      });
+    }
+  );
+});
 
 describe('periodicTaskAccessor.computeNextRunAt', () => {
   beforeEach(() => vi.stubEnv('TZ', 'UTC'));

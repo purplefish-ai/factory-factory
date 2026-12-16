@@ -9,7 +9,7 @@ import { useUserSettings } from '@/client/data/user-settings-queries';
 import {
   AgentScheduleFields,
   resolveAgentSchedule,
-  supportsAgentClockTime,
+  AgentFirstRunFields,
 } from '@/client/features/agents';
 import {
   AttachmentPreview,
@@ -108,37 +108,6 @@ async function processFileInput(event: React.ChangeEvent<HTMLInputElement>) {
   return { newAttachments };
 }
 
-function PeriodicTaskConfigPanel({
-  cadence,
-  setCadence,
-  scheduledTime,
-  setScheduledTime,
-  isCreating,
-}: {
-  cadence: 'EVERY_MINUTE' | 'EVERY_FIVE_MINUTES' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
-  setCadence: (v: 'EVERY_MINUTE' | 'EVERY_FIVE_MINUTES' | 'DAILY' | 'WEEKLY' | 'MONTHLY') => void;
-  scheduledTime: string;
-  setScheduledTime: (v: string) => void;
-  isCreating: boolean;
-}) {
-  const isLongCadence = supportsAgentClockTime(cadence);
-  return (
-    <div className="space-y-2 rounded-md border border-dashed border-primary/40 bg-primary/5 p-3">
-      <AgentScheduleFields
-        cadence={cadence}
-        scheduledTime={scheduledTime}
-        onCadenceChange={setCadence}
-        onScheduledTimeChange={setScheduledTime}
-        disabled={isCreating}
-      />
-      <p className="text-2xs text-muted-foreground">
-        Creates a new workspace on this schedule. The first run starts immediately.
-        {isLongCadence && scheduledTime ? ' Subsequent runs will use the time above.' : ''}
-      </p>
-    </div>
-  );
-}
-
 function workspaceDraftContext(projectId: string, purpose?: 'event-agent') {
   return {
     draftId: purpose ? `event-agent:${projectId}` : projectId,
@@ -179,8 +148,9 @@ export function InlineWorkspaceForm({
     setMode,
     setCadence,
     setScheduledTime,
+    setRunOnCreate,
   } = recovery;
-  const { prompt: initialPrompt, attachments, cadence, scheduledTime } = draft;
+  const { prompt: initialPrompt, attachments, cadence, scheduledTime, runOnCreate } = draft;
   const mode = purpose === 'event-agent' ? 'STANDARD' : draft.mode;
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -315,6 +285,7 @@ export function InlineWorkspaceForm({
         name,
         prompt: trimmedPrompt,
         cadence,
+        runOnCreate,
         ...resolveAgentSchedule({ cadence, scheduledTime }),
       })
       .then(
@@ -460,13 +431,20 @@ export function InlineWorkspaceForm({
           />
         ) : null}
         {mode === 'PERIODIC_TASK' && (
-          <PeriodicTaskConfigPanel
-            cadence={cadence}
-            setCadence={setCadence}
-            scheduledTime={scheduledTime}
-            setScheduledTime={setScheduledTime}
-            isCreating={isBusy}
-          />
+          <div className="min-w-0 space-y-4 rounded-md border border-dashed border-primary/40 bg-primary/5 p-3">
+            <AgentScheduleFields
+              cadence={cadence}
+              scheduledTime={scheduledTime}
+              onCadenceChange={setCadence}
+              onScheduledTimeChange={setScheduledTime}
+              disabled={isBusy}
+            />
+            <AgentFirstRunFields
+              runOnCreate={runOnCreate}
+              onChange={setRunOnCreate}
+              disabled={isBusy}
+            />
+          </div>
         )}
         {supportsWorkspaceOptions && (
           <input
@@ -504,6 +482,7 @@ export function InlineWorkspaceForm({
             Cancel
           </Button>
           <WorkspaceLaunchButton
+            runOnCreate={runOnCreate}
             mode={mode}
             purpose={purpose}
             isCreating={isCreating}

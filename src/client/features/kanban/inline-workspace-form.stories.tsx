@@ -523,7 +523,7 @@ export const PeriodicSubmissionSuccess: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'New workspace' }));
     await expect(await canvas.findByRole('textbox')).toHaveValue('Retained periodic review');
-    const launch = canvas.getByRole('button', { name: 'Create automation' });
+    const launch = canvas.getByRole('button', { name: 'Create and run' });
     await waitFor(() => expect(launch).toBeEnabled());
     await userEvent.click(launch);
     // This close uses onCancel, which only runs after periodic success cleanup.
