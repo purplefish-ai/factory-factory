@@ -82,7 +82,7 @@ async function startPendingCreation(canvasElement: HTMLElement) {
   await waitFor(() => expect(prompt).toBeEnabled());
   await userEvent.clear(prompt);
   await userEvent.type(prompt, 'Create my event authoring workspace');
-  const launch = canvas.getByRole('button', { name: 'Launch' });
+  const launch = canvas.getByRole('button', { name: 'Start setup workspace' });
   await waitFor(() => expect(launch).toBeEnabled());
   await userEvent.click(launch);
   await expect(await canvas.findByRole('status', { name: '' })).toHaveTextContent(
@@ -117,8 +117,8 @@ export const PendingFailure: Story = {
     await expect(canvas.getByRole('textbox')).toHaveValue('Create my event authoring workspace');
     await expect(canvas.getByRole('alert')).toHaveTextContent('Worktree creation failed');
     await expect(canvas.queryByRole('status', { name: '' })).not.toBeInTheDocument();
-    await expect(canvas.getByRole('button', { name: 'Launch' })).toBeEnabled();
-    await userEvent.click(canvas.getByRole('button', { name: 'Launch' }));
+    await expect(canvas.getByRole('button', { name: 'Start setup workspace' })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: 'Start setup workspace' }));
     await expect(await canvas.findByRole('status', { name: '' })).toBeVisible();
     await waitFor(() => expect(typeof finishCreation).toBe('function'));
     settleCreation();
@@ -146,7 +146,9 @@ export const CodexSelection: Story = {
     await userEvent.click(
       within(canvasElement.ownerDocument.body).getByRole('menuitem', { name: /Codex/ })
     );
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Launch' })).toBeEnabled());
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Start setup workspace' })).toBeEnabled()
+    );
     await expect(
       canvas.getByRole('button', { name: /New conversation provider and model: Codex/ })
     ).toBeVisible();
@@ -161,7 +163,9 @@ export const WorkspaceNamesLoading: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText('Loading workspace names…')).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: 'Launch' })).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: 'Start setup workspace' })
+    ).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   },
 };
@@ -188,10 +192,14 @@ export const WorkspaceNamesFailure: Story = {
     await expect(await canvas.findByRole('alert')).toHaveTextContent(
       "Couldn't load workspace names"
     );
-    await expect(canvas.queryByRole('button', { name: 'Launch' })).not.toBeInTheDocument();
+    await expect(
+      canvas.queryByRole('button', { name: 'Start setup workspace' })
+    ).not.toBeInTheDocument();
     namesUnavailable = false;
     await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
     await expect(await canvas.findByRole('textbox')).toBeVisible();
-    await waitFor(() => expect(canvas.getByRole('button', { name: 'Launch' })).toBeEnabled());
+    await waitFor(() =>
+      expect(canvas.getByRole('button', { name: 'Start setup workspace' })).toBeEnabled()
+    );
   },
 };

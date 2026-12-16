@@ -2,7 +2,8 @@
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
-import { actFlushSync } from '@/test-utils/react-act';
+import { StoryTrpcProvider } from '@/client/testing/storybook-trpc';
+import { actFlushSync, waitForReact } from '@/test-utils/react-act';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { AgentsDashboardShell } from './agents-dashboard-shell';
 import {
@@ -114,6 +115,71 @@ it('groups both kinds and keeps event continuation inside the event section', ()
   }
 });
 
+it.each([
+  ['connected', undefined],
+  ['disconnected', 'Connect Slack'],
+  ['unavailable', 'Open integration settings'],
+] as const)(
+  'offers every type directly on first use with Slack %s',
+  async (state, expectedLink) => {
+    const container = document.createElement('div');
+    const root = createRoot(container);
+    const onCreate = vi.fn();
+    actFlushSync(() =>
+      root.render(
+        <StoryTrpcProvider
+          handlers={{
+            'slack.list': () => {
+              if (state === 'unavailable') {
+                throw new Error('Could not fetch Slack connections');
+              }
+              return state === 'connected' ? [{ isEnabled: true, hasCredentials: true }] : [];
+            },
+          }}
+        >
+          <MemoryRouter>
+            <AgentsDashboardShell
+              projectSlug="project"
+              agents={[]}
+              showChoicesWhenEmpty
+              onCreate={onCreate}
+            >
+              <p>Detail</p>
+            </AgentsDashboardShell>
+          </MemoryRouter>
+        </StoryTrpcProvider>
+      )
+    );
+    try {
+      expect(container.querySelector('main h2')?.textContent).toBe('Create your first automation');
+      expect(container.querySelector('[aria-haspopup="menu"]')).toBeNull();
+      const buttons = [...container.querySelectorAll<HTMLButtonElement>('main button')];
+      expect(buttons.map((el) => el.getAttribute('aria-label'))).toEqual([
+        'Scheduled automation',
+        'Event-triggered automation',
+        'Slack reaction',
+      ]);
+      await waitForReact(() =>
+        expect(container.querySelector('main [role="status"]')?.getAttribute('aria-busy')).toBe(
+          'false'
+        )
+      );
+      expect(container.querySelector('main a[href="/admin/integrations"]')?.textContent).toBe(
+        expectedLink
+      );
+      if (state === 'unavailable') {
+        expect(container.textContent).toContain('Couldn’t check Slack connections.');
+      }
+      for (const button of buttons) {
+        actFlushSync(() => button.click());
+      }
+      expect(onCreate.mock.calls).toEqual([['scheduled'], ['event'], ['slack-reaction']]);
+    } finally {
+      actFlushSync(() => root.unmount());
+    }
+  }
+);
+
 it('offers the same explicit creation choices after the menu closes', async () => {
   const container = document.createElement('div');
   document.body.append(container);
@@ -136,21 +202,26 @@ it('offers the same explicit creation choices after the menu closes', async () =
     const triggers = [...container.querySelectorAll('button')].filter(
       (button) => button.textContent === 'Create automation'
     );
-    expect(triggers).toHaveLength(2);
-    for (const [index, trigger] of triggers.entries()) {
+    expect(triggers).toHaveLength(1);
+    const kinds = ['scheduled', 'event', 'slack-reaction'];
+    for (const [index, kind] of kinds.entries()) {
+      const trigger = triggers[0]!;
       actFlushSync(() =>
         trigger.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }))
       );
       const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-      expect(items.map((item) => item.textContent)).toEqual([
+      expect(items.map((item) => item.getAttribute('aria-label'))).toEqual([
         'Scheduled automation',
         'Event-triggered automation',
         'Slack reaction',
       ]);
+      expect(items[0]?.textContent).toContain('first run starts shortly');
+      expect(items[1]?.textContent).toContain('Starts paused');
+      expect(items[2]?.textContent).toContain('verification');
       expect(onCreate).toHaveBeenCalledTimes(index);
       actFlushSync(() => items[index]?.click());
       await opened.waitForCount(index + 1);
-      expect(onCreate).toHaveBeenLastCalledWith(index === 0 ? 'scheduled' : 'event');
+      expect(onCreate).toHaveBeenLastCalledWith(kind);
     }
   } finally {
     actFlushSync(() => root.unmount());

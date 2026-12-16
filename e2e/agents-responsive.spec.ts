@@ -209,7 +209,7 @@ test('event authoring fixture launches a real-shaped workspace and navigates to 
   await page.goto('/__mobile-baseline?surface=agents');
   await page.getByRole('button', { name: 'Create automation', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Event-triggered automation', exact: true }).click();
-  const launch = page.getByRole('button', { name: 'Launch', exact: true });
+  const launch = page.getByRole('button', { name: 'Start setup workspace', exact: true });
   await expect(launch).toBeEnabled();
   await launch.click();
   await expect(page).toHaveURL(/\/projects\/factory-factory\/workspaces\/fixture-event-workspace$/);

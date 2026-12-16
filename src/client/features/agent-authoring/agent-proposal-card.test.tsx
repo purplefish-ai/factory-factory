@@ -207,7 +207,7 @@ it('creates with the user-edited instructions and filter, preserving event setti
   expect(document.body.textContent).toContain('#customer-feedback');
   expect(
     [...document.querySelectorAll(ACTION_BUTTONS)].map((button) => button.textContent)
-  ).toEqual(['Create automation']);
+  ).toEqual(['Create paused automation']);
   edit('Instructions', 'Investigate using the dev database.');
   edit('Filter 1', 'Investigate uncertain cases too.');
   await submit();
