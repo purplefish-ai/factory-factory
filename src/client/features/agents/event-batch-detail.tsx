@@ -1,4 +1,4 @@
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Timestamp } from '@/client/components/timestamp';
 import { getProjectAgentHistoryPath, getProjectEventsPath } from '@/client/lib/project-navigation';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +46,7 @@ export function EventBatchDetail({
   projectSlug: string;
   eventId: string;
 }) {
+  const [search] = useSearchParams();
   const collecting = batch.status === 'COLLECTING';
   const reason = batch.closeReason && closure[batch.closeReason];
   const evaluation = batch.decision?.evaluation;
@@ -88,7 +89,7 @@ export function EventBatchDetail({
                       <span className="font-medium">{label} · This event</span>
                     ) : (
                       <Link
-                        to={getProjectEventsPath(projectSlug, member.id)}
+                        to={getProjectEventsPath(projectSlug, member.id, search)}
                         className="text-primary hover:underline"
                       >
                         {label} <span className="sr-only">received #{member.position}</span>

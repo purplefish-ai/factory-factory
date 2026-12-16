@@ -69,11 +69,13 @@ function EventList({ projectId, projectSlug }: ProjectEventsProps) {
         count={events?.length}
       >
         <div className="divide-y rounded-lg border">
-          {events?.map((event) => {
-            const params = new URLSearchParams(search);
-            params.set('eventId', event.id);
-            return <EventSummaryRow key={event.id} event={event} to={`?${params}`} />;
-          })}
+          {events?.map((event) => (
+            <EventSummaryRow
+              key={event.id}
+              event={event}
+              to={getProjectEventsPath(projectSlug, event.id, search)}
+            />
+          ))}
         </div>
       </EventHistoryFrame>
     </>
@@ -83,8 +85,6 @@ function EventList({ projectId, projectSlug }: ProjectEventsProps) {
 export function ProjectEvents({ projectId, projectSlug }: ProjectEventsProps) {
   const [search] = useSearchParams();
   const eventId = search.get('eventId');
-  const list = new URLSearchParams(search);
-  list.delete('eventId');
   return (
     <PageShell
       key={eventId}
@@ -93,7 +93,13 @@ export function ProjectEvents({ projectId, projectSlug }: ProjectEventsProps) {
       description="Only retained automation activity is shown. Older or unrelated events may be missing."
       actions={
         <Button variant="outline" size="sm" asChild>
-          <Link to={eventId ? `?${list}` : getProjectSectionPath(projectSlug, 'agents')}>
+          <Link
+            to={
+              eventId
+                ? getProjectEventsPath(projectSlug, undefined, search)
+                : getProjectSectionPath(projectSlug, 'agents')
+            }
+          >
             {eventId ? 'All events' : 'Automations'}
           </Link>
         </Button>

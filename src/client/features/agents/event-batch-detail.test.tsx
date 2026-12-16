@@ -73,11 +73,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(read: (cursor: string | undefined, eventId: string) => EventDetail) {
+async function render(
+  read: (cursor: string | undefined, eventId: string) => EventDetail,
+  path = '/projects/demo/agents?view=events&eventId=reply'
+) {
   act(() =>
     root.render(
       <StoryTrpcProvider
         handlers={{
+          'automation.listEvents': () => ({ items: [reply], nextCursor: null }),
           'automation.eventDetail': (input) => {
             const { cursor, eventId } = eventDetailInputSchema.strip().parse(input);
             return read(cursor, eventId);
@@ -85,7 +89,7 @@ async function render(read: (cursor: string | undefined, eventId: string) => Eve
           'automation.runDetail': () => eventRunFixture({ eventId: opener.id }),
         }}
       >
-        <MemoryRouter initialEntries={['/projects/demo/agents?view=events&eventId=reply']}>
+        <MemoryRouter initialEntries={[path]}>
           <Routes>
             <Route
               path="/projects/demo/agents"
@@ -270,4 +274,23 @@ it('follows the continuation to its run and returns to the opening event with al
   expect(container.querySelector('li[aria-current]')?.textContent).toContain('Opening message');
   expect(container.querySelector('a[href*="eventId=reply"]')).not.toBeNull();
   expect(container.querySelectorAll('[data-evaluation-id]')).toHaveLength(1);
+});
+
+it('keeps Slack channel filters when following a continuation to its opener and returning to All events', async () => {
+  await render(
+    (_, id) =>
+      id === opener.id
+        ? { ...detail, ...opener, batches: [{ ...collecting, role: 'TRIGGER' }] }
+        : detail,
+    '/projects/demo/agents?view=events&provider=SLACK&channelId=C1'
+  );
+  await act(() => screen.getByRole('link', { name: /Channel C1/ }).click());
+  await settle();
+  await act(() => screen.getByRole('link', { name: /Opening message/ }).click());
+  await settle();
+  expect(container.querySelector('li[aria-current]')?.textContent).toContain('Opening message');
+  await act(() => screen.getByText('All events').click());
+  await settle();
+  expect(screen.getByLabelText('Source').value).toBe('SLACK');
+  expect(screen.getByLabelText('Channel ID').value).toBe('C1');
 });
