@@ -26,20 +26,23 @@ export function getWorkspaceTarget(workspace: AttentionRow): WorkspaceTarget {
         };
       }
     }
-    if (workspace.statusReason?.code === 'TURN_ACTION') {
-      const session = selectActionSession(sessionSummaries ?? []);
-      return {
-        workspaceId,
-        sessionId: session?.sessionId,
-        messageId: session?.inferredAction?.sourceMessageId,
-      };
-    }
     if (workspace.statusReason?.code === 'SESSION_ERROR') {
       return {
         workspaceId,
         sessionId: findWorkspaceSessionRuntimeError(sessionSummaries)?.sessionId,
       };
     }
+  }
+  if (
+    (workspace.kanbanColumn === 'WAITING' && workspace.statusReason?.code === 'TURN_ACTION') ||
+    (workspace.kanbanColumn === 'DONE' && workspace.statusReason?.code === 'ANSWER_AVAILABLE')
+  ) {
+    const session = selectActionSession(sessionSummaries ?? []);
+    return {
+      workspaceId,
+      sessionId: session?.sessionId,
+      messageId: session?.inferredAction?.sourceMessageId,
+    };
   }
   return { workspaceId };
 }

@@ -106,10 +106,10 @@ export function selectActionSession(summaries: readonly SessionSummary[]): Sessi
       continue;
     }
     const existing = selected?.inferredAction;
-    // A delegated merge may already be settled. Never let its confirmation
-    // hide a sibling conversation's answer or recovery step.
-    if (existing && Boolean(existing.delegatedMerge) !== Boolean(candidate.delegatedMerge)) {
-      if (!candidate.delegatedMerge) {
+    // Resolve actual decisions and recovery steps first, oldest first.
+    // With only informational replies, open the most recent one.
+    if (existing && (existing.kind === 'reply') !== (candidate.kind === 'reply')) {
+      if (candidate.kind !== 'reply') {
         selected = summary;
       }
       continue;
@@ -117,7 +117,9 @@ export function selectActionSession(summaries: readonly SessionSummary[]): Sessi
     if (
       !selected ||
       !existing ||
-      Date.parse(candidate.timestamp) < Date.parse(existing.timestamp) ||
+      (candidate.kind === 'reply'
+        ? Date.parse(candidate.timestamp) > Date.parse(existing.timestamp)
+        : Date.parse(candidate.timestamp) < Date.parse(existing.timestamp)) ||
       (Date.parse(candidate.timestamp) === Date.parse(existing.timestamp) &&
         summary.sessionId.localeCompare(selected.sessionId) < 0)
     ) {
@@ -138,24 +140,23 @@ export function hasOnlyBackgroundWork(summaries: readonly SessionSummary[]): boo
   return active.length > 0 && active.every((session) => session.backgroundOnly === true);
 }
 
-/**
- * Every answer the workspace would surface is a plain reply from a chat whose
- * agent is still running only its own background work. One decision, recovery
- * step or answer from a finished chat keeps the workspace in front of the user.
- */
-export function hasOnlyAnswersAwaitingBackgroundWork(
-  summaries: readonly SessionSummary[]
-): boolean {
-  const answered = summaries.filter((session) => session.inferredAction);
-  return (
-    answered.length > 0 &&
-    answered.every(
+/** The same handoff facts for HTTP reads and legacy snapshot projection. */
+export function workspaceTurn(summaries: readonly SessionSummary[]) {
+  const owner = selectActionSession(summaries);
+  const action = owner?.inferredAction;
+  if (action?.kind !== 'reply') {
+    return { inferredAction: action?.text };
+  }
+  return {
+    reply: action.text,
+    answersAwaitBackgroundWork: summaries.some(
       (session) =>
         session.inferredAction?.kind === 'reply' &&
-        session.backgroundOnly === true &&
+        session.backgroundOnly &&
         isSessionSummaryWorking(session)
-    )
-  );
+    ),
+    delegatedMerge: action.delegatedMerge,
+  };
 }
 
 export interface SessionRuntimeState {

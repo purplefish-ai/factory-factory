@@ -1,6 +1,9 @@
+import { appendFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { sendMessage } from './conversation';
 import { launchWorkspace, openBoard, readSandbox, reply } from './sandbox';
+import { openWorkspaceId, worktreeOf } from './worktrees';
 
 // One user path through the real application in the sandbox: open it, find the seeded project,
 // create a workspace with the scripted Codex provider (scenario `echo`), send a message and see
@@ -24,7 +27,7 @@ test('a user creates a workspace and gets the scripted agent reply', async ({ pa
   await expect(conversation.getByText(message, { exact: true })).toHaveCount(2);
 });
 
-test('a completed answer stays available until marked done and can be restored', async ({
+test('a reply is available in Done and new changes can be marked done and restored', async ({
   page,
 }) => {
   await openBoard(page, readSandbox());
@@ -35,7 +38,18 @@ test('a completed answer stays available until marked done and can be restored',
     .filter({
       has: page.getByRole('link', { name: /inboxlark/i }),
     });
+  const readme = join(worktreeOf(readSandbox(), openWorkspaceId(page)).path, 'README.md');
+  async function requestChangeReview() {
+    appendFileSync(readme, '\nNew change\n');
+    // The idle transition refreshes Git stats without waiting for a poll.
+    await sendMessage(page, 'Review the change');
+    await expect(row).toContainText('Review uncommitted changes', { timeout: 30_000 });
+  }
   const check = row.getByRole('button', { name: 'Mark done' });
+  await expect(row.getByRole('link')).toHaveAttribute('href', /&message=/, { timeout: 30_000 });
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await requestChangeReview();
   await expect(check).toBeVisible({ timeout: 30_000 });
   await row.getByRole('link').click();
   await expect(row.getByRole('img', { name: 'Unread request' })).toHaveCount(0);
@@ -49,6 +63,6 @@ test('a completed answer stays available until marked done and can be restored',
   await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await sendMessage(page, 'A second report');
+  await requestChangeReview();
   await expect(check).toBeVisible({ timeout: 30_000 });
 });

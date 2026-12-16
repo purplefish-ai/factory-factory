@@ -7,7 +7,8 @@ import {
 import type { WorkspaceSidebarCiState } from '@/shared/core';
 import type { WorkspacePullRequest } from '@/shared/workspace-pr';
 
-type PrStatusFacts = Pick<WorkspacePullRequest, 'state' | 'ciStatus' | 'hasMergeConflict'>;
+type PrStatusFacts = Pick<WorkspacePullRequest, 'state' | 'ciStatus' | 'hasMergeConflict'> &
+  Partial<Pick<WorkspacePullRequest, 'reviewState'>>;
 
 /** One PR's combined CI state, in the vocabulary of the sidebar and board. */
 export function getPrCiState(pr: PrStatusFacts): Exclude<WorkspaceSidebarCiState, 'NONE'> {
@@ -53,6 +54,9 @@ export function getPrChipStatus(pr: PrStatusFacts): StatusPresentation {
   }
   if ((pr.state === 'APPROVED' || pr.state === 'DRAFT') && review) {
     return review;
+  }
+  if (pr.reviewState === 'REVIEW_REQUIRED') {
+    return { tone: 'waiting', label: 'Waiting for review' };
   }
   if (ciState === 'PASSING') {
     return ci;

@@ -75,7 +75,7 @@ function row(id: string): ServerWorkspace {
         updatedAt: timestamp,
         lastExit: null,
         inferredAction: {
-          kind: 'reply',
+          kind: 'decision',
           turnId: `turn-${id}`,
           text: 'Findings ready',
           sourceMessageId: `reply-${id}`,

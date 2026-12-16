@@ -15,6 +15,8 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'AGENT_WORKING',
   'STARTING_SESSION',
   'WAITING_FOR_CI',
+  'WAITING_FOR_REVIEW',
+  'ANSWER_AVAILABLE',
   'FIXING_CI_FAILURES',
   'FIXING_REVIEW_COMMENTS',
   'FIXING_MERGE_CONFLICT',
@@ -57,6 +59,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   SETTING_UP: KanbanColumn.WORKING,
   STARTING_SESSION: KanbanColumn.WORKING,
   AGENT_WORKING: KanbanColumn.WORKING,
+  WAITING_FOR_REVIEW: KanbanColumn.WORKING,
   WAITING_FOR_CI: KanbanColumn.WORKING,
   FIXING_CI_FAILURES: KanbanColumn.WORKING,
   FIXING_REVIEW_COMMENTS: KanbanColumn.WORKING,
@@ -83,6 +86,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   UNMERGED_CHANGES: KanbanColumn.WAITING,
 
   // No outstanding action. Archive safety is checked separately.
+  ANSWER_AVAILABLE: KanbanColumn.DONE,
   IDLE: KanbanColumn.DONE,
   MERGED: KanbanColumn.DONE,
   PR_CLOSED: KanbanColumn.DONE,
