@@ -60,7 +60,7 @@ async function scan(projectId: string, eventId?: string, after?: EventPosition) 
             occurredAt: true,
             connectionId: true,
             payload: true,
-            connection: { select: { externalId: true, provider: true } },
+            connection: { select: { externalId: true, provider: true, appId: true } },
           },
         },
       },

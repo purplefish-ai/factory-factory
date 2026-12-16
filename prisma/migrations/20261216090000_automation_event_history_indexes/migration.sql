@@ -19,6 +19,15 @@ BEGIN
   WHERE id = NEW.id;
 END;
 
+CREATE TRIGGER AgentEvaluation_history_reassign AFTER UPDATE OF eventId, agentDefinitionId ON AgentEvaluation
+WHEN OLD.eventId IS NOT NEW.eventId OR OLD.agentDefinitionId IS NOT NEW.agentDefinitionId
+BEGIN
+  UPDATE AgentEvaluation
+  SET historyProjectId = (SELECT projectId FROM AgentDefinition WHERE id = NEW.agentDefinitionId),
+      historyObservedAt = (SELECT observedAt FROM AgentEvent WHERE id = NEW.eventId)
+  WHERE id = NEW.id;
+END;
+
 CREATE TRIGGER AgentDefinition_history_move AFTER UPDATE OF projectId ON AgentDefinition
 WHEN OLD.projectId IS NOT NEW.projectId
 BEGIN

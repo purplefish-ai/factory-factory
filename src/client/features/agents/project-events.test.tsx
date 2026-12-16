@@ -13,6 +13,7 @@ import {
 } from 'react-router';
 import { userEvent, within } from 'storybook/test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { trpc } from '@/client/data/trpc';
 import { getProjectSwitchPath } from '@/client/lib/project-navigation';
 import { StoryTrpcProvider, type StoryTrpcHandlers } from '@/client/testing/storybook-trpc';
 import {
@@ -38,8 +39,10 @@ const listPath = '/projects/demo/agents?view=events';
 let root: Root;
 let container: HTMLDivElement;
 let screen: ReturnType<typeof within>;
+let queries: ReturnType<typeof trpc.useUtils>['automation'];
 
 function Browser() {
+  queries = trpc.useUtils().automation;
   const { slug = '' } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -241,6 +244,82 @@ const historyHandlers = {
   'automation.runs': () => ({ items: [eventRunFixture()], nextCursor: null }),
   'automation.evaluations': () => ({ items: [eventEvaluationFixture()], nextCursor: null }),
 };
+
+it('keeps the event and its decisions visible when refreshing returns NOT_FOUND', async () => {
+  let missing = false;
+  render(
+    {
+      'automation.eventDetail': () => {
+        if (missing) {
+          throw new TRPCError({ code: 'NOT_FOUND' });
+        }
+        return {
+          ...event,
+          decisions: [
+            {
+              agentId: 'agent',
+              agentName: 'React to alerts',
+              evaluation: eventEvaluationFixture(),
+            },
+          ],
+          nextCursor: null,
+        };
+      },
+    },
+    `${listPath}&eventId=${event.id}`
+  );
+  await waitForReact(() => expect(screen.getByText('React to alerts')).toBeDefined());
+  missing = true;
+  await act(() => queries.eventDetail.refetch());
+  await waitForReact(() => expect(container.textContent).toContain("Couldn't refresh decisions"));
+  expect(screen.getByText('React to alerts')).toBeDefined();
+  expect(screen.getByText('Channel C123')).toBeDefined();
+});
+
+it.each([
+  ['NOT_FOUND', 'History unavailable'],
+  ['INTERNAL_SERVER_ERROR', "Couldn't load run"],
+] as const)('shows the initial run error for %s without cached data', async (code, message) => {
+  render(
+    {
+      ...historyHandlers,
+      'automation.runDetail': () => {
+        throw new TRPCError({ code });
+      },
+    },
+    `${automationPath}&runId=gone`
+  );
+  await waitForReact(() => expect(screen.getByText(message)).toBeDefined());
+  expect(container.querySelector('[data-run-id]')).toBeNull();
+});
+
+it.each(['NOT_FOUND', 'INTERNAL_SERVER_ERROR'] as const)(
+  'keeps the exact run and workspace link when refreshing returns %s',
+  async (code) => {
+    let fail = false;
+    render(
+      {
+        ...historyHandlers,
+        'automation.runDetail': () => {
+          if (fail) {
+            throw new TRPCError({ code });
+          }
+          return eventRunFixture();
+        },
+      },
+      `${automationPath}&runId=run-pr`
+    );
+    const workspace = '[data-run-id="run-pr"] a[href="/projects/demo/workspaces/workspace-pr"]';
+    await waitForReact(() => expect(container.querySelector(workspace)).not.toBeNull());
+    fail = true;
+    await act(() => queries.runDetail.refetch());
+    await waitForReact(() => expect(container.textContent).toContain("Couldn't refresh run"));
+    expect(container.querySelector(workspace)).not.toBeNull();
+    fail = false;
+    await act(() => screen.getByText('Retry').click());
+    await waitForReact(() => expect(container.textContent).not.toContain("Couldn't refresh run"));
+  }
+);
 
 it('opens project Events separately and returns to the selected automation with Back', async () => {
   render(historyHandlers, automationPath);

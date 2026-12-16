@@ -89,6 +89,7 @@ function visibleSummary(row: Decision): EventSummary | null {
   if (payload.provider === 'SLACK') {
     if (
       connection.externalId !== payload.workspaceId ||
+      connection.appId !== payload.appId ||
       trigger.type !== (payload.action === 'message' ? 'SLACK_MESSAGE' : 'SLACK_REACTION') ||
       !trigger.config.channelIds.includes(payload.channelId)
     ) {

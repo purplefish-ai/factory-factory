@@ -65,7 +65,7 @@ export function ProjectEventDetail({
   eventId: string;
 }) {
   const query = useEventDecisionPages(projectId, eventId);
-  if (query.error?.data?.code === 'NOT_FOUND') {
+  if (!query.data && query.error?.data?.code === 'NOT_FOUND') {
     return <p role="status">History unavailable</p>;
   }
   const event = query.data?.pages[0];

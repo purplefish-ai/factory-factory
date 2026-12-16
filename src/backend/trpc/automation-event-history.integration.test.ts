@@ -176,6 +176,45 @@ it('requires frozen scope per decision, including skipped evaluations on a share
   });
 });
 
+it.each(['A2', null])('hides Slack history when the connection app ID is %s', async (appId) => {
+  const { projectId, connectionId, automation, slack, decide } = await fixture();
+  const eventId = await slack();
+  await decide(eventId, await automation('A'));
+  await db.prisma.agentConnection.update({ where: { id: connectionId }, data: { appId } });
+  expect(await caller.listEvents({ projectId })).toEqual({ items: [], nextCursor: null });
+  await expect(caller.eventDetail({ projectId, eventId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
+it('indexes an evaluation under its replacement event and observation time', async () => {
+  const { projectId, automation, slack, decide } = await fixture();
+  const id = await decide(await slack(), await automation('A'));
+  const eventId = await slack();
+  const observedAt = new Date(0);
+  await db.prisma.agentEvent.update({ where: { id: eventId }, data: { observedAt } });
+  await db.prisma.$executeRaw`
+    UPDATE AgentEvaluation SET eventId = ${eventId},
+      configurationSnapshot = json_set(configurationSnapshot, '$.input.eventId', ${eventId})
+    WHERE id = ${id}`;
+  expect((await caller.listEvents({ projectId })).items).toMatchObject([
+    { id: eventId, observedAt: observedAt.toISOString() },
+  ]);
+});
+
+it('moves the evaluation to the new project when its definition changes', async () => {
+  const { projectId, other, automation, slack, decide } = await fixture();
+  const eventId = await slack();
+  const id = await decide(eventId, await automation('A'));
+  const next = await automation('B', 'C1', other);
+  await db.prisma.agentEvaluation.update({
+    where: { id },
+    data: { agentDefinitionId: next.id, triggerId: next.triggers[0]!.id },
+  });
+  expect((await caller.listEvents({ projectId })).items).toEqual([]);
+  expect((await caller.listEvents({ projectId: other })).items).toMatchObject([{ id: eventId }]);
+});
+
 it('filters Slack reactions and rebuilds links from the target message timestamp', async () => {
   const { projectId, automation, slack, decide } = await fixture();
   const reaction = await slack('C1', true);

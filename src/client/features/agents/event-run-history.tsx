@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Loading } from '@/client/components/loading';
 import { PageShell } from '@/client/components/page-shell';
-import { QueryErrorState } from '@/client/components/query-error-state';
+import { QueryErrorState, QueryRefreshError } from '@/client/components/query-error-state';
 import { useEventRunPages } from '@/client/data/agent-query-cache';
 import { POLL_INTERVAL_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
@@ -310,7 +310,19 @@ export function EventRunDetail({
         </Link>
       }
     >
-      {query.error?.data?.code === 'NOT_FOUND' ? (
+      {query.data ? (
+        <>
+          {query.error && (
+            <QueryRefreshError
+              title="Couldn't refresh run"
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              isRetrying={query.isFetching}
+            />
+          )}
+          <EventRunItem projectSlug={projectSlug} run={query.data} />
+        </>
+      ) : query.error?.data?.code === 'NOT_FOUND' ? (
         <p role="status">History unavailable</p>
       ) : query.error ? (
         <QueryErrorState
@@ -318,8 +330,6 @@ export function EventRunDetail({
           onRetry={() => void query.refetch()}
           isRetrying={query.isFetching}
         />
-      ) : query.data ? (
-        <EventRunItem projectSlug={projectSlug} run={query.data} />
       ) : (
         <Loading size="compact" message="Loading run…" />
       )}
