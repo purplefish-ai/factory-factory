@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { workspaceAction } from '@/client/lib/workspace-attention';
+import { attentionDismissal, workspaceAction } from '@/client/lib/workspace-attention';
 import { getWorkspacePath, getWorkspaceTarget } from '@/client/lib/workspace-navigation';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import type { SessionSummary } from '@/shared/session-runtime';
@@ -161,4 +161,72 @@ it('links to the source reply without embedding its contents', () => {
   expect(getWorkspacePath('slug', { ...row, kanbanColumn: 'WORKING' })).toBe(
     '/projects/slug/workspaces/a'
   );
+});
+
+it('links Done to a human-facing answer and skips informational replies in attention navigation', () => {
+  const answer: SessionSummary = {
+    ...session('answer', 'async'),
+    pendingRequestType: null,
+    pendingTarget: null,
+    inferredAction: {
+      kind: 'reply',
+      text: 'Report ready',
+      timestamp: '2026-01-01T00:00:00Z',
+      sourceMessageId: 'report',
+      turnId: 'turn',
+    },
+  };
+  const confirmation: SessionSummary = {
+    ...answer,
+    sessionId: 'merge',
+    inferredAction: {
+      kind: 'reply',
+      delegatedMerge: true,
+      text: 'Queued',
+      timestamp: '2026-01-02T00:00:00Z',
+      sourceMessageId: 'queued',
+    },
+  };
+  const row: ServerWorkspace = {
+    ...waiting,
+    pendingRequestType: null,
+    kanbanColumn: 'DONE',
+    statusReason: {
+      code: 'ANSWER_AVAILABLE',
+      needsUser: false,
+      label: 'Answer available',
+      tone: 'neutral',
+    },
+    sessionSummaries: [confirmation, answer],
+  };
+  expect(getWorkspaceTarget(row)).toEqual({
+    workspaceId: 'a',
+    sessionId: 'answer',
+    messageId: 'report',
+  });
+  const stale: ServerWorkspace = {
+    ...row,
+    kanbanColumn: 'WAITING',
+    statusReason: {
+      code: 'TURN_ACTION',
+      needsUser: true,
+      label: 'Choose a region',
+      tone: 'attention',
+    },
+  };
+  expect(getAdjacentAttentionTarget([stale], undefined, null)).toBeNull();
+  expect(attentionDismissal(stale, 'answer')).toBeNull();
+  const decision: SessionSummary = {
+    ...answer,
+    sessionId: 'decision',
+    inferredAction: {
+      kind: 'decision',
+      text: 'Choose a region',
+      timestamp: '2026-01-03T00:00:00Z',
+      sourceMessageId: 'choose',
+    },
+  };
+  const mixed = { ...stale, sessionSummaries: [answer, decision] };
+  expect(getAdjacentAttentionTarget([mixed], undefined, null)?.sessionId).toBe('decision');
+  expect(getAdjacentAttentionTarget([mixed], 'a', 'decision')).toBeNull();
 });

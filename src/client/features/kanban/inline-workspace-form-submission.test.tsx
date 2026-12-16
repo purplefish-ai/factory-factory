@@ -137,7 +137,7 @@ describe('workspace creation submission recovery', () => {
       expect(form.onCreated).not.toHaveBeenCalled();
       expect(
         [...form.container.querySelectorAll('button')].find((button) =>
-          ['Launch', 'Create automation'].includes(button.textContent ?? '')
+          ['Launch', 'Create and run'].includes(button.textContent ?? '')
         )?.disabled
       ).toBe(false);
     } finally {
@@ -158,7 +158,7 @@ describe('workspace creation submission recovery', () => {
     const form = renderForm();
     try {
       const first = automationRequest();
-      launch(form.container, 'Create automation');
+      launch(form.container, 'Create and run');
       await first.reject(new Error('boom'));
       expect(
         [...form.container.querySelectorAll('[role=alert]')].map((alert) => alert.textContent)
@@ -166,7 +166,7 @@ describe('workspace creation submission recovery', () => {
       expect(mocks.toastErrorMock).not.toHaveBeenCalled();
 
       const retry = automationRequest();
-      launch(form.container, 'Create automation');
+      launch(form.container, 'Create and run');
       actFlushSync(() => form.root.unmount());
       await retry.reject(new Error('late'));
       expect(mocks.toastErrorMock).toHaveBeenCalledTimes(1);
@@ -190,7 +190,7 @@ describe('workspace creation submission recovery', () => {
     const form = renderForm();
     try {
       const request = automationRequest();
-      launch(form.container, 'Create automation');
+      launch(form.container, 'Create and run');
       expect(mocks.createPeriodicTaskMutateMock).toHaveBeenCalledWith(
         expect.objectContaining({ prompt: 'Retained periodic review' })
       );
@@ -216,7 +216,7 @@ describe('workspace creation submission recovery', () => {
       expect(form.onCancel).not.toHaveBeenCalled();
       expect(
         [...form.container.querySelectorAll('button')].find((button) =>
-          ['Launch', 'Create automation'].includes(button.textContent ?? '')
+          ['Launch', 'Create and run'].includes(button.textContent ?? '')
         )?.disabled
       ).toBe(false);
     } finally {

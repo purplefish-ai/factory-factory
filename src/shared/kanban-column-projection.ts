@@ -15,6 +15,8 @@ export const WORKSPACE_STATUS_REASON_CODES = [
   'AGENT_WORKING',
   'STARTING_SESSION',
   'WAITING_FOR_CI',
+  'WAITING_FOR_REVIEW',
+  'ANSWER_AVAILABLE',
   'FIXING_CI_FAILURES',
   'FIXING_REVIEW_COMMENTS',
   'FIXING_MERGE_CONFLICT',
@@ -45,18 +47,19 @@ export type WorkspaceStatusReasonCode = (typeof WORKSPACE_STATUS_REASON_CODES)[n
  * total `Record` over the code union makes an unmapped code a compile error, so
  * the two cannot drift apart again.
  *
- * WAITING always requires a user action. WORKING includes automated continuations
- * like CI or queued delivery and does not imply a running agent.
+ * WAITING always requires a user action. WORKING includes outside review,
+ * CI and queued delivery and does not imply a running agent.
  */
 export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   WorkspaceStatusReasonCode,
   KanbanColumn | null
 > = {
-  // Automation owns the next action.
+  // Automation or an outside reviewer owns the next action.
   WAITING_FOR_SETUP: KanbanColumn.WORKING,
   SETTING_UP: KanbanColumn.WORKING,
   STARTING_SESSION: KanbanColumn.WORKING,
   AGENT_WORKING: KanbanColumn.WORKING,
+  WAITING_FOR_REVIEW: KanbanColumn.WORKING,
   WAITING_FOR_CI: KanbanColumn.WORKING,
   FIXING_CI_FAILURES: KanbanColumn.WORKING,
   FIXING_REVIEW_COMMENTS: KanbanColumn.WORKING,
@@ -83,6 +86,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   UNMERGED_CHANGES: KanbanColumn.WAITING,
 
   // No outstanding action. Archive safety is checked separately.
+  ANSWER_AVAILABLE: KanbanColumn.DONE,
   IDLE: KanbanColumn.DONE,
   MERGED: KanbanColumn.DONE,
   PR_CLOSED: KanbanColumn.DONE,

@@ -39,7 +39,16 @@ export function useInlineWorkspaceDraft(
   });
   const snapshot = launchSelection.snapshot;
   const setField = useCallback(
-    <K extends 'prompt' | 'attachments' | 'ratchetEnabled' | 'mode' | 'cadence' | 'scheduledTime'>(
+    <
+      K extends
+        | 'prompt'
+        | 'attachments'
+        | 'ratchetEnabled'
+        | 'mode'
+        | 'cadence'
+        | 'scheduledTime'
+        | 'runOnCreate',
+    >(
       key: K,
       value:
         | WorkspaceCreationDraft[K]
@@ -77,6 +86,7 @@ export function useInlineWorkspaceDraft(
     setRatchetEnabled: (value: boolean) => setField('ratchetEnabled', value),
     setMode: (value: WorkspaceCreationDraft['mode']) => setField('mode', value),
     setCadence: (value: WorkspaceCreationDraft['cadence']) => setField('cadence', value),
+    setRunOnCreate: (value: boolean) => setField('runOnCreate', value),
     setScheduledTime: (value: string) => setField('scheduledTime', value),
   };
 }

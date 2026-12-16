@@ -462,8 +462,9 @@ function ProjectFooterLinks({
   const badges: Partial<Record<ProjectSection, ReactNode>> = {
     workspaces: showBoardCounts ? (
       <>
-        <span className="ml-auto flex shrink-0 gap-1">
+        <span className="ml-auto flex shrink-0 items-center gap-1">
           <BoardCountBadges
+            showLabels
             waiting={waitingCount}
             working={workingCount}
             waitingPending={waitingPending}
@@ -521,7 +522,7 @@ function ProjectFooterLinks({
       </SidebarMenuButton>
     );
     return (
-      <SidebarMenuItem key={section}>
+      <SidebarMenuItem key={section} className="@container/board">
         {section === 'workspaces' && showBoardCounts ? (
           <Tooltip disableHoverableContent>
             <TooltipTrigger asChild>{button}</TooltipTrigger>

@@ -593,15 +593,15 @@ describe('priority inbox handoffs', () => {
     );
   }
 
-  it('keeps a completed answer visible until dismissed even with no PR or changes', () => {
+  it('keeps a completed answer accessible in Done without a PR or changes', () => {
     expect(project(raw, { ...idle, inferredAction: reply })).toMatchObject({
-      kanbanColumn: 'WAITING',
-      statusReason: { code: 'TURN_ACTION', label: reply.text },
+      kanbanColumn: 'DONE',
+      statusReason: { code: 'ANSWER_AVAILABLE', needsUser: false },
     });
     expect(project(raw, idle).kanbanColumn).toBe('DONE');
   });
 
-  it('acknowledges the underlying diff and reopens for new edits, replies and requests', () => {
+  it('acknowledges the underlying diff and reopens for edits and requests but not ordinary replies', () => {
     const dirty = {
       ...raw,
       gitStats: { total: 1, additions: 5, deletions: 0, hasUncommitted: true },
@@ -619,7 +619,7 @@ describe('priority inbox handoffs', () => {
       sourceMessageId: 'next-message',
       timestamp: new Date(Date.parse(reply.timestamp) + 1000).toISOString(),
     };
-    expect(project(dirty, { ...cleared, inferredAction: followUp }).kanbanColumn).toBe('WAITING');
+    expect(project(dirty, { ...cleared, inferredAction: followUp }).kanbanColumn).toBe('DONE');
     expect(project(dirty, cleared, true).statusReason.code).toBe('NEEDS_PERMISSION');
   });
 
@@ -684,20 +684,31 @@ describe('priority inbox handoffs', () => {
       project({ ...watching, inferredAction: { ...reply, kind: 'decision' } }).kanbanColumn
     ).toBe('WAITING');
 
-    // The watching chat's older answer is the one selected for the label, but a
-    // finished sibling's newer decision or answer still needs the user.
-    const later = new Date(Date.parse(reply.timestamp) + 1000).toISOString();
-    for (const kind of ['decision', 'reply'] as const) {
-      const sibling = {
-        ...idle,
-        sessionId: 'sibling',
-        inferredAction: { ...reply, kind, turnId: 'sibling', timestamp: later },
-      };
-      expect(project({ ...watching, inferredAction: reply }, sibling)).toMatchObject({
-        kanbanColumn: 'WAITING',
-        statusReason: { code: 'TURN_ACTION' },
-      });
-    }
+    const sibling = {
+      ...idle,
+      sessionId: 'sibling',
+      inferredAction: {
+        ...reply,
+        turnId: 'sibling',
+        timestamp: new Date(Date.parse(reply.timestamp) + 1000).toISOString(),
+      },
+    };
+    expect(project({ ...watching, inferredAction: reply }, sibling)).toMatchObject({
+      kanbanColumn: 'WORKING',
+      statusReason: { label: 'Background work in progress' },
+    });
+    expect(
+      project(
+        { ...watching, inferredAction: reply },
+        {
+          ...sibling,
+          inferredAction: { ...sibling.inferredAction, kind: 'decision', text: 'Choose a region' },
+        }
+      )
+    ).toMatchObject({
+      kanbanColumn: 'WAITING',
+      statusReason: { code: 'TURN_ACTION', label: 'Choose a region' },
+    });
   });
 
   it('finishes delegated merges quietly and keeps follow-ups and recovery steps visible', () => {
@@ -705,7 +716,7 @@ describe('priority inbox handoffs', () => {
     expect(
       project(merged, { ...idle, inferredAction: { ...reply, delegatedMerge: true } }).kanbanColumn
     ).toBe('DONE');
-    expect(project(merged, { ...idle, inferredAction: reply }).kanbanColumn).toBe('WAITING');
+    expect(project(merged, { ...idle, inferredAction: reply }).kanbanColumn).toBe('DONE');
     expect(
       project(merged, { ...idle, inferredAction: { ...reply, kind: 'recovery' } }).kanbanColumn
     ).toBe('WAITING');

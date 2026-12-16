@@ -3,32 +3,25 @@
 ## Where to pick up work
 
 Start at **Needs attention** on the board, in the sidebar or in the phone
-drawer. Select an answer to open its chat at the original message. Reading
-clears the blue dot in this browser and leaves the item in place.
+drawer. Select a question or decision to open the right chat. Reading clears the
+blue dot in this browser and leaves the item in place.
 
-- **Needs attention** lists the oldest handoffs first. Answers to your prompts
-  appear here even if the agent changed no files. You’ll also see questions,
-  approvals, errors, changes without a PR and PRs waiting for review. A glowing
-  waveform means the agent is still working.
-- **Working** includes active turns, CI and scheduled continuations. A running
-  dev server alone doesn’t count. Live questions take priority over work. An
-  answer that asks nothing of you stays here while the agent's own monitors,
-  subagents or goals keep running, for example while it watches CI before
-  queuing a merge. The card shows the answer, and it moves to Needs attention
-  when that work ends. PR states the agent can handle itself, like failing
-  checks, review comments or a PR ready to merge, wait with it. Questions,
-  decisions, recovery steps, session errors, and PR update settings or delivery
-  failures still go to Needs attention right away, as does an answer from
-  another chat that has finished.
-- **Done** holds cleared conversations and completed work. The workspace that
-  most recently moved into Done comes first. Expand it in the sidebar to find a
-  past conversation. Sending another prompt reopens it.
+- **Needs attention** lists the oldest handoffs first. Look here for questions,
+  approvals, decisions, errors, changes without a PR and PRs you need to act on.
+  A glowing waveform means the agent is still working.
+- **Working** includes active turns, pending CI, required outside review and
+  scheduled continuations. A running dev server alone doesn’t count. Questions
+  and approvals take priority. An answer stays here while the agent monitors CI,
+  runs subagents or pursues an active goal.
+- **Done** holds completed work, including informational answers. Select
+  **Answer available** to read the reply in its original chat. The newest
+  completed workspace comes first. Expand Done in the sidebar to see past
+  conversations. Sending another prompt reopens a workspace.
 
-Reply to continue, or use the checkmark on the row, card or chat header to
-**Mark done**. On a phone, use **More actions → Mark done**. The checkmark
-clears the handoff and the current review state across devices. **Undo**
-restores it. Other chats keep their own answers. A new answer, changed Git
-statistics or new review event can bring the workspace back. Questions and
+Reply to continue, or use **Mark done** on the row, card or chat header. On a
+phone, use **More actions → Mark done**. This clears the handoff and current
+review state across devices. **Undo** restores it. New decisions, changed Git
+statistics or new review events can bring the workspace back. Questions and
 approvals in live forms still require an explicit response.
 
 Marking done leaves the conversation, files, running processes and PRs intact.

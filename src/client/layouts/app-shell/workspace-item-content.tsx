@@ -67,6 +67,7 @@ function WorkspaceName({
   return (
     <Link
       to={to}
+      title={name}
       aria-current={isCurrent ? 'page' : undefined}
       // The stretched ring is inset: the menu button's overflow-hidden would clip an outer one.
       className="truncate text-sm after:absolute after:inset-0 after:rounded-md focus-ring-stretched"
@@ -109,16 +110,22 @@ export function WorkspaceItemContent({
           <WorkspaceLinksRow
             workspace={workspace}
             dense
-            className="ml-auto shrink-0 flex-nowrap gap-x-2 text-2xs"
+            className="ml-auto shrink-0 flex-nowrap gap-x-2"
           />
         )}
       </div>
       {(detail || showStats) && (
-        <div className="flex min-w-0 items-center gap-2 pl-5.5 text-2xs text-muted-foreground">
+        <div className="flex min-w-0 items-center gap-2 pl-5.5 text-xs text-muted-foreground">
           <p
-            className={cn('min-w-0 flex-1 truncate', action && 'text-foreground')}
+            className={cn(
+              'min-w-0 flex-1',
+              action ? 'text-foreground [overflow-wrap:anywhere]' : 'truncate text-foreground/75'
+            )}
             title={summary ? getConversationSummaryTitle(summary) : detail}
           >
+            {summary && reason?.tone === 'waiting' && reason.label !== detail && (
+              <span className="text-foreground">{reason.label} · </span>
+            )}
             {detail}
           </p>
           {showStats && workspace.gitStats && (

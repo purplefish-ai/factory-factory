@@ -159,6 +159,7 @@ describe('AgentForm', () => {
     );
     expect(container.querySelector('input[type="time"]')).toBeNull();
     expect(container.textContent).not.toContain('Clock times');
+    expect(container.textContent).not.toContain('First run');
   });
 
   it('trims input, preserves the draft on failure, and prevents repeated pending submissions', async () => {

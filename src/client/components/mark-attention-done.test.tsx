@@ -75,7 +75,7 @@ function row(id: string): ServerWorkspace {
         updatedAt: timestamp,
         lastExit: null,
         inferredAction: {
-          kind: 'reply',
+          kind: 'decision',
           turnId: `turn-${id}`,
           text: 'Findings ready',
           sourceMessageId: `reply-${id}`,
@@ -99,7 +99,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('acknowledges one reply without navigating and offers Undo after the row disappears', async () => {
+it('acknowledges one decision without navigating and offers Undo after the row disappears', async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   const click = vi.fn();
@@ -151,7 +151,7 @@ it('never dismisses a live request or a different chat from the header', async (
   await act(() => root.unmount());
 });
 
-it('advances to the next reply on successful keyboard completion only', async () => {
+it('advances to the next decision on successful keyboard completion only', async () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   await act(() =>

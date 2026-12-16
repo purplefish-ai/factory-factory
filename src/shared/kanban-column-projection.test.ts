@@ -12,7 +12,7 @@ describe('kanbanColumnForStatusReason', () => {
     }
   });
 
-  it('puts every state where automation owns the next action in WORKING', () => {
+  it('puts every state where automation or a reviewer owns the next action in WORKING', () => {
     for (const code of [
       'WAITING_FOR_SETUP',
       'CHECKING_PR',
@@ -21,6 +21,7 @@ describe('kanbanColumnForStatusReason', () => {
       'STARTING_SESSION',
       'AGENT_WORKING',
       'WAITING_FOR_CI',
+      'WAITING_FOR_REVIEW',
       'FIXING_CI_FAILURES',
       'FIXING_REVIEW_COMMENTS',
       'FIXING_MERGE_CONFLICT',
@@ -52,6 +53,7 @@ describe('kanbanColumnForStatusReason', () => {
   });
 
   it('puts idle workspaces and terminal pull requests in DONE and archiving workspaces off the board', () => {
+    expect(kanbanColumnForStatusReason('ANSWER_AVAILABLE')).toBe('DONE');
     expect(kanbanColumnForStatusReason('IDLE')).toBe('DONE');
     expect(kanbanColumnForStatusReason('MERGED')).toBe('DONE');
     expect(kanbanColumnForStatusReason('PR_CLOSED')).toBe('DONE');

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { WorkspaceWithKanban } from './kanban-card';
-import { type ColumnConfig, KanbanColumn } from './kanban-column';
+import { type ColumnConfig, getKanbanColumns, KanbanColumn } from './kanban-column';
 
 vi.mock('./kanban-card', () => ({ KanbanCard: () => null }));
 
@@ -69,5 +69,21 @@ describe('KanbanColumn header', () => {
         '[data-slot="pending-request-indicator"]'
       )
     ).toBeNull();
+  });
+});
+
+describe('empty workspace columns', () => {
+  it.each([
+    ['WAITING', 'Nothing needs attention'],
+    ['WORKING', 'No active workspaces'],
+    ['DONE', 'No completed workspaces'],
+  ])('shows the empty state for %s unless a filter is active', (id, message) => {
+    const column = getKanbanColumns('GITHUB').find((entry) => entry.id === id)!;
+    const render = (filtered: boolean) =>
+      renderToStaticMarkup(
+        <KanbanColumn column={column} workspaces={[]} projectSlug="alpha" filtered={filtered} />
+      );
+    expect(render(false)).toContain(message);
+    expect(render(true)).toContain('No matching workspaces');
   });
 });

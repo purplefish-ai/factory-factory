@@ -24,6 +24,10 @@ test('a user archives a workspace: it leaves the board, search still finds it, i
   const cardBox = main.locator(`[data-workspace-id="${id}"]`);
   const card = cardBox.getByRole('link', { name: /archiveibis/ });
   await expect(card).toBeVisible();
+  await page
+    .locator('[data-sidebar="content"]')
+    .getByRole('button', { name: 'Done', exact: true })
+    .click();
   // It is listed twice before the archive, on the board and in the sidebar, so that "gone" below
   // means gone from both.
   await expect(page.getByRole('link', { name: /archiveibis/ })).toHaveCount(2);
