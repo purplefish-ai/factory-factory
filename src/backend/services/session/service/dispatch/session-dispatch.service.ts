@@ -2,6 +2,7 @@ import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-erro
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 /** Queue execution and dispatch fencing for session messages. */
 import { createLogger } from '@/backend/services/logger.service';
+import { recordPreparationFailure } from '@/backend/services/session/resources/human-prompt.accessor';
 import type { AcpProcessHandle } from '@/backend/services/session/service/acp';
 import { AcpSteeringNotSentError } from '@/backend/services/session/service/acp/acp-steering';
 import { PermanentAttachmentError } from '@/backend/services/session/service/attachments/attachment-processing';
@@ -16,9 +17,11 @@ import {
 import { EventSessionFenceError } from '@/backend/services/session/service/event-agent/event-session-fence-error';
 import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import { MessageState, type QueuedMessage, resolveSelectedModel } from '@/shared/acp-protocol';
+import { MessageState, type QueuedMessage } from '@/shared/acp-protocol';
+import { humanDispatchGuard } from './human-attempt';
 import {
   acknowledgeSentBatch,
+  publishDispatch,
   rollbackStoppedDispatchMessage,
   prepareBackgroundForDispatch,
   collectDispatchBatch,
@@ -685,7 +688,8 @@ export class SessionDispatchService {
     const guard = wrapUnsentDispatchGuard(callerGuard);
     await guard?.check();
     guard?.assertCurrent?.();
-    const contents = prepareBatchContents(
+    const contents = await prepareBatchContents(
+      dbSessionId,
       messages,
       (message) => buildMessageContent(message),
       (message, error) => this.handleDispatchError(dbSessionId, message, error, stopGeneration)
@@ -711,33 +715,31 @@ export class SessionDispatchService {
 
     await guard?.check();
     guard?.assertCurrent?.();
-    sessionDomainService.markRunning(dbSessionId);
-
     const content = combineBatchContents(messages, contents);
-    const dispatched = messages.map((message) => {
-      if (!message.source) {
-        message.settings = { ...msg.settings };
+    const durable = messages.some((message) => message.durable);
+    let dispatched: ReturnType<typeof publishDispatch> = [];
+    if (durable) {
+      const queue = sessionDomainService.getQueueSnapshot(dbSessionId);
+      if (messages.some((message, i) => message !== queue[i])) {
+        throw new AcpSteeringNotSentError('Selection changed during preparation');
       }
-      const order = sessionDomainService.allocateOrder(dbSessionId);
-      const userMessage = {
-        text: message.text,
-        timestamp: message.timestamp,
-        attachments: message.attachments,
-        settings: {
-          ...msg.settings,
-          selectedModel: resolveSelectedModel(msg.settings.selectedModel),
-        },
-        order,
-      };
-      sessionDomainService.commitSentUserMessageAtOrder(dbSessionId, message, order);
-      sessionDomainService.emitDelta(dbSessionId, {
-        type: 'message_state_changed',
-        id: message.id,
-        newState: MessageState.DISPATCHED,
-        userMessage,
-      });
-      return { message, userMessage };
-    });
+    } else {
+      sessionDomainService.markRunning(dbSessionId);
+      dispatched = publishDispatch(dbSessionId, messages, msg);
+    }
+    const sendGuard = durable
+      ? humanDispatchGuard({
+          sessionId: dbSessionId,
+          messages,
+          settings: msg.settings,
+          guard,
+          isCurrent: () => this.isDispatchGenerationCurrent(dbSessionId, stopGeneration),
+          onClaim: () => {
+            sessionDomainService.takeQueuedMessages(dbSessionId, messages);
+            dispatched = publishDispatch(dbSessionId, messages, msg);
+          },
+        })
+      : guard;
 
     await sendArmedWorkspaceMailBatch({
       sessionId: dbSessionId,
@@ -753,7 +755,7 @@ export class SessionDispatchService {
         this.dependencies.promptService.sendSessionMessage(
           dbSessionId,
           content,
-          ...(guard ? ([guard] as const) : [])
+          ...(sendGuard ? ([sendGuard] as const) : [])
         ),
     });
     for (const { message, userMessage } of dispatched) {
@@ -847,6 +849,13 @@ export class SessionDispatchService {
       );
     } catch (error) {
       if (this.isDispatchGenerationCurrent(dbSessionId, stopGeneration)) {
+        if (msg.durable) {
+          await recordPreparationFailure(
+            { sessionId: dbSessionId, messageId: msg.id },
+            msg.durable.revision,
+            new Date(Date.now() + 1000)
+          );
+        }
         throw error;
       }
       this.failStoppedUserMessage(dbSessionId, msg);
@@ -863,6 +872,9 @@ export class SessionDispatchService {
   }
 
   private failStoppedUserMessage(dbSessionId: string, msg: QueuedMessage): void {
+    if (msg.durable) {
+      return;
+    }
     sessionDomainService.finishDispatchPreparation(dbSessionId, msg);
     if (this.lifecycle.notificationDelivery.isNotificationMessage(msg.id)) {
       // The notification was taken from the queue without publication.
@@ -902,6 +914,9 @@ export class SessionDispatchService {
       return;
     }
 
+    if (sessionDomainService.peekNextMessage(dbSessionId)?.durable) {
+      return;
+    }
     const blockedMessage = sessionDomainService.dequeueNext(dbSessionId, { publish: false });
     if (!blockedMessage) {
       return;
@@ -919,6 +934,9 @@ export class SessionDispatchService {
   private async evaluateDispatchGate(dbSessionId: string): Promise<DispatchGateResult> {
     if (this.dependencies.eventAuthority) {
       await this.dependencies.eventAuthority.assertOrdinary(dbSessionId);
+    }
+    if (await this.dependencies.hasHumanHold?.(dbSessionId)) {
+      return { policy: 'blocked', permanent: false, reason: 'Prompt delivery needs review.' };
     }
     const workspace = await sessionDataService.findDispatchWorkspace(dbSessionId);
     if (!workspace) {

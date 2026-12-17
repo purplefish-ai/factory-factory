@@ -69,6 +69,7 @@ export interface SessionDispatchLifecycleDependencies {
 
 /** Method-level capabilities supplied by the session composition root. */
 export interface SessionDispatchDependencies {
+  hasHumanHold?(sessionId: string): Promise<boolean>;
   eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> };
   runtimeManager: Pick<AcpRuntimeManager, 'isSessionPromptInFlight' | 'isSessionRunning'>;
   configService: Pick<

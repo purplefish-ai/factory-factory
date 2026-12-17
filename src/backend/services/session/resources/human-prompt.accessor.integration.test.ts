@@ -1,6 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
-import { admit, readSubmission, sessionAuthority } from './human-prompt.accessor';
+import {
+  arm,
+  revoke,
+  cancelPrompt,
+  recordPreparationFailure,
+  observe,
+  type PreparedCall,
+  admit,
+  readSubmission,
+  sessionAuthority,
+} from './human-prompt.accessor';
 
 vi.mock('@/backend/db', () => ({
   get prisma() {
@@ -44,7 +54,14 @@ beforeEach(async () => {
           id: 'w',
           name: 'W',
           status: 'READY',
-          agentSessions: { create: { id: sessionId, workflow: 'followup', provider: 'CODEX' } },
+          agentSessions: {
+            create: {
+              id: sessionId,
+              workflow: 'followup',
+              provider: 'CODEX',
+              providerSessionId: 'sess_conversation',
+            },
+          },
         },
       },
     },
@@ -83,4 +100,124 @@ it('deduplicates before capacity and detects changed payloads', async () => {
   const row = await readSubmission(db.prisma, { sessionId, messageId: 'first' });
   expect(row?.message.attachments).toEqual(attachments);
   expect(row?.message.text).toBe('test');
+});
+
+const source = {
+  version: 1,
+  provider: 'CODEX',
+  providerSessionId: 'conversation',
+  runtimeIncarnationId: 'runtime',
+  lifecycleGeneration: 1,
+} as const;
+async function prepare(ids: string[]): Promise<PreparedCall> {
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  for (const id of ids) {
+    await admit(db.prisma, { sessionId, generation, message: { ...message, id } });
+  }
+  return {
+    sessionId,
+    generation,
+    source,
+    mode: 'turn',
+    digest: 'digest',
+    conversationId: (_, stored) => stored.replace(/^sess_/, ''),
+    settings,
+    members: ids.map((id) => ({ kind: 'human', id, revision: 0 })),
+  };
+}
+function claim(call: PreparedCall) {
+  return db.prisma.$transaction((tx) => arm(tx, call));
+}
+
+it('claims a complete batch once at the last send boundary', async () => {
+  const survivor = 'survivor';
+  const prepared = await prepare([survivor, 'cancelled']);
+  await cancelPrompt({ sessionId, messageId: 'cancelled' }, 0);
+  expect(await claim(prepared)).toBeNull();
+  const remaining = { ...prepared, members: prepared.members.slice(0, 1) };
+  const sentIds: string[][] = [];
+  const send = async () => {
+    const id = await claim(remaining);
+    if (id) {
+      sentIds.push(remaining.members.map((member) => member.id));
+      await observe(id, { sessionId, source, kind: 'COMPLETED' });
+    }
+  };
+  await Promise.all([send(), send()]);
+  const attemptCount = await db.prisma.promptAttempt.count();
+  expect(sentIds).toEqual([[survivor]]);
+  expect(attemptCount).toBe(1);
+  expect((await readSubmission(db.prisma, { sessionId, messageId: survivor }))?.disposition).toBe(
+    'settled'
+  );
+});
+
+it.each(['crash', 'failed outcome write'])(
+  'never retries a possible send after %s',
+  async (failure) => {
+    const call = await prepare(['a', 'b']);
+    const id = await claim(call);
+    expect(id).toBeTruthy();
+    if (failure === 'failed outcome write') {
+      await db.prisma.$executeRawUnsafe(
+        "CREATE TRIGGER fail_evidence BEFORE UPDATE ON PromptAttempt BEGIN SELECT RAISE(ABORT, 'failed outcome'); END;"
+      );
+      try {
+        await expect(observe(id!, { sessionId, source, kind: 'COMPLETED' })).rejects.toThrow();
+      } finally {
+        await db.prisma.$executeRawUnsafe('DROP TRIGGER fail_evidence');
+      }
+    }
+    await db.prisma.$disconnect();
+    const next = await prepare(['later']);
+    const automaticRetries = (await Promise.all([claim(call), claim(next)])).filter(Boolean).length;
+    expect(automaticRetries).toBe(0);
+    expect(await db.prisma.humanSubmission.count({ where: { disposition: 'claimed' } })).toBe(2);
+  }
+);
+
+it('checks binding, FIFO order, revisions and retry deadline before sending', async () => {
+  const call = await prepare(['a', 'b']);
+  expect(await claim({ ...call, source: { ...source, providerSessionId: 'other' } })).toBeNull();
+  expect(await claim({ ...call, members: call.members.slice(1) })).toBeNull();
+  expect(
+    await claim({ ...call, members: call.members.map((m) => ({ ...m, revision: 2 })) })
+  ).toBeNull();
+  const id = await claim(call);
+  await observe(id!, {
+    sessionId,
+    source: { ...source, runtimeIncarnationId: 'other' },
+    kind: 'COMPLETED',
+  });
+  expect(await db.prisma.humanSubmission.count({ where: { disposition: 'claimed' } })).toBe(2);
+  await observe(id!, { sessionId, source, kind: 'unsent', retryAt: new Date(Date.now() + 60_000) });
+  expect(await db.prisma.humanSubmission.count({ where: { disposition: 'queued' } })).toBe(2);
+  expect(await claim(call)).toBeNull();
+});
+
+it('does not resurrect stopped input when proof of non-invocation arrives late', async () => {
+  const call = await prepare(['a']);
+  const attemptId = await claim(call);
+  await db.prisma.$transaction((tx) => revoke(tx, sessionId, 'stop'));
+  await observe(attemptId!, { sessionId, source, kind: 'unsent', retryAt: new Date() });
+  expect((await readSubmission(db.prisma, { sessionId, messageId: 'a' }))?.disposition).toBe(
+    'cancelled'
+  );
+});
+
+it('records permanent preparation failures and defers transient ones without arming', async () => {
+  const call = await prepare(['bad', 'retry']);
+  const deadline = new Date(Date.now() + 10_000);
+  await recordPreparationFailure({ sessionId, messageId: 'bad' }, 0, null);
+  await recordPreparationFailure({ sessionId, messageId: 'retry' }, 0, deadline);
+  expect((await readSubmission(db.prisma, { sessionId, messageId: 'bad' }))?.disposition).toBe(
+    'rejected'
+  );
+  expect((await readSubmission(db.prisma, { sessionId, messageId: 'retry' }))?.retryAt).toEqual(
+    deadline
+  );
+  expect(
+    await claim({ ...call, members: [{ kind: 'human', id: 'retry', revision: 1 }] })
+  ).toBeNull();
+  expect(await db.prisma.promptAttempt.count()).toBe(0);
 });

@@ -44,7 +44,8 @@ type AcpWorkAdmission = {
   assertOpen(): void;
 };
 
-type AcpPromptGuard = {
+export type AcpPromptGuard = {
+  observePrompt?: (prompt: ContentBlock[], generation: number) => ObservedAcpPrompt;
   check(): Promise<void>;
   assertCurrent?(): void;
   onBeforePromptSend?(): void;

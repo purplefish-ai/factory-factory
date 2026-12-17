@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import type { QueuedMessage } from '@/shared/acp-protocol';
+import type { ProviderSource } from '@/shared/acp-protocol/runtime-observation';
 import { type PromptRecovery, promptRecoverySchema } from '@/shared/schemas/prompt-recovery.schema';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
 import { type AgentSession, type HumanSubmission, Prisma } from '@prisma-gen/client';
@@ -226,6 +228,14 @@ export async function revoke(
     where: { sessionId },
     data: { generation, hold, revision: { increment: 1 } },
   });
+  if (reason !== 'stop' && reason !== 'delete') {
+    // Keep a still-claimed submission eligible for a later proven refusal
+    // after explicit reauthorization. A preceding stop always wins.
+    await tx.humanSubmission.updateMany({
+      where: { sessionId, disposition: 'claimed', generation: prior.generation },
+      data: { generation, revision: { increment: 1 } },
+    });
+  }
   await tx.humanSubmission.updateMany({
     where: { sessionId, disposition: 'queued' },
     data: {
@@ -415,4 +425,218 @@ export async function admit(tx: Tx, input: Submission) {
     },
   });
   return 'inserted';
+}
+
+export type CallMember = { kind: 'human' | 'pr' | 'mail'; id: string; revision: number };
+export type PreparedCall = {
+  sessionId: string;
+  generation: string;
+  source: ProviderSource;
+  mode: 'turn' | 'steering';
+  settings: QueuedMessage['settings'];
+  digest: string;
+  members: CallMember[];
+  attemptId?: string;
+  conversationId?: (provider: ProviderSource['provider'], storedId: string) => string;
+};
+export type DeliveryEvidence = {
+  sessionId: string;
+  source: ProviderSource;
+} & (
+  | { kind: 'COMPLETED' | 'CANCELLED' | 'FAILED' | 'injected' | 'promptRequired' | 'unknown' }
+  | { kind: 'unsent'; retryAt: Date }
+);
+
+export function unsettledAttempts(tx: Tx, sessionId: string) {
+  return tx.promptAttempt.findMany({
+    where: { sessionId, outcome: 'unknown', decision: null },
+    select: { id: true, mode: true, runtimeId: true },
+  });
+}
+
+function matchesBinding(binding: Prisma.JsonValue, current: ReturnType<typeof promptBinding>) {
+  return (
+    isDeepStrictEqual(binding, current) ||
+    isDeepStrictEqual(binding, { ...current, providerSessionId: null })
+  );
+}
+
+async function selectMembers(
+  tx: Tx,
+  call: PreparedCall,
+  current: ReturnType<typeof promptBinding>
+) {
+  const humans = call.members.filter((member) => member.kind === 'human');
+  if (!humans.length || (call.mode === 'steering' && call.members.length !== 1)) {
+    return null;
+  }
+  const rows = await tx.humanSubmission.findMany({
+    where: {
+      sessionId: call.sessionId,
+      disposition: 'queued',
+      ...(call.mode === 'steering' && { messageId: humans[0]?.id }),
+    },
+    orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
+    take: humans.length,
+  });
+  const now = new Date();
+  if (
+    rows.length !== humans.length ||
+    !rows.every((row, i) => {
+      const member = humans[i];
+      return (
+        row.messageId === member?.id &&
+        row.revision === member.revision &&
+        row.generation === call.generation &&
+        row.groupId === rows[0]?.groupId &&
+        (!row.retryAt || row.retryAt <= now) &&
+        matchesBinding(row.binding, current)
+      );
+    })
+  ) {
+    return null;
+  }
+  return rows;
+}
+
+/** Call only inside the transaction owning all members of one provider invocation. */
+export async function arm(
+  tx: Tx,
+  call: PreparedCall,
+  active: (id: string) => boolean = () => false
+): Promise<string | null> {
+  const { sessionId, generation, source, mode, members, settings, digest } = call;
+  const authority = await tx.promptAuthority.findUnique({
+    where: { sessionId },
+    include: {
+      session: {
+        include: {
+          workspace: { select: { status: true, archiveIncomplete: true, worktreePath: true } },
+        },
+      },
+    },
+  });
+  if (!authority || authority.hold || authority.generation !== generation) {
+    return null;
+  }
+  const { session } = authority;
+  const { workspace } = session;
+  const allowed =
+    workspace.status === 'READY' || (workspace.status === 'FAILED' && !!workspace.worktreePath);
+  if (
+    !allowed ||
+    workspace.archiveIncomplete ||
+    session.provider !== source.provider ||
+    !session.providerSessionId
+  ) {
+    return null;
+  }
+  const conversation =
+    call.conversationId?.(session.provider, session.providerSessionId) ?? session.providerSessionId;
+  if (conversation !== source.providerSessionId) {
+    return null;
+  }
+  const pending = await unsettledAttempts(tx, sessionId);
+  if (
+    pending.some(
+      (item) =>
+        mode !== 'steering' ||
+        item.mode !== 'turn' ||
+        !active(item.id) ||
+        item.runtimeId !== source.runtimeIncarnationId
+    )
+  ) {
+    return null;
+  }
+  const current = promptBinding(session);
+  const rows = await selectMembers(tx, call, current);
+  if (!rows) {
+    return null;
+  }
+  const id = call.attemptId ?? randomUUID();
+  await tx.promptAttempt.create({
+    data: {
+      sessionId,
+      generation,
+      id,
+      mode,
+      members,
+      settings,
+      digest,
+      runtimeId: source.runtimeIncarnationId,
+      binding: { ...current, source },
+    },
+  });
+  const updated = await tx.humanSubmission.updateMany({
+    where: {
+      sessionId,
+      disposition: 'queued',
+      OR: rows.map((row) => ({ sequence: row.sequence, revision: row.revision })),
+    },
+    data: { disposition: 'claimed', attemptId: id, retryAt: null, revision: { increment: 1 } },
+  });
+  if (updated.count !== rows.length) {
+    throw new Error('Prompt selection changed before dispatch');
+  }
+  await tx.promptAuthority.update({ where: { sessionId }, data: { revision: { increment: 1 } } });
+  return id;
+}
+
+export async function observe(attemptId: string, evidence: DeliveryEvidence): Promise<void> {
+  const { sessionId, kind, source } = evidence;
+  if (kind === 'unknown') {
+    return;
+  } // The pre-send transaction already reserved this state.
+  await promptTransaction(async (tx) => {
+    const attempt = await tx.promptAttempt.findUnique({
+      where: { sessionId_id: { sessionId, id: attemptId } },
+    });
+    if (
+      attempt?.outcome !== 'unknown' ||
+      !isDeepStrictEqual(z.object({ source: z.unknown() }).parse(attempt.binding).source, source)
+    ) {
+      return;
+    }
+    const unsent = kind === 'unsent' || kind === 'promptRequired';
+    const updated = await tx.promptAttempt.updateMany({
+      where: { sessionId, id: attemptId, revision: attempt.revision, outcome: 'unknown' },
+      data: { evidence: kind, outcome: unsent ? 'unsent' : 'received', revision: { increment: 1 } },
+    });
+    if (!updated.count || attempt.decision) {
+      return;
+    }
+    if (unsent) {
+      const { generation } = await tx.promptAuthority.findUniqueOrThrow({ where: { sessionId } });
+      await tx.humanSubmission.updateMany({
+        where: { sessionId, attemptId, disposition: 'claimed', generation: { not: generation } },
+        data: { disposition: 'cancelled', revision: { increment: 1 } },
+      });
+    }
+    await tx.humanSubmission.updateMany({
+      where: { sessionId, attemptId, disposition: 'claimed' },
+      data: {
+        disposition: unsent ? 'queued' : 'settled',
+        attemptId: unsent ? null : attemptId,
+        retryAt: kind === 'unsent' ? evidence.retryAt : null,
+        revision: { increment: 1 },
+      },
+    });
+    await tx.promptAuthority.update({ where: { sessionId }, data: { revision: { increment: 1 } } });
+  });
+}
+
+export function recordPreparationFailure(key: Key, revision: number, retryAt: Date | null) {
+  return promptTransaction(async (tx) => {
+    const result = await tx.humanSubmission.updateMany({
+      where: { ...key, revision, disposition: 'queued' },
+      data: { disposition: retryAt ? 'queued' : 'rejected', retryAt, revision: { increment: 1 } },
+    });
+    if (result.count) {
+      await tx.promptAuthority.update({
+        where: { sessionId: key.sessionId },
+        data: { revision: { increment: 1 } },
+      });
+    }
+    return result.count === 1;
+  });
 }

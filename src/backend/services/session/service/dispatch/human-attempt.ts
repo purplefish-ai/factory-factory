@@ -1,0 +1,137 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { crashAt } from '@/backend/services/crash-point';
+import { createLogger } from '@/backend/services/logger.service';
+import {
+  arm,
+  observe,
+  promptTransaction,
+  unsettledAttempts,
+  type PreparedCall,
+  type CallMember,
+} from '@/backend/services/session/resources/human-prompt.accessor';
+import type { AcpPromptObservation } from '@/backend/services/session/service/acp/acp-prompt-controller';
+import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
+import { toAcpSessionId } from '@/backend/services/session/service/acp/acp-session-identity';
+import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
+import {
+  activePromptAttempts as active,
+  isPromptAttemptActive,
+} from '@/backend/services/session/service/store/human-attempt-activity';
+import { assertPromptAuthority } from '@/backend/services/session/service/store/human-prompt-decisions';
+import { projectQueue } from '@/backend/services/session/service/store/human-submission.service';
+import { sessionDomainService as domain } from '@/backend/services/session/service/store/session-domain.service';
+import type { QueuedMessage } from '@/shared/acp-protocol';
+import type { Prisma } from '@prisma-gen/client';
+
+const logger = createLogger('human-attempt');
+
+export async function hasHumanHold(tx: Prisma.TransactionClient, sessionId: string) {
+  return (await unsettledAttempts(tx, sessionId)).some((attempt) => !active.has(attempt.id));
+}
+
+export async function refreshPrompts(sessionId: string) {
+  try {
+    await projectQueue(sessionId, domain);
+  } catch {
+    logger.warn('Queue refresh deferred', { sessionId });
+  }
+}
+
+function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPromptObservation {
+  const { sessionId, source } = call;
+  const attemptId = randomUUID();
+  const settle = async (kind: 'COMPLETED' | 'CANCELLED' | 'FAILED' | 'unsent' | 'unknown') => {
+    try {
+      if (kind !== 'unknown') {
+        crashAt('before-human-attempt-settlement');
+      }
+      await observe(attemptId, { sessionId, source, kind, retryAt: new Date(Date.now() + 1000) });
+    } finally {
+      active.delete(attemptId);
+      await refreshPrompts(sessionId);
+    }
+  };
+  return {
+    assertCurrent,
+    beforeSend: async () => {
+      // Register before committing so that even a simultaneous read sees a live owner.
+      active.add(attemptId);
+      try {
+        const claimed = await promptTransaction((tx) =>
+          arm(tx, { ...call, attemptId }, isPromptAttemptActive)
+        );
+        if (!claimed) {
+          throw new SessionPromptNotSentError('Prompt selection or authority changed');
+        }
+      } catch (error) {
+        active.delete(attemptId);
+        throw error;
+      }
+      crashAt('after-human-attempt-armed');
+    },
+    ambiguous: () => settle('unknown'),
+    unsent: () => settle('unsent'),
+    outcome: ({ result }) => settle(result),
+  };
+}
+
+export function humanDispatchGuard(input: {
+  sessionId: string;
+  messages: QueuedMessage[];
+  settings: QueuedMessage['settings'];
+  guard?: SessionCallerGuard;
+  isCurrent(): boolean;
+  onClaim(): void;
+}): AcpPromptGuard {
+  const { sessionId, messages, guard, settings } = input;
+  const generation = messages.find((m) => m.durable)?.durable?.generation;
+  if (!generation) {
+    throw new SessionPromptNotSentError('Missing prompt generation');
+  }
+  const members: CallMember[] = messages.map((m) => {
+    if (m.durable?.generation !== generation) {
+      throw new SessionPromptNotSentError('Unbound batch member');
+    }
+    return { kind: 'human', id: m.id, revision: m.durable.revision };
+  });
+  const assertCurrent = () => {
+    guard?.assertCurrent?.();
+    assertPromptAuthority(sessionId, generation);
+    if (!input.isCurrent()) {
+      throw new SessionPromptNotSentError('Session stopped before dispatch');
+    }
+  };
+  return {
+    check: async () => {
+      await guard?.check();
+      assertCurrent();
+    },
+    assertCurrent,
+    onBeforePromptSend: () => {
+      input.onClaim();
+      guard?.onBeforePromptSend?.();
+      assertCurrent();
+    },
+    observePrompt: (prompt, lifecycleGeneration) => ({
+      lifecycleGeneration,
+      createObservation: (source, assertRuntime) =>
+        createObservation(
+          {
+            sessionId,
+            conversationId: toAcpSessionId,
+            source,
+            members,
+            generation,
+            settings,
+            mode: 'turn',
+            digest: createHash('sha256').update(JSON.stringify(prompt)).digest('hex'),
+          },
+          () => {
+            assertCurrent();
+            assertRuntime();
+          }
+        ),
+    }),
+  };
+}
