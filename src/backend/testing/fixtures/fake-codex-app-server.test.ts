@@ -1,6 +1,6 @@
 import { type ChildProcessWithoutNullStreams, execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { chmod, copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -604,6 +604,45 @@ describe('fake Codex threads and rollout files', () => {
     expect(await call(second, 3, 'thread/resume', { threadId: idle })).toMatchObject({
       error: { message: `no rollout found for thread id ${idle}` },
     });
+  });
+
+  it('counts two identical inputs across a fake provider restart', async () => {
+    const env = { CODEX_HOME: temporary() };
+    const first = startFake('echo', env);
+    const started = await call(first, 1, 'thread/start', { cwd });
+    const thread = threadSchema.parse(started.result).thread.id;
+    const prompt = { thread, text: 'Repeat this' };
+    await playPrompt(first, prompt);
+    const closed = once(first, 'close');
+    first.stdin.end();
+    await closed;
+
+    const sessions = join(env.CODEX_HOME, 'sessions');
+    const rollout = readdirSync(sessions, { recursive: true })
+      .map(String)
+      .find((name) => name.endsWith(`-${thread}.jsonl`));
+    const file = join(sessions, z.string().parse(rollout));
+    const starts = () =>
+      readFileSync(file, 'utf8')
+        .trimEnd()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+        .filter(({ type, payload }) => type === 'event_msg' && payload.type === 'task_started')
+        .map(({ payload }) => z.string().min(1).parse(payload.turn_id));
+    const before = starts();
+    expect(before).toHaveLength(1);
+
+    const second = startFake('echo', env);
+    const resumed = await call(second, 1, 'thread/resume', { threadId: thread });
+    expect(threadSchema.parse(resumed.result).thread.id).toBe(thread);
+    const read = await call(second, 2, 'thread/read', { threadId: thread, includeTurns: true });
+    expect(threadSchema.parse(read.result).thread.turns).toHaveLength(1);
+    expect(starts()).toEqual(before);
+    await playPrompt(second, prompt);
+    const after = starts();
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBe(before[0]);
+    expect(new Set(after).size).toBe(2);
   });
 
   it('refuses a turn on a recorded thread that the new process has not resumed', async () => {

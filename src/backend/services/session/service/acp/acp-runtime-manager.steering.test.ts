@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import {
   createManagerTestHarness,
   mockCancel,
@@ -44,6 +45,22 @@ describe('ACP runtime steering', () => {
     const prompt = manager.sendPrompt('session', [{ type: 'text', text: 'Original task' }]);
     return { manager, handle, pending, prompt };
   }
+
+  it('blocks updates while a steering receipt outlives its turn', async () => {
+    const { manager, pending, prompt } = await runningSession();
+    const gate = new ApplicationUpdateAdmission();
+    manager.configureAdmission(gate);
+    const receipt = Promise.withResolvers<{ outcome: string }>();
+    mockExtMethod.mockReturnValueOnce(receipt.promise);
+    const steering = manager.steerSession('session', input);
+    pending.resolve({ stopReason: 'end_turn' });
+    await prompt;
+    const closed = gate.tryClose(() => manager.isSessionWorking('session'));
+    receipt.resolve({ outcome: 'injected' });
+    await steering;
+    expect(closed).toBe(false);
+    expect(gate.tryClose(() => manager.isSessionWorking('session'))).toBe(true);
+  });
 
   it('injects into the active prompt without cancelling or releasing its slot', async () => {
     const { manager, handle, pending, prompt } = await runningSession();
@@ -155,6 +172,8 @@ describe('ACP runtime steering', () => {
     const extension = createDeferred<unknown>();
     mockExtMethod.mockReturnValue(extension.promise);
     const child = handle.child as unknown as MockChildProcess;
+    const gate = new ApplicationUpdateAdmission();
+    manager.configureAdmission(gate);
     let settled = false;
     vi.useFakeTimers();
     try {
@@ -167,6 +186,7 @@ describe('ACP runtime steering', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       expect(child.kill).toHaveBeenCalledWith('SIGTERM');
       expect(settled).toBe(false);
+      const closedDuringCleanup = gate.tryClose(() => manager.isSessionWorking('session'));
       expect(mockCancel).not.toHaveBeenCalled();
       child.exitCode = 0;
       child.emit('exit', 0, null);
@@ -175,6 +195,8 @@ describe('ACP runtime steering', () => {
         message: expect.stringContaining('Steering acknowledgment timed out'),
       });
       expect(manager.getClient('session')).toBeUndefined();
+      expect(closedDuringCleanup).toBe(false);
+      expect(gate.tryClose(() => manager.isSessionWorking('session'))).toBe(true);
       extension.resolve({ outcome: 'injected' });
       pending.resolve({ stopReason: 'end_turn' });
       await prompt;

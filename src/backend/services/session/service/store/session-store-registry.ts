@@ -112,7 +112,9 @@ export class SessionStoreRegistry {
   }
 
   hasQueuedWork(): boolean {
-    return [...this.stores.values()].some((store) => store.queue.length > 0);
+    return [...this.stores.values()].some(
+      (store) => store.queue.length > 0 || (store.dispatching?.size ?? 0) > 0
+    );
   }
 
   getQueueLength(sessionId: string, options?: QueueLengthOptions): number {

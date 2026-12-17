@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { applicationUpdateAdmission as gate } from '@/backend/services/application-update-admission.service';
 import type {
   SessionCommandPromptService,
   SessionCommandRuntimeManager,
@@ -22,6 +23,20 @@ function createDeps(options?: { isSessionRunning?: boolean }) {
   };
 }
 const context = { sessionId: 'session-1', workingDir: '/tmp/work' };
+
+it('blocks updates while submitted direct input awaits a provider turn', async () => {
+  const turn = deferred();
+  const deps = createDeps({ isSessionRunning: true });
+  vi.mocked(deps.sessionService.sendSessionMessage).mockReturnValueOnce(turn.promise);
+  const handler = createUserInputHandler(deps);
+  await handler(context, { type: 'user_input', text: 'first' });
+  try {
+    expect(gate.tryClose(() => false)).toBe(false);
+  } finally {
+    turn.resolve();
+    gate.release();
+  }
+});
 
 it('reports a late provider failure with original content after input submission completes', async () => {
   let fail!: (error: Error) => void;
