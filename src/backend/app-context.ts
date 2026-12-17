@@ -65,6 +65,7 @@ import { createShutdownPlan, runShutdownPlan } from './application-shutdown';
 import { prisma } from './db';
 import { registerInterceptors, startInterceptors, stopInterceptors } from './interceptors';
 import { ChatImageStore } from './lib/chat-image-store';
+import { getChildReviewRunner } from './orchestration/adversarial-review-batch.wiring';
 import { triggerAdversarialReview } from './orchestration/adversarial-review.orchestrator';
 import {
   ApplicationUpdateService,
@@ -333,6 +334,7 @@ export type ApplicationServices = BridgeServices & {
   worktreeTrashReclaimer: typeof worktreeTrashReclaimer;
   computePendingRequestType: typeof computePendingRequestType;
   triggerAdversarialReview: typeof triggerAdversarialReview;
+  triggerReviewsForChildren: ReturnType<typeof getChildReviewRunner>['run'];
   archiveWorkspace: typeof archiveWorkspace;
   cleanupWorkspaceRuntimeResources: typeof cleanupWorkspaceRuntimeResources;
   withArchiveExcluded: typeof withArchiveExcluded;
@@ -489,6 +491,7 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     claudeAccountService,
     computePendingRequestType,
     triggerAdversarialReview,
+    triggerReviewsForChildren: (input) => getChildReviewRunner(services).run(input),
     cryptoService,
     slackConnectionService,
     slackDeliveryService,

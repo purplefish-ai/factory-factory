@@ -501,6 +501,8 @@ export class SessionStartupCoordinator {
       mcpServers: this.dependencies.acpEnvironment.getMcpServers({
         workspaceId: sessionContext.workspaceId,
         parentWorkspaceId: sessionContext.parentWorkspaceId,
+        // A history attach becomes a `followup` chat once it commits, and this process keeps its launch value.
+        workflow: options.attachProviderHistory ? 'followup' : session.workflow,
       }),
     };
 

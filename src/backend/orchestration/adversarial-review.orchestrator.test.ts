@@ -59,7 +59,12 @@ vi.mock('@/backend/services/workspace', () => ({
 const HEAD_SHA = 'a'.repeat(40);
 
 import { configService } from '@/backend/services/config.service';
-import { getPRDescription, getPRHeadCommitSha, githubCLIService } from '@/backend/services/github';
+import {
+  getPRDescription,
+  getPRHeadCommitSha,
+  githubCLIService,
+  submitCodeReview,
+} from '@/backend/services/github';
 import {
   sessionDataService,
   sessionDomainService,
@@ -70,6 +75,7 @@ import { userSettingsService } from '@/backend/services/settings';
 import { gitOpsService, workspaceDataService } from '@/backend/services/workspace';
 import { ADVERSARIAL_REVIEW_MARKER } from '@/shared/adversarial-review';
 import {
+  startAdversarialReview,
   summarizeExistingActivity,
   triggerAdversarialReview,
 } from './adversarial-review.orchestrator';
@@ -408,5 +414,102 @@ describe('summarizeExistingActivity', () => {
 
     expect(summary).not.toContain('No issues found.');
     expect(summary).toBe('');
+  });
+});
+
+describe('startAdversarialReview outcome', () => {
+  const FINDINGS = {
+    summary: 'Two problems',
+    comments: [
+      { path: 'a.ts', line: 1, side: 'RIGHT', severity: 'blocking', body: 'bad' },
+      { path: 'a.ts', line: 2, side: 'RIGHT', severity: 'nit', body: 'meh' },
+    ],
+  };
+
+  function startWithTranscript(text: string | null, postReviewToGitHub = true) {
+    mockOpenPrWorkspace();
+    vi.mocked(userSettingsService.get).mockResolvedValue({
+      reviewerSessionProvider: 'CODEX',
+      reviewerClaudeModel: null,
+      reviewerCodexModel: null,
+      postReviewToGitHub,
+    } as never);
+    vi.mocked(sessionDataService.createAgentSessionWithinWorkspaceLimit).mockResolvedValue({
+      outcome: 'created',
+      session: { id: 'new-session' },
+    } as never);
+    vi.mocked(sessionService.sendSessionMessage).mockResolvedValue(undefined as never);
+    vi.mocked(sessionDomainService.getTranscriptSnapshot).mockReturnValue(
+      text === null
+        ? []
+        : ([{ message: { type: 'assistant', message: { content: text } } }] as never)
+    );
+    vi.mocked(gitOpsService.getCheckoutIdentity).mockResolvedValue({
+      branch: null,
+      headSha: null,
+      hasLocalChanges: null,
+      origin: null,
+    });
+    return startAdversarialReview(WORKSPACE_ID);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('reports no output instead of finishing silently', async () => {
+    const started = await startWithTranscript(null);
+    await expect(started.outcome).resolves.toEqual({ kind: 'no_output' });
+    expect(sessionLifecycleService.stopSession).toHaveBeenCalled();
+  });
+
+  it('reports findings that cannot be parsed', async () => {
+    const started = await startWithTranscript('I found nothing to say in JSON');
+    await expect(started.outcome).resolves.toMatchObject({ kind: 'unparseable' });
+    expect(submitCodeReview).not.toHaveBeenCalled();
+  });
+
+  it('counts findings by severity and says they were posted', async () => {
+    const started = await startWithTranscript(`\`\`\`json\n${JSON.stringify(FINDINGS)}\n\`\`\``);
+    await expect(started.outcome).resolves.toEqual({
+      kind: 'completed',
+      posted: true,
+      blocking: 1,
+      suggestions: 0,
+      nits: 1,
+      summary: 'Two problems',
+    });
+    expect(submitCodeReview).toHaveBeenCalled();
+  });
+
+  it('says findings stay in the app when posting is off', async () => {
+    const started = await startWithTranscript(
+      `\`\`\`json\n${JSON.stringify(FINDINGS)}\n\`\`\``,
+      false
+    );
+    await expect(started.outcome).resolves.toMatchObject({ kind: 'completed', posted: false });
+    expect(submitCodeReview).not.toHaveBeenCalled();
+  });
+
+  it('turns a thrown error into a failed outcome', async () => {
+    const started = await startWithTranscript(null);
+    await started.outcome;
+    vi.mocked(getPRHeadCommitSha).mockRejectedValue(new Error('gh down'));
+    const failed = await startAdversarialReview(WORKSPACE_ID);
+    await expect(failed.outcome).resolves.toEqual({ kind: 'failed', message: 'gh down' });
+  });
+
+  it('has no outcome to wait for when a review is already running', async () => {
+    mockOpenPrWorkspace();
+    vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
+      {
+        id: 'running',
+        workflow: 'adversarial_review',
+        workspacePrId: 'pr-1',
+        status: 'RUNNING',
+      },
+    ] as never);
+    const started = await startAdversarialReview(WORKSPACE_ID);
+    expect(started).toEqual({ status: 'already_active', sessionId: 'running', outcome: null });
   });
 });

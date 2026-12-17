@@ -33,3 +33,15 @@ export function isFinishedAdversarialReview(session: {
     Boolean(session.providerSessionId)
   );
 }
+
+/**
+ * Session workflows that are a person chatting with the agent. The batch review
+ * tool is offered only to these, so Ratchet, scheduled, event-driven and review
+ * sessions can never start reviews. Anything else, including a missing value or
+ * a workflow added later, is excluded.
+ */
+export const INTERACTIVE_CHAT_WORKFLOWS: readonly string[] = ['followup'];
+
+export function isInteractiveChatWorkflow(workflow: string | null | undefined): boolean {
+  return typeof workflow === 'string' && INTERACTIVE_CHAT_WORKFLOWS.includes(workflow);
+}
