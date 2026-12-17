@@ -6,11 +6,11 @@ import {
 import type {
   ChatAction,
   ChatState,
-  PendingMessageContent,
   RecoverableQueuedMessage,
 } from '@/client/features/chat/reducer/types';
 import type { ChatMessage, MessageAttachment, QueuedMessage } from '@/lib/chat-protocol';
-import { QUEUED_MESSAGE_ORDER_BASE } from '@/lib/chat-protocol';
+import { QUEUED_MESSAGE_ORDER_BASE, queuedMessagePlaceholder } from '@/lib/chat-protocol';
+import { withoutMessageIds } from './queue';
 
 /**
  * Applies targeted session-state deltas. Each reproduces the queue, transcript
@@ -85,22 +85,6 @@ function isSameUserMessage(existing: ChatMessage | undefined, next: ChatMessage)
   );
 }
 
-function withoutPendingIds(
-  pendingMessages: Map<string, PendingMessageContent>,
-  ids: Iterable<string>
-): Map<string, PendingMessageContent> {
-  let next = pendingMessages;
-  for (const id of ids) {
-    if (next.has(id)) {
-      if (next === pendingMessages) {
-        next = new Map(pendingMessages);
-      }
-      next.delete(id);
-    }
-  }
-  return next;
-}
-
 function sameMessageList(left: ChatMessage[], right: ChatMessage[]): boolean {
   return left.length === right.length && left.every((message, index) => message === right[index]);
 }
@@ -120,7 +104,6 @@ function withMessages(previous: ChatState, result: DeltaResult): ChatState {
 
 /** Replace the queue and its transcript placeholders, as a snapshot would. */
 function applyQueue(state: ChatState, queue: QueuedMessage[]): DeltaResult {
-  const queuedIds = new Set(queue.map((queued) => queued.id));
   const queuedMessages = new Map<string, RecoverableQueuedMessage>();
   for (const queued of queue) {
     // Keep this tab's composer session for rejection recovery.
@@ -130,33 +113,29 @@ function applyQueue(state: ChatState, queue: QueuedMessage[]): DeltaResult {
     queuedMessages.set(queued.id, sessionId === undefined ? queued : { ...queued, sessionId });
   }
 
-  const existingById = new Map(
-    state.messages.filter((message) => queuedIds.has(message.id)).map((m) => [m.id, m] as const)
-  );
-  let messages = state.messages.filter(
-    (message) => !(queuedIds.has(message.id) || isQueuedPlaceholder(message))
-  );
-  queue.forEach((queued, index) => {
-    const placeholder: ChatMessage = {
-      id: queued.id,
-      source: 'user',
-      text: queued.text,
-      attachments: queued.attachments,
-      timestamp: queued.timestamp,
-      order: QUEUED_MESSAGE_ORDER_BASE + index,
-    };
+  const existingById = new Map<string, ChatMessage>();
+  let messages: ChatMessage[] = [];
+  for (const message of state.messages) {
+    if (queuedMessages.has(message.id)) {
+      existingById.set(message.id, message);
+    } else if (!isQueuedPlaceholder(message)) {
+      messages.push(message);
+    }
+  }
+  for (const [index, queued] of queue.entries()) {
+    const placeholder = queuedMessagePlaceholder(queued, index);
     const existing = existingById.get(queued.id);
     messages = insertMessageByOrder(
       messages,
-      isSameUserMessage(existing, placeholder) && existing ? existing : placeholder
+      existing && isSameUserMessage(existing, placeholder) ? existing : placeholder
     );
-  });
+  }
 
   return {
     state: {
       ...state,
       queuedMessages,
-      pendingMessages: withoutPendingIds(state.pendingMessages, queuedIds),
+      pendingMessages: withoutMessageIds(state.pendingMessages, queuedMessages.keys()),
     },
     messages,
   };
@@ -169,7 +148,7 @@ function applyCommittedMessage(
 ): DeltaResult {
   const nextState: ChatState = {
     ...state,
-    pendingMessages: withoutPendingIds(state.pendingMessages, [message.id]),
+    pendingMessages: withoutMessageIds(state.pendingMessages, [message.id]),
     // A committed user message starts a new turn; drop the previous turn's preview.
     ...(message.source === 'user' ? { latestThinking: null, latestThinkingDeltaOrder: null } : {}),
   };

@@ -1,6 +1,24 @@
 import { applyRendererMessages } from '@/client/features/chat/reducer/helpers';
 import type { ChatAction, ChatState } from '@/client/features/chat/reducer/types';
 
+/** Preserve the map when none of these messages are present. */
+export function withoutMessageIds<T>(
+  messages: Map<string, T>,
+  ids: Iterable<string>
+): Map<string, T> {
+  let next = messages;
+  for (const id of ids) {
+    if (!next.has(id)) {
+      continue;
+    }
+    if (next === messages) {
+      next = new Map(messages);
+    }
+    next.delete(id);
+  }
+  return next;
+}
+
 export function reduceMessageQueueSlice(state: ChatState, action: ChatAction): ChatState {
   switch (action.type) {
     case 'STEER_REQUESTED':

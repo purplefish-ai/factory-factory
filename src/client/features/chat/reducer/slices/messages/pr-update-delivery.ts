@@ -5,6 +5,7 @@ import {
 import type { ChatState } from '@/client/features/chat/reducer/types';
 import { QUEUED_MESSAGE_ORDER_BASE, type QueuedMessage } from '@/lib/chat-protocol';
 import { PR_EVENT_MESSAGE_ID_PREFIX, type PRUpdateDeliveryState } from '@/shared/pr-monitoring';
+import { withoutMessageIds } from './queue';
 
 export function retainPRUpdateOutcome(
   state: ChatState,
@@ -19,12 +20,12 @@ export function retainPRUpdateOutcome(
   }
   const queued = state.queuedMessages.get(id);
   const pending = state.pendingMessages.get(id);
-  const queuedMessages = new Map(state.queuedMessages);
-  queuedMessages.delete(id);
-  const pendingMessages = new Map(state.pendingMessages);
-  pendingMessages.delete(id);
   return applyRendererMessages(
-    { ...state, queuedMessages, pendingMessages },
+    {
+      ...state,
+      queuedMessages: withoutMessageIds(state.queuedMessages, [id]),
+      pendingMessages: withoutMessageIds(state.pendingMessages, [id]),
+    },
     insertMessageByOrder(
       state.messages.filter((message) => message.id !== id),
       {

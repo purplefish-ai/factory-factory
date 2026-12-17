@@ -2,7 +2,7 @@ import {
   type ChatMessage,
   DEFAULT_CHAT_SETTINGS,
   MessageState,
-  QUEUED_MESSAGE_ORDER_BASE,
+  queuedMessagePlaceholder,
   type SessionDeltaEvent as ReplayEventMessage,
   resolveSelectedModel,
   trimTranscriptForRenderer,
@@ -22,19 +22,10 @@ function selectRendererTranscriptWindow(store: SessionStore): ChatMessage[] {
 }
 
 export function buildSnapshotMessages(store: SessionStore): ChatMessage[] {
-  const snapshot = [...selectRendererTranscriptWindow(store)];
-  visibleQueue(store).forEach((queued, index) => {
-    snapshot.push({
-      id: queued.id,
-      source: 'user',
-      text: queued.text,
-      attachments: queued.attachments,
-      timestamp: queued.timestamp,
-      order: QUEUED_MESSAGE_ORDER_BASE + index,
-    });
-  });
-  snapshot.sort(messageSort);
-  return snapshot;
+  return [
+    ...selectRendererTranscriptWindow(store),
+    ...visibleQueue(store).map(queuedMessagePlaceholder),
+  ].sort(messageSort);
 }
 
 function appendRecentRejectionEvents(
