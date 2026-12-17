@@ -68,6 +68,18 @@ export function expandEnvVars(
   });
 }
 
+export function getBaseDir(env: NodeJS.ProcessEnv = process.env): string {
+  const base = env.BASE_DIR?.trim();
+  return base ? expandEnvVars(base, env) : getDefaultBaseDir();
+}
+
+/** The CLI must claim exactly the root that the backend will use. */
+export function getWorktreeBaseDir(env: NodeJS.ProcessEnv = process.env): string {
+  const baseDir = getBaseDir(env);
+  const root = env.WORKTREE_BASE_DIR?.trim();
+  return root ? expandEnvVars(root, { ...env, BASE_DIR: baseDir }) : join(baseDir, 'worktrees');
+}
+
 /**
  * Get the database file path based on environment.
  *
@@ -77,8 +89,7 @@ export function expandEnvVars(
  */
 export function getDatabasePath(): string {
   // Default development path - expand any env vars in BASE_DIR (e.g., $USER)
-  const rawBaseDir = process.env.BASE_DIR;
-  const baseDir = rawBaseDir ? expandEnvVars(rawBaseDir) : getDefaultBaseDir();
+  const baseDir = getBaseDir();
   const expandedEnv = { ...process.env, BASE_DIR: baseDir };
 
   if (process.env.DATABASE_PATH) {
@@ -101,5 +112,5 @@ export function getDatabaseUrl(): string {
 export function consumeDataOwnerHandoff(): string | undefined {
   const token = process.env.FF_DATA_OWNER;
   delete process.env.FF_DATA_OWNER;
-  return token;
+  return token || undefined;
 }

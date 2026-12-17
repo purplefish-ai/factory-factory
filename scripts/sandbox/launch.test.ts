@@ -108,6 +108,28 @@ describe('launcher setup and shutdown', () => {
     expect(h.sandboxDirs()).toEqual([]);
   }, 60_000);
 
+  it('keeps the workspace server in the sandbox and passes its CORS opt-in', async () => {
+    const h = harness();
+    const options: object[] = [];
+    await run(
+      { scenario: 'echo', keep: false, workspace: true },
+      {
+        ...h.deps,
+        cwd: h.tempDir,
+        startupTimeoutMs: 500,
+        parentEnv: { ...h.deps.parentEnv, DISABLE_CORS_CHECKS: 'true' },
+        spawnImpl: (command: string, args: string[], spawnOptions: object) => {
+          options.push(spawnOptions);
+          return failingSpawn(h.spawned)(command, args);
+        },
+      }
+    );
+    expect(options[0]).toMatchObject({
+      cwd: expect.stringContaining(h.root),
+      env: { DISABLE_CORS_CHECKS: 'true' },
+    });
+  }, 60_000);
+
   it('runs the restartable server in restart mode, and ff serve --dev otherwise', async () => {
     const h = harness();
     await run({ scenario: 'echo', keep: false }, { ...h.deps, spawnImpl: failingSpawn(h.spawned) });
@@ -117,9 +139,7 @@ describe('launcher setup and shutdown', () => {
     );
     const [serve, restartable] = h.spawned;
     expect(serve).toEqual(expect.arrayContaining(['serve', '--dev']));
-    expect(restartable).toContainEqual(
-      expect.stringMatching(/scripts\/sandbox\/restartable-server\.mjs$/)
-    );
+    expect(restartable?.[0]).toMatch(/scripts\/sandbox\/restartable-server\.mjs$/);
     expect(restartable).toEqual(expect.arrayContaining(['--frontend-port', '--backend-port']));
     expect(h.sandboxDirs()).toEqual([]);
   }, 60_000);

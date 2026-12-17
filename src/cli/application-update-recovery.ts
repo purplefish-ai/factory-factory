@@ -158,6 +158,7 @@ async function restoreDatabase(state: Journal, owner: DataOwner) {
   if (database && (!database.isFile() || database.isSymbolicLink())) {
     throw new Error('The database recovery path is symbolic or is not a regular file.');
   }
+  // This also revokes the departed backend's handoff token before replacing its database.
   owner.assertExclusive(state.databasePath);
   await copyFile(backup, state.databasePath);
   await Promise.all(

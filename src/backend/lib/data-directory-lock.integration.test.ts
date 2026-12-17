@@ -1,6 +1,14 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -46,6 +54,9 @@ it('rejects a second writer before migration even through a symlink', async () =
       isAlive: () => child.exitCode === null && child.signalCode === null,
     };
   };
+  const portFile = join(workspace, '.factory-factory-port');
+  const preview = join(workspace, '.context', 'sandbox-port');
+  writeFileSync(portFile, '4444');
   const first = launch(
     resolve('scripts/dev-sandbox.mjs'),
     '--workspace',
@@ -77,7 +88,18 @@ it('rejects a second writer before migration even through a symlink', async () =
     expect(attempt.output()).toContain('pnpm dev:sandbox');
     expect(attempt.output()).toContain('BASE_DIR');
     expect(attempt.output()).toMatch(/http:\/\/localhost:\d+/);
-    expect(readFileSync(join(workspace, '.factory-factory-port'), 'utf8')).toMatch(/^\d+$/);
+    expect(readFileSync(portFile, 'utf8')).toBe('4444');
+    expect(readFileSync(preview, 'utf8')).toMatch(/^\d+$/);
+    first.child.kill('SIGKILL');
+    await first.closed;
+    await vi.waitFor(
+      () => {
+        expect(existsSync(baseDir)).toBe(false);
+        expect(lstatSync(preview, { throwIfNoEntry: false })).toBeUndefined();
+      },
+      { timeout: 25_000 }
+    );
+    expect(readFileSync(portFile, 'utf8')).toBe('4444');
   } finally {
     first.child.kill('SIGTERM');
     await first.closed;
@@ -159,13 +181,17 @@ it('leaves an orphaned backend in charge until it too is dead', async () => {
     trees,
   ]);
   const closed = once(launcher, 'close');
-  const token = await Promise.race([
-    once(launcher.stdout, 'data').then(([output]) => String(output).trim()),
-    closed.then(() => ''),
-  ]);
-  const child = await acquireDataOwner(db, trees, token);
-  launcher.kill('SIGKILL');
-  await closed;
+  let child;
+  try {
+    const token = await Promise.race([
+      once(launcher.stdout, 'data').then(([output]) => String(output).trim()),
+      closed.then(() => ''),
+    ]);
+    child = await acquireDataOwner(db, trees, token);
+  } finally {
+    launcher.kill('SIGKILL');
+    await closed;
+  }
   child.assertCurrent();
   await expect(acquireDataOwner(db, trees)).rejects.toThrow(/running/);
   await child.release();
@@ -203,3 +229,29 @@ it('uses Windows PID liveness to guard the data owner without relying on ps', as
     Object.defineProperty(process, 'platform', { value: platform });
   }
 });
+it.each(['db:migrate', 'proxy'])(
+  'reports %s ownership conflicts before migration',
+  async (command) => {
+    const dir = fixture();
+    writeFileSync(join(dir, 'cloudflared'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const owner = await acquireDataOwner(join(dir, 'data.db'), join(dir, 'worktrees'));
+    try {
+      const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/index.ts', command], {
+        encoding: 'utf8',
+        env: {
+          HOME: dir,
+          BASE_DIR: dir,
+          PATH: `${dir}:${process.env.PATH}`,
+          DOTENV_PATH: join(dir, 'empty'),
+        },
+        timeout: 15_000,
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('already running');
+      expect(result.stderr).not.toContain('Migration failed');
+    } finally {
+      await owner.release();
+    }
+  },
+  20_000
+);

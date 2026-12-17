@@ -54,8 +54,14 @@ serverInstance
       });
     }
   })
-  .catch((error) => {
+  .catch(async (error) => {
     logger.error('Failed to start server', toError(error));
+    // Publication can fail after startup has already launched agent processes.
+    try {
+      await serverInstance.stop();
+    } catch (stopError) {
+      logger.error('Failed to stop server after startup failure', toError(stopError));
+    }
     process.exit(1);
   });
 

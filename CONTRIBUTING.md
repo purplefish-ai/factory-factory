@@ -27,8 +27,8 @@ cd factory-factory
 # Install dependencies
 pnpm install
 
-# Start an isolated development server
-pnpm dev:sandbox
+# Start development server
+pnpm dev
 ```
 
 ## Development Workflow
@@ -47,11 +47,12 @@ pnpm build
 pnpm start
 ```
 
-The workspace Run script uses `pnpm dev:sandbox --workspace`. This writes
-`.factory-factory-port` in the checkout, allows the script's explicit
-`DISABLE_CORS_CHECKS=true` and keeps running until stopped. Killing the launcher
-also stops its detached server. Use `pnpm dev:sandbox --clean` to remove
-leftover sandbox directories.
+On macOS and Linux, `pnpm dev:sandbox` starts a disposable preview with an
+isolated home directory and fake providers. It cannot use your Claude sign-in
+and deletes its data on exit. The workspace Run script adds `--workspace` to
+publish `.context/sandbox-port`, allow its explicit `DISABLE_CORS_CHECKS=true`
+and keep running until stopped. Killing the workspace launcher also stops its
+detached server. Use `pnpm dev:sandbox --clean` to remove leftover sandboxes.
 
 ### Database
 
@@ -101,8 +102,8 @@ port. Check the installed version and `/health`. A second `ff db:migrate`
 against this directory must be refused while the new backend is up. Repeat with
 a candidate containing a deliberately failing migration in the disposable
 installation. Check that the original version and database are restored and the
-server answers on its old port. Repeat both cases from a build with data
-ownership enabled to check the supervised handoff during replacement.
+server answers on its old port. Repeat both cases starting from a build of this
+branch to check the supervised handoff during replacement.
 
 ## Verification
 

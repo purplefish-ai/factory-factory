@@ -360,9 +360,15 @@ program
   .action(async (options: MigrateOptions) => {
     const effectivePath = resolveDatabasePath({ databasePath: options.databasePath });
 
-    let owner: DataOwner | undefined;
+    let owner: DataOwner;
     try {
       owner = await acquireCliOwner(effectivePath, consumeDataOwnerHandoff());
+    } catch (error) {
+      reportServeStartupError(error);
+      process.exitCode = 1;
+      return;
+    }
+    try {
       console.log(styleOut('blue', `Running database migrations on ${effectivePath}...`));
       const migrationsPath = join(PROJECT_ROOT, 'prisma', 'migrations');
       await runMigrationsWithBackup({
@@ -377,7 +383,7 @@ program
       console.error(styleErr('red', describeMigrationFailure(error)));
       process.exitCode = 1;
     } finally {
-      await owner?.release();
+      await owner.release();
     }
   });
 

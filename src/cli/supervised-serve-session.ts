@@ -25,6 +25,7 @@ import {
 import { getUpdateStatePath, persistApplicationUpdateState } from './application-update-recovery';
 import { stopBackendForUpdate } from './application-update-shutdown';
 import { ApplicationUpdateSupervisor } from './application-update-supervisor';
+import { withDataOwner } from './database-path';
 import { runServeSession } from './serve-session';
 import { styleErr } from './terminal-style';
 
@@ -223,11 +224,7 @@ async function keepPreUpdateSnapshot(
 export async function runSupervisedServeSession(
   options: ServeOptions & { databasePath: string; owner: DataOwner }
 ) {
-  const childEnv = () => ({
-    ...options.env,
-    WORKTREE_BASE_DIR: options.owner.worktreeRoot,
-    FF_DATA_OWNER: options.owner.handoff(),
-  });
+  const childEnv = () => withDataOwner(options.env, options.owner);
   if (options.dev) {
     return runServeSession({ ...options, env: childEnv() });
   }
