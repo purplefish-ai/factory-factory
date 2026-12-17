@@ -76,9 +76,15 @@ session. Inspect the adapter and its descendants before recovery.
 
 On Windows, new sessions can launch and stop normally. The backend releases the
 session when it observes its adapter exit. Windows adapters have no POSIX
-process group, so a crash that leaves an outstanding ownership record blocks
-replacement in that session. A live launcher or backend PID also prevents data
-directory takeover, even if Windows reused that PID.
+process group, so checking the adapter PID alone cannot rule out surviving
+descendants. After a backend crash, restart Windows and launch Factory Factory
+again. Startup can clear the lease if the same Windows installation reports a
+boot time later than the recorded adapter creation time. Missing or unverified
+evidence leaves the session blocked. Leave the ownership files intact.
+
+For data directory takeover, a live Windows PID blocks replacement unless its
+creation time proves Windows reused the PID. An unreadable or legacy PID-only
+record stays protected while that PID is live.
 
 Logical backups omit the runtime ownership fields.
 

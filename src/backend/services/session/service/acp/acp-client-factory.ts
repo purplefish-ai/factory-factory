@@ -503,7 +503,7 @@ export class AcpClientFactory {
     }));
     // Guard the adapter fallback itself. Ordinary human turns retain their normal
     // startup configuration even when this conversation must already exist.
-    const bound = await this.dataOwner?.requiresExistingConversation?.(sessionId);
+    const bound = await this.dataOwner?.requiresExistingConversation(sessionId);
     const resumed = await this.tryLoadStoredSession(
       connection,
       sessionId,

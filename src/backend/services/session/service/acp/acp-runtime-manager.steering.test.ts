@@ -18,7 +18,7 @@ import {
   exitChildAfterSigterm,
   type MockChildProcess,
 } from './acp-runtime-manager.test-helpers';
-import { AcpSteeringTimeoutError } from './acp-steering';
+import { AcpSteeringNotSentError, AcpSteeringTimeoutError } from './acp-steering';
 
 const input = [{ type: 'text' as const, text: 'Focus on the failing test first.' }];
 
@@ -45,6 +45,33 @@ describe('ACP runtime steering', () => {
     const prompt = manager.sendPrompt('session', [{ type: 'text', text: 'Original task' }]);
     return { manager, handle, pending, prompt };
   }
+
+  it.each(['owner', 'authority', 'prepare'])(
+    'classifies a failed %s check as unsent before steering',
+    async (failure) => {
+      const { manager, pending, prompt } = await runningSession();
+      const fail = () => {
+        throw new Error('changed');
+      };
+      manager.configureDataOwner({
+        id: 'owner',
+        assertCurrent: failure === 'owner' ? fail : () => undefined,
+        ensureExclusive: async () => 'available',
+        requiresExistingConversation: async () => false,
+        preparePrompt: async () => (failure === 'prepare' ? fail() : fail),
+        reserve: async () => ({ register: async () => undefined, release: async () => undefined }),
+      });
+      try {
+        await expect(manager.steerSession('session', input)).rejects.toBeInstanceOf(
+          AcpSteeringNotSentError
+        );
+        expect(mockExtMethod).not.toHaveBeenCalled();
+      } finally {
+        pending.resolve({ stopReason: 'end_turn' });
+        await prompt;
+      }
+    }
+  );
 
   it('blocks updates while a steering receipt outlives its turn', async () => {
     const { manager, pending, prompt } = await runningSession();

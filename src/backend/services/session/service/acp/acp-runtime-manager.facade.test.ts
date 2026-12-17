@@ -136,7 +136,9 @@ it('uses the reserved incarnation for the installed adapter and fences it after 
   manager.configureDataOwner({
     id: 'owner',
     assertCurrent: () => undefined,
+    preparePrompt: async () => () => undefined,
     ensureExclusive: () => Promise.resolve('available'),
+    requiresExistingConversation: async () => false,
     reserve: (_id, incarnation) => {
       reserved = incarnation;
       return Promise.resolve({
@@ -167,12 +169,14 @@ it('never falls back to a new Claude conversation for saved human input', async 
   manager.configureDataOwner({
     id: 'owner',
     assertCurrent: () => undefined,
+    preparePrompt: async () => () => undefined,
     ensureExclusive: async () => 'available',
     requiresExistingConversation: async () => true,
     reserve: async () => ({ register: async () => undefined, release: async () => undefined }),
   });
   exitChildAfterSigterm(setupSuccessfulSpawn({ loadSession: true }));
   mockNewSession.mockClear();
+  mockLoadSession.mockClear();
   mockLoadSession.mockRejectedValueOnce(new Error('missing'));
   await expect(
     manager.getOrCreateClient(
@@ -181,6 +185,7 @@ it('never falls back to a new Claude conversation for saved human input', async 
       defaultHandlers(),
       defaultContext()
     )
-  ).rejects.toThrow();
+  ).rejects.toThrow('Cannot restore existing CLAUDE conversation "bound": missing');
+  expect(mockLoadSession).toHaveBeenCalledOnce();
   expect(mockNewSession).not.toHaveBeenCalled();
 });

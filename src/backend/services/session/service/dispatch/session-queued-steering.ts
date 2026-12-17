@@ -166,6 +166,7 @@ export class SessionQueuedSteering {
     mail?: MailSteering
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     if (message.durable) {
+      const commitLateMessage = domain.captureLateMessageCommit(sessionId, message);
       const { observePrompt } = humanDispatchGuard({
         sessionId,
         messages: [message],
@@ -177,6 +178,14 @@ export class SessionQueuedSteering {
         preserveRuntimeOnTimeout: true,
         observePrompt,
         onLateInjected: async () => {
+          if (!commitLateMessage()) {
+            return;
+          }
+          domain.emitDelta(sessionId, {
+            type: 'message_state_changed',
+            id: message.id,
+            newState: MessageState.COMMITTED,
+          });
           if (isCurrent()) {
             await this.requestLateDispatch(sessionId);
           }

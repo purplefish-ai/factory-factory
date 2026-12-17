@@ -14,7 +14,7 @@ import type {
 import { AcpClientFactory } from './acp-client-factory';
 import type { RuntimeOwnership } from './acp-owned-group';
 import type { AcpProcessHandle } from './acp-process-handle';
-import type { ObservedAcpPrompt } from './acp-prompt-controller';
+import type { AcpPromptObservation, ObservedAcpPrompt } from './acp-prompt-controller';
 import { AcpPromptController } from './acp-prompt-controller';
 import { AcpRuntimeConfigController } from './acp-runtime-config-controller';
 import type { AcpRuntimeContext, AcpRuntimeCreatedCallback } from './acp-runtime-contracts';
@@ -343,13 +343,14 @@ export class AcpRuntimeManager {
     const providerSessionId = handle.acpSessionId;
     const identity = this.getRuntimeIdentity(sessionId);
     const revision = handle.promptRevision;
+    let observation: AcpPromptObservation | undefined;
     const checkAuthority =
-      identity && this.dataOwner?.preparePrompt
+      identity && this.dataOwner
         ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, false)
         : undefined;
     const assertCurrent = () => {
       identity?.assertCurrent();
-      checkAuthority?.();
+      checkAuthority?.(observation?.attemptId);
       if (
         this.supervisor.getClient(sessionId) !== handle ||
         this.supervisor.isStopInProgress(sessionId) ||
@@ -370,7 +371,7 @@ export class AcpRuntimeManager {
     if (observed) {
       handle.eventLifecycleGeneration = observed.lifecycleGeneration;
     }
-    const observation = observed?.createObservation(
+    observation = observed?.createObservation(
       {
         version: 1,
         provider: handle.provider,
@@ -431,13 +432,24 @@ export class AcpRuntimeManager {
       const revision = handle.promptRevision;
       const identity = this.getRuntimeIdentity(sessionId);
       const providerSessionId = handle.acpSessionId;
+      let observation: AcpPromptObservation | undefined;
+      const notSent = (cause: unknown) =>
+        new AcpSteeringNotSentError('Steering authorization changed before dispatch', { cause });
       const checkAuthority =
-        identity && this.dataOwner?.preparePrompt
-          ? await this.dataOwner.preparePrompt(sessionId, identity.runtimeIncarnationId, true)
+        identity && this.dataOwner
+          ? await this.dataOwner
+              .preparePrompt(sessionId, identity.runtimeIncarnationId, true)
+              .catch((error) => {
+                throw notSent(error);
+              })
           : undefined;
       const assertCurrent = () => {
-        identity?.assertCurrent();
-        checkAuthority?.();
+        try {
+          identity?.assertCurrent();
+          checkAuthority?.(observation?.attemptId);
+        } catch (error) {
+          throw notSent(error);
+        }
         if (
           !handle.isPromptInFlight ||
           handle.promptRevision !== revision ||
@@ -451,7 +463,7 @@ export class AcpRuntimeManager {
         }
       };
       const observed = options?.observePrompt?.(prompt, options.lifecycleGeneration ?? 0);
-      const observation = observed?.createObservation(
+      observation = observed?.createObservation(
         {
           version: 1,
           provider: handle.provider,

@@ -67,16 +67,14 @@ export type PRDeliveryPorts = PRDedicatedSessionPorts &
     workspacePrSnapshotService: Pick<typeof workspacePrSnapshotService, 'find' | 'list'>;
     ratchetService: Pick<RatchetService, 'emit'>;
     sessionBackgroundDeliveryService: Pick<typeof sessionBackgroundDeliveryService, 'invalidate'>;
-    workspacePRMonitoringService: Partial<
-      Pick<typeof workspacePRMonitoringService, 'bindAttempt'>
-    > &
-      Pick<
-        typeof workspacePRMonitoringService,
-        | 'claimDelivery'
-        | 'settleDelivery'
-        | 'deferBusy'
-        | 'pause'
-        | 'resume'
-        | 'cancelUndeliverable'
-      >;
+    workspacePRMonitoringService: Pick<
+      typeof workspacePRMonitoringService,
+      | 'bindAttempt'
+      | 'claimDelivery'
+      | 'settleDelivery'
+      | 'deferBusy'
+      | 'pause'
+      | 'resume'
+      | 'cancelUndeliverable'
+    >;
   };

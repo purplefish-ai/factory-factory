@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { sessionEventBus } from '@/backend/services/session/service/event-bus/session-event-bus';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import type { QueuedMessage } from '@/shared/acp-protocol';
-import { collectDispatchBatch } from './session-dispatch-batch';
+import { collectDispatchBatch, dispatchCollectedBatch } from './session-dispatch-batch';
 import { enqueue, harness, pendingCall } from './session-dispatch-harness.test-helpers';
 import { visibleIdsAfterEachEvent } from './session-dispatch-visibility.test-helpers';
 import type { SessionDispatchNotificationDeliveryService } from './session-dispatch.types';
@@ -131,4 +131,43 @@ it('keeps both preparing batches visible when a stopped generation overlaps its 
     await Promise.all([oldRun, newRun]);
   }
   expect(h.sendSessionMessage).toHaveBeenCalledExactlyOnceWith('session', 'new');
+});
+
+it('does not enter the provider after a durable selection disappears before claim', async () => {
+  const h = harness();
+  const message = enqueue('human');
+  message.durable = { generation: 'g', revision: 0, groupId: null };
+  const entered = vi.fn();
+  h.sendSessionMessage.mockImplementationOnce(async (id, _content, guard) => {
+    sessionDomainService.takeQueuedMessages(id, [message]);
+    guard?.onBeforePromptSend?.();
+    entered();
+  });
+  await h.dispatcher.tryDispatchNextMessage('session');
+  expect(h.sendSessionMessage).toHaveBeenCalledOnce();
+  expect(entered).not.toHaveBeenCalled();
+  expect(sessionDomainService.getTranscriptSnapshot('session')).toEqual([]);
+});
+
+it('cancels prepared PR delivery when a mixed durable send stops', async () => {
+  const h = harness();
+  const human = enqueue('human');
+  human.durable = { generation: 'g', revision: 0, groupId: null };
+  const pr = enqueue('pr');
+  pr.source = { type: 'pr_event', request: { workspaceId: 'w', prId: 'p', bindingRevision: 1 } };
+  let current = true;
+  const error = new Error('stopped');
+  await dispatchCollectedBatch({
+    sessionId: 'session',
+    batch: { messages: [human, pr], status: 'ready', release: vi.fn() },
+    backgroundDelivery: h.backgroundDelivery,
+    isCurrent: () => current,
+    send: async () => {
+      current = false;
+      throw error;
+    },
+    onError: vi.fn(),
+    onSuccess: vi.fn(),
+  });
+  expect(h.backgroundDelivery.fail).toHaveBeenCalledWith(pr, error, 'cancelled');
 });

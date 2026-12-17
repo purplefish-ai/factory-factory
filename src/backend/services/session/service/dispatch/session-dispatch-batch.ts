@@ -177,7 +177,22 @@ export async function dispatchCollectedBatch(input: {
         await input.send(messages);
         input.onSuccess();
       } catch (error) {
-        await releasePreparedBackgrounds(messages, input.backgroundDelivery, error);
+        const stopped = !input.isCurrent();
+        // The durable reconciler retries an unchanged eligible head on its next
+        // scan. Legacy onError would requeue even an uncertain provider call.
+        logger.warn('Durable dispatch interrupted', {
+          sessionId: input.sessionId,
+          stopped,
+          errorType: error instanceof Error ? error.name : typeof error,
+          causeType:
+            error instanceof Error && error.cause instanceof Error ? error.cause.name : undefined,
+        });
+        await releasePreparedBackgrounds(
+          messages,
+          input.backgroundDelivery,
+          error,
+          stopped ? 'cancelled' : 'failed'
+        );
         await refreshPrompts(input.sessionId);
         const queue = sessionDomainService.getQueueSnapshot(input.sessionId);
         if (input.isCurrent() && queue.length && messages.some((m, i) => m.id !== queue[i]?.id)) {

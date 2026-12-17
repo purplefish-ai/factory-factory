@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { AcpSteeringTimeoutError } from '@/backend/services/session/service/acp/acp-steering';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { deferred } from '@/test-utils/deferred';
 import { SessionQueuedSteering } from './session-queued-steering';
@@ -19,6 +20,7 @@ function fixture(messageId = 'message', firstOutcome?: Promise<{ outcome: 'promp
       secondSend.resolve();
       return secondResult.promise;
     });
+  const dispatch = vi.fn().mockResolvedValue(undefined);
   const steering = new SessionQueuedSteering({
     captureGuard: () => {
       const captured = generation;
@@ -27,7 +29,7 @@ function fixture(messageId = 'message', firstOutcome?: Promise<{ outcome: 'promp
     isPromptInFlight: () => true,
     isAllowed: async () => true,
     send,
-    dispatch: vi.fn().mockResolvedValue(undefined),
+    dispatch,
   });
   sessionDomainService.enqueue('session', {
     id: messageId,
@@ -42,6 +44,7 @@ function fixture(messageId = 'message', firstOutcome?: Promise<{ outcome: 'promp
   });
   return {
     steering,
+    dispatch,
     send,
     firstSend,
     firstResult,
@@ -163,10 +166,39 @@ it('observes durable steering without terminating the original turn on timeout',
   message.durable = { generation: 'current', revision: 0, groupId: null };
   const pending = f.steering.steer('session', 'message');
   await f.firstSend.promise;
-  f.firstResult.resolve({ outcome: 'promptRequired' });
-  await pending;
+  f.firstResult.reject(new AcpSteeringTimeoutError());
+  await expect(pending).rejects.toBeInstanceOf(AcpSteeringTimeoutError);
+  expect(f.dispatch).not.toHaveBeenCalled();
+  expect(f.steering.isPending('session')).toBe(false);
+  expect(sessionDomainService.peekNextMessage('session')).toBe(message);
   expect(f.send.mock.calls[0]?.[2]).toMatchObject({
     preserveRuntimeOnTimeout: true,
     observePrompt: expect.any(Function),
   });
+});
+
+it('commits a late durable injection in the captured store and resumes dispatch', async () => {
+  const f = fixture();
+  const message = sessionDomainService.peekNextMessage('session')!;
+  message.durable = { generation: 'current', revision: 0, groupId: null };
+  const pending = f.steering.steer('session', 'message');
+  await f.firstSend.promise;
+  f.firstResult.reject(new AcpSteeringTimeoutError());
+  await expect(pending).rejects.toBeInstanceOf(AcpSteeringTimeoutError);
+  const emit = vi.spyOn(sessionDomainService, 'emitDelta');
+  try {
+    await f.send.mock.calls[0]?.[2].onLateInjected();
+    expect(sessionDomainService.peekNextMessage('session')).toBeUndefined();
+    expect(sessionDomainService.getTranscriptSnapshot('session').map(({ id }) => id)).toEqual([
+      'message',
+    ]);
+    expect(emit).toHaveBeenCalledWith('session', {
+      type: 'message_state_changed',
+      id: 'message',
+      newState: 'COMMITTED',
+    });
+    expect(f.dispatch).toHaveBeenCalledOnce();
+  } finally {
+    emit.mockRestore();
+  }
 });
