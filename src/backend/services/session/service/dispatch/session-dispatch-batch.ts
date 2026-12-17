@@ -1,10 +1,17 @@
 import { createLogger } from '@/backend/services/logger.service';
+import { recordPreparationFailure } from '@/backend/services/session/resources/human-prompt.accessor';
 import { PermanentAttachmentError } from '@/backend/services/session/service/attachments/attachment-processing';
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { createPRDeliveryBlockedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import type { NotificationDispatchClaim } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
-import type { AgentContentItem, QueuedMessage } from '@/shared/acp-protocol';
+import {
+  MessageState,
+  resolveSelectedModel,
+  type AgentContentItem,
+  type QueuedMessage,
+} from '@/shared/acp-protocol';
+import { refreshPrompts } from './human-attempt';
 import type {
   SessionDispatchDependencies,
   SessionDispatchNotificationDeliveryService,
@@ -38,7 +45,8 @@ function isCommand(message: QueuedMessage): boolean {
   return !message.source && message.text.trimStart().startsWith('/');
 }
 
-export function prepareBatchContents(
+export async function prepareBatchContents(
+  sessionId: string,
   messages: QueuedMessage[],
   buildContent: (message: QueuedMessage) => string | AgentContentItem[],
   reject: (message: QueuedMessage, error: PermanentAttachmentError) => void
@@ -51,7 +59,24 @@ export function prepareBatchContents(
       if (!(error instanceof PermanentAttachmentError)) {
         throw error;
       }
-      reject(message, error);
+      if (message.durable) {
+        const rejected = await recordPreparationFailure(
+          { sessionId, messageId: message.id },
+          message.durable.revision,
+          null
+        );
+        await refreshPrompts(sessionId);
+        if (rejected) {
+          sessionDomainService.emitDelta(sessionId, {
+            type: 'message_state_changed',
+            id: message.id,
+            newState: MessageState.REJECTED,
+            errorMessage: 'An attachment is invalid. Replace the attachment and send again.',
+          });
+        }
+      } else {
+        reject(message, error);
+      }
       messages.splice(messages.indexOf(message), 1);
     }
   }
@@ -135,6 +160,30 @@ export async function dispatchCollectedBatch(input: {
         new Error('Session stopped before dispatch'),
         'cancelled'
       );
+      return;
+    }
+    // Keep durable messages cancellable until the provider observer claims the
+    // exact revisions. Only legacy batches reserve their queue slots here.
+    if (messages.some((message) => message.durable)) {
+      if (input.batch.status === 'retry') {
+        await releasePreparedBackgrounds(
+          messages,
+          input.backgroundDelivery,
+          createPRDeliveryBlockedError('preempted')
+        );
+        return 'retry';
+      }
+      try {
+        await input.send(messages);
+        input.onSuccess();
+      } catch (error) {
+        await releasePreparedBackgrounds(messages, input.backgroundDelivery, error);
+        await refreshPrompts(input.sessionId);
+        const queue = sessionDomainService.getQueueSnapshot(input.sessionId);
+        if (input.isCurrent() && queue.length && messages.some((m, i) => m.id !== queue[i]?.id)) {
+          return 'retry';
+        }
+      }
       return;
     }
     // Every selected message remains visible until the complete batch is ready.
@@ -266,6 +315,7 @@ export async function collectDispatchBatch(input: {
     for (const message of snapshot.slice(1)) {
       if (
         !input.isCurrent() ||
+        (message.durable?.groupId ?? null) !== (input.first.durable?.groupId ?? null) ||
         sessionDomainService.isMessageAdmissionPending(message) ||
         isCommand(message) ||
         input.notifications.isMailSignalQuarantined(message.id)
@@ -350,4 +400,35 @@ export async function prepareBackgroundForDispatch(
   }
 
   return true;
+}
+
+export function publishDispatch(
+  dbSessionId: string,
+  messages: QueuedMessage[],
+  msg: QueuedMessage
+) {
+  return messages.map((message) => {
+    if (!message.source) {
+      message.settings = { ...msg.settings };
+    }
+    const order = sessionDomainService.allocateOrder(dbSessionId);
+    const userMessage = {
+      text: message.text,
+      timestamp: message.timestamp,
+      attachments: message.attachments,
+      settings: {
+        ...msg.settings,
+        selectedModel: resolveSelectedModel(msg.settings.selectedModel),
+      },
+      order,
+    };
+    sessionDomainService.commitSentUserMessageAtOrder(dbSessionId, message, order);
+    sessionDomainService.emitDelta(dbSessionId, {
+      type: 'message_state_changed',
+      id: message.id,
+      newState: MessageState.DISPATCHED,
+      userMessage,
+    });
+    return { message, userMessage };
+  });
 }
