@@ -1,47 +1,13 @@
 import {
   type SlashCommandCacheState,
+  type UpdateUserSettingsInput,
   type UserSettingsRecord,
   userSettingsAccessor,
   type VoiceSettings,
 } from '@/backend/services/settings/resources/user-settings.accessor';
-import type { Prisma, SessionPermissionPreset, SessionProvider } from '@prisma-gen/client';
+import type { Prisma, SessionProvider } from '@prisma-gen/client';
 
-export interface UpdateUserSettingsInput {
-  turnLimitMinutes?: number | null;
-  idleSessionSuspendMinutes?: number | null;
-  preferredIde?: string;
-  customIdeCommand?: string | null;
-  newProjectDirectory?: string | null;
-  playSoundOnComplete?: boolean;
-  childWorkspacesEnabled?: boolean;
-  ticketDispatchPrompt?: string | null;
-  notificationSoundPath?: string | null;
-  ratchetEnabled?: boolean;
-  ratchetReplyToPrComments?: boolean;
-  defaultSessionProvider?: SessionProvider;
-  defaultClaudeModel?: string;
-  defaultCodexModel?: string;
-  defaultClaudeReasoningEffort?: string | null;
-  defaultCodexReasoningEffort?: string | null;
-  defaultWorkspacePermissions?: SessionPermissionPreset;
-  automationPermissions?: SessionPermissionPreset;
-  reviewerSessionProvider?: SessionProvider;
-  reviewerClaudeModel?: string | null;
-  reviewerCodexModel?: string | null;
-  postReviewToGitHub?: boolean;
-  voiceModeEnabled?: boolean;
-  deepgramApiKeyEncrypted?: string | null;
-  voiceTtsModel?: string;
-  voiceTtsSpeed?: number;
-  voiceUtteranceEndMs?: number;
-  voiceBargeInSustainedMs?: number;
-  appearanceColorScheme?: string;
-  appearanceBackgroundColor?: string | null;
-  appearanceForegroundColor?: string | null;
-  appearanceFontScale?: number;
-  appearanceFontSans?: string | null;
-  appearanceFontMono?: string | null;
-}
+export type { UpdateUserSettingsInput };
 
 class UserSettingsService {
   /**

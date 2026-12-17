@@ -1,6 +1,5 @@
 import { prisma } from '@/backend/db';
 import { normalizeSessionModelForProvider } from '@/backend/lib/session-model';
-import { DEFAULT_COLOR_SCHEME, DEFAULT_FONT_SCALE } from '@/shared/appearance';
 import { workspaceOrderMapSchema } from '@/shared/schemas/persisted-stores.schema';
 import type {
   RatchetReviewTriggerMode,
@@ -10,7 +9,7 @@ import type {
 } from '@prisma-gen/client';
 import { Prisma } from '@prisma-gen/client';
 
-interface UpdateUserSettingsInput {
+export interface UpdateUserSettingsInput {
   turnLimitMinutes?: number | null;
   idleSessionSuspendMinutes?: number | null;
   preferredIde?: string;
@@ -20,7 +19,6 @@ interface UpdateUserSettingsInput {
   childWorkspacesEnabled?: boolean;
   ticketDispatchPrompt?: string | null;
   notificationSoundPath?: string | null;
-  cachedSlashCommands?: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput;
   // Ratchet settings
   ratchetEnabled?: boolean;
   ratchetReplyToPrComments?: boolean;
@@ -156,165 +154,6 @@ function isUniqueConstraintError(error: unknown): error is Prisma.PrismaClientKn
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-function buildGeneralPreferenceDefaults(
-  data: UpdateUserSettingsInput
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  | 'preferredIde'
-  | 'customIdeCommand'
-  | 'playSoundOnComplete'
-  | 'cachedSlashCommands'
-  | 'childWorkspacesEnabled'
-  | 'ticketDispatchPrompt'
-> {
-  return {
-    preferredIde: data.preferredIde ?? 'cursor',
-    customIdeCommand: data.customIdeCommand ?? null,
-    playSoundOnComplete: data.playSoundOnComplete ?? true,
-    childWorkspacesEnabled: data.childWorkspacesEnabled ?? true,
-    ticketDispatchPrompt: data.ticketDispatchPrompt ?? null,
-    cachedSlashCommands: data.cachedSlashCommands ?? undefined,
-  };
-}
-
-function buildRatchetDefaults(
-  data: UpdateUserSettingsInput
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  | 'ratchetEnabled'
-  | 'ratchetReplyToPrComments'
-  | 'ratchetReviewTriggerMode'
-  | 'defaultWorkspacePermissions'
-  | 'automationPermissions'
-> {
-  return {
-    ratchetEnabled: data.ratchetEnabled ?? true,
-    ratchetReplyToPrComments: data.ratchetReplyToPrComments ?? true,
-    ratchetReviewTriggerMode: data.ratchetReviewTriggerMode ?? 'CHANGES_REQUESTED',
-    defaultWorkspacePermissions: data.defaultWorkspacePermissions ?? 'STRICT',
-    automationPermissions: data.automationPermissions ?? 'RELAXED',
-  };
-}
-
-function buildSessionModelDefaults(
-  data: UpdateUserSettingsInput,
-  normalizedClaudeModel: string | undefined,
-  normalizedCodexModel: string | undefined,
-  normalizedClaudeEffort: string | null | undefined,
-  normalizedCodexEffort: string | null | undefined
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  | 'defaultSessionProvider'
-  | 'defaultClaudeModel'
-  | 'defaultCodexModel'
-  | 'defaultClaudeReasoningEffort'
-  | 'defaultCodexReasoningEffort'
-> {
-  return {
-    defaultSessionProvider: data.defaultSessionProvider ?? 'CLAUDE',
-    defaultClaudeModel: normalizedClaudeModel ?? 'sonnet',
-    defaultCodexModel: normalizedCodexModel ?? 'default',
-    defaultClaudeReasoningEffort: normalizedClaudeEffort ?? null,
-    defaultCodexReasoningEffort: normalizedCodexEffort ?? null,
-  };
-}
-
-function buildReviewerDefaults(
-  data: UpdateUserSettingsInput,
-  normalizedReviewerClaudeModel: string | null | undefined,
-  normalizedReviewerCodexModel: string | null | undefined
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  'reviewerSessionProvider' | 'reviewerClaudeModel' | 'reviewerCodexModel' | 'postReviewToGitHub'
-> {
-  return {
-    reviewerSessionProvider: data.reviewerSessionProvider ?? 'CODEX',
-    reviewerClaudeModel: normalizedReviewerClaudeModel ?? null,
-    reviewerCodexModel: normalizedReviewerCodexModel ?? null,
-    postReviewToGitHub: data.postReviewToGitHub ?? true,
-  };
-}
-
-function buildVoiceDefaults(
-  data: UpdateUserSettingsInput
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  | 'voiceModeEnabled'
-  | 'deepgramApiKeyEncrypted'
-  | 'voiceTtsModel'
-  | 'voiceTtsSpeed'
-  | 'voiceUtteranceEndMs'
-  | 'voiceBargeInSustainedMs'
-> {
-  return {
-    voiceModeEnabled: data.voiceModeEnabled ?? false,
-    deepgramApiKeyEncrypted: data.deepgramApiKeyEncrypted ?? null,
-    voiceTtsModel: data.voiceTtsModel ?? undefined,
-    voiceTtsSpeed: data.voiceTtsSpeed ?? undefined,
-    voiceUtteranceEndMs: data.voiceUtteranceEndMs ?? undefined,
-    voiceBargeInSustainedMs: data.voiceBargeInSustainedMs ?? undefined,
-  };
-}
-
-function buildAppearanceDefaults(
-  data: UpdateUserSettingsInput
-): Pick<
-  Prisma.UserSettingsCreateInput,
-  | 'appearanceColorScheme'
-  | 'appearanceBackgroundColor'
-  | 'appearanceForegroundColor'
-  | 'appearanceFontScale'
-  | 'appearanceFontSans'
-  | 'appearanceFontMono'
-> {
-  return {
-    appearanceColorScheme: data.appearanceColorScheme ?? DEFAULT_COLOR_SCHEME,
-    appearanceBackgroundColor: data.appearanceBackgroundColor ?? null,
-    appearanceForegroundColor: data.appearanceForegroundColor ?? null,
-    appearanceFontScale: data.appearanceFontScale ?? DEFAULT_FONT_SCALE,
-    appearanceFontSans: data.appearanceFontSans ?? null,
-    appearanceFontMono: data.appearanceFontMono ?? null,
-  };
-}
-
-/**
- * Builds the upsert `create` branch's data, so a first-time write of any
- * field (e.g. voice mode config before any other setting has been saved)
- * still lands with sensible defaults for everything else rather than
- * relying on Prisma's `@default` — which the `update` branch above bypasses
- * entirely since it spreads `data` directly.
- *
- * `data` is spread first so every provided field is written even without a
- * default builder; the builders then apply defaults and normalized values.
- */
-function buildCreateData(
-  userId: string,
-  data: UpdateUserSettingsInput,
-  normalizedClaudeModel: string | undefined,
-  normalizedCodexModel: string | undefined,
-  normalizedClaudeEffort: string | null | undefined,
-  normalizedCodexEffort: string | null | undefined,
-  normalizedReviewerClaudeModel: string | null | undefined,
-  normalizedReviewerCodexModel: string | null | undefined
-): Prisma.UserSettingsCreateInput {
-  return {
-    ...data,
-    userId,
-    ...buildGeneralPreferenceDefaults(data),
-    ...buildRatchetDefaults(data),
-    ...buildSessionModelDefaults(
-      data,
-      normalizedClaudeModel,
-      normalizedCodexModel,
-      normalizedClaudeEffort,
-      normalizedCodexEffort
-    ),
-    ...buildReviewerDefaults(data, normalizedReviewerClaudeModel, normalizedReviewerCodexModel),
-    ...buildVoiceDefaults(data),
-    ...buildAppearanceDefaults(data),
-  };
-}
-
 class UserSettingsAccessor {
   /**
    * Get user settings for the default user.
@@ -332,22 +171,7 @@ class UserSettingsAccessor {
     const userId = 'default';
     try {
       return await prisma.userSettings.create({
-        data: {
-          userId,
-          preferredIde: 'cursor',
-          customIdeCommand: null,
-          playSoundOnComplete: true,
-          childWorkspacesEnabled: true,
-          defaultSessionProvider: 'CLAUDE',
-          defaultClaudeModel: 'sonnet',
-          defaultCodexModel: 'default',
-          defaultClaudeReasoningEffort: null,
-          defaultCodexReasoningEffort: null,
-          defaultWorkspacePermissions: 'STRICT',
-          automationPermissions: 'RELAXED',
-          ratchetReplyToPrComments: true,
-          ratchetReviewTriggerMode: 'CHANGES_REQUESTED',
-        },
+        data: { userId },
         omit: BACKEND_ONLY_COLUMNS,
       });
     } catch (error) {
@@ -401,27 +225,19 @@ class UserSettingsAccessor {
     const { normalizedReviewerClaudeModel, normalizedReviewerCodexModel } =
       normalizeReviewerModels(data);
 
-    return await prisma.userSettings.upsert({
+    const patch = {
+      ...data,
+      defaultClaudeModel: normalizedClaudeModel,
+      defaultCodexModel: normalizedCodexModel,
+      defaultClaudeReasoningEffort: normalizedClaudeEffort,
+      defaultCodexReasoningEffort: normalizedCodexEffort,
+      reviewerClaudeModel: normalizedReviewerClaudeModel,
+      reviewerCodexModel: normalizedReviewerCodexModel,
+    };
+    return prisma.userSettings.upsert({
       where: { userId },
-      update: {
-        ...data,
-        defaultClaudeModel: normalizedClaudeModel,
-        defaultCodexModel: normalizedCodexModel,
-        defaultClaudeReasoningEffort: normalizedClaudeEffort,
-        defaultCodexReasoningEffort: normalizedCodexEffort,
-        reviewerClaudeModel: normalizedReviewerClaudeModel,
-        reviewerCodexModel: normalizedReviewerCodexModel,
-      },
-      create: buildCreateData(
-        userId,
-        data,
-        normalizedClaudeModel,
-        normalizedCodexModel,
-        normalizedClaudeEffort,
-        normalizedCodexEffort,
-        normalizedReviewerClaudeModel,
-        normalizedReviewerCodexModel
-      ),
+      update: patch,
+      create: { ...patch, userId },
       omit: BACKEND_ONLY_COLUMNS,
     });
   }
