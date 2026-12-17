@@ -925,8 +925,8 @@ export const runtimeOwnerAccessor = {
     id: string,
     runtimeOwnerId: string,
     runtimeIncarnationId: string,
-    runtimeGroupId: number,
-    runtimeStartedAt: string
+    runtimeGroupId: number | null,
+    runtimeStartedAt: string | null
   ) {
     const change = await prisma.agentSession.updateMany({
       where: { id, ...vacant, runtimeOwnerId, runtimeIncarnationId },

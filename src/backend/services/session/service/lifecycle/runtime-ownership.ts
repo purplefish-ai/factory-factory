@@ -54,7 +54,7 @@ export async function ensureExclusiveRuntime(
   };
   owner.assertCurrent();
   const platform = options.platform ?? process.platform;
-  if (platform !== 'linux' && platform !== 'darwin') {
+  if (platform !== 'linux' && platform !== 'darwin' && platform !== 'win32') {
     return block();
   }
   if (Object.values(row).every((value) => value === null)) {
@@ -67,7 +67,9 @@ export async function ensureExclusiveRuntime(
   if (!prior || !incarnation || !(current || prior === owner.predecessorId)) {
     return block();
   }
-  if (!pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
+  // Windows leases have an incarnation but no POSIX group. Only the backend
+  // that observed the child exit can release one. Never infer exit on takeover.
+  if (platform === 'win32' || !pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
     return current && !options.startup && !row.runtimeBlockReason ? 'busy' : block();
   }
   // Let the old adapter exit on EOF. A matching process start time cannot
@@ -118,9 +120,10 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
     throw new Error('An agent is already starting or running for this session.');
   }
   let groupId: number | undefined;
+  let awaitingChildExit = false;
   const release = async () => {
     owner.assertCurrent();
-    if (groupId && !groupAbsent(groupId)) {
+    if (awaitingChildExit || (groupId && !groupAbsent(groupId))) {
       return;
     }
     await records.release(sessionId, owner.id, incarnationId);
@@ -132,11 +135,14 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
       if (!pid) {
         throw new Error('Agent adapter failed to spawn.');
       }
-      groupId = pid;
+      const windows = process.platform === 'win32';
+      awaitingChildExit = windows;
+      groupId = windows ? undefined : pid;
       const exited = async () => {
+        awaitingChildExit = false;
         // Provider descendants may take a little longer to exit than the adapter.
         // If they remain, preserve the record for the next ownership check.
-        for (let i = 0; i < 50 && !groupAbsent(pid); i++) {
+        for (let i = 0; i < 50 && !windows && !groupAbsent(pid); i++) {
           await sleep(100);
         }
         await release();
@@ -147,8 +153,11 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
           void exited().catch(() => logger.warn('Could not clear agent ownership', { sessionId }))
       );
       owner.assertCurrent();
-      const start = readGroupIdentity(pid);
-      if (!start || !(await records.register(sessionId, owner.id, incarnationId, pid, start))) {
+      const start = windows ? null : readGroupIdentity(pid);
+      if (
+        start === undefined ||
+        !(await records.register(sessionId, owner.id, incarnationId, groupId ?? null, start))
+      ) {
         throw new Error(unverified);
       }
       owner.assertCurrent();

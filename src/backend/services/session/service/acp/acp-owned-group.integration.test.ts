@@ -65,7 +65,7 @@ vi.mock('@/backend/db', () => ({
   },
 }));
 
-describe.skipIf(process.platform === 'win32')('persistent runtime ownership', () => {
+function useOwnershipFixture() {
   beforeEach(async () => {
     db = await createIntegrationDatabase();
     const root = join(db.tempDir, 'trees');
@@ -85,6 +85,66 @@ describe.skipIf(process.platform === 'win32')('persistent runtime ownership', ()
     await owner.release();
     await destroyIntegrationDatabase(db);
   });
+}
+
+describe('Windows runtime ownership', () => {
+  useOwnershipFixture();
+
+  it('launches a clean session, holds its lease until child exit and allows a replacement', async () => {
+    const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], {
+      stdio: ['pipe', 'ignore', 'ignore'],
+    });
+    const platform = process.platform;
+    const kill = vi.spyOn(process, 'kill');
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const runtime = await prepareRuntimeOwnership(owner);
+      expect(await runtime.ensureExclusive('s')).toBe('available');
+      const lease = await runtime.reserve('s', 'one');
+      await lease.register(child);
+      await lease.release();
+      expect(await runtime.ensureExclusive('s')).toBe('busy');
+      expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+        runtimeOwnerId: owner.id,
+        runtimeIncarnationId: 'one',
+        runtimeGroupId: null,
+        runtimeStartedAt: null,
+        runtimeBlockReason: null,
+        providerProcessPid: null,
+      });
+      const exited = once(child, 'exit');
+      child.stdin.end();
+      await exited;
+      await vi.waitFor(async () => expect(await runtime.ensureExclusive('s')).toBe('available'));
+      const next = await runtime.reserve('s', 'two');
+      await lease.release();
+      expect(await runtime.ensureExclusive('s')).toBe('busy');
+      await next.release();
+      expect(await runtime.ensureExclusive('s')).toBe('available');
+      expect(kill.mock.calls.some(([pid]) => pid < 0)).toBe(false);
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform });
+      kill.mockRestore();
+      if (child.exitCode === null) {
+        child.kill();
+      }
+    }
+  });
+
+  it('blocks startup over a Windows lease without a witnessed exit', async () => {
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { runtimeOwnerId: owner.id, runtimeIncarnationId: 'prior' },
+    });
+    expect(await ensureExclusiveRuntime('s', owner, { platform: 'win32', startup: true })).toBe(
+      'unverified'
+    );
+    expect(await ensureExclusiveRuntime('s', owner, { platform: 'win32' })).toBe('unverified');
+  });
+});
+
+describe.skipIf(process.platform === 'win32')('persistent runtime ownership', () => {
+  useOwnershipFixture();
 
   it('does not signal a reused PID or start over an unverified owner', async () => {
     const signals: number[] = [];
@@ -242,6 +302,10 @@ describe.skipIf(process.platform === 'win32')('persistent runtime ownership', ()
     });
     try {
       await claim.register(child);
+      expect(await db.prisma.agentSession.findUniqueOrThrow({ where: { id: 's' } })).toMatchObject({
+        runtimeGroupId: child.pid,
+        providerProcessPid: null,
+      });
       expect(await ensureExclusiveRuntime('s', owner)).toBe('busy');
       await expect(reserveRuntime('s', owner, 'b')).rejects.toThrow();
       child.kill('SIGKILL');
