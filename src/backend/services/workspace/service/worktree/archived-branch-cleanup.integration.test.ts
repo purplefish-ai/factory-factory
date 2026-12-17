@@ -3,24 +3,16 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { workspaceBranchCleanupAccessor } from '@/backend/services/workspace/resources/workspace-branch-cleanup.accessor';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { Prisma, PrismaClient } from '@prisma-gen/client';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import type { Prisma } from '@prisma-gen/client';
 import { archivedBranchCleanupService } from './archived-branch-cleanup.service';
 import { deletedBranchPinRef, encodeBranchForRef, pinAndDeleteBranch } from './archived-branch-git';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -34,7 +26,7 @@ const GIT_ENV = {
   GIT_CONFIG_NOSYSTEM: '1',
 };
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let testRoot: string;
 let repoPath: string;
 
@@ -111,16 +103,6 @@ async function createControlBranch(): Promise<void> {
   await createBranch('user/control', { push: true });
   await createWorkspace('user/control');
 }
-
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 
 beforeEach(async () => {
   testRoot = await mkdtemp(path.join(tmpdir(), 'ff-branch-cleanup-'));

@@ -1,30 +1,18 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { sessionDataService } from '@/backend/services/session';
 import { workspaceDataService } from '@/backend/services/workspace';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { Prisma, PrismaClient } from '@prisma-gen/client';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import type { Prisma } from '@prisma-gen/client';
 import { dataBackupAccessor } from './data-backup.accessor';
 
-const state = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!state.prisma) {
-      throw new Error('Missing database');
-    }
-    return state.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  state.prisma = db.prisma;
-}, 30_000);
+const db = useIntegrationDatabase();
 beforeEach(async () => {
   await clearIntegrationDatabase(db.prisma);
   await db.prisma.project.create({
@@ -63,7 +51,6 @@ beforeEach(async () => {
     data: { prId: 'local-pr', sessionId: 'local-session' },
   });
 });
-afterAll(async () => destroyIntegrationDatabase(db));
 
 const candidate = (id: string, workspaceId = 'incoming-workspace') => ({
   id,

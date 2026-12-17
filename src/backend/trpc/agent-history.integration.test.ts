@@ -2,14 +2,10 @@ import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query';
 import { createTRPCClient, unstable_localLink } from '@trpc/client';
 import { createTRPCQueryUtils } from '@trpc/react-query';
 import superjson from 'superjson';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let createAgentManagement: typeof import('@/backend/orchestration/agents/agent-management.orchestrator').createAgentManagement;
 let workspace: typeof import('@/backend/services/workspace');
 let agentRouter: typeof import('./agent.trpc').agentRouter;
@@ -21,7 +17,6 @@ let runIds: string[];
 let evaluationIds: string[];
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
   const runtime = await vi.importActual<typeof import('@/backend/services/agent-definition')>(
     '@/backend/services/agent-definition'
@@ -101,10 +96,6 @@ beforeAll(async () => {
     runIds.unshift(run.id);
   }
 }, 30_000);
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 function context() {
   return {

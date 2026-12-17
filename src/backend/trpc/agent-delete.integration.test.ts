@@ -1,40 +1,22 @@
 import { createExpressMiddleware } from '@trpc/server/adapters/express';
 import express from 'express';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { createAgentServices, seedPolledRepository } from '@/backend/testing/agent-github';
 import { sendTestRequest } from '@/backend/testing/http-test-utils';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { AgentGitHubSourcePort, AgentIssueEventPage } from '@/shared/agent-source';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 let createAgentManagement: typeof import('@/backend/orchestration/agents/agent-management.orchestrator').createAgentManagement;
 let createContext: typeof import('./trpc').createContext;
 let agentRouter: typeof import('./agent.trpc').agentRouter;
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let runtime: typeof import('@/backend/services/agent-definition');
 let workspace: typeof import('@/backend/services/workspace');
 let projectId: string;
 let connectionId: string;
-let feed: AgentIssueEventPage['events'];
-let onList: (() => Promise<void>) | null;
+let source: Awaited<ReturnType<typeof seedPolledRepository>>['source'];
 let services: ReturnType<typeof makeServices>;
 let caller: ReturnType<typeof agentRouter.createCaller>;
 
-const port: AgentGitHubSourcePort = {
-  getRepositoryIdentity: async () => ({ id: 'repo-1', name: 'org/repo' }),
-  listIssueEvents: async (input) => {
-    const hook = onList;
-    onList = null;
-    await hook?.();
-    return {
-      events: feed.slice((input.page - 1) * 100, input.page * 100),
-      nextPage: input.page * 100 < feed.length ? input.page + 1 : null,
-    };
-  },
-  classifyError: () => 'unknown',
-};
 const execution = {
   version: 1 as const,
   provider: 'CLAUDE' as const,
@@ -46,27 +28,10 @@ const execution = {
   planModeEnabled: false as const,
 };
 function makeServices() {
-  const poller = new runtime.AgentSourcePollService(port, () => 10);
   return {
-    poller,
-    agentRuntime: { recovery: undefined, activation: new runtime.AgentActivationService(poller) },
-    agentManagementService: new runtime.AgentManagementService(),
-    agentProposalService: new runtime.AgentProposalService(),
+    ...createAgentServices(runtime, source),
     projectManagementService: workspace.projectManagementService,
     workspaceDataService: workspace.workspaceDataService,
-    slackConnectionService: new runtime.SlackConnectionService(
-      { encrypt: (value) => value, decrypt: (value) => value },
-      () => Promise.reject(new Error('Unexpected Slack call'))
-    ),
-    githubCLIService: {
-      getAgentRepository: async () => ({ id: 'repo-1', name: 'org/repo', labels: ['agent'] }),
-    },
-    sessionProviderResolverService: {
-      resolveDefaultsForWorkspaceCreation: async (
-        provider?: 'CLAUDE' | 'CODEX',
-        model?: string
-      ) => ({ provider: provider ?? 'CLAUDE', model: model ?? 'sonnet' }),
-    },
     userSettingsQueryService: {
       get: async () => ({ defaultClaudeReasoningEffort: null, defaultCodexReasoningEffort: null }),
     },
@@ -93,7 +58,6 @@ const appServices = () => ({
   agentManagement: createAgentManagement(() => services),
 });
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
   ({ createContext } = await vi.importActual<typeof import('./trpc')>('./trpc'));
   ({ createAgentManagement } = await vi.importActual<
@@ -106,9 +70,6 @@ beforeAll(async () => {
     '@/backend/services/workspace'
   );
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentEvent.deleteMany();
@@ -116,37 +77,7 @@ beforeEach(async () => {
   await db.prisma.workspaceLaunchOrigin.deleteMany();
   await db.prisma.project.deleteMany();
   await db.prisma.agentConnection.deleteMany();
-  const project = await db.prisma.project.create({
-    data: {
-      name: 'Factory',
-      slug: crypto.randomUUID(),
-      repoPath: '/repo',
-      worktreeBasePath: '/worktrees',
-      githubOwner: 'org',
-      githubRepo: 'repo',
-    },
-  });
-  projectId = project.id;
-  const connection = await db.prisma.agentConnection.create({
-    data: {
-      provider: 'GITHUB',
-      externalId: 'gh:repo-1',
-      name: 'org/repo',
-      sourceState: {
-        create: {
-          isReady: true,
-          cursor: { version: 1, provider: 'GITHUB', committedHeadEventId: 'B', scan: null },
-          health: { state: 'READY', reasonCode: null, updatedAt: new Date().toISOString() },
-        },
-      },
-    },
-  });
-  connectionId = connection.id;
-  feed = [
-    { providerEventId: 'N', payload: null },
-    { providerEventId: 'B', payload: null },
-  ];
-  onList = null;
+  ({ projectId, connectionId, source } = await seedPolledRepository(db.prisma));
   services = makeServices();
   caller = agentRouter.createCaller({ appContext: { services: appServices() } } as never);
 });
@@ -318,15 +249,15 @@ it('refuses stale revisions and foreign owners', async () => {
 
 it('finishes an Enable whose automation is deleted while the baseline is prepared', async () => {
   const { owner } = await save();
-  onList = async () => {
+  source.onList = async () => {
     await caller.delete({ ...owner, expectedManagementRevision: 2 });
   };
-  feed = [{ providerEventId: 'B', payload: null }];
+  source.feed = [{ providerEventId: 'B', payload: null }];
   // Enable's own re-read reports the automation as gone; nothing is left STARTING.
   await expect(caller.enable({ ...owner, expectedManagementRevision: 1 })).rejects.toMatchObject({
     code: 'NOT_FOUND',
   });
-  expect(onList).toBeNull();
+  expect(source.onList).toBeNull();
   await cycle();
   expect(await db.prisma.agentTrigger.count()).toBe(0);
   expect(await db.prisma.agentDefinition.count()).toBe(0);

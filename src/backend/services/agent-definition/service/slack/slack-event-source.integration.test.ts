@@ -1,9 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { agentSourceCursorSchema, agentSourceHealthSchema } from '@/shared/agent-runtime';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import type { SlackSocketHandlers } from './slack-event-source';
@@ -27,7 +23,7 @@ vi.mock('@/backend/services/logger.service', async (importOriginal) => {
   };
 });
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let runtime: typeof import('../../index');
 let sourceAccessor: typeof import('../../resources/agent-source.accessor').agentSourceAccessor;
 let connectionId: string;
@@ -180,15 +176,11 @@ async function connected() {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   runtime = await vi.importActual<typeof import('../../index')>('../../index');
   ({ agentSourceAccessor: sourceAccessor } = await vi.importActual<
     typeof import('../../resources/agent-source.accessor')
   >('../../resources/agent-source.accessor'));
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentEvent.deleteMany();

@@ -1,12 +1,8 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { slackThreadDeliveryAccessor } from '@/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let accessor: typeof slackThreadDeliveryAccessor;
 let createSlackDeliveryService: typeof import('./slack-delivery.service').createSlackDeliveryService;
 let bindingId: string;
@@ -16,7 +12,6 @@ let agentId: string;
 const now = new Date('2026-12-01T17:00:00.000Z');
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ slackThreadDeliveryAccessor: accessor } = await vi.importActual<
     typeof import('@/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor')
   >('@/backend/services/agent-definition/resources/slack/slack-thread-delivery.accessor'));
@@ -24,10 +19,6 @@ beforeAll(async () => {
     typeof import('./slack-delivery.service')
   >('./slack-delivery.service'));
 }, 30_000);
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();

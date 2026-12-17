@@ -1,16 +1,12 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type {
   AgentEvaluationPorts,
   SlackSocketHandlers,
 } from '@/backend/services/agent-definition';
 import { validatedIntent } from '@/backend/testing/agent-validated-intent.test-support';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let orchestrator: typeof import('./slack-intake.orchestrator');
 let jobRunner: typeof import('@/backend/services/job-runner.service').jobRunner;
 let agents: typeof import('@/backend/services/agent-definition');
@@ -54,7 +50,6 @@ function intake(persistThreadReply = async () => false) {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   agents = await vi.importActual('@/backend/services/agent-definition');
   orchestrator = await vi.importActual<typeof import('./slack-intake.orchestrator')>(
     './slack-intake.orchestrator'
@@ -63,9 +58,6 @@ beforeAll(async () => {
     '@/backend/services/job-runner.service'
   ));
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentEvent.deleteMany();

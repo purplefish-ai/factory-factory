@@ -1,9 +1,5 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import type { Prisma, PrismaClient } from '@prisma-gen/client';
 
 const state = vi.hoisted(() => ({
@@ -55,7 +51,7 @@ function closedSession(workspaceId: string, sessionId: string) {
   };
 }
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 async function seed(
   id: string,
   monitoring: Omit<Prisma.WorkspacePRMonitoringUncheckedCreateInput, 'workspaceId'>,
@@ -85,7 +81,6 @@ async function monitoring(workspaceId: string) {
 }
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   state.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
@@ -109,11 +104,6 @@ beforeAll(async () => {
   await seed('missing', { legacySessionIds: ['gone'] });
   await seed('corrupt', { legacySessionIds: { bad: true } });
 }, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 
 it('retires legacy fixers without visiting rows that cannot need retirement', async () => {
   const result = await retireLegacyRatchetSessions(createPRMonitoringTestServices());

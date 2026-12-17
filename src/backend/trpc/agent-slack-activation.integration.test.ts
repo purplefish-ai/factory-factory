@@ -1,9 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
 let createAgentManagement: typeof import('@/backend/orchestration/agents/agent-management.orchestrator').createAgentManagement;
 let agentRouter: typeof import('./agent.trpc').agentRouter;
@@ -11,7 +7,7 @@ let runtime: typeof import('@/backend/services/agent-definition');
 let workspace: typeof import('@/backend/services/workspace');
 let configService: typeof import('@/backend/services/config.service').configService;
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let projectId: string;
 let connectionId: string;
 let intakeEnabled: boolean;
@@ -68,7 +64,6 @@ function makeServices() {
   };
 }
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ agentRouter } = await vi.importActual<typeof import('./agent.trpc')>('./agent.trpc'));
   ({ createAgentManagement } = await vi.importActual<
     typeof import('@/backend/orchestration/agents/agent-management.orchestrator')
@@ -83,9 +78,6 @@ beforeAll(async () => {
     '@/backend/services/config.service'
   ));
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 beforeEach(async () => {
   await db.prisma.agentDefinition.deleteMany();
   await db.prisma.agentEvent.deleteMany();

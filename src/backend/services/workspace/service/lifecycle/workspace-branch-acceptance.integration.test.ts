@@ -1,24 +1,16 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let data: typeof import('./data.service').workspaceDataService;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ workspaceDataService: data } =
     await vi.importActual<typeof import('./data.service')>('./data.service'));
 }, 30_000);
 afterEach(async () => {
   await db.prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS reject_discovery_reset');
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 async function fixture() {
   const project = await db.prisma.project.create({

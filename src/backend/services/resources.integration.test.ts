@@ -2,13 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import {
   CIStatus,
   PRState,
@@ -18,7 +14,7 @@ import {
   WorkspaceStatus,
 } from '@prisma-gen/client';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let prisma: PrismaClient;
 
 let workspaceDataService: typeof import('@/backend/services/workspace').workspaceDataService;
@@ -35,7 +31,6 @@ let counter = 0;
 const tempRepoDirs = new Set<string>();
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   prisma = db.prisma;
 
   ({
@@ -68,10 +63,6 @@ afterEach(async () => {
   }
 
   vi.restoreAllMocks();
-});
-
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 function nextId(prefix: string): string {

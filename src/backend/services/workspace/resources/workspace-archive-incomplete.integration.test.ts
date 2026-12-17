@@ -1,25 +1,17 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let workspaceAccessor: typeof import('./workspace.accessor').workspaceAccessor;
 
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ workspaceAccessor } =
     await vi.importActual<typeof import('./workspace.accessor')>('./workspace.accessor'));
 }, 30_000);
 afterEach(async () => {
   await db.prisma.workspace.deleteMany();
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function createFailedWorkspace(initErrorMessage: string | null, archiveIncomplete = false) {

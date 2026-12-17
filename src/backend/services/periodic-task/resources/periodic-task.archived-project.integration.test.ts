@@ -1,15 +1,10 @@
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { afterEach, beforeAll, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let periodicTaskAccessor: typeof import('./periodic-task.accessor').periodicTaskAccessor;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   ({ periodicTaskAccessor } = await vi.importActual<typeof import('./periodic-task.accessor')>(
     './periodic-task.accessor'
   ));
@@ -18,9 +13,6 @@ afterEach(async () => {
   await db.prisma.periodicTaskExecution.deleteMany();
   await db.prisma.periodicTask.deleteMany();
   await clearIntegrationDatabase(db.prisma);
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 function createProject(slug: string) {
   return db.prisma.project.create({

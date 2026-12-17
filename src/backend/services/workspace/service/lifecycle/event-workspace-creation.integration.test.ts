@@ -1,12 +1,8 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { createLogger } from '@/backend/services/logger.service';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 
-let db: IntegrationDatabase;
+const db = useIntegrationDatabase();
 let service: InstanceType<typeof import('./creation.service').WorkspaceCreationService>;
 let projectId: string;
 const execution = {
@@ -32,7 +28,6 @@ const source = () => ({
   issue: { number: 12, url: 'https://github.com/org/repo/issues/12' },
 });
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
   const { WorkspaceCreationService } =
     await vi.importActual<typeof import('./creation.service')>('./creation.service');
   service = new WorkspaceCreationService({ logger: createLogger('test') });
@@ -46,9 +41,6 @@ beforeEach(async () => {
     data: { name: 'Repo', slug: 'repo', repoPath: '/repo', worktreeBasePath: '/worktrees' },
   });
   projectId = project.id;
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 it('creates one reserved workspace atomically with provenance and normal side tables under concurrent retries', async () => {
