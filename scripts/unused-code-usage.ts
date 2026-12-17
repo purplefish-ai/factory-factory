@@ -34,14 +34,25 @@ function site(file: string, node: ts.Node): string {
   return `${file}:${line}`;
 }
 
+function unwrap(expression: ts.Expression): ts.Expression {
+  while (
+    ts.isParenthesizedExpression(expression) ||
+    ts.isAsExpression(expression) ||
+    ts.isTypeAssertionExpression(expression) ||
+    ts.isSatisfiesExpression(expression) ||
+    ts.isNonNullExpression(expression)
+  ) {
+    expression = expression.expression;
+  }
+  return expression;
+}
+
 function isFunction(declaration: ts.Declaration) {
-  return (
-    ts.isFunctionDeclaration(declaration) ||
-    (ts.isVariableDeclaration(declaration) &&
-      declaration.initializer &&
-      (ts.isArrowFunction(declaration.initializer) ||
-        ts.isFunctionExpression(declaration.initializer)))
-  );
+  if (!ts.isVariableDeclaration(declaration) || !declaration.initializer) {
+    return ts.isFunctionDeclaration(declaration);
+  }
+  const value = unwrap(declaration.initializer);
+  return ts.isArrowFunction(value) || ts.isFunctionExpression(value);
 }
 
 function declarations(
@@ -162,7 +173,12 @@ export function collectUsage(root: string) {
     const role = consumer(file);
     function visit(node: ts.Node): void {
       // Imports and re-exports name bindings. Only their consumers are evidence of use.
-      if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) {
+      if (
+        ts.isImportDeclaration(node) ||
+        ts.isExportDeclaration(node) ||
+        (ts.isExportAssignment(node) && ts.isIdentifier(unwrap(node.expression))) ||
+        ts.isTypeNode(node)
+      ) {
         return;
       }
       if (ts.isIdentifier(node) || ts.isStringLiteral(node)) {

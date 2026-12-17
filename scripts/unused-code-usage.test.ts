@@ -64,6 +64,25 @@ it('groups value references by their consumers through aliases and barrels', () 
   ]);
 });
 
+it('distinguishes export bindings from executed default exports and unwraps typed functions', () => {
+  const findings = scan({
+    'src/actions.ts': `function action() {}
+      export default action;
+      export const wrapped = ((() => {}) as () => void) satisfies () => void;
+      export const other = (function () {});`,
+    'src/wired.ts': `export function start() {}
+      export default start();`,
+    'src/actions.test.ts': `import execute, { wrapped, other } from './actions';
+      import { start } from './wired';
+      execute(); wrapped(); other(); start();`,
+  });
+  expect(findings.map(({ definition }) => definition)).toEqual([
+    'src/actions.ts:1',
+    'src/actions.ts:3',
+    'src/actions.ts:4',
+  ]);
+});
+
 it('distinguishes public service methods by owner and counts references beyond direct calls', () => {
   const findings = scan({
     'src/backend/services/feature.ts': `class Feature {

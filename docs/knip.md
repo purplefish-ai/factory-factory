@@ -15,10 +15,10 @@ conventions in `scripts/check-unused-code.ts` and the reviewed inventory in
 
 ## Review test and story usage
 
-Run `pnpm check:unused-code:usage` for a JSON list of definitions and the file
-and line of each reference. This optional report exits successfully when it
-finds candidates. It leaves the reviewed inventory untouched and runs separately
-from `pnpm check`.
+Run `pnpm check:unused-code:usage` for a JSON list of candidate definitions and
+the locations of their resolved test and story references. This optional report
+exits successfully when it finds candidates. It leaves the reviewed inventory
+untouched and runs separately from `pnpm check`.
 
 The report scans the TypeScript project for exported functions in `src/`
 (including arrow functions) and public methods of named classes in
