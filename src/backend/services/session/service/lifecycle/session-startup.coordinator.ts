@@ -44,6 +44,7 @@ import {
   type SessionCodexAccountPort,
 } from '@/backend/services/session/service/providers/session-provider-account';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import { PENDING_PROVIDER_HISTORY_WORKFLOW } from '@/backend/services/session/types';
 import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { SessionStatus } from '@/shared/core';
@@ -716,23 +717,14 @@ export class SessionStartupCoordinator {
         );
       }
       await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
-      const isWorking = this.dependencies.runtimeManager.isSessionWorking(sessionId);
-      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        phase: isWorking ? 'running' : 'idle',
-        processState: 'alive',
-        activity: isWorking ? 'WORKING' : 'IDLE',
-        ...getAcpWorkState(this.dependencies.runtimeManager.getClient(sessionId)),
-        updatedAt: new Date().toISOString(),
-      });
+      this.publishReadyRuntime(sessionId);
       return { handle: existingAcp, dispatchableNotificationCount: 0 };
     }
 
-    this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-      phase: 'starting',
-      processState: 'alive',
-      activity: 'IDLE',
-      updatedAt: new Date().toISOString(),
-    });
+    this.dependencies.sessionDomainService.setRuntimeSnapshot(
+      sessionId,
+      SessionRuntimeMachine.starting('alive')
+    );
     const resolvedPreset =
       options.eventInitial || options.resumePolicy === 'require_existing'
         ? undefined
@@ -765,14 +757,7 @@ export class SessionStartupCoordinator {
           });
           await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
           options.assertCurrentSync?.();
-          const isWorking = this.dependencies.runtimeManager.isSessionWorking(sessionId);
-          this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-            phase: isWorking ? 'running' : 'idle',
-            processState: 'alive',
-            activity: isWorking ? 'WORKING' : 'IDLE',
-            ...getAcpWorkState(this.dependencies.runtimeManager.getClient(sessionId)),
-            updatedAt: new Date().toISOString(),
-          });
+          this.publishReadyRuntime(sessionId);
           return { handle, resolvedPreset, dispatchableNotificationCount };
         } catch (error) {
           if (requestsStartupCleanup(options)) {
@@ -786,17 +771,28 @@ export class SessionStartupCoordinator {
             );
           }
           if (this.canUpdateFailedStartupState(sessionId, startupOwnership, stopGeneration)) {
-            this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-              phase: 'error',
-              processState: 'stopped',
-              activity: 'IDLE',
-              errorMessage: `Failed to start agent: ${toErrorMessage(error)}`,
-              updatedAt: new Date().toISOString(),
-            });
+            this.dependencies.sessionDomainService.setRuntimeSnapshot(
+              sessionId,
+              SessionRuntimeMachine.failed(
+                'stopped',
+                `Failed to start agent: ${toErrorMessage(error)}`
+              )
+            );
           }
           throw error;
         }
       }
+    );
+  }
+
+  private publishReadyRuntime(sessionId: string): void {
+    const { sessionDomainService, runtimeManager } = this.dependencies;
+    sessionDomainService.setRuntimeSnapshot(
+      sessionId,
+      SessionRuntimeMachine.liveActivity({
+        working: runtimeManager.isSessionWorking(sessionId),
+        ...getAcpWorkState(runtimeManager.getClient(sessionId)),
+      })
     );
   }
 

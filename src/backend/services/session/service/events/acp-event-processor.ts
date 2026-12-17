@@ -14,6 +14,7 @@ import { toPublicProviderErrorMessage } from '@/backend/services/session/service
 import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
 import { sessionFileLogger } from '@/backend/services/session/service/logging/session-file-logger.service';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import { slashCommandCacheService } from '@/backend/services/session/service/store/slash-command-cache.service';
 import { isWorkspaceScopedCommandName } from '@/backend/services/session/service/store/slash-command-disk-scanner';
 import type {
@@ -224,39 +225,14 @@ export class AcpEventProcessor {
   ): void {
     this.thoughts.flush(sid);
     if (event.type === 'acp_task_status_changed') {
-      // Preserve terminal errors until retry. A provider limit can also be
-      // pending while other work runs. Surface it when that work finishes.
-      const runtime = this.sessionDomainService.getRuntimeSnapshot(sid);
-      const pendingRecovery = runtime.phase === 'running' && runtime.errorMessage;
-      if (runtime.phase === 'error' || pendingRecovery) {
-        const finished =
-          pendingRecovery && !event.active && !this.runtimeManager.isSessionWorking(sid);
-        this.sessionDomainService.setRuntimeSnapshot(sid, {
-          ...runtime,
-          ...(finished && { phase: 'error', activity: 'IDLE' }),
-          work: getAcpWorkState(this.runtimeManager.getClient(sid)).work,
-          updatedAt: new Date().toISOString(),
-        });
-        return;
-      }
-      const { work } = getAcpWorkState(this.runtimeManager.getClient(sid));
-      if (event.active || this.runtimeManager.isSessionWorking(sid)) {
-        if (work) {
-          this.sessionDomainService.markRunning(sid, work);
-        } else {
-          this.sessionDomainService.markRunning(sid);
-        }
-      } else if (work) {
-        this.sessionDomainService.setRuntimeSnapshot(sid, {
-          phase: 'idle',
-          processState: 'alive',
-          activity: 'IDLE',
-          work,
-          updatedAt: new Date().toISOString(),
-        });
-      } else {
-        this.sessionDomainService.markIdle(sid, 'alive');
-      }
+      const current = this.sessionDomainService.getRuntimeSnapshot(sid);
+      this.sessionDomainService.setRuntimeSnapshot(
+        sid,
+        SessionRuntimeMachine.activityChanged(current, {
+          working: event.active || this.runtimeManager.isSessionWorking(sid),
+          ...getAcpWorkState(this.runtimeManager.getClient(sid)),
+        })
+      );
       return;
     }
 

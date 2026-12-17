@@ -9,6 +9,7 @@ import type {
 } from '@/backend/services/session/service/bridges';
 import { getAcpWorkState } from '@/backend/services/session/service/events/session-work-state';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import type { AgentSessionRecord } from '@/backend/services/session/types';
 import type { WorkspaceStatus } from '@/shared/core';
 import {
@@ -17,7 +18,6 @@ import {
 } from '@/shared/session-runtime';
 import type { SessionContextService } from './session-context.service';
 import type { SessionLifecycleGate } from './session-lifecycle-gate';
-import { isStaleLoadingRuntime } from './session-runtime-state.helpers';
 import type {
   GetOrCreateSessionClientOptions,
   StartSessionOptions,
@@ -126,53 +126,17 @@ export class SessionLifecycleService {
   }
 
   getRuntimeSnapshot(sessionId: string): SessionRuntimeState {
-    const fallback = createInitialSessionRuntimeState();
-    const persisted = this.dependencies.sessionDomainService.getRuntimeSnapshot(sessionId);
-    const base = persisted ?? fallback;
-
-    const acpClient = this.dependencies.runtimeManager.getClient(sessionId);
-    if (acpClient) {
-      // A live process can outlast a failed prompt. The next prompt explicitly
-      // clears this error; background activity alone cannot turn it into success.
-      if (base.phase === 'error') {
-        return {
-          ...base,
-          processState: 'alive',
-          activity: 'IDLE',
-          work: getAcpWorkState(acpClient).work,
-        };
-      }
-      const isWorking = this.dependencies.runtimeManager.isSessionWorking(sessionId);
-      return {
-        // Installing a live handle precedes startup configuration and persistence.
-        // No prompt in flight during that window does not mean startup is finished.
-        phase: isWorking ? 'running' : base.phase === 'starting' ? 'starting' : 'idle',
-        processState: 'alive',
-        activity: isWorking ? 'WORKING' : 'IDLE',
-        ...getAcpWorkState(acpClient),
-        updatedAt: base.updatedAt,
-      };
-    }
-
-    if (this.dependencies.runtimeManager.isStopInProgress(sessionId)) {
-      return {
-        ...base,
-        phase: 'stopping',
-        updatedAt: base.updatedAt,
-      };
-    }
-
-    if (isStaleLoadingRuntime(base)) {
-      return {
-        ...base,
-        phase: 'idle',
-        processState: 'stopped',
-        activity: 'IDLE',
-        updatedAt: base.updatedAt,
-      };
-    }
-
-    return base;
+    const { runtimeManager, sessionDomainService } = this.dependencies;
+    const current =
+      sessionDomainService.getRuntimeSnapshot(sessionId) ?? createInitialSessionRuntimeState();
+    const handle = runtimeManager.getClient(sessionId);
+    return SessionRuntimeMachine.project(current, {
+      stopping: runtimeManager.isStopInProgress(sessionId),
+      live: handle && {
+        working: runtimeManager.isSessionWorking(sessionId),
+        ...getAcpWorkState(handle),
+      },
+    });
   }
 
   isSessionStopping(sessionId: string): boolean {

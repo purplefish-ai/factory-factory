@@ -11,6 +11,7 @@ import type { EventSessionAuthority } from '@/backend/services/session/service/e
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
+import { SessionRuntimeMachine } from '@/backend/services/session/service/store/session-runtime-machine';
 import {
   SessionLifecycleEventKind,
   SessionLifecycleEventReason,
@@ -173,12 +174,10 @@ export class SessionTerminationCoordinator {
         this.dependencies.acpEventProcessor.getWorkspaceId(sessionId) ??
         (await this.loadSessionForStop(sessionId))?.workspaceId;
       this.dependencies.scope.beginTeardown(sessionId, 'stop');
-      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        ...this.dependencies.getRuntimeSnapshot(sessionId),
-        phase: 'stopping',
-        activity: 'IDLE',
-        updatedAt: new Date().toISOString(),
-      });
+      this.dependencies.sessionDomainService.setRuntimeSnapshot(
+        sessionId,
+        SessionRuntimeMachine.stopRequested(this.dependencies.getRuntimeSnapshot(sessionId))
+      );
       this.dependencies.scope.quiesce(sessionId);
       try {
         await this.dependencies.runtimeManager.stopAndQuiesce(sessionId);
@@ -190,12 +189,10 @@ export class SessionTerminationCoordinator {
       } finally {
         this.finalizeOrphanedToolCalls(sessionId, 'idle_suspend');
         await this.updateStoppedSessionState(sessionId);
-        this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-          phase: 'idle',
-          processState: 'stopped',
-          activity: 'IDLE',
-          updatedAt: new Date().toISOString(),
-        });
+        this.dependencies.sessionDomainService.setRuntimeSnapshot(
+          sessionId,
+          SessionRuntimeMachine.idle('stopped')
+        );
         this.markWorkspaceSessionIdleOnStop(workspaceId, sessionId);
         this.dependencies.scope.settle(sessionId, 'stop');
       }
@@ -319,13 +316,10 @@ export class SessionTerminationCoordinator {
       completeEvent({ persisted: false });
     }
 
-    const current = this.dependencies.getRuntimeSnapshot(sessionId);
-    this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-      ...current,
-      phase: 'stopping',
-      activity: 'IDLE',
-      updatedAt: new Date().toISOString(),
-    });
+    this.dependencies.sessionDomainService.setRuntimeSnapshot(
+      sessionId,
+      SessionRuntimeMachine.stopRequested(this.dependencies.getRuntimeSnapshot(sessionId))
+    );
 
     this.dependencies.scope.quiesce(sessionId);
 
@@ -343,12 +337,10 @@ export class SessionTerminationCoordinator {
     } finally {
       this.finalizeOrphanedToolCalls(sessionId, 'session_stop');
       await this.updateStoppedSessionState(sessionId);
-      this.dependencies.sessionDomainService.setRuntimeSnapshot(sessionId, {
-        phase: 'idle',
-        processState: 'stopped',
-        activity: 'IDLE',
-        updatedAt: new Date().toISOString(),
-      });
+      this.dependencies.sessionDomainService.setRuntimeSnapshot(
+        sessionId,
+        SessionRuntimeMachine.idle('stopped')
+      );
       this.markWorkspaceSessionIdleOnStop(workspaceId, sessionId);
       this.dependencies.scope.settle(sessionId, 'stop');
 

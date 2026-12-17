@@ -418,9 +418,9 @@ describe('AcpEventProcessor assistant text streaming', () => {
 
   it('writes a pending thought after 25 ms, or before a runtime event that comes sooner', () => {
     const deps = makeDeps();
-    const markRunning = vi.fn();
+    const setRuntimeSnapshot = vi.fn();
     Object.assign(deps.sessionDomainService, {
-      markRunning,
+      setRuntimeSnapshot,
       getRuntimeSnapshot: vi.fn().mockReturnValue({ phase: 'running' }),
     });
     const processor = new AcpEventProcessor(deps);
@@ -437,7 +437,7 @@ describe('AcpEventProcessor assistant text streaming', () => {
     onAcpEvent?.('sid', { type: 'acp_task_status_changed', active: true });
     expect(emitDelta).toHaveBeenCalledTimes(2);
     expect(emitDelta.mock.invocationCallOrder[1]).toBeLessThan(
-      markRunning.mock.invocationCallOrder[0] ?? 0
+      setRuntimeSnapshot.mock.invocationCallOrder[0] ?? 0
     );
   });
 

@@ -75,7 +75,7 @@ describe('SessionRuntimeMachine', () => {
     expect(store.runtime.work).toEqual(work);
   });
 
-  it('clears cached work for the alive working error payload produced by markError', () => {
+  it('clears cached work for a legacy alive working error payload', () => {
     const machine = new SessionRuntimeMachine(
       () => undefined,
       () => '2026-02-09T00:00:00.000Z'
