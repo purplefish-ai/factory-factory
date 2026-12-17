@@ -65,30 +65,6 @@ function createCaller(
   requestTrust?: Context['requestTrust'],
   releaseCheck = { enabled: true, registryUrl: 'https://registry.npmjs.org' }
 ) {
-  const rateLimiter = {
-    getApiUsageStats: vi.fn(() => ({
-      requestsLastMinute: 2,
-      requestsLastHour: 20,
-      totalRequests: 200,
-      queueDepth: 0,
-      isRateLimited: false,
-    })),
-    updateConfig: vi.fn(),
-    getConfig: vi.fn(() => ({
-      claudeRequestsPerMinute: 10,
-      claudeRequestsPerHour: 100,
-    })),
-    getUsageByAgent: vi.fn(
-      () =>
-        new Map([
-          ['agent-1', 42],
-          ['agent-2', 7],
-        ])
-    ),
-    getUsageByTopLevelTask: vi.fn(() => new Map([['task-1', 11]])),
-    resetUsageStats: vi.fn(),
-  };
-
   const sessionLifecycleService = {
     stopSession: vi.fn(async () => undefined),
   };
@@ -162,7 +138,6 @@ function createCaller(
         serverInstanceService: {
           getPort: () => 3111,
         },
-        rateLimiter,
         cliHealthService,
         acpRuntimeManager,
         terminalService,
@@ -204,7 +179,6 @@ function createCaller(
 
   return {
     caller,
-    rateLimiter,
     sessionLifecycleService,
     cliHealthService,
     acpRuntimeManager,
@@ -286,16 +260,12 @@ describe('adminRouter', () => {
     });
   });
 
-  it('returns server info and system stats', async () => {
+  it('returns server info', async () => {
     const { caller } = createCaller();
     await expect(caller.getServerInfo()).resolves.toEqual({
       backendPort: 3111,
       environment: 'test',
       version: '0.3.6',
-    });
-    await expect(caller.getSystemStats()).resolves.toEqual({
-      apiUsage: expect.objectContaining({ totalRequests: 200 }),
-      environment: 'test',
     });
   });
 
@@ -329,43 +299,6 @@ describe('adminRouter', () => {
 
     await expect(caller.getHostMetrics({ after })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     expect(hostMetricsService.getHistoryAfter).not.toHaveBeenCalled();
-  });
-
-  it('updates and reports rate limiting data', async () => {
-    const { caller, rateLimiter } = createCaller();
-
-    await expect(
-      caller.updateRateLimits({
-        claudeRequestsPerMinute: 33,
-        claudeRequestsPerHour: 333,
-      })
-    ).resolves.toEqual({
-      success: true,
-      newConfig: {
-        claudeRequestsPerMinute: 10,
-        claudeRequestsPerHour: 100,
-      },
-    });
-    expect(rateLimiter.updateConfig).toHaveBeenCalledWith({
-      claudeRequestsPerMinute: 33,
-      claudeRequestsPerHour: 333,
-    });
-
-    await expect(caller.getApiUsageByAgent()).resolves.toEqual({
-      byAgent: {
-        'agent-1': 42,
-        'agent-2': 7,
-      },
-      byTopLevelTask: {
-        'task-1': 11,
-      },
-    });
-
-    await expect(caller.resetApiUsageStats()).resolves.toEqual({
-      success: true,
-      message: 'API usage statistics reset',
-    });
-    expect(rateLimiter.resetUsageStats).toHaveBeenCalledTimes(1);
   });
 
   it('handles health checks, decision-log export, data import/export, and session stop', async () => {

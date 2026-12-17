@@ -510,7 +510,7 @@ describe('HTTP and WebSocket application context injection', () => {
           `
             import runtimeDefault from '@/backend/services/session';
             import * as orchestration from '@/backend/orchestration/workspace-lifecycle/reconciliation.service';
-            import '@/backend/services/rate-limiter.service';
+            import '@/backend/services/job-runner.service';
             import database from '${absoluteDatabasePath}';
           `
         )
@@ -520,7 +520,7 @@ describe('HTTP and WebSocket application context injection', () => {
           'src/backend/orchestration/workspace-lifecycle/reconciliation.service',
           '*'
         ),
-        importViolation('src/backend/services/rate-limiter.service', 'side-effect'),
+        importViolation('src/backend/services/job-runner.service', 'side-effect'),
         importViolation('src/backend/db', 'default'),
       ]);
     });

@@ -31,16 +31,6 @@ export interface LoggerConfig {
 }
 
 /**
- * Rate limiter configuration
- */
-export interface RateLimiterConfig {
-  claudeRequestsPerMinute: number;
-  claudeRequestsPerHour: number;
-  maxQueueSize: number;
-  queueTimeoutMs: number;
-}
-
-/**
  * CORS configuration
  */
 export interface CorsConfig {
@@ -158,9 +148,6 @@ interface SystemConfig {
   // Logger settings
   logger: LoggerConfig;
 
-  // Rate limiter settings
-  rateLimiter: RateLimiterConfig;
-
   // CORS settings
   cors: CorsConfig;
 
@@ -194,18 +181,6 @@ function buildLoggerConfig(nodeEnv: string, env: ConfigEnv): LoggerConfig {
     level: env.LOG_LEVEL,
     prettyPrint: nodeEnv !== 'production',
     serviceName: env.SERVICE_NAME,
-  };
-}
-
-/**
- * Build rate limiter configuration from environment
- */
-function buildRateLimiterConfig(env: ConfigEnv): RateLimiterConfig {
-  return {
-    claudeRequestsPerMinute: env.CLAUDE_RATE_LIMIT_PER_MINUTE,
-    claudeRequestsPerHour: env.CLAUDE_RATE_LIMIT_PER_HOUR,
-    maxQueueSize: env.RATE_LIMIT_QUEUE_SIZE,
-    queueTimeoutMs: env.RATE_LIMIT_QUEUE_TIMEOUT_MS,
   };
 }
 
@@ -334,9 +309,6 @@ function loadSystemConfig(): SystemConfig {
 
     // Logger settings
     logger: buildLoggerConfig(nodeEnv, env),
-
-    // Rate limiter settings
-    rateLimiter: buildRateLimiterConfig(env),
 
     // CORS settings
     cors: buildCorsConfig(env),
@@ -677,13 +649,6 @@ class ConfigService {
   /** Get pull request discovery limits. */
   getPRDiscoveryLimits(): PRDiscoveryLimits {
     return { ...this.config.prDiscovery };
-  }
-
-  /**
-   * Get rate limiter configuration
-   */
-  getRateLimiterConfig(): RateLimiterConfig {
-    return { ...this.config.rateLimiter };
   }
 
   /**

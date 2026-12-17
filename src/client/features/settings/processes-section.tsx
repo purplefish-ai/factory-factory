@@ -193,7 +193,8 @@ export function ProcessesSectionSkeleton() {
       description={PROCESSES_DESCRIPTION}
       contentClassName="space-y-6"
     >
-      <div className="space-y-3">
+      <div role="status" className="space-y-3">
+        <span className="sr-only">Loading active processes</span>
         <Skeleton className="h-5 w-48" />
         <div className="border rounded-md p-4 space-y-3">
           <Skeleton className="h-8 w-full" />

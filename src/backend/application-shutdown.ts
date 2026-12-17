@@ -38,7 +38,6 @@ export type ShutdownGraph = {
     readonly portShareService: { cleanup(): Promise<void> };
     readonly sessionFileLogger: { cleanup(): void };
     readonly acpTraceLogger: { cleanup(): void };
-    readonly rateLimiter: { stop(): Promise<void> };
     readonly workspaceGitStateService: { stop(): void };
   };
   readonly lifecycle: {
@@ -143,7 +142,6 @@ export function createShutdownPlan(
     { name: 'port-shares', stop: () => services.portShareService.cleanup() },
     { name: 'session-file-logger', stop: () => services.sessionFileLogger.cleanup() },
     { name: 'acp-trace-logger', stop: () => services.acpTraceLogger.cleanup() },
-    { name: 'rate-limiter', stop: () => services.rateLimiter.stop() },
     // Every drain is already under way, so waiting on them here costs only the
     // slowest; these edges just keep the orderings that matter. The event
     // collector keeps projecting until the PR poll has settled.

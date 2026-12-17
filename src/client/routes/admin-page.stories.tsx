@@ -31,7 +31,7 @@ export const GeneralWhileDiagnosticsPending: Story = {
     trpc: {
       handlers: {
         'userSettings.get': () => ({ preferredIde: 'cursor' }),
-        'admin.getSystemStats': () => STORY_TRPC_PENDING,
+        'admin.getServerInfo': () => STORY_TRPC_PENDING,
         'admin.getActiveProcesses': () => STORY_TRPC_PENDING,
       },
     },
@@ -58,7 +58,7 @@ export const SystemBackendUnavailable: Story = {
   parameters: {
     trpc: {
       handlers: {
-        'admin.getSystemStats': () => {
+        'admin.getServerInfo': () => {
           throw new Error('Service unavailable');
         },
         'admin.getActiveProcesses': () => {
@@ -70,7 +70,7 @@ export const SystemBackendUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('link', { name: 'System' }));
-    await expect(await canvas.findByText("Couldn't load API usage")).toBeVisible();
+    await expect(await canvas.findByText("Couldn't load app info")).toBeVisible();
     await expect(await canvas.findByText("Couldn't load active processes")).toBeVisible();
     await expect(canvas.getByRole('link', { name: 'General' })).toBeVisible();
   },
@@ -80,7 +80,7 @@ export const SystemPending: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('link', { name: 'System' }));
-    await expect(await canvas.findByText('Loading API usage…')).toBeVisible();
+    await expect(await canvas.findByRole('status')).toHaveTextContent('Loading active processes');
     await expect(canvas.getByRole('link', { name: 'General' })).toBeVisible();
   },
 };

@@ -156,7 +156,12 @@ export const NoOrphanedWorktrees: Story = {
 };
 
 export const AppInfo: Story = {
-  render: () => <AppInfoView query={loadedStoryQuery({ backendPort: 3001 })} frontendPort="5173" />,
+  render: () => (
+    <AppInfoView
+      query={loadedStoryQuery({ backendPort: 3001, environment: 'development' })}
+      frontendPort="5173"
+    />
+  ),
 };
 
 const factoryConfigViewProps = {

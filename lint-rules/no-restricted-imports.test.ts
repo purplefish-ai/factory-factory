@@ -64,7 +64,7 @@ function lintWith(restriction: unknown, fixtures: Record<string, string>) {
     .diagnostics.map(({ filename, code }) => [filename, code]);
 }
 
-describe('settings section card exceptions', () => {
+it('keeps the settings card header restriction free of exceptions', () => {
   const exceptedFiles = overridesWithRestriction
     .filter(
       (override) =>
@@ -75,15 +75,7 @@ describe('settings section card exceptions', () => {
     )
     .flatMap((override) => override.files);
 
-  it('lets only the stat tiles build card headers', () => {
-    expect(exceptedFiles).toEqual(['src/client/features/settings/stat-card.tsx']);
-  });
-
-  it.each(exceptedFiles)('%s still needs its exception', (file) => {
-    expect(readFileSync(join(repositoryRoot, file), 'utf8')).toMatch(
-      /\b(?:CardHeader|CardTitle|CardDescription|CardAction)\b[^;]*from '@\/components\/ui\/card'/
-    );
-  });
+  expect(exceptedFiles).toEqual([]);
 });
 
 describe('settings section card restriction', () => {

@@ -77,7 +77,6 @@ export function createServer(application: Application, requestedPort?: number): 
     periodicTaskService,
     portShareService,
     ratchetService,
-    rateLimiter,
     reconciliationService,
     runScriptStateMachine,
     schedulerService,
@@ -419,7 +418,6 @@ export function createServer(application: Application, requestedPort?: number): 
       return;
     }
     reconciliationService.startPeriodicCleanup();
-    rateLimiter.start();
     schedulerService.start();
     await ratchetService.start();
     if (cleanupStarted) {

@@ -91,10 +91,6 @@ export const infrastructureServiceRegistry = {
     fileName: 'rate-limit-backoff.ts',
     description: 'Shared API rate-limit retry policy',
   },
-  'rate-limiter.service': {
-    fileName: 'rate-limiter.service.ts',
-    description: 'Process-wide API request rate limiting',
-  },
   'server-instance.service': {
     fileName: 'server-instance.service.ts',
     description: 'Active HTTP server instance state',

@@ -118,7 +118,6 @@ import { cleanupOldLogFiles, createLogger, getLogFilePath } from './services/log
 import { periodicTaskService } from './services/periodic-task';
 import { type PortShareService, portShareService } from './services/port-share';
 import { findAvailablePort } from './services/port.service';
-import { rateLimiter } from './services/rate-limiter.service';
 import {
   createRunScriptService,
   FactoryConfigService,
@@ -303,7 +302,6 @@ export type ApplicationServices = BridgeServices & {
   };
   portShareService: PortShareService;
   hostMetricsService: HostMetricsService;
-  rateLimiter: typeof rateLimiter;
   runScriptConfigPersistenceService: typeof runScriptConfigPersistenceService;
   runScriptService: RunScriptService;
   runScriptStateMachine: typeof runScriptStateMachine;
@@ -591,7 +589,6 @@ export function createDefaultApplicationDependencies(): ApplicationDependencies 
     workspacePrRecovery: createWorkspacePrRecovery(() => services),
     prObservationService,
     ratchetService: createRatchetService(() => services),
-    rateLimiter,
     workspaceInitQueue,
     getWorkspaceInitQueuePosition,
     expectWorkspaceSlotRequest,

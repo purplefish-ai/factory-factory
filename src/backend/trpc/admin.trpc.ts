@@ -81,20 +81,6 @@ export const adminRouter = router({
   }),
 
   /**
-   * Get system statistics
-   */
-  getSystemStats: publicProcedure.query(({ ctx }) => {
-    const { configService, rateLimiter } = ctx.appContext.services;
-    const apiUsage = rateLimiter.getApiUsageStats();
-    const config = configService.getSystemConfig();
-
-    return {
-      apiUsage,
-      environment: config.nodeEnv,
-    };
-  }),
-
-  /**
    * Recent whole-machine CPU and memory load, oldest first, for the header
    * sparkline. A poll passes the time of its newest sample as `after` and gets
    * only what is new, unless that sample has left the window.
@@ -146,53 +132,6 @@ export const adminRouter = router({
         })),
       };
     }),
-
-  /**
-   * Update rate limiter configuration
-   */
-  updateRateLimits: publicProcedure
-    .input(
-      z.object({
-        claudeRequestsPerMinute: z.number().optional(),
-        claudeRequestsPerHour: z.number().optional(),
-      })
-    )
-    .mutation(({ ctx, input }) => {
-      const { rateLimiter } = ctx.appContext.services;
-      const logger = getLogger(ctx);
-
-      logger.info('Updating rate limits', input);
-
-      rateLimiter.updateConfig(input);
-
-      return {
-        success: true,
-        newConfig: rateLimiter.getConfig(),
-      };
-    }),
-
-  /**
-   * Get API usage by agent
-   */
-  getApiUsageByAgent: publicProcedure.query(({ ctx }) => {
-    const { rateLimiter } = ctx.appContext.services;
-    const usageByAgent = rateLimiter.getUsageByAgent();
-    const usageByTopLevelTask = rateLimiter.getUsageByTopLevelTask();
-
-    return {
-      byAgent: Object.fromEntries(usageByAgent),
-      byTopLevelTask: Object.fromEntries(usageByTopLevelTask),
-    };
-  }),
-
-  /**
-   * Reset API usage statistics
-   */
-  resetApiUsageStats: publicProcedure.mutation(({ ctx }) => {
-    const { rateLimiter } = ctx.appContext.services;
-    rateLimiter.resetUsageStats();
-    return { success: true, message: 'API usage statistics reset' };
-  }),
 
   /**
    * Check CLI dependencies health (Claude CLI, GitHub CLI).
