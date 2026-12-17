@@ -76,6 +76,7 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   NEEDS_PLAN_APPROVAL: KanbanColumn.WAITING,
   NEEDS_ANSWER: KanbanColumn.WAITING,
   TURN_ACTION: KanbanColumn.WAITING,
+  ANSWER_AVAILABLE: KanbanColumn.WAITING,
   SESSION_ERROR: KanbanColumn.WAITING,
   SETUP_FAILED: KanbanColumn.WAITING,
   ARCHIVE_INCOMPLETE: KanbanColumn.WAITING,
@@ -86,7 +87,6 @@ export const KANBAN_COLUMN_BY_STATUS_REASON_CODE: Record<
   UNMERGED_CHANGES: KanbanColumn.WAITING,
 
   // No outstanding action. Archive safety is checked separately.
-  ANSWER_AVAILABLE: KanbanColumn.DONE,
   IDLE: KanbanColumn.DONE,
   MERGED: KanbanColumn.DONE,
   PR_CLOSED: KanbanColumn.DONE,

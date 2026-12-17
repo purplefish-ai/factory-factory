@@ -1,7 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { z } from 'zod';
 import { usePersistedState } from '@/client/hooks/use-persisted-state';
-import { type AttentionRow, visiblePendingRequestType } from '@/client/lib/workspace-attention';
+import {
+  type AttentionRow,
+  isTurnHandoff,
+  visiblePendingRequestType,
+} from '@/client/lib/workspace-attention';
 import {
   findWorkspaceSessionRuntimeError,
   selectActionSession,
@@ -28,7 +32,7 @@ function receipt(row: AttentionRow | undefined, chat?: string | null) {
       id: request ? ['request', request.requestId, request.timestamp] : [code, row.waitingSince],
     };
   }
-  if (code === 'TURN_ACTION') {
+  if (isTurnHandoff(code)) {
     const session = selectActionSession(candidates);
     const action = session?.inferredAction;
     return session && action

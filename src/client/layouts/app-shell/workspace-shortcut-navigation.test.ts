@@ -163,7 +163,7 @@ it('links to the source reply without embedding its contents', () => {
   );
 });
 
-it('links Done to a human-facing answer and skips informational replies in attention navigation', () => {
+it('opens and dismisses the answer in Needs attention without consuming a sibling confirmation', () => {
   const answer: SessionSummary = {
     ...session('answer', 'async'),
     pendingRequestType: null,
@@ -190,12 +190,12 @@ it('links Done to a human-facing answer and skips informational replies in atten
   const row: ServerWorkspace = {
     ...waiting,
     pendingRequestType: null,
-    kanbanColumn: 'DONE',
+    kanbanColumn: 'WAITING',
     statusReason: {
       code: 'ANSWER_AVAILABLE',
-      needsUser: false,
-      label: 'Answer available',
-      tone: 'neutral',
+      needsUser: true,
+      label: 'Report ready',
+      tone: 'attention',
     },
     sessionSummaries: [confirmation, answer],
   };
@@ -204,6 +204,25 @@ it('links Done to a human-facing answer and skips informational replies in atten
     sessionId: 'answer',
     messageId: 'report',
   });
+  expect(getAdjacentAttentionTarget([row], undefined, null)).toEqual(getWorkspaceTarget(row));
+  expect(attentionDismissal(row)).toEqual({ sessionId: 'answer', turnId: 'turn', key: null });
+  expect(attentionDismissal(row, 'other')).toBeNull();
+  const sibling: SessionSummary = {
+    ...answer,
+    sessionId: 'other',
+    inferredAction: {
+      ...answer.inferredAction!,
+      turnId: 'another',
+      sourceMessageId: 'other-report',
+    },
+  };
+  const rows = [{ ...row, sessionSummaries: [confirmation, answer, sibling] }];
+  expect(getAdjacentAttentionTarget(rows, 'a', 'answer')).toEqual({
+    workspaceId: 'a',
+    sessionId: 'other',
+    messageId: 'other-report',
+  });
+  expect(getAdjacentAttentionTarget(rows, 'a', 'other')).toEqual(getWorkspaceTarget(row));
   const stale: ServerWorkspace = {
     ...row,
     kanbanColumn: 'WAITING',

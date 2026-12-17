@@ -67,13 +67,26 @@ export function compareDoneEntry(a: AttentionRow, b: AttentionRow) {
   return entered(b) - entered(a) || compareCreated(a, b);
 }
 
+export function isTurnHandoff(code: AttentionRow['statusReason']['code']) {
+  return code === 'TURN_ACTION' || code === 'ANSWER_AVAILABLE';
+}
+
+export function matchesTurnHandoff(
+  code: AttentionRow['statusReason']['code'],
+  action: SessionSummary['inferredAction']
+) {
+  if (!action) {
+    return false;
+  }
+  return action.kind === 'reply' ? code === 'ANSWER_AVAILABLE' : code === 'TURN_ACTION';
+}
+
 function attentionTime(row: AttentionRow) {
   const pending = visiblePendingRequestType(row);
   const request = pending ? selectPendingSession(row.sessionSummaries ?? [])?.pendingTarget : null;
-  const actionTime =
-    row.statusReason?.code === 'TURN_ACTION'
-      ? selectActionSession(row.sessionSummaries ?? [])?.inferredAction?.timestamp
-      : undefined;
+  const actionTime = isTurnHandoff(row.statusReason?.code)
+    ? selectActionSession(row.sessionSummaries ?? [])?.inferredAction?.timestamp
+    : undefined;
   // On a cold start an older status may have no observed transition. Creation
   // time is stable, even as new progress messages and Git updates arrive.
   return time(request?.timestamp ?? actionTime ?? row.waitingSince, time(row.createdAt, 0));
@@ -105,11 +118,13 @@ export function attentionDismissal(row: AttentionRow, chat?: string | null) {
   if (!owner) {
     return null;
   }
-  if (row.statusReason.code === 'TURN_ACTION' && owner.inferredAction?.kind === 'reply') {
-    return null;
-  }
   const turnId = owner.inferredAction?.turnId ?? null;
-  if (row.statusReason.code === 'TURN_ACTION' ? !turnId : !key) {
+  const code = row.statusReason.code;
+  if (isTurnHandoff(code)) {
+    if (!turnId || !matchesTurnHandoff(code, owner.inferredAction)) {
+      return null;
+    }
+  } else if (!key) {
     return null;
   }
   return { sessionId: owner.sessionId, turnId, key };

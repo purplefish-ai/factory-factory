@@ -8,13 +8,15 @@ blue dot in this browser and leaves the item in place.
 
 - **Needs attention** lists the oldest handoffs first. Look here for questions,
   approvals, decisions, errors, changes without a PR and PRs you need to act on.
-  A glowing waveform means the agent is still working.
+  If you asked for an explanation or audit and there’s no PR or change to
+  review, the answer stays here until you reply or mark it done. Select **Read
+  answer** on the card to open the original chat. A glowing waveform means the
+  agent is still working.
 - **Working** includes active turns, pending CI, required outside review and
   scheduled continuations. A running dev server alone doesn’t count. Questions
   and approvals take priority. An answer stays here while the agent monitors CI,
   runs subagents or pursues an active goal.
-- **Done** holds completed work, including informational answers. Select
-  **Answer available** to read the reply in its original chat. The newest
+- **Done** holds completed work, including answers you marked done. The newest
   completed workspace comes first. Expand Done in the sidebar to see past
   conversations. Sending another prompt reopens a workspace.
 

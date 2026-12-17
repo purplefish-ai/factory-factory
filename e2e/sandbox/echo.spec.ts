@@ -27,9 +27,38 @@ test('a user creates a workspace and gets the scripted agent reply', async ({ pa
   await expect(conversation.getByText(message, { exact: true })).toHaveCount(2);
 });
 
-test('a reply is available in Done and new changes can be marked done and restored', async ({
+test('a standalone answer needs attention until marked done and a follow-up reopens it', async ({
   page,
 }) => {
+  await openBoard(page, readSandbox());
+  await launchWorkspace(page, 'Auditwren findings', /auditwren/i);
+  const row = page
+    .locator('[data-sidebar="content"]')
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('link', { name: /auditwren/i }),
+    });
+  const link = row.getByRole('link');
+  const check = row.getByRole('button', { name: 'Mark done' });
+  await expect(link).toHaveAttribute('href', /&message=/, { timeout: 30_000 });
+  const original = await link.evaluate((a: HTMLAnchorElement) => a.pathname + a.search);
+  await expect(row.getByRole('img', { name: 'Needs attention', exact: true })).toBeVisible();
+  await link.click();
+  await expect(page).toHaveURL(/&message=/);
+  await check.click();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(link).toHaveAttribute('href', original);
+  await check.click();
+  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible();
+  await sendMessage(page, 'What else did you find?');
+  await expect(link).toHaveAttribute('href', /&message=/, { timeout: 30_000 });
+  await expect(link).not.toHaveAttribute('href', original);
+  await expect(check).toBeVisible();
+});
+
+test('new changes can be marked done and restored', async ({ page }) => {
   await openBoard(page, readSandbox());
   await launchWorkspace(page, 'Inboxlark report', /inboxlark/i);
   const row = page
@@ -47,10 +76,6 @@ test('a reply is available in Done and new changes can be marked done and restor
   }
   const check = row.getByRole('button', { name: 'Mark done' });
   await expect(row.getByRole('link')).toHaveAttribute('href', /&message=/, { timeout: 30_000 });
-  await expect(row.getByRole('img', { name: 'Done', exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-  await expect(check).toHaveCount(0);
   await requestChangeReview();
   await expect(check).toBeVisible({ timeout: 30_000 });
   await row.getByRole('link').click();

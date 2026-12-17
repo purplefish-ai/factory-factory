@@ -18,10 +18,8 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   const finch = page.getByRole('link', { name: /Keyfinch/i });
   const heron = page.getByRole('link', { name: /Keyheron/i });
-  // Answers enter Done newest first, with links to the replies.
+  // Answers enter Needs attention oldest first, with links to the replies.
   const sidebar = page.locator('[data-sidebar="content"]');
-  await expect(heron).toHaveAttribute('href', /&message=/);
-  await sidebar.getByRole('button', { name: 'Done', exact: true }).click();
   await composer.focus();
   await expect(finch).toHaveAttribute('href', /&message=/);
   await expect(heron).toHaveAttribute('href', /&message=/);
@@ -31,7 +29,7 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
     node.scrollTop = 0;
   });
   await expect(composer).toBeFocused();
-  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowUp');
   await expect(page).toHaveURL((url) => url.pathname === first && url.searchParams.has('message'));
   await expect(finch).toBeInViewport();
   await expect(composer).toBeFocused();
@@ -49,32 +47,36 @@ test('page in sidebar order from the composer, keep drafts and visit a question'
   const resizeSidebar = page.getByRole('button', { name: 'Resize sidebar' });
   await page.keyboard.press('Control+b');
   await expect(resizeSidebar).toHaveCount(0);
-  await page.keyboard.press('Alt+ArrowUp');
+  await page.keyboard.press('Alt+ArrowDown');
   await expect(finch).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Control+b');
   await expect(resizeSidebar).toBeVisible();
   // Option arrows must keep working both while editing and after a draft is restored.
-  await page.keyboard.press('Alt+ArrowUp');
+  await page.keyboard.press('Alt+ArrowDown');
   await expect(page).toHaveURL((url) => url.pathname === second && url.searchParams.has('message'));
   await expect(heron).toHaveAttribute('aria-current', 'page');
   await expect(composer).toBeFocused();
   await page.getByRole('tab', { name: 'Terminal 1', exact: true }).click();
   await page.getByRole('application', { name: 'Terminal' }).click();
   await expect(page.locator('.xterm-helper-textarea')).toBeFocused();
-  await page.keyboard.press('Alt+ArrowDown');
+  await page.keyboard.press('Alt+ArrowUp');
   await expect(page).toHaveURL((url) => url.pathname === first && url.searchParams.has('message'));
   await expect(composer).toHaveValue('Draft one');
   await expect(composer).toBeFocused();
-  await page.keyboard.press('Alt+ArrowUp');
+  await page.keyboard.press('Alt+ArrowDown');
   await expect(heron).toHaveAttribute('aria-current', 'page');
-  await page.keyboard.press('Shift+ArrowDown');
+  await page.keyboard.press('Shift+ArrowUp');
   await expect(composer).toHaveValue('Draft one');
   await sendMessage(page, 'ff-scenario:async-question');
   await expect(page.getByRole('form')).toBeVisible({ timeout: 30_000 });
   await expect(finch).toHaveAttribute('href', /&request=/);
 
   // Hold a turn in Working between the question in Needs attention and Heron in Done.
-  await sidebar.getByRole('button', { name: 'Done', exact: true }).click();
+  await sidebar
+    .getByRole('listitem')
+    .filter({ has: heron })
+    .getByRole('button', { name: 'Mark done' })
+    .click();
   await expect(heron).toHaveCount(0);
   await page.getByRole('link', { name: 'Board', exact: true }).click();
   const conversation = await launchWorkspace(page, 'Keywren third', /Keywren/i);
