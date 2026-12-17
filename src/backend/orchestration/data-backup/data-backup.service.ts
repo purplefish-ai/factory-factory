@@ -74,7 +74,7 @@ import {
   recordStoppedProcess,
   type InertImportReport,
 } from './data-backup-runtime';
-import { importUserSettings } from './data-backup-user-settings';
+import { importUserSettings, portableUserSettings } from './data-backup-user-settings';
 
 type TransactionClient = DataBackupTransactionClient;
 
@@ -745,45 +745,8 @@ class DataBackupService {
         })),
         userSettings: userSettings
           ? {
-              preferredIde: userSettings.preferredIde,
-              customIdeCommand: userSettings.customIdeCommand,
-              newProjectDirectory: userSettings.newProjectDirectory,
-              playSoundOnComplete: userSettings.playSoundOnComplete,
-              childWorkspacesEnabled: userSettings.childWorkspacesEnabled,
-              ticketDispatchPrompt: userSettings.ticketDispatchPrompt,
-              notificationSoundPath: userSettings.notificationSoundPath,
-              // Ratchet settings
-              ratchetEnabled: userSettings.ratchetEnabled,
-              ratchetReplyToPrComments: userSettings.ratchetReplyToPrComments,
-              ratchetReviewTriggerMode: userSettings.ratchetReviewTriggerMode,
-              defaultSessionProvider: userSettings.defaultSessionProvider,
-              defaultClaudeModel: userSettings.defaultClaudeModel,
-              defaultCodexModel: userSettings.defaultCodexModel,
-              defaultClaudeReasoningEffort: userSettings.defaultClaudeReasoningEffort,
-              defaultCodexReasoningEffort: userSettings.defaultCodexReasoningEffort,
-              defaultWorkspacePermissions: userSettings.defaultWorkspacePermissions,
-              turnLimitMinutes: userSettings.turnLimitMinutes,
-              idleSessionSuspendMinutes: userSettings.idleSessionSuspendMinutes,
-              automationPermissions: userSettings.automationPermissions,
-              // Adversarial review settings
-              reviewerSessionProvider: userSettings.reviewerSessionProvider,
-              reviewerClaudeModel: userSettings.reviewerClaudeModel,
-              reviewerCodexModel: userSettings.reviewerCodexModel,
-              postReviewToGitHub: userSettings.postReviewToGitHub,
-              voiceModeEnabled: userSettings.voiceModeEnabled,
-              voiceTtsModel: userSettings.voiceTtsModel,
-              voiceTtsSpeed: userSettings.voiceTtsSpeed,
-              voiceUtteranceEndMs: userSettings.voiceUtteranceEndMs,
-              voiceBargeInSustainedMs: userSettings.voiceBargeInSustainedMs,
+              ...portableUserSettings(userSettings),
               appearanceColorScheme: normalizeColorScheme(userSettings.appearanceColorScheme),
-              appearanceBackgroundColor: userSettings.appearanceBackgroundColor,
-              appearanceForegroundColor: userSettings.appearanceForegroundColor,
-              appearanceFontScale: userSettings.appearanceFontScale,
-              appearanceFontSans: userSettings.appearanceFontSans,
-              appearanceFontMono: userSettings.appearanceFontMono,
-              // Note: workspaceOrder and cachedSlashCommands are intentionally excluded
-              // as they are rebuild-able cache data (per design doc). The Deepgram
-              // API key is excluded too — it's a secret, not a preference.
             }
           : null,
       },
