@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { DataOwner } from '@/backend/lib/data-directory-lock';
-import { readGroupIdentity, stopVerifiedGroup } from '@/backend/lib/owned-process-group';
+import { readGroupIdentity } from '@/backend/lib/owned-process-group';
 import { createLogger } from '@/backend/services/logger.service';
 import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/agent-session.accessor';
 
@@ -9,12 +9,17 @@ const logger = createLogger('acp-runtime-ownership');
 const unverified =
   'Cannot verify the previous agent process. Check the adapter and its process group before restarting this session.';
 type RuntimeAvailability = 'available' | 'busy' | 'unverified';
-type Signal = (target: number, signal: NodeJS.Signals | 0) => unknown;
-type RecoveryOptions = { platform?: NodeJS.Platform; signal?: Signal; startup?: boolean };
+type Probe = (target: number, signal: 0) => unknown;
+type RecoveryOptions = {
+  platform?: NodeJS.Platform;
+  signal?: Probe;
+  startup?: boolean;
+  deadline?: number;
+};
 
 function groupAbsent(
   pid: number,
-  signal: Signal = (target, value) => process.kill(target, value)
+  signal: Probe = (target, value) => process.kill(target, value)
 ): boolean {
   try {
     signal(-pid, 0);
@@ -24,7 +29,11 @@ function groupAbsent(
   }
 }
 
-/** Only startup may retire an adapter from a prior backend under the same supervisor. */
+// All adapters lose their stdin together. Bound startup by one grace period,
+// even if several sessions still have descendants in their process groups.
+const EXIT_GRACE_MS = 5000;
+
+/** A historical group number never grants permission to signal a process. */
 export async function ensureExclusiveRuntime(
   sessionId: string,
   owner: DataOwner,
@@ -51,37 +60,38 @@ export async function ensureExclusiveRuntime(
   if (Object.values(row).every((value) => value === null)) {
     return 'available';
   }
+  if (row.providerProcessPid !== null) {
+    return block();
+  }
   const current = prior === owner.id;
   if (!prior || !incarnation || !(current || prior === owner.predecessorId)) {
     return block();
   }
-  if (!pid || pid <= 1 || !start) {
+  if (!pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
     return current && !options.startup && !row.runtimeBlockReason ? 'busy' : block();
   }
-  if (!groupAbsent(pid, options.signal)) {
-    const verifyLeader = () => readGroupIdentity(pid) === start;
-    if (!verifyLeader()) {
+  // Let the old adapter exit on EOF. A matching process start time cannot
+  // prevent PID reuse between a check and a signal, including on macOS.
+  const deadline = options.deadline ?? Date.now() + EXIT_GRACE_MS;
+  while (!groupAbsent(pid, options.signal)) {
+    if (!options.startup) {
+      return current && !row.runtimeBlockReason ? 'busy' : block();
+    }
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
       return block();
     }
-    if (current && !options.startup) {
-      return 'busy';
-    }
-    const stopped = await stopVerifiedGroup(pid, {
-      signal: options.signal,
-      assertOwned: () => owner.assertCurrent(),
-      verifyLeader,
-    });
-    if (stopped !== 'LOCAL_RUNTIME_GROUP_STOPPED') {
-      return block();
-    }
+    await sleep(Math.min(50, remaining));
+    owner.assertCurrent();
   }
   owner.assertCurrent();
   return (await records.release(sessionId, prior, incarnation)) ? 'available' : 'busy';
 }
 
 export async function prepareRuntimeOwnership(owner: DataOwner) {
+  const deadline = Date.now() + EXIT_GRACE_MS;
   for (const { id } of await records.list()) {
-    const result = await ensureExclusiveRuntime(id, owner, { startup: true });
+    const result = await ensureExclusiveRuntime(id, owner, { startup: true, deadline });
     if (result !== 'available') {
       logger.warn(unverified, { sessionId: id });
     }

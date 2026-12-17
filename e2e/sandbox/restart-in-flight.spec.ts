@@ -212,7 +212,20 @@ test('work in flight when the server is killed, and what the restarted server ma
   // Restart immediately, without waiting for the old adapters to quit on their own.
   await restartBackend();
   for (const { workspace, group } of agents) {
-    expect(() => process.kill(-group, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
+    // Darwin can report EPERM briefly while a group is being reaped.
+    await expect
+      .poll(
+        () => {
+          try {
+            process.kill(-group, 0);
+            return false;
+          } catch (error) {
+            return (error as NodeJS.ErrnoException).code === 'ESRCH';
+          }
+        },
+        { timeout: 10_000 }
+      )
+      .toBe(true);
     expect(sessionRows(sandbox, workspace)).toMatchObject([
       {
         runtimeGroupId: null,
