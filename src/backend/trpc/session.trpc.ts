@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { externalizeChatImages } from '@/backend/lib/chat-image-externalizer';
+import { promptStorageScope } from '@/backend/lib/prompt-storage-scope';
 import { getProviderUnavailableMessage } from '@/backend/lib/provider-cli-availability';
 import { sessionStopTargetParamsSchema } from '@/shared/acp-protocol/subagents';
 import {
@@ -446,7 +447,8 @@ export const sessionRouter = router({
       await sessionLifecycleService.persistClosedSession(input.id);
       // Clear any in-memory session store state
       sessionDomainService.clearSession(input.id);
-      return sessionDataService.deleteAgentSession(input.id);
+      const deleted = await sessionDataService.deleteAgentSession(input.id);
+      return { ...deleted, storageScope: promptStorageScope() };
     }),
 
   // Terminal Sessions

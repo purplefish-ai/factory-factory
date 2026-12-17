@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { getDatabasePath } from '@/backend/lib/env';
+import { promptStorageScope } from '@/backend/lib/prompt-storage-scope';
 import {
   type Decision,
   promptTransaction,
@@ -121,7 +120,7 @@ export async function promptStatus({
           .join('\n'),
         canResolve: !hold && row === pending[0],
       }));
-    const storageScope = createHash('sha256').update(getDatabasePath()).digest('hex');
+    const storageScope = promptStorageScope();
     return {
       generation,
       storageScope,

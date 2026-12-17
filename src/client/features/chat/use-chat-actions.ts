@@ -58,7 +58,7 @@ export interface UseChatActionsOptions {
   /** Callback to clear input draft and attachments */
   onClearInput: () => void;
   draftRevision?: React.RefObject<number>;
-  handoffRef?: React.RefObject<PromptHandoff | undefined>;
+  handoffRef: React.RefObject<PromptHandoff | undefined>;
 }
 
 export interface SendMessageOptions {
@@ -251,7 +251,7 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
 
       const visit = visitRef.current;
       const sessionId = visit.dbSessionId;
-      const handoff = handoffRef?.current;
+      const handoff = handoffRef.current;
       if (!sessionId || handoff?.sessionId !== sessionId) {
         toast.error('Wait for this chat to reconnect before sending.');
         return;
@@ -274,7 +274,7 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
         generation: handoff.generation,
         capability: PROMPT_CAPABILITY,
       };
-      const current = () => visitRef.current === visit && handoffRef?.current === handoff;
+      const current = () => visitRef.current === visit && handoffRef.current === handoff;
       const submit = async () => {
         const outbound = attachments.some((attachment) => attachment.ref && !attachment.data)
           ? await materializeAttachments(attachments)
@@ -432,8 +432,9 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
         type: 'remove_queued_message',
         messageId: id,
       };
-      send(msg, UNQUEUED_SEND);
-      // State update will come via message_removed WebSocket event
+      if (!send(msg, UNQUEUED_SEND)) {
+        toast.error('Removal was not sent. Reconnect and try again.');
+      }
     },
     [send]
   );
@@ -457,7 +458,9 @@ export function useChatActions(options: UseChatActionsOptions): UseChatActionsRe
   );
 
   const resumeQueuedMessages = useCallback(() => {
-    send({ type: 'resume_queued_messages' } as ResumeQueuedMessagesInput, UNQUEUED_SEND);
+    if (!send({ type: 'resume_queued_messages' } as ResumeQueuedMessagesInput, UNQUEUED_SEND)) {
+      toast.error('Resume was not sent. Reconnect and try again.');
+    }
   }, [send]);
 
   const setConfigOption = useCallback(

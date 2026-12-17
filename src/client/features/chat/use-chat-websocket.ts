@@ -111,9 +111,9 @@ export interface UseChatWebSocketReturn {
   queuedMessages: QueuedMessage[];
   // Latest thinking content from extended thinking mode
   latestThinking: string | null;
-  // Pending messages awaiting backend confirmation (Map from ID to content for recovery)
   promptReview?: PromptReview;
   deliveryReady?: boolean;
+  // Pending messages awaiting backend confirmation (Map from ID to content for recovery)
   pendingMessages: Map<string, PendingMessageContent>;
   // Context compaction state
   isCompacting: boolean;

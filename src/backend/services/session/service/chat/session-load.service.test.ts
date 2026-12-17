@@ -379,6 +379,17 @@ describe('SessionLoadService', () => {
       'lifecycle unavailable'
     );
     expect(test.calls).toEqual(['history']);
+    expect(test.deps.projectQueue).not.toHaveBeenCalled();
+  });
+  it('keeps hydrated history available and retries a failed projection on the next load', async () => {
+    const test = setup();
+    vi.mocked(test.deps.projectQueue).mockRejectedValueOnce(new Error('read failed'));
+    for (let i = 0; i < 2; i++) {
+      await expect(test.service.prepareLoad({ sessionId: 's1' })).resolves.toMatchObject({
+        status: 'ready',
+      });
+    }
+    expect(test.deps.projectQueue).toHaveBeenCalledTimes(2);
   });
   it('captures current runtime after microtask updates during async preparation', async () => {
     const test = setup();

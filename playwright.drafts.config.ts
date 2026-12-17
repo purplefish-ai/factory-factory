@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: 'workspace-creation-draft-storage.spec.ts',
+  testMatch: ['workspace-creation-draft-storage.spec.ts', 'pending-submission-storage.spec.ts'],
   outputDir: 'test-results/workspace-drafts',
   workers: 1,
   timeout: 30_000,

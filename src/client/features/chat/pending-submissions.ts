@@ -96,7 +96,16 @@ export class PendingSession {
 
   private async status(messageIds: string[]) {
     const response = await this.options.lookup({ sessionId: this.options.sessionId, messageIds });
-    return PromptStatusSchema.parse(response);
+    const status = PromptStatusSchema.parse(response);
+    if (
+      this.handoff &&
+      this.scope === status.storageScope &&
+      status.generation !== this.handoff.generation
+    ) {
+      this.handoff = undefined;
+      this.publish({});
+    }
+    return status;
   }
 
   // Serialize status reads so a slow connection still makes progress under
@@ -142,7 +151,6 @@ export class PendingSession {
       const next = await this.status(ids.slice(offset, offset + limit));
       if (next.generation !== status.generation && next.storageScope === scope) {
         // Restart the read without removing any drafts across a lifecycle change.
-        this.handoff = undefined;
         this.refreshRequested = true;
         return null;
       }
@@ -161,7 +169,10 @@ export class PendingSession {
       if (!scope || this.closed) {
         return;
       }
-      const pending = await store.list(scope, sessionId);
+      let invalid = false;
+      const pending = await store.list(scope, sessionId, () => {
+        invalid = true;
+      });
       if (this.closed) {
         return;
       }
@@ -196,8 +207,8 @@ export class PendingSession {
       if (this.closed) {
         return;
       }
-      if (pending.length) {
-        this.options.settled(pending.map((row) => row.id));
+      if (confirmed.length) {
+        this.options.settled(confirmed);
       }
       this.scope = scope;
       this.revision = status.revision;
@@ -223,7 +234,9 @@ export class PendingSession {
         decide: (attempt, action) => this.decide(attempt, action, generation),
         attempts: status.attempts,
         missing,
-        error: undefined,
+        error: invalid
+          ? 'Some saved messages could not be read. They remain in browser storage.'
+          : undefined,
       });
     } catch (error) {
       if (this.closed) {
@@ -252,13 +265,20 @@ export class PendingSession {
     }
   }
 
-  private async act(action: () => Promise<DecisionResult> | Promise<void>) {
-    if (this.closed || this.view.busy || !this.handoff) {
+  private async act(action: (handoff: PromptHandoff) => Promise<DecisionResult> | Promise<void>) {
+    if (this.closed || this.view.busy) {
+      return;
+    }
+    const handoff = this.handoff;
+    if (!handoff) {
+      this.publish({
+        error: 'That action was not sent. Reconnect and review delivery before trying again.',
+      });
       return;
     }
     this.publish({ busy: true, error: undefined });
     try {
-      const result = await action();
+      const result = await action(handoff);
       await this.refresh();
       if (result === 'full') {
         this.publish({ error: 'Queue full. Cancel a waiting message to make room.' });
@@ -278,13 +298,13 @@ export class PendingSession {
     }
   }
 
-  decide(attempt: Attempt, action: Decision, generation = this.handoff?.generation) {
-    if (!attempt.canResolve || !generation) {
+  decide(attempt: Attempt, action: Decision, generation?: string) {
+    if (!attempt.canResolve) {
       return Promise.resolve();
     }
-    return this.act(() => {
+    return this.act((handoff) => {
       return this.options.resolve({
-        generation,
+        generation: generation ?? handoff.generation,
         sessionId: this.options.sessionId,
         id: attempt.id,
         revision: attempt.revision,
@@ -297,15 +317,18 @@ export class PendingSession {
     return this.act(async () => {
       if (this.scope) {
         await this.options.store.remove(this.scope, this.options.sessionId, [id]);
+        if (!this.closed) {
+          this.options.settled([id]);
+        }
       }
     });
   }
 
   replace(id: string) {
-    return this.act(async () => {
+    return this.act(async (handoff) => {
       const previous = this.view.missing.find((row) => row.id === id);
-      const { scope, handoff } = this;
-      if (!(previous && scope && handoff)) {
+      const { scope } = this;
+      if (!(previous && scope)) {
         return;
       }
       const frame: QueueMessageInput = {
@@ -316,6 +339,9 @@ export class PendingSession {
         generation: handoff.generation,
       };
       await this.options.store.write(scope, this.options.sessionId, frame, id);
+      if (!this.closed) {
+        this.options.settled([id]);
+      }
       if (!this.closed && handoff === this.handoff) {
         this.options.send(frame, { queuePolicy: 'drop' });
       }

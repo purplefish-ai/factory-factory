@@ -17,6 +17,7 @@ export function usePromptDelivery(sessionId: string | null, send: React.RefObjec
     clearInterval(poll.current);
     active.current?.close();
     active.current = null;
+    setReview(undefined);
     handoffRef.current = undefined;
   }, []);
   useEffect(() => disconnect, [sessionId, disconnect]);

@@ -19,7 +19,15 @@ it.each(['cancelled', 'already_started', 'stale'])(
       expect(replies).toEqual([]);
     } else {
       expect(emitDelta).not.toHaveBeenCalled();
-      expect(replies).toMatchObject([{ type: 'error' }]);
+      expect(replies).toEqual([
+        {
+          type: 'error',
+          error:
+            result === 'stale'
+              ? { kind: 'message_not_queued' }
+              : { kind: 'queue_input_invalid', reason: 'Delivery may already be underway.' },
+        },
+      ]);
     }
   }
 );

@@ -3,15 +3,20 @@ import { ChatMessageSchema } from '@/shared/websocket/chat-message.schema';
 
 const database = 'ff-pending-human-prompts';
 const storeName = 'submissions';
+let lastSavedAt = 0;
+
+// The composite primary key ends in a string message ID.
+function sessionRange(scope: string, sessionId: string) {
+  return IDBKeyRange.bound([scope, sessionId], [scope, sessionId, []]);
+}
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(database, 1);
     request.onupgradeneeded = () => {
-      const store = request.result.createObjectStore(storeName, {
+      request.result.createObjectStore(storeName, {
         keyPath: ['scope', 'sessionId', 'frame.id'],
       });
-      store.createIndex('sessionId', 'sessionId');
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -42,7 +47,7 @@ async function transaction<T>(
 }
 
 export interface PendingStore {
-  list(scope: string, sessionId: string): Promise<QueueMessageInput[]>;
+  list(scope: string, sessionId: string, onInvalid?: () => void): Promise<QueueMessageInput[]>;
   write(
     scope: string,
     sessionId: string,
@@ -53,24 +58,31 @@ export interface PendingStore {
 }
 
 export const pendingStore: PendingStore = {
-  async list(scope, sessionId) {
-    const rows = await transaction('readonly', (store) =>
-      store.getAll(IDBKeyRange.bound([scope, sessionId], [scope, sessionId, []]))
+  async list(scope, sessionId, onInvalid) {
+    const rows: { frame: unknown; savedAt?: number }[] = await transaction('readonly', (store) =>
+      store.getAll(sessionRange(scope, sessionId))
     );
-    return rows.map((row) => {
-      const frame = ChatMessageSchema.parse(row.frame);
-      if (frame.type !== 'queue_message') {
-        throw new Error('Invalid pending submission');
+    // Older rows have no timestamp. Leave unreadable rows intact for recovery.
+    rows.sort((a, b) => (a.savedAt ?? 0) - (b.savedAt ?? 0));
+    const messages: QueueMessageInput[] = [];
+    for (const row of rows) {
+      const parsed = ChatMessageSchema.safeParse(row.frame);
+      if (parsed.success && parsed.data.type === 'queue_message') {
+        messages.push(parsed.data);
+      } else {
+        onInvalid?.();
       }
-      return frame;
-    });
+    }
+    return messages;
   },
   async write(scope, sessionId, frame, previous) {
     await transaction('readwrite', (store) => {
       if (previous) {
         store.delete([scope, sessionId, previous]);
       }
-      return store.add({ scope, sessionId, frame });
+      // Preserve order for writes within the same clock tick.
+      lastSavedAt = Math.max(lastSavedAt + 1, Date.now());
+      return store.add({ scope, sessionId, frame, savedAt: lastSavedAt });
     });
   },
   async remove(scope, sessionId, ids) {
@@ -87,18 +99,8 @@ export const pendingStore: PendingStore = {
   },
 };
 
-export async function discardPendingSession(sessionId: string) {
-  await transaction('readwrite', (store) => {
-    const request = store.index('sessionId').openCursor(sessionId);
-    request.onsuccess = () => {
-      const cursor = request.result;
-      if (cursor) {
-        cursor.delete();
-        cursor.continue();
-      }
-    };
-    return request;
-  });
+export async function discardPendingSession(scope: string, sessionId: string) {
+  await transaction('readwrite', (store) => store.delete(sessionRange(scope, sessionId)));
 }
 
 export async function discardPendingOnSignOut() {

@@ -26,7 +26,11 @@ export function reduceMessageStateMachineSlice(state: ChatState, action: ChatAct
     case MessageState.ACCEPTED:
       return userMessage
         ? handleAcceptedState(state, id, userMessage, queuePosition)
-        : { ...state, latestThinking: null };
+        : {
+            ...state,
+            latestThinking: null,
+            pendingMessages: withoutMessageIds(state.pendingMessages, [id]),
+          };
     case MessageState.DISPATCHED:
     case MessageState.COMMITTED:
       return upsertUserMessageFromStateChange(removeFromQueue(state, id), id, userMessage);
