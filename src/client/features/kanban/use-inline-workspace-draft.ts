@@ -4,6 +4,13 @@ import { useWorkspaceCreationDraft } from './use-workspace-creation-draft';
 import { useWorkspaceCreationSubmission } from './use-workspace-creation-submission';
 import type { WorkspaceCreationDraft } from './workspace-creation-draft-storage';
 
+function ratchetSettings(draft: WorkspaceCreationDraft, defaultEnabled: boolean | undefined) {
+  return {
+    ratchetEnabled: draft.ratchetInitialized ? draft.ratchetEnabled : (defaultEnabled ?? false),
+    ratchetInitialized: draft.ratchetInitialized || defaultEnabled !== undefined,
+  };
+}
+
 /** Bind editor setters to a project, including asynchronous attachment work. */
 export function useInlineWorkspaceDraft(
   projectId: string,
@@ -14,9 +21,7 @@ export function useInlineWorkspaceDraft(
   const recovery = useWorkspaceCreationDraft(draftId, true, initialPrompt);
   const { draft, updateDraft, hasDraft } = recovery;
   const { isPending } = useWorkspaceCreationSubmission(draftId);
-  const ratchetEnabled = draft.ratchetInitialized
-    ? draft.ratchetEnabled
-    : (defaultRatchetEnabled ?? false);
+  const { ratchetEnabled } = ratchetSettings(draft, defaultRatchetEnabled);
   // Passive defaults must preserve the submitted revision until the request finishes.
   useEffect(() => {
     if (
@@ -28,14 +33,13 @@ export function useInlineWorkspaceDraft(
       updateDraft({ ratchetEnabled: defaultRatchetEnabled, ratchetInitialized: true });
     }
   }, [isPending, hasDraft, draft.ratchetInitialized, defaultRatchetEnabled, updateDraft]);
-  const launchSelection = useSessionLaunchSelection(projectId, {
+  const launchSelection = useSessionLaunchSelection(`${draftId}/${recovery.generation}`, {
     snapshot: draft.launchSelection,
-    onChange: (launchSelection) =>
-      updateDraft({
-        launchSelection,
-        ratchetEnabled,
-        ratchetInitialized: draft.ratchetInitialized || defaultRatchetEnabled !== undefined,
-      }),
+    onChange: (update) =>
+      updateDraft((previous) => ({
+        launchSelection: update(previous.launchSelection),
+        ...ratchetSettings(previous, defaultRatchetEnabled),
+      })),
   });
   const snapshot = launchSelection.snapshot;
   const setField = useCallback(
@@ -55,13 +59,8 @@ export function useInlineWorkspaceDraft(
         | ((previous: WorkspaceCreationDraft[K]) => WorkspaceCreationDraft[K])
     ) => {
       updateDraft((previous) => ({
-        ratchetEnabled: previous.ratchetInitialized
-          ? previous.ratchetEnabled
-          : (defaultRatchetEnabled ?? false),
-        ratchetInitialized:
-          previous.ratchetInitialized ||
-          defaultRatchetEnabled !== undefined ||
-          key === 'ratchetEnabled',
+        ...ratchetSettings(previous, defaultRatchetEnabled),
+        ...(key === 'ratchetEnabled' && { ratchetInitialized: true }),
         launchSelection: previous.launchSelection ?? snapshot,
         [key]: typeof value === 'function' ? value(previous[key]) : value,
       }));

@@ -1,4 +1,5 @@
 import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { collectAttachments } from '@/client/features/composer';
 import { actFlushSync } from '@/test-utils/react-act';
@@ -11,6 +12,7 @@ import {
   renderForm,
   textareaLabel,
 } from './inline-workspace-form.test-harness';
+import { useInlineWorkspaceDraft } from './use-inline-workspace-draft';
 import {
   getWorkspaceCreationDraftSnapshot,
   createWorkspaceCreationDraft,
@@ -81,6 +83,39 @@ describe('InlineWorkspaceForm', () => {
     container.remove();
   });
 
+  it('composes launch and ratchet edits and ignores stale controls after discard', async () => {
+    const root = createRoot(document.createElement('div'));
+    let current!: ReturnType<typeof useInlineWorkspaceDraft>;
+    function Harness() {
+      current = useInlineWorkspaceDraft(getTestProjectId(), false);
+      return null;
+    }
+    try {
+      await act(() => root.render(<Harness />));
+      const controls = current.launchSelection.controlsProps;
+      await act(() => {
+        current.setRatchetEnabled(true);
+        controls.onModelChange?.('chosen-model');
+        controls.reasoning?.onChange('high');
+      });
+      expect(current.draft.ratchetEnabled).toBe(true);
+      expect(current.draft.launchSelection?.drafts.CLAUDE).toMatchObject({
+        model: 'chosen-model',
+        reasoningEffort: 'high',
+      });
+      mocks.userSettings.defaultClaudeModel = 'new-default';
+      await act(async () => {
+        // This harness has no IndexedDB. The in-memory discard still succeeds.
+        await current.discardDraft().catch(() => undefined);
+      });
+      await act(() => controls.onModelChange?.('stale-model'));
+      expect(current.hasDraft).toBe(false);
+      expect(current.launchSelection.creationDefaults.model).toBe('new-default');
+    } finally {
+      await act(() => root.unmount());
+    }
+  });
+
   it('updates the draft while leaving textarea sizing to the browser', () => {
     const { container, root, textarea } = renderForm();
     const setTextareaValue = Object.getOwnPropertyDescriptor(
@@ -98,9 +133,13 @@ describe('InlineWorkspaceForm', () => {
     });
 
     expect(mocks.detectFileMentionMock).toHaveBeenCalledWith('Investigate clipping');
-    expect(getWorkspaceCreationDraftSnapshot(getTestProjectId()).draft?.prompt).toBe(
-      'Investigate clipping'
-    );
+    const { draft } = getWorkspaceCreationDraftSnapshot(getTestProjectId());
+    expect(draft?.prompt).toBe('Investigate clipping');
+    expect(draft?.launchSelection?.defaults).toEqual({
+      defaultSessionProvider: 'CLAUDE',
+      defaultClaudeModel: 'saved-sonnet',
+      defaultCodexModel: 'saved-sol',
+    });
     expect(textarea.style.height).toBe('');
 
     actFlushSync(() => root.unmount());

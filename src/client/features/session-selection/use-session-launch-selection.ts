@@ -1,89 +1,51 @@
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { z } from 'zod';
 import { QUERY_RETRY, STALE_TIME_MS } from '@/client/data/query-options';
 import { trpc } from '@/client/data/trpc';
 import { useProviderOptions, useUserSettings } from '@/client/data/user-settings-queries';
 import { useClaudeAccounts } from '@/client/features/claude-accounts';
 import { useCodexAccounts } from '@/client/features/codex-accounts';
-import { useLatestRef } from '@/client/hooks/use-stable-callback';
-import { resolveEffectiveSessionProvider } from '@/lib/session-provider-selection';
 import type { ChatModelOption, ChatProvider } from '@/shared/chat-capabilities';
-import type { SessionPermissionPreset } from '@/shared/core';
 import type { SessionLaunchSettings } from '@/shared/session-launch';
 import { getEffectiveLaunchOptions } from './launch-options-state';
-import type { SessionLaunchSelectionSnapshot } from './launch-selection-snapshot';
-import type { ProviderModelPickerProps } from './provider-model-picker';
+import {
+  sessionLaunchSelectionSnapshotSchema,
+  type SessionLaunchSelectionSnapshot,
+} from './launch-selection-snapshot';
 import type { SessionLaunchControlsProps } from './session-launch-controls';
 
-export interface SessionLaunchDefaults {
-  defaultSessionProvider: ChatProvider;
-  defaultWorkspacePermissions?: SessionPermissionPreset;
-  defaultClaudeModel?: string;
-  defaultCodexModel?: string;
-  defaultClaudeReasoningEffort?: string | null;
-  defaultCodexReasoningEffort?: string | null;
+export type SessionLaunchDefaults = NonNullable<SessionLaunchSelectionSnapshot['defaults']>;
+type ProviderDraft = NonNullable<SessionLaunchSelectionSnapshot['drafts'][ChatProvider]>;
+
+interface LaunchDraft {
+  snapshot?: SessionLaunchSelectionSnapshot;
+  onChange: (
+    update: (current?: SessionLaunchSelectionSnapshot) => SessionLaunchSelectionSnapshot
+  ) => void;
 }
 
-interface ProviderDraft {
-  accessMode?: string;
-  model?: string;
-  claudeAccountId?: string;
-  codexAccountId?: string;
-  reasoningEffort?: string | null;
-  planModeEnabled?: boolean;
-}
-interface LaunchSelectionState {
-  scopeKey: string | null;
-  defaults: SessionLaunchDefaults | undefined;
-  provider?: ChatProvider;
-  drafts: Partial<Record<ChatProvider, ProviderDraft>>;
-  restoredSnapshot?: SessionLaunchSelectionSnapshot;
-}
-
-/** A draft owns a snapshot of saved defaults and its explicit per-provider choices. */
+/** Freeze saved defaults once per draft. The workspace draft owns all edits. */
 export function useSessionLaunchSelectionState(
-  scopeKey: string | null,
-  defaults: SessionLaunchDefaults | undefined,
-  restoration: {
-    snapshot?: SessionLaunchSelectionSnapshot;
-    onChange?: (snapshot: SessionLaunchSelectionSnapshot) => void;
-  } = {}
+  scopeKey: string,
+  settings: SessionLaunchDefaults | undefined,
+  { snapshot, onChange }: LaunchDraft
 ) {
-  const [stored, setStored] = useState<LaunchSelectionState>(() => ({
+  const seed = () => ({
     scopeKey,
-    defaults,
-    drafts: {},
-    ...restoration.snapshot,
-    restoredSnapshot: restoration.snapshot,
-  }));
-  const committedInputs = useLatestRef({ scopeKey, defaults, restoration });
-  const reset = useCallback(() => {
-    const current = committedInputs.current;
-    const snapshot = { defaults: current.defaults, drafts: {} };
-    const next: LaunchSelectionState = {
-      ...snapshot,
-      scopeKey: current.scopeKey,
-      // Remember the consumed external snapshot so reset cannot restore its old choices.
-      restoredSnapshot: current.restoration.snapshot,
-    };
-    latestState.current = next;
-    setStored(next);
-    current.restoration.onChange?.(snapshot);
-  }, []);
-  let state = stored;
-  if (stored.scopeKey !== scopeKey || stored.restoredSnapshot !== restoration.snapshot) {
-    state = {
-      scopeKey,
-      defaults,
-      drafts: {},
-      ...restoration.snapshot,
-      restoredSnapshot: restoration.snapshot,
-    };
-    setStored(state);
-  } else if (!stored.defaults && defaults) {
-    state = { ...stored, defaults };
-    setStored(state);
+    defaults: sessionLaunchSelectionSnapshotSchema.shape.defaults.parse(settings),
+  });
+  const [initial, setInitial] = useState(seed);
+  let defaults = initial.defaults;
+  if (initial.scopeKey !== scopeKey || (!defaults && settings)) {
+    const next = seed();
+    setInitial(next);
+    defaults = next.defaults;
   }
+  const state: SessionLaunchSelectionSnapshot = {
+    ...snapshot,
+    defaults: snapshot?.defaults ?? defaults,
+    drafts: snapshot?.drafts ?? {},
+  };
   const provider = state.provider ?? state.defaults?.defaultSessionProvider ?? null;
   const draft = provider ? state.drafts[provider] : undefined;
   const model =
@@ -93,33 +55,24 @@ export function useSessionLaunchSelectionState(
     provider === 'CODEX'
       ? state.defaults?.defaultCodexReasoningEffort
       : state.defaults?.defaultClaudeReasoningEffort;
-  // Updates write ahead so a second update in the same event builds on the first.
-  const latestState = useLatestRef(state);
-  const commit = (next: LaunchSelectionState) => {
-    const snapshot: SessionLaunchSelectionSnapshot = {
-      provider: next.provider,
-      defaults: next.defaults,
-      drafts: next.drafts,
-    };
-    latestState.current = next;
-    setStored(next);
-    restoration.onChange?.(snapshot);
-  };
-  const updateDraft = (patch: Partial<ProviderDraft>) => {
-    if (provider) {
-      const current = latestState.current;
-      commit({
-        ...current,
-        drafts: { ...current.drafts, [provider]: { ...current.drafts[provider], ...patch } },
-      });
+  // Bind an edit to the provider that rendered its control. Read the latest
+  // draft inside the update so edits made in the same event compose.
+  const updateDraft = (patch: ProviderDraft, nextProvider?: ChatProvider) => {
+    const selected = nextProvider ?? provider;
+    if (!selected) {
+      return;
     }
+    onChange((current) => {
+      const previous = current ?? state;
+      return {
+        provider: nextProvider ?? previous.provider,
+        defaults: previous.defaults ?? state.defaults,
+        drafts: { ...previous.drafts, [selected]: { ...previous.drafts[selected], ...patch } },
+      };
+    });
   };
   return {
-    snapshot: {
-      provider: state.provider,
-      defaults: state.defaults,
-      drafts: state.drafts,
-    } satisfies SessionLaunchSelectionSnapshot,
+    snapshot: state,
     provider,
     model,
     claudeAccountId: provider === 'CLAUDE' ? draft?.claudeAccountId : undefined,
@@ -134,29 +87,16 @@ export function useSessionLaunchSelectionState(
     accessMode: draft?.accessMode,
     loading: !state.defaults,
     defaults: state.defaults,
-    onProviderChange: (next: ChatProvider, model?: string) => {
-      const current = latestState.current;
-      commit({
-        ...current,
-        provider: next,
-        drafts: { ...current.drafts, [next]: { ...current.drafts[next], model } },
-      });
-    },
+    onProviderChange: (next: ChatProvider, model?: string) => updateDraft({ model }, next),
     onModelChange: (model: string) => updateDraft({ model }),
     onReasoningChange: (reasoningEffort: string | null) => updateDraft({ reasoningEffort }),
     onAccessModeChange: (accessMode: string) => updateDraft({ accessMode }),
     onPlanModeChange: (planModeEnabled: boolean) => updateDraft({ planModeEnabled }),
-    reset,
   };
 }
 
 export interface SessionLaunchSelection {
-  provider: ChatProvider | null;
-  model?: string;
-  loading: boolean;
   ready: boolean;
-  error?: string;
-  pickerProps: ProviderModelPickerProps;
   controlsProps: SessionLaunchControlsProps;
   unavailableReason?: string;
   creationDefaults: SessionLaunchSettings & {
@@ -166,7 +106,6 @@ export interface SessionLaunchSelection {
     codexAccountId?: string;
   };
   snapshot: SessionLaunchSelectionSnapshot;
-  reset: () => void;
 }
 
 function getModels(
@@ -303,14 +242,13 @@ function useNativeLaunchOptions(
 }
 
 function useAccountControl(
-  scopeKey: string | null,
   selection: ReturnType<typeof useSessionLaunchSelectionState>
 ): SessionLaunchControlsProps['account'] {
   const codex = useCodexAccounts({
-    enabled: selection.provider === 'CODEX' && scopeKey !== null,
+    enabled: selection.provider === 'CODEX',
   });
   const claude = useClaudeAccounts({
-    enabled: selection.provider === 'CLAUDE' && scopeKey !== null,
+    enabled: selection.provider === 'CLAUDE',
   });
   const isClaude = selection.provider === 'CLAUDE';
   const accounts = isClaude ? claude.data : codex.data;
@@ -335,30 +273,11 @@ function getAccountInput({
   return codexAccountId ? { codexAccountId } : undefined;
 }
 export function useSessionLaunchSelection(
-  scopeKey: string | null,
-  options: {
-    defaultProvider?: string | null;
-    ready?: boolean;
-    error?: string;
-    onRetry?: () => void;
-    snapshot?: SessionLaunchSelectionSnapshot;
-    onChange?: (snapshot: SessionLaunchSelectionSnapshot) => void;
-  } = {}
+  scopeKey: string,
+  draft: LaunchDraft
 ): SessionLaunchSelection {
   const { data: settings, error: settingsError, refetch: refetchSettings } = useUserSettings();
-  const selection = useSessionLaunchSelectionState(
-    scopeKey,
-    settings && options.ready !== false
-      ? {
-          ...settings,
-          defaultSessionProvider: resolveEffectiveSessionProvider(
-            options.defaultProvider,
-            settings.defaultSessionProvider
-          ),
-        }
-      : undefined,
-    options
-  );
+  const selection = useSessionLaunchSelectionState(scopeKey, settings, draft);
   const accountInput = getAccountInput(selection);
   const {
     data: catalog,
@@ -368,23 +287,15 @@ export function useSessionLaunchSelection(
   } = useProviderOptions(
     selection.provider === 'CLAUDE' && !selection.claudeAccountId
       ? { claudeAuto: true }
-      : accountInput,
-    { enabled: scopeKey !== null }
+      : accountInput
   );
-  const account = useAccountControl(scopeKey, selection);
-  const error =
-    options.error ?? (!settings && settingsError ? "Couldn't load chat defaults" : undefined);
+  const account = useAccountControl(selection);
+  const error = !settings && settingsError ? "Couldn't load chat defaults" : undefined;
   const loading = selection.loading && !error;
-  const retry = () => {
-    if (!settings && settingsError) {
-      void refetchSettings();
-    }
-    options.onRetry?.();
-  };
   const discovery = useNativeLaunchOptions(
     selection.provider,
     selection.model,
-    scopeKey !== null && !selection.loading && !error,
+    !selection.loading && !error,
     accountInput
   );
   const effective = getEffectiveLaunchOptions(selection, discovery.native);
@@ -392,7 +303,7 @@ export function useSessionLaunchSelection(
   const unavailableReason = getUnavailableReason(selection.loading, error, confirmed);
   const ready = !unavailableReason;
   const models = getModels(selection.provider, selection.model, catalog);
-  const pickerProps: ProviderModelPickerProps = {
+  const controlsProps: SessionLaunchControlsProps = {
     provider: selection.provider,
     model: selection.model,
     models,
@@ -418,7 +329,9 @@ export function useSessionLaunchSelection(
     },
     loading,
     error,
-    onRetry: retry,
+    onRetry: () => {
+      void refetchSettings();
+    },
     modelsLoading,
     // Cached models stay usable when only a refetch failed.
     modelsError: catalog ? undefined : catalogError?.message,
@@ -428,9 +341,6 @@ export function useSessionLaunchSelection(
     onProviderChange: selection.onProviderChange,
     onModelChange: selection.onModelChange,
     label: 'New conversation provider and model',
-  };
-  const controlsProps: SessionLaunchControlsProps = {
-    ...pickerProps,
     account,
     ready,
     unavailableReason,
@@ -438,12 +348,7 @@ export function useSessionLaunchSelection(
   };
   return {
     snapshot: selection.snapshot,
-    provider: selection.provider,
-    model: selection.model,
-    loading,
     ready,
-    error,
-    pickerProps,
     controlsProps,
     unavailableReason,
     creationDefaults: {
@@ -452,7 +357,6 @@ export function useSessionLaunchSelection(
       ...accountInput,
       ...getLaunchSettings(selection, confirmed),
     },
-    reset: selection.reset,
   };
 }
 

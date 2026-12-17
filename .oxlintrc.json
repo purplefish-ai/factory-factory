@@ -256,7 +256,6 @@
         "src/client/features/chat/use-chat-websocket.ts",
         "src/client/features/chat/use-transcript-scroll.ts",
         "src/client/features/codex-accounts/codex-accounts-settings.tsx",
-        "src/client/features/session-selection/use-session-launch-selection.ts",
         "src/client/features/subagents/subagent-transcript-view.tsx",
         "src/client/features/subagents/use-live-subagent-selection.ts",
         "src/client/features/voice/use-voice-playback.ts",
