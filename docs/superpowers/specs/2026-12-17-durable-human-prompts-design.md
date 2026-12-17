@@ -32,10 +32,11 @@ If A and B instead went in one provider call, they share its delivery evidence.
 A queue orders instructions. It does not guarantee business dependencies or
 success of earlier actions.
 
-This session-wide hold for an uncertain human send is a proposed policy.
-Continuing with B immediately after the runtime goes idle would improve
-throughput, but could deploy without the expected migration. A proven-unsent
-message never needs that decision.
+**Decision. When delivery of a human instruction is uncertain, pause further
+sends in that session until the uncertainty is resolved.** Later messages remain
+visible and cancellable. Other sessions continue. An idle runtime alone cannot
+clear the hold. In the example above, B could otherwise deploy without the
+expected migration.
 
 ## The model and its owners
 
@@ -315,14 +316,15 @@ before reopening it. Make the fake provider count calls independently of the
 transcript. Cover the remaining boundaries with focused tests, reusing existing
 suites.
 
-| Boundary exercised                                                          | Required observation                                                                                                      |
-| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Before commit, after commit before acknowledgement, duplicate at capacity   | No premature public acceptance. The same ID produces one submission. A changed request conflicts.                         |
-| Queued behind a live turn, no viewers, process replaced                     | Contents, images, order and settings survive. Once eligible, the queued instruction advances without browser involvement. |
-| Crash on either side of the provider call or during settlement              | No blind resend. The same evidence yields the same decision with or without restart.                                      |
-| Competing cancel, steering, stop, stale worker or two reconcilers           | Exactly one claim wins. No confirmed cancellation is later sent, even after a stale client reconnects.                    |
-| Mixed batch, lost source acknowledgement, late evidence                     | Neither the call nor a member silently repeats. Other sessions continue.                                                  |
-| Setup retry, session recreation or replay of a previously cancelled message | No second first prompt, no resurrected work, no silent retargeting.                                                       |
+| Boundary exercised                                                          | Required observation                                                                                                                      |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Before commit, after commit before acknowledgement, duplicate at capacity   | No premature public acceptance. The same ID produces one submission. A changed request conflicts.                                         |
+| Queued behind a live turn, no viewers, process replaced                     | Contents, images, order and settings survive. Once eligible, the queued instruction advances without browser involvement.                 |
+| A is uncertain, B is queued and the runtime goes idle                       | B stays visible and cancellable across restarts. Another session can send. Resolving A restores normal eligibility for B if still queued. |
+| Crash on either side of the provider call or during settlement              | No blind resend. The same evidence yields the same decision with or without restart.                                                      |
+| Competing cancel, steering, stop, stale worker or two reconcilers           | Exactly one claim wins. No confirmed cancellation is later sent, even after a stale client reconnects.                                    |
+| Mixed batch, lost source acknowledgement, late evidence                     | Neither the call nor a member silently repeats. Other sessions continue.                                                                  |
+| Setup retry, session recreation or replay of a previously cancelled message | No second first prompt, no resurrected work, no silent retargeting.                                                                       |
 
 Success means every accepted instruction is accounted for. Exactly-once external
 effects, full transcript storage, durable interactive permission callbacks and a
