@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import { trpc } from '@/client/data/trpc';
 import { runInBackground } from '@/client/lib/background-task';
+import { describeBatchResult } from './child-review-status';
 
 type RenameWorkspaceMutation = ReturnType<typeof trpc.workspace.rename.useMutation>;
 type TriggerAdversarialReviewMutation = ReturnType<
@@ -40,6 +41,20 @@ export function useTriggerAdversarialReview(workspaceId: string): TriggerAdversa
     },
     onError: (error) => {
       toast.error("Couldn't start adversarial review.", { description: error.message });
+    },
+  });
+}
+
+/** Queues reviews of the open PRs on a parent's children; outcomes arrive as mail. */
+export function useTriggerChildReviews(parentWorkspaceId: string) {
+  const utils = trpc.useUtils();
+  return trpc.adversarialReview.triggerForChildren.useMutation({
+    onSuccess: (result) => {
+      runInBackground(utils.workspace.listChildren.invalidate({ parentWorkspaceId }));
+      toast.success(describeBatchResult(result.rows));
+    },
+    onError: (error) => {
+      toast.error("Couldn't queue the reviews.", { description: error.message });
     },
   });
 }

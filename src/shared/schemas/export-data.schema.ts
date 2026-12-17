@@ -228,6 +228,7 @@ const exportedUserSettingsSchema = z.object({
   reviewerClaudeModel: z.string().nullable().optional().default(null),
   reviewerCodexModel: z.string().nullable().optional().default(null),
   postReviewToGitHub: z.boolean().optional().default(true),
+  maxConcurrentChildReviews: z.number().int().min(1).max(10).optional().default(3),
   // Voice mode: the Deepgram API key is intentionally excluded (secret, and
   // scoped per-install), but the enabled toggle and selected voice/speed are
   // just preferences. A restored install still needs its own key before

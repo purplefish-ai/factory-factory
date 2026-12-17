@@ -75,6 +75,30 @@ describe('ReviewQueue', () => {
     expect(again.started).not.toHaveBeenCalled();
   });
 
+  it('shows running and waiting jobs with their place in line', () => {
+    const queue = new ReviewQueue(1);
+    queue.enqueue(job('a', 'g1').job);
+    queue.enqueue(job('b', 'g2').job);
+    queue.enqueue(job('c', 'g3').job);
+    expect(queue.snapshot()).toEqual(
+      new Map([
+        ['a', { state: 'running' }],
+        ['b', { state: 'queued', position: 1 }],
+        ['c', { state: 'queued', position: 2 }],
+      ])
+    );
+  });
+
+  it('starts waiting jobs when the limit is raised', async () => {
+    const queue = new ReviewQueue(1);
+    queue.enqueue(job('a', 'g1').job);
+    const b = job('b', 'g2');
+    queue.enqueue(b.job);
+    expect(b.started).not.toHaveBeenCalled();
+    queue.setLimit(2);
+    await vi.waitFor(() => expect(b.started).toHaveBeenCalled());
+  });
+
   it('never runs two jobs of one group together, without blocking other groups', async () => {
     const queue = new ReviewQueue(3);
     const a1 = job('a1', 'child-a');

@@ -45,3 +45,24 @@ export const INTERACTIVE_CHAT_WORKFLOWS: readonly string[] = ['followup'];
 export function isInteractiveChatWorkflow(workflow: string | null | undefined): boolean {
   return typeof workflow === 'string' && INTERACTIVE_CHAT_WORKFLOWS.includes(workflow);
 }
+
+/** How one review turn ended. Never thrown: a failed review is a value the caller reports. */
+export type AdversarialReviewOutcome =
+  | {
+      kind: 'completed';
+      /** False when `postReviewToGitHub` is off, so findings live only in the app. */
+      posted: boolean;
+      blocking: number;
+      suggestions: number;
+      nits: number;
+      summary: string;
+    }
+  | { kind: 'no_output' }
+  | { kind: 'unparseable'; message: string }
+  | { kind: 'failed'; message: string };
+
+/** A finished review kept briefly so a parent can see how it ended. */
+export interface RecentReview {
+  outcome: AdversarialReviewOutcome;
+  finishedAt: number;
+}

@@ -770,6 +770,7 @@ class DataBackupService {
               reviewerClaudeModel: userSettings.reviewerClaudeModel,
               reviewerCodexModel: userSettings.reviewerCodexModel,
               postReviewToGitHub: userSettings.postReviewToGitHub,
+              maxConcurrentChildReviews: userSettings.maxConcurrentChildReviews,
               voiceModeEnabled: userSettings.voiceModeEnabled,
               voiceTtsModel: userSettings.voiceTtsModel,
               voiceTtsSpeed: userSettings.voiceTtsSpeed,

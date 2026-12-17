@@ -1,8 +1,9 @@
 # Adversarial review across child workspaces
 
-> **Status:** Proposed. Step 1 (checkout context) and the first slice of steps 2
-> to 5 and 7 (outcomes, batch trigger, in-memory queue, parent mail, parent MCP
-> tools) are implemented; see the
+> **Status:** Largely implemented. Checkout context, outcomes, the batch
+> trigger, the queue and its Admin setting, parent mail, the parent MCP tools,
+> child status and the panel button are built; the typed try form of step 2 is
+> open. See the
 > [audit](parent-triggered-child-adversarial-review-audit.md#implementation-status).
 > It builds on the shipped adversarial review
 > ([why it comments with a marker](../decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md))
@@ -66,9 +67,10 @@ in the prompt are fenced as untrusted data.
 2. Split the trigger into a try form with typed skip reasons and a turn that
    returns its outcome (done: the turn returns its outcome; the typed try form
    is still open, and skips are reported by the batch runner).
-3. The queue (done, in memory with a constant limit of 3), then the concurrency
-   setting (open).
+3. The queue (done, in memory), then the concurrency setting (done, Admin
+   setting, default 3).
 4. The batch orchestrator and `triggerForChildren` procedure (done).
 5. Parent completion mail (done: quiet per-PR progress plus one rollup).
-6. Child status in `listChildren`; the agent-status half can ship first (open).
-7. MCP tools (done), then the panel button and Subagents pane rows (open).
+6. Child status in `listChildren` (done: agent status without review sessions,
+   plus per-PR review status).
+7. MCP tools (done), then the panel button and Subagents pane rows (done).

@@ -56,6 +56,7 @@ export async function importUserSettings(
       reviewerClaudeModel: settings.reviewerClaudeModel,
       reviewerCodexModel: settings.reviewerCodexModel,
       postReviewToGitHub: settings.postReviewToGitHub,
+      maxConcurrentChildReviews: settings.maxConcurrentChildReviews,
       voiceModeEnabled: settings.voiceModeEnabled,
       voiceTtsModel: settings.voiceTtsModel,
       voiceTtsSpeed: settings.voiceTtsSpeed,

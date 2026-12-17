@@ -33,9 +33,25 @@ Built in the first slice (branch
   new call is not yet exercised end to end against a real server; the MCP tests
   use a stub.
 
-Not built yet: the Admin setting for the concurrency limit, the **Review
-children** button, per-child agent and review status in `listChildren`, and the
-Subagents pane rows. Per-PR cooldown is deliberately deferred.
+Built in the second slice (branch `adeeshaek/child-review-admin-limit-and-ui`):
+
+- Admin setting `maxConcurrentChildReviews` (1 to 10, default 3) in the
+  Adversarial review section. The queue reads it at each request, so a change
+  applies to the next batch and a raise starts waiting reviews at once.
+- `workspace.listChildren` returns, per child, an `agentStatus` computed without
+  review sessions and a `reviews` map per PR: `queued` with its place in line,
+  `running`, or a recent outcome kept in memory for 24 hours. The board column
+  and sidebar are unchanged and still count a running review.
+- The **Review children** button on the Child workspaces panel (shown only when
+  a child has an open PR) asks first, naming the PR count, the reviewer, the
+  concurrency and whether reviews are posted, then queues the batch and toasts
+  the counts.
+- Each child row shows what its own agent is doing, then one line per PR review,
+  and the panel header tallies running and queued reviews. The Subagents pane
+  embeds this panel, so it shows the same rows.
+
+Not built: a per-PR cooldown, which is deliberately deferred, and a durable
+queue, so a restart drops queued reviews and the 24-hour history.
 
 ## Problem
 

@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
+import { buildChildReviewStatuses } from '@/backend/lib/child-review-status';
 import {
   buildWorkspaceSessionSummaries,
   hasWorkingSessionSummary,
@@ -11,6 +12,7 @@ import {
   toWorkspaceDerivedStateInput,
 } from '@/backend/services/workspace';
 import { publicProcedure, router, trustedLocalProcedure } from '@/backend/trpc/trpc';
+import { ADVERSARIAL_REVIEW_WORKFLOW } from '@/shared/adversarial-review';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import {
   ackMailInputSchema,
@@ -45,41 +47,53 @@ export const workspaceChildrenRouter = router({
   listChildren: publicProcedure
     .input(z.object({ parentWorkspaceId: z.string() }))
     .query(async ({ ctx, input }) => {
+      const { services } = ctx.appContext;
       const {
         sessionDomainService,
         sessionLifecycleService,
         workspaceRelationshipsService,
         workspaceSnapshotStore,
-      } = ctx.appContext.services;
+      } = services;
       const children = await workspaceRelationshipsService.findChildrenWithStatus(
         input.parentWorkspaceId
       );
       const pendingRequests = sessionDomainService.getAllPendingRequests();
 
+      const queueState = services.childReviews.queueState();
+
       return children.map((child) => {
-        const sessionSummaries = buildWorkspaceSessionSummaries(
-          child.agentSessions,
-          (id) => sessionLifecycleService.getRuntimeSnapshot(id),
-          pendingRequests
-        );
-        // Derived on read through the same function workspace.get uses. The
-        // query already loads each child with its sessions, so this does not
-        // wait on the snapshot store having an entry.
-        const derivedState = assembleWorkspaceDerivedState(
-          toWorkspaceDerivedStateInput(
-            {
-              ...child,
-              hasMergeConflict: child.prHasMergeConflict,
-              gitStats: workspaceSnapshotStore.getByWorkspaceId(child.id)?.gitStats ?? null,
-            },
-            {
-              sessionSummaries,
-              sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
-              pendingRequestType: computePendingRequestType(sessionSummaries),
-              flowState: deriveWorkspaceFlowStateFromWorkspace(child),
-            }
-          ),
-          { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+        const derive = (agentSessions: typeof child.agentSessions) => {
+          const sessionSummaries = buildWorkspaceSessionSummaries(
+            agentSessions,
+            (id) => sessionLifecycleService.getRuntimeSnapshot(id),
+            pendingRequests
+          );
+          // Derived on read through the same function workspace.get uses. The
+          // query already loads each child with its sessions, so this does not
+          // wait on the snapshot store having an entry.
+          return assembleWorkspaceDerivedState(
+            toWorkspaceDerivedStateInput(
+              {
+                ...child,
+                hasMergeConflict: child.prHasMergeConflict,
+                gitStats: workspaceSnapshotStore.getByWorkspaceId(child.id)?.gitStats ?? null,
+              },
+              {
+                sessionSummaries,
+                sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
+                pendingRequestType: computePendingRequestType(sessionSummaries),
+                flowState: deriveWorkspaceFlowStateFromWorkspace(child),
+              }
+            ),
+            { deriveSidebarStatus: deriveWorkspaceSidebarStatus }
+          );
+        };
+        const derivedState = derive(child.agentSessions);
+        // What the child's own agent is doing: a running review is the
+        // reviewer's work, not the child's, so it is left out here. The board
+        // column above still counts it, as everywhere else.
+        const agentState = derive(
+          child.agentSessions.filter((session) => session.workflow !== ADVERSARIAL_REVIEW_WORKFLOW)
         );
 
         return {
@@ -92,6 +106,12 @@ export const workspaceChildrenRouter = router({
           prState: child.prState,
           prUrl: child.prUrl,
           kanbanColumn: derivedState.kanbanColumn,
+          agentStatus: {
+            label: agentState.statusReason.label,
+            isWorking: agentState.isWorking,
+            needsUser: agentState.statusReason.needsUser,
+          },
+          reviews: buildChildReviewStatuses(child, queueState, services.childReviews.recentReview),
           projectId: child.projectId,
           projectName: child.project.name,
           projectSlug: child.project.slug,

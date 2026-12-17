@@ -274,6 +274,7 @@ export const userSettingsRouter = router({
         reviewerClaudeModel: z.string().trim().min(1).nullable().optional(),
         reviewerCodexModel: z.string().trim().min(1).nullable().optional(),
         postReviewToGitHub: z.boolean().optional(),
+        maxConcurrentChildReviews: z.number().int().min(1).max(10).optional(),
         // Appearance
         appearanceColorScheme: colorSchemeIdSchema.optional(),
         appearanceBackgroundColor: hexColorSchema.nullable().optional(),

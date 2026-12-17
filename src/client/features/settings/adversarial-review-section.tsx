@@ -14,6 +14,11 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { PROVIDER_OPTIONS, withSavedOption } from './provider-model-options';
 
+const CONCURRENT_REVIEW_OPTIONS = [1, 2, 3, 4, 5, 6, 8, 10].map((count) => ({
+  value: String(count),
+  label: String(count),
+}));
+
 type ModelOptions = ProviderOptions['CLAUDE']['models'];
 
 interface AdversarialReviewViewProps {
@@ -24,6 +29,7 @@ interface AdversarialReviewViewProps {
       | 'reviewerClaudeModel'
       | 'reviewerCodexModel'
       | 'postReviewToGitHub'
+      | 'maxConcurrentChildReviews'
     >
   >;
   /** Model catalogs; `undefined` while loading or failed, so only saved models are listed. */
@@ -99,6 +105,16 @@ export function AdversarialReviewView({
                 onCheckedChange={(checked) => onUpdate({ postReviewToGitHub: checked })}
               />
             </SettingRow>
+
+            <SettingSelect
+              id="max-concurrent-child-reviews"
+              label="Parallel reviews for child workspaces"
+              description="How many reviews a parent's “review children” batch runs at once; the rest wait their turn, and each child runs one at a time."
+              saving={isSaving('maxConcurrentChildReviews')}
+              value={String(settings.maxConcurrentChildReviews)}
+              options={CONCURRENT_REVIEW_OPTIONS}
+              onValueChange={(value) => onUpdate({ maxConcurrentChildReviews: Number(value) })}
+            />
           </>
         );
       }}

@@ -36,6 +36,7 @@ interface UpdateUserSettingsInput {
   reviewerClaudeModel?: string | null;
   reviewerCodexModel?: string | null;
   postReviewToGitHub?: boolean;
+  maxConcurrentChildReviews?: number;
   voiceModeEnabled?: boolean;
   deepgramApiKeyEncrypted?: string | null;
   voiceTtsModel?: string;
@@ -225,13 +226,18 @@ function buildReviewerDefaults(
   normalizedReviewerCodexModel: string | null | undefined
 ): Pick<
   Prisma.UserSettingsCreateInput,
-  'reviewerSessionProvider' | 'reviewerClaudeModel' | 'reviewerCodexModel' | 'postReviewToGitHub'
+  | 'reviewerSessionProvider'
+  | 'reviewerClaudeModel'
+  | 'reviewerCodexModel'
+  | 'postReviewToGitHub'
+  | 'maxConcurrentChildReviews'
 > {
   return {
     reviewerSessionProvider: data.reviewerSessionProvider ?? 'CODEX',
     reviewerClaudeModel: normalizedReviewerClaudeModel ?? null,
     reviewerCodexModel: normalizedReviewerCodexModel ?? null,
     postReviewToGitHub: data.postReviewToGitHub ?? true,
+    maxConcurrentChildReviews: data.maxConcurrentChildReviews ?? undefined,
   };
 }
 

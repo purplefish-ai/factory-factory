@@ -9,13 +9,12 @@ import { randomUUID } from 'node:crypto';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { toError } from '@/backend/lib/error-utils';
 import { createLogger } from '@/backend/services/logger.service';
+import type { AdversarialReviewOutcome } from '@/shared/adversarial-review';
 import { isOpenPrState } from '@/shared/core';
 import type { WorkspaceMailSendMetadata } from '@/shared/workspace-mail';
 import { ReviewQueue } from './adversarial-review-queue';
-import type {
-  AdversarialReviewOutcome,
-  StartedAdversarialReview,
-} from './adversarial-review.orchestrator';
+import { getRecentReview, recordReviewOutcome } from './adversarial-review-status';
+import type { StartedAdversarialReview } from './adversarial-review.orchestrator';
 
 const logger = createLogger('adversarial-review-batch');
 
@@ -40,6 +39,8 @@ export interface ChildReviewBatchDependencies {
   findChildren(parentWorkspaceId: string): Promise<ReviewableChild[]>;
   startReview(workspaceId: string, prId: string): Promise<StartedAdversarialReview>;
   sendParentMail(mail: ChildReviewMail): Promise<void>;
+  /** The Admin-configured limit, read at each request; falls back to the default. */
+  getConcurrencyLimit?(): Promise<number>;
 }
 
 export interface ChildReviewBatchInput {
@@ -94,6 +95,18 @@ export function createChildReviewBatchRunner(
   limit: number = DEFAULT_MAX_CONCURRENT_CHILD_REVIEWS
 ) {
   const queue = new ReviewQueue(limit);
+
+  async function readLimit(): Promise<number> {
+    try {
+      const configured = await deps.getConcurrencyLimit?.();
+      return configured && configured >= 1 ? configured : limit;
+    } catch (error) {
+      logger.warn('Could not read the child review concurrency limit', {
+        error: toError(error).message,
+      });
+      return limit;
+    }
+  }
 
   async function reportJob(batch: BatchState, entry: BatchState['results'][number]) {
     batch.results.push(entry);
@@ -151,6 +164,9 @@ export function createChildReviewBatchRunner(
     } catch (error) {
       result = { kind: 'skipped', message: toError(error).message };
     }
+    if (result.kind === 'skipped') {
+      recordReviewOutcome(child.id, pr.id, { kind: 'failed', message: result.message });
+    }
     await reportJob(batch, {
       child,
       prId: pr.id,
@@ -161,6 +177,7 @@ export function createChildReviewBatchRunner(
   }
 
   async function run(input: ChildReviewBatchInput): Promise<ChildReviewBatchResult> {
+    queue.setLimit(await readLimit());
     const allChildren = await deps.findChildren(input.parentWorkspaceId);
     const children = selectChildren(allChildren, input.childWorkspaceIds);
     const prIds = input.prIds ? new Set(input.prIds) : null;
@@ -228,7 +245,7 @@ export function createChildReviewBatchRunner(
     return { rows };
   }
 
-  return { run };
+  return { run, queueState: () => queue.snapshot(), recentReview: getRecentReview };
 }
 
 function selectChildren(children: ReviewableChild[], ids: string[] | undefined): ReviewableChild[] {

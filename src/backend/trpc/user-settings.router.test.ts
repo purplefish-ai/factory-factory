@@ -246,6 +246,22 @@ describe('userSettingsRouter', () => {
     expect(mockUpdate).not.toHaveBeenCalled();
   });
 
+  it('saves the child review concurrency limit', async () => {
+    const caller = createCaller();
+    await caller.update({ maxConcurrentChildReviews: 5 });
+    expect(mockUpdate).toHaveBeenCalledWith({ maxConcurrentChildReviews: 5 });
+  });
+
+  it.each([
+    { maxConcurrentChildReviews: 0 },
+    { maxConcurrentChildReviews: 11 },
+    { maxConcurrentChildReviews: 2.5 },
+  ])('rejects an out-of-range child review limit %j', async (input) => {
+    const caller = createCaller();
+    await expect(caller.update(input as never)).rejects.toThrow();
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
   it('requires command when preferred ide is custom', async () => {
     const caller = createCaller();
     await expect(caller.update({ preferredIde: 'custom' })).rejects.toThrow(

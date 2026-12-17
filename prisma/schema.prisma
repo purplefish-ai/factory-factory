@@ -704,6 +704,7 @@ model UserSettings {
   reviewerClaudeModel       String? // Reviewer model when reviewerSessionProvider is CLAUDE
   reviewerCodexModel        String? // Reviewer model when reviewerSessionProvider is CODEX
   postReviewToGitHub        Boolean @default(true) // Post the review to the PR; off runs in-app only
+  maxConcurrentChildReviews Int     @default(3) // Adversarial reviews a parent's batch runs at once
 
   // Voice Mode Settings (BYOK Deepgram)
   voiceModeEnabled          Boolean  @default(false)  // Admin toggle for the voice mode feature

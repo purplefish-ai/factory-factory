@@ -1,3 +1,4 @@
+import { userSettingsService } from '@/backend/services/settings';
 import { createChildReviewBatchRunner } from './adversarial-review-batch.orchestrator';
 import { startAdversarialReview } from './adversarial-review.orchestrator';
 import type { DeliverWorkspaceNotificationInput } from './workspace-lifecycle/workspace-notification-delivery.orchestrator';
@@ -35,6 +36,7 @@ export function getChildReviewRunner(services: ChildReviewServices) {
         })
       ),
     startReview: startAdversarialReview,
+    getConcurrencyLimit: async () => (await userSettingsService.get()).maxConcurrentChildReviews,
     sendParentMail: async ({ parentWorkspaceId, source, message, ...metadata }) => {
       await services.deliverWorkspaceNotification({
         direction: 'CHILD_TO_PARENT',

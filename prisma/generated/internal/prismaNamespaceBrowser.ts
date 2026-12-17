@@ -449,6 +449,7 @@ export const UserSettingsScalarFieldEnum = {
   reviewerClaudeModel: 'reviewerClaudeModel',
   reviewerCodexModel: 'reviewerCodexModel',
   postReviewToGitHub: 'postReviewToGitHub',
+  maxConcurrentChildReviews: 'maxConcurrentChildReviews',
   voiceModeEnabled: 'voiceModeEnabled',
   deepgramApiKeyEncrypted: 'deepgramApiKeyEncrypted',
   voiceTtsModel: 'voiceTtsModel',

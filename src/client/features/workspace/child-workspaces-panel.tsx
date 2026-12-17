@@ -33,6 +33,9 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { ChildReviewRows } from './child-review-rows';
+import { summarizeReviews } from './child-review-status';
+import { ReviewChildrenButton } from './review-children-button';
 import { useChildWorkspaces } from './use-child-workspaces';
 
 // =============================================================================
@@ -203,19 +206,29 @@ export function ChildWorkspacesPanel({ workspaceId, embedded = false }: ChildWor
         meta={
           children &&
           children.length > 0 && (
-            <Badge variant="secondary" size="count">
-              {children.length}
-            </Badge>
+            <>
+              <Badge variant="secondary" size="count">
+                {children.length}
+              </Badge>
+              {summarizeReviews(children) && (
+                <span className="text-2xs text-muted-foreground">{summarizeReviews(children)}</span>
+              )}
+            </>
           )
         }
         actions={
-          <IconButton
-            label="New child workspace"
-            size="icon-xs"
-            onClick={() => setDialogOpen(true)}
-          >
-            <PlusIcon />
-          </IconButton>
+          <>
+            {children && (
+              <ReviewChildrenButton parentWorkspaceId={workspaceId} childWorkspaces={children} />
+            )}
+            <IconButton
+              label="New child workspace"
+              size="icon-xs"
+              onClick={() => setDialogOpen(true)}
+            >
+              <PlusIcon />
+            </IconButton>
+          </>
         }
       />
 
@@ -281,6 +294,7 @@ export function ChildWorkspacesPanel({ workspaceId, embedded = false }: ChildWor
                         </>
                       )}
                     </p>
+                    <ChildReviewRows child={child} />
                   </div>
                   <ArrowSquareOutIcon className="size-3.5 text-muted-foreground/50 group-hover:text-muted-foreground shrink-0 mt-0.5" />
                 </Link>

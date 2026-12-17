@@ -20,7 +20,25 @@ export class ReviewQueue {
   private readonly pending: ReviewQueueJob[] = [];
   private readonly running = new Map<string, ReviewQueueJob>();
 
-  constructor(private readonly limit: number) {}
+  constructor(private limit: number) {}
+
+  /** Applies a new global limit; a raise starts waiting jobs at once, a cut waits for running ones. */
+  setLimit(limit: number): void {
+    this.limit = limit;
+    this.pump();
+  }
+
+  /** Where every known job stands, keyed by job key; waiting jobs are numbered from 1. */
+  snapshot(): Map<string, { state: 'running' } | { state: 'queued'; position: number }> {
+    const state = new Map<string, { state: 'running' } | { state: 'queued'; position: number }>();
+    for (const key of this.running.keys()) {
+      state.set(key, { state: 'running' });
+    }
+    this.pending.forEach((job, index) =>
+      state.set(job.key, { state: 'queued', position: index + 1 })
+    );
+    return state;
+  }
 
   has(key: string): boolean {
     return this.running.has(key) || this.pending.some((job) => job.key === key);

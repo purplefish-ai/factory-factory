@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApplicationError } from '@/backend/lib/application-error';
+import type { AdversarialReviewOutcome } from '@/shared/adversarial-review';
 import {
   type ChildReviewMail,
   createChildReviewBatchRunner,
   type ReviewableChild,
 } from './adversarial-review-batch.orchestrator';
-import type {
-  AdversarialReviewOutcome,
-  StartedAdversarialReview,
-} from './adversarial-review.orchestrator';
+import { getRecentReview } from './adversarial-review-status';
+import type { StartedAdversarialReview } from './adversarial-review.orchestrator';
 
 function child(id: string, prs: Array<[string, number, string]>): ReviewableChild {
   return {
@@ -224,6 +223,56 @@ describe('child review batch', () => {
     await runner.run({ parentWorkspaceId: 'p' });
     await vi.waitFor(() => expect(mails).toHaveLength(1));
     expect(mails[0]?.message).toContain('kept in the app only');
+  });
+
+  it('uses the Admin-configured limit, read on each request', async () => {
+    let configured = 1;
+    let active = 0;
+    let peak = 0;
+    const runner = createChildReviewBatchRunner(
+      {
+        findChildren: async () => [
+          child('a', [['pa1', 1, 'OPEN']]),
+          child('b', [['pb1', 2, 'OPEN']]),
+          child('c', [['pc1', 3, 'OPEN']]),
+        ],
+        startReview: async () => {
+          active += 1;
+          peak = Math.max(peak, active);
+          const outcome = new Promise<AdversarialReviewOutcome>((resolve) =>
+            setTimeout(() => {
+              active -= 1;
+              resolve(completed());
+            }, 5)
+          );
+          return { status: 'started', sessionId: 's', outcome };
+        },
+        sendParentMail: async () => undefined,
+        getConcurrencyLimit: async () => configured,
+      },
+      3
+    );
+    await runner.run({ parentWorkspaceId: 'p' });
+    await vi.waitFor(() => expect(active).toBe(0), { timeout: 2000 });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(peak).toBe(1);
+
+    configured = 3;
+    await runner.run({ parentWorkspaceId: 'p2' });
+    await vi.waitFor(() => expect(peak).toBe(3), { timeout: 2000 });
+  });
+
+  it('exposes queue positions and records a start failure for the parent view', async () => {
+    const { runner } = setup([child('a', [['pa-fail', 1, 'OPEN']])], {
+      'pa-fail': new Error('Workspace session limit reached'),
+    });
+    await runner.run({ parentWorkspaceId: 'p' });
+    await vi.waitFor(() => expect(getRecentReview('a', 'pa-fail')).not.toBeNull());
+    expect(getRecentReview('a', 'pa-fail')?.outcome).toEqual({
+      kind: 'failed',
+      message: 'Workspace session limit reached',
+    });
+    await vi.waitFor(() => expect(runner.queueState().size).toBe(0));
   });
 
   it('runs at most the limit at once and reviews each child one at a time', async () => {
