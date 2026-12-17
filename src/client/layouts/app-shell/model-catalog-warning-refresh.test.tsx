@@ -3,13 +3,13 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ModelCatalogWarning } from './model-catalog-warning';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let client: QueryClient;
 let models: { value: string; label: string }[];
@@ -17,24 +17,24 @@ let catalogReads: number;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
   focusManager.setFocused(true);
   models = [{ value: 'sonnet', label: 'Sonnet' }];
   catalogReads = 0;
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
+
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
   });
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  client.clear();
-  container.remove();
-  focusManager.setFocused(undefined);
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    client.clear();
+
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
 });
 
 async function render() {

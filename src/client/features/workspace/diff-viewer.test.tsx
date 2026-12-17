@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { DiffViewer } from './diff-viewer';
 
 const query = vi.hoisted(() => ({
@@ -61,7 +61,7 @@ class TestWorker {
 }
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 const originalScrollTo = HTMLElement.prototype.scrollTo;
 
 beforeEach(() => {
@@ -73,7 +73,7 @@ beforeEach(() => {
       setTimeout(() => this.dispatchEvent(new Event('scroll')), 0);
     }
   };
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+
   vi.stubGlobal('Worker', TestWorker);
   TestWorker.instances = [];
   query.theme = 'dark';
@@ -105,15 +105,13 @@ beforeEach(() => {
       }
     }
   );
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  HTMLElement.prototype.scrollTo = originalScrollTo;
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    HTMLElement.prototype.scrollTo = originalScrollTo;
+  });
 });
 
 async function render(filePath = 'example.ts') {

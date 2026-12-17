@@ -3,12 +3,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
 import type { SubagentListItem, SubagentSelection } from '@/client/features/subagents';
 import { dispatchSubagentChange } from '@/client/lib/subagent-events';
 import { settle } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   createLiveSubagentTabStore,
   type LiveSubagentTabStore,
@@ -44,7 +44,7 @@ function Reader({ name, selection }: { name: string; selection: SubagentSelectio
 
 describe('LiveSubagentTrackers', () => {
   let container: HTMLDivElement;
-  let root: Root;
+  let root: TestRoot;
   let queryClient: QueryClient;
   let store: LiveSubagentTabStore;
   let serverSubagents: SubagentListItem[];
@@ -88,10 +88,9 @@ describe('LiveSubagentTrackers', () => {
   }
 
   beforeEach(() => {
-    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-    container = document.createElement('div');
-    document.body.appendChild(container);
-    root = createRoot(container);
+    root = createTestRoot();
+    container = root.container;
+
     queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
     });
@@ -104,10 +103,9 @@ describe('LiveSubagentTrackers', () => {
   });
 
   afterEach(async () => {
-    await act(async () => root.unmount());
-    queryClient.clear();
-    container.remove();
-    vi.unstubAllGlobals();
+    await root.cleanup(() => {
+      queryClient.clear();
+    });
   });
 
   it('gives every reader of a selection the same live summary from one list subscription', async () => {

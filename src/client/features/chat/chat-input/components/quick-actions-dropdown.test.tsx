@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, type ComponentProps } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   type QuickActionOption,
   QuickActionsDropdownView,
@@ -20,10 +20,9 @@ const ACTIONS: QuickActionOption[] = [
   { id: 'review', name: 'Review', description: 'Review the changes', content: 'Review it' },
 ];
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   // Tooltips reopen when focus returns to their trigger after a menu closes.
   vi.stubGlobal(
     'ResizeObserver',
@@ -39,14 +38,11 @@ beforeEach(() => {
       }
     }
   );
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 type Props = ComponentProps<typeof QuickActionsDropdownView>;

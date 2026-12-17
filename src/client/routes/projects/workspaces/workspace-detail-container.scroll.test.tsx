@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
 import { act, useEffect } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PendingRequest } from '@/client/features/chat/reducer/types';
 import type { MainViewTab } from '@/client/features/workspace';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import type { ChatContentProps } from './workspace-detail-chat-content';
 import type { WorkspaceDetailViewProps } from './workspace-detail-view';
 
@@ -178,8 +178,7 @@ vi.mock('./workspace-detail-chat-content', () => ({
 
 import { WorkspaceDetailContainer } from './workspace-detail-container';
 
-let root: Root;
-let container: HTMLDivElement;
+let root: TestRoot;
 function latest() {
   const captured = captures.at(-1);
   if (!captured) {
@@ -192,7 +191,6 @@ async function render() {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.clearAllMocks();
   captures.length = 0;
   lastViewProps = undefined;
@@ -216,14 +214,10 @@ beforeEach(() => {
   ];
   mocks.useChatWebSocket.mockImplementation(useMockChatWebSocket);
   mocks.usePersistence.mockImplementation(() => mocks.persistence);
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  root = createTestRoot();
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 describe('WorkspaceDetailContainer transcript composition', () => {

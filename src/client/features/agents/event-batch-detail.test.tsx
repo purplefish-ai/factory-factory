@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { focusManager } from '@tanstack/react-query';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { within } from 'storybook/test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -12,6 +11,7 @@ import {
   type EventDetail,
 } from '@/shared/automation-event-history';
 import { settle } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { eventEvaluationFixture, eventRunFixture } from './event-history.story-fixtures';
 import { EventRunDetail } from './event-run-history';
 import { ProjectEvents } from './project-events';
@@ -53,24 +53,21 @@ const collecting: EventBatch = {
   ],
 };
 const detail: EventDetail = { ...reply, batches: [collecting], decisions: [], nextCursor: null };
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let screen: ReturnType<typeof within>;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
-  container = document.createElement('div');
-  document.body.append(container);
+  root = createTestRoot();
+  container = root.container;
   screen = within(container);
-  root = createRoot(container);
 });
 afterEach(() => {
-  act(() => root.unmount());
-  focusManager.setFocused(undefined);
-  vi.useRealTimers();
-  container.remove();
-  vi.unstubAllGlobals();
+  root.cleanupSync(() => {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  });
 });
 
 async function render(

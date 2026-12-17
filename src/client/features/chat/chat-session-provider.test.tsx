@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
 import { act, createElement, type ReactNode, useSyncExternalStore } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import {
   ChatSessionProvider,
   type ChatSessionSummary,
@@ -82,24 +82,19 @@ function Owner() {
   );
 }
 
-let root: Root;
-let host: HTMLDivElement;
+let root: TestRoot;
 
 beforeEach(async () => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   stream.reset();
   renders.owner = 0;
   renders.layout = 0;
   renders.chat = 0;
-  host = document.createElement('div');
-  document.body.appendChild(host);
-  root = createRoot(host);
+  root = createTestRoot();
+
   await act(() => root.render(createElement(Owner)));
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  host.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 it('re-renders only the session consumer for an update the summary does not include', async () => {

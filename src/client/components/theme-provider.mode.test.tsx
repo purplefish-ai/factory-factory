@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readStorageItem, removeStorageItem, writeStorageItem } from '@/client/lib/browser-storage';
 import { THEME_STORAGE_KEY, type ThemePreference } from '@/client/lib/theme';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ThemeProvider, type ThemeState, useTheme } from './theme-provider';
 
-let root: Root;
-let container: HTMLDivElement;
+let root: TestRoot;
 let state: ThemeState;
 let systemDark: boolean;
 const systemListeners = new Set<() => void>();
@@ -33,7 +32,6 @@ async function setSystemDark(dark: boolean) {
 const html = document.documentElement;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   systemDark = false;
   systemListeners.clear();
   vi.stubGlobal(
@@ -48,18 +46,15 @@ beforeEach(() => {
     }))
   );
   removeStorageItem(THEME_STORAGE_KEY);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  html.className = '';
-  html.removeAttribute('style');
-  removeStorageItem(THEME_STORAGE_KEY);
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    html.className = '';
+    html.removeAttribute('style');
+    removeStorageItem(THEME_STORAGE_KEY);
+  });
 });
 
 describe('ThemeProvider mode', () => {
