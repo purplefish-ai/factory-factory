@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   sessionDispatchService,
   sessionDataService,
-  sessionDomainService,
   sessionLifecycleService,
 } from '@/backend/services/session';
 import { SessionStatus } from '@/shared/core';
@@ -14,7 +13,7 @@ import {
   initializeWorkspaceWorktree,
   retryQueuedDispatchAfterWorkspaceReady,
 } from './workspace-init.orchestrator';
-import { WORKSPACE_ID, mockLogger, setupHappyPath } from './workspace-init.test-harness';
+import { admission, WORKSPACE_ID, mockLogger, setupHappyPath } from './workspace-init.test-harness';
 
 const bindMonitoringSession = vi.fn<(workspaceId: string, sessionId: string) => Promise<void>>();
 const dependencies = { sessionDispatch: sessionDispatchService, bindMonitoringSession };
@@ -29,7 +28,6 @@ describe('workspace startup PR binding recovery', () => {
     'keeps startup and human dispatch successful when monitoring binding fails (persistent: %s)',
     async (persistent) => {
       setupHappyPath({ creationMetadata: { initialPrompt: 'Implement the issue' } });
-      vi.mocked(sessionDomainService.enqueueInitialMessage).mockReturnValue({ position: 0 });
       vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
         unsafeCoerce({ id: 'session-main', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
       ]);
@@ -45,7 +43,7 @@ describe('workspace startup PR binding recovery', () => {
       expect(bindMonitoringSession).toHaveBeenCalledTimes(2);
       expect(bindMonitoringSession).toHaveBeenLastCalledWith(WORKSPACE_ID, 'session-main');
       expect(sessionLifecycleService.startSession).toHaveBeenCalledTimes(1);
-      expect(sessionDomainService.enqueueInitialMessage).toHaveBeenCalledTimes(1);
+      expect(admission).toHaveBeenCalledTimes(1);
       expect(sessionDispatchService.tryDispatchNextMessage).toHaveBeenCalledTimes(2);
       expect(sessionDataService.findAgentSessionsByWorkspaceId).toHaveBeenCalledTimes(1);
       expect(mockLogger.warn).not.toHaveBeenCalledWith(

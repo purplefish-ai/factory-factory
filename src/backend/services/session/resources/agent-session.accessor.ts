@@ -15,6 +15,7 @@ import { PENDING_REPLY_LABEL } from '@/shared/workspace-conversation-summary';
 import { type AgentSession, Prisma, type SessionProvider } from '@prisma-gen/client';
 import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.accessor';
 import { findEventSessionForCreation } from './event-session-creation';
+import { admitInitial } from './human-prompt.accessor';
 
 export type AgentSessionRecord = AgentSession;
 
@@ -120,6 +121,9 @@ const toAgentSessionUpdateData = (
 };
 
 export interface CreateLimitedAgentSessionInput extends CreateAgentSessionInput {
+  initialMessage?: string;
+  reasoningEffort?: string | null;
+  planModeEnabled?: boolean;
   maxSessions: number;
 }
 
@@ -868,6 +872,28 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
       return { outcome: 'limit_reached' };
     }
 
+    const text = data.initialMessage?.trim();
+    if (text) {
+      return prisma.$transaction(async (tx) => {
+        const session = await this.create(data, tx);
+        await admitInitial(tx, {
+          sessionId: session.id,
+          workspaceId: data.workspaceId,
+          message: {
+            id: `initial-session-${session.id}`,
+            text,
+            timestamp: new Date().toISOString(),
+            settings: {
+              selectedModel: data.model,
+              reasoningEffort: data.reasoningEffort ?? null,
+              thinkingEnabled: false,
+              planModeEnabled: data.planModeEnabled ?? false,
+            },
+          },
+        });
+        return { outcome: 'created' as const, session };
+      });
+    }
     const session = await this.create(data);
     return { outcome: 'created', session };
   }

@@ -49,7 +49,7 @@ describe('session-local provider commands on reload', () => {
           }),
         },
         getCachedCommands,
-        tryDispatchNextMessage: async () => undefined,
+        projectQueue: async () => undefined,
       });
       const commands = [{ name: '/account-a-skill', description: 'Only A' }];
       domain.emitDelta('a', { type: 'slash_commands', slashCommands: commands });

@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import { ApplicationError } from '@/backend/lib/application-error';
 import {
@@ -141,7 +142,44 @@ type WorkspaceWithAgentSessionsAndProject = Flattened<
 // Type for Workspace with sessions and project included (used by reconciliation)
 export type WorkspaceWithSessionsAndProject = WorkspaceWithAgentSessionsAndProject;
 
+const pendingInstruction = z.object({
+  initialInstruction: z.object({ state: z.literal('pending') }),
+});
+
 class WorkspaceAccessor {
+  async bindInitialInstruction(
+    workspaceId: string,
+    sessionId: string,
+    admit: (tx: Prisma.TransactionClient) => Promise<{ messageId: string; disposition: string }>
+  ) {
+    return prisma.$transaction(async (tx) => {
+      // Read the marker behind SQLite's write lock. Admission and binding commit together.
+      await tx.$executeRaw`UPDATE "Workspace" SET "id"="id" WHERE 0`;
+      const { creationSource, creationMetadata } = await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { creationSource: true, creationMetadata: true },
+      });
+      if (
+        creationSource === 'EVENT_AGENT' ||
+        !pendingInstruction.safeParse(creationMetadata).success
+      ) {
+        return;
+      }
+      const { messageId, disposition } = await admit(tx);
+      const { initialAttachments: _attachments, ...provenance } =
+        creationMetadata as Prisma.JsonObject;
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: {
+          creationMetadata: {
+            ...provenance,
+            initialInstruction: { state: 'admitted', sessionId, messageId, disposition },
+          },
+        },
+      });
+    });
+  }
+
   async restorePeriodicTaskLinks(
     tx: Prisma.TransactionClient,
     sourceRows: readonly { id: string; periodicTaskId: string; updatedAt: string }[],

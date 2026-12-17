@@ -287,7 +287,7 @@ describe('WorkspaceCreationService', () => {
             ratchetEnabled: false,
           })
         );
-        // resolveWorkspaceCreationDefaults always reads user settings for ratchet defaults.
+        // Creation always reads user settings for ratchet defaults.
         expect(userSettingsServiceModule.userSettingsService.get).toHaveBeenCalled();
       });
 
@@ -389,6 +389,7 @@ describe('WorkspaceCreationService', () => {
         expect(workspaceAccessorModule.workspaceAccessor.create).toHaveBeenCalledWith(
           expect.objectContaining({
             creationMetadata: {
+              initialInstruction: { state: 'pending' },
               initialPrompt: 'Review these files',
               initialAttachments: source.initialAttachments,
             },
@@ -542,6 +543,7 @@ describe('WorkspaceCreationService', () => {
           description: 'Child description',
           creationSource: 'CHILD_WORKSPACE',
           creationMetadata: {
+            initialInstruction: { state: 'pending' },
             parentWorkspaceId: 'parent-1',
             initialPrompt: 'Implement child work',
             reportBackOn: 'After verification',
@@ -566,7 +568,10 @@ describe('WorkspaceCreationService', () => {
           periodicTaskId: 'task-123',
           name: 'Nightly maintenance',
           creationSource: 'PERIODIC_TASK',
-          creationMetadata: { initialPrompt: 'Update dependencies' },
+          creationMetadata: {
+            initialInstruction: { state: 'pending' },
+            initialPrompt: 'Update dependencies',
+          },
           ratchetEnabled: true,
         });
       });
@@ -592,6 +597,8 @@ describe('WorkspaceCreationService', () => {
           githubIssueUrl: 'https://github.com/org/repo/issues/42',
           creationSource: 'GITHUB_ISSUE',
           creationMetadata: {
+            initialInstruction: { state: 'pending' },
+            initialPrompt: expect.stringContaining('https://github.com/org/repo/issues/42'),
             issueNumber: 42,
             issueUrl: 'https://github.com/org/repo/issues/42',
           },
@@ -630,6 +637,8 @@ describe('WorkspaceCreationService', () => {
         expect(workspaceAccessorModule.workspaceAccessor.create).toHaveBeenCalledWith(
           expect.objectContaining({
             creationMetadata: {
+              initialInstruction: { state: 'pending' },
+              initialPrompt: expect.stringContaining('https://github.com/org/repo/issues/42'),
               issueNumber: 42,
               issueUrl: 'https://github.com/org/repo/issues/42',
               startupModePreset: 'plan',
@@ -652,6 +661,7 @@ describe('WorkspaceCreationService', () => {
         expect(workspaceAccessorModule.workspaceAccessor.create).toHaveBeenCalledWith(
           expect.objectContaining({
             creationMetadata: {
+              initialInstruction: { state: 'pending' },
               issueNumber: 42,
               issueUrl: 'https://github.com/org/repo/issues/42',
               initialPrompt: 'Custom issue prompt',
@@ -723,6 +733,8 @@ describe('WorkspaceCreationService', () => {
           linearIssueUrl: 'https://linear.app/team/issue/ENG-42',
           creationSource: 'LINEAR_ISSUE',
           creationMetadata: {
+            initialInstruction: { state: 'pending' },
+            initialPrompt: expect.stringContaining('https://linear.app/team/issue/ENG-42'),
             issueId: 'linear-uuid-123',
             issueIdentifier: 'ENG-42',
             issueUrl: 'https://linear.app/team/issue/ENG-42',
@@ -764,6 +776,8 @@ describe('WorkspaceCreationService', () => {
         expect(workspaceAccessorModule.workspaceAccessor.create).toHaveBeenCalledWith(
           expect.objectContaining({
             creationMetadata: {
+              initialInstruction: { state: 'pending' },
+              initialPrompt: expect.stringContaining('https://linear.app/team/issue/ENG-42'),
               issueId: 'linear-uuid-123',
               issueIdentifier: 'ENG-42',
               issueUrl: 'https://linear.app/team/issue/ENG-42',
@@ -788,6 +802,7 @@ describe('WorkspaceCreationService', () => {
         expect(workspaceAccessorModule.workspaceAccessor.create).toHaveBeenCalledWith(
           expect.objectContaining({
             creationMetadata: {
+              initialInstruction: { state: 'pending' },
               issueId: 'linear-uuid-123',
               issueIdentifier: 'ENG-42',
               issueUrl: 'https://linear.app/team/issue/ENG-42',

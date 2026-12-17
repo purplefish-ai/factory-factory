@@ -17,7 +17,6 @@ import {
 } from '@/backend/services/session/service/store/slash-command-disk-scanner';
 import type { CommandInfo, SessionDeltaEvent } from '@/shared/acp-protocol';
 import type { SessionRuntimeState } from '@/shared/session-runtime';
-import { buildAcceptedMessageStateChange, buildQueuedMessage } from './chat-message-handlers/utils';
 import type { SessionCommandOutcome } from './session-command.types';
 
 export interface SessionLoadReplay {
@@ -49,8 +48,6 @@ export interface SessionLoadDependencies {
     | 'claimRetainedStore'
     | 'getTranscriptSnapshot'
     | 'replaceTranscript'
-    | 'consumeInitialMessage'
-    | 'enqueue'
     | 'emitDelta'
     | 'finishLoad'
   > & {
@@ -58,7 +55,7 @@ export interface SessionLoadDependencies {
   };
   config: Pick<SessionConfigReader, 'getSessionConfigProjection'>;
   getCachedCommands(provider: 'CLAUDE' | 'CODEX'): Promise<CommandInfo[] | null>;
-  tryDispatchNextMessage(sessionId: string): Promise<void>;
+  projectQueue(sessionId: string): Promise<unknown>;
 }
 
 /** Application load stages contain no requester or transport callbacks. */
@@ -83,6 +80,7 @@ export class SessionLoadService {
     await this.checkRetainedStore(sessionId);
     await this.deps.hydrateProviderHistory(sessionId, session);
     await this.deps.hydrateLifecycleEvents(sessionId);
+    await this.deps.projectQueue(sessionId);
     return {
       status: 'ready',
       sessionId,
@@ -176,21 +174,6 @@ export class SessionLoadService {
     if (nativeClaude || this.deps.getRuntimeSnapshot(sessionId).processState !== 'alive') {
       this.deps.domain.emitDelta(sessionId, { type: 'slash_commands', slashCommands });
     }
-    const text = this.deps.domain.consumeInitialMessage(sessionId);
-    if (!text) {
-      return;
-    }
-    const id = `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-    const message = buildQueuedMessage(id, { id, text, type: 'queue_message' }, text);
-    const result = this.deps.domain.enqueue(sessionId, message);
-    if ('error' in result) {
-      return;
-    }
-    this.deps.domain.emitDelta(
-      sessionId,
-      buildAcceptedMessageStateChange(id, message, result.position)
-    );
-    await this.deps.tryDispatchNextMessage(sessionId);
   }
 }
 

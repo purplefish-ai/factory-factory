@@ -150,27 +150,8 @@ export class SessionDomainService extends EventEmitter {
   private readonly nowIso = () => new Date().toISOString();
   private readonly parityLogger = this.publisher.getParityLogger();
 
-  /** In-memory store for initial messages to auto-enqueue on first load_session */
-  private readonly initialMessages = new Map<string, string>();
-  // Retain publication evidence through cancellation and ordinary store eviction.
-  private readonly publishedInitialMessages = new Map<string, string>();
-
   hasPendingUpdateWork(): boolean {
-    return this.initialMessages.size > 0 || this.registry.hasQueuedWork();
-  }
-
-  storeInitialMessage(sessionId: string, text: string): void {
-    applicationUpdateAdmission.assertOpen();
-    this.initialMessages.set(sessionId, text);
-  }
-
-  consumeInitialMessage(sessionId: string): string | null {
-    const text = this.initialMessages.get(sessionId);
-    if (text !== undefined) {
-      this.initialMessages.delete(sessionId);
-      return text;
-    }
-    return null;
+    return this.registry.hasQueuedWork();
   }
 
   private readonly runtimeMachine = new SessionRuntimeMachine(
@@ -364,20 +345,6 @@ export class SessionDomainService extends EventEmitter {
       this.publisher.forwardQueue(store);
     }
     return { position: result.position + (store.dispatching?.size ?? 0) };
-  }
-
-  enqueueInitialMessage(
-    sessionId: string,
-    message: QueuedMessage
-  ): { position: number } | { error: string } | null {
-    if (this.publishedInitialMessages.has(sessionId)) {
-      return null;
-    }
-    const result = this.enqueue(sessionId, message);
-    if (!('error' in result)) {
-      this.publishedInitialMessages.set(sessionId, message.id);
-    }
-    return result;
   }
 
   removeQueuedMessage(
@@ -693,7 +660,6 @@ export class SessionDomainService extends EventEmitter {
 
   clearQueuedWork(sessionId: string, options?: { emitSnapshot?: boolean }): void {
     this.emit('action_source_changed', { sessionId, cancelPending: true });
-    this.initialMessages.delete(sessionId);
     // Cleanup must not revive a deleted or preservation-only session.
     const store = this.registry.getExisting(sessionId);
     if (!store) {
@@ -790,22 +756,7 @@ export class SessionDomainService extends EventEmitter {
     options?: { preserveRejections?: boolean; permanentlyDeleted?: boolean }
   ): void {
     this.retention.cancel(sessionId);
-    const initialMessageId = this.publishedInitialMessages.get(sessionId);
-    const queuedMessages =
-      initialMessageId === undefined ? [] : this.registry.getQueueSnapshot(sessionId);
-    const hasPendingInitialMessage = queuedMessages.some(
-      (message) => message.id === initialMessageId
-    );
-    // Inactive-viewer cleanup must not discard a task still waiting for workspace setup.
-    const preserveQueue =
-      hasPendingInitialMessage && options?.preserveRejections && !options.permanentlyDeleted;
-    this.initialMessages.delete(sessionId);
     this.registry.clearSession(sessionId, options);
-    if (preserveQueue) {
-      this.registry.getOrCreateActive(sessionId).queue = queuedMessages;
-    } else if (hasPendingInitialMessage) {
-      this.publishedInitialMessages.delete(sessionId);
-    }
     // Lets retained provider-history projections start their expiry.
     this.emit('session_cleared', sessionId);
     if (options?.permanentlyDeleted) {
@@ -814,8 +765,6 @@ export class SessionDomainService extends EventEmitter {
   }
 
   clearAllSessions(): void {
-    this.initialMessages.clear();
-    this.publishedInitialMessages.clear();
     this.historyFences.clear();
     this.retention.cancelAll();
     this.registry.clearAllSessions();
@@ -823,7 +772,6 @@ export class SessionDomainService extends EventEmitter {
 
   /** Call only after durable deletion; ordinary store eviction must retain this fence. */
   forgetProviderHistoryIdentity(sessionId: string): void {
-    this.publishedInitialMessages.delete(sessionId);
     this.historyFences.forget(sessionId);
     sessionResumeFences.forget(sessionId);
     this.emit('session_permanently_deleted', sessionId);

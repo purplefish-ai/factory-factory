@@ -75,7 +75,6 @@ function setup() {
   const domain = {
     finishLoad: vi.fn(),
     emitDelta: vi.fn(),
-    consumeInitialMessage: vi.fn(() => null),
   };
   const { reader: config } = new SessionConfigService({
     repository: unsafeCoerce(repository),
@@ -265,11 +264,6 @@ describe('load configuration projection', () => {
           calls.push('publish');
           test.domain.emitDelta(_id, event);
         },
-        consumeInitialMessage: () => {
-          calls.push('consume');
-          return 'Initial text';
-        },
-        enqueue: () => ({ position: 0 }),
       };
       const load = new SessionLoadService(
         unsafeCoerce({
@@ -279,10 +273,6 @@ describe('load configuration projection', () => {
           getCachedCommands: () => {
             calls.push('commands');
             return Promise.resolve([]);
-          },
-          tryDispatchNextMessage: () => {
-            calls.push('dispatch');
-            return Promise.resolve();
           },
         })
       );
@@ -304,17 +294,8 @@ describe('load configuration projection', () => {
           ]),
         },
         { type: 'slash_commands' },
-        { type: 'message_state_changed' },
       ]);
-      expect(calls).toEqual([
-        'runtime',
-        'publish',
-        'publish',
-        'publish',
-        'consume',
-        'publish',
-        'dispatch',
-      ]);
+      expect(calls).toEqual(['runtime', 'publish', 'publish', 'publish']);
       expect(test.fetchModels).toHaveBeenCalledTimes(1);
       expect(test.repository.getSessionById).toHaveBeenCalledTimes(
         origin === 'live after initial read' ? 3 : 2
@@ -394,7 +375,7 @@ describe('load configuration projection', () => {
     expect(test.repository.updateSession).not.toHaveBeenCalled();
   });
 
-  it('bounds repeated retirement without config publication or consuming initial text', async () => {
+  it('bounds repeated retirement without config publication', async () => {
     const test = setup();
     test.setHandle();
     test.repository.getSessionById.mockImplementation(() => {
@@ -422,7 +403,6 @@ describe('load configuration projection', () => {
     });
     await expect(test.load.completeLoad(prepared)).rejects.toThrow('retired repeatedly');
     expect(test.domain.emitDelta).not.toHaveBeenCalled();
-    expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
     expect(test.repository.getSessionById).toHaveBeenCalledTimes(3);
     expect(test.repository.updateSession).not.toHaveBeenCalled();
   });
@@ -449,7 +429,6 @@ describe('load configuration projection', () => {
       await expect(test.load.completeLoad(prepared)).rejects.toThrow('storage unavailable');
       expect(test.fetchModels).toHaveBeenCalledTimes(stage === 'latest' ? 1 : 0);
       expect(test.domain.emitDelta).not.toHaveBeenCalled();
-      expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
       expect(test.repository.updateSession).not.toHaveBeenCalled();
     }
   );
@@ -848,7 +827,6 @@ describe('load configuration projection', () => {
       }
       await expect(test.load.completeLoad(prepared)).rejects.toThrow('storage unavailable');
       expect(test.domain.emitDelta).not.toHaveBeenCalled();
-      expect(test.domain.consumeInitialMessage).not.toHaveBeenCalled();
       expect(test.repository.updateSession).not.toHaveBeenCalled();
     }
   );

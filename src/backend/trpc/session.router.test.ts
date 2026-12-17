@@ -32,10 +32,6 @@ const mockSessionDataService = vi.hoisted(() => ({
   deleteTerminalSession: vi.fn(),
 }));
 
-const mockSessionDomainService = vi.hoisted(() => ({
-  storeInitialMessage: vi.fn(),
-}));
-
 const mockSessionProviderResolverService = vi.hoisted(() => ({
   resolveSessionProvider: vi.fn(),
 }));
@@ -78,7 +74,6 @@ function createCaller(options?: {
   };
   const sessionDomainService = {
     clearSession: vi.fn(),
-    storeInitialMessage: mockSessionDomainService.storeInitialMessage,
   };
   const chatImageStore = new ChatImageStore();
   const sessionLoadService = {
@@ -699,6 +694,7 @@ describe('sessionRouter', () => {
 
     expect(mockSessionDataService.createAgentSessionWithinWorkspaceLimit).toHaveBeenLastCalledWith({
       workspaceId: 'w1',
+      initialMessage: 'Start here',
       name: undefined,
       workflow: 'user',
       model: undefined,
@@ -710,7 +706,6 @@ describe('sessionRouter', () => {
       explicitProvider: undefined,
     });
     expect(cliHealthService.checkHealth).toHaveBeenCalledWith();
-    expect(mockSessionDomainService.storeInitialMessage).toHaveBeenCalledWith('s3', 'Start here');
   });
 
   it('blocks creating a session when the selected provider is unavailable', async () => {
@@ -762,11 +757,40 @@ describe('sessionRouter', () => {
       })
     ).resolves.toEqual({ id: 's-started', workspaceId: 'w1', status: 'RUNNING' });
 
-    expect(mockSessionDomainService.storeInitialMessage).toHaveBeenCalledWith(
-      's-started',
-      'Stored before start'
+    expect(mockSessionDataService.createAgentSessionWithinWorkspaceLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ initialMessage: 'Stored before start' })
     );
     expect(sessionLifecycleService.startSession).toHaveBeenCalledWith('s-started', {
+      initialPrompt: '',
+    });
+    expect(mockSessionDataService.deleteAgentSession).not.toHaveBeenCalled();
+  });
+
+  it('retains a durably admitted initial prompt when eager startup fails', async () => {
+    const { caller, sessionLifecycleService } = createCaller();
+    mockSessionProviderResolverService.resolveSessionProvider.mockResolvedValue(
+      SessionProvider.CLAUDE
+    );
+    mockSessionDataService.createAgentSessionWithinWorkspaceLimit.mockResolvedValue({
+      outcome: 'created',
+      session: { id: 'retained' },
+    });
+    mockSessionDataService.findAgentSessionById.mockResolvedValue({
+      id: 'retained',
+      status: 'FAILED',
+    });
+    sessionLifecycleService.startSession.mockRejectedValue(new Error('runtime unavailable'));
+    await expect(
+      caller.createAndStartSession({
+        workspaceId: 'w1',
+        workflow: 'followup',
+        initialPrompt: 'Do this once',
+      })
+    ).resolves.toMatchObject({ id: 'retained' });
+    expect(mockSessionDataService.createAgentSessionWithinWorkspaceLimit).toHaveBeenCalledWith(
+      expect.objectContaining({ initialMessage: 'Do this once' })
+    );
+    expect(sessionLifecycleService.startSession).toHaveBeenCalledWith('retained', {
       initialPrompt: '',
     });
     expect(mockSessionDataService.deleteAgentSession).not.toHaveBeenCalled();

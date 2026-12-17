@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import type { QueuedMessage } from '@/shared/acp-protocol';
+import { sessionLaunchSettingsSchema } from '@/shared/session-launch';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
 import type { AgentSession, HumanSubmission, Prisma } from '@prisma-gen/client';
 
@@ -22,6 +23,50 @@ const payloadSchema = z.object({
 
 export function sessionAuthority(tx: Tx, sessionId: string) {
   return tx.promptAuthority.upsert({ where: { sessionId }, create: { sessionId }, update: {} });
+}
+
+export async function admitInitial(
+  tx: Tx,
+  input: Pick<Submission, 'sessionId' | 'message'> & { workspaceId: string }
+) {
+  const { workspaceId, sessionId, message } = input;
+  const session = await tx.agentSession.findUniqueOrThrow({
+    where: { id: sessionId },
+    select: { workspaceId: true, workflow: true, providerMetadata: true, model: true },
+  });
+  if (
+    session.workspaceId !== workspaceId ||
+    session.workflow === 'event-agent' ||
+    ![`initial-workspace-${workspaceId}`, `initial-session-${sessionId}`].includes(message.id)
+  ) {
+    throw new Error('Invalid initial instruction owner');
+  }
+  const { generation } = await sessionAuthority(tx, sessionId);
+  const launch = z
+    .object({ launchSettings: sessionLaunchSettingsSchema })
+    .safeParse(session.providerMetadata);
+  const settings = launch.success ? launch.data.launchSettings : undefined;
+  const result = await admit(tx, {
+    sessionId,
+    message: {
+      ...message,
+      settings: {
+        ...message.settings,
+        selectedModel: session.model,
+        reasoningEffort: settings?.reasoningEffort ?? message.settings.reasoningEffort,
+        planModeEnabled: settings?.planModeEnabled ?? message.settings.planModeEnabled,
+      },
+    },
+    generation,
+  });
+  if (result !== 'inserted' && result !== 'duplicate') {
+    throw new Error(`Initial prompt was not accepted (${result})`);
+  }
+  const row = await readSubmission(tx, { sessionId, messageId: message.id });
+  if (!row) {
+    throw new Error('Missing initial admission');
+  }
+  return row;
 }
 
 export function promptBinding(

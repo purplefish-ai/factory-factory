@@ -10,6 +10,7 @@ import {
 } from '@/backend/services/workspace/resources/workspace.accessor';
 import { gitOpsService } from '@/backend/services/workspace/service/worktree/git-ops.service';
 import { worktreeLifecycleService } from '@/backend/services/workspace/service/worktree/worktree-lifecycle.service';
+import { buildIssueStartPrompt } from '@/shared/issue-start-prompt';
 import type { Prisma } from '@prisma-gen/client';
 import { eventWorkspaceSourceSchema, type EventWorkspaceSource } from './event-workspace-source';
 import { workspaceStateMachine } from './state-machine.service';
@@ -110,9 +111,28 @@ export class WorkspaceCreationService {
     const { preparedInput, initMode } = await this.prepareCreation(source);
 
     // Apply workspace creation defaults from user settings where needed.
-    const ratchetEnabled = await this.resolveWorkspaceCreationDefaults(
-      'ratchetEnabled' in source ? source.ratchetEnabled : undefined
-    );
+    const settings = await userSettingsService.get();
+    const ratchetEnabled =
+      ('ratchetEnabled' in source ? source.ratchetEnabled : undefined) ?? settings.ratchetEnabled;
+    if (source.type !== 'RESUME_BRANCH') {
+      // Freeze issue launch instructions before a retry can observe changed settings or links.
+      const initialPrompt =
+        source.initialPrompt ??
+        ('issueUrl' in source && source.issueUrl
+          ? buildIssueStartPrompt({ url: source.issueUrl, prompt: settings.ticketDispatchPrompt })
+          : undefined);
+      if (
+        initialPrompt?.trim() ||
+        source.type === 'CHILD_WORKSPACE' ||
+        (source.type === 'MANUAL' && source.initialAttachments?.length)
+      ) {
+        preparedInput.creationMetadata = {
+          ...(preparedInput.creationMetadata as Prisma.InputJsonObject),
+          ...(initialPrompt !== undefined ? { initialPrompt } : {}),
+          initialInstruction: { state: 'pending' },
+        };
+      }
+    }
 
     // Create workspace record
     const workspace = await workspaceAccessor
@@ -330,12 +350,5 @@ export class WorkspaceCreationService {
         creationMetadata: { initialPrompt: source.initialPrompt },
       },
     };
-  }
-
-  private async resolveWorkspaceCreationDefaults(
-    explicitRatchetEnabled?: boolean
-  ): Promise<boolean> {
-    const settings = await userSettingsService.get();
-    return explicitRatchetEnabled ?? settings.ratchetEnabled;
   }
 }
