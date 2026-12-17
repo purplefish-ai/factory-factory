@@ -70,6 +70,9 @@ export class SessionDispatchService {
     dispatch: (id) => this.tryDispatchNextMessage(id),
   });
   constructor(private readonly dependencies: SessionDispatchDependencies) {}
+  async hasHumanHold(sessionId: string) {
+    return (await this.dependencies.hasHumanHold?.(sessionId)) ?? false;
+  }
   steerQueuedMessage(sessionId: string, messageId: string): Promise<void> {
     return this.steering.steer(sessionId, messageId);
   }
@@ -729,6 +732,8 @@ export class SessionDispatchService {
     }
     const sendGuard = durable
       ? humanDispatchGuard({
+          notifications: this.lifecycle.notificationDelivery,
+          background: this.dependencies.backgroundDelivery,
           sessionId: dbSessionId,
           messages,
           settings: msg.settings,
@@ -935,7 +940,7 @@ export class SessionDispatchService {
     if (this.dependencies.eventAuthority) {
       await this.dependencies.eventAuthority.assertOrdinary(dbSessionId);
     }
-    if (await this.dependencies.hasHumanHold?.(dbSessionId)) {
+    if (await this.hasHumanHold(dbSessionId)) {
       return { policy: 'blocked', permanent: false, reason: 'Prompt delivery needs review.' };
     }
     const workspace = await sessionDataService.findDispatchWorkspace(dbSessionId);

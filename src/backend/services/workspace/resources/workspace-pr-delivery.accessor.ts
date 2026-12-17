@@ -1,14 +1,3 @@
-/**
- * The frozen delivery lifecycle: every write to `WorkspacePRDelivery`. Claim,
- * settle, defer, recover, cancel, discard and retry allowance; normalization
- * of legacy receipt columns into delivery rows; backup restore; and retention
- * of whole delivery units. An operation that also changes facts opens its
- * transaction here and calls a narrow transaction-client method of
- * `workspace-pr-event.accessor.ts`, which owns every `WorkspacePREvent` write
- * and never imports this file. Backup restore lives here for that reason: an
- * old-format backup's receipts become delivery rows in the restoring
- * transaction.
- */
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import {
@@ -26,6 +15,18 @@ import type {
   WorkspacePREvent,
 } from '@prisma-gen/client';
 import { backupCollisionsAccessor } from './backup-collisions.accessor';
+/**
+ * The frozen delivery lifecycle: every write to `WorkspacePRDelivery`. Claim,
+ * settle, defer, recover, cancel, discard and retry allowance; normalization
+ * of legacy receipt columns into delivery rows; backup restore; and retention
+ * of whole delivery units. An operation that also changes facts opens its
+ * transaction here and calls a narrow transaction-client method of
+ * `workspace-pr-event.accessor.ts`, which owns every `WorkspacePREvent` write
+ * and never imports this file. Backup restore lives here for that reason: an
+ * old-format backup's receipts become delivery rows in the restoring
+ * transaction.
+ */
+import { mixedReceipt } from './workspace-mixed-receipt.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 import {
   readDeliveryEvents,
@@ -377,6 +378,32 @@ function matchesClaimIdentity(
 }
 
 class WorkspacePrDeliveryAccessor {
+  async bindAttempt(tx: Prisma.TransactionClient, claim: ClaimedPRDelivery, attemptId: string) {
+    const delivery = await tx.workspacePRDelivery.findFirst({
+      where: {
+        id: claim.deliveryId,
+        state: DELIVERY.DISPATCHING,
+        sessionId: claim.sessionId,
+        bindingRevision: claim.bindingRevision,
+        attempts: claim.attempt,
+        text: claim.text,
+        providerSessionId: claim.deliveryProviderSessionId,
+      },
+    });
+    if (!delivery || !(await validDeliveryMembers(tx, delivery))) {
+      return false;
+    }
+    const config = await tx.workspacePRMonitoring.findFirst({
+      where: {
+        workspaceId: delivery.workspaceId,
+        bindingRevision: claim.bindingRevision,
+        enabled: true,
+        deliveryPauseReason: null,
+      },
+    });
+    const member = await mixedReceipt(tx, 'pr', claim.deliveryId, claim.sessionId);
+    return !!config && member?.id === attemptId && Number(member.revision) === claim.attempt;
+  }
   async restoreBackup(
     tx: Prisma.TransactionClient,
     workspaceId: string,
@@ -445,6 +472,10 @@ class WorkspacePrDeliveryAccessor {
         },
       });
       if (!(config && input.eventIds.length && input.deliveryId)) {
+        return null;
+      }
+      const prior = await mixedReceipt(tx, 'pr', input.deliveryId, input.sessionId);
+      if (prior && prior.outcome !== 'unsent') {
         return null;
       }
       // A durable claim holds the workspace until prompt completion or receipt recovery.
@@ -534,6 +565,10 @@ class WorkspacePrDeliveryAccessor {
       if (!(delivery && (await validDeliveryMembers(tx, delivery)))) {
         return false;
       }
+      const receipt = await mixedReceipt(tx, 'pr', delivery.id, delivery.sessionId);
+      if (input.result !== 'delivered' && receipt && receipt.outcome !== 'unsent') {
+        return false;
+      }
       const result = await tx.workspacePRDelivery.updateMany({
         where: {
           id: input.deliveryId,
@@ -554,6 +589,10 @@ class WorkspacePrDeliveryAccessor {
     return prisma.$transaction(async (tx) => {
       const delivery = await normalizeLegacyDelivery(tx, deliveryId);
       if (!(delivery && (await validDeliveryMembers(tx, delivery)))) {
+        return { count: 0 };
+      }
+      const receipt = await mixedReceipt(tx, 'pr', delivery.id, delivery.sessionId);
+      if (receipt && receipt.outcome !== 'unsent') {
         return { count: 0 };
       }
       return tx.workspacePRDelivery.updateMany({
@@ -601,7 +640,12 @@ class WorkspacePrDeliveryAccessor {
       if (!hasState(parseDeliveryState(delivery), [DELIVERY.PENDING, DELIVERY.DISPATCHING])) {
         return { count: 0, status: 'settled' };
       }
-      if (!delivered && identity) {
+      const receipt = await mixedReceipt(tx, 'pr', delivery.id, delivery.sessionId);
+      if (!delivered && receipt?.outcome === 'unknown') {
+        return { count: 0, status: 'identity_mismatch' };
+      }
+      const received = delivered || receipt?.outcome === 'received';
+      if (!received && identity) {
         const recovered = await recoverAbsentIdentity(tx, deliveryId, identity, rows);
         if (recovered) {
           return recovered;
@@ -609,7 +653,7 @@ class WorkspacePrDeliveryAccessor {
       }
       await tx.workspacePRDelivery.update({
         where: { id: deliveryId },
-        data: delivered
+        data: received
           ? { state: DELIVERY.DELIVERED, deliveredAt: new Date() }
           : {
               state: DELIVERY.PENDING,

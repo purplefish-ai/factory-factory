@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { createLogger } from '@/backend/services/logger.service';
+import type { ProviderSource } from '@/shared/acp-protocol/runtime-observation';
 import type { ContentBlock } from '@/shared/acp-protocol/sdk-types';
 import type { AcpProcessHandle } from './acp-process-handle';
 import { PromptTimeoutError } from './acp-runtime-errors';
@@ -33,8 +34,14 @@ export type AcpPromptObservation = {
     result: 'COMPLETED' | 'FAILED' | 'CANCELLED';
   }): Promise<void>;
   ambiguous(): Promise<void>;
+  steeringOutcome?(outcome: 'injected' | 'promptRequired'): Promise<void>;
   /** This observer can release a claim when we prove the RPC was never entered. */
   unsent?(): Promise<void>;
+};
+
+export type ObservedAcpPrompt = {
+  lifecycleGeneration: number;
+  createObservation(source: ProviderSource, assertCurrent: () => void): AcpPromptObservation;
 };
 
 export class AcpPromptController {
@@ -112,7 +119,9 @@ export class AcpPromptController {
       if (error instanceof PromptTimeoutError) {
         await this.escalatePromptTimeout(sessionId, handle, timeoutMs);
       }
-      handle.isPromptInFlight = false;
+      if (invoked) {
+        handle.isPromptInFlight = false;
+      }
       throw error;
     } finally {
       this.releasePending(handle, pending);

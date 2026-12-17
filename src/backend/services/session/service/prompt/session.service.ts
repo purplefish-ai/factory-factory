@@ -3,6 +3,7 @@ import { WorkspaceInitFenceError } from '@/backend/lib/workspace-init-fence-erro
 import { createLogger } from '@/backend/services/logger.service';
 import { type AcpRuntimeManager, PromptTimeoutError } from '@/backend/services/session/service/acp';
 import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
+import type { AcpSteeringOptions } from '@/backend/services/session/service/acp/acp-steering';
 import type { SessionLifecycleWorkspaceBridge } from '@/backend/services/session/service/bridges';
 import { schedulePRDiscovery } from '@/backend/services/session/service/delivery/session-pr-discovery.service';
 import {
@@ -95,11 +96,7 @@ export class SessionService {
   async steerSessionMessage(
     sessionId: string,
     content: string | AgentContentItem[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
     const generation = this.lifecycleGate.getGeneration(sessionId);
     if (this.eventAuthority) {
@@ -111,7 +108,10 @@ export class SessionService {
       typeof content === 'string'
         ? [{ type: 'text' as const, text: content }]
         : this.toContentBlocks(content, client?.supportsImages() ?? false);
-    return this.runtimeManager.steerSession(sessionId, prompt, ...(options ? [options] : []));
+    const steering = options?.observePrompt
+      ? { ...options, lifecycleGeneration: generation }
+      : options;
+    return this.runtimeManager.steerSession(sessionId, prompt, ...(steering ? [steering] : []));
   }
 
   async sendSessionMessage(

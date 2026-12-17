@@ -221,6 +221,10 @@ const ACCESSOR_POLICIES = {
     owner: 'workspace',
     module: 'src/backend/services/workspace/resources/workspace-pr-monitoring.accessor',
   },
+  mixedReceipt: {
+    owner: 'workspace',
+    module: 'src/backend/services/workspace/resources/workspace-mixed-receipt.accessor',
+  },
   readDeliveryEvents: {
     owner: 'workspace',
     module: 'src/backend/services/workspace/resources/workspace-pr-ledger-reads.accessor',

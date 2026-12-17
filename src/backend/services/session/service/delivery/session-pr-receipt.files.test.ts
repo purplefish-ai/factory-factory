@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   archives: vi.fn(),
   codexHistoryContext: vi.fn(),
 }));
+vi.mock('@/backend/services/session/resources/human-prompt.accessor', () => ({
+  hasMixedPRReceipt: async () => false,
+}));
 vi.mock('@/backend/services/session/resources/closed-session.accessor', () => ({
   closedSessionAccessor: {
     findBySessionIdWithWorkspace: mocks.archives,

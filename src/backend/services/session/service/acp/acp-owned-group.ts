@@ -5,6 +5,7 @@ export { stopOwnedProcessGroup as stopOwnedRuntimeGroup } from '@/backend/lib/ow
 export interface RuntimeOwnership {
   id: string;
   assertCurrent(): void;
+  preparePrompt?(sessionId: string, runtimeId: string, steering: boolean): Promise<() => void>;
   ensureExclusive(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
   reserve(
     sessionId: string,

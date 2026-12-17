@@ -1,4 +1,5 @@
 import { createLogger } from '@/backend/services/logger.service';
+import type { AcpSteeringOptions } from '@/backend/services/session/service/acp/acp-steering';
 import {
   AcpSteeringNotSentError,
   AcpSteeringTimeoutError,
@@ -6,6 +7,7 @@ import {
 import type { MailSignalReceipt } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
 import { sessionDomainService as domain } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage, type AgentContentItem } from '@/shared/acp-protocol';
+import { humanDispatchGuard } from './human-attempt';
 import { buildMessageContent } from './session-message-content';
 import { QueuedMessageNotFoundError } from './session-steering-errors';
 
@@ -18,11 +20,7 @@ interface SteeringPorts {
   send(
     sessionId: string,
     content: string | AgentContentItem[],
-    options?: {
-      preserveRuntimeOnTimeout?: boolean;
-      onLateInjected?: () => Promise<void>;
-      onLateNotInjected?: () => Promise<void>;
-    }
+    options?: AcpSteeringOptions
   ): Promise<{ outcome: 'injected' | 'promptRequired' }>;
   dispatch(sessionId: string): Promise<void>;
 }
@@ -169,6 +167,29 @@ export class SessionQueuedSteering {
     isCurrent: () => boolean,
     mail?: MailSteering
   ): Promise<{ outcome: 'injected' | 'promptRequired' }> {
+    if (message.durable) {
+      const { observePrompt } = humanDispatchGuard({
+        sessionId,
+        messages: [message],
+        settings: message.settings,
+        isCurrent,
+        mode: 'steering',
+      });
+      return this.ports.send(sessionId, content, {
+        preserveRuntimeOnTimeout: true,
+        observePrompt,
+        onLateInjected: async () => {
+          if (isCurrent()) {
+            await this.requestLateDispatch(sessionId);
+          }
+        },
+        onLateNotInjected: async () => {
+          if (isCurrent()) {
+            await this.requestLateDispatch(sessionId);
+          }
+        },
+      });
+    }
     if (!mail) {
       return this.ports.send(sessionId, content);
     }

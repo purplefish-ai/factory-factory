@@ -49,6 +49,7 @@ export const workspacePRMonitoringService = {
   ),
   listPending: workspacePrEventAccessor.listPending.bind(workspacePrEventAccessor),
   claimDelivery: workspacePrDeliveryAccessor.claimDelivery.bind(workspacePrDeliveryAccessor),
+  bindAttempt: workspacePrDeliveryAccessor.bindAttempt.bind(workspacePrDeliveryAccessor),
   settleDelivery: workspacePrDeliveryAccessor.settleDelivery.bind(workspacePrDeliveryAccessor),
   recoverClaim: workspacePrDeliveryAccessor.recoverClaim.bind(workspacePrDeliveryAccessor),
 };

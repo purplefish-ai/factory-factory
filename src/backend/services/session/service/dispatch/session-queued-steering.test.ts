@@ -153,3 +153,20 @@ it('does not join an ordinary user request to a mail-signal operation', async ()
   await mail;
   expect(f.send).toHaveBeenCalledOnce();
 });
+
+it('observes durable steering without terminating the original turn on timeout', async () => {
+  const f = fixture();
+  const message = sessionDomainService.peekNextMessage('session');
+  if (!message) {
+    throw new Error('Missing fixture');
+  }
+  message.durable = { generation: 'current', revision: 0, groupId: null };
+  const pending = f.steering.steer('session', 'message');
+  await f.firstSend.promise;
+  f.firstResult.resolve({ outcome: 'promptRequired' });
+  await pending;
+  expect(f.send.mock.calls[0]?.[2]).toMatchObject({
+    preserveRuntimeOnTimeout: true,
+    observePrompt: expect.any(Function),
+  });
+});

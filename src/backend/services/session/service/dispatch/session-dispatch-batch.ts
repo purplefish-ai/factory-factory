@@ -315,6 +315,9 @@ export async function collectDispatchBatch(input: {
     for (const message of snapshot.slice(1)) {
       if (
         !input.isCurrent() ||
+        // Legacy notification envelopes have no transactional source owner.
+        (message.durable && messages.some((m) => m.id.startsWith('workspace-notification-'))) ||
+        (message.id.startsWith('workspace-notification-') && messages.some((m) => m.durable)) ||
         (message.durable?.groupId ?? null) !== (input.first.durable?.groupId ?? null) ||
         sessionDomainService.isMessageAdmissionPending(message) ||
         isCommand(message) ||
