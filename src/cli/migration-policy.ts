@@ -5,23 +5,37 @@ import { MigrationBackupError } from '@/backend/migrate-with-backup';
 
 // This release has no durable prompt reader. A development migration override
 // says nothing about whether the previous writer can honor these records.
-export function assertLegacyPromptRollback(databasePath: string | undefined, backup: string): void {
+export function assertLegacyPromptRollback(databasePath: string, backup: string): void {
   assertLegacyPromptDatabase(backup, 'snapshot');
-  if (databasePath) {
-    // SQLite may need to replay a hot journal from an interrupted migration
-    // before it can inspect the live schema. The snapshot is always read-only.
-    assertLegacyPromptDatabase(databasePath, 'live');
-  }
+  // SQLite may need to replay a hot journal from an interrupted migration
+  // before it can inspect the live schema. The snapshot is always read-only.
+  assertLegacyPromptDatabase(databasePath, 'live');
 }
 
 function assertLegacyPromptDatabase(path: string, source: 'snapshot' | 'live'): void {
   // Recovery runs before probing the replacement's native SQLite binding.
   const file = lstatSync(path, { throwIfNoEntry: false });
+  if (file?.isSymbolicLink()) {
+    const name = source === 'live' ? 'live database' : 'backup snapshot';
+    throw new Error(
+      `Automatic rollback refused. The ${name} is a symbolic link. Preserve the files and recover manually using the original database location.`
+    );
+  }
   if (!file && source === 'live') {
+    // A WAL may contain committed writes absent from the pre-update snapshot.
+    for (const suffix of ['-wal', '-shm', '-journal']) {
+      if (lstatSync(path + suffix, { throwIfNoEntry: false })) {
+        throw new Error(
+          `Automatic rollback refused. The live database is missing but its SQLite sidecar ${suffix} remains. Preserve the files and recover manually.`
+        );
+      }
+    }
     return;
   }
   if (!file?.isFile()) {
-    throw new Error('Cannot inspect the prompt schema for rollback.');
+    throw new Error(
+      `Automatic rollback refused. The ${source} database is missing or is not a regular file.`
+    );
   }
   const db = new DatabaseSync(path, { readOnly: source === 'snapshot' });
   try {

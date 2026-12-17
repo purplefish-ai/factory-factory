@@ -248,6 +248,25 @@ describe('application update recovery journal', () => {
     }
   );
 
+  it.each(['-wal', '-shm', '-journal'])(
+    'preserves an orphaned SQLite %s during recovery',
+    async (suffix) => {
+      const f = await fixture();
+      await f.previousPackage();
+      await f.writeState();
+      const sidecar = f.databasePath + suffix;
+      await rm(f.databasePath);
+      await writeFile(sidecar, 'replacement evidence');
+      await expect(
+        recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
+      ).rejects.toThrow(/SQLite sidecar/);
+      expect(await readFile(sidecar, 'utf8')).toBe('replacement evidence');
+      await expect(access(f.databasePath)).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(readDatabase(f.databaseBackup)).toBe('original database');
+      await expect(access(f.recoveryPath)).resolves.toBeUndefined();
+    }
+  );
+
   it('refuses a symlinked snapshot and retains the previous installation', async () => {
     const f = await fixture();
     await f.previousPackage();
@@ -256,7 +275,7 @@ describe('application update recovery journal', () => {
     await f.writeState();
     await expect(
       recoverInterruptedApplicationUpdate(f.packageRoot, f.databasePath)
-    ).rejects.toThrow(/symbolic|symlink|snapshot|backup/i);
+    ).rejects.toThrow(/backup snapshot is a symbolic link/i);
     await expect(access(f.recoveryPath)).resolves.toBeUndefined();
     expect(readDatabase(f.databasePath)).toBe('migrated database');
   });
