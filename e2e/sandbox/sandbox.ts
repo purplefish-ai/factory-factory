@@ -161,3 +161,17 @@ export function rolloutHolding(sandbox: Sandbox, word: string) {
   expect(threadId, `the thread id in ${file}`).not.toBe('');
   return { file, threadId };
 }
+
+/** Actual fake Codex turn starts, in append order, including any repeated IDs. */
+export function turnStarts(file: string): readonly string[] {
+  // The fake terminates each record with a newline. It may still be writing the last one.
+  const lines = readFileSync(file, 'utf8').split('\n').slice(0, -1);
+  const ids: string[] = [];
+  for (const line of lines) {
+    const { type, payload } = JSON.parse(line);
+    if (type === 'event_msg' && payload.type === 'task_started') {
+      ids.push(z.string().min(1).parse(payload.turn_id));
+    }
+  }
+  return ids;
+}
