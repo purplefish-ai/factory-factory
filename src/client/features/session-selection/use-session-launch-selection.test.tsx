@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SessionLaunchOptions } from '@/shared/session-launch';
+import type { SessionLaunchSelectionSnapshot } from './launch-selection-snapshot';
 import {
   useSessionLaunchSelection,
   useSessionLaunchSelectionState,
@@ -120,65 +121,69 @@ const defaults: SessionLaunchDefaults = {
   defaultCodexModel: 'saved-sol',
   defaultClaudeModel: 'saved-sonnet',
 };
-type LaunchState = ReturnType<typeof useSessionLaunchSelectionState>;
-function LaunchStateHarness({
-  scopeKey,
-  settings,
-  onResult,
-  restoration,
-}: {
-  scopeKey: string;
-  settings?: SessionLaunchDefaults;
-  restoration?: {
-    snapshot?: import('./launch-selection-snapshot').SessionLaunchSelectionSnapshot;
-    onChange?: (
-      snapshot: import('./launch-selection-snapshot').SessionLaunchSelectionSnapshot
-    ) => void;
-  };
-  onResult: (result: LaunchState) => void;
-}) {
-  onResult(useSessionLaunchSelectionState(scopeKey, settings, restoration));
-  return null;
-}
-function ConnectedLaunchHarness({
-  onResult,
-}: {
-  onResult: (result: ReturnType<typeof useSessionLaunchSelection>) => void;
-}) {
-  onResult(useSessionLaunchSelection('workspace'));
-  return null;
-}
-
-function mount(
-  seed: SessionLaunchDefaults | undefined,
-  restoration?: Parameters<typeof useSessionLaunchSelectionState>[2]
+// Model the workspace store: edits synchronously update the current snapshot,
+// and clearing it starts a new draft generation.
+function mountDraft<T>(
+  useSelection: (
+    key: string,
+    settings: SessionLaunchDefaults | undefined,
+    draft: Parameters<typeof useSessionLaunchSelectionState>[2]
+  ) => T,
+  seed?: SessionLaunchDefaults,
+  initialSnapshot?: SessionLaunchSelectionSnapshot
 ) {
-  let result: ReturnType<typeof useSessionLaunchSelectionState> | undefined;
   const root = createRoot(document.createElement('div'));
   roots.push(root);
-  const render = (scopeKey: string, settings = seed, restore = restoration) =>
-    flushSync(() =>
-      root.render(
-        createElement(LaunchStateHarness, {
-          scopeKey,
-          settings,
-          restoration: restore,
-          onResult: (next) => {
-            result = next;
-          },
-        })
-      )
-    );
-  render('workspace-a');
+  let scopeKey = 'workspace-a';
+  let settings = seed;
+  let generation = 0;
+  let snapshot = initialSnapshot;
+  let result: T;
+  function Harness() {
+    result = useSelection(`${scopeKey}/${generation}`, settings, {
+      snapshot,
+      onChange: (update) => {
+        snapshot = update(snapshot);
+        root.render(createElement(Harness));
+      },
+    });
+    return null;
+  }
+  function render(
+    key = scopeKey,
+    nextSettings = settings,
+    restore?: SessionLaunchSelectionSnapshot
+  ) {
+    if (key !== scopeKey || restore) {
+      snapshot = restore;
+    }
+    scopeKey = key;
+    settings = nextSettings;
+    flushSync(() => root.render(createElement(Harness)));
+  }
+  render();
   return {
     render,
+    clear() {
+      generation += 1;
+      snapshot = undefined;
+      render();
+    },
     get current() {
-      if (!result) {
-        throw new Error('Hook not mounted');
-      }
       return result;
     },
+    get snapshot() {
+      return snapshot;
+    },
   };
+}
+
+function mount(seed: SessionLaunchDefaults | undefined, snapshot?: SessionLaunchSelectionSnapshot) {
+  return mountDraft(useSessionLaunchSelectionState, seed, snapshot);
+}
+
+function mountConnected() {
+  return mountDraft((key, _settings, draft) => useSessionLaunchSelection(key, draft));
 }
 
 describe('launch selection ownership', () => {
@@ -229,10 +234,10 @@ describe('launch selection ownership', () => {
   });
   it('resets an in-flight draft with the latest committed saved defaults', () => {
     const mounted = mount(defaults);
-    const resetAfterCreate = mounted.current.reset;
+    const resetAfterCreate = mounted.clear;
     flushSync(() => mounted.current.onModelChange('chosen-luna'));
     mounted.render('workspace-a', { ...defaults, defaultCodexModel: 'latest-sol' });
-    flushSync(() => resetAfterCreate());
+    resetAfterCreate();
     expect(mounted.current.model).toBe('latest-sol');
   });
 
@@ -248,7 +253,7 @@ describe('launch selection ownership', () => {
     expect(mounted.current.provider).toBe('CLAUDE');
     expect(mounted.current.model).toBe('new-sonnet');
     flushSync(() => mounted.current.onModelChange('opus'));
-    flushSync(() => mounted.current.reset());
+    mounted.clear();
     expect(mounted.current.model).toBe('new-sonnet');
   });
 });
@@ -257,57 +262,33 @@ describe('connected launch options', () => {
   it('keeps the saved provider default alias visible while its catalog loads', () => {
     mocks.settings = { ...defaults, defaultCodexModel: 'default' };
     mocks.catalogs.clear();
-    let result: ReturnType<typeof useSessionLaunchSelection> | undefined;
-    const root = createRoot(document.createElement('div'));
-    roots.push(root);
-    flushSync(() =>
-      root.render(
-        createElement(ConnectedLaunchHarness, {
-          onResult: (next) => {
-            result = next;
-          },
-        })
-      )
-    );
-    expect(result?.creationDefaults).toEqual({
+    const result = mountConnected().current;
+    expect(result.creationDefaults).toEqual({
       provider: 'CODEX',
       model: 'default',
       reasoningEffort: null,
       planModeEnabled: false,
     });
-    expect(result?.pickerProps.models).toEqual([{ value: 'default', label: 'Provider default' }]);
-    expect(result?.pickerProps.modelsLoading).toBe(true);
-    expect(result?.loading).toBe(false);
+    expect(result.controlsProps.models).toEqual([{ value: 'default', label: 'Provider default' }]);
+    expect(result.controlsProps.modelsLoading).toBe(true);
+    expect(result.controlsProps.loading).toBe(false);
   });
 });
 
 it('offers a retry after saved defaults fail instead of leaving selection loading forever', () => {
   mocks.settings = undefined;
   mocks.settingsError = new Error('Connection failed');
-  let result: ReturnType<typeof useSessionLaunchSelection> | undefined;
-  const root = createRoot(document.createElement('div'));
-  roots.push(root);
-  const render = () =>
-    flushSync(() =>
-      root.render(
-        createElement(ConnectedLaunchHarness, {
-          onResult: (next) => {
-            result = next;
-          },
-        })
-      )
-    );
-  render();
-  expect(result?.loading).toBe(false);
-  expect(result?.ready).toBe(false);
-  expect(result?.pickerProps.error).toBe("Couldn't load chat defaults");
-  result?.pickerProps.onRetry?.();
+  const mounted = mountConnected();
+  expect(mounted.current.controlsProps.loading).toBe(false);
+  expect(mounted.current.ready).toBe(false);
+  expect(mounted.current.controlsProps.error).toBe("Couldn't load chat defaults");
+  mounted.current.controlsProps.onRetry?.();
   expect(mocks.refetchSettings).toHaveBeenCalledOnce();
   mocks.settingsError = null;
   mocks.settings = defaults;
-  render();
-  expect(result?.ready).toBe(true);
-  expect(result?.pickerProps.error).toBeUndefined();
+  mounted.render();
+  expect(mounted.current.ready).toBe(true);
+  expect(mounted.current.controlsProps.error).toBeUndefined();
 });
 
 it('keeps explicit thinking and Plan drafts per provider through refetch and resets after creation', () => {
@@ -324,36 +305,11 @@ it('keeps explicit thinking and Plan drafts per provider through refetch and res
   expect(mounted.current.planModeEnabled).toBe(true);
   mounted.render('workspace-a', { ...defaults, defaultCodexReasoningEffort: 'low' });
   expect(mounted.current.reasoningEffort).toBe('xhigh');
-  flushSync(() => mounted.current.reset());
+  mounted.clear();
   expect(mounted.current.reasoningEffort).toBeUndefined();
   expect(mounted.current.planModeEnabled).toBeUndefined();
 });
 
-function mountConnected() {
-  let result: ReturnType<typeof useSessionLaunchSelection> | undefined;
-  const root = createRoot(document.createElement('div'));
-  roots.push(root);
-  const render = () =>
-    flushSync(() =>
-      root.render(
-        createElement(ConnectedLaunchHarness, {
-          onResult: (value) => {
-            result = value;
-          },
-        })
-      )
-    );
-  render();
-  return {
-    render,
-    get current() {
-      if (!result) {
-        throw new Error('Missing launch selection');
-      }
-      return result;
-    },
-  };
-}
 const solNative: SessionLaunchOptions = {
   provider: 'CODEX',
   model: 'native-sol',
@@ -399,12 +355,12 @@ it('freezes the effective saved level and preserves an unsupported explicit draf
     reasoningEffort: 'ultra',
     planModeEnabled: true,
   });
-  flushSync(() => mounted.current.pickerProps.onModelChange?.('luna'));
+  flushSync(() => mounted.current.controlsProps.onModelChange?.('luna'));
   expect(mounted.current.ready).toBe(false);
   expect(mounted.current.controlsProps.reasoning?.value).toBe('ultra');
   expect(mounted.current.controlsProps.reasoning?.invalid).toBe(true);
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CODEX', 'luna'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CLAUDE'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CODEX', 'luna'));
   expect(mounted.current.controlsProps.reasoning?.value).toBe('ultra');
   flushSync(() => mounted.current.controlsProps.reasoning?.onChange(null));
   expect(mounted.current.ready).toBe(false);
@@ -435,7 +391,7 @@ it('keeps creation available with saved defaults while discovery is pending or f
     reasoningEffort: null,
     planModeEnabled: true,
   });
-  flushSync(() => mounted.current.reset());
+  mounted.clear();
   mounted.current.controlsProps.reasoning?.onRetry();
   expect(mocks.refetchLaunch).toHaveBeenCalled();
   mocks.launchErrors.delete('CODEX:saved-sol:auto');
@@ -477,7 +433,7 @@ it('keeps the last options on screen while the next model loads without validati
     )
   ).toBeUndefined();
   mocks.launchPlaceholders.set('CODEX:luna:auto', solNative);
-  flushSync(() => mounted.current.pickerProps.onModelChange?.('luna'));
+  flushSync(() => mounted.current.controlsProps.onModelChange?.('luna'));
   expect(mounted.current.controlsProps.reasoning).toMatchObject({
     loading: false,
     invalid: false,
@@ -522,12 +478,12 @@ it('submits the displayed permission default and preserves explicit access per p
   expect(mounted.current.creationDefaults.accessMode).toBe('agent');
   expect(mounted.current.controlsProps.accessMode?.value).toBe('agent');
   flushSync(() => mounted.current.controlsProps.accessMode?.onChange('agent-full-access'));
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CODEX'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CLAUDE'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CODEX'));
   mocks.settings = { ...defaults, defaultWorkspacePermissions: 'STRICT' };
   mounted.render();
   expect(mounted.current.creationDefaults.accessMode).toBe('agent-full-access');
-  flushSync(() => mounted.current.reset());
+  mounted.clear();
   expect(mounted.current.creationDefaults.accessMode).toBe('workspace-write');
 });
 
@@ -539,7 +495,7 @@ it('blocks launch when explicit access becomes unavailable after a model switch'
   });
   const mounted = mountConnected();
   flushSync(() => mounted.current.controlsProps.accessMode?.onChange('agent'));
-  flushSync(() => mounted.current.pickerProps.onModelChange?.('luna'));
+  flushSync(() => mounted.current.controlsProps.onModelChange?.('luna'));
   expect(mounted.current.ready).toBe(false);
   expect(mounted.current.unavailableReason).toContain('access mode');
 });
@@ -593,18 +549,18 @@ it('uses the manual account for creation, launch options and model discovery, an
   });
   const mounted = mountConnected();
   expect(mounted.current.creationDefaults).not.toHaveProperty('codexAccountId');
-  expect(mounted.current.pickerProps.models).toContainEqual({
+  expect(mounted.current.controlsProps.models).toContainEqual({
     value: 'native-only',
     label: 'Native only',
   });
   expect(mounted.current.controlsProps.planMode?.supported).toBe(true);
   expect(mounted.current.controlsProps.account?.value).toBeUndefined();
   flushSync(() => mounted.current.controlsProps.account?.onChange('work'));
-  expect(mounted.current.pickerProps.models).toContainEqual({
+  expect(mounted.current.controlsProps.models).toContainEqual({
     value: 'work-only',
     label: 'Work only',
   });
-  expect(mounted.current.pickerProps.models).not.toContainEqual({
+  expect(mounted.current.controlsProps.models).not.toContainEqual({
     value: 'native-only',
     label: 'Native only',
   });
@@ -630,47 +586,46 @@ it('uses the manual account for creation, launch options and model discovery, an
     accessMode: 'read-only',
   });
   expect(mounted.current.controlsProps.reasoning?.error).toContain("Couldn't load");
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CLAUDE'));
   expect(mounted.current.creationDefaults).not.toHaveProperty('codexAccountId');
   expect(mounted.current.controlsProps.account?.value).toBeUndefined();
   expect(mocks.catalogQuery).toHaveBeenLastCalledWith({ claudeAuto: true });
 });
 
 describe('serializable launch selection restoration', () => {
-  it('resets restored choices to current defaults and publishes the cleared snapshot', () => {
-    const snapshot = {
-      provider: 'CLAUDE' as const,
+  it('uses current defaults after a restored draft is cleared', () => {
+    const mounted = mount(defaults, {
+      provider: 'CLAUDE',
       defaults,
       drafts: { CLAUDE: { model: 'restored-opus', planModeEnabled: true } },
-    };
-    const onChange = vi.fn();
-    const mounted = mount(defaults, { snapshot, onChange });
+    });
     const latest = { ...defaults, defaultCodexModel: 'latest-sol' };
     mounted.render('workspace-a', latest);
-    flushSync(() => mounted.current.reset());
+    expect(mounted.current.model).toBe('restored-opus');
+    mounted.clear();
     expect(mounted.current.provider).toBe('CODEX');
     expect(mounted.current.model).toBe('latest-sol');
     expect(mounted.current.planModeEnabled).toBeUndefined();
-    expect(onChange).toHaveBeenLastCalledWith({ defaults: latest, drafts: {} });
-    mounted.render('workspace-a', latest);
-    expect(mounted.current.model).toBe('latest-sol');
-    mounted.render('workspace-a', latest, { snapshot: onChange.mock.lastCall?.[0], onChange });
+    expect(mounted.current.snapshot).toEqual({ defaults: latest, drafts: {} });
+    expect(mounted.snapshot).toBeUndefined();
+    mounted.render('workspace-a', defaults);
     expect(mounted.current.model).toBe('latest-sol');
   });
 
-  it('preserves local edits and reset when the same restored snapshot has no onChange', () => {
-    const snapshot = {
-      provider: 'CODEX' as const,
+  it('composes same-event edits on the restored draft and clears the account on discard', () => {
+    const mounted = mount(defaults, {
+      provider: 'CODEX',
       drafts: { CODEX: { model: 'restored-sol', codexAccountId: 'work' } },
-    };
-    const mounted = mount(defaults, { snapshot });
-    flushSync(() => mounted.current.onModelChange('local-model'));
-    flushSync(() => mounted.current.onReasoningChange(null));
+    });
+    flushSync(() => {
+      mounted.current.onModelChange('local-model');
+      mounted.current.onReasoningChange(null);
+    });
     mounted.render('workspace-a');
     expect(mounted.current.model).toBe('local-model');
     expect(mounted.current.reasoningEffort).toBeNull();
     expect(mounted.current.codexAccountId).toBe('work');
-    flushSync(() => mounted.current.reset());
+    mounted.clear();
     mounted.render('workspace-a');
     expect(mounted.current.model).toBe('saved-sol');
     expect(mounted.current.codexAccountId).toBeUndefined();
@@ -678,24 +633,21 @@ describe('serializable launch selection restoration', () => {
 
   it('restores a distinct incoming snapshot and clears local state on project change', () => {
     const snapshot = { provider: 'CODEX' as const, drafts: {} };
-    const mounted = mount(defaults, { snapshot });
+    const mounted = mount(defaults, snapshot);
     flushSync(() => mounted.current.onModelChange('local-model'));
     const incoming = {
       provider: 'CLAUDE' as const,
       drafts: { CLAUDE: { model: 'incoming-opus' } },
     };
-    mounted.render('workspace-a', defaults, { snapshot: incoming });
+    mounted.render('workspace-a', defaults, incoming);
     expect(mounted.current.model).toBe('incoming-opus');
-    mounted.render('project-b', defaults, {});
+    mounted.render('project-b', defaults);
     expect(mounted.current.provider).toBe('CODEX');
     expect(mounted.current.model).toBe('saved-sol');
   });
 
   it('restores provider-specific choices and null reasoning before delayed settings arrive', () => {
-    const root = createRoot(document.createElement('div'));
-    roots.push(root);
-    let selection: LaunchState | undefined;
-    let snapshot: import('./launch-selection-snapshot').SessionLaunchSelectionSnapshot = {
+    const mounted = mount(undefined, {
       provider: 'CODEX',
       drafts: {
         CLAUDE: { model: 'chosen-claude', reasoningEffort: 'high', planModeEnabled: true },
@@ -706,42 +658,23 @@ describe('serializable launch selection restoration', () => {
           accessMode: 'agent',
         },
       },
-    };
-    const render = (scopeKey: string, settings?: SessionLaunchDefaults, restore = snapshot) =>
-      flushSync(() =>
-        root.render(
-          createElement(LaunchStateHarness, {
-            scopeKey,
-            settings,
-            restoration: {
-              snapshot: restore,
-              onChange: (next) => {
-                snapshot = next;
-              },
-            },
-            onResult: (next) => {
-              selection = next;
-            },
-          })
-        )
-      );
-    render('project-a');
-    expect(selection?.model).toBe('chosen-codex');
-    expect(selection?.reasoningEffort).toBeNull();
-    expect(selection?.codexAccountId).toBe('work');
-    render('project-a', defaults);
-    expect(selection?.model).toBe('chosen-codex');
-    flushSync(() => selection?.onProviderChange('CLAUDE'));
-    expect(selection?.reasoningEffort).toBe('high');
-    expect(selection?.planModeEnabled).toBe(true);
-    expect(snapshot.provider).toBe('CLAUDE');
-    expect(snapshot.drafts.CODEX?.reasoningEffort).toBeNull();
-    render('project-b', defaults, {
+    });
+    expect(mounted.current.model).toBe('chosen-codex');
+    expect(mounted.current.reasoningEffort).toBeNull();
+    expect(mounted.current.codexAccountId).toBe('work');
+    mounted.render('workspace-a', defaults);
+    expect(mounted.current.model).toBe('chosen-codex');
+    flushSync(() => mounted.current.onProviderChange('CLAUDE'));
+    expect(mounted.current.reasoningEffort).toBe('high');
+    expect(mounted.current.planModeEnabled).toBe(true);
+    expect(mounted.snapshot?.provider).toBe('CLAUDE');
+    expect(mounted.snapshot?.drafts.CODEX?.reasoningEffort).toBeNull();
+    mounted.render('project-b', defaults, {
       provider: 'CLAUDE',
       drafts: { CLAUDE: { model: 'project-b-model' } },
     });
-    expect(selection?.model).toBe('project-b-model');
-    expect(selection?.reasoningEffort).toBeUndefined();
+    expect(mounted.current.model).toBe('project-b-model');
+    expect(mounted.current.reasoningEffort).toBeUndefined();
   });
 });
 
@@ -763,9 +696,9 @@ it('keeps the Claude account bound to launch, model discovery and its provider d
   );
   expect(mocks.catalogQuery).toHaveBeenLastCalledWith({ claudeAccountId: 'claude-work' });
   expect(mounted.current.snapshot.drafts.CLAUDE?.claudeAccountId).toBe('claude-work');
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CODEX'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CODEX'));
   expect(mounted.current.creationDefaults).not.toHaveProperty('claudeAccountId');
   expect(mocks.catalogQuery).toHaveBeenLastCalledWith(undefined);
-  flushSync(() => mounted.current.pickerProps.onProviderChange?.('CLAUDE'));
+  flushSync(() => mounted.current.controlsProps.onProviderChange?.('CLAUDE'));
   expect(mounted.current.creationDefaults.claudeAccountId).toBe('claude-work');
 });
