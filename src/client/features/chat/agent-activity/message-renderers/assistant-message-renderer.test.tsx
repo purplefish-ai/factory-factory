@@ -6,6 +6,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentMessage } from '@/lib/chat-protocol';
 import { A2UI_BASIC_CATALOG_ID } from '@/shared/acp-protocol/protocol/widget-surface';
+import { createTestRoot } from '@/test-utils/react-root';
 import { AssistantMessageRenderer, LoadingIndicator } from './assistant-message-renderer';
 import { resolveWidgetSurface } from './widget-surface-tree';
 
@@ -435,8 +436,8 @@ const cases: [AgentMessage, string | null][] = [
 
 it.each(cases)('handles citations by message role (#%#)', async (message, label) => {
   const snapshot = structuredClone(message);
-  const container = document.createElement('div');
-  const root = createRoot(container);
+  const root = createTestRoot();
+  const { container } = root;
   const open = vi.fn();
   try {
     await act(() =>
@@ -465,6 +466,41 @@ it.each(cases)('handles citations by message role (#%#)', async (message, label)
     }
     expect(message).toEqual(snapshot);
   } finally {
-    await act(() => root.unmount());
+    await root.cleanup();
+  }
+});
+
+it('links only answer text when a reply mixes thinking and text blocks', async () => {
+  const root = createTestRoot();
+  const { container } = root;
+  const message: AgentMessage = {
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [
+        { type: 'text', text: 'Before' },
+        { type: 'thinking', thinking: raw },
+        { type: 'text', text: '**Final' },
+        { type: 'text', text: 'answer**' },
+        { type: 'text', text: raw },
+      ],
+    },
+  };
+  try {
+    await act(() =>
+      root.render(
+        <AssistantMessageRenderer
+          message={message}
+          resolveWorkspaceFileLink={() => 'report.xlsx'}
+          onWorkspaceFileLink={vi.fn()}
+        />
+      )
+    );
+    expect(container.querySelectorAll('a')).toHaveLength(1);
+    expect(container.textContent).toContain(raw);
+    expect(container.textContent).toMatch(/Before.*Thinking.*Final.*report\.xlsx/s);
+    expect(container.querySelector('strong')?.textContent).toContain('answer');
+  } finally {
+    await root.cleanup();
   }
 });
