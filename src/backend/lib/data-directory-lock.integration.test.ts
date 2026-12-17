@@ -3,8 +3,10 @@ import { once } from 'node:events';
 import {
   existsSync,
   lstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -56,6 +58,11 @@ it('rejects a second writer before migration even through a symlink', async () =
   const portFile = join(workspace, '.factory-factory-port');
   const preview = join(workspace, '.context', 'sandbox-port');
   writeFileSync(portFile, '4444');
+  mkdirSync(dirname(preview));
+  symlinkSync(
+    join(realpathSync(workspace), 'ff-sandbox', 'sb-stale', '.factory-factory-port'),
+    preview
+  );
   const first = launch(
     resolve('scripts/dev-sandbox.mjs'),
     '--workspace',

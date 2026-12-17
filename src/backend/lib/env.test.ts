@@ -85,6 +85,13 @@ describe('consumeDataOwnerHandoff', () => {
     process.env = { ...ORIGINAL_ENV };
   });
 
+  it('returns a handoff credential exactly once and removes it from the environment', () => {
+    process.env.FF_DATA_OWNER = 'handoff-token';
+    expect(consumeDataOwnerHandoff()).toBe('handoff-token');
+    expect(process.env).not.toHaveProperty('FF_DATA_OWNER');
+    expect(consumeDataOwnerHandoff()).toBeUndefined();
+  });
+
   it('treats an empty credential as a standalone launch and consumes it', () => {
     process.env.FF_DATA_OWNER = '';
     expect(consumeDataOwnerHandoff()).toBeUndefined();
