@@ -25,6 +25,16 @@ export async function withBackupSnapshot<T>(
 ): Promise<T> {
   const file = await mainDatabaseFile(source);
   const snapshot = new PrismaClient({
+    // Exclude local authority at the snapshot boundary, before serialization.
+    omit: {
+      agentSession: {
+        runtimeOwnerId: true,
+        runtimeIncarnationId: true,
+        runtimeGroupId: true,
+        runtimeStartedAt: true,
+        runtimeBlockReason: true,
+      },
+    },
     adapter: new PrismaBetterSqlite3({
       url: file,
       readonly: true,

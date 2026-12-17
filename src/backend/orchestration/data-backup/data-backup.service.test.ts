@@ -11,6 +11,7 @@ import {
 import { DEFAULT_DEEPGRAM_TTS_MODEL } from '@/shared/deepgram-voices';
 import type { ExportData } from '@/shared/schemas/export-data.schema';
 import { exportDataSchema } from '@/shared/schemas/export-data.schema';
+import { mockAgentSession } from './agent-session.test-helpers';
 
 vi.mock('@/backend/services/periodic-task', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/backend/services/periodic-task')>()),
@@ -30,7 +31,6 @@ vi.mock('@/backend/services/codex-accounts', async (importOriginal) => ({
   ),
 }));
 import {
-  type AgentSession,
   type Project,
   SessionProvider,
   type TerminalSession,
@@ -240,30 +240,6 @@ const mockWorkspace: WorkspaceForExport = {
   parentWorkspaceId: null,
   createdAt: new Date('2025-01-01T00:00:00.000Z'),
   updatedAt: new Date('2025-01-01T00:35:00.000Z'),
-};
-
-const mockAgentSession: AgentSession = {
-  attentionDismissal: null,
-  inferredAction: null,
-  actionSourceHash: null,
-  actionContext: null,
-  actionTurnId: null,
-  claudeAccountId: null,
-  codexAccountId: 'account-b',
-  workspacePrId: null,
-  id: 'session-1',
-  workspaceId: 'ws-1',
-  name: 'Codex Session',
-  workflow: 'followup',
-  model: 'sonnet',
-  status: 'RUNNING',
-  provider: SessionProvider.CODEX,
-  providerSessionId: 'thread-123',
-  providerProjectPath: '/tmp/worktree',
-  providerProcessPid: null,
-  providerMetadata: { transport: 'app-server' },
-  createdAt: new Date('2025-01-01T00:00:00.000Z'),
-  updatedAt: new Date('2025-01-01T00:05:00.000Z'),
 };
 
 const mockTerminalSession: TerminalSession = {

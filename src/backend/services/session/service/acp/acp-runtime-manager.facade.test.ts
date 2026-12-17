@@ -9,6 +9,7 @@ import {
   defaultContext,
   defaultHandlers,
   defaultOptions,
+  exitChildAfterSigterm,
 } from './acp-runtime-manager.test-helpers';
 
 type ExpectedRuntimeSurface = Pick<
@@ -125,4 +126,36 @@ describe('AcpRuntimeManager', () => {
       expect(manager.isAnySessionWorking(['session-1', 'session-2'])).toBe(true);
     });
   });
+});
+
+it('uses the reserved incarnation for the installed adapter and fences it after stop', async () => {
+  const { manager } = createManagerTestHarness();
+  let reserved: string | undefined;
+  manager.configureDataOwner({
+    id: 'owner',
+    assertCurrent: () => undefined,
+    ensureExclusive: () => Promise.resolve('available'),
+    reserve: (_id, incarnation) => {
+      reserved = incarnation;
+      return Promise.resolve({
+        register: () => Promise.resolve(),
+        release: () => Promise.resolve(),
+      });
+    },
+  });
+  expect(manager.getRuntimeIdentity('session-1')).toBeNull();
+  exitChildAfterSigterm(setupSuccessfulSpawn());
+  await manager.getOrCreateClient(
+    'session-1',
+    defaultOptions(),
+    defaultHandlers(),
+    defaultContext()
+  );
+  const runtime = manager.getRuntimeIdentity('session-1');
+  expect(runtime).toMatchObject({ ownerId: 'owner', runtimeIncarnationId: reserved });
+  runtime?.assertCurrent();
+  expect(await manager.ensureExclusiveRuntime('session-1')).toBe('busy');
+  await manager.stopClient('session-1');
+  expect(() => runtime?.assertCurrent()).toThrow(/current/);
+  expect(await manager.ensureExclusiveRuntime('session-1')).toBe('available');
 });

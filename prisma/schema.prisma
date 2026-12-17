@@ -575,6 +575,12 @@ model AgentSession {
   providerSessionId   String?
   providerProjectPath String?
   providerProcessPid  Int?
+  // Local runtime authority. The incarnation is reserved before the adapter starts.
+  runtimeOwnerId       String?
+  runtimeIncarnationId String?
+  runtimeGroupId       Int?
+  runtimeStartedAt     String?
+  runtimeBlockReason   String?
   providerMetadata    Json?
   // A turn reservation fences late metadata writes. No provider excerpt is retained.
   actionTurnId        String?

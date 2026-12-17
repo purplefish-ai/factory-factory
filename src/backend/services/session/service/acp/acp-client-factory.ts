@@ -13,7 +13,7 @@ import { isAcpHistoryReplayEnd } from './acp-history-replay';
 import { observeAcpStderr, redactWorkspaceMcpOutput } from './acp-mcp-output';
 import { applyAcpStartupModel } from './acp-model-selection';
 import { AcpNativeSessionTracker } from './acp-native-session-tracker';
-import { stopOwnedRuntimeGroup } from './acp-owned-group';
+import { type RuntimeOwnership, stopOwnedRuntimeGroup } from './acp-owned-group';
 import { AcpProcessHandle } from './acp-process-handle';
 import type { AcpRuntimeMetadata, AcpStartupSignal } from './acp-runtime-contracts';
 import { wireAcpRuntimeErrorHandler } from './acp-runtime-error-handler';
@@ -141,6 +141,11 @@ function getPrCreateLaunchContext(env: NodeJS.ProcessEnv): ShellRepositoryContex
 }
 
 export class AcpClientFactory {
+  private dataOwner?: RuntimeOwnership;
+  configureDataOwner(owner: RuntimeOwnership) {
+    this.dataOwner = owner;
+  }
+
   private acpStartupTimeoutMs = DEFAULT_ACP_STARTUP_TIMEOUT_MS;
   private acpSessionCreationTimeoutMs = DEFAULT_ACP_SESSION_CREATION_TIMEOUT_MS;
   private childProcessEnvProvider: () => NodeJS.ProcessEnv = getCurrentProcessEnv;
@@ -189,15 +194,25 @@ export class AcpClientFactory {
     const runtimeEnv = accountContext?.env ?? this.childProcessEnvProvider();
     const leadsGroup = process.platform !== 'win32';
     const ownsGroup = options.ownedProcessGroup === true && leadsGroup;
-    options.assertCurrentSync?.();
     const adapterEnv = createAdapterEnvironment(options, runtimeEnv);
     // Its own group holds the provider CLI the adapter starts, so stop can wait for both.
-    const child = spawn(spawnCommand.command, spawnCommand.args, {
-      cwd: options.workingDir,
-      stdio: ['pipe', 'pipe', 'pipe'],
-      env: adapterEnv,
-      detached: leadsGroup,
-    });
+    const claim = this.dataOwner
+      ? await this.dataOwner.reserve(sessionId, metadata.incarnationId)
+      : undefined;
+    let child: ChildProcess;
+    try {
+      options.assertCurrentSync?.();
+      this.dataOwner?.assertCurrent();
+      child = spawn(spawnCommand.command, spawnCommand.args, {
+        cwd: options.workingDir,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        env: adapterEnv,
+        detached: leadsGroup,
+      });
+    } catch (error) {
+      await claim?.release();
+      throw error;
+    }
     const processGroup = leadsGroup ? child.pid : undefined;
 
     const cleanupOwned = registerOwnedSpawn(params, child, ownsGroup, runtimeEnv);
@@ -232,6 +247,12 @@ export class AcpClientFactory {
     observeAcpStderr(child.stderr, logStderr, mcpGrant);
 
     try {
+      if (claim) {
+        if (!child.pid) {
+          await startupError;
+        }
+        await claim.register(child);
+      }
       if (!(child.stdout && child.stdin)) {
         throw new Error('ACP subprocess stdio streams not available');
       }
@@ -441,6 +462,9 @@ export class AcpClientFactory {
             ]);
       return handle;
     } catch (error) {
+      if (claim && spawnFailed) {
+        await claim.release();
+      }
       await cleanupEventRuntimeFailure(
         { child, processGroup },
         sessionId,
