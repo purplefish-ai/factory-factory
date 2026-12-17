@@ -9,6 +9,9 @@ function setup() {
   h.sessionDomainService.getRuntimeSnapshot.mockImplementation((id) =>
     domain.getRuntimeSnapshot(id)
   );
+  h.sessionDomainService.setRuntimeSnapshot.mockImplementation((id, runtime) =>
+    domain.setRuntimeSnapshot(id, runtime)
+  );
   const read = () => h.service.getRuntimeSnapshot(h.session.id);
   const load = () => domain.prepareLoad(h.session.id, read()).sessionRuntime;
   const updates: SessionRuntimeState[] = [];
@@ -94,4 +97,52 @@ it('keeps hook metadata on live reads without changing activity or time', () => 
   const activeHook = { eventName: 'SessionStart', startedAtMs: 1_795_000_000_000 };
   domain.setActiveHook(id, activeHook);
   expect(read()).toMatchObject({ phase: 'idle', activity: 'IDLE', activeHook, updatedAt });
+});
+
+it('retains provider recovery on reconnect until a new process starts', async () => {
+  const { domain, id, runtimeManager, handle, service } = setup();
+  domain.setRuntimeSnapshot(id, {
+    phase: 'running',
+    processState: 'alive',
+    activity: 'WORKING',
+    errorMessage: 'Token limit',
+    updatedAt: 'now',
+  });
+  runtimeManager.getClient.mockReturnValue(handle);
+  runtimeManager.isSessionWorking.mockReturnValue(true);
+  await service.getOrCreateSessionClient(id);
+  expect(domain.getRuntimeSnapshot(id)).toMatchObject({
+    phase: 'running',
+    activity: 'WORKING',
+    errorMessage: 'Token limit',
+  });
+  runtimeManager.isSessionWorking.mockReturnValue(false);
+  await service.getOrCreateSessionClient(id);
+  expect(domain.getRuntimeSnapshot(id)).toMatchObject({
+    phase: 'error',
+    activity: 'IDLE',
+    errorMessage: 'Token limit',
+  });
+  runtimeManager.getClient.mockReturnValue(undefined);
+  await service.getOrCreateSessionClient(id);
+  expect(domain.getRuntimeSnapshot(id).phase).toBe('idle');
+  expect(domain.getRuntimeSnapshot(id).errorMessage).toBeUndefined();
+});
+
+it('settles startup when the installed client is ready without work', async () => {
+  const { domain, id, runtimeManager, handle, service } = setup();
+  domain.setRuntimeSnapshot(id, {
+    phase: 'starting',
+    processState: 'alive',
+    activity: 'IDLE',
+    updatedAt: 'now',
+  });
+  runtimeManager.getClient.mockReturnValue(handle);
+  runtimeManager.isSessionWorking.mockReturnValue(false);
+  await service.getOrCreateSessionClient(id);
+  expect(domain.getRuntimeSnapshot(id)).toMatchObject({
+    phase: 'idle',
+    processState: 'alive',
+    activity: 'IDLE',
+  });
 });

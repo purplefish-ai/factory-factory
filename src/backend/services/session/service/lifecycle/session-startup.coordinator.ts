@@ -97,6 +97,7 @@ export type SessionStartupCoordinatorDependencies = {
     | 'emitDelta'
     | 'getTranscriptSnapshot'
     | 'getHistoryHydrationSource'
+    | 'getRuntimeSnapshot'
     | 'setRuntimeSnapshot'
     | 'createProviderHistoryFence'
   >;
@@ -717,7 +718,7 @@ export class SessionStartupCoordinator {
         );
       }
       await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
-      this.publishReadyRuntime(sessionId);
+      this.publishReadyRuntime(sessionId, 'existing');
       return { handle: existingAcp, dispatchableNotificationCount: 0 };
     }
 
@@ -757,7 +758,7 @@ export class SessionStartupCoordinator {
           });
           await this.assertCreationAllowed(sessionId, stopGeneration, options.assertCurrent);
           options.assertCurrentSync?.();
-          this.publishReadyRuntime(sessionId);
+          this.publishReadyRuntime(sessionId, 'new');
           return { handle, resolvedPreset, dispatchableNotificationCount };
         } catch (error) {
           if (requestsStartupCleanup(options)) {
@@ -785,14 +786,17 @@ export class SessionStartupCoordinator {
     );
   }
 
-  private publishReadyRuntime(sessionId: string): void {
+  private publishReadyRuntime(sessionId: string, client: 'existing' | 'new'): void {
     const { sessionDomainService, runtimeManager } = this.dependencies;
+    const live = {
+      working: runtimeManager.isSessionWorking(sessionId),
+      ...getAcpWorkState(runtimeManager.getClient(sessionId)),
+    };
+    const current =
+      client === 'existing' ? sessionDomainService.getRuntimeSnapshot(sessionId) : undefined;
     sessionDomainService.setRuntimeSnapshot(
       sessionId,
-      SessionRuntimeMachine.liveActivity({
-        working: runtimeManager.isSessionWorking(sessionId),
-        ...getAcpWorkState(runtimeManager.getClient(sessionId)),
-      })
+      SessionRuntimeMachine.clientReady(live, current)
     );
   }
 

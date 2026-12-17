@@ -70,13 +70,18 @@ describe('AcpEventProcessor sub-agent invalidations', () => {
     vi.mocked(deps.runtimeManager.isSessionWorking).mockReturnValue(active);
     domain.setRuntimeSnapshot('db-session-1', {
       phase,
+      ...(phase === 'error' && { errorMessage: 'Selected model is at capacity.' }),
       processState: 'alive',
       activity: 'IDLE',
       updatedAt: '2026-10-28T14:26:26.000Z',
     });
     const { onAcpEvent } = new AcpEventProcessor(deps).createRuntimeEventHandler('db-session-1');
     onAcpEvent?.('db-session-1', { type: 'acp_task_status_changed', active });
-    expect(domain.getRuntimeSnapshot('db-session-1')).toMatchObject({ phase, activity: 'IDLE' });
+    const runtime = domain.getRuntimeSnapshot('db-session-1');
+    expect(runtime).toMatchObject({ phase, activity: 'IDLE' });
+    if (phase === 'error') {
+      expect(runtime.errorMessage).toBe('Selected model is at capacity.');
+    }
   });
 
   it.each([false, true])(

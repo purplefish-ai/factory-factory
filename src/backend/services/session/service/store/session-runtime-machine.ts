@@ -106,6 +106,13 @@ export class SessionRuntimeMachine {
     };
   }
 
+  /** Readiness finishes configuration. Only a reattached client can carry a prior turn. */
+  static clientReady(live: LiveActivity, existing?: SessionRuntimeState): SessionRuntimeState {
+    return existing?.processState === 'alive' && existing.phase !== 'starting'
+      ? this.activityChanged(existing, live)
+      : this.liveActivity(live);
+  }
+
   static stopRequested(current: SessionRuntimeState, updatedAt = nowIso()): SessionRuntimeState {
     return { ...current, phase: 'stopping', activity: 'IDLE', updatedAt };
   }
@@ -162,7 +169,7 @@ export class SessionRuntimeMachine {
         lastExit: { code, timestamp, unexpected },
         updatedAt: timestamp,
       },
-      { caller: 'markProcessExit' }
+      { replace: true, caller: 'markProcessExit' }
     );
     return unexpected;
   }
@@ -185,6 +192,7 @@ export class SessionRuntimeMachine {
     const launch = { idle };
     this.initialLaunches.set(store, launch);
     this.markRuntime(store, SessionRuntimeMachine.starting('unknown', this.nowIso()), {
+      replace: true,
       caller: 'beginInitialLaunch',
     });
     return () => {
@@ -240,7 +248,8 @@ export class SessionRuntimeMachine {
       ...(activeHook ? { activeHook } : {}),
       ...(Object.hasOwn(updates, 'lastExit') ? { lastExit: updates.lastExit } : {}),
       ...(Object.hasOwn(updates, 'errorMessage') ? { errorMessage: updates.errorMessage } : {}),
-      updatedAt: updates.updatedAt ?? this.nowIso(),
+      // Snapshots carry their own time. Stamp local transitions at the write.
+      updatedAt: (options?.replace ? updates.updatedAt : undefined) ?? this.nowIso(),
     };
 
     this.projectInitialLaunch(store);

@@ -45,6 +45,23 @@ describe('SessionRuntimeMachine', () => {
     expect(clearCommands).toHaveBeenCalledExactlyOnceWith('s1');
   });
 
+  it('timestamps local transitions with the machine clock and preserves imported snapshot time', () => {
+    const machine = new SessionRuntimeMachine(vi.fn(), () => 'machine time');
+    const store = createStore();
+    for (const next of [
+      SessionRuntimeMachine.promptStarted(work),
+      SessionRuntimeMachine.failed('alive', 'Provider failed'),
+      SessionRuntimeMachine.idle('alive'),
+    ]) {
+      machine.markRuntime(store, next);
+      expect(store.runtime.updatedAt).toBe('machine time');
+    }
+    machine.markRuntime(store, SessionRuntimeMachine.idle('alive', 'snapshot time'), {
+      replace: true,
+    });
+    expect(store.runtime.updatedAt).toBe('snapshot time');
+  });
+
   it('refreshes the timestamp without emitting when the runtime state is unchanged', () => {
     const emit = vi.fn();
     let now = 0;
