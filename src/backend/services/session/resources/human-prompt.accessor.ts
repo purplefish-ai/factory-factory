@@ -203,7 +203,8 @@ export async function exportPrompts(tx: Tx) {
 export async function restorePrompts(
   tx: Tx,
   section: PromptRecovery | undefined,
-  created: ReadonlySet<string>
+  created: ReadonlySet<string>,
+  accounts?: { codex: ReadonlyMap<string, string>; claude: ReadonlyMap<string, string> }
 ) {
   for (const { sessionId, revision, hold, submissions, attempts } of section?.sessions ?? []) {
     if (!created.has(sessionId)) {
@@ -230,9 +231,19 @@ export async function restorePrompts(
       });
     }
     for (const row of submissions) {
+      // Only explicit restore mappings prove identity. Keep any unmatched ID
+      // so a different account continues to block resumption.
+      const { codexAccountId, claudeAccountId } = row.binding;
       await tx.humanSubmission.create({
         data: {
           ...row,
+          binding: {
+            ...row.binding,
+            codexAccountId:
+              codexAccountId && (accounts?.codex.get(codexAccountId) ?? codexAccountId),
+            claudeAccountId:
+              claudeAccountId && (accounts?.claude.get(claudeAccountId) ?? claudeAccountId),
+          },
           sessionId,
           generation,
           acceptedAt: new Date(row.acceptedAt),
@@ -358,7 +369,7 @@ export function unresolvedAttempts(tx: Tx, sessionId: string) {
   return tx.promptAttempt.findMany({
     where: { sessionId, outcome: 'unknown', decision: null, submissions: { some: {} } },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    include: { submissions: { orderBy: { position: 'asc' } } },
+    include: { submissions: { orderBy: [{ position: 'asc' }, { sequence: 'asc' }] } },
   });
 }
 
@@ -396,7 +407,10 @@ export async function resolveAttempt(tx: Tx, input: Decision) {
         data: {
           sessionId,
           messageId: randomUUID(),
-          position: original.position,
+          // Negative positions reserve the front of the queue for explicit
+          // resends, in decision order. Preserve a group's slot on another
+          // resend. Its members retain their order via the acceptance sequence.
+          position: original.groupId ? original.position : authority.revision - 2_147_483_648,
           replaces: original.messageId,
           groupId: id,
           generation: authority.generation,
@@ -598,6 +612,7 @@ async function selectMembers(
         row.revision === member.revision &&
         row.generation === call.generation &&
         row.groupId === rows[0]?.groupId &&
+        (call.mode !== 'steering' || !row.groupId) &&
         (!row.retryAt || row.retryAt <= now) &&
         isDeepStrictEqual(row.binding, current)
       );

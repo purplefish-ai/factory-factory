@@ -353,3 +353,26 @@ it.each(['session', 'account'])(
     expect((await sessionAuthority(db.prisma, sessionId)).hold).toBeTruthy();
   }
 );
+
+it('restores a waiting prompt to the corresponding account under its new local ID', async () => {
+  const session = await db.prisma.agentSession.update({
+    where: { id: sessionId },
+    data: { codexAccount: { create: { label: 'mapped', kind: 'NATIVE_DEFAULT' } } },
+  });
+  await prepare(['waiting']);
+  const backup = await exportPrompts(db.prisma);
+  for (const submission of backup.sessions[0]!.submissions) {
+    submission.binding.codexAccountId = 'exported';
+  }
+  await db.prisma.promptAuthority.delete({ where: { sessionId } });
+  await db.prisma.$transaction((tx) =>
+    restorePrompts(tx, backup, new Set([sessionId]), {
+      codex: new Map([['exported', session.codexAccountId!]]),
+      claude: new Map(),
+    })
+  );
+  const { generation, revision } = await sessionAuthority(db.prisma, sessionId);
+  expect(
+    await db.prisma.$transaction((tx) => resumeAuthority(tx, { generation, revision, sessionId }))
+  ).toBe('resolved');
+});

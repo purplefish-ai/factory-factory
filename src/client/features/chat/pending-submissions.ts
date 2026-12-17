@@ -118,6 +118,38 @@ export class PendingSession {
     this.reading = undefined;
   }
 
+  private async lookupPending(
+    scope: string,
+    pending: QueueMessageInput[],
+    first: PromptStatus | null
+  ) {
+    const ids = [
+      ...new Set(pending.flatMap((row) => (row.replaces ? [row.id, row.replaces] : [row.id]))),
+    ];
+    const limit = 256;
+    const committed = new Set<string>();
+    let status = first && !ids.length ? first : await this.status(ids.slice(0, limit));
+    for (let offset = limit; ; offset += limit) {
+      for (const row of status.submissions) {
+        committed.add(row.messageId);
+        if (row.replaces) {
+          committed.add(row.replaces);
+        }
+      }
+      if (offset >= ids.length || this.closed || scope !== status.storageScope) {
+        return { status, committed };
+      }
+      const next = await this.status(ids.slice(offset, offset + limit));
+      if (next.generation !== status.generation && next.storageScope === scope) {
+        // Restart the read without removing any drafts across a lifecycle change.
+        this.handoff = undefined;
+        this.refreshRequested = true;
+        return null;
+      }
+      status = next;
+    }
+  }
+
   private async refreshOnce() {
     if (this.closed) {
       return;
@@ -133,13 +165,11 @@ export class PendingSession {
       if (this.closed) {
         return;
       }
-      const ids = [
-        ...new Set(pending.flatMap((row) => (row.replaces ? [row.id, row.replaces] : [row.id]))),
-      ];
-      const status = first && !ids.length ? first : await this.status(ids);
-      if (this.closed) {
+      const result = await this.lookupPending(scope, pending, first);
+      if (this.closed || !result) {
         return;
       }
+      const { status, committed } = result;
       if (scope !== status.storageScope) {
         this.scope = undefined;
         this.handoff = undefined;
@@ -156,7 +186,6 @@ export class PendingSession {
       if (status.generation === this.handoff?.generation && status.revision < this.revision) {
         return;
       }
-      const committed = new Set(status.submissions.map((row) => row.messageId));
       const missing = pending.filter(
         (row) => !committed.has(row.id) && !(row.replaces && committed.has(row.replaces))
       );

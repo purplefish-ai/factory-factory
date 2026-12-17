@@ -237,3 +237,54 @@ it('does not allow a stale finish to clear a newer user stop', async () => {
   await newer(false);
   expect((await promptStatus({ sessionId, messageIds: [] })).hold).toBe('interrupted-stop');
 });
+
+it('keeps an explicit steering resend ahead of messages it overtook', async () => {
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  await promptTransaction(async (tx) => {
+    for (const id of ['waiting', 'steer']) {
+      await admit(tx, { sessionId, generation, message: { ...message, id } });
+    }
+    await tx.promptAttempt.create({
+      data: {
+        id: 'inject',
+        sessionId,
+        mode: 'steering',
+        generation,
+        members: [{ id: 'steer', kind: 'human', revision: 0 }],
+        settings,
+        digest: 'hash',
+        runtimeId: 'old',
+        binding: {},
+      },
+    });
+    await tx.humanSubmission.updateMany({
+      where: { sessionId, messageId: 'steer' },
+      data: { attemptId: 'inject', disposition: 'claimed' },
+    });
+    expect(
+      await resolveAttempt(tx, {
+        sessionId,
+        id: 'inject',
+        generation,
+        revision: 0,
+        action: 'resend',
+      })
+    ).toBe('resolved');
+  });
+  expect(
+    await db.prisma.humanSubmission.findMany({
+      where: { sessionId, disposition: 'queued' },
+      orderBy: { position: 'asc' },
+    })
+  ).toMatchObject([{ replaces: 'steer' }, { messageId: 'waiting' }]);
+});
+
+it('finds an accepted replacement even when only the missing original ID survived', async () => {
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  await promptTransaction((tx) =>
+    admit(tx, { sessionId, generation, message, replaces: 'missing' })
+  );
+  expect((await promptStatus({ sessionId, messageIds: ['missing'] })).submissions).toMatchObject([
+    { messageId: message.id, replaces: 'missing' },
+  ]);
+});

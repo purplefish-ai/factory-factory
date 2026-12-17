@@ -897,7 +897,10 @@ class DataBackupService {
         claudeAccountIds,
         jsonNullIds
       );
-      await restorePrompts(tx, recoverySections?.prompts, createdSessionIds);
+      await restorePrompts(tx, recoverySections?.prompts, createdSessionIds, {
+        codex: accountIds,
+        claude: claudeAccountIds,
+      });
       await restoreQuestionResponses(tx, recoverySections?.questionResponses, createdSessionIds);
       await restorePRBackupState(input.data.workspaces, importedWorkspaceIds, tx, inertTransforms);
       const terminalSessions = await importTerminalSessions(

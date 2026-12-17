@@ -117,7 +117,7 @@ function DeliveryReview({ review }: { review: PromptReview }) {
               ? 'A backup was restored.'
               : hold === 'archive'
                 ? 'This workspace was archived.'
-                : 'Permission to send changed.'}{' '}
+                : 'The account or conversation changed. Switch back or cancel the waiting messages.'}{' '}
             Check the waiting messages before continuing. Resuming could duplicate earlier actions.
           </p>
           <Button className="mt-2" size="sm" disabled={busy} onClick={() => void review.resume?.()}>

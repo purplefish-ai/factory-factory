@@ -153,3 +153,18 @@ it.each(['restore', 'interrupted-stop'])(
     });
   }
 );
+
+it('bounds status requests and recognizes a replacement accepted in another tab', async () => {
+  const rows = Array.from({ length: 257 }, (_, i) => ({ ...frame, id: String(i) }));
+  const { open, lookup, data } = fixture(rows);
+  lookup.mockImplementation(async ({ messageIds }) => ({
+    ...status,
+    submissions: messageIds.includes('256')
+      ? [{ messageId: 'new', replaces: '256', revision: 0, disposition: 'queued' }]
+      : [],
+  }));
+  await open().refresh();
+  expect(lookup.mock.calls.map(([input]) => input.messageIds.length)).toEqual([0, 256, 1]);
+  expect(data.has('256')).toBe(false);
+  expect(data.size).toBe(256);
+});

@@ -27,6 +27,7 @@ interface SteeringPorts {
 
 function assertSteerableMessage(message: QueuedMessage, allowMail: boolean): void {
   if (
+    message.durable?.groupId ||
     message.source ||
     /^(pr-event-|workspace-notification-)/.test(message.id) ||
     (message.id.startsWith('workspace-mail-wake-') && !allowMail) ||

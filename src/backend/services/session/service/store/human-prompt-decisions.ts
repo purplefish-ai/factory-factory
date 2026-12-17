@@ -89,8 +89,11 @@ export async function promptStatus({
   return promptTransaction(async (tx) => {
     const { generation, revision, hold } = await sessionAuthority(tx, sessionId);
     const submissions = await tx.humanSubmission.findMany({
-      where: { sessionId, messageId: { in: messageIds } },
-      select: { messageId: true, revision: true, disposition: true },
+      where: {
+        sessionId,
+        OR: [{ messageId: { in: messageIds } }, { replaces: { in: messageIds } }],
+      },
+      select: { messageId: true, replaces: true, revision: true, disposition: true },
     });
     const pending = await unresolvedAttempts(tx, sessionId);
     const attempts = pending

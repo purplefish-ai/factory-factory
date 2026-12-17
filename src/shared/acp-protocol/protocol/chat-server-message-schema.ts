@@ -62,6 +62,7 @@ export const PromptStatusSchema = z.object({
   ),
   submissions: z.array(
     z.object({
+      replaces: z.string().nullish(),
       messageId: z.string().min(1),
       revision: z.number().int().nonnegative(),
       disposition: z.string().min(1),
