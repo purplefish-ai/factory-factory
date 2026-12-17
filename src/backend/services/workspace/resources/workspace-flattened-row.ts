@@ -4,6 +4,7 @@ import {
 } from '@/backend/services/workspace/resources/workspace-pr.accessor';
 import {
   flattenWorkspaceRatchet,
+  workspacePRProjectionRows,
   type WorkspaceRatchetFields,
   type WorkspaceRatchetRow,
 } from '@/backend/services/workspace/resources/workspace-ratchet.accessor';
@@ -85,7 +86,7 @@ export function flatten<
 export const sideTables = {
   conversationMetadata: true,
   prMonitoring: true,
-  prs: { orderBy: { id: 'asc' }, omit: { observation: true } },
+  prs: workspacePRProjectionRows,
   prDiscovery: true,
   runScript: true,
   ...workspaceFamilyInclude,

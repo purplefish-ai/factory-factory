@@ -1,6 +1,7 @@
 import type { createLogger } from '@/backend/services/logger.service';
 import type { SnapshotUpdateInput, workspaceDataService } from '@/backend/services/workspace';
 import { WorkspaceStatus } from '@/shared/core';
+import { projectPRSnapshotFields } from './pr-snapshot-fields';
 
 const PROJECTION_RETRY_BASE_MS = 1000;
 const MAX_PROJECTION_READ_ATTEMPTS = 3;
@@ -101,20 +102,7 @@ export class RatchetProjectionWorker {
       ) {
         return true;
       }
-      const fields: SnapshotUpdateInput = {
-        prs: workspace.prs,
-        prCollectionRevision: workspace.prCollectionRevision,
-        prSummary: workspace.prSummary,
-        prUrl: workspace.prUrl,
-        prNumber: workspace.prNumber,
-        prState: workspace.prState,
-        prCiStatus: workspace.prCiStatus,
-        prUpdatedAt: workspace.prUpdatedAt?.toISOString() ?? null,
-        ratchetEnabled: workspace.ratchetEnabled,
-        ratchetState: workspace.ratchetState,
-        prMonitoring: workspace.prMonitoring,
-        hasMergeConflict: workspace.prHasMergeConflict,
-      };
+      const fields = projectPRSnapshotFields(workspace);
       // Clear only accepted intent, before callbacks can synchronously invalidate
       // the projection again. Superseded reads and failed reads retain it.
       const reasons = new Set(refresh.reasons);

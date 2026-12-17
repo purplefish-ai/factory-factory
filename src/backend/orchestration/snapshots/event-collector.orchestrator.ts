@@ -71,7 +71,7 @@ import {
   type workspaceSnapshotStore,
   type workspaceStateMachine,
 } from '@/backend/services/workspace';
-import { isOpenPrState, type PRState } from '@/shared/core';
+import { isOpenPrState } from '@/shared/core';
 import { projectWorkspaceSnapshotMetadata } from '@/shared/workspace-snapshot';
 import {
   type IdleGitStatsPublicationDependencies,
@@ -88,21 +88,8 @@ import { subscribeWorkspaceBranchPublication } from './workspace-branch-publicat
 // ---------------------------------------------------------------------------
 
 export interface StoreInterface {
-  upsert(
-    workspaceId: string,
-    update: SnapshotUpdateInput,
-    source: string,
-    timestamp?: number
-  ): void;
-  getByWorkspaceId(workspaceId: string):
-    | {
-        projectId: string;
-        prNumber?: number | null;
-        prUrl?: string | null;
-        prState?: PRState;
-        prs?: SnapshotUpdateInput['prs'];
-      }
-    | undefined;
+  upsert: typeof workspaceSnapshotStore.upsert;
+  getByWorkspaceId(workspaceId: string): { projectId: string } | undefined;
   remove(workspaceId: string): boolean;
 }
 
@@ -197,7 +184,7 @@ export class EventCoalescer {
     fields: SnapshotUpdateInput,
     source: string,
     options?: EnqueueOptions
-  ): void {
+  ): ReturnType<StoreInterface['upsert']> | undefined {
     let pending = this.pending.get(workspaceId);
 
     if (pending) {
@@ -216,17 +203,17 @@ export class EventCoalescer {
     }
 
     if (options?.immediate) {
-      this.flush(workspaceId);
-      return;
+      return this.flush(workspaceId);
     }
 
     pending.timer = setTimeout(() => this.flush(workspaceId), this.windowMs);
+    return undefined;
   }
 
   /**
    * Flush a single workspace's pending update to the store.
    */
-  private flush(workspaceId: string): void {
+  private flush(workspaceId: string) {
     const pending = this.pending.get(workspaceId);
     if (!pending) {
       return;
@@ -246,7 +233,7 @@ export class EventCoalescer {
     }
 
     const source = [...pending.sources].join('+');
-    this.store.upsert(workspaceId, pending.fields, source, nextCoalescerTimestamp());
+    return this.store.upsert(workspaceId, pending.fields, source, nextCoalescerTimestamp());
   }
 
   /**
@@ -258,19 +245,8 @@ export class EventCoalescer {
         clearTimeout(pending.timer);
       }
 
-      const existing = this.store.getByWorkspaceId(workspaceId);
-      if (!(existing || pending.fields.projectId)) {
-        this.logger?.debug('Skipping upsert for unknown workspace during flushAll', {
-          workspaceId,
-          sources: [...pending.sources],
-        });
-        continue;
-      }
-
-      const source = [...pending.sources].join('+');
-      this.store.upsert(workspaceId, pending.fields, source, nextCoalescerTimestamp());
+      this.flush(workspaceId);
     }
-    this.pending.clear();
   }
 
   removeWorkspace(workspaceId: string): void {
@@ -573,13 +549,15 @@ function startEventCollectorWithState(state: EventCollectorState): void {
       const previous = dependencies.workspaceSnapshotStore.getByWorkspaceId(workspaceId);
       const shouldRefreshRatchet =
         reasons.has('pr') && shouldRefreshRatchetForPrSwitch(previous, fields);
-      coalescer.enqueue(
+      const result = coalescer.enqueue(
         workspaceId,
         fields,
         reasons.has('pr') ? 'projection:pr_authoritative' : 'projection:ratchet_authoritative',
         { immediate: true }
       );
-      if (!reasons.has('pr')) {
+      // Before the store is seeded, the authoritative read alone can complete Linear.
+      // For a seeded workspace, unrelated fields can succeed even if the PR was stale.
+      if (!reasons.has('pr') || (previous && !result?.prAccepted)) {
         return;
       }
       if (shouldRefreshRatchet) {

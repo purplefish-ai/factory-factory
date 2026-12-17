@@ -728,7 +728,7 @@ describe('WorkspaceSnapshotStore', () => {
 
       const result = store.upsert('ws-1', makeUpdate(), 'reconciliation', 200);
 
-      expect(result).toEqual({ accepted: true, changed: true, emitted: true });
+      expect(result).toEqual({ accepted: true, prAccepted: true, changed: true, emitted: true });
       expect(store.getByWorkspaceId('ws-1')!.sidebarStatus.ciState).toBe('RUNNING');
       expect(store.getByWorkspaceId('ws-1')!.version).toBe(2);
       expect(handler).toHaveBeenCalledTimes(1);
