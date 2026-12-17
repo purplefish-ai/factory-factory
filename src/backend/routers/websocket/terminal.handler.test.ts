@@ -3,7 +3,6 @@ import type { IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WebSocket, WebSocketServer } from 'ws';
-import type { AppContext } from '@/backend/app-context';
 import { WS_READY_STATE } from '@/backend/constants/websocket';
 import { MAX_WEBSOCKET_STREAM_BUFFERED_BYTES } from '@/backend/lib/websocket-send';
 import { terminalSessionService } from '@/backend/services/terminal';
@@ -64,15 +63,6 @@ class MockWebSocket extends EventEmitter {
   }
 }
 
-function createLogger() {
-  return {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-  };
-}
-
 function createTerminalService() {
   const outputListeners = new Map<string, Set<(output: string) => void>>();
   const exitListeners = new Map<string, Set<(exitCode: number) => void>>();
@@ -106,19 +96,6 @@ function createTerminalService() {
   };
 }
 
-function createWss(ws: MockWebSocket) {
-  return {
-    handleUpgrade: vi.fn(
-      (
-        _request: IncomingMessage,
-        _socket: Duplex,
-        _head: Buffer,
-        callback: (socket: WebSocket) => void
-      ) => callback(ws as unknown as WebSocket)
-    ),
-  } as unknown as WebSocketServer;
-}
-
 function createRequest() {
   return {
     headers: { origin: allowedOrigin },
@@ -136,6 +113,53 @@ describe('createTerminalUpgradeHandler', () => {
       worktreePath: '/tmp/worktree',
     } as never);
   });
+
+  const workspaceId = 'workspace-1';
+
+  async function connect(
+    terminalService: ReturnType<typeof createTerminalService>['terminalService'],
+    ...clients: MockWebSocket[]
+  ) {
+    const { appContext, logger } = createRejectionContext({
+      terminalSessionService,
+      terminalService,
+      workspaceDataService,
+    });
+    const handler = createTerminalUpgradeHandler(appContext);
+    const sockets = clients.values();
+    const wss = {
+      handleUpgrade: vi.fn(
+        (
+          _request: IncomingMessage,
+          _socket: Duplex,
+          _head: Buffer,
+          callback: (ws: WebSocket) => void
+        ) => {
+          const next = sockets.next().value;
+          if (!next) {
+            throw new Error('No WebSocket available');
+          }
+          callback(next as unknown as WebSocket);
+        }
+      ),
+    } as unknown as WebSocketServer;
+    const alive = new WeakMap<WebSocket, boolean>();
+    const lists = clients.map((ws) => {
+      const list = ws.nextMessage();
+      handler(
+        createRequest(),
+        { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex,
+        Buffer.alloc(0),
+        new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
+        wss,
+        alive
+      );
+      return list;
+    });
+    await Promise.all(lists);
+    expect(wss.handleUpgrade).toHaveBeenCalledTimes(clients.length);
+    return logger;
+  }
 
   function setupRejectedUpgrade() {
     const { terminalService } = createTerminalService();
@@ -197,92 +221,19 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('keeps existing connections streaming when a new client connects', async () => {
-    const workspaceId = 'workspace-1';
     const terminalId = 'terminal-1';
 
-    const outputListeners = new Map<string, Set<(output: string) => void>>();
-    const exitListeners = new Map<string, Set<(exitCode: number) => void>>();
-
-    const terminalService = {
-      getTerminalsForWorkspace: vi.fn(() => [
-        {
-          id: terminalId,
-          createdAt: new Date('2026-02-11T00:00:00.000Z'),
-          outputBuffer: 'initial output',
-        },
-      ]),
-      onOutput: vi.fn((id: string, callback: (output: string) => void) => {
-        const listeners = outputListeners.get(id) ?? new Set();
-        listeners.add(callback);
-        outputListeners.set(id, listeners);
-        return () => listeners.delete(callback);
-      }),
-      onExit: vi.fn((id: string, callback: (exitCode: number) => void) => {
-        const listeners = exitListeners.get(id) ?? new Set();
-        listeners.add(callback);
-        exitListeners.set(id, listeners);
-        return () => listeners.delete(callback);
-      }),
-      createTerminal: vi.fn(),
-      writeToTerminal: vi.fn(),
-      resizeTerminal: vi.fn(),
-      destroyTerminal: vi.fn(),
-      setActiveTerminal: vi.fn(),
-    };
-
-    const logger = {
-      debug: vi.fn(),
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-    };
-
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
+    const { terminalService, outputListeners } = createTerminalService();
+    terminalService.getTerminalsForWorkspace.mockReturnValue([
+      {
+        id: terminalId,
+        createdAt: new Date('2026-02-11T00:00:00.000Z'),
+        outputBuffer: 'initial output',
       },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
-
+    ]);
     const ws1 = new MockWebSocket();
     const ws2 = new MockWebSocket();
-    const wsQueue = [ws1, ws2];
-
-    const wss = {
-      handleUpgrade: vi.fn(
-        (
-          _request: IncomingMessage,
-          _socket: Duplex,
-          _head: Buffer,
-          callback: (ws: WebSocket) => void
-        ) => {
-          const nextWs = wsQueue.shift();
-          if (!nextWs) {
-            throw new Error('No WebSocket available');
-          }
-          callback(nextWs as unknown as WebSocket);
-        }
-      ),
-    } as unknown as WebSocketServer;
-
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-    const terminalLists = Promise.all([ws1.nextMessage(), ws2.nextMessage()]);
-    const url = new URL(`http://localhost/terminal?workspaceId=${workspaceId}`);
-
-    handler(request, socket, Buffer.alloc(0), url, wss, wsAliveMap);
-    handler(request, socket, Buffer.alloc(0), url, wss, wsAliveMap);
-
-    await terminalLists;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(2);
+    await connect(terminalService, ws1, ws2);
 
     const listeners = outputListeners.get(terminalId);
     expect(listeners?.size).toBe(2);
@@ -306,7 +257,6 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('drops live terminal output while the socket is congested and resumes after drain', async () => {
-    const workspaceId = 'workspace-1';
     const terminalId = 'terminal-1';
     const { terminalService, outputListeners } = createTerminalService();
     terminalService.getTerminalsForWorkspace.mockReturnValue([
@@ -316,32 +266,8 @@ describe('createTerminalUpgradeHandler', () => {
         outputBuffer: '',
       },
     ]);
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
     const ws = new MockWebSocket();
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const terminalList = ws.nextMessage();
-    handler(
-      createRequest(),
-      { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      createWss(ws),
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
+    await connect(terminalService, ws);
     expect(outputListeners.get(terminalId)?.size).toBe(1);
     const listener = Array.from(outputListeners.get(terminalId) ?? [])[0];
     if (!listener) {
@@ -366,40 +292,9 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('sends an empty terminal list before creating terminals and routing message types', async () => {
-    const workspaceId = 'workspace-1';
     const { terminalService, outputListeners, exitListeners } = createTerminalService();
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-    const wsAliveMap = new WeakMap<WebSocket, boolean>();
-
-    const terminalList = ws.nextMessage();
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      wsAliveMap
-    );
-
-    await terminalList;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(1);
+    await connect(terminalService, ws);
 
     expect(ws.send).toHaveBeenCalledExactlyOnceWith(
       JSON.stringify({ type: 'terminal_list', terminals: [] })
@@ -462,7 +357,6 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('clears the persisted PID when a terminal is destroyed via WebSocket', async () => {
-    const workspaceId = 'workspace-1';
     const terminalId = 'terminal-1';
     const { terminalService, outputListeners, exitListeners } = createTerminalService();
     terminalService.getTerminalsForWorkspace.mockReturnValue([
@@ -473,32 +367,8 @@ describe('createTerminalUpgradeHandler', () => {
       },
     ]);
 
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
     const ws = new MockWebSocket();
-    const handler = createTerminalUpgradeHandler(appContext);
-
-    const terminalList = ws.nextMessage();
-    handler(
-      createRequest(),
-      { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      createWss(ws),
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
+    await connect(terminalService, ws);
     expect(exitListeners.get(terminalId)?.size).toBe(1);
 
     const pidReleased = Promise.withResolvers<void>();
@@ -516,40 +386,11 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('includes output buffered before listeners attach in the created message', async () => {
-    const workspaceId = 'workspace-1';
     const { terminalService } = createTerminalService();
     terminalService.getTerminal.mockReturnValue({ outputBuffer: 'early prompt $ ' });
 
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-
-    const terminalList = ws.nextMessage();
-    handler(
-      createRequest(),
-      socket,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(1);
+    await connect(terminalService, ws);
 
     const created = ws.nextMessage();
     ws.emit('message', JSON.stringify({ type: 'create', requestId: 'request-1' }));
@@ -572,12 +413,6 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('echoes create request ids when terminal creations resolve out of order', async () => {
-    const workspaceId = 'workspace-1';
-    vi.mocked(workspaceDataService.findById).mockResolvedValue({
-      id: workspaceId,
-      worktreePath: '/tmp/worktree',
-    } as never);
-
     const { terminalService } = createTerminalService();
     type CreateResult = { terminalId: string; pid: number };
     const firstCreate = Promise.withResolvers<CreateResult>();
@@ -595,37 +430,8 @@ describe('createTerminalUpgradeHandler', () => {
         return secondCreate.promise;
       });
 
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-
-    const terminalList = ws.nextMessage();
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(1);
+    await connect(terminalService, ws);
 
     ws.emit(
       'message',
@@ -660,7 +466,6 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('retries clearing the persisted pid when terminal exit cleanup transiently fails', async () => {
-    const workspaceId = 'workspace-1';
     const terminalId = 'terminal-1';
     const { terminalService, exitListeners } = createTerminalService();
     terminalService.getTerminalsForWorkspace.mockReturnValue([
@@ -674,33 +479,8 @@ describe('createTerminalUpgradeHandler', () => {
       .mockRejectedValueOnce(new Error('database locked'))
       .mockResolvedValueOnce(undefined);
 
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-
-    const terminalList = ws.nextMessage();
-    handler(
-      createRequest(),
-      { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
+    const logger = await connect(terminalService, ws);
     expect(exitListeners.get(terminalId)?.size).toBe(1);
 
     vi.useFakeTimers();
@@ -720,11 +500,6 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('destroys a newly created terminal when session persistence fails', async () => {
-    const workspaceId = 'workspace-1';
-    vi.mocked(workspaceDataService.findById).mockResolvedValue({
-      id: workspaceId,
-      worktreePath: '/tmp/worktree',
-    } as never);
     vi.mocked(terminalSessionService.registerSession).mockRejectedValueOnce(
       new Error('database locked')
     );
@@ -741,37 +516,8 @@ describe('createTerminalUpgradeHandler', () => {
       return true;
     });
 
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-
-    const terminalList = ws.nextMessage();
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(1);
+    await connect(terminalService, ws);
 
     const response = ws.nextMessage();
     ws.emit('message', JSON.stringify({ type: 'create', cols: 80, rows: 24 }));
@@ -795,45 +541,9 @@ describe('createTerminalUpgradeHandler', () => {
   });
 
   it('sends structured errors for invalid or failed terminal operations', async () => {
-    const workspaceId = 'workspace-1';
-    vi.mocked(workspaceDataService.findById).mockResolvedValue({
-      id: workspaceId,
-      worktreePath: '/tmp/worktree',
-    } as never);
-
     const { terminalService } = createTerminalService();
-    terminalService.createTerminal.mockRejectedValueOnce(new Error('creation failed'));
-    const logger = createLogger();
-    const appContext = {
-      services: {
-        terminalSessionService,
-        terminalService,
-        workspaceDataService,
-        configService: {
-          getCorsConfig: vi.fn(() => ({ allowedOrigins: [allowedOrigin] })),
-        },
-        createLogger: vi.fn(() => logger),
-      },
-    } as unknown as AppContext;
-
-    const handler = createTerminalUpgradeHandler(appContext);
     const ws = new MockWebSocket();
-    const wss = createWss(ws);
-    const request = createRequest();
-    const socket = { write: vi.fn(), destroy: vi.fn() } as unknown as Duplex;
-
-    const terminalList = ws.nextMessage();
-    handler(
-      request,
-      socket,
-      Buffer.alloc(0),
-      new URL(`http://localhost/terminal?workspaceId=${workspaceId}`),
-      wss,
-      new WeakMap<WebSocket, boolean>()
-    );
-
-    await terminalList;
-    expect(wss.handleUpgrade).toHaveBeenCalledTimes(1);
+    await connect(terminalService, ws);
 
     const invalidJson = ws.nextMessage();
     ws.emit('message', '{invalid-json');
@@ -855,10 +565,6 @@ describe('createTerminalUpgradeHandler', () => {
     );
 
     // Force an operation failure branch (non-syntax error).
-    vi.mocked(workspaceDataService.findById).mockResolvedValue({
-      id: workspaceId,
-      worktreePath: '/tmp/worktree',
-    } as never);
     terminalService.createTerminal.mockRejectedValueOnce(new Error('creation failed'));
     const creationFailed = ws.nextMessage();
     ws.emit('message', JSON.stringify({ type: 'create', cols: 10, rows: 10 }));
