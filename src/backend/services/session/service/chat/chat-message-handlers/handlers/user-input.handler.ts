@@ -1,3 +1,4 @@
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { createLogger } from '@/backend/services/logger.service';
 import type {
   SessionCommandPromptService,
@@ -65,26 +66,28 @@ export function createUserInputHandler(deps: {
           assertCurrent();
           // The send promise spans the entire provider turn. Serialize only
           // admission and submission; the prompt service owns turn ordering.
-          void sessionService.sendSessionMessage(sessionId, messageContent).catch(async (cause) => {
-            logger.error('Failed to send message to provider', { sessionId, error: cause });
-            try {
-              await onAsyncOutcome?.({
-                replies: [
-                  {
-                    type: 'error',
-                    error: {
-                      kind: 'user_input_failed',
-                      sessionId,
-                      content: messageContent,
-                      cause,
+          void applicationUpdateAdmission
+            .run(() => sessionService.sendSessionMessage(sessionId, messageContent))
+            .catch(async (cause) => {
+              logger.error('Failed to send message to provider', { sessionId, error: cause });
+              try {
+                await onAsyncOutcome?.({
+                  replies: [
+                    {
+                      type: 'error',
+                      error: {
+                        kind: 'user_input_failed',
+                        sessionId,
+                        content: messageContent,
+                        cause,
+                      },
                     },
-                  },
-                ],
-              });
-            } catch (error) {
-              logger.warn('Failed to publish direct input recovery', { sessionId, error });
-            }
-          });
+                  ],
+                });
+              } catch (error) {
+                logger.warn('Failed to publish direct input recovery', { sessionId, error });
+              }
+            });
           void deps.backgroundDelivery.userResume(sessionId, isCurrent).catch((error) => {
             logger.warn('Failed to resume PR delivery after human input', { sessionId, error });
           });
