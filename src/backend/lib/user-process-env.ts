@@ -9,6 +9,7 @@ export const FACTORY_RUNTIME_ENV_KEYS = [
   // servers in production mode.
   'NODE_ENV',
   'DATABASE_PATH',
+  'FF_DATA_OWNER',
   'MIGRATIONS_PATH',
   'BACKEND_HOST',
   'BACKEND_PORT',

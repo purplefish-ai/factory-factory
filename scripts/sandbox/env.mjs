@@ -61,6 +61,7 @@ export function buildServerEnv({
   baseDir,
   scenario,
   egressPort,
+  workspace = false,
   nodeDir = dirname(process.execPath),
 }) {
   if (!(Number.isInteger(egressPort) && egressPort > 0)) {
@@ -76,6 +77,9 @@ export function buildServerEnv({
   const registryUrl = registryUrlWithoutCredentials(parentEnv.FF_NPM_REGISTRY_URL);
   return {
     ...env,
+    ...(workspace && parentEnv.DISABLE_CORS_CHECKS === 'true'
+      ? { DISABLE_CORS_CHECKS: 'true' }
+      : {}),
     ...(registryUrl ? { FF_NPM_REGISTRY_URL: registryUrl } : {}),
     ...(parentEnv.FF_A2UI_SPIKE === '1' ? { FF_A2UI_SPIKE: '1' } : {}),
     PATH: [paths.binDir, nodeDir, parentEnv.PATH].filter(Boolean).join(delimiter),

@@ -45,8 +45,26 @@ describe('chat router application composition', () => {
   });
 
   it('routes user queue, manual resume, and stop requests through the public dispatcher', async () => {
-    const acceptWorkspaceFollowUp = vi.fn().mockResolvedValue(undefined);
-    const router = createChatMessageRouterForApplication({ ...services, acceptWorkspaceFollowUp });
+    const submitHuman = vi.fn<typeof services.submitHuman>(async ({ sessionId, message }) => {
+      sessionDomainService.projectHumanQueue(sessionId, 1, [message]);
+      return {
+        result: 'inserted',
+        position: 0,
+        current: {
+          sessionId,
+          messageId: message.id,
+          sequence: 1,
+          revision: 0,
+          disposition: 'queued',
+          attemptId: null,
+          groupId: null,
+          position: 1,
+          retryAt: null,
+          message,
+        },
+      };
+    });
+    const router = createChatMessageRouterForApplication({ ...services, submitHuman });
     const dispatch = vi.spyOn(sessionDispatchService, 'tryDispatchNextMessage').mockResolvedValue();
     const resume = vi.spyOn(sessionDispatchService, 'setManualDispatchResume');
     const stop = vi.spyOn(sessionLifecycleService, 'stopSession').mockResolvedValue();
@@ -64,9 +82,8 @@ describe('chat router application composition', () => {
       id: 'user-message',
       text: 'hello from the user',
     });
-    expect(acceptWorkspaceFollowUp).toHaveBeenCalledExactlyOnceWith(
-      'queued-session',
-      expect.any(Date)
+    expect(submitHuman).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sessionId: 'queued-session', generation: 'generation' })
     );
     await router.handleMessage('queued-session', '/tmp/worktree', {
       type: 'resume_queued_messages',

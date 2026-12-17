@@ -4,6 +4,7 @@ import { createServer as createHttpServer, type IncomingMessage } from 'node:htt
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { promisify } from 'node:util';
+import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { runMigrationsWithBackup } from '@/backend/migrate-with-backup';
 import { getCurrentProcessEnv } from '@/backend/services/logger.service';
 import {
@@ -23,7 +24,7 @@ import {
   toSafeRedirectPath,
   verifySessionValue,
 } from '@/shared/proxy-utils';
-import { resolveDatabasePath } from './database-path';
+import { acquireCliOwner, resolveDatabasePath } from './database-path';
 import { describeMigrationFailure, resolveUnknownMigrationPolicy } from './migration-policy';
 import { BruteForceGuard, GlobalPasswordLockout } from './proxy-brute-force';
 import { type ListeningLocalProxy, listenLocalProxy, PROXY_LOCAL_HOST } from './proxy-listen';
@@ -725,6 +726,7 @@ export async function runProxyCommand({
   }
   const usePrivateMode = mode === 'private';
   const shutdownState = { shuttingDown: false };
+  let owner: DataOwner | undefined;
   const processes: ProcessRecord[] = [];
   let localProxyClose: (() => Promise<void>) | null = null;
   let signalHandlersAttached = false;
@@ -753,6 +755,7 @@ export async function runProxyCommand({
     }
 
     await Promise.all(processes.map(async ({ proc }) => killProcessTree(proc)));
+    await owner?.release();
     process.exit(exitCode);
   };
 
@@ -786,6 +789,7 @@ export async function runProxyCommand({
   const databasePath = resolveDatabasePath();
   ensureDataDir(databasePath);
   try {
+    owner = await acquireCliOwner(databasePath);
     await runMigrations(projectRoot, databasePath);
   } catch (error) {
     console.error(styleErr('red', `\n❌ ${describeMigrationFailure(error)}`));
@@ -803,6 +807,7 @@ export async function runProxyCommand({
     backend = await startFactoryFactoryServer({
       projectRoot,
       databasePath,
+      owner,
       requestedPort,
     });
   } catch (error) {

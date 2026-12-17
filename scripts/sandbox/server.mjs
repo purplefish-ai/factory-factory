@@ -3,7 +3,7 @@
 // wait until it reports the ports it actually uses.
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { REPO_ROOT } from './paths.mjs';
 import { checkReportedPorts, parseBackendPort, parsePortFile } from './ports.mjs';
 import { STOP_GRACE_MS, stopProcessGroup } from './process-group.mjs';
@@ -35,26 +35,30 @@ export function startServer({
 }) {
   const child = spawnImpl(
     process.execPath,
-    restartable
-      ? [
-          join(REPO_ROOT, 'scripts', 'sandbox', 'restartable-server.mjs'),
-          '--frontend-port',
-          String(ports.frontend),
-          '--backend-port',
-          String(ports.backend),
-        ]
-      : [
-          join(REPO_ROOT, 'src', 'cli', 'bootstrap.mjs'),
-          'serve',
-          '--dev',
-          '--no-open',
-          '--port',
-          String(ports.frontend),
-          '--backend-port',
-          String(ports.backend),
-        ],
-    // cwd is the sandbox, so `ff serve` writes its port file there and loads no .env.
-    { cwd: paths.baseDir, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] }
+    [
+      '--import',
+      new URL('./launcher-lifetime.mjs', import.meta.url).href,
+      ...(restartable
+        ? [
+            join(REPO_ROOT, 'scripts', 'sandbox', 'restartable-server.mjs'),
+            '--frontend-port',
+            String(ports.frontend),
+            '--backend-port',
+            String(ports.backend),
+          ]
+        : [
+            join(REPO_ROOT, 'src', 'cli', 'bootstrap.mjs'),
+            'serve',
+            '--dev',
+            '--no-open',
+            '--port',
+            String(ports.frontend),
+            '--backend-port',
+            String(ports.backend),
+          ]),
+    ],
+    // The cwd selects where serve writes the port file. DOTENV_PATH stays isolated.
+    { cwd: dirname(paths.portFile), env, detached: true, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] }
   );
   const server = { child, exited: false, retiring: false, backendPort: null };
   child.on('error', (error) => onError(error));

@@ -1,7 +1,7 @@
 // Command-line interface of `pnpm dev:sandbox`.
 
 export const USAGE = `Usage: pnpm dev:sandbox [--scenario <name>] [--keep] [--owner-pid <pid>]
-                        [--ttl-minutes <n>] [--restartable]
+                        [--ttl-minutes <n>] [--restartable | --workspace]
        pnpm dev:sandbox --clean
 
 Starts the real app (serve --dev) in a new directory under <os tmpdir>/ff-sandbox/
@@ -28,7 +28,7 @@ What the sandbox does not contain:
     docker, and scp, sftp or ssh run by absolute path.
   - OpenSSH reads ~/.ssh from the real home directory, and the macOS keychain
     is readable by any process: not a boundary against a hostile agent.
-  - A SIGKILLed launcher's server keeps running until --clean.
+  - A SIGKILLed launcher leaves its files for --clean.
   - A managed Codex account drops CODEX_PATH, so the real Codex binary runs,
     without a credential.
 
@@ -46,6 +46,8 @@ directory, says so and exits non-zero; run --clean once ps works.
   --owner-pid <pid>    Stop when this process exits (for example, the agent or
                        test run that started the sandbox).
   --ttl-minutes <n>    Stop after n minutes (default: 120; 0 never stops).
+  --workspace          Publish the port file in the checkout, allow the parent's
+                       DISABLE_CORS_CHECKS=true and disable the default timeout.
   --restartable        Restart mode, for tests that kill the server: runs the
                        backend directly (no tsx watch, so no reload on a file
                        change) and Vite, keeps both the directory and Vite when
@@ -72,6 +74,7 @@ export function parseArgs(argv) {
   let scenario = null;
   let ownerPid = null;
   let ttlMinutes = null;
+  let workspace = false;
   const options = { mode: 'run', keep: false, restartable: false };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
@@ -83,6 +86,8 @@ export function parseArgs(argv) {
       options.mode = 'clean';
     } else if (arg === '--keep') {
       options.keep = true;
+    } else if (arg === '--workspace') {
+      workspace = true;
     } else if (arg === '--restartable') {
       options.restartable = true;
     } else if (arg === '--scenario') {
@@ -104,15 +109,24 @@ export function parseArgs(argv) {
   }
   if (
     options.mode === 'clean' &&
-    (options.keep || options.restartable || scenario || ownerPid !== null || ttlMinutes !== null)
+    (workspace ||
+      options.keep ||
+      options.restartable ||
+      scenario ||
+      ownerPid !== null ||
+      ttlMinutes !== null)
   ) {
     throw new Error('--clean takes no other options.');
+  }
+  if (workspace && options.restartable) {
+    throw new Error('--workspace and --restartable cannot be combined.');
   }
   // Unset, the fake keeps a fixed reply; the sandbox's default echoes the prompt.
   return {
     ...options,
     scenario: scenario ?? DEFAULT_SCENARIO,
     ownerPid,
-    ttlMinutes: ttlMinutes ?? DEFAULT_TTL_MINUTES,
+    workspace,
+    ttlMinutes: ttlMinutes ?? (workspace ? 0 : DEFAULT_TTL_MINUTES),
   };
 }
