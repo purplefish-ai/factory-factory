@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   setBinding: vi.fn(),
   sessions: vi.fn(),
   invalidate: vi.fn(),
-  control: vi.fn(),
   wake: vi.fn(),
 }));
 vi.mock('./pr-event-delivery.orchestrator', () => ({ wakePRDelivery: mocks.wake }));
@@ -18,7 +17,6 @@ const services = unsafeCoerce<PRMonitoringServices>({
   workspacePRMonitoringService: {
     get: mocks.get,
     setBinding: mocks.setBinding,
-    addEnabledControl: mocks.control,
   },
   sessionDataService: { findAgentSessionsByWorkspaceId: mocks.sessions },
   sessionBackgroundDeliveryService: { invalidate: mocks.invalidate },
@@ -63,7 +61,6 @@ it('binds the unique ordinary conversation without queuing a PR update', async (
     expectedBindingRevision: 2,
     recipientSessionId: 'a',
   });
-  expect(mocks.control).not.toHaveBeenCalled();
   expect(mocks.invalidate).toHaveBeenCalledExactlyOnceWith('w', 2);
 });
 it('rejects stale binding changes without queuing control or facts', async () => {
@@ -79,7 +76,6 @@ it('rejects stale binding changes without queuing control or facts', async () =>
       services
     )
   ).rejects.toThrow('refresh and retry');
-  expect(mocks.control).not.toHaveBeenCalled();
   expect(mocks.wake).not.toHaveBeenCalled();
 });
 it('binds the issue-start conversation explicitly rather than choosing a recent session', async () => {
@@ -105,7 +101,6 @@ it('does not queue a PR update when the same enabled binding is retried', async 
     },
     services
   );
-  expect(mocks.control).not.toHaveBeenCalled();
 });
 
 it('enables dedicated delivery without selecting a main recipient or emitting a control', async () => {
@@ -122,7 +117,6 @@ it('enables dedicated delivery without selecting a main recipient or emitting a 
   expect(mocks.setBinding).toHaveBeenCalledWith(
     expect.objectContaining({ deliveryMode: 'DEDICATED', recipientSessionId: null })
   );
-  expect(mocks.control).not.toHaveBeenCalled();
   expect(mocks.wake).toHaveBeenCalledWith('w', expect.anything());
 });
 it('does not bind an issue conversation while dedicated delivery is enabled', async () => {
@@ -176,7 +170,6 @@ it.each(newerSettings)(
     expect(mocks.sessions).not.toHaveBeenCalled();
     expect(mocks.setBinding).not.toHaveBeenCalled();
     expect(mocks.invalidate).not.toHaveBeenCalled();
-    expect(mocks.control).not.toHaveBeenCalled();
     expect(mocks.wake).not.toHaveBeenCalled();
     expect(current).toMatchObject(settings);
   }
@@ -224,7 +217,6 @@ it.each(newerSettings)(
     await expect(request).rejects.toThrow('refresh and retry');
     expect(mocks.setBinding).not.toHaveBeenCalled();
     expect(mocks.invalidate).not.toHaveBeenCalled();
-    expect(mocks.control).not.toHaveBeenCalled();
     expect(mocks.wake).not.toHaveBeenCalled();
     expect(current).toMatchObject({
       ...settings,

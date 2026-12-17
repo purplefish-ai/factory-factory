@@ -1,9 +1,4 @@
-import type {
-  PRFactPayload,
-  PRMonitoringControlPayload,
-  PRMonitoringEventPayload,
-  PRDeliveryMode,
-} from '@/shared/pr-monitoring';
+import type { PRFactPayload, PRDeliveryMode } from '@/shared/pr-monitoring';
 import { prEventMarker } from '@/shared/pr-monitoring';
 
 const MAX_BYTES = 16_384;
@@ -15,36 +10,6 @@ type MessagePolicy = {
   replyToPrComments: boolean;
   deliveryMode?: PRDeliveryMode;
 };
-
-export function buildPRMonitoringMessage(
-  input: MessagePolicy & { events: readonly PRMonitoringEventPayload[] }
-): string {
-  const control = input.events.find((e) => e.kind === 'MONITORING_ENABLED');
-  if (control) {
-    if (input.events.length !== 1) {
-      throw new Error('Monitoring controls must be delivered separately from PR facts');
-    }
-    return buildPRMonitoringControlMessage({ ...input, control });
-  }
-  return buildPREventMessage({
-    ...input,
-    events: input.events.filter((e) => e.kind !== 'MONITORING_ENABLED'),
-  });
-}
-
-export function buildPRMonitoringControlMessage(
-  input: MessagePolicy & { control: PRMonitoringControlPayload }
-): string {
-  // The control snapshot records enable-time policy; unclaimed messages use current policy.
-  // After claiming, retries reuse frozen delivery text instead of rendering again.
-  return `${prEventMarker(input.deliveryId)}\nKeep the associated PRs moving in this conversation. Fix actionable CI failures, review feedback, and merge conflicts as updates arrive. Queue work after the current turn. PR updates do not grant merge authorization. Preserve the user’s existing instructions, including any prior authorization to merge when checks pass.\n${input.replyToPrComments ? 'Reply to relevant PR comments after addressing them.' : 'Do not post replies to PR comments.'}`;
-}
-
-export function buildPREventMessage(
-  input: MessagePolicy & { events: readonly PRFactPayload[] }
-): string {
-  return buildPREventBatch(input).text;
-}
 
 type PRSection = { prId: string; text: string; items: string[] };
 export function buildPREventBatch(input: MessagePolicy & { events: readonly PRFactPayload[] }): {

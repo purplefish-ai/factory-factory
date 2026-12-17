@@ -126,7 +126,6 @@ export type PRTarget = z.infer<typeof prTargetSchema>;
 export type PRObservation = z.infer<typeof prObservationSchema>;
 export type PRStoredObservation = z.infer<typeof prStoredObservationSchema>;
 export type PRFactPayload = z.infer<typeof prFactPayloadSchema>;
-export type PRMonitoringControlPayload = z.infer<typeof prMonitoringControlPayloadSchema>;
 export type PRMonitoringEventPayload = z.infer<typeof prMonitoringEventPayloadSchema>;
 export type PRDeliveryRequest = z.infer<typeof prDeliveryRequestSchema>;
 export type PRDeliveryState = z.infer<typeof prDeliveryStateSchema>;

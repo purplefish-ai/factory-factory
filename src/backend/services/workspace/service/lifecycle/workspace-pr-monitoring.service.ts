@@ -25,7 +25,6 @@ export const workspacePRMonitoringService = {
   cancelRecoveredDelivery: workspacePrDeliveryAccessor.cancelRecoveredDelivery.bind(
     workspacePrDeliveryAccessor
   ),
-  addEnabledControl: workspacePrEventAccessor.addEnabledControl.bind(workspacePrEventAccessor),
   cancelUndeliverable: workspacePrEventAccessor.cancelUndeliverable.bind(workspacePrEventAccessor),
   deferBusy: workspacePrDeliveryAccessor.deferBusy.bind(workspacePrDeliveryAccessor),
   discardBlockedDeliveries: workspacePrDeliveryAccessor.discardBlockedDeliveries.bind(
