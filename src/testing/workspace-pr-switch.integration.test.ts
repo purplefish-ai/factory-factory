@@ -9,7 +9,6 @@ import {
 } from '@/backend/orchestration/snapshots/event-collector.orchestrator';
 import { PR_SNAPSHOT_UPDATED, type PRSnapshotUpdatedEvent } from '@/backend/services/github';
 import {
-  deriveWorkspaceFlowState,
   SNAPSHOT_CHANGED,
   WorkspaceSnapshotStore,
   type workspaceDataService,
@@ -82,11 +81,6 @@ function deferred<T>() {
 function createFixture(previous: { prNumber?: number; prUrl?: string; prState?: PRState } = {}) {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   store.upsert(

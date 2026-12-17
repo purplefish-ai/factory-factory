@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events';
 import { expect, it, vi } from 'vitest';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import {
   createEventCollectorOrchestrator,
@@ -54,11 +53,6 @@ it.each(['PROVISIONING', 'READY', 'FAILED'] as const)(
     });
     const store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     const dependencies = unsafeCoerce<EventCollectorDependencies>({

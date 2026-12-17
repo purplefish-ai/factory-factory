@@ -23,7 +23,6 @@ const mockWorkspaceQueryService = vi.hoisted(() => ({
   hasChanges: vi.fn(),
 }));
 
-const mockDeriveFlowState = applicationGraphMocks.deriveWorkspaceFlowStateFromWorkspace;
 const mockWorkspaceCreationCreate = vi.hoisted(() => vi.fn());
 const mockClearWorkspaceActivity = vi.hoisted(() => vi.fn());
 const mockArchiveWorkspace = vi.hoisted(() => vi.fn());
@@ -313,12 +312,6 @@ describe('workspaceCoreRouter', () => {
     });
     mockInitializeWorkspaceWorktree.mockResolvedValue(undefined);
     mockCheckWorkspaceById.mockResolvedValue(undefined);
-    mockDeriveFlowState.mockReturnValue({
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    });
     mockBuildSessionSummaries.mockReturnValue([{ id: 's1', status: 'IDLE' }]);
     mockHasWorkingSessionSummary.mockReturnValue(false);
     mockDeriveWorkspaceSidebarStatus.mockReturnValue({ activityState: 'IDLE', ciState: 'NONE' });
@@ -382,7 +375,7 @@ describe('workspaceCoreRouter', () => {
         sidebarStatus: { activityState: 'IDLE', ciState: 'NONE' },
         ratchetButtonAnimated: false,
         flowPhase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
+        ciObservation: 'NOT_FETCHED',
         kanbanColumn: 'DONE',
       })
     );

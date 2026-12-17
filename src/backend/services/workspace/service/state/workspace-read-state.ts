@@ -40,10 +40,9 @@ export interface WorkspaceDerivedStateSource extends Pick<
 
 export interface WorkspaceDerivedRuntimeInput {
   sessionSummaries: SessionSummary[];
-  /** Raw session activity, never an already-projected workspace isWorking. */
+  /** Session activity is independent of whether CI or ratchet work is pending. */
   sessionIsWorking: boolean;
   pendingRequestType: WorkspaceDerivedStateInput['pendingRequestType'];
-  flowState: WorkspaceDerivedStateInput['flowState'];
 }
 
 /** Prepare derivation inputs without reading runtime state or changing raw values. */
@@ -88,7 +87,6 @@ export function toWorkspaceDerivedStateInput(
       runScriptStatus: source.runScriptStatus,
     }),
     gitStats: source.gitStats,
-    flowState: runtime.flowState,
   };
 }
 

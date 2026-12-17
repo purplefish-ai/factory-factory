@@ -17,7 +17,6 @@ import {
   deriveLastActivityAt,
   toWorkspaceDerivedStateInput,
 } from '@/backend/services/workspace/service/state/workspace-read-state';
-import { deriveWorkspaceRuntimeState } from '@/backend/services/workspace/service/state/workspace-runtime-state';
 import { gitOpsService } from '@/backend/services/workspace/service/worktree/git-ops.service';
 import { deriveWorkspaceSidebarStatus, WorkspaceStatus } from '@/shared/core';
 import { hasWorkingSessionSummary } from '@/shared/session-runtime';
@@ -189,9 +188,6 @@ class WorkspaceQueryService {
           (sessionId) => this.session.getRuntimeSnapshot(sessionId),
           allPendingRequests
         );
-        const runtimeState = deriveWorkspaceRuntimeState(workspace, () =>
-          hasWorkingSessionSummary(sessionSummaries)
-        );
         const pendingRequestType = computePendingRequestType(sessionSummaries);
         // Placement reads the same cached stats the row reports, so a card
         // never shows a diff badge from one value and a column from another.
@@ -201,9 +197,8 @@ class WorkspaceQueryService {
             { ...workspace, hasMergeConflict: workspace.prHasMergeConflict, gitStats },
             {
               sessionSummaries,
-              sessionIsWorking: runtimeState.isSessionWorking,
+              sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
               pendingRequestType,
-              flowState: runtimeState.flowState,
             }
           ),
           {

@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { createWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
@@ -11,7 +10,6 @@ it.each(['MERGED', 'CLOSED'] as const)(
   async (state) => {
     const store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: (input) => deriveWorkspaceFlowState({ ...input, prUpdatedAt: null }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     const historical = {
@@ -115,7 +113,6 @@ it.each(['MERGED', 'CLOSED'] as const)(
 it('does not resurrect a removed workspace when its READY follow-up read finishes later', async () => {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) => deriveWorkspaceFlowState({ ...input, prUpdatedAt: null }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   vi.useFakeTimers();

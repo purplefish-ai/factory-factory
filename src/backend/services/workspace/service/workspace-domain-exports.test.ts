@@ -3,8 +3,6 @@ import {
   // Worktree
   assertWorktreePathSafe,
   // State derivation
-  deriveWorkspaceFlowState,
-  deriveWorkspaceFlowStateFromWorkspace,
   getWorkspaceInitPolicy,
   gitCloneService,
   gitOpsService,
@@ -35,14 +33,6 @@ import {
  */
 describe('Workspace domain exports', () => {
   // --- State derivation ---
-  it('exports deriveWorkspaceFlowState as a function', () => {
-    expect(typeof deriveWorkspaceFlowState).toBe('function');
-  });
-
-  it('exports deriveWorkspaceFlowStateFromWorkspace as a function', () => {
-    expect(typeof deriveWorkspaceFlowStateFromWorkspace).toBe('function');
-  });
-
   it('exports getWorkspaceInitPolicy as a function', () => {
     expect(typeof getWorkspaceInitPolicy).toBe('function');
   });

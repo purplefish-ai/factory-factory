@@ -43,13 +43,6 @@ function event(command: string, isError = false): ToolEvent {
 function fixture() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'NOT_FETCHED',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
   });
   store.upsert(

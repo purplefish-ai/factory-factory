@@ -6,7 +6,6 @@ import type {
   WorkspaceSessionBridge,
 } from '@/backend/services/workspace/service/bridges';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace/service/snapshot/workspace-snapshot-store.service';
-import { deriveWorkspaceFlowState } from '@/backend/services/workspace/service/state/flow-state';
 import {
   CIStatus,
   KanbanColumn,
@@ -25,7 +24,6 @@ const mockFindByIdWithProject = vi.fn();
 const mockWorkspaceUpdate = vi.fn();
 const mockResetPRDiscoveryBackoff = vi.fn();
 const mockProjectFindById = vi.fn();
-const mockDeriveWorkspaceRuntimeState = vi.fn();
 const mockGetWorkspaceGitStats = vi.fn();
 const mockGetCachedWorkspaceGitStats = vi.fn();
 
@@ -48,10 +46,6 @@ vi.mock('@/backend/services/workspace/resources/project.accessor', () => ({
   projectAccessor: {
     findById: (...args: unknown[]) => mockProjectFindById(...args),
   },
-}));
-
-vi.mock('@/backend/services/workspace/service/state/workspace-runtime-state', () => ({
-  deriveWorkspaceRuntimeState: (...args: unknown[]) => mockDeriveWorkspaceRuntimeState(...args),
 }));
 
 vi.mock('@/backend/services/workspace/service/worktree/git-ops.service', () => ({
@@ -83,28 +77,13 @@ function makeWorkspaceRow(id: string, worktreePath: string | null) {
     prs: [],
     prNumber: null,
     prState: 'NONE',
-    prCiStatus: null,
+    prCiStatus: CIStatus.UNKNOWN,
     ratchetEnabled: false,
     ratchetState: 'IDLE',
     runScriptStatus: 'IDLE',
     hasHadSessions: true,
     agentSessions: [],
     terminalSessions: [],
-  };
-}
-
-function defaultRuntimeState(workspace: { id: string }) {
-  return {
-    sessionIds: [workspace.id],
-    isSessionWorking: false,
-    isWorking: false,
-    flowState: {
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-    },
   };
 }
 
@@ -169,7 +148,6 @@ describe('WorkspaceQueryService', () => {
     mockProjectFindById.mockResolvedValue({ id: 'p1', defaultBranch: 'main' });
     mockGetAllPendingRequests.mockReturnValue(new Map());
     mockGithubCheckHealth.mockResolvedValue({ isInstalled: false, isAuthenticated: false });
-    mockDeriveWorkspaceRuntimeState.mockReturnValue(defaultRuntimeState(workspace));
     const counts = await workspaceQueryService.boardCountsForProject('p1');
     expect(mockGithubListReviewRequests).not.toHaveBeenCalled();
     expect(mockGetWorkspaceGitStats).not.toHaveBeenCalled();
@@ -198,24 +176,13 @@ describe('WorkspaceQueryService', () => {
         prs: [{ id: 'pr', url: 'https://github.com/o/r/pull/2' }],
         prState: 'OPEN',
         prCiStatus: 'PENDING',
+        ratchetEnabled: true,
         ratchetState: 'REVIEW_PENDING',
         createdAt: new Date('2026-01-02T00:00:00.000Z'),
         agentSessions: [{ id: 'chat', name: null, workflow: null, model: null, status: 'IDLE' }],
       },
     ]);
 
-    mockDeriveWorkspaceRuntimeState.mockImplementation((workspace: { id: string }) => ({
-      sessionIds: [workspace.id],
-      isSessionWorking: workspace.id === 'w2',
-      isWorking: workspace.id === 'w2',
-      flowState: {
-        hasActivePr: workspace.id === 'w2',
-        isWorking: false,
-        shouldAnimateRatchetButton: workspace.id === 'w2',
-        phase: workspace.id === 'w2' ? 'CI_WAIT' : 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    }));
     mockGetRuntimeSnapshot.mockReturnValue({
       phase: 'running',
       processState: 'alive',
@@ -271,224 +238,45 @@ describe('WorkspaceQueryService', () => {
     });
   });
 
-  it('keeps pending CI automation-owned without marking the session working', async () => {
-    mockProjectFindById.mockResolvedValue({ id: 'p1', defaultBranch: 'main' });
-    mockFindByProjectIdWithSessions.mockResolvedValue([
-      {
-        id: 'w-ci',
-        name: 'Pending CI',
-        status: WorkspaceStatus.READY,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        worktreePath: null,
-        branchName: 'feature/pending-ci',
-        prUrl: 'https://github.com/org/repo/pull/1',
-        prs: [{ id: 'pr', url: 'https://github.com/org/repo/pull/1' }],
-        prNumber: 1,
-        prState: PRState.OPEN,
-        prCiStatus: CIStatus.PENDING,
-        prUpdatedAt: new Date('2026-01-01T00:00:00.000Z'),
-        ratchetEnabled: true,
-        ratchetState: RatchetState.CI_RUNNING,
-        runScriptStatus: RunScriptStatus.IDLE,
-        hasHadSessions: true,
-        agentSessions: [],
-        terminalSessions: [],
-      },
-    ]);
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: [],
-      isSessionWorking: false,
-      isWorking: true,
-      flowState: {
-        hasActivePr: true,
-        isWorking: true,
-        shouldAnimateRatchetButton: true,
-        phase: 'CI_WAIT',
-        ciObservation: 'CHECKS_PENDING',
-      },
-    });
-    mockGetAllPendingRequests.mockReturnValue(new Map());
-    mockGithubCheckHealth.mockResolvedValue({ isInstalled: false, isAuthenticated: false });
+  it.each(['WORKING', 'IDLE'] as const)(
+    'uses the live running session for placement with activity %s',
+    async (activity) => {
+      mockFindByProjectIdWithSessions.mockResolvedValue([
+        {
+          ...makeWorkspaceRow('w-live', null),
+          agentSessions: [{ id: 's1', name: null, workflow: null, model: null, status: 'ACTIVE' }],
+        },
+      ]);
+      mockGetRuntimeSnapshot.mockReturnValue({
+        phase: 'running',
+        processState: 'alive',
+        activity,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      });
+      mockGetAllPendingRequests.mockReturnValue(new Map());
 
-    const result = await workspaceQueryService.listForProject('p1');
+      const { workspaces } = await workspaceQueryService.listForProject('proj-1');
 
-    expect(result.workspaces[0]).toMatchObject({
-      id: 'w-ci',
-      isWorking: false,
-    });
-  });
-
-  it('derives a live WORKING column from session state, not the database row', async () => {
-    mockFindByProjectIdWithSessions.mockResolvedValue([
-      {
-        id: 'w1',
-        status: WorkspaceStatus.READY,
-        prUrl: null,
-        prs: [],
-        prState: PRState.NONE,
-        prCiStatus: CIStatus.UNKNOWN,
-        ratchetState: RatchetState.IDLE,
-        runScriptStatus: RunScriptStatus.IDLE,
-        hasHadSessions: true,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    ]);
-
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: ['s-1'],
-      isSessionWorking: true,
-      isWorking: true,
-      flowState: {
-        hasActivePr: false,
-        isWorking: true,
-        shouldAnimateRatchetButton: false,
-        phase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    });
-    mockGetAllPendingRequests.mockReturnValue(new Map());
-
-    const { workspaces: result } = await workspaceQueryService.listForProject('proj-1');
-
-    expect(result.map(({ id, kanbanColumn }) => ({ id, kanbanColumn }))).toEqual([
-      { id: 'w1', kanbanColumn: KanbanColumn.WORKING },
-    ]);
-    expect(mockFindByProjectIdWithSessions).toHaveBeenCalledWith('proj-1', {
-      excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
-    });
-  });
-
-  it('treats an alive-but-idle session as working, matching the snapshot store', async () => {
-    // Running between prompts must match the live board's WORKING state.
-    mockFindByProjectIdWithSessions.mockResolvedValue([
-      {
-        id: 'w-alive',
-        status: WorkspaceStatus.READY,
-        prUrl: null,
-        prs: [],
-        prState: PRState.NONE,
-        prCiStatus: CIStatus.UNKNOWN,
-        ratchetState: RatchetState.IDLE,
-        runScriptStatus: RunScriptStatus.IDLE,
-        hasHadSessions: true,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-        agentSessions: [
-          { id: 's-alive', name: null, workflow: null, model: null, status: 'ACTIVE' },
-        ],
-      },
-    ]);
-    mockGetRuntimeSnapshot.mockReturnValue({
-      phase: 'running',
-      processState: 'alive',
-      activity: 'IDLE',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-    });
-    mockDeriveWorkspaceRuntimeState.mockImplementation(
-      (
-        workspace: { id: string },
-        resolveSessionWorking: (ids: string[], id: string) => boolean
-      ) => {
-        const isSessionWorking = resolveSessionWorking(['s-alive'], workspace.id);
-        return {
-          sessionIds: ['s-alive'],
-          isSessionWorking,
-          isWorking: isSessionWorking,
-          flowState: {
-            hasActivePr: false,
-            isWorking: false,
-            shouldAnimateRatchetButton: false,
-            phase: 'NO_PR',
-            ciObservation: 'CHECKS_UNKNOWN',
-          },
-        };
-      }
-    );
-    mockGetAllPendingRequests.mockReturnValue(new Map());
-
-    const { workspaces: result } = await workspaceQueryService.listForProject('proj-1');
-
-    expect(result[0]).toMatchObject({ id: 'w-alive', kanbanColumn: 'WORKING', isWorking: true });
-  });
-
-  it('derives a column only live session state produces', async () => {
-    // SQL column filtering previously dropped this live WORKING workspace.
-    mockFindByProjectIdWithSessions.mockResolvedValue([
-      {
+      expect(workspaces[0]).toMatchObject({
         id: 'w-live',
-        status: WorkspaceStatus.READY,
-        prUrl: null,
-        prs: [],
-        prState: PRState.NONE,
-        prCiStatus: CIStatus.UNKNOWN,
-        ratchetState: RatchetState.IDLE,
-        runScriptStatus: RunScriptStatus.IDLE,
-        hasHadSessions: true,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
-    ]);
-
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: ['s-1'],
-      isSessionWorking: true,
-      isWorking: true,
-      flowState: {
-        hasActivePr: false,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-        phase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    });
-    mockGetAllPendingRequests.mockReturnValue(new Map());
-
-    const { workspaces: result } = await workspaceQueryService.listForProject('proj-1');
-
-    expect(result.map(({ id, kanbanColumn }) => ({ id, kanbanColumn }))).toEqual([
-      { id: 'w-live', kanbanColumn: KanbanColumn.WORKING },
-    ]);
-    expect(mockFindByProjectIdWithSessions).toHaveBeenCalledWith('proj-1', {
-      excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
-    });
-  });
+        kanbanColumn: 'WORKING',
+        isWorking: true,
+      });
+      expect(mockFindByProjectIdWithSessions).toHaveBeenCalledWith('proj-1', {
+        excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
+      });
+    }
+  );
 
   it('derives WAITING for FAILED workspaces', async () => {
     mockFindByProjectIdWithSessions.mockResolvedValue([
-      {
-        id: 'w1',
-        status: WorkspaceStatus.FAILED,
-        prUrl: null,
-        prs: [],
-        prState: PRState.NONE,
-        prCiStatus: CIStatus.UNKNOWN,
-        ratchetState: RatchetState.IDLE,
-        runScriptStatus: RunScriptStatus.IDLE,
-        hasHadSessions: true,
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
-      },
+      { ...makeWorkspaceRow('w1', null), status: WorkspaceStatus.FAILED },
     ]);
-
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: [],
-      isSessionWorking: false,
-      isWorking: false,
-      flowState: {
-        hasActivePr: false,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-        phase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    });
     mockGetAllPendingRequests.mockReturnValue(new Map());
 
-    const { workspaces: result } = await workspaceQueryService.listForProject('proj-1');
+    const { workspaces } = await workspaceQueryService.listForProject('proj-1');
 
-    expect(result.map(({ id, kanbanColumn }) => ({ id, kanbanColumn }))).toEqual([
-      { id: 'w1', kanbanColumn: KanbanColumn.WAITING },
-    ]);
-    expect(mockFindByProjectIdWithSessions).toHaveBeenCalledWith('proj-1', {
-      excludeStatuses: [WorkspaceStatus.ARCHIVING, WorkspaceStatus.ARCHIVED],
-    });
+    expect(workspaces[0]).toMatchObject({ id: 'w1', kanbanColumn: KanbanColumn.WAITING });
   });
 
   it('surfaces session runtime errors in the initial workspace query', async () => {
@@ -522,18 +310,6 @@ describe('WorkspaceQueryService', () => {
 
     mockProjectFindById.mockResolvedValue({ id: 'p1', defaultBranch: 'main' });
     mockFindByProjectIdWithSessions.mockResolvedValue([erroredWorkspace]);
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: ['s1'],
-      isSessionWorking: false,
-      isWorking: false,
-      flowState: {
-        hasActivePr: false,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-        phase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    });
     mockGetRuntimeSnapshot.mockReturnValue({
       phase: 'error',
       processState: 'stopped',
@@ -565,7 +341,7 @@ describe('WorkspaceQueryService', () => {
         prs: [],
         prNumber: null,
         prState: 'NONE',
-        prCiStatus: null,
+        prCiStatus: CIStatus.UNKNOWN,
         ratchetEnabled: false,
         ratchetState: 'IDLE',
         runScriptStatus: 'IDLE',
@@ -592,18 +368,6 @@ describe('WorkspaceQueryService', () => {
       },
     ]);
 
-    mockDeriveWorkspaceRuntimeState.mockImplementation((workspace: { id: string }) => ({
-      sessionIds: [workspace.id],
-      isSessionWorking: workspace.id === 'w2',
-      isWorking: workspace.id === 'w2',
-      flowState: {
-        hasActivePr: workspace.id === 'w2',
-        isWorking: workspace.id === 'w2',
-        shouldAnimateRatchetButton: workspace.id === 'w2',
-        phase: workspace.id === 'w2' ? 'CI_WAIT' : 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-      },
-    }));
     mockGetAllPendingRequests.mockReturnValue(new Map());
 
     mockGetCachedWorkspaceGitStats.mockImplementation((worktreePath: string) =>
@@ -651,7 +415,6 @@ describe('WorkspaceQueryService', () => {
       makeWorkspaceRow('uncached', '/tmp/uncached'),
       makeWorkspaceRow('no-worktree', null),
     ]);
-    mockDeriveWorkspaceRuntimeState.mockImplementation(defaultRuntimeState);
     mockGetAllPendingRequests.mockReturnValue(new Map());
     mockGithubCheckHealth.mockResolvedValue({ isInstalled: false, isAuthenticated: false });
 
@@ -690,7 +453,6 @@ describe('WorkspaceQueryService', () => {
   it('listForProject does not stack duplicate background warms for the same worktree', async () => {
     mockProjectFindById.mockResolvedValue({ id: 'p1', defaultBranch: 'main' });
     mockFindByProjectIdWithSessions.mockResolvedValue([makeWorkspaceRow('w1', '/tmp/w1')]);
-    mockDeriveWorkspaceRuntimeState.mockImplementation(defaultRuntimeState);
     mockGetAllPendingRequests.mockReturnValue(new Map());
     mockGithubCheckHealth.mockResolvedValue({ isInstalled: false, isAuthenticated: false });
     mockGetCachedWorkspaceGitStats.mockReturnValue(null);
@@ -712,7 +474,7 @@ describe('WorkspaceQueryService', () => {
     releaseRecompute?.();
   });
 
-  it('returns derived fields equivalent to snapshot store for identical raw inputs', async () => {
+  it('keeps an idle agent in the WORKING column during CI in both list and snapshot', async () => {
     const workspace = {
       id: 'w-eq',
       projectId: 'p1',
@@ -741,7 +503,16 @@ describe('WorkspaceQueryService', () => {
       hasHadSessions: true,
       githubIssueNumber: null,
       linearIssueId: null,
-      agentSessions: [{ updatedAt: new Date('2026-01-01T00:20:00.000Z') }],
+      agentSessions: [
+        {
+          id: 's-eq',
+          status: 'IDLE',
+          name: null,
+          workflow: null,
+          model: null,
+          updatedAt: new Date('2026-01-01T00:20:00.000Z'),
+        },
+      ],
       terminalSessions: [],
     };
 
@@ -750,31 +521,11 @@ describe('WorkspaceQueryService', () => {
     mockGetAllPendingRequests.mockReturnValue(new Map());
     mockGithubCheckHealth.mockResolvedValue({ isInstalled: false, isAuthenticated: false });
 
-    const flowState = deriveWorkspaceFlowState({
-      prUrl: workspace.prUrl,
-      prState: workspace.prState,
-      prCiStatus: workspace.prCiStatus,
-      prUpdatedAt: workspace.prUpdatedAt,
-      ratchetEnabled: workspace.ratchetEnabled,
-      ratchetState: workspace.ratchetState,
-    });
-    mockDeriveWorkspaceRuntimeState.mockReturnValue({
-      sessionIds: ['s-eq'],
-      isSessionWorking: false,
-      isWorking: false,
-      flowState,
-    });
-
     const listed = await workspaceQueryService.listForProject('p1');
     const listedWorkspace = listed.workspaces[0];
 
     const snapshotStore = new WorkspaceSnapshotStore();
     snapshotStore.configure({
-      deriveFlowState: (input) =>
-        deriveWorkspaceFlowState({
-          ...input,
-          prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-        }),
       deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     snapshotStore.upsert(
@@ -803,8 +554,17 @@ describe('WorkspaceQueryService', () => {
     const snapshotEntry = snapshotStore.getByWorkspaceId(workspace.id);
 
     expect(snapshotEntry).toBeDefined();
-    expect(listedWorkspace).toBeDefined();
+    expect(listedWorkspace).toMatchObject({
+      isWorking: false,
+      kanbanColumn: 'WORKING',
+      sidebarStatus: { activityState: 'IDLE', ciState: 'RUNNING' },
+      flowPhase: 'CI_WAIT',
+      ciObservation: 'CHECKS_PENDING',
+      ratchetButtonAnimated: true,
+    });
 
+    expect(listedWorkspace?.isWorking).toBe(snapshotEntry?.isWorking);
+    expect(listedWorkspace?.ratchetButtonAnimated).toBe(snapshotEntry?.ratchetButtonAnimated);
     expect(listedWorkspace?.flowPhase).toBe(snapshotEntry?.flowPhase);
     expect(listedWorkspace?.ciObservation).toBe(snapshotEntry?.ciObservation);
     expect(listedWorkspace?.sidebarStatus).toEqual(snapshotEntry?.sidebarStatus);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { makeWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 import {
   authoritativeSnapshotInput,
@@ -36,11 +35,6 @@ describe('raw snapshot drift contract', () => {
     (field) => {
       const store = new WorkspaceSnapshotStore();
       store.configure({
-        deriveFlowState: (input) =>
-          deriveWorkspaceFlowState({
-            ...input,
-            prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-          }),
         deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       try {

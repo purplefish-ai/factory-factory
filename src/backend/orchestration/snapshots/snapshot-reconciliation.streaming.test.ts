@@ -1,9 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import {
-  deriveWorkspaceFlowState,
-  type SnapshotUpdateInput,
-  WorkspaceSnapshotStore,
-} from '@/backend/services/workspace';
+import { type SnapshotUpdateInput, WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { createTestEventLog } from '@/test-utils/test-event-log';
 import { SnapshotReconciliationService } from './snapshot-reconciliation.orchestrator';
@@ -118,11 +114,6 @@ function makeService(
 function createStore() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   return store;

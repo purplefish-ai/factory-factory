@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { deriveWorkspaceFlowState, WorkspaceSnapshotStore } from '@/backend/services/workspace';
+import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { SnapshotReconciliationService } from './snapshot-reconciliation.orchestrator';
 import { createMockBridges, createMockWorkspace } from './snapshot-reconciliation.test-helpers';
@@ -8,11 +8,6 @@ it('restores stored Done entries on the first pass and clears stale ones', async
   const writes: Array<[string, string | null]> = [];
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     persistDoneSince: (workspaceId, doneSince) => writes.push([workspaceId, doneSince]),
   });

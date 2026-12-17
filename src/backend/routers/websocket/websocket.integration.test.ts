@@ -508,13 +508,6 @@ describe('websocket integration', () => {
 
   it('snapshots handler sends full snapshot and emits change/remove deltas', async () => {
     workspaceSnapshotStore.configure({
-      deriveFlowState: () => ({
-        phase: 'NO_PR',
-        ciObservation: 'CHECKS_UNKNOWN',
-        hasActivePr: false,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-      }),
       deriveSidebarStatus: () => ({
         activityState: 'IDLE',
         ciState: 'NONE',

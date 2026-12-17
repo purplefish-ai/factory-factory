@@ -10,7 +10,6 @@ import { assembleWorkspaceDerivedState } from '@/backend/lib/workspace-derived-s
 import {
   computePendingRequestType,
   toWorkspaceDerivedStateInput,
-  deriveWorkspaceFlowStateFromWorkspace,
 } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { prDeliveryModeSchema } from '@/shared/pr-monitoring';
@@ -145,7 +144,6 @@ export const workspaceCoreRouter = router({
     if (!workspace) {
       throw new TRPCError({ code: 'NOT_FOUND', message: `Workspace not found: ${input.id}` });
     }
-    const flowState = deriveWorkspaceFlowStateFromWorkspace(workspace);
     const pendingRequests = sessionDomainService.getAllPendingRequests();
     const sessionSummaries = buildWorkspaceSessionSummaries(
       workspace.agentSessions ?? [],
@@ -166,7 +164,6 @@ export const workspaceCoreRouter = router({
           sessionSummaries,
           sessionIsWorking: hasWorkingSessionSummary(sessionSummaries),
           pendingRequestType,
-          flowState,
         }
       ),
       {
