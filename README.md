@@ -160,6 +160,26 @@ Project (a local git repository)
     └── Terminal, files, changes, and pull request state
 ```
 
+### Queued messages and uncertain delivery
+
+Once the server accepts a message, you can close the tab. The server keeps the
+message and its attachments across restarts and sends it when the session is
+ready.
+
+If you see **Delivery unknown**, check the agent's work before deciding. An
+interrupted request may already have changed files or run a command. When the
+server cannot confirm an earlier send, later messages in that session wait.
+Other sessions can continue.
+
+- **Continue without resending** leaves the earlier result unknown and lets the
+  queue proceed once all uncertainties are resolved.
+- **Send again** starts a new attempt. It can repeat the earlier action.
+- **Discard local copy** removes a draft whose acceptance the browser could not
+  confirm. It cannot cancel work the server already accepted.
+
+After restoring a backup, review the waiting messages and cancel any that
+already ran before choosing **Resume waiting messages**.
+
 ### Local Claude accounts
 
 To use a second Claude subscription, sign in to Claude Code with its own
