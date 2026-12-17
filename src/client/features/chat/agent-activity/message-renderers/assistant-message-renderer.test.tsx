@@ -391,3 +391,80 @@ describe('AssistantMessageRenderer', () => {
     root.unmount();
   });
 });
+
+const raw = ':codex-file-citation{path="/repo/report.xlsx" artifact_kind=workbook purpose=output}';
+const cases: [AgentMessage, string | null][] = [
+  [
+    { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: raw }] } },
+    'report.xlsx',
+  ],
+  [{ type: 'result', result: raw }, 'report.xlsx'],
+  [
+    {
+      type: 'stream_event',
+      event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: raw } },
+    },
+    'report.xlsx',
+  ],
+  [
+    {
+      type: 'assistant',
+      message: { role: 'assistant', content: '[/repo/report.xlsx](/repo/report.xlsx)' },
+    },
+    '/repo/report.xlsx',
+  ],
+  [{ type: 'user', message: { role: 'user', content: raw } }, null],
+  [
+    {
+      type: 'assistant',
+      message: { role: 'assistant', content: [{ type: 'thinking', thinking: raw }] },
+    },
+    null,
+  ],
+  [
+    {
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: raw }],
+      },
+    },
+    null,
+  ],
+];
+
+it.each(cases)('handles citations by message role (#%#)', async (message, label) => {
+  const snapshot = structuredClone(message);
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const open = vi.fn();
+  try {
+    await act(() =>
+      root.render(
+        <AssistantMessageRenderer
+          message={message}
+          resolveWorkspaceFileLink={(href) => (href === '/repo/report.xlsx' ? 'report.xlsx' : null)}
+          onWorkspaceFileLink={open}
+        />
+      )
+    );
+    if (label) {
+      expect(container.querySelectorAll('a')).toHaveLength(1);
+      const link = container.querySelector('a');
+      expect(link?.textContent).toBe(label);
+      expect(open).not.toHaveBeenCalled();
+      link?.click();
+      expect(open).toHaveBeenCalledExactlyOnceWith('report.xlsx');
+    } else {
+      const toggle = container.querySelector('button');
+      if (toggle) {
+        await act(() => toggle.click());
+      }
+      expect(container.querySelector('a')).toBeNull();
+      expect(container.textContent).toContain(raw);
+    }
+    expect(message).toEqual(snapshot);
+  } finally {
+    await act(() => root.unmount());
+  }
+});

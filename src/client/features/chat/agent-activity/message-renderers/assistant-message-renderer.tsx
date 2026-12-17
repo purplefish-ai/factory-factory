@@ -201,6 +201,7 @@ export const AssistantMessageRenderer = memo(function AssistantMessageRenderer({
     return (
       <TextRenderer
         text={text}
+        assistantFileCitations={message.type === 'assistant' && message.message?.role !== 'user'}
         messageId={messageId}
         className={className}
         resolveWorkspaceFileLink={resolveWorkspaceFileLink}
