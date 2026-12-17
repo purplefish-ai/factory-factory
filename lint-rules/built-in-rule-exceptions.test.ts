@@ -157,8 +157,6 @@ const reasons: Record<string, Record<string, string>> = {
       'layout effects read latest.current.initialIntent when the controller is created and initialPosition when it activates; listing them would redo both',
     'src/client/features/codex-accounts/codex-accounts-settings.tsx':
       'the unmount cleanup lists cancel.mutateAsync; the rule asks for the mutation result, which is new every render',
-    'src/client/features/session-selection/use-session-launch-selection.ts':
-      'reset reads latestState, a ref declared after the callback; listing it would read the binding before its declaration',
     'src/client/features/subagents/subagent-transcript-view.tsx':
       'the change subscription and load-older callback list query.refetch and query.fetchNextPage; the rule asks for the query result',
     'src/client/features/subagents/use-live-subagent-selection.ts':
