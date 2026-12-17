@@ -101,7 +101,6 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
     prState,
     prCiStatus,
     ratchetState,
-    prUpdatedAt: entry.prUpdatedAt ? new Date(entry.prUpdatedAt) : null,
     ratchetEnabled: entry.ratchetEnabled,
   });
   const statusReason =

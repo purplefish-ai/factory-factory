@@ -50,7 +50,6 @@ import type {
 } from '@/backend/services/session';
 import type { terminalSessionService } from '@/backend/services/terminal';
 import {
-  deriveWorkspaceFlowState,
   type getWorkspaceInitPolicy,
   type WorkspaceInitPolicyInput,
   type workspaceActivityService,
@@ -331,12 +330,7 @@ export function configureDomainBridges(services: BridgeServices): void {
 
   // === Snapshot store derivation functions ===
   workspaceSnapshotStore.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
-    deriveSidebarStatus: (input) => deriveWorkspaceSidebarStatus(input),
+    deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     persistDoneSince: (workspaceId, doneSince) => doneEntryWriter.write(workspaceId, doneSince),
   });
 }

@@ -2,22 +2,13 @@ import { EventEmitter, once } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { PR_DETACHED, PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED } from '@/backend/services/github';
-import {
-  deriveWorkspaceFlowState,
-  SNAPSHOT_CHANGED,
-  WorkspaceSnapshotStore,
-} from '@/backend/services/workspace';
+import { SNAPSHOT_CHANGED, WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { createEventCollectorOrchestrator } from './event-collector.orchestrator';
 
 function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   if (prState) {

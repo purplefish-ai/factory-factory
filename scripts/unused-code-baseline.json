@@ -259,18 +259,6 @@
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
     },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceCiObservation": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceFlowPhase": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/backend/services/workspace/service/state/flow-state.ts::types::WorkspaceFlowStateInput": {
-      "disposition": "review-required",
-      "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
     "src/backend/services/workspace/service/worktree/git-clone.service.ts::types::GithubRepo": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."

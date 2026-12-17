@@ -30,7 +30,6 @@ import {
 } from '@/client/data/workspace-cache-reconciler';
 import { groupWorkspacesForSidebar } from '@/client/layouts/app-shell/workspace-sidebar-grouping';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
-import { deriveWorkspaceFlowState } from '@/shared/workspace-flow-state';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import type { PrismaClient } from '@prisma-gen/client';
 
@@ -60,11 +59,6 @@ function deferred<T>() {
 function collect() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: (input) =>
-      deriveWorkspaceFlowState({
-        ...input,
-        prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-      }),
     deriveSidebarStatus: deriveWorkspaceSidebarStatus,
   });
   const collector = createEventCollectorOrchestrator(

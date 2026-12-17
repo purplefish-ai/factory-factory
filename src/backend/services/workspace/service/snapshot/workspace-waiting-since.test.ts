@@ -4,13 +4,6 @@ import { WorkspaceSnapshotStore } from './workspace-snapshot-store.service';
 function createStore() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: ({ isWorking }) => ({
       activityState: isWorking ? 'WORKING' : 'IDLE',
       ciState: 'NONE',

@@ -66,13 +66,6 @@ it('streams the accepted canonical rename into the existing query cache before l
   const snapshotStore = new WorkspaceSnapshotStore();
   store = snapshotStore;
   snapshotStore.configure({
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'NOT_FETCHED',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
   });
   snapshotStore.upsert(

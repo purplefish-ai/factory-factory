@@ -58,10 +58,6 @@ export {
 } from './service/snapshot/workspace-snapshot-store.service';
 
 // --- State derivation (pure functions) ---
-export {
-  deriveWorkspaceFlowState,
-  deriveWorkspaceFlowStateFromWorkspace,
-} from './service/state/flow-state';
 export { getWorkspaceInitPolicy, type WorkspaceInitPolicyInput } from './service/state/init-policy';
 export { computePendingRequestType } from './service/state/pending-request-type';
 export {

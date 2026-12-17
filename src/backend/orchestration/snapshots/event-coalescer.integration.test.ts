@@ -14,14 +14,7 @@ describe('authoritative Ratchet projection integration', () => {
 
     const store = new WorkspaceSnapshotStore();
     store.configure({
-      deriveFlowState: () => ({
-        phase: 'RATCHET_VERIFY',
-        ciObservation: 'CHECKS_FAILED',
-        hasActivePr: true,
-        isWorking: false,
-        shouldAnimateRatchetButton: false,
-      }),
-      deriveSidebarStatus: (input) => deriveWorkspaceSidebarStatus(input),
+      deriveSidebarStatus: deriveWorkspaceSidebarStatus,
     });
     store.upsert(
       'ws-1',
@@ -30,6 +23,9 @@ describe('authoritative Ratchet projection integration', () => {
         name: 'Workspace',
         status: 'READY',
         createdAt: '2026-01-01T00:00:00.000Z',
+        prUrl: 'https://github.com/o/r/pull/1',
+        prState: 'OPEN',
+        prCiStatus: 'FAILURE',
         ratchetEnabled: true,
       },
       'seed',

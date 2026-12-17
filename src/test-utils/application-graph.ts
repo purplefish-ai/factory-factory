@@ -33,12 +33,10 @@ const { withAutoStubs } = await vi.hoisted(() =>
 
 const hoistedApplicationGraphMocks = vi.hoisted(() => ({
   computePendingRequestType: vi.fn(),
-  deriveWorkspaceFlowStateFromWorkspace: vi.fn(),
 }));
 
 export interface ApplicationGraphMocks {
   computePendingRequestType: Mock<(...args: unknown[]) => unknown>;
-  deriveWorkspaceFlowStateFromWorkspace: Mock<(...args: unknown[]) => unknown>;
 }
 
 export const applicationGraphMocks: ApplicationGraphMocks = hoistedApplicationGraphMocks;
@@ -363,8 +361,6 @@ vi.mock('@/backend/services/workspace', async () =>
     workspacePRMonitoringService: { get: vi.fn(), listLegacyRetirementCandidates: vi.fn() },
     computePendingRequestType: (...args: unknown[]) =>
       applicationGraphMocks.computePendingRequestType(...args),
-    deriveWorkspaceFlowStateFromWorkspace: (...args: unknown[]) =>
-      applicationGraphMocks.deriveWorkspaceFlowStateFromWorkspace(...args),
     getWorkspaceInitPolicy: vi.fn(),
     gitCloneService: {},
     gitOpsService: {},

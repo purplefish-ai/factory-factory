@@ -23,11 +23,6 @@ function makeInput(
     hasMergeConflict: false,
     dispatchStalled: false,
     hasBackgroundProcesses: false,
-    flowState: {
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      shouldAnimateRatchetButton: false,
-    },
     ...overrides,
   };
 }
@@ -39,11 +34,6 @@ describe('assembleWorkspaceDerivedState', () => {
       const input = makeInput({
         prState,
         ratchetState: prState === PRState.MERGED ? RatchetState.MERGED : RatchetState.IDLE,
-        flowState: {
-          phase: prState === PRState.MERGED ? 'MERGED' : 'NO_PR',
-          ciObservation: 'CHECKS_PASSED',
-          shouldAnimateRatchetButton: false,
-        },
       });
       const derive = (overrides: Partial<WorkspaceDerivedStateInput> = {}) =>
         assembleWorkspaceDerivedState(
@@ -111,11 +101,6 @@ describe('assembleWorkspaceDerivedState', () => {
           archiveIncomplete,
           prState: PRState.MERGED,
           ratchetState: RatchetState.MERGED,
-          flowState: {
-            phase: 'MERGED',
-            ciObservation: 'CHECKS_PASSED',
-            shouldAnimateRatchetButton: false,
-          },
         }),
         { deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'MERGED' }) }
       );
@@ -137,11 +122,7 @@ describe('assembleWorkspaceDerivedState', () => {
         prState: PRState.OPEN,
         prCiStatus: 'PENDING',
         ratchetState: RatchetState.REVIEW_PENDING,
-        flowState: {
-          phase: 'CI_WAIT',
-          ciObservation: 'CHECKS_PENDING',
-          shouldAnimateRatchetButton: true,
-        },
+        ratchetEnabled: true,
       }),
       {
         deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'RUNNING' }),

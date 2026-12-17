@@ -8,7 +8,6 @@ import {
 } from '@/backend/orchestration/snapshots/event-collector.orchestrator';
 import { PR_URL_ATTACHED } from '@/backend/services/github';
 import {
-  deriveWorkspaceFlowState,
   SNAPSHOT_CHANGED,
   WorkspaceSnapshotStore,
   type workspaceDataService,
@@ -87,11 +86,6 @@ describe('PR attachment streaming', () => {
       vi.setSystemTime(2000);
       const store = new WorkspaceSnapshotStore();
       store.configure({
-        deriveFlowState: (input) =>
-          deriveWorkspaceFlowState({
-            ...input,
-            prUpdatedAt: input.prUpdatedAt ? new Date(input.prUpdatedAt) : null,
-          }),
         deriveSidebarStatus: deriveWorkspaceSidebarStatus,
       });
       store.upsert(

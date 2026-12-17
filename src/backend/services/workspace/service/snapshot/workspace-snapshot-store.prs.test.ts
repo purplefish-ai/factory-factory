@@ -20,13 +20,6 @@ const second = { ...first, id: 'pr-2', number: 2 };
 function createStore() {
   const store = new WorkspaceSnapshotStore();
   store.configure({
-    deriveFlowState: () => ({
-      phase: 'NO_PR',
-      ciObservation: 'CHECKS_UNKNOWN',
-      hasActivePr: false,
-      isWorking: false,
-      shouldAnimateRatchetButton: false,
-    }),
     deriveSidebarStatus: () => ({ activityState: 'IDLE', ciState: 'NONE' }),
   });
   return store;
