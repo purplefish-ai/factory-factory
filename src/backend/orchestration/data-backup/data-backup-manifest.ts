@@ -3,14 +3,15 @@ import { type PrismaModelName, prismaModelNames } from '@/backend/services/regis
 import { questionResponsesRecoveryProfile } from '@/shared/schemas/question-responses-recovery.schema';
 import {
   type RecoveryMetadata,
-  questionResponsesModelCoverage,
+  currentRecoveryProfile,
+  recoveryExclusions,
   recoveryMetadataSchema,
 } from '@/shared/schemas/recovery-envelope.schema';
 
 const coverage: Record<
   PrismaModelName,
   Omit<RecoveryMetadata['coverage'][number], 'model'>
-> = questionResponsesModelCoverage;
+> = currentRecoveryProfile.coverage;
 
 export function assertRecoveryModelCoverage(modelNames: readonly string[]): void {
   const names = new Set(modelNames);
@@ -31,20 +32,11 @@ export function createBaseRecoveryManifest(): RecoveryMetadata & {
       version: 1,
       profile: questionResponsesRecoveryProfile,
       status: 'PARTIAL',
-      capabilities: {
-        baseJson: 1,
-        periodicConfig: 1,
-        periodicHistory: 1,
-        automationDefinitions: 1,
-        slackConnections: 1,
-        questionResponses: 1,
-      },
+      capabilities: currentRecoveryProfile.capabilities,
       coverage: Object.entries(coverage).map(([model, entry]) => ({
         model,
         ...entry,
       })),
-      exclusions: recoveryMetadataSchema.shape.exclusions.element.options.filter(
-        (exclusion) => exclusion !== 'PHYSICAL_NULLABLE_JSON_FIDELITY'
-      ),
+      exclusions: recoveryExclusions(questionResponsesRecoveryProfile),
     });
 }

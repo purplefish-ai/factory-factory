@@ -1,8 +1,21 @@
 import type { z } from 'zod';
-import type { exportedUserSettingsSchema } from '@/shared/schemas/export-data.schema';
+import { exportedUserSettingsSchema } from '@/shared/schemas/export-data.schema';
 import type { Prisma } from '@prisma-gen/client';
 
 type ExportedUserSettings = z.infer<typeof exportedUserSettingsSchema>;
+
+// Copy only portable preferences. The wire schema also reads obsolete permissions
+// from old backups. Secrets, caches and local row identities never cross this boundary.
+const portableKeys = exportedUserSettingsSchema.omit({ ratchetPermissions: true }).keyof().options;
+type PortableKey = (typeof portableKeys)[number];
+
+export function portableUserSettings<T extends Record<PortableKey, unknown>>(settings: T) {
+  // Leave defaults and voice normalization to the existing whole-backup parse.
+  return Object.fromEntries(portableKeys.map((key) => [key, settings[key]])) as Pick<
+    T,
+    PortableKey
+  >;
+}
 
 /**
  * Imports the single settings row unless the local one already exists.
@@ -28,48 +41,11 @@ export async function importUserSettings(
   await tx.userSettings.create({
     data: {
       userId: 'default',
-      preferredIde: settings.preferredIde,
-      customIdeCommand: settings.customIdeCommand,
+      ...portableUserSettings(settings),
       newProjectDirectory:
         settings.newProjectDirectory === null
           ? null
           : acceptNewProjectDirectory(settings.newProjectDirectory),
-      playSoundOnComplete: settings.playSoundOnComplete,
-      childWorkspacesEnabled: settings.childWorkspacesEnabled,
-      ticketDispatchPrompt: settings.ticketDispatchPrompt,
-      notificationSoundPath: settings.notificationSoundPath,
-      // Ratchet settings
-      ratchetEnabled: settings.ratchetEnabled,
-      ratchetReplyToPrComments: settings.ratchetReplyToPrComments,
-      ratchetReviewTriggerMode: settings.ratchetReviewTriggerMode,
-      defaultSessionProvider: settings.defaultSessionProvider,
-      defaultClaudeModel: settings.defaultClaudeModel,
-      defaultCodexModel: settings.defaultCodexModel,
-      defaultClaudeReasoningEffort: settings.defaultClaudeReasoningEffort,
-      defaultCodexReasoningEffort: settings.defaultCodexReasoningEffort,
-      defaultWorkspacePermissions: settings.defaultWorkspacePermissions,
-      turnLimitMinutes: settings.turnLimitMinutes,
-      idleSessionSuspendMinutes: settings.idleSessionSuspendMinutes,
-      automationPermissions: settings.automationPermissions,
-      // Adversarial review settings
-      reviewerSessionProvider: settings.reviewerSessionProvider,
-      reviewerClaudeModel: settings.reviewerClaudeModel,
-      reviewerCodexModel: settings.reviewerCodexModel,
-      postReviewToGitHub: settings.postReviewToGitHub,
-      voiceModeEnabled: settings.voiceModeEnabled,
-      voiceTtsModel: settings.voiceTtsModel,
-      voiceTtsSpeed: settings.voiceTtsSpeed,
-      voiceUtteranceEndMs: settings.voiceUtteranceEndMs,
-      voiceBargeInSustainedMs: settings.voiceBargeInSustainedMs,
-      appearanceColorScheme: settings.appearanceColorScheme,
-      appearanceBackgroundColor: settings.appearanceBackgroundColor,
-      appearanceForegroundColor: settings.appearanceForegroundColor,
-      appearanceFontScale: settings.appearanceFontScale,
-      appearanceFontSans: settings.appearanceFontSans,
-      appearanceFontMono: settings.appearanceFontMono,
-      // Note: workspaceOrder and cachedSlashCommands are intentionally not imported
-      // as they are rebuild-able cache data. deepgramApiKeyEncrypted is never
-      // exported (secret), so it's left unset here too.
     },
   });
 

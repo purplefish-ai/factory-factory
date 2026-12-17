@@ -58,8 +58,14 @@ import {
   prEventBackupSchema,
   prMonitoringBackupSchema,
 } from './pr-monitoring-backup.schema';
-import { questionResponsesRecoveryProfile } from './question-responses-recovery.schema';
-import { recoveryMetadataSchema, recoverySectionsSchema } from './recovery-envelope.schema';
+import {
+  fullJsonProfileSchema,
+  historicalProfileSchema,
+  periodicLinksProfileSchema,
+  recoveryMetadataSchema,
+  recoverySectionsSchema,
+  validateRecoveryFields,
+} from './recovery-envelope.schema';
 import { validateBaseJsonTargets } from './recovery-json-storage.schema';
 
 function enumValues<const T extends Record<string, string>>(enumObject: T) {
@@ -521,23 +527,10 @@ const version8Schema = z
         message: 'Claude account coverage is required when the backup contains Claude accounts',
       });
     }
-    const slack = backup.meta.recovery.capabilities.slackConnections === 1;
-    if (
-      slack !== Object.hasOwn(backup.data.recovery, 'slackConnections') ||
-      (slack && !backup.data.recovery.slackConnections)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Slack profile sections do not match' });
-    }
+    validateRecoveryFields(backup.meta.recovery.profile, 'sections', backup.data.recovery, ctx);
   })
   .superRefine((backup, ctx) => {
-    const covered = backup.meta.recovery.profile === questionResponsesRecoveryProfile;
     const section = backup.data.recovery.questionResponses;
-    if (
-      covered !== Object.hasOwn(backup.data.recovery, 'questionResponses') ||
-      (covered && !section)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Question response profile sections do not match' });
-    }
     if (!section?.responses.length) {
       return;
     }
@@ -556,29 +549,7 @@ const version8Schema = z
     });
   })
   .superRefine((backup, ctx) => {
-    const covered = backup.meta.recovery.profile !== 'base-1';
-    const section = backup.data.recovery.baseJson;
-    if (covered !== Object.hasOwn(backup.data.recovery, 'baseJson') || (covered && !section)) {
-      ctx.addIssue({ code: 'custom', message: 'Profile sections do not match' });
-    }
-    const periodic = backup.meta.recovery.capabilities.periodicConfig === 1;
-    const config = backup.data.recovery.periodicConfig;
-    if (
-      periodic !== Object.hasOwn(backup.data.recovery, 'periodicConfig') ||
-      (periodic && !config)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Periodic profile sections do not match' });
-    }
-  })
-  .superRefine((backup, ctx) => {
     const automation = backup.data.recovery.automationDefinitions;
-    const hasAutomation = backup.meta.recovery.capabilities.automationDefinitions === 1;
-    if (
-      hasAutomation !== Object.hasOwn(backup.data.recovery, 'automationDefinitions') ||
-      (hasAutomation && !automation)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Automation profile sections do not match' });
-    }
     const projectIds = new Set(backup.data.projects.map((row) => row.id));
     automation?.definitions.forEach((row, index) => {
       if (!projectIds.has(row.projectId)) {
@@ -590,16 +561,8 @@ const version8Schema = z
       }
     });
     const config = backup.data.recovery.periodicConfig;
-    const covered = backup.meta.recovery.profile !== 'base-1';
     const section = backup.data.recovery.baseJson;
     const history = backup.data.recovery.periodicHistory;
-    const hasHistory = backup.meta.recovery.capabilities.periodicHistory === 1;
-    if (
-      hasHistory !== Object.hasOwn(backup.data.recovery, 'periodicHistory') ||
-      (hasHistory && !history)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'History profile sections do not match' });
-    }
     const tasks = new Map(config?.tasks.map((task) => [task.id, task]));
     const workspaces = new Set(backup.data.workspaces.map((row) => row.id));
     history?.executions.forEach((row, index) => {
@@ -621,9 +584,8 @@ const version8Schema = z
         }
       }
     });
-    const projects = new Set(backup.data.projects.map((project) => project.id));
     for (const [index, task] of (config?.tasks ?? []).entries()) {
-      if (!projects.has(task.projectId)) {
+      if (!projectIds.has(task.projectId)) {
         ctx.addIssue({
           code: 'custom',
           message: 'Periodic task project is absent from backup',
@@ -631,7 +593,7 @@ const version8Schema = z
         });
       }
     }
-    if (covered && section) {
+    if (section) {
       validateBaseJsonTargets(
         backup.data,
         section,
@@ -643,7 +605,7 @@ const version8Schema = z
 const fullVersion8Schema = version8Schema.safeExtend({
   meta: version8Schema.shape.meta.extend({
     recovery: recoveryMetadataSchema.safeExtend({
-      profile: z.enum(['base-json-1', 'base-json-periodic-config-1']),
+      profile: fullJsonProfileSchema,
     }),
   }),
   data: version8Schema.shape.data.extend({
@@ -665,13 +627,7 @@ const periodicLinksVersion8Schema = version8Schema
   .safeExtend({
     meta: version8Schema.shape.meta.extend({
       recovery: recoveryMetadataSchema.safeExtend({
-        profile: z.enum([
-          'base-json-periodic-links-1',
-          'base-json-periodic-history-1',
-          'base-json-automation-definitions-1',
-          'base-json-slack-connections-1',
-          questionResponsesRecoveryProfile,
-        ]),
+        profile: periodicLinksProfileSchema,
       }),
     }),
     data: fullVersion8Schema.shape.data.extend({
@@ -697,7 +653,7 @@ const periodicLinksVersion8Schema = version8Schema
 const historicalVersion8Schema = version8Schema.safeExtend({
   meta: version8Schema.shape.meta.extend({
     recovery: recoveryMetadataSchema.safeExtend({
-      profile: z.enum(['base-1', 'base-json-workspace-1']),
+      profile: historicalProfileSchema,
     }),
   }),
 });

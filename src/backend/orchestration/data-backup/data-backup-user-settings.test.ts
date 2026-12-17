@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type exportDataSchema } from '@/shared/schemas/export-data.schema';
-import { importUserSettings } from './data-backup-user-settings';
+import {
+  type exportDataSchema,
+  exportedUserSettingsSchema,
+} from '@/shared/schemas/export-data.schema';
+import { importUserSettings, portableUserSettings } from './data-backup-user-settings';
+import { mockUserSettings } from './data-backup.settings.test-support';
 
 type ExportedSettings = NonNullable<
   ReturnType<typeof exportDataSchema.parse>['data']['userSettings']
@@ -74,5 +78,23 @@ describe('importUserSettings new project directory', () => {
     });
     expect(tx.userSettings.create).not.toHaveBeenCalled();
     expect(accept).not.toHaveBeenCalled();
+  });
+});
+
+it('keeps obsolete permissions readable but never copies them or installation data', async () => {
+  const settings = {
+    ...mockUserSettings,
+    ratchetPermissions: 'YOLO',
+    deepgramApiKeyEncrypted: 'local-secret',
+  };
+  const legacy = exportedUserSettingsSchema.parse(settings);
+  expect(legacy.ratchetPermissions).toBe('YOLO');
+  const { ratchetPermissions: _legacy, ...preferences } = legacy;
+  expect(portableUserSettings(settings)).toEqual(preferences);
+
+  const tx = createTx();
+  await importUserSettings(legacy, tx as never, (directory) => directory);
+  expect(tx.userSettings.create).toHaveBeenCalledExactlyOnceWith({
+    data: { userId: 'default', ...preferences },
   });
 });
