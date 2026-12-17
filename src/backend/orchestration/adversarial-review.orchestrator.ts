@@ -48,16 +48,45 @@ export interface TriggerAdversarialReviewResult {
   sessionId: string;
 }
 
+/** How one review turn ended. Never thrown: a failed review is a value the caller reports. */
+export type AdversarialReviewOutcome =
+  | {
+      kind: 'completed';
+      /** False when `postReviewToGitHub` is off, so findings live only in the app. */
+      posted: boolean;
+      blocking: number;
+      suggestions: number;
+      nits: number;
+      summary: string;
+    }
+  | { kind: 'no_output' }
+  | { kind: 'unparseable'; message: string }
+  | { kind: 'failed'; message: string };
+
+export interface StartedAdversarialReview extends TriggerAdversarialReviewResult {
+  /** Resolves when the review turn ends; null when an existing review was already active. */
+  outcome: Promise<AdversarialReviewOutcome> | null;
+}
+
 // Per-PR acquisition lock: without it, two concurrent triggers can
 // both observe "no active session" before either has created one, starting
 // duplicate reviewers. A second call for the same PR instead awaits
 // the first call's own in-flight result rather than repeating its checks.
-const inFlightTriggers = new Map<string, Promise<TriggerAdversarialReviewResult>>();
+const inFlightTriggers = new Map<string, Promise<StartedAdversarialReview>>();
 
 export async function triggerAdversarialReview(
   workspaceId: string,
   prId?: string
 ): Promise<TriggerAdversarialReviewResult> {
+  const { status, sessionId } = await startAdversarialReview(workspaceId, prId);
+  return { status, sessionId };
+}
+
+/** Like `triggerAdversarialReview`, but also returns the review turn's eventual outcome. */
+export async function startAdversarialReview(
+  workspaceId: string,
+  prId?: string
+): Promise<StartedAdversarialReview> {
   const prState = await workspaceDataService.findPRState(workspaceId, prId);
   const key = `${workspaceId}:${prState?.prId ?? prId ?? 'missing'}`;
   const existingTrigger = inFlightTriggers.get(key);
@@ -75,7 +104,7 @@ export async function triggerAdversarialReview(
 async function triggerAdversarialReviewLocked(
   workspaceId: string,
   prState: Awaited<ReturnType<typeof workspaceDataService.findPRState>>
-): Promise<TriggerAdversarialReviewResult> {
+): Promise<StartedAdversarialReview> {
   const fixerContext = await workspaceDataService.findFixerContext(workspaceId);
 
   if (!fixerContext) {
@@ -94,7 +123,7 @@ async function triggerAdversarialReviewLocked(
 
   const existing = await findActiveAdversarialReviewSession(workspaceId, prState.prId);
   if (existing) {
-    return { status: 'already_active', sessionId: existing.id };
+    return { status: 'already_active', sessionId: existing.id, outcome: null };
   }
 
   const prInfo = githubCLIService.extractPRInfo(prState.prUrl);
@@ -146,7 +175,7 @@ async function triggerAdversarialReviewLocked(
   // Fire-and-forget: the caller gets the session id back immediately so the
   // client can switch to it and watch it work; the review turn itself can
   // take minutes, far longer than an HTTP request should block for.
-  void runAdversarialReviewTurn({
+  const outcome = runAdversarialReviewTurn({
     sessionId: session.id,
     worktreePath,
     prId: prState.prId,
@@ -154,14 +183,15 @@ async function triggerAdversarialReviewLocked(
     prUrl: prState.prUrl,
     prNumber: prState.prNumber,
     postReviewToGitHub: settings.postReviewToGitHub,
-  }).catch((error) => {
+  }).catch((error): AdversarialReviewOutcome => {
     logger.error('Adversarial review turn failed', toError(error), {
       workspaceId,
       sessionId: session.id,
     });
+    return { kind: 'failed', message: toError(error).message };
   });
 
-  return { status: 'started', sessionId: session.id };
+  return { status: 'started', sessionId: session.id, outcome };
 }
 
 async function findActiveAdversarialReviewSession(
@@ -214,7 +244,9 @@ async function readPRSnapshot(repo: string, prNumber: number) {
   throw new Error(`PR #${prNumber} head kept changing while its diff was being read`);
 }
 
-async function runAdversarialReviewTurn(params: RunAdversarialReviewTurnParams): Promise<void> {
+async function runAdversarialReviewTurn(
+  params: RunAdversarialReviewTurnParams
+): Promise<AdversarialReviewOutcome> {
   const { sessionId, worktreePath, prId, repo, prUrl, prNumber, postReviewToGitHub } = params;
   let cleanupCheckout: () => Promise<void> = () => Promise.resolve();
 
@@ -253,25 +285,22 @@ async function runAdversarialReviewTurn(params: RunAdversarialReviewTurnParams):
     const finalMessage = getLastAssistantMessageText(sessionId);
     if (!finalMessage) {
       logger.warn('Adversarial review session produced no assistant message', { sessionId });
-      return;
+      return { kind: 'no_output' };
     }
 
     let findings: AdversarialReviewFindings;
     try {
       findings = parseAdversarialReviewFindings(finalMessage);
     } catch (error) {
-      logger.warn('Failed to parse adversarial review findings', {
-        sessionId,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      return;
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn('Failed to parse adversarial review findings', { sessionId, error: message });
+      return { kind: 'unparseable', message };
     }
 
-    if (!postReviewToGitHub) {
-      return;
+    if (postReviewToGitHub) {
+      await postFindingsToGitHub(repo, prNumber, diff, headSha, findings);
     }
-
-    await postFindingsToGitHub(repo, prNumber, diff, headSha, findings);
+    return summarizeFindings(findings, postReviewToGitHub);
   } finally {
     await cleanupCheckout();
     // A one-off review turn: retire the session once it's done so a later
@@ -284,6 +313,22 @@ async function runAdversarialReviewTurn(params: RunAdversarialReviewTurnParams):
       });
     });
   }
+}
+
+function summarizeFindings(
+  findings: AdversarialReviewFindings,
+  posted: boolean
+): AdversarialReviewOutcome {
+  const count = (severity: AdversarialReviewComment['severity']) =>
+    findings.comments.filter((comment) => comment.severity === severity).length;
+  return {
+    kind: 'completed',
+    posted,
+    blocking: count('blocking'),
+    suggestions: count('suggestion'),
+    nits: count('nit'),
+    summary: findings.summary,
+  };
 }
 
 // Other automated review tools' verdicts are noise here, not signal: an

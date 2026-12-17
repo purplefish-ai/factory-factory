@@ -14,6 +14,8 @@ export function getChildWorkspaceMcpServerConfig(opts: {
   nodeExecPath: string;
   workspaceId: string;
   parentWorkspaceId: string | null;
+  /** The session's workflow. Absent means unknown, which gets no interactive-only tools. */
+  workflow?: string | null;
   apiBaseUrl: string;
 }): { name: string; command: string; args: string[]; env: Record<string, string> } {
   const extension = import.meta.url.endsWith('.ts') ? 'ts' : 'js';
@@ -23,6 +25,7 @@ export function getChildWorkspaceMcpServerConfig(opts: {
   const context = JSON.stringify({
     workspaceId: opts.workspaceId,
     parentId: opts.parentWorkspaceId ?? '',
+    workflow: opts.workflow ?? '',
     apiBase: opts.apiBaseUrl,
   });
   return {

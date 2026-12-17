@@ -1,0 +1,75 @@
+import { describe, expect, it, vi } from 'vitest';
+import { deferred } from '@/test-utils/deferred';
+import { ReviewQueue } from './adversarial-review-queue';
+
+function job(key: string, group: string, gate = deferred()) {
+  const started = vi.fn();
+  return {
+    gate,
+    started,
+    job: {
+      key,
+      group,
+      run: async () => {
+        started();
+        await gate.promise;
+      },
+    },
+  };
+}
+
+describe('ReviewQueue', () => {
+  it('runs up to the limit and queues the rest in order', async () => {
+    const queue = new ReviewQueue(2);
+    const a = job('a', 'g1');
+    const b = job('b', 'g2');
+    const c = job('c', 'g3');
+
+    expect(queue.enqueue(a.job)).toEqual({ state: 'running' });
+    expect(queue.enqueue(b.job)).toEqual({ state: 'running' });
+    expect(queue.enqueue(c.job)).toEqual({ state: 'queued', position: 1 });
+    expect(c.started).not.toHaveBeenCalled();
+
+    a.gate.resolve();
+    await vi.waitFor(() => expect(c.started).toHaveBeenCalled());
+  });
+
+  it('never runs two jobs of one group together, without blocking other groups', async () => {
+    const queue = new ReviewQueue(3);
+    const a1 = job('a1', 'child-a');
+    const a2 = job('a2', 'child-a');
+    const b1 = job('b1', 'child-b');
+
+    queue.enqueue(a1.job);
+    expect(queue.enqueue(a2.job)).toEqual({ state: 'queued', position: 1 });
+    expect(queue.enqueue(b1.job)).toEqual({ state: 'running' });
+    expect(a2.started).not.toHaveBeenCalled();
+
+    a1.gate.resolve();
+    await vi.waitFor(() => expect(a2.started).toHaveBeenCalled());
+  });
+
+  it('reports queued and running keys, and frees them when done', async () => {
+    const queue = new ReviewQueue(1);
+    const a = job('a', 'g1');
+    const b = job('b', 'g2');
+    queue.enqueue(a.job);
+    queue.enqueue(b.job);
+    expect(queue.has('a')).toBe(true);
+    expect(queue.has('b')).toBe(true);
+    expect(queue.has('c')).toBe(false);
+
+    a.gate.resolve();
+    b.gate.resolve();
+    await vi.waitFor(() => expect(queue.has('b')).toBe(false));
+    expect(queue.has('a')).toBe(false);
+  });
+
+  it('keeps going when a job throws', async () => {
+    const queue = new ReviewQueue(1);
+    const next = job('next', 'g2');
+    queue.enqueue({ key: 'bad', group: 'g1', run: () => Promise.reject(new Error('boom')) });
+    queue.enqueue(next.job);
+    await vi.waitFor(() => expect(next.started).toHaveBeenCalled());
+  });
+});

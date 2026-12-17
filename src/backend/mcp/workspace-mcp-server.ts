@@ -14,12 +14,19 @@ import { z } from 'zod';
 import { widgetMcpGrantEnv } from '@/backend/lib/widget-mcp-grant';
 import { workspacePrMcpGrantEnv } from '@/backend/lib/workspace-pr-mcp-grant';
 import { configService } from '@/backend/services/config.service';
+import { isInteractiveChatWorkflow } from '@/shared/adversarial-review';
 import { slackThreadMcpGrantEnv, slackThreadMcpReplyEnv } from '@/shared/slack-thread';
 import { workspaceMailSendMetadataSchema } from '@/shared/workspace-mail';
 import {
   AUTOMATION_AUTHORING_TOOLS,
   callAutomationAuthoringTool,
 } from './automation-authoring-tools';
+import {
+  formatChildList,
+  formatReviewBatch,
+  LIST_CHILD_WORKSPACES_DESCRIPTION,
+  RUN_CHILD_REVIEWS_DESCRIPTION,
+} from './child-review-tools';
 import { callLinearIssueTool, LINEAR_ISSUE_TOOL } from './linear-issue-tool';
 import {
   callSlackThreadTool,
@@ -155,8 +162,50 @@ const LIST_PROJECTS_TOOL = {
   },
 };
 
-const childWorkspaceTools = [
+const LIST_CHILDREN_TOOL = {
+  name: 'list_child_workspaces',
+  hasParent: false,
+  handle: handleListChildrenTool,
+  description: LIST_CHILD_WORKSPACES_DESCRIPTION,
+  inputSchema: { type: 'object', properties: {}, required: [] },
+};
+
+const RUN_CHILD_REVIEWS_TOOL = {
+  name: 'run_child_adversarial_reviews',
+  hasParent: false,
+  /** Offered only in sessions where a person is chatting; see isInteractiveChatWorkflow. */
+  interactiveOnly: true,
+  handle: handleRunChildReviewsTool,
+  description: RUN_CHILD_REVIEWS_DESCRIPTION,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      childWorkspaceIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional subset of child workspace IDs. Defaults to all children.',
+      },
+      prIds: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Optional PR ids (prId from list_child_workspaces) to review only those PRs.',
+      },
+    },
+    required: [],
+  },
+};
+
+const childWorkspaceTools: Array<{
+  name: string;
+  hasParent: boolean;
+  interactiveOnly?: boolean;
+  handle: (req: JsonRpcRequest, context: WorkspaceToolContext) => Promise<void>;
+  description: string;
+  inputSchema: object;
+}> = [
   LIST_PROJECTS_TOOL,
+  LIST_CHILDREN_TOOL,
+  RUN_CHILD_REVIEWS_TOOL,
   SPAWN_TOOL,
   SEND_MSG_TO_CHILD_TOOL,
   ARCHIVE_CHILD_TOOL,
@@ -327,6 +376,48 @@ async function handleListProjectsTool(
   });
 }
 
+async function handleListChildrenTool(
+  req: JsonRpcRequest,
+  { workspaceId, apiBase }: WorkspaceToolContext
+): Promise<void> {
+  const { result, error } = await callTrpcQuery(apiBase, 'workspace.listChildren', {
+    parentWorkspaceId: workspaceId,
+  });
+  const text = error ? `Error: ${error}` : formatChildList(result);
+  send({
+    jsonrpc: '2.0',
+    id: req.id,
+    result: { content: [{ type: 'text', text }], ...(error ? { isError: true } : {}) },
+  });
+}
+
+const stringList = z.array(z.string().min(1)).min(1).max(100).optional();
+
+async function handleRunChildReviewsTool(
+  req: JsonRpcRequest,
+  { workspaceId, args, apiBase }: WorkspaceToolContext
+): Promise<void> {
+  const parsedArgs = z.object({ childWorkspaceIds: stringList, prIds: stringList }).safeParse(args);
+  if (!parsedArgs.success) {
+    sendMailError(req, `Invalid arguments: ${parsedArgs.error.issues[0]?.message ?? 'invalid'}`);
+    return;
+  }
+  const { result, error } = await callTrpcMutation(
+    apiBase,
+    'adversarialReview.triggerForChildren',
+    { parentWorkspaceId: workspaceId, ...parsedArgs.data }
+  );
+  if (error) {
+    sendMailError(req, error);
+    return;
+  }
+  send({
+    jsonrpc: '2.0',
+    id: req.id,
+    result: { content: [{ type: 'text', text: formatReviewBatch(result) }] },
+  });
+}
+
 async function childWorkspacesEnabled(apiBase: string): Promise<boolean> {
   const { result, error } = await callTrpcQuery(apiBase, 'userSettings.get');
   if (error) {
@@ -340,7 +431,8 @@ async function dispatchToolCall(
   params: z.infer<typeof toolCallSchema>,
   workspaceId: string,
   hasParent: boolean,
-  apiBase: string
+  apiBase: string,
+  workflow: string
 ): Promise<void> {
   const args = params.arguments;
   if (params.name === LINEAR_ISSUE_TOOL.name) {
@@ -385,7 +477,10 @@ async function dispatchToolCall(
       });
       return;
     }
-    if (childTool.hasParent === hasParent) {
+    if (
+      childTool.hasParent === hasParent &&
+      (!childTool.interactiveOnly || isInteractiveChatWorkflow(workflow))
+    ) {
       await childTool.handle(req, { workspaceId, args, apiBase });
       return;
     }
@@ -401,6 +496,7 @@ async function handleRequest(
   req: JsonRpcRequest,
   workspaceId: string,
   parentId: string,
+  workflow: string,
   apiBase: string,
   slackAccess: SlackThreadToolAccess | null,
   widgetToken: string | undefined,
@@ -436,6 +532,7 @@ async function handleRequest(
     const workspaceTools = childToolsEnabled
       ? childWorkspaceTools
           .filter((tool) => tool.hasParent === hasParent)
+          .filter((tool) => !tool.interactiveOnly || isInteractiveChatWorkflow(workflow))
           .map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))
       : [];
     const tools = [
@@ -460,7 +557,7 @@ async function handleRequest(
     if (result) {
       send({ jsonrpc: '2.0', id: req.id, result });
     } else {
-      await dispatchToolCall(req, params, workspaceId, hasParent, apiBase);
+      await dispatchToolCall(req, params, workspaceId, hasParent, apiBase, workflow);
     }
     return;
   }
@@ -474,10 +571,11 @@ async function handleRequest(
 
 // Standalone entry point. Context is passed as a validated command-line argument.
 {
-  const { workspaceId, parentId, apiBase } = z
+  const { workspaceId, parentId, workflow, apiBase } = z
     .strictObject({
       workspaceId: z.string().min(1),
       parentId: z.string(),
+      workflow: z.string().default(''),
       apiBase: z.url(),
     })
     .parse(JSON.parse(process.argv[2] ?? '{}'));
@@ -507,6 +605,7 @@ async function handleRequest(
       req,
       workspaceId,
       parentId,
+      workflow,
       apiBase,
       slackAccess,
       widgetToken,

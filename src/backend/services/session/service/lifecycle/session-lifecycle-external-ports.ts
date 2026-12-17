@@ -47,11 +47,12 @@ function getBackendBaseUrl(): string {
 
 export const sessionAcpEnvironment: SessionAcpEnvironmentPort = {
   getBackendPort,
-  getMcpServers: ({ workspaceId, parentWorkspaceId }) => [
+  getMcpServers: ({ workspaceId, parentWorkspaceId, workflow }) => [
     getChildWorkspaceMcpServerConfig({
       nodeExecPath: configService.getNodeExecPath(),
       workspaceId,
       parentWorkspaceId,
+      workflow,
       apiBaseUrl: getBackendBaseUrl(),
     }),
   ],

@@ -7,7 +7,11 @@ work unless the current task selects them.
 - [GitHub webhook intake](github-webhook-intake.md): proposed; polling remains
   the shipped GitHub intake.
 - [Child workspace adversarial review](child-workspace-adversarial-review.md):
-  proposed; step 1 (checkout context) is implemented.
+  proposed; checkout context and the first slice (outcomes, batch trigger,
+  queue, parent mail, parent MCP tools) are implemented.
+- [Parent-triggered child adversarial review: audit](parent-triggered-child-adversarial-review-audit.md):
+  findings that the parent-triggered batch review and its feedback were never
+  built, with recommended changes to the proposal.
 
 Superseded and implemented designs were removed from `main`. Earlier ones,
 including the never-started cloud vision, are at the tag `docs-archive-2026-11`;

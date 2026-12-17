@@ -15,4 +15,21 @@ export const adversarialReviewRouter = router({
     .mutation(async ({ ctx, input }) => {
       return await ctx.appContext.services.triggerAdversarialReview(input.workspaceId, input.prId);
     }),
+
+  /**
+   * Queues a review of the open PRs on a parent's children (all, chosen
+   * children, or chosen PRs) and answers per PR right away; outcomes arrive as
+   * parent mail.
+   */
+  triggerForChildren: trustedLocalProcedure
+    .input(
+      z.object({
+        parentWorkspaceId: z.string(),
+        childWorkspaceIds: z.array(z.string()).min(1).max(50).optional(),
+        prIds: z.array(z.string()).min(1).max(100).optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      return await ctx.appContext.services.triggerReviewsForChildren(input);
+    }),
 });

@@ -10,5 +10,7 @@ export interface SessionAcpEnvironmentPort {
   getMcpServers(context: {
     workspaceId: string;
     parentWorkspaceId: string | null;
+    /** The session's workflow; tools that only a chatting user may use are gated on it. */
+    workflow?: string | null;
   }): AcpClientOptions['mcpServers'];
 }

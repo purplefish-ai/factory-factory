@@ -165,6 +165,7 @@ it.each([
             ? ['send_message_to_parent']
             : [
                 'list_projects',
+                'list_child_workspaces',
                 'spawn_child_workspace',
                 'send_message_to_child',
                 'archive_child_workspace',

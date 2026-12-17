@@ -1,7 +1,10 @@
 # Adversarial review across child workspaces
 
-> **Status:** Proposed. Step 1 (checkout context) is implemented; nothing else
-> is. It builds on the shipped adversarial review
+> **Status:** Proposed. Step 1 (checkout context) and the first slice of steps 2
+> to 5 and 7 (outcomes, batch trigger, in-memory queue, parent mail, parent MCP
+> tools) are implemented; see the
+> [audit](parent-triggered-child-adversarial-review-audit.md#implementation-status).
+> It builds on the shipped adversarial review
 > ([why it comments with a marker](../decisions/2026-09-30-adversarial-reviews-comment-with-an-authenticated-marker.md))
 > and the child workspace (`src/backend/orchestration/workspace-lifecycle/`)
 > runtime. The full proposal is
