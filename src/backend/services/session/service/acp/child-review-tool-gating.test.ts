@@ -14,6 +14,10 @@ async function listToolsAndCall(parentWorkspaceId: string | null, workflow: stri
       res.end(JSON.stringify({ result: { data: { json: { childWorkspacesEnabled: true } } } }));
       return;
     }
+    if (req.url?.startsWith('/api/trpc/adversarialReview.triggerForChildren')) {
+      res.end(JSON.stringify({ result: { data: { json: { rows: [] } } } }));
+      return;
+    }
     res.end('{}');
   });
   server.listen(0, '127.0.0.1');
@@ -56,7 +60,10 @@ async function listToolsAndCall(parentWorkspaceId: string | null, workflow: stri
           .object({
             id: z.number(),
             result: z
-              .object({ tools: z.array(z.object({ name: z.string() })).optional() })
+              .object({
+                tools: z.array(z.object({ name: z.string() })).optional(),
+                isError: z.boolean().optional(),
+              })
               .optional(),
             error: z.object({ code: z.number() }).optional(),
           })
@@ -65,6 +72,7 @@ async function listToolsAndCall(parentWorkspaceId: string | null, workflow: stri
     return {
       tools: rows.find((row) => row.id === 1)?.result?.tools?.map((tool) => tool.name) ?? [],
       callError: rows.find((row) => row.id === 2)?.error?.code,
+      callIsError: rows.find((row) => row.id === 2)?.result?.isError === true,
     };
   } finally {
     server.close();
@@ -93,10 +101,13 @@ it.each([
 ])(
   'offers the batch review tool only to parent chats ($label)',
   async ({ parent, workflow, offered }) => {
-    const { tools, callError } = await listToolsAndCall(parent, workflow);
+    const { tools, callError, callIsError } = await listToolsAndCall(parent, workflow);
     expect(tools.includes(RUN_TOOL)).toBe(offered);
     expect(tools.includes('list_child_workspaces')).toBe(parent === null);
-    if (!offered) {
+    if (offered) {
+      expect(callError).toBeUndefined();
+      expect(callIsError).toBe(false);
+    } else {
       expect(callError).toBe(-32_601);
     }
   },

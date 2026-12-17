@@ -27,10 +27,16 @@ export class ReviewQueue {
   }
 
   /**
-   * Adds a job and returns where it landed: `{ state: 'running' }` when it
-   * started immediately, otherwise its 1-based position among waiting jobs.
+   * Adds a job and returns where it landed: `running` when it started
+   * immediately, otherwise its 1-based position among waiting jobs. A key that is
+   * already queued or running is not added again and returns `duplicate`.
    */
-  enqueue(job: ReviewQueueJob): { state: 'running' } | { state: 'queued'; position: number } {
+  enqueue(
+    job: ReviewQueueJob
+  ): { state: 'running' } | { state: 'queued'; position: number } | { state: 'duplicate' } {
+    if (this.has(job.key)) {
+      return { state: 'duplicate' };
+    }
     this.pending.push(job);
     this.pump();
     if (this.running.has(job.key)) {

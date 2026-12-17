@@ -391,13 +391,14 @@ async function handleListChildrenTool(
   });
 }
 
-const stringList = z.array(z.string().min(1)).min(1).max(100).optional();
+const childIdList = z.array(z.string().min(1)).min(1).max(50).optional();
+const prIdList = z.array(z.string().min(1)).min(1).max(100).optional();
 
 async function handleRunChildReviewsTool(
   req: JsonRpcRequest,
   { workspaceId, args, apiBase }: WorkspaceToolContext
 ): Promise<void> {
-  const parsedArgs = z.object({ childWorkspaceIds: stringList, prIds: stringList }).safeParse(args);
+  const parsedArgs = z.object({ childWorkspaceIds: childIdList, prIds: prIdList }).safeParse(args);
   if (!parsedArgs.success) {
     sendMailError(req, `Invalid arguments: ${parsedArgs.error.issues[0]?.message ?? 'invalid'}`);
     return;
@@ -411,10 +412,14 @@ async function handleRunChildReviewsTool(
     sendMailError(req, error);
     return;
   }
+  const text = formatReviewBatch(result);
   send({
     jsonrpc: '2.0',
     id: req.id,
-    result: { content: [{ type: 'text', text: formatReviewBatch(result) }] },
+    result: {
+      content: [{ type: 'text', text }],
+      ...(text.startsWith('Error:') ? { isError: true } : {}),
+    },
   });
 }
 

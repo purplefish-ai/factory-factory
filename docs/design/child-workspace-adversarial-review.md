@@ -64,9 +64,11 @@ in the prompt are fenced as untrusted data.
 
 1. Checkout context (done).
 2. Split the trigger into a try form with typed skip reasons and a turn that
-   returns its outcome.
-3. The queue, then the concurrency setting.
-4. The batch orchestrator and `triggerForChildren` procedure.
-5. Parent completion mail.
-6. Child status in `listChildren`; the agent-status half can ship first.
-7. MCP tools, then the panel button and Subagents pane rows.
+   returns its outcome (done: the turn returns its outcome; the typed try form
+   is still open, and skips are reported by the batch runner).
+3. The queue (done, in memory with a constant limit of 3), then the concurrency
+   setting (open).
+4. The batch orchestrator and `triggerForChildren` procedure (done).
+5. Parent completion mail (done: quiet per-PR progress plus one rollup).
+6. Child status in `listChildren`; the agent-status half can ship first (open).
+7. MCP tools (done), then the panel button and Subagents pane rows (open).

@@ -10,8 +10,8 @@ work unless the current task selects them.
   proposed; checkout context and the first slice (outcomes, batch trigger,
   queue, parent mail, parent MCP tools) are implemented.
 - [Parent-triggered child adversarial review: audit](parent-triggered-child-adversarial-review-audit.md):
-  findings that the parent-triggered batch review and its feedback were never
-  built, with recommended changes to the proposal.
+  what was missing before the first slice of parent-triggered batch review, the
+  recommended changes, and what has since been built.
 
 Superseded and implemented designs were removed from `main`. Earlier ones,
 including the never-started cloud vision, are at the tag `docs-archive-2026-11`;

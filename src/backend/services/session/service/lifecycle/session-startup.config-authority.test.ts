@@ -266,6 +266,10 @@ describe('final startup configuration durability and access', () => {
     expect(h.sessionConfigService.applyStartupModel).not.toHaveBeenCalled();
     expect(h.sessionConfigService.applyConfiguredPermissionPreset).toHaveBeenCalledOnce();
     expect(publish).toHaveBeenCalledOnce();
+    // The MCP process keeps its launch workflow, so it gets the one the attach commits to.
+    expect(h.acpEnvironment.getMcpServers).toHaveBeenCalledWith(
+      expect.objectContaining({ workflow: 'followup' })
+    );
     expect(h.row().model).toBe('second');
     expect(h.sendSessionMessage).not.toHaveBeenCalled();
   });

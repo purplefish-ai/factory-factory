@@ -188,7 +188,10 @@ async function triggerAdversarialReviewLocked(
       workspaceId,
       sessionId: session.id,
     });
-    return { kind: 'failed', message: toError(error).message };
+    // The self-review fallback posts the summary before any inline comment, so
+    // an aggregate failure can leave part of the review on the PR.
+    const partial = error instanceof AggregateError ? ' (part of the review may be on the PR)' : '';
+    return { kind: 'failed', message: `${toError(error).message}${partial}` };
   });
 
   return { status: 'started', sessionId: session.id, outcome };

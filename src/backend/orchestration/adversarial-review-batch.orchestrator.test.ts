@@ -170,6 +170,53 @@ describe('child review batch', () => {
     expect(rollup?.message).toContain('Workspace session limit reached');
   });
 
+  it('still sends the rollup when the last quiet progress mail fails', async () => {
+    const mails: ChildReviewMail[] = [];
+    const runner = createChildReviewBatchRunner(
+      {
+        findChildren: async () => [
+          child('a', [['pa1', 1, 'OPEN']]),
+          child('b', [['pb1', 2, 'OPEN']]),
+        ],
+        startReview: async () => ({
+          status: 'started',
+          sessionId: 's',
+          outcome: Promise.resolve(completed()),
+        }),
+        sendParentMail: async (mail) => {
+          if (mail.kind === 'PROGRESS') {
+            throw new Error('mail down');
+          }
+          mails.push(mail);
+        },
+      },
+      3
+    );
+    await runner.run({ parentWorkspaceId: 'p' });
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    expect(mails[0]?.kind).toBe('COMPLETION');
+  });
+
+  it('lists PRs that were not queued in the rollup, and sends nothing when none were', async () => {
+    const { runner, mails } = setup([
+      child('a', [
+        ['pa1', 1, 'OPEN'],
+        ['pa2', 2, 'MERGED'],
+      ]),
+      child('b', []),
+    ]);
+    await runner.run({ parentWorkspaceId: 'p' });
+    await vi.waitFor(() => expect(mails).toHaveLength(1));
+    expect(mails[0]?.message).toContain('Not reviewed in this batch:');
+    expect(mails[0]?.message).toContain('child-a #2: skipped, PR is merged');
+    expect(mails[0]?.message).toContain('child-b: skipped, no pull requests');
+
+    const none = setup([child('c', [['pc1', 1, 'CLOSED']])]);
+    await none.runner.run({ parentWorkspaceId: 'p' });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(none.mails).toHaveLength(0);
+  });
+
   it('says findings stay in the app when posting to GitHub is off', async () => {
     const { runner, mails } = setup([child('a', [['pa1', 1, 'OPEN']])], {
       pa1: completed({ posted: false } as never),
@@ -182,6 +229,7 @@ describe('child review batch', () => {
   it('runs at most the limit at once and reviews each child one at a time', async () => {
     let active = 0;
     let peak = 0;
+    let started = 0;
     const perChild = new Map<string, number>();
     let peakPerChild = 0;
     const runner = createChildReviewBatchRunner(
@@ -197,6 +245,7 @@ describe('child review batch', () => {
         ],
         startReview: async (workspaceId) => {
           active += 1;
+          started += 1;
           peak = Math.max(peak, active);
           perChild.set(workspaceId, (perChild.get(workspaceId) ?? 0) + 1);
           peakPerChild = Math.max(peakPerChild, perChild.get(workspaceId) ?? 0);
@@ -219,7 +268,8 @@ describe('child review batch', () => {
     await vi.waitFor(() => expect(active).toBe(0), { timeout: 2000 });
     await new Promise((resolve) => setTimeout(resolve, 60));
 
-    expect(peak).toBeLessThanOrEqual(2);
+    expect(started).toBe(5);
+    expect(peak).toBe(2);
     expect(peakPerChild).toBe(1);
   });
 });

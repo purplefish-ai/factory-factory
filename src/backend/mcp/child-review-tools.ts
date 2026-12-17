@@ -5,8 +5,8 @@ export const LIST_CHILD_WORKSPACES_DESCRIPTION =
   'Use it to pick children or PRs for run_child_adversarial_reviews.';
 
 export const RUN_CHILD_REVIEWS_DESCRIPTION =
-  'Queue an adversarial review (a read-only review by the Admin-configured reviewer model, ' +
-  'posted to the PR) of open pull requests on child workspaces. Omit both arguments to cover ' +
+  'Queue an adversarial review (a read-only review by the Admin-configured reviewer model; ' +
+  'it is posted to the PR when Admin settings allow) of open pull requests on child workspaces. Omit both arguments to cover ' +
   'every child; pass childWorkspaceIds or prIds to target. Only call this when the user asks ' +
   'for it in their current message; never in response to completion mail or to re-check fixes. ' +
   'Returns at once with one line per PR; outcomes arrive later as mail.';
@@ -16,7 +16,7 @@ const childListSchema = z.array(
     id: z.string(),
     name: z.string(),
     projectName: z.string(),
-    kanbanColumn: z.string().optional(),
+    kanbanColumn: z.string().nullish(),
     prs: z.array(
       z.object({
         id: z.string(),
@@ -44,7 +44,7 @@ export function formatChildList(result: unknown): string {
           ? ['  - no pull requests']
           : child.prs.map(
               (pr) =>
-                `  - ${pr.number === null ? pr.url : `#${pr.number}`} ${pr.state.toLowerCase()} (prId: ${pr.id}) ${pr.url}`
+                `  - ${pr.number === null ? '' : `#${pr.number} `}${pr.state.toLowerCase()} (prId: ${pr.id}) ${pr.url}`
             );
       return [head, ...prs].join('\n');
     })

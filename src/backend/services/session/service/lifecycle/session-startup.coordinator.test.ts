@@ -292,7 +292,7 @@ describe('SessionStartupCoordinator', () => {
     await service.getOrCreateSessionClient('session-1');
 
     expect(acpEnvironment.getMcpServers).toHaveBeenCalledWith(
-      expect.objectContaining({ parentWorkspaceId: 'parent-workspace', workflow: 'code' })
+      expect.objectContaining({ workspaceId: 'workspace-1', parentWorkspaceId: 'parent-workspace' })
     );
     expect(runtimeManager.getOrCreateClient).toHaveBeenCalledWith(
       'session-1',

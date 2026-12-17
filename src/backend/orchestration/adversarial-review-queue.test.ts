@@ -34,6 +34,47 @@ describe('ReviewQueue', () => {
     await vi.waitFor(() => expect(c.started).toHaveBeenCalled());
   });
 
+  it('starts waiting jobs in enqueue order as slots free up', async () => {
+    const queue = new ReviewQueue(1);
+    const order: string[] = [];
+    const jobs = ['a', 'b', 'c', 'd'].map((key) => {
+      const gate = deferred();
+      return {
+        gate,
+        job: {
+          key,
+          group: key,
+          run: async () => {
+            order.push(key);
+            await gate.promise;
+          },
+        },
+      };
+    });
+    const placements = jobs.map(({ job }) => queue.enqueue(job));
+    expect(placements).toEqual([
+      { state: 'running' },
+      { state: 'queued', position: 1 },
+      { state: 'queued', position: 2 },
+      { state: 'queued', position: 3 },
+    ]);
+
+    for (const [index, { gate }] of jobs.entries()) {
+      await vi.waitFor(() => expect(order).toHaveLength(index + 1));
+      gate.resolve();
+    }
+    await vi.waitFor(() => expect(order).toEqual(['a', 'b', 'c', 'd']));
+  });
+
+  it('ignores a key that is already queued or running', () => {
+    const queue = new ReviewQueue(1);
+    const first = job('same', 'g1');
+    const again = job('same', 'g2');
+    queue.enqueue(first.job);
+    expect(queue.enqueue(again.job)).toEqual({ state: 'duplicate' });
+    expect(again.started).not.toHaveBeenCalled();
+  });
+
   it('never runs two jobs of one group together, without blocking other groups', async () => {
     const queue = new ReviewQueue(3);
     const a1 = job('a1', 'child-a');

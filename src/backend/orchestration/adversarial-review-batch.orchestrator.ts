@@ -77,6 +77,8 @@ type JobResult =
 interface BatchState {
   id: string;
   parentWorkspaceId: string;
+  /** One line per PR that was not queued (skipped or already active), for the rollup. */
+  notQueued: string[];
   total: number;
   results: Array<{
     child: ReviewableChild;
@@ -96,31 +98,36 @@ export function createChildReviewBatchRunner(
   async function reportJob(batch: BatchState, entry: BatchState['results'][number]) {
     batch.results.push(entry);
     const last = batch.results.length === batch.total;
+    if (batch.total > 1) {
+      // Quiet, replaceable per-PR progress; the rollup below is what wakes the parent.
+      await mailParent(batch, {
+        parentWorkspaceId: batch.parentWorkspaceId,
+        source: toSource(entry.child),
+        subject: `Adversarial review: ${labelOf(entry)}`,
+        kind: 'PROGRESS',
+        taskKey: `adversarial-review:${entry.prId}`,
+        message: describeEntry(entry),
+      });
+    }
+    if (last) {
+      await mailParent(batch, {
+        parentWorkspaceId: batch.parentWorkspaceId,
+        source: toSource(entry.child),
+        subject: rollupSubject(batch),
+        kind: 'COMPLETION',
+        taskKey:
+          batch.total === 1
+            ? `adversarial-review:${entry.prId}`
+            : `adversarial-review-batch:${batch.id}`,
+        message: describeRollup(batch),
+      });
+    }
+  }
+
+  /** A failed mail must never stop the next one, so each send has its own guard. */
+  async function mailParent(batch: BatchState, mail: ChildReviewMail) {
     try {
-      if (batch.total > 1) {
-        // Quiet, replaceable per-PR progress; the rollup below is what wakes the parent.
-        await deps.sendParentMail({
-          parentWorkspaceId: batch.parentWorkspaceId,
-          source: toSource(entry.child),
-          subject: `Adversarial review: ${labelOf(entry)}`,
-          kind: 'PROGRESS',
-          taskKey: `adversarial-review:${entry.prId}`,
-          message: describeEntry(entry),
-        });
-      }
-      if (last) {
-        await deps.sendParentMail({
-          parentWorkspaceId: batch.parentWorkspaceId,
-          source: toSource(entry.child),
-          subject: rollupSubject(batch),
-          kind: 'COMPLETION',
-          taskKey:
-            batch.total === 1
-              ? `adversarial-review:${entry.prId}`
-              : `adversarial-review-batch:${batch.id}`,
-          message: describeRollup(batch),
-        });
-      }
+      await deps.sendParentMail(mail);
     } catch (error) {
       logger.warn('Failed to mail adversarial review outcome to parent', {
         parentWorkspaceId: batch.parentWorkspaceId,
@@ -201,6 +208,7 @@ export function createChildReviewBatchRunner(
     const batch: BatchState = {
       id: randomUUID(),
       parentWorkspaceId: input.parentWorkspaceId,
+      notQueued: rows.filter((row) => !jobs.some((job) => job.row === row)).map(describeNotQueued),
       total: jobs.length,
       results: [],
     };
@@ -210,6 +218,10 @@ export function createChildReviewBatchRunner(
         group: child.id,
         run: () => runJob(batch, child, pr),
       });
+      if (placement.state === 'duplicate') {
+        row.status = 'already_active';
+        continue;
+      }
       row.status = 'queued';
       row.queuePosition = placement.state === 'running' ? 0 : placement.position;
     }
@@ -302,6 +314,11 @@ function describeEntry(entry: BatchState['results'][number]): string {
   }
 }
 
+function describeNotQueued(row: ChildReviewRow): string {
+  const label = row.prNumber === null ? '' : ` #${row.prNumber}`;
+  return `${row.childName}${label}: ${row.status === 'already_active' ? 'already queued or running' : `skipped, ${row.reason ?? 'not eligible'}`}`;
+}
+
 function classify(result: JobResult): 'reviewed' | 'failed' | 'skipped' {
   if (result.kind === 'already_active' || result.kind === 'skipped') {
     return 'skipped';
@@ -327,7 +344,10 @@ function describeRollup(batch: BatchState): string {
     `Adversarial review finished for ${batch.total} pull request${batch.total === 1 ? '' : 's'}.`,
     '',
     ...lines,
+    ...(batch.notQueued.length > 0
+      ? ['', 'Not reviewed in this batch:', ...batch.notQueued.map((line) => `- ${line}`)]
+      : []),
     '',
-    'Reviews are posted on the PRs, and each child receives its findings in its own conversation. Do not start another review unless the user asks.',
+    'Findings from reviews posted to GitHub reach each child in its own conversation. Do not start another review unless the user asks.',
   ].join('\n');
 }

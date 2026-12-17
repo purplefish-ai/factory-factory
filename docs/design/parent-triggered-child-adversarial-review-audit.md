@@ -1,8 +1,11 @@
 # Parent-triggered adversarial review of child workspaces: audit
 
-> **Status:** Findings, 2026-12-16. Audited at `89713a637` on `main`. This
-> records what exists and what does not; it does not select work. The fix is the
-> already-written proposal
+> **Status:** Findings, 2026-12-16, audited at `89713a637` on `main`, before the
+> first slice below was built. The Problem, Answer, Evidence and Gaps sections
+> describe that commit, not the code after this change; see
+> [Implementation status](#implementation-status) for what has since landed.
+> This records what existed and what did not; it does not select work. The fix
+> is the already-written proposal
 > [Adversarial review across child workspaces](child-workspace-adversarial-review.md),
 > with the changes listed under [Recommendation](#recommendation).
 
@@ -25,8 +28,10 @@ Built in the first slice (branch
   `run_child_adversarial_reviews`. The run tool is offered and callable only in
   `followup` chats, so Ratchet, scheduled, event-driven and review sessions
   never see it. The MCP launch context now carries the session workflow.
-- The MCP path needs no new grant: `createChild`, also a
-  `trustedLocalProcedure`, is already called the same way.
+- The MCP path reuses the existing pattern: `createChild`, also a
+  `trustedLocalProcedure`, is already called the same way without a token. The
+  new call is not yet exercised end to end against a real server; the MCP tests
+  use a stub.
 
 Not built yet: the Admin setting for the concurrency limit, the **Review
 children** button, per-child agent and review status in `listChildren`, and the
@@ -42,13 +47,13 @@ codebase.
 
 ## Answer
 
-**The capability is not in the codebase, and it never was.** What shipped is the
-single-PR review and the checkout-context fix. The parent-triggered batch review
-and its completion feedback were designed and documented, then never
-implemented. The likely source of the memory that it was built is the design doc
-itself: it is long, specific and written in the present tense ("the parent agent
-gets a new MCP tool"), and the work it was written for (#3079, #3080) landed
-only its step 1.
+**At `89713a637` the capability was not in the codebase, and never had been.**
+What shipped is the single-PR review and the checkout-context fix. The
+parent-triggered batch review and its completion feedback were designed and
+documented, then never implemented. The likely source of the memory that it was
+built is the design doc itself: it is long, specific and written in the present
+tense ("the parent agent gets a new MCP tool"), and the work it was written for
+(#3079, #3080) landed only its step 1.
 
 ### Evidence
 
@@ -56,8 +61,8 @@ only its step 1.
   and any "review children" UI string appear **only in design-doc commits**
   (`32cebf6a8`, `b2d1733f4`, `373c49426`, `6ccc45649`). `git log --all -S` finds
   no commit that adds them to source on any branch.
-- `docs/design/README.md` and the doc's own header both say step 1 is the only
-  step implemented.
+- At that commit, `docs/design/README.md` and the doc's own header both said
+  step 1 was the only step implemented.
 - The parent's MCP tools are exactly `list_projects`, `spawn_child_workspace`,
   `send_message_to_child` and `archive_child_workspace`
   (`src/backend/mcp/workspace-mcp-server.ts:67-165`, array at `:158`). Every
@@ -204,13 +209,15 @@ this audit:
    and also fixes finding 4. A review that produces no findings should return
    `failed` or `no_output`, not nothing. Parent mail must report these, not only
    successes.
-2. **Ship a thin vertical slice before the queue.** Steps 3 to 5 (queue, batch,
-   mail) are large. The smallest change that makes the feature real is: a batch
-   orchestrator that calls the existing trigger per PR, a parent-only
+2. **Ship a thin vertical slice, with the concurrency limit in it.** The queue
+   and mail steps are large, but an unbounded batch is the main operational
+   risk, so the smallest change that makes the feature real is: a batch
+   orchestrator that calls the existing trigger per PR through a small queue
+   (global limit, one review per child), a parent-only
    `run_child_adversarial_reviews` tool with an optional `childWorkspaceIds` and
-   optional `prIds` list, and one `CHILD_TO_PARENT` mail per PR on completion.
-   Add the global concurrency limit after, in the same release cycle, since an
-   unbounded batch is the main operational risk.
+   optional `prIds` list, and `CHILD_TO_PARENT` mail on completion. Only the
+   Admin setting for the limit follows later; the limit itself ships with the
+   batch, as the Downsides table requires.
 3. **Add targeting, which the proposal states only loosely.** "Every PR or
    chosen PRs" should be explicit: `list_child_workspaces` returns PR IDs, and
    the tool accepts child IDs, PR IDs, or neither (all). Expansion of children
@@ -219,18 +226,17 @@ this audit:
 
 ### Open questions
 
-- **MCP authorization.** Existing parent tools call tRPC through
-  `callTrpcMutation` without a bearer token. `adversarialReview.trigger` is a
-  `trustedLocalProcedure`. Confirm the MCP path satisfies
-  `assertTrustedLocalContext` (or give the new procedure the same grant the
-  spawn path uses) before building on it. This audit did not execute the call.
+- **MCP authorization (resolved by pattern, not yet by a live run).** Existing
+  parent tools call tRPC through `callTrpcMutation` without a bearer token, and
+  `createChild` is a `trustedLocalProcedure` called that way, so the new
+  `triggerForChildren` procedure follows the same path. Confirm with one real
+  batch before relying on it.
 - **Who is mailed.** Mail goes to the parent that requested the batch. Decide
   whether a review a user starts from a child's own UI should also notify its
   parent. The proposal says no.
-- **Tool gating.** The proposal limits the tool to `followup` chat sessions so
-  automated sessions cannot trigger reviews. The MCP launch context does not
-  carry the session workflow today, so this needs a plumbing change, not only a
-  tool definition.
+- **Tool gating (done).** The tool is limited to `followup` chat sessions. The
+  MCP launch context now carries the session workflow; a history attach passes
+  `followup`, since that is what the session becomes once it commits.
 - **Re-review loops.** With Ratchet on, review findings trigger fixes, and a
   parent agent re-reviewing unprompted has no stopping point. The proposal
   handles this with tool-description guidance. Decide whether a per-PR cooldown

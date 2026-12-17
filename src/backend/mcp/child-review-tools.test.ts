@@ -11,12 +11,19 @@ describe('formatChildList', () => {
         kanbanColumn: 'WORKING',
         prs: [{ id: 'pr1', url: 'https://github.com/o/r/pull/4', number: 4, state: 'OPEN' }],
       },
-      { id: 'c2', name: 'docs', projectName: 'proj', prs: [] },
+      { id: 'c2', name: 'docs', projectName: 'proj', kanbanColumn: null, prs: [] },
+      {
+        id: 'c3',
+        name: 'x',
+        projectName: 'proj',
+        prs: [{ id: 'pr9', url: 'https://example.com/pr', number: null, state: 'OPEN' }],
+      },
     ]);
     expect(text).toContain('api (id: c1, project: proj, board: WORKING)');
     expect(text).toContain('#4 open (prId: pr1)');
     expect(text).toContain('docs (id: c2');
     expect(text).toContain('no pull requests');
+    expect(text).toContain('  - open (prId: pr9) https://example.com/pr');
   });
 
   it('reports an unexpected response instead of throwing', () => {
