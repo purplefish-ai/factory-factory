@@ -758,3 +758,30 @@ it('round trips the archive checkpoint and conservatively restores backups witho
     });
   }
 });
+
+it('exports no runtime ownership and keeps the live record intact', async () => {
+  const evidence = {
+    runtimeOwnerId: 'owner',
+    runtimeIncarnationId: 'incarnation',
+    runtimeStartedAt: 'start',
+    runtimeGroupId: 765_434,
+    runtimeBlockReason: 'held',
+  };
+  await db.prisma.agentSession.update({ where: { id: 'main' }, data: evidence });
+  const exported = await dataBackupService.exportData('test');
+  for (const name of Object.keys(evidence)) {
+    expect(exported.data.agentSessions[0]).not.toHaveProperty(name);
+  }
+  expect(await db.prisma.agentSession.findUnique({ where: { id: 'main' } })).toMatchObject(
+    evidence
+  );
+  await clearIntegrationDatabase(db.prisma);
+  await dataBackupService.importData(exported);
+  expect(await db.prisma.agentSession.findUnique({ where: { id: 'main' } })).toMatchObject({
+    runtimeOwnerId: null,
+    runtimeIncarnationId: null,
+    runtimeStartedAt: null,
+    runtimeGroupId: null,
+    runtimeBlockReason: null,
+  });
+});

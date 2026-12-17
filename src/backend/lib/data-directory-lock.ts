@@ -38,6 +38,11 @@ function startedAt(pid: number): string | undefined {
     }
     throw error;
   }
+  // A live Windows PID conservatively blocks takeover even if the OS reused
+  // it. There is no POSIX ps here, and we never signal the recorded process.
+  if (process.platform === 'win32') {
+    return 'win32-live';
+  }
   // Unreadable process state is never evidence of death. Fix locale and time
   // zone so a launcher and its successor compare the same representation.
   const start = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'lstart='], {

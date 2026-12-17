@@ -1,4 +1,6 @@
-import type { ChildProcess } from 'node:child_process';
+import { type ChildProcess, execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { parseLinuxStat } from './worktree-process-sweep';
 type OwnedProcessGroup = { child: ChildProcess; ownedProcessGroup?: number };
 
 /** Proves only disappearance of the currently owned local group, never external effects. */
@@ -12,7 +14,7 @@ export async function stopOwnedProcessGroup(
   } = {}
 ): Promise<'LOCAL_RUNTIME_GROUP_STOPPED' | 'UNKNOWN'> {
   const groupPid = ownedGroupPid(handle, options.platform ?? process.platform);
-  if (!groupPid) {
+  if (!groupPid || !Number.isSafeInteger(groupPid)) {
     return 'UNKNOWN';
   }
   const signal = options.signal ?? ((target, value) => process.kill(target, value));
@@ -93,4 +95,38 @@ async function waitForGroupDisappearance(
       setTimeout(resolve, Math.min(20, Math.max(1, deadline - Date.now())))
     );
   }
+}
+
+/** Verify the child leads its own group on registration. The start label is diagnostic only. */
+export function readGroupIdentity(pid: number): string | undefined {
+  if (!Number.isSafeInteger(pid) || pid <= 1) {
+    return undefined;
+  }
+  try {
+    if (process.platform === 'linux') {
+      const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+      const fields = stat
+        .slice(stat.lastIndexOf(')') + 1)
+        .trim()
+        .split(/\s+/);
+      const start = parseLinuxStat(stat)?.startedAt;
+      if (start && fields[0] !== 'Z' && Number(fields[2]) === pid) {
+        return `${readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim()}:${start}`;
+      }
+    }
+    if (process.platform === 'darwin') {
+      const output = execFileSync('/bin/ps', ['-p', String(pid), '-o', 'pgid=,stat=,lstart='], {
+        encoding: 'utf8',
+        env: { LC_ALL: 'C', TZ: 'UTC' },
+        timeout: 5000,
+      });
+      const match = /^\s*(\d+)\s+(\S+)\s+(.+?)\s*$/.exec(output);
+      if (Number(match?.[1]) === pid && !match?.[2]?.startsWith('Z')) {
+        return match?.[3];
+      }
+    }
+  } catch {
+    // A vanished or unreadable leader cannot be registered.
+  }
+  return undefined;
 }

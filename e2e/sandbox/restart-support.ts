@@ -302,6 +302,11 @@ const sessionRowSchema = z.object({
   status: z.string(),
   providerSessionId: z.string().nullable(),
   providerProcessPid: z.number().nullable(),
+  runtimeGroupId: z.number().nullable(),
+  runtimeStartedAt: z.string().nullable(),
+  runtimeOwnerId: z.string().nullable(),
+  runtimeIncarnationId: z.string().nullable(),
+  runtimeBlockReason: z.string().nullable(),
 });
 const terminalRowSchema = z.object({
   status: z.string(),
@@ -404,7 +409,7 @@ export function sessionRows(sandbox: Sandbox, workspaceId: string) {
       withDatabase(sandbox, (database) =>
         database
           .prepare(
-            'SELECT status, providerSessionId, providerProcessPid FROM AgentSession WHERE workspaceId = ? ORDER BY createdAt'
+            'SELECT status, providerSessionId, providerProcessPid, runtimeGroupId, runtimeStartedAt, runtimeOwnerId, runtimeIncarnationId, runtimeBlockReason FROM AgentSession WHERE workspaceId = ? ORDER BY createdAt'
           )
           .all(workspaceId)
       )

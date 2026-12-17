@@ -34,9 +34,13 @@ const startup = vi.hoisted(() => {
 vi.mock('./lib/data-directory-lock', () => ({
   acquireDataOwner: async () => ({ publish: startup.publish }),
 }));
+vi.mock('./services/session', () => ({
+  prepareRuntimeOwnership: async () => ({}),
+}));
 vi.mock('./app-context', () => ({
   createApplication: () => ({
     services: {
+      acpRuntimeManager: { configureDataOwner: vi.fn() },
       createLogger: () => ({ warn: startup.warn, error: startup.logError }),
       serverInstanceService: { setInstance: vi.fn() },
     },

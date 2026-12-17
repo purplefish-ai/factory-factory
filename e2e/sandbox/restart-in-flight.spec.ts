@@ -176,8 +176,21 @@ test('work in flight when the server is killed, and what the restarted server ma
   expect(run).toMatchObject({ status: 'RUNNING', pid: expect.any(Number) });
   const [heronTerminal] = terminalRows(sandbox, heron);
   expect(heronTerminal?.pid).toEqual(expect.any(Number));
-  expect(sessionRows(sandbox, heron)).toEqual([expect.objectContaining({ status: 'RUNNING' })]);
-  expect(sessionRows(sandbox, plover)).toEqual([expect.objectContaining({ status: 'RUNNING' })]);
+  const agents = [heron, plover].map((workspace) => {
+    const [agent] = sessionRows(sandbox, workspace);
+    expect(agent).toMatchObject({
+      status: 'RUNNING',
+      runtimeGroupId: expect.any(Number),
+      runtimeOwnerId: expect.any(String),
+      runtimeIncarnationId: expect.any(String),
+      runtimeStartedAt: expect.any(String),
+      runtimeBlockReason: null,
+    });
+    if (!agent?.runtimeGroupId) {
+      throw new Error('Runtime group was not registered');
+    }
+    return { workspace, group: agent.runtimeGroupId };
+  });
   const worktrees = Object.fromEntries(
     (
       [
@@ -196,9 +209,34 @@ test('work in flight when the server is killed, and what the restarted server ma
   const killedAt = new Date().toISOString();
   await killBackend('SIGKILL');
   await reportProcesses('Still alive at once after the kill', survivorsOf(killed));
-  // Each Codex ACP adapter outlives the backend for a few seconds (about 3 s in CI: it interrupts
-  // its turn on the way out); the Codex app-servers end with it. What stays after that is not
-  // owned by anyone. The run script and the setup script outlive the server. So do the shells on
+  // Restart immediately, without waiting for the old adapters to quit on their own.
+  await restartBackend();
+  for (const { workspace, group } of agents) {
+    // Darwin can report EPERM briefly while a group is being reaped.
+    await expect
+      .poll(
+        () => {
+          try {
+            process.kill(-group, 0);
+            return false;
+          } catch (error) {
+            return (error as NodeJS.ErrnoException).code === 'ESRCH';
+          }
+        },
+        { timeout: 10_000 }
+      )
+      .toBe(true);
+    expect(sessionRows(sandbox, workspace)).toMatchObject([
+      {
+        runtimeGroupId: null,
+        runtimeOwnerId: null,
+        runtimeIncarnationId: null,
+        runtimeStartedAt: null,
+        runtimeBlockReason: null,
+      },
+    ]);
+  }
+  // The run script and the setup script outlive the server. So do the shells on
   // Linux: the setup script started after Heron's and Plover's terminals and holds them open.
   // Curlew's terminal opens with its page, which can come before or after its setup starts, so on
   // Linux its shell survives only in the first case and is left out. Polled, so that a short-lived
@@ -221,7 +259,6 @@ test('work in flight when the server is killed, and what the restarted server ma
     });
   await reportProcesses('Still alive once the adapters have exited', survivorsOf(killed));
 
-  await restartBackend();
   const { step, finish } = stepRunner();
   // Heron's page, unless a failed step left the page elsewhere.
   const onHeron = async () => {

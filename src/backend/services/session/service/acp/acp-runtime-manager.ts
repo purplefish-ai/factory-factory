@@ -12,6 +12,7 @@ import type {
   SubagentReadResult,
 } from '@/shared/acp-protocol/subagents';
 import { AcpClientFactory } from './acp-client-factory';
+import type { RuntimeOwnership } from './acp-owned-group';
 import type { AcpProcessHandle } from './acp-process-handle';
 import type { AcpPromptObservation } from './acp-prompt-controller';
 import { AcpPromptController } from './acp-prompt-controller';
@@ -56,6 +57,50 @@ type AcpPromptGuard = {
 };
 
 export class AcpRuntimeManager {
+  private dataOwner?: RuntimeOwnership;
+
+  configureDataOwner(owner: RuntimeOwnership) {
+    this.dataOwner = owner;
+    this.clientFactory.configureDataOwner(owner);
+  }
+
+  async ensureExclusiveRuntime(sessionId: string): Promise<'available' | 'busy' | 'unverified'> {
+    if (!this.dataOwner) {
+      return 'unverified';
+    }
+    if (
+      this.supervisor.hasClientCreationOperation(sessionId) ||
+      this.supervisor.isStopInProgress(sessionId) ||
+      this.supervisor.getBrowseClient(sessionId)
+    ) {
+      return 'busy';
+    }
+    return this.dataOwner.ensureExclusive(sessionId);
+  }
+
+  getRuntimeIdentity(sessionId: string) {
+    const owner = this.dataOwner;
+    const handle = this.supervisor.getClient(sessionId);
+    if (!owner || !handle) {
+      return null;
+    }
+    const runtimeIncarnationId = this.supervisor.getRuntimeIncarnation(sessionId, handle);
+    return {
+      ownerId: owner.id,
+      runtimeIncarnationId,
+      assertCurrent: () => {
+        owner.assertCurrent();
+        if (
+          this.supervisor.getClient(sessionId) !== handle ||
+          this.supervisor.isStopInProgress(sessionId) ||
+          this.supervisor.getRuntimeIncarnation(sessionId, handle) !== runtimeIncarnationId
+        ) {
+          throw new Error('The agent runtime is no longer current.');
+        }
+      },
+    };
+  }
+
   /** Reads only an installed live runtime; never starts one to obtain identity. */
   getRuntimeSource(sessionId: string): ProviderSource | null {
     const handle = this.supervisor.getClient(sessionId);
@@ -305,6 +350,7 @@ export class AcpRuntimeManager {
     }
     const providerSessionId = handle.acpSessionId;
     const assertCurrent = () => {
+      this.dataOwner?.assertCurrent();
       if (
         this.supervisor.getClient(sessionId) !== handle ||
         this.supervisor.isStopInProgress(sessionId) ||
@@ -379,6 +425,7 @@ export class AcpRuntimeManager {
     options?: AcpSteeringOptions
   ) {
     try {
+      this.dataOwner?.assertCurrent();
       return await steerAcpPrompt(handle, prompt, options);
     } catch (error) {
       if (error instanceof AcpSteeringTimeoutError && options?.preserveRuntimeOnTimeout) {
