@@ -49,12 +49,13 @@ let setHostAttachments: React.Dispatch<React.SetStateAction<MessageAttachment[]>
 // Mirrors the workspace composer: attachments live in the parent's state.
 function Host({ withClipboard }: { withClipboard: boolean }) {
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
+  const [draft, setDraft] = useState(withClipboard ? 'Send this draft' : undefined);
   latestAttachments = attachments;
   setHostAttachments = setAttachments;
   return (
     <ChatInput
-      onSend={vi.fn()}
-      value={withClipboard ? 'Send this draft' : undefined}
+      onSend={() => setDraft('')}
+      value={draft}
       capabilities={{
         ...EMPTY_CHAT_BAR_CAPABILITIES,
         attachments: { enabled: withClipboard, kinds: ['image'] },

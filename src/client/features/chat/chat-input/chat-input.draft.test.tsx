@@ -142,6 +142,9 @@ describe('ChatInput drafts', () => {
       expect(view.action('Stop agent')).toBeNull();
       await act(() => view.action('Queue message')?.click());
       expect(view.onSend).toHaveBeenCalledWith('Next message');
+      // Only the parent can clear the draft, once the local save has committed.
+      expect(view.textarea().value).toBe('  Next message');
+      await view.render('');
       expect(view.textarea().value).toBe('');
       expect(view.action('Stop agent')).not.toBeNull();
 

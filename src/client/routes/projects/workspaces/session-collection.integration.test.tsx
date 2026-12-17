@@ -11,10 +11,14 @@ import { MemoryRouter } from 'react-router';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
+import { discardPendingSession } from '@/client/features/chat/pending-submission-storage';
 import { useSelectedSessionId } from '@/client/routes/projects/workspaces/use-selected-session-id';
 import { useSessionManagement } from '@/client/routes/projects/workspaces/use-workspace-detail';
 import { waitForCheck } from '@/test-utils/react-act';
 
+vi.mock('@/client/features/chat/pending-submission-storage', () => ({
+  discardPendingSession: vi.fn(async () => undefined),
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
 interface Commands {
@@ -425,6 +429,7 @@ describe('workspace chat session collection', () => {
     await view.get().close('unknown');
     await view.get().close('a2');
     await waitForCheck(() => expect(view.pending).toHaveLength(1));
+    expect(discardPendingSession).not.toHaveBeenCalled();
     expect(view.get().selected).toBe('a1');
     view.rosters.set('a', [{ id: 'a1', name: 'Chat 2' }]);
     view.pending[0]?.resolve({ success: true });
@@ -439,6 +444,7 @@ describe('workspace chat session collection', () => {
     await waitForCheck(() => expect(view.cache('a')).toEqual([{ id: 'a1', name: 'Chat 2' }]));
     view.render('a');
     expect(toast.error).not.toHaveBeenCalled();
+    expect(discardPendingSession).toHaveBeenCalledExactlyOnceWith('a2');
     await view.get().close('a1');
     await waitForCheck(() => expect(view.get().selected).toBeNull());
     expect(view.requests.filter((r) => r.path === 'session.deleteSession')).toHaveLength(2);
