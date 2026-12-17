@@ -45,7 +45,6 @@ import { buildWebSocketUrl } from '@/lib/websocket-config';
 import {
   type SnapshotChangedMessage,
   type SnapshotFullMessage,
-  type SnapshotRemovedMessage,
   type SnapshotServerMessage,
   SnapshotServerMessageSchema,
   type WorkspaceSnapshotEntry,
@@ -167,11 +166,7 @@ function invalidateForUnknownWorkspaces(
 ): void {
   const introduced = entriesToCheck.filter(
     (entry) =>
-      !(
-        alreadyInvalidated.has(entry.workspaceId) ||
-        knownWorkspaceIds.has(entry.workspaceId) ||
-        isCompleteWorkspaceSnapshot(entry)
-      )
+      !(alreadyInvalidated.has(entry.workspaceId) || knownWorkspaceIds.has(entry.workspaceId))
   );
   if (introduced.length === 0) {
     return;
@@ -220,8 +215,7 @@ function healReadyWorktreePaths(
       entry.status === 'READY' &&
       knownWorkspaceIds.has(entry.workspaceId) &&
       !repairedWorkspaceIds.has(entry.workspaceId) &&
-      !cachedById.get(entry.workspaceId)?.worktreePath &&
-      !isCompleteWorkspaceSnapshot(entry)
+      !cachedById.get(entry.workspaceId)?.worktreePath
   );
   if (!missingPaths.length) {
     return;
@@ -249,98 +243,48 @@ function healReadyWorktreePaths(
   );
 }
 
-function applySnapshotFullMessage(
+// Full and incremental entries follow the same merge and metadata repair rules.
+// Only a full baseline can remove absent rows or silently seed pending requests.
+function applySnapshotEntries(
   utils: TrpcUtils,
   details: ProjectWorkspaceDetailTransitions,
-  message: SnapshotFullMessage,
+  message: SnapshotFullMessage | SnapshotChangedMessage,
   pendingRequests: Map<string, PendingRequestType>,
-  alreadyInvalidated: Set<string>,
-  repairedWorktreePaths: Set<string>,
+  repairs: { metadata: Set<string>; paths: Set<string> },
   reconciler: ProjectWorkspaceCacheReconciler,
   connection: WorkspaceConnection
 ): void {
-  const entries = message.entries;
-
-  seedPendingRequests(pendingRequests, entries);
-
+  const full = message.type === 'snapshot_full';
+  const projectId = full ? message.projectId : message.entry.projectId;
+  const entries = full ? message.entries : [message.entry];
+  if (full) {
+    seedPendingRequests(pendingRequests, entries);
+  } else {
+    maybeTriggerPendingRequestAttention(pendingRequests, message.entry);
+  }
   const knownWorkspaceIds = new Set(
-    (
-      utils.workspace.listForProject.getData({ projectId: message.projectId })?.workspaces ?? []
-    ).map((w) => w.id)
+    utils.workspace.listForProject.getData({ projectId })?.workspaces.map((row) => row.id)
   );
-
-  details.resetDepartures(entries, knownWorkspaceIds);
+  if (full) {
+    details.resetDepartures(entries, knownWorkspaceIds);
+  }
   reconciler.apply(connection, message);
 
-  invalidateForUnknownWorkspaces(
-    utils,
-    reconciler,
-    message.projectId,
-    entries,
-    knownWorkspaceIds,
-    alreadyInvalidated
-  );
-
-  healReadyWorktreePaths(
-    utils,
-    message.projectId,
-    entries,
-    knownWorkspaceIds,
-    repairedWorktreePaths
-  );
-
+  const incomplete = entries.filter((entry) => !isCompleteWorkspaceSnapshot(entry));
+  if (incomplete.length) {
+    invalidateForUnknownWorkspaces(
+      utils,
+      reconciler,
+      projectId,
+      incomplete,
+      knownWorkspaceIds,
+      repairs.metadata
+    );
+    healReadyWorktreePaths(utils, projectId, incomplete, knownWorkspaceIds, repairs.paths);
+  }
   for (const entry of entries) {
     details.mergeLive(entry);
   }
-}
-
-function applySnapshotChangedMessage(
-  utils: TrpcUtils,
-  details: ProjectWorkspaceDetailTransitions,
-  projectId: string,
-  message: SnapshotChangedMessage,
-  pendingRequests: Map<string, PendingRequestType>,
-  alreadyInvalidated: Set<string>,
-  repairedWorktreePaths: Set<string>,
-  reconciler: ProjectWorkspaceCacheReconciler,
-  connection: WorkspaceConnection
-): void {
-  const entry = message.entry;
-
-  maybeTriggerPendingRequestAttention(pendingRequests, entry);
-
-  const knownWorkspaceIds = new Set(
-    (utils.workspace.listForProject.getData({ projectId })?.workspaces ?? []).map((w) => w.id)
-  );
-
-  reconciler.apply(connection, message);
-
-  invalidateForUnknownWorkspaces(
-    utils,
-    reconciler,
-    projectId,
-    [entry],
-    knownWorkspaceIds,
-    alreadyInvalidated
-  );
-
-  healReadyWorktreePaths(utils, projectId, [entry], knownWorkspaceIds, repairedWorktreePaths);
-
-  details.mergeLive(entry);
-}
-
-function applySnapshotRemovedMessage(
-  details: ProjectWorkspaceDetailTransitions,
-  message: SnapshotRemovedMessage,
-  pendingRequests: Map<string, PendingRequestType>,
-  reconciler: ProjectWorkspaceCacheReconciler,
-  connection: WorkspaceConnection
-): void {
-  pendingRequests.delete(message.workspaceId);
-
-  reconciler.apply(connection, message);
-
-  details.remove(message.workspaceId);
 }
 
 // =============================================================================
@@ -369,8 +313,7 @@ export function useProjectSnapshotSync(projectId: string | undefined): void {
   // Caps the unknown-workspace invalidation (see invalidateForUnknownWorkspaces)
   // at one refetch per workspace id, so a burst of snapshot messages for the
   // same newly-introduced workspace doesn't trigger a refetch storm.
-  const invalidatedForUnknownWorkspaceRef = useRef<Set<string>>(new Set());
-  const repairedWorktreePathsRef = useRef<Set<string>>(new Set());
+  const repairs = useRef({ metadata: new Set<string>(), paths: new Set<string>() });
   const detailTransitionsRef = useRef(createWorkspaceDetailTransitionScope());
 
   const lifecycle = useMemo(
@@ -480,52 +423,29 @@ export function useProjectSnapshotSync(projectId: string | undefined): void {
         fallbackToHttp();
         return;
       }
-      switch (message.type) {
-        case 'snapshot_full': {
-          applySnapshotFullMessage(
-            utils,
-            lifecycle.details,
-            message,
-            previousPendingRequestsRef.current,
-            invalidatedForUnknownWorkspaceRef.current,
-            repairedWorktreePathsRef.current,
-            reconciler,
-            connection
-          );
-          lifecycle.awaitingBaseline = false;
-          lifecycle.fellBack = false;
-          if (baselineProjectsRef.current.has(message.projectId)) {
-            healWorkspaceCachesAfterReconnect(utils, queryClient, message);
-          } else {
-            baselineProjectsRef.current.add(message.projectId);
-          }
-          break;
-        }
-
-        case 'snapshot_changed': {
-          applySnapshotChangedMessage(
-            utils,
-            lifecycle.details,
-            projectId,
-            message,
-            previousPendingRequestsRef.current,
-            invalidatedForUnknownWorkspaceRef.current,
-            repairedWorktreePathsRef.current,
-            reconciler,
-            connection
-          );
-          break;
-        }
-
-        case 'snapshot_removed': {
-          applySnapshotRemovedMessage(
-            lifecycle.details,
-            message,
-            previousPendingRequestsRef.current,
-            reconciler,
-            connection
-          );
-          break;
+      const pending = previousPendingRequestsRef.current;
+      if (message.type === 'snapshot_removed') {
+        pending.delete(message.workspaceId);
+        reconciler.apply(connection, message);
+        lifecycle.details.remove(message.workspaceId);
+        return;
+      }
+      applySnapshotEntries(
+        utils,
+        lifecycle.details,
+        message,
+        pending,
+        repairs.current,
+        reconciler,
+        connection
+      );
+      if (message.type === 'snapshot_full') {
+        lifecycle.awaitingBaseline = false;
+        lifecycle.fellBack = false;
+        if (baselineProjectsRef.current.has(message.projectId)) {
+          healWorkspaceCachesAfterReconnect(utils, queryClient, message);
+        } else {
+          baselineProjectsRef.current.add(message.projectId);
         }
       }
     },

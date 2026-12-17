@@ -164,12 +164,14 @@ function projectLegacyPRState(entry: WorkspaceSnapshotEntry, prs: WorkspacePullR
 /** The snapshot-backed half of a list row, shared with the detail cache. */
 function projectSnapshotToLiveFields(
   entry: WorkspaceSnapshotEntry,
-  hasLegacyPR: boolean,
   existing?: Pick<ProjectWorkspace, 'prs' | 'createdAt' | 'initQueuePosition'>
 ) {
+  const complete = isCompleteWorkspaceSnapshot(entry);
+  const hasLegacyPR = !(complete || entry.prs?.length) && Boolean(entry.prUrl);
   const prs = hasLegacyPR ? projectSnapshotPRs(entry, existing?.prs ?? []) : (entry.prs ?? []);
+  const legacy = hasLegacyPR ? projectLegacyPRState(entry, prs) : undefined;
   const createdAt = new Date(entry.createdAt);
-  return {
+  const liveFields = {
     id: entry.workspaceId,
     projectId: entry.projectId,
     name: entry.name,
@@ -184,7 +186,8 @@ function projectSnapshotToLiveFields(
     ...(entry.prCollectionRevision !== undefined
       ? { prCollectionRevision: entry.prCollectionRevision }
       : {}),
-    prSummary: entry.prSummary ?? deriveWorkspacePRSummary(prs, entry.ratchetEnabled),
+    prSummary:
+      legacy?.prSummary ?? entry.prSummary ?? deriveWorkspacePRSummary(prs, entry.ratchetEnabled),
     prUrl: entry.prUrl,
     prNumber: entry.prNumber,
     prState: entry.prState,
@@ -208,7 +211,12 @@ function projectSnapshotToLiveFields(
     flowPhase: entry.flowPhase,
     ciObservation: entry.ciObservation,
     statusReason: entry.statusReason,
-    ...(hasLegacyPR ? projectLegacyPRState(entry, prs) : {}),
+    ...legacy,
+  };
+  return {
+    liveFields,
+    complete,
+    prHasMergeConflict: legacy ? legacy.prSummary.hasMergeConflict : entry.hasMergeConflict,
   };
 }
 
@@ -216,23 +224,12 @@ export function projectSnapshotToWorkspace(
   entry: WorkspaceSnapshotEntry,
   existing?: ProjectWorkspace
 ): ProjectWorkspace {
-  const complete = isCompleteWorkspaceSnapshot(entry);
-  const hasLegacyPR = !(complete || entry.prs?.length) && Boolean(entry.prUrl);
-  const liveFields = projectSnapshotToLiveFields(entry, hasLegacyPR, existing);
-  if (complete && entry.summaryVersion === 1) {
-    return {
-      ...mutationOnlyFieldDefaults(),
-      ...existing,
-      ...liveFields,
-      ...projectWorkspaceSnapshotMetadata(entry),
-      gitStats: entry.gitStats,
-      lastActivityAt: entry.lastActivityAt,
-    };
-  }
+  const { liveFields, complete } = projectSnapshotToLiveFields(entry, existing);
   return {
     ...mutationOnlyFieldDefaults(),
     ...existing,
     ...liveFields,
+    ...(complete && entry.summaryVersion === 1 ? projectWorkspaceSnapshotMetadata(entry) : {}),
     gitStats: entry.gitStats,
     lastActivityAt: entry.lastActivityAt,
   };
@@ -246,15 +243,11 @@ export function mergeProjectSnapshotIntoWorkspaceDetail(
     return undefined;
   }
 
-  const complete = isCompleteWorkspaceSnapshot(entry);
-  const hasLegacyPR = !(complete || entry.prs?.length) && Boolean(entry.prUrl);
-  const liveFields = projectSnapshotToLiveFields(entry, hasLegacyPR, existing);
+  const { liveFields, prHasMergeConflict } = projectSnapshotToLiveFields(entry, existing);
   return {
     ...existing,
     ...liveFields,
-    prHasMergeConflict: hasLegacyPR
-      ? liveFields.prSummary.hasMergeConflict
-      : entry.hasMergeConflict,
+    prHasMergeConflict,
     prUpdatedAt: entry.prUpdatedAt
       ? existing.prUpdatedAt?.getTime() === new Date(entry.prUpdatedAt).getTime()
         ? existing.prUpdatedAt
