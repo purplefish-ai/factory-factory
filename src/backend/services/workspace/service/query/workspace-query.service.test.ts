@@ -238,9 +238,12 @@ describe('WorkspaceQueryService', () => {
     });
   });
 
-  it.each(['WORKING', 'IDLE'] as const)(
-    'uses the live running session for placement with activity %s',
-    async (activity) => {
+  it.each([
+    { phase: 'idle', activity: 'WORKING' },
+    { phase: 'running', activity: 'IDLE' },
+  ] as const)(
+    'keeps the workspace working with phase $phase and activity $activity',
+    async ({ phase, activity }) => {
       mockFindByProjectIdWithSessions.mockResolvedValue([
         {
           ...makeWorkspaceRow('w-live', null),
@@ -248,7 +251,7 @@ describe('WorkspaceQueryService', () => {
         },
       ]);
       mockGetRuntimeSnapshot.mockReturnValue({
-        phase: 'running',
+        phase,
         processState: 'alive',
         activity,
         updatedAt: '2026-01-01T00:00:00.000Z',

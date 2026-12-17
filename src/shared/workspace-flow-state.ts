@@ -82,7 +82,11 @@ function derivePhase(
   return RATCHET_FIXING_STATES.has(ratchet) ? 'RATCHET_FIXING' : 'RATCHET_VERIFY';
 }
 
-/** PR automation can keep a card in Working independently of agent activity. */
+/**
+ * Merged and inactive PRs take precedence over CI, then ratchet state.
+ * Only CI_WAIT with ratcheting enabled animates the button. A card can
+ * stay in Working while the agent is idle.
+ */
 export function deriveWorkspaceFlowState(input: WorkspaceFlowStateInput): WorkspaceFlowState {
   const ciObservation = deriveWorkspaceCiObservation(input.prSummary?.ciStatus ?? input.prCiStatus);
   const phase = derivePhase(input, ciObservation);
