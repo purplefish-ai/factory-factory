@@ -42,16 +42,17 @@ export function createTranscriptScrollController({
     frame = null;
     port.cancelPositioning();
   };
-  const persist = () => {
-    if (disposed || phase !== 'ready') {
-      return;
-    }
-    const position = port.capturePosition(intent);
+  const commit = (position: TranscriptPosition) => {
     if (JSON.stringify(position) === JSON.stringify(committed)) {
       return;
     }
     committed = position;
     onPositionChange(position);
+  };
+  const persist = () => {
+    if (!disposed && phase === 'ready') {
+      commit(port.capturePosition(intent));
+    }
   };
   const schedule = () => {
     if (disposed || phase === 'suspended' || interacting || frame !== null || stalled) {
@@ -210,7 +211,11 @@ export function createTranscriptScrollController({
       }
       interacting = false;
       intent = 'following';
-      restore({ ...port.capturePosition(intent), intent });
+      // Following ignores coordinates. Save the choice even if navigation
+      // cancels the measurement frames before the viewport reaches the end.
+      const latest = port.capturePosition(intent);
+      commit(latest);
+      restore(latest);
     },
     dispose() {
       cancel();

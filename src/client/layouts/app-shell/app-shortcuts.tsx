@@ -14,7 +14,11 @@ import {
   type ProjectSection,
 } from '@/client/lib/project-navigation';
 import { attentionDismissal } from '@/client/lib/workspace-attention';
-import { getWorkspacePath, workspaceTargetPath } from '@/client/lib/workspace-navigation';
+import {
+  getWorkspacePath,
+  WORKSPACE_SWITCH_STATE,
+  workspaceTargetPath,
+} from '@/client/lib/workspace-navigation';
 import {
   getAdjacentWorkspaceId,
   getAdjacentAttentionTarget,
@@ -54,7 +58,7 @@ function useWorkspaceShortcuts() {
       return false;
     }
     stepFrom.current = workspace.id;
-    void navigate(getWorkspacePath(slug, workspace));
+    void navigate(getWorkspacePath(slug, workspace), { state: WORKSPACE_SWITCH_STATE });
     return true;
   };
   const hasWorkspaces = Boolean(slug) && ordered.length > 0;

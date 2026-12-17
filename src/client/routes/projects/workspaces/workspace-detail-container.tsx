@@ -22,6 +22,7 @@ import {
   isWorkspaceDoneOrMerged,
 } from '@/client/lib/workspace-archive';
 import { resolveWorkspaceFileLink } from '@/client/lib/workspace-file-links';
+import { WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { WorkspaceDetailHeaderSlot } from '@/client/routes/projects/workspaces/workspace-detail-header';
 import { isSessionSummaryWorking } from '@/shared/session-runtime';
 import { forgetResumeWorkspace } from './resume-workspace-storage';
@@ -40,11 +41,26 @@ import {
 } from './workspace-detail-container.utils';
 import { WorkspaceDetailView } from './workspace-detail-view';
 
+function linkedChatTarget(
+  params: URLSearchParams,
+  state: unknown,
+  selectedSessionId: string | null,
+  hasSavedPosition: boolean
+) {
+  if (!selectedSessionId || params.get('session') !== selectedSessionId) {
+    return {};
+  }
+  return {
+    requestId: params.get('request'),
+    messageId: state === WORKSPACE_SWITCH_STATE && hasSavedPosition ? null : params.get('message'),
+  };
+}
+
 export function WorkspaceDetailContainer() {
   const { slug = '', id: workspaceId = '' } = useParams<{ slug: string; id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { key: navigationKey } = useLocation();
+  const { key: navigationKey, state } = useLocation();
 
   const {
     workspace,
@@ -366,16 +382,12 @@ export function WorkspaceDetailContainer() {
               active={chatTabActive}
               position={persistence}
               navigationKey={navigationKey}
-              messageId={
-                searchParams.get('session') === selectedDbSessionId
-                  ? searchParams.get('message')
-                  : null
-              }
-              requestId={
-                searchParams.get('session') === selectedDbSessionId
-                  ? searchParams.get('request')
-                  : null
-              }
+              {...linkedChatTarget(
+                searchParams,
+                state,
+                selectedDbSessionId,
+                persistence.initialPosition !== null
+              )}
             />
           }
           resumeQueuedMessages={chatSession.resumeQueuedMessages}

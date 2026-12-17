@@ -19,7 +19,7 @@ import { usePersistedState } from '@/client/hooks/use-persisted-state';
 import { formatShortcut } from '@/client/lib/keyboard-shortcuts';
 import { getProjectSectionPath } from '@/client/lib/project-navigation';
 import { workspaceAction } from '@/client/lib/workspace-attention';
-import { getWorkspacePath } from '@/client/lib/workspace-navigation';
+import { getWorkspacePath, WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import {
   Command,
   CommandGroup,
@@ -334,11 +334,13 @@ export function WorkspaceSwitcher() {
     }
     navigatedRef.current = true;
     setSwitcherOpen(false);
-    void navigate(
-      item.kind === 'workspace'
-        ? getWorkspacePath(item.project.slug, item.workspace)
-        : getProjectSectionPath(item.project.slug, 'workspaces')
-    );
+    if (item.kind === 'workspace') {
+      void navigate(getWorkspacePath(item.project.slug, item.workspace), {
+        state: WORKSPACE_SWITCH_STATE,
+      });
+    } else {
+      void navigate(getProjectSectionPath(item.project.slug, 'workspaces'));
+    }
   };
 
   return (
