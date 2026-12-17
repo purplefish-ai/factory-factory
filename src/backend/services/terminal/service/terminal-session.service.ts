@@ -1,55 +1,32 @@
 import { isProcessRunning } from '@/backend/lib/process-liveness';
-import { terminalSessionAccessor } from '@/backend/services/terminal/resources/terminal-session.accessor';
+import { terminalSessionAccessor as sessionStore } from '@/backend/services/terminal/resources/terminal-session.accessor';
 import { SessionStatus } from '@/shared/core';
 import type { TerminalSession } from '@prisma-gen/client';
 
 export type { TerminalSession } from '@prisma-gen/client';
 
-class TerminalSessionService {
-  findSession(id: string) {
-    return terminalSessionAccessor.findById(id);
-  }
-
-  findWorkspaceSessions(
+export const terminalSessionService = {
+  findSession: (id: string) => sessionStore.findById(id),
+  findWorkspaceSessions: (
     workspaceId: string,
     filters?: { status?: SessionStatus; limit?: number }
-  ): Promise<TerminalSession[]> {
-    return terminalSessionAccessor.findByWorkspaceId(workspaceId, filters);
-  }
-
-  registerSession(
-    data: {
-      workspaceId: string;
-      name?: string;
-      pid?: number;
-    },
+  ) => sessionStore.findByWorkspaceId(workspaceId, filters),
+  registerSession: (
+    data: { workspaceId: string; name?: string; pid?: number },
     assertCurrent?: () => void
-  ): Promise<TerminalSession> {
-    return terminalSessionAccessor.create(data, assertCurrent);
-  }
-
-  removeCapturedSession(id: string, pid: number): Promise<void> {
-    return terminalSessionAccessor.deleteIfPidMatches(id, pid);
-  }
+  ) => sessionStore.create(data, assertCurrent),
+  removeCapturedSession: (id: string, pid: number) => sessionStore.deleteIfPidMatches(id, pid),
+  removeSession: (id: string) => sessionStore.delete(id),
+  listPidBackedSessions: () => sessionStore.findWithPid(),
+  releaseSessionPid: (workspaceId: string, name: string, expectedPid?: number) =>
+    sessionStore.clearPid(workspaceId, name, expectedPid),
 
   renameSession(id: string, name: string): Promise<TerminalSession> {
-    return terminalSessionAccessor.update(id, { name });
-  }
-
-  removeSession(id: string): Promise<TerminalSession> {
-    return terminalSessionAccessor.delete(id);
-  }
-
-  listPidBackedSessions(): Promise<TerminalSession[]> {
-    return terminalSessionAccessor.findWithPid();
-  }
-
-  releaseSessionPid(workspaceId: string, name: string, expectedPid?: number): Promise<void> {
-    return terminalSessionAccessor.clearPid(workspaceId, name, expectedPid);
-  }
+    return sessionStore.update(id, { name });
+  },
 
   async recoverOrphanedSessions(): Promise<number> {
-    const sessions = await terminalSessionAccessor.findWithPid();
+    const sessions = await sessionStore.findWithPid();
     let recovered = 0;
 
     for (const session of sessions) {
@@ -57,7 +34,7 @@ class TerminalSessionService {
         continue;
       }
 
-      await terminalSessionAccessor.update(session.id, {
+      await sessionStore.update(session.id, {
         status: SessionStatus.IDLE,
         pid: null,
       });
@@ -65,7 +42,5 @@ class TerminalSessionService {
     }
 
     return recovered;
-  }
-}
-
-export const terminalSessionService = new TerminalSessionService();
+  },
+};

@@ -1,16 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { KeyedTrailingRunner } from './keyed-trailing-runner';
 
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<void>((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
-
 async function settle(): Promise<void> {
   for (let i = 0; i < 5; i++) {
     await Promise.resolve();
@@ -20,7 +10,7 @@ async function settle(): Promise<void> {
 describe('KeyedTrailingRunner', () => {
   it('starts immediately and collapses requests during a run into one rerun', async () => {
     const runner = new KeyedTrailingRunner();
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const firstTask = vi.fn(() => first.promise);
     const secondTask = vi.fn().mockResolvedValue(undefined);
     const latestTask = vi.fn().mockResolvedValue(undefined);
@@ -51,7 +41,7 @@ describe('KeyedTrailingRunner', () => {
 
   it('keeps going after a failed run', async () => {
     const runner = new KeyedTrailingRunner();
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const rerun = vi.fn().mockResolvedValue(undefined);
 
     runner.run('a', () => first.promise);
@@ -67,7 +57,7 @@ describe('KeyedTrailingRunner', () => {
 
   it('drops queued reruns on clear without overlapping the running task', async () => {
     const runner = new KeyedTrailingRunner();
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const rerun = vi.fn().mockResolvedValue(undefined);
 
     runner.run('a', () => first.promise);
@@ -87,7 +77,7 @@ describe('KeyedTrailingRunner', () => {
 
   it('does not run a queued rerun once cleared', async () => {
     const runner = new KeyedTrailingRunner();
-    const first = deferred();
+    const first = Promise.withResolvers<void>();
     const rerun = vi.fn().mockResolvedValue(undefined);
 
     runner.run('a', () => first.promise);

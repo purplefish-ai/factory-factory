@@ -39,14 +39,6 @@ const services = createPRMonitoringTestServices();
 const flowPorts = createPRDeliveryPorts(services);
 const prBackgroundDeliveryPort = createPRBackgroundDeliveryPort(flowPorts);
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-  return { promise, resolve };
-}
-
 const state = getPRFlowTestState();
 let db: IntegrationDatabase;
 async function readEvents(where: Prisma.WorkspacePREventWhereInput) {
@@ -347,7 +339,7 @@ it('coalesces poll, manual refresh, and delivery through separately composed obs
     },
   });
   const graph = { ...services };
-  const fetched = deferred<typeof redObservation>();
+  const fetched = Promise.withResolvers<typeof redObservation>();
   const fetch = vi.spyOn(prObservationService, 'fetch').mockReturnValue(fetched.promise);
   const publish = vi.spyOn(prSnapshotService, 'emit');
   const target = { workspaceId, prId };
@@ -648,7 +640,7 @@ it('queues a committed failure after an empty idle wake without waiting for anot
     expect(sessionBackgroundDeliveryService.enqueue).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledTimes(2);
 
-    const warningLogged = deferred<void>();
+    const warningLogged = Promise.withResolvers<void>();
     logger.warn.mockImplementationOnce(() => warningLogged.resolve());
     wake.mockRejectedValueOnce(new Error('Delivery temporarily unavailable'));
     fetch.mockResolvedValue({ ...redObservation, headSha: 'wake-failure' });

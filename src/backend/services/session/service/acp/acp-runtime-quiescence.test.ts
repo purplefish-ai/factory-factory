@@ -2,24 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { createDeferredCall } from '@/backend/services/session/service/lifecycle/session-lifecycle.test-helpers';
 import { AcpRuntimeQuiescence } from './acp-runtime-quiescence';
 
-function createDeferred<T>(): {
-  promise: Promise<T>;
-  resolve: (value: T | PromiseLike<T>) => void;
-  reject: (reason?: unknown) => void;
-} {
-  let resolve!: (value: T | PromiseLike<T>) => void;
-  let reject!: (reason?: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
-}
-
 describe('AcpRuntimeQuiescence', () => {
   it('keeps a synchronously registered creation operation until its result resolves', async () => {
     // Catches removing a creation barrier before its operation settles.
-    const result = createDeferred<string>();
+    const result = Promise.withResolvers<string>();
     const quiescence = new AcpRuntimeQuiescence({
       stopClient: vi.fn().mockResolvedValue(undefined),
     });
@@ -59,8 +45,8 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('reports only-operation state across concurrent same-session creation operations', async () => {
     // Catches treating every same-session creation operation as the only operation.
-    const first = createDeferred<void>();
-    const second = createDeferred<void>();
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
     const quiescence = new AcpRuntimeQuiescence({
       stopClient: vi.fn().mockResolvedValue(undefined),
     });
@@ -93,7 +79,7 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('stops before and after a pending creation operation settles', async () => {
     // Catches skipping the post-creation stop that closes a reconciliation race.
-    const pending = createDeferred<void>();
+    const pending = Promise.withResolvers<void>();
     const stopClient = vi.fn().mockResolvedValue(undefined);
     const quiescence = new AcpRuntimeQuiescence({ stopClient });
     const creation = quiescence.runClientCreationOperation(
@@ -118,7 +104,7 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('uses a successful retry when the initial stop rejects with a pending creation operation', async () => {
     // Catches propagating the initial stop error after a creation operation requires a retry.
-    const pending = createDeferred<void>();
+    const pending = Promise.withResolvers<void>();
     const stopClient = vi
       .fn<() => Promise<void>>()
       .mockRejectedValueOnce(new Error('initial stop failed'))
@@ -150,8 +136,8 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('retries after a creation operation settles before the first stop resolves', async () => {
     // Catches snapshotting barriers after the initial stop erases a settled reconciliation.
-    const pending = createDeferred<void>();
-    const firstStop = createDeferred<void>();
+    const pending = Promise.withResolvers<void>();
+    const firstStop = Promise.withResolvers<void>();
     const stopClient = vi
       .fn<() => Promise<void>>()
       .mockReturnValueOnce(firstStop.promise)
@@ -185,7 +171,7 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('shares overlapping same-session quiescence calls', async () => {
     // Catches duplicate stop sequences when callers concurrently quiesce one session.
-    const pending = createDeferred<void>();
+    const pending = Promise.withResolvers<void>();
     const stopClient = vi.fn().mockResolvedValue(undefined);
     const quiescence = new AcpRuntimeQuiescence({ stopClient });
     const creation = quiescence.runClientCreationOperation(
@@ -206,7 +192,7 @@ describe('AcpRuntimeQuiescence', () => {
 
   it('rejects same-session creation after quiescence begins without blocking another session', async () => {
     // Catches a quiescence fence that either admits its stopped session or blocks unrelated sessions.
-    const firstStop = createDeferred<void>();
+    const firstStop = Promise.withResolvers<void>();
     const quiescence = new AcpRuntimeQuiescence({ stopClient: vi.fn(() => firstStop.promise) });
 
     const stopping = quiescence.stopAndQuiesce('session-1');
@@ -224,7 +210,7 @@ describe('AcpRuntimeQuiescence', () => {
 });
 it('serializes multiple observed waiters and preserves the active barrier for ordinary joiners', async () => {
   const q = new AcpRuntimeQuiescence({ stopClient: async () => undefined });
-  const first = createDeferred<void>();
+  const first = Promise.withResolvers<void>();
   const second = createDeferredCall<void>();
   const third = createDeferredCall<void>();
   const calls: string[] = [];

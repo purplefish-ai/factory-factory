@@ -256,13 +256,7 @@ it('bounds metrics and rotates past retained candidates, excluding already expir
     expired
   );
 });
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
+
 it('rechecks terminal state after a concurrent ledger transition commits', async () => {
   const before = await terminal();
   enable();
@@ -272,9 +266,9 @@ it('rechecks terminal state after a concurrent ledger transition commits', async
   const { agentRunContextRetentionAccessor } = await vi.importActual<
     typeof import('./agent-run-context-retention.accessor')
   >('./agent-run-context-retention.accessor');
-  const acquired = deferred();
-  const release = deferred();
-  const queued = deferred();
+  const acquired = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<void>();
   const blocker = ledgerTransaction(async (tx) => {
     acquired.resolve();
     await release.promise;

@@ -7,9 +7,7 @@ import { startupScriptService } from '@/backend/services/run-script';
 vi.mock('@/backend/services/workspace', () => ({
   workspaceStateMachine: { markReady: vi.fn(), markReadyWithWarning: vi.fn() },
 }));
-vi.mock('@/backend/services/logger.service', () => ({
-  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
-}));
+vi.mock('@/backend/services/logger.service', () => import('@/backend/testing/logger'));
 
 import { executeStartupScriptPipeline } from './workspace-init-script-pipeline';
 

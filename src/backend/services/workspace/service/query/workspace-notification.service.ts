@@ -1,4 +1,4 @@
-import { workspaceNotificationAccessor } from '@/backend/services/workspace/resources/workspace-notification.accessor';
+import { workspaceNotificationAccessor as mail } from '@/backend/services/workspace/resources/workspace-notification.accessor';
 import type {
   AckMailInput,
   UnreadMailCountsInput,
@@ -16,66 +16,30 @@ type NotificationInput = WorkspaceMailSendMetadata & {
   message: string;
 };
 
-class WorkspaceNotificationService {
-  unreadCountsForProject(input: UnreadMailCountsInput) {
-    return workspaceNotificationAccessor.unreadCountsForProject(input);
-  }
-
-  listMail(input: ListMailInput) {
-    return workspaceNotificationAccessor.listMail(input);
-  }
-  readMail(input: ReadMailInput) {
-    return workspaceNotificationAccessor.readMail(input);
-  }
-  ackMail(input: AckMailInput) {
-    return workspaceNotificationAccessor.ackMail(input);
-  }
-  claimWake(input: { workspaceId: string }) {
-    return workspaceNotificationAccessor.claimWake(input);
-  }
-  settleWake(input: WorkspaceMailWakeClaim) {
-    return workspaceNotificationAccessor.settleWake(input);
-  }
-  releaseWake(input: WorkspaceMailWakeClaim) {
-    return workspaceNotificationAccessor.releaseWake(input);
-  }
-  quarantineWake(input: WorkspaceMailWakeClaim) {
-    return workspaceNotificationAccessor.quarantineWake(input);
-  }
-  disarmWake(input: WorkspaceMailWakeClaim) {
-    return workspaceNotificationAccessor.disarmWake(input);
-  }
-  retryWake(input: { workspaceId: string }) {
-    return workspaceNotificationAccessor.retryWake(input);
-  }
-  nextWakeRetryAt(input: { workspaceId: string }) {
-    return workspaceNotificationAccessor.nextWakeRetryAt(input);
-  }
+export const workspaceNotificationService = {
+  unreadCountsForProject: (input: UnreadMailCountsInput) => mail.unreadCountsForProject(input),
+  listMail: (input: ListMailInput) => mail.listMail(input),
+  readMail: (input: ReadMailInput) => mail.readMail(input),
+  ackMail: (input: AckMailInput) => mail.ackMail(input),
+  claimWake: (input: { workspaceId: string }) => mail.claimWake(input),
+  settleWake: (input: WorkspaceMailWakeClaim) => mail.settleWake(input),
+  releaseWake: (input: WorkspaceMailWakeClaim) => mail.releaseWake(input),
+  quarantineWake: (input: WorkspaceMailWakeClaim) => mail.quarantineWake(input),
+  disarmWake: (input: WorkspaceMailWakeClaim) => mail.disarmWake(input),
+  retryWake: (input: { workspaceId: string }) => mail.retryWake(input),
+  nextWakeRetryAt: (input: { workspaceId: string }) => mail.nextWakeRetryAt(input),
+  findForDelivery: (id: string) => mail.findById(id),
+  markDelivered: (ids: string[]) => mail.markDelivered(ids),
+  countPending: (workspaceId: string) => mail.countPending(workspaceId),
 
   notifyParent(data: NotificationInput) {
-    return workspaceNotificationAccessor.create(data);
-  }
-
+    return mail.create(data);
+  },
   notifyChild(data: NotificationInput) {
-    return workspaceNotificationAccessor.create({ ...data, direction: 'PARENT_TO_CHILD' });
-  }
-
-  findForDelivery(id: string) {
-    return workspaceNotificationAccessor.findById(id);
-  }
-
+    return mail.create({ ...data, direction: 'PARENT_TO_CHILD' });
+  },
   async listPendingForDelivery(workspaceId: string) {
-    const notifications = await workspaceNotificationAccessor.findPending(workspaceId);
+    const notifications = await mail.findPending(workspaceId);
     return [...notifications].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  }
-
-  markDelivered(ids: string[]): Promise<void> {
-    return workspaceNotificationAccessor.markDelivered(ids);
-  }
-
-  countPending(workspaceId: string): Promise<number> {
-    return workspaceNotificationAccessor.countPending(workspaceId);
-  }
-}
-
-export const workspaceNotificationService = new WorkspaceNotificationService();
+  },
+};

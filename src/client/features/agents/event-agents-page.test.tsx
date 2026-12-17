@@ -41,15 +41,7 @@ let listWait: Promise<void> | undefined;
 let archived: boolean;
 let sameRailId: boolean;
 let nativePreview: typeof preview;
-function deferred() {
-  let resolve!: () => void;
-  let reject!: (error: Error) => void;
-  const promise = new Promise<void>((done, fail) => {
-    resolve = done;
-    reject = fail;
-  });
-  return { promise, resolve, reject };
-}
+
 const preview = agentDraftValidationSchema.parse({
   triggers: [
     {
@@ -445,7 +437,7 @@ it('serializes save and invalidates the captured owner after switching kind, pro
     expect(container.querySelector('main h2')?.textContent).toBe(saved.name)
   );
   await click('Edit automation');
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   saveWait = gate.promise;
   await edit('input[name="name"]', 'Captured old edit');
   await submit();
@@ -522,7 +514,7 @@ it.each(['preview', 'sources'])(
       expect(container.querySelector('main h2')?.textContent).toBe(saved.name)
     );
     await click('Edit automation');
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     if (kind === 'preview') {
       previewWait = gate.promise;
     } else {
@@ -711,7 +703,7 @@ it.each(['preview', 'sources'])(
       expect(container.querySelector('main h2')?.textContent).toBe(saved.name)
     );
     await click('Edit automation');
-    const gate = deferred();
+    const gate = Promise.withResolvers<void>();
     if (kind === 'preview') {
       previewWait = gate.promise;
     } else {
@@ -738,10 +730,10 @@ it('does not unlock a pending save when an earlier preview finishes', async () =
     expect(container.querySelector('main h2')?.textContent).toBe(saved.name)
   );
   await click('Edit automation');
-  const previewGate = deferred();
+  const previewGate = Promise.withResolvers<void>();
   previewWait = previewGate.promise;
   await click('Validate draft');
-  const saveGate = deferred();
+  const saveGate = Promise.withResolvers<void>();
   saveWait = saveGate.promise;
   await submit();
   await act(() => previewGate.resolve());
@@ -762,14 +754,14 @@ it.each(['preview', 'sources'])(
       expect(container.querySelector('main h2')?.textContent).toBe(saved.name)
     );
     await click('Edit automation');
-    const older = deferred();
+    const older = Promise.withResolvers<void>();
     if (kind === 'preview') {
       previewWait = older.promise;
     } else {
       sourceWait = older.promise;
     }
     await click(kind === 'preview' ? 'Validate draft' : 'Refresh project sources');
-    const newer = deferred();
+    const newer = Promise.withResolvers<void>();
     if (kind === 'preview') {
       previewWait = newer.promise;
     } else {
@@ -838,7 +830,7 @@ it('preserves a higher same-owner cached revision over an older successful mutat
   );
   await click('Edit automation');
   await edit('textarea[aria-label="Instructions"]', 'Pending revision three');
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   saveWait = gate.promise;
   await submit();
   const key = getQueryKey(trpc.automation.get, { projectId: 'owner', agentId: 'same' }, 'query');
@@ -872,7 +864,7 @@ it('seeds the captured event owner after delayed save without replacing the same
   );
   await click('Edit automation');
   await edit('textarea[aria-label="Instructions"]', 'Saved after event editor unmount');
-  const gate = deferred();
+  const gate = Promise.withResolvers<void>();
   saveWait = gate.promise;
   await submit();
   const baseKey = getQueryKey(
