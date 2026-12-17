@@ -102,13 +102,12 @@ function setup(
   const app = unsafeCoerce<AppContext>({
     services: {
       sessionCommandFactories: ports.factories,
-      acpRuntimeManager: ports.runtime,
+      humanPrompts: ports.execution,
       sessionDomainService: domain,
       sessionLoadService: load,
       sessionLifecycleService: { ...ports.execution.lifecycle, ...ports.startup },
       sessionBackgroundDeliveryService: ports.execution.backgroundDelivery,
       sessionDispatchService: ports.dispatch,
-      sessionService: ports.prompt,
       sessionPermissionService: ports.permission,
       sessionConfigService: ports.config,
       sessionEventBus,

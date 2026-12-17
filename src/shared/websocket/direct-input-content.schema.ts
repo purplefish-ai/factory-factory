@@ -22,8 +22,3 @@ export const DirectInputContentItemSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
   z.object({ type: z.literal('image'), source: DirectInputImageSourceSchema }),
 ]);
-
-export const DirectInputContentSchema = z.union([
-  z.string(),
-  z.array(DirectInputContentItemSchema),
-]);

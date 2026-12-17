@@ -9,7 +9,6 @@ import { createSetThinkingBudgetHandler } from './chat-message-handlers/handlers
 import { createStartHandler } from './chat-message-handlers/handlers/start.handler';
 import { createSteerQueuedMessageHandler } from './chat-message-handlers/handlers/steer-queued-message.handler';
 import { createStopHandler } from './chat-message-handlers/handlers/stop.handler';
-import { createUserInputHandler } from './chat-message-handlers/handlers/user-input.handler';
 
 /** Stateless command helpers; the transport composes them using its owning application's capabilities. */
 export const sessionCommandFactories = {
@@ -24,6 +23,5 @@ export const sessionCommandFactories = {
   createStartHandler,
   createStopHandler,
   createSteerQueuedMessageHandler,
-  createUserInputHandler,
 };
 export type SessionCommandFactories = typeof sessionCommandFactories;

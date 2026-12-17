@@ -1,6 +1,5 @@
 import type { ApplicationServices } from '@/backend/app-context';
 import type { ChatImageStore } from '@/backend/lib/chat-image-store';
-import { cancelHuman } from '@/backend/services/session';
 import type {
   SessionCommandConfigService,
   SessionCommandContext,
@@ -20,10 +19,8 @@ import { executeSessionLoad } from './chat-load-adapter';
 export interface ChatMessageRouterServices {
   factories: SessionCommandFactories;
   execution: SessionExecutionCommandServices;
-  runtime: Parameters<SessionCommandFactories['createUserInputHandler']>[0]['acpRuntimeManager'];
   config: SessionCommandConfigService;
   permission: SessionPermissionCommandService;
-  prompt: Parameters<SessionCommandFactories['createUserInputHandler']>[0]['sessionService'];
   startup: Parameters<SessionCommandFactories['createStartHandler']>[0]['startupService'];
   dispatch: Pick<
     SessionDispatchService,
@@ -77,7 +74,6 @@ export function createChatCommandRegistry(
     }),
     queue_message: createQueueMessageHandler({
       submitHuman: services.execution.submitHuman,
-      humanMessageAccepted: services.execution.humanMessageAccepted,
       domain: services.execution.domain,
       backgroundDelivery: services.execution.backgroundDelivery,
       tryDispatchNextMessage: dispatch,
@@ -86,7 +82,7 @@ export function createChatCommandRegistry(
       steerQueuedMessage: (id, messageId) => services.dispatch.steerQueuedMessage(id, messageId),
     }),
     remove_queued_message: createRemoveQueuedMessageHandler({
-      cancelHuman: services.execution.submitHuman ? cancelHuman : undefined,
+      cancelHuman: services.execution.cancelHuman,
       domain: services.execution.domain,
     }),
     resume_queued_messages: createResumeQueuedMessagesHandler({
@@ -189,34 +185,29 @@ export function createChatMessageRouterForApplication(
     | 'sessionLifecycleService'
     | 'sessionBackgroundDeliveryService'
     | 'chatEventForwarderService'
-    | 'acpRuntimeManager'
     | 'sessionConfigService'
     | 'sessionPermissionService'
-    | 'sessionService'
     | 'sessionDispatchService'
     | 'sessionLoadService'
     | 'sessionEventBus'
     | 'sessionFileLogger'
-    | 'submitHuman'
-    | 'acceptWorkspaceFollowUp'
+    | 'humanPrompts'
     | 'chatImageStore'
   >
 ) {
   return createChatMessageRouter({
     factories: services.sessionCommandFactories,
     execution: {
-      submitHuman: services.submitHuman,
-      humanMessageAccepted: services.acceptWorkspaceFollowUp,
+      submitHuman: services.humanPrompts.submitHuman,
+      cancelHuman: services.humanPrompts.cancelHuman,
       domain: services.sessionDomainService,
       lifecycle: services.sessionLifecycleService,
       backgroundDelivery: services.sessionBackgroundDeliveryService,
       clearPendingRequest: (sessionId) =>
         services.chatEventForwarderService.clearPendingRequest(sessionId),
     },
-    runtime: services.acpRuntimeManager,
     config: services.sessionConfigService,
     permission: services.sessionPermissionService,
-    prompt: services.sessionService,
     startup: {
       getSessionClient: (sessionId) => services.sessionLifecycleService.getSessionClient(sessionId),
       getOrCreateSessionClient: (sessionId, options) =>

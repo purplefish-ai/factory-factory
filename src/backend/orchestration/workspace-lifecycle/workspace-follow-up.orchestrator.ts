@@ -1,5 +1,11 @@
 import { createLogger } from '@/backend/services/logger.service';
-import type { sessionDataService } from '@/backend/services/session';
+import {
+  submitHuman,
+  cancelHuman,
+  promptStatus,
+  decidePrompt,
+  startSubmissionReconciler,
+} from '@/backend/services/session';
 import type {
   workspaceDataService,
   workspacePrSnapshotService,
@@ -10,27 +16,33 @@ import type { Prisma } from '@prisma-gen/client';
 const logger = createLogger('workspace-follow-up');
 
 interface Ports {
-  sessionDataService: Pick<typeof sessionDataService, 'findWorkspaceIdForSession'>;
   workspaceDataService: Pick<typeof workspaceDataService, 'findById'>;
   workspacePrSnapshotService: Pick<typeof workspacePrSnapshotService, 'dismissCompletedPRs'>;
   workspaceSnapshotStore: Pick<WorkspaceSnapshotStore, 'upsert'>;
 }
 
-/** Only explicit human queue admission calls this; background prompts bypass it. */
-export function createWorkspaceFollowUp(ports: Ports) {
-  return async (sessionId: string, acceptedAt: Date): Promise<void> => {
-    const workspaceId = await ports.sessionDataService.findWorkspaceIdForSession(sessionId);
-    if (workspaceId === null) {
-      return;
-    }
-    const changed = await ports.workspacePrSnapshotService.dismissCompletedPRs(
-      workspaceId,
-      acceptedAt
-    );
-    if (!changed) {
-      return;
-    }
-    await publish(ports, workspaceId);
+export function createHumanPrompts(
+  ports: () => Ports & {
+    sessionDispatchService: Parameters<typeof decidePrompt>[0]['sessionDispatchService'];
+    acpRuntimeManager: Parameters<typeof decidePrompt>[0]['acpRuntimeManager'];
+    sessionDomainService: Parameters<typeof startSubmissionReconciler>[0];
+  }
+) {
+  let stopScan: ReturnType<typeof startSubmissionReconciler> | undefined;
+  return {
+    submitHuman: (input: Parameters<typeof submitHuman>[0]) =>
+      submitHuman(input, ports().sessionDomainService, stageWorkspaceFollowUp(ports())),
+    cancelHuman,
+    promptStatus,
+    decide: (input: Parameters<typeof decidePrompt>[1]) => decidePrompt(ports(), input),
+    start: () => {
+      stopScan = startSubmissionReconciler(ports().sessionDomainService, (id) =>
+        ports().sessionDispatchService.tryDispatchNextMessage(id)
+      );
+    },
+    stop: async () => {
+      await stopScan?.();
+    },
   };
 }
 

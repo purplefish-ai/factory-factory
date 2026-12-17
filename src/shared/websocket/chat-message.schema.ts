@@ -154,7 +154,6 @@ export type ChatMessageInput = z.infer<typeof ChatMessageSchema>;
 
 // Narrow types for specific message types
 export type StartMessageInput = Extract<ChatMessageInput, { type: 'start' }>;
-export type UserInputMessage = Extract<ChatMessageInput, { type: 'user_input' }>;
 export type QueueMessageInput = Extract<ChatMessageInput, { type: 'queue_message' }>;
 export type RemoveQueuedMessageInput = Extract<ChatMessageInput, { type: 'remove_queued_message' }>;
 export type StopMessage = Extract<ChatMessageInput, { type: 'stop' }>;

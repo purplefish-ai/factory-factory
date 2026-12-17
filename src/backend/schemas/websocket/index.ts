@@ -15,7 +15,6 @@ export {
   type SetThinkingBudgetMessage,
   type StartMessageInput,
   type StopMessage,
-  type UserInputMessage,
 } from '@/shared/websocket';
 
 export {

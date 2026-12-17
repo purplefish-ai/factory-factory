@@ -6,7 +6,6 @@ import type { SessionRuntimeState } from '@/shared/session-runtime';
 export interface RecentMessageRejection {
   id: string;
   errorMessage: string;
-  submittedOptions?: Pick<QueuedMessage, 'settings' | 'voiceMode'>;
   rejectedAt: string;
   expiresAt: number;
   state?: MessageState.REJECTED | MessageState.FAILED;

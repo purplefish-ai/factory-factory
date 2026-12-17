@@ -177,6 +177,7 @@ it('declares an empty section for all SQL NULL rows and restores explicit SQL NU
     automationDefinitions: 1,
     slackConnections: 1,
     questionResponses: 1,
+    prompts: 1,
   });
   expect(backup.data).toHaveProperty('recovery.baseJson', { version: 1, jsonStorage: [] });
   state.prisma = destination.prisma;

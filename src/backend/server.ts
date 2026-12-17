@@ -51,7 +51,6 @@ import {
   disposeSnapshotsHandlerState,
 } from './routers/websocket';
 import { createWorkspaceFileDownloadRouter } from './routers/workspace-file-download.router';
-import { startSubmissionReconciler } from './services/session';
 import { appRouter, createContext } from './trpc/index';
 import type { ServerInstance } from './types/server-instance';
 const MAX_PORT = 65_535;
@@ -94,7 +93,6 @@ export function createServer(application: Application, requestedPort?: number): 
   let actualPort: number = REQUESTED_PORT;
   let explicitStartupStarted = false;
   let startupComplete = false;
-  let stopPromptScan: (() => void) | undefined;
   let cleanupStarted = false;
   let eventLoopMonitorStarted = false;
   let cleanupPromise: Promise<void> | null = null;
@@ -427,11 +425,7 @@ export function createServer(application: Application, requestedPort?: number): 
     periodicTaskService.start();
     services.worktreeTrashReclaimer.start();
     services.agentRuntime?.start();
-    if (typeof services.submitHuman === 'function') {
-      stopPromptScan = startSubmissionReconciler(services.sessionDomainService, (id) =>
-        services.sessionDispatchService.tryDispatchNextMessage(id)
-      );
-    }
+    services.humanPrompts?.start();
     // Provisioning (git, startup script, agent session) can take minutes, so it
     // must not hold back readiness. `stopPeriodicCleanup` drains it.
     reconciliationService.startNewWorkspaceInitialization();
@@ -460,7 +454,6 @@ export function createServer(application: Application, requestedPort?: number): 
     }
 
     cleanupStarted = true;
-    stopPromptScan?.();
     // Release the shared monitor first so a failing cleanup step cannot leak it.
     if (eventLoopMonitorStarted) {
       eventLoopMonitorStarted = false;

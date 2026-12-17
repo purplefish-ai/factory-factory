@@ -76,6 +76,6 @@ export function startSubmissionReconciler(
   jobRunner.start(name);
   return () => {
     scanner.stop();
-    void jobRunner.stop(name);
+    return jobRunner.stop(name);
   };
 }

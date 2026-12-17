@@ -15,17 +15,11 @@ export function createChatRouterServices(
   return {
     factories,
     execution: {
+      submitHuman: vi.fn(),
+      cancelHuman: vi.fn(),
       domain: {
-        existingSubmission: vi.fn(),
-        rejectQueuedAdmission: vi.fn(),
-        hasQueuedMessage: vi.fn(() => true),
-        holdMessageForAdmission: vi.fn(() => vi.fn()),
-        waitForMessageAdmission: vi.fn(),
         markError: vi.fn(),
-        rejectMessage: vi.fn(),
-        enqueue: vi.fn(() => ({ position: 0 })),
         emitDelta: vi.fn(),
-        removeQueuedMessage: vi.fn(() => true),
       },
       lifecycle: {
         getSessionOptions: vi.fn(async () => null),
@@ -37,7 +31,6 @@ export function createChatRouterServices(
       },
       clearPendingRequest: vi.fn(),
     },
-    runtime: { isSessionRunning: vi.fn(() => false) },
     config: {
       reader: { getChatBarCapabilities: vi.fn(async () => EMPTY_CHAT_BAR_CAPABILITIES) },
       mutations: {
@@ -48,7 +41,6 @@ export function createChatRouterServices(
       },
     },
     permission: { respondToPermission: vi.fn(() => true) },
-    prompt: { sendSessionMessage: vi.fn(async () => undefined) },
     startup: {
       getSessionClient: vi.fn(),
       getOrCreateSessionClient: vi.fn(async () => unsafeCoerce<StartupClient>({})),

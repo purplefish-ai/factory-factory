@@ -316,7 +316,6 @@ export async function collectDispatchBatch(input: {
       if (
         !input.isCurrent() ||
         (message.durable?.groupId ?? null) !== (input.first.durable?.groupId ?? null) ||
-        sessionDomainService.isMessageAdmissionPending(message) ||
         isCommand(message) ||
         input.notifications.isMailSignalQuarantined(message.id)
       ) {

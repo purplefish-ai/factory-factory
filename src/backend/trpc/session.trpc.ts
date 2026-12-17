@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { ApplicationError } from '@/backend/lib/application-error';
 import { externalizeChatImages } from '@/backend/lib/chat-image-externalizer';
 import { getProviderUnavailableMessage } from '@/backend/lib/provider-cli-availability';
-import { promptStatus, decidePrompt } from '@/backend/services/session';
 import { sessionStopTargetParamsSchema } from '@/shared/acp-protocol/subagents';
 import {
   subagentListParamsSchema,
@@ -136,7 +135,7 @@ export const sessionRouter = router({
     .input(
       z.object({ sessionId: z.string().min(1), messageIds: z.array(z.string().min(1)).max(256) })
     )
-    .query(({ input }) => promptStatus(input)),
+    .query(({ ctx, input }) => ctx.appContext.services.humanPrompts.promptStatus(input)),
   resolvePrompt: publicProcedure
     .input(
       z.object({
@@ -146,7 +145,7 @@ export const sessionRouter = router({
         action: z.enum(['continue', 'resend']),
       })
     )
-    .mutation(({ ctx, input }) => decidePrompt(ctx.appContext.services, input)),
+    .mutation(({ ctx, input }) => ctx.appContext.services.humanPrompts.decide(input)),
   resumePrompts: publicProcedure
     .input(
       z.object({
@@ -155,7 +154,7 @@ export const sessionRouter = router({
         revision: z.number().int().nonnegative(),
       })
     )
-    .mutation(({ ctx, input }) => decidePrompt(ctx.appContext.services, input)),
+    .mutation(({ ctx, input }) => ctx.appContext.services.humanPrompts.decide(input)),
   getLaunchOptions: trustedLocalProcedure
     .input(
       z
