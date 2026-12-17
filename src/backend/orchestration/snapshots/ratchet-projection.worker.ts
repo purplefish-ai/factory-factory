@@ -21,6 +21,29 @@ interface RetryWaiter {
   resolve: () => void;
 }
 
+type RatchetProjection = NonNullable<
+  Awaited<ReturnType<typeof workspaceDataService.findRatchetProjection>>
+>;
+
+export function projectPRSnapshotFields(
+  workspace: Omit<RatchetProjection, 'prCollectionRevision'> & { prCollectionRevision?: number }
+) {
+  return {
+    prs: workspace.prs,
+    prCollectionRevision: workspace.prCollectionRevision,
+    prSummary: workspace.prSummary,
+    prUrl: workspace.prUrl,
+    prNumber: workspace.prNumber,
+    prState: workspace.prState,
+    prCiStatus: workspace.prCiStatus,
+    prUpdatedAt: workspace.prUpdatedAt?.toISOString() ?? null,
+    ratchetEnabled: workspace.ratchetEnabled,
+    ratchetState: workspace.ratchetState,
+    prMonitoring: workspace.prMonitoring,
+    hasMergeConflict: workspace.prHasMergeConflict,
+  } satisfies SnapshotUpdateInput;
+}
+
 interface RatchetProjectionDependencies {
   read(workspaceId: string): ReturnType<typeof workspaceDataService.findRatchetProjection>;
   publish(
@@ -101,20 +124,7 @@ export class RatchetProjectionWorker {
       ) {
         return true;
       }
-      const fields: SnapshotUpdateInput = {
-        prs: workspace.prs,
-        prCollectionRevision: workspace.prCollectionRevision,
-        prSummary: workspace.prSummary,
-        prUrl: workspace.prUrl,
-        prNumber: workspace.prNumber,
-        prState: workspace.prState,
-        prCiStatus: workspace.prCiStatus,
-        prUpdatedAt: workspace.prUpdatedAt?.toISOString() ?? null,
-        ratchetEnabled: workspace.ratchetEnabled,
-        ratchetState: workspace.ratchetState,
-        prMonitoring: workspace.prMonitoring,
-        hasMergeConflict: workspace.prHasMergeConflict,
-      };
+      const fields = projectPRSnapshotFields(workspace);
       // Clear only accepted intent, before callbacks can synchronously invalidate
       // the projection again. Superseded reads and failed reads retain it.
       const reasons = new Set(refresh.reasons);

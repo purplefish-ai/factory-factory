@@ -42,6 +42,7 @@ import {
 } from '@/backend/services/workspace';
 import { snapshotDriftFields } from '@/shared/workspace-projection-fields';
 import { projectWorkspaceSnapshotMetadata } from '@/shared/workspace-snapshot';
+import { projectPRSnapshotFields } from './ratchet-projection.worker';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -220,18 +221,7 @@ export class SnapshotReconciliationService {
       createdAt: ws.createdAt.toISOString(),
       branchName: ws.branchName,
       hasHadSessions: ws.hasHadSessions,
-      prs: ws.prs,
-      prCollectionRevision: ws.prCollectionRevision,
-      prSummary: ws.prSummary,
-      prUrl: ws.prUrl,
-      prNumber: ws.prNumber,
-      prState: ws.prState,
-      prCiStatus: ws.prCiStatus,
-      prUpdatedAt: ws.prUpdatedAt?.toISOString() ?? null,
-      hasMergeConflict: ws.prHasMergeConflict,
-      ratchetEnabled: ws.ratchetEnabled,
-      ratchetState: ws.ratchetState,
-      prMonitoring: ws.prMonitoring,
+      ...projectPRSnapshotFields(ws),
       runScriptStatus: ws.runScriptStatus,
       isWorking,
       pendingRequestType,

@@ -2,6 +2,7 @@ import { EventEmitter, once } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import { PR_DETACHED, PR_SNAPSHOT_UPDATED, PR_URL_ATTACHED } from '@/backend/services/github';
+import { RUN_SCRIPT_STATUS_CHANGED } from '@/backend/services/run-script';
 import { SNAPSHOT_CHANGED, WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { createEventCollectorOrchestrator } from './event-collector.orchestrator';
@@ -43,6 +44,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
   const checkWorkspaceById = vi.fn().mockResolvedValue(null);
   const ratchetService = Object.assign(new EventEmitter(), { checkWorkspaceById });
   const workspaceStateMachine = new EventEmitter();
+  const runScriptStateMachine = new EventEmitter();
   const collector = createEventCollectorOrchestrator({
     createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
     getWorkspaceLinearContext,
@@ -50,7 +52,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
     prSnapshotService,
     prFetchCoordinator: { removeWorkspace: vi.fn() },
     ratchetService,
-    runScriptStateMachine: new EventEmitter(),
+    runScriptStateMachine,
     sessionDomainService: new EventEmitter(),
     workspaceActivityService: Object.assign(new EventEmitter(), { clearWorkspace: vi.fn() }),
     workspaceStateMachine,
@@ -107,6 +109,7 @@ function createHarness(prState: 'OPEN' | 'MERGED' | 'CLOSED' | null = 'OPEN') {
     prSnapshotService,
     checkWorkspaceById,
     ratchetService,
+    runScriptStateMachine,
     workspaceStateMachine,
   };
 }
@@ -118,6 +121,73 @@ describe('Linear completion on PR merge', () => {
       acceptMerge();
       acceptMerge();
       await settleCompletions();
+      expect(markIssueCompleted).toHaveBeenCalledExactlyOnceWith('test-key', 'issue-1');
+    } finally {
+      collector.stop();
+    }
+  });
+
+  it('ignores a superseded merge even when the same flush accepts a run script update', async () => {
+    const {
+      collector,
+      emitMerge,
+      findRatchetProjection,
+      runScriptStateMachine,
+      markIssueCompleted,
+      checkWorkspaceById,
+      store,
+    } = createHarness();
+    const read = Promise.withResolvers<unknown>();
+    findRatchetProjection.mockReturnValueOnce(read.promise);
+    try {
+      emitMerge();
+      expect(findRatchetProjection).toHaveBeenCalledWith('ws-1');
+      store.upsert(
+        'ws-1',
+        {
+          prNumber: 8,
+          prUrl: 'https://github.com/org/repo/pull/8',
+          prState: 'OPEN',
+          prCollectionRevision: 2,
+        },
+        'reconciliation',
+        2
+      );
+      runScriptStateMachine.emit(RUN_SCRIPT_STATUS_CHANGED, {
+        workspaceId: 'ws-1',
+        toStatus: 'RUNNING',
+      });
+      read.resolve({
+        status: 'READY',
+        prNumber: 7,
+        prUrl: 'https://github.com/org/repo/pull/7',
+        prState: 'MERGED',
+        prCollectionRevision: 1,
+        prCiStatus: 'SUCCESS',
+        prUpdatedAt: null,
+        ratchetState: 'MERGED',
+        ratchetEnabled: true,
+        prHasMergeConflict: false,
+      });
+      await settleCompletions();
+      expect(store.getByWorkspaceId('ws-1')).toMatchObject({
+        prNumber: 8,
+        prState: 'OPEN',
+        runScriptStatus: 'RUNNING',
+      });
+      expect.soft(markIssueCompleted).not.toHaveBeenCalled();
+      expect(checkWorkspaceById).not.toHaveBeenCalled();
+    } finally {
+      collector.stop();
+    }
+  });
+
+  it('completes an authoritative merge before the snapshot store is seeded', async () => {
+    const { collector, acceptMerge, markIssueCompleted, store } = createHarness(null);
+    try {
+      acceptMerge();
+      await settleCompletions();
+      expect(store.getByWorkspaceId('ws-1')).toBeUndefined();
       expect(markIssueCompleted).toHaveBeenCalledExactlyOnceWith('test-key', 'issue-1');
     } finally {
       collector.stop();

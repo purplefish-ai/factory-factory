@@ -55,6 +55,13 @@ export const pendingPREventWhere = {
 export const blockedPRDeliveryWhere = {
   state: PR_DELIVERY_STATE.BLOCKED,
 } satisfies Prisma.WorkspacePRDeliveryWhereInput;
+
+// Include detached revisions so projected collection freshness also orders removals.
+export const workspacePRProjectionRows = {
+  orderBy: { id: 'asc' },
+  omit: { observation: true },
+} satisfies Prisma.WorkspaceInclude['prs'];
+
 class WorkspaceRatchetAccessor {
   async findSnapshotProjection(workspaceId: string) {
     const row = await prisma.workspace.findUnique({
@@ -62,7 +69,7 @@ class WorkspaceRatchetAccessor {
       select: {
         status: true,
         prMonitoring: true,
-        prs: { orderBy: { id: 'asc' } },
+        prs: workspacePRProjectionRows,
         _count: {
           select: {
             prEvents: { where: pendingPREventWhere },

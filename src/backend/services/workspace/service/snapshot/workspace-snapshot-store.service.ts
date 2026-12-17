@@ -95,6 +95,8 @@ export interface SnapshotRemovedEvent {
 }
 
 export interface SnapshotUpsertResult {
+  /** Present when the PR group passed both revision and timestamp checks, even unchanged. */
+  prAccepted?: true;
   accepted: boolean;
   changed: boolean;
   emitted: boolean;
@@ -415,8 +417,9 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     ts: number,
     newerPrRevision: boolean,
     preserveRatchetTimestamp: boolean
-  ): { accepted: boolean; rawChanged: boolean } {
+  ) {
     let accepted = false;
+    let prAccepted = false;
     let rawChanged = false;
     const hydrated = this.hydratedFields.get(entry.workspaceId) ?? new Set<SnapshotField>();
     this.hydratedFields.set(entry.workspaceId, hydrated);
@@ -425,6 +428,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         continue;
       }
       accepted = true;
+      prAccepted ||= mapping.group === 'pr';
       this.advanceGroupTimestamp(entry, mapping.group, ts, preserveRatchetTimestamp);
       this.prFreshness.accept(entry.workspaceId, update, mapping.group);
       for (const field of mapping.fields) {
@@ -436,7 +440,7 @@ export class WorkspaceSnapshotStore extends EventEmitter {
         }
       }
     }
-    return { accepted, rawChanged };
+    return { accepted, prAccepted, rawChanged };
   }
 
   private updateSummaryCompleteness(entry: WorkspaceSnapshotEntry): boolean {
@@ -640,13 +644,18 @@ export class WorkspaceSnapshotStore extends EventEmitter {
     const derivedChanged = this.recomputeDerivedState(entry);
     this.observeColumnEntry(entry, previous, isNewEntry, ts);
     const summaryChanged = this.updateSummaryCompleteness(entry);
-    if (!(isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged)) {
+    const changed = isNewEntry || mergeResult.rawChanged || derivedChanged || summaryChanged;
+    if (changed) {
+      this.publishEntry(workspaceId, entry, source, oldProjectId);
+    } else {
       logger.debug('Snapshot update accepted without value changes', { workspaceId, source });
-      return { accepted: true, changed: false, emitted: false };
     }
-
-    this.publishEntry(workspaceId, entry, source, oldProjectId);
-    return { accepted: true, changed: true, emitted: true };
+    return {
+      accepted: true,
+      ...(grouped.prAccepted && { prAccepted: true }),
+      changed,
+      emitted: changed,
+    };
   }
 
   /** Creation facts can seed membership, but never replace observations or removals. */

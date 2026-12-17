@@ -60,6 +60,7 @@ describe('raw snapshot drift contract', () => {
         expect(detectDrift(entry, reordered)).toEqual([]);
         expect(store.upsert('ws', reordered, 'reordered', 200)).toEqual({
           accepted: true,
+          ...(field === 'prs' && { prAccepted: true }),
           changed: false,
           emitted: false,
         });
@@ -76,6 +77,7 @@ describe('raw snapshot drift contract', () => {
         expect(detectDrift(entry, nestedChange).map((drift) => drift.field)).toEqual([field]);
         expect(store.upsert('ws', nestedChange, 'nested change', 300)).toEqual({
           accepted: true,
+          ...(field === 'prs' && { prAccepted: true }),
           changed: true,
           emitted: true,
         });
