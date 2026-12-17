@@ -299,10 +299,6 @@
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
-    "src/client/features/chat/index.ts::exports::PermissionPromptExpanded": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
-    },
     "src/client/features/chat/index.ts::exports::QueuedMessages": {
       "disposition": "maintained-api",
       "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
@@ -426,10 +422,6 @@
     "src/client/features/workspace/change-panel-shared.tsx::exports::VirtualizedChangeList": {
       "disposition": "review-required",
       "reason": "Visibility candidate in a reachable module; trace callers and schema/type contracts before narrowing this export."
-    },
-    "src/client/routes/projects/workspaces/workspace-detail-header/index.ts::exports::AdversarialReviewButton": {
-      "disposition": "maintained-api",
-      "reason": "Retain the architecture barrel contract; review external export visibility separately from implementation reachability."
     },
     "src/client/routes/projects/workspaces/workspace-detail-header/index.ts::exports::OpenDevAppAction": {
       "disposition": "maintained-api",
