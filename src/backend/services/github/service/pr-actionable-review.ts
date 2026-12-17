@@ -15,7 +15,7 @@ export function isIgnoredReviewAuthor(
 /**
  * Whether a review carries the adversarial-review marker *and* was actually
  * posted by this app's own authenticated GitHub identity. Requiring both
- * matters for two different reasons on the two call sites below: it exempts
+ * matters for two different reasons on the review and conversation filters: it exempts
  * the app's own marker-tagged reviews from the "ignore reviews I authored"
  * filter (otherwise a self-posted adversarial review could never become
  * actionable feedback), and it stops any other GitHub user from spoofing an
@@ -43,18 +43,10 @@ function parseSubmittedAtMs(submittedAt: string | null | undefined): number | nu
   return Number.isFinite(timestamp) ? timestamp : null;
 }
 
-function getApprovedReviewsByAuthor(
-  reviews: Array<{
-    submittedAt?: string | null;
-    chronologicalOrder?: number;
-    author: GitHubReview['author'];
-    state?: string;
-  }>
-): Map<string, Array<{ chronologicalOrder?: number; submittedAtMs: number | null }>> {
-  const approvedReviewsByAuthor = new Map<
-    string,
-    Array<{ chronologicalOrder?: number; submittedAtMs: number | null }>
-  >();
+type Approval = { chronologicalOrder?: number; submittedAtMs: number | null };
+
+function getApprovedReviewsByAuthor(reviews: GitHubReview[]) {
+  const approvedReviewsByAuthor = new Map<string, Approval[]>();
 
   reviews.forEach((review) => {
     if (review.author.isUnknown || review.state?.toUpperCase() !== 'APPROVED') {
@@ -73,15 +65,8 @@ function getApprovedReviewsByAuthor(
 }
 
 function wasReviewSupersededByApproval(
-  review: {
-    submittedAt?: string | null;
-    chronologicalOrder?: number;
-    author: GitHubReview['author'];
-  },
-  approvedReviewsByAuthor: Map<
-    string,
-    Array<{ chronologicalOrder?: number; submittedAtMs: number | null }>
-  >
+  review: GitHubReview,
+  approvedReviewsByAuthor: Map<string, Approval[]>
 ): boolean {
   if (review.author.isUnknown) {
     return false;
@@ -105,139 +90,6 @@ function wasReviewSupersededByApproval(
       approval.chronologicalOrder > review.chronologicalOrder
     );
   });
-}
-
-export function computeLatestReviewActivityAtMs(
-  prDetails: {
-    reviews: Array<{
-      submittedAt: string | null;
-      chronologicalOrder?: number;
-      author: GitHubReview['author'];
-      state?: string;
-      body?: string;
-    }>;
-    comments: Array<{ updatedAt: string; author: GitHubReview['author']; body?: string }>;
-  },
-  reviewComments: Array<{ updatedAt: string; author: GitHubReview['author'] }>,
-  authenticatedUsername: string | null,
-  reviewTriggerMode: RatchetReviewTriggerMode
-): number | null {
-  const approvedReviewsByAuthor = getApprovedReviewsByAuthor(prDetails.reviews);
-  const entries = [
-    ...prDetails.reviews
-      .filter((review) => {
-        if (wasReviewSupersededByApproval(review, approvedReviewsByAuthor)) {
-          return false;
-        }
-
-        const state = review.state?.toUpperCase();
-        return (
-          state === 'CHANGES_REQUESTED' ||
-          (reviewTriggerMode === 'ALL_REVIEW_FEEDBACK' &&
-            state === 'COMMENTED' &&
-            (review.body?.trim().length ?? 0) > 0) ||
-          // An adversarial-review finding is an explicit, on-demand request for
-          // feedback (the user clicked the button), so it counts as actionable
-          // regardless of the admin's ambient review-trigger-mode setting.
-          (state === 'COMMENTED' && isOwnAdversarialReviewMarker(review, authenticatedUsername))
-        );
-      })
-      .map((review) => ({
-        authorLogin: review.author.login,
-        timestamp: review.submittedAt,
-        bypassAuthorFilter: isOwnAdversarialReviewMarker(review, authenticatedUsername),
-      })),
-    ...reviewComments.map((reviewComment) => ({
-      authorLogin: reviewComment.author.login,
-      timestamp: reviewComment.updatedAt,
-      bypassAuthorFilter: false,
-    })),
-    ...prDetails.comments
-      .filter((comment) => isOwnAdversarialReviewMarker(comment, authenticatedUsername))
-      .map((comment) => ({
-        authorLogin: comment.author.login,
-        timestamp: comment.updatedAt,
-        bypassAuthorFilter: true,
-      })),
-  ];
-
-  const timestamps = entries
-    .filter(
-      (entry): entry is { authorLogin: string; timestamp: string; bypassAuthorFilter: boolean } =>
-        entry.timestamp !== null &&
-        (entry.bypassAuthorFilter ||
-          !isIgnoredReviewAuthor(entry.authorLogin, authenticatedUsername))
-    )
-    .map((entry) => Date.parse(entry.timestamp))
-    .filter((timestamp) => Number.isFinite(timestamp));
-
-  return timestamps.length > 0 ? Math.max(...timestamps) : null;
-}
-
-export function buildReviewSummariesForPrompt(
-  prDetails: {
-    url: string;
-    reviews: Array<{
-      submittedAt?: string | null;
-      chronologicalOrder?: number;
-      author: GitHubReview['author'];
-      state?: string;
-      body?: string;
-      url?: string;
-    }>;
-    comments?: Array<{ author: GitHubReview['author']; body?: string; url?: string }>;
-  },
-  authenticatedUsername: string | null,
-  reviewTriggerMode: RatchetReviewTriggerMode
-): Array<{ author: string; body: string; path: string; line: number | null; url: string }> {
-  const approvedReviewsByAuthor = getApprovedReviewsByAuthor(prDetails.reviews);
-
-  const reviewSummaries = prDetails.reviews
-    .filter((review) => {
-      const isOwnMarkerReview = isOwnAdversarialReviewMarker(review, authenticatedUsername);
-
-      if (isIgnoredReviewAuthor(review.author.login, authenticatedUsername) && !isOwnMarkerReview) {
-        return false;
-      }
-
-      const state = review.state?.toUpperCase() ?? '';
-
-      if (wasReviewSupersededByApproval(review, approvedReviewsByAuthor)) {
-        return false;
-      }
-
-      if (
-        state !== 'CHANGES_REQUESTED' &&
-        !(reviewTriggerMode === 'ALL_REVIEW_FEEDBACK' && state === 'COMMENTED') &&
-        !(state === 'COMMENTED' && isOwnMarkerReview)
-      ) {
-        return false;
-      }
-
-      return (review.body?.trim().length ?? 0) > 0;
-    })
-    .map((review) => ({
-      author: review.author.login,
-      body: review.body?.trim() ?? '',
-      path: 'PR review',
-      line: null,
-      url: review.url ?? prDetails.url,
-    }));
-
-  // The fallback posts a conversation summary, including findings without
-  // diff anchors. Only the authenticated app's marker may opt into Ratchet.
-  return [
-    ...reviewSummaries,
-    ...(prDetails.comments ?? [])
-      .filter((comment) => isOwnAdversarialReviewMarker(comment, authenticatedUsername))
-      .map((comment) => ({
-        author: comment.author.login,
-        body: comment.body?.trim() ?? '',
-        path: 'PR review',
-        line: null,
-        url: comment.url ?? prDetails.url,
-      })),
-  ];
 }
 
 export function selectActionableReviews(

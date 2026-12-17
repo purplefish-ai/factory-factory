@@ -34,13 +34,6 @@ export {
   type ReviewRequestedPR,
 } from './service/github-cli.service';
 
-// --- PR review activity ---
-export {
-  buildReviewSummariesForPrompt,
-  computeLatestReviewActivityAtMs,
-  isIgnoredReviewAuthor,
-} from './service/pr-actionable-review';
-
 // --- PR fetch coordinator ---
 export { type CoordinatedFetch, prFetchCoordinator } from './service/pr-fetch-coordinator';
 export { prObservationService } from './service/pr-observation.service';
