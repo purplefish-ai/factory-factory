@@ -658,8 +658,8 @@ describe('check-single-writer', () => {
       {
         relPath: 'src/backend/services/workspace/service/lifecycle/workspace-run-script.service.ts',
         content: `
-          async function markRunning(workspaceAccessor) {
-            await workspaceAccessor.casRunScriptStatusUpdate('ws', 'STARTING', {
+          async function markRunning(workspaceRunScriptAccessor) {
+            await workspaceRunScriptAccessor.casExecutionUpdate('ws', 'STARTING', {
               runScriptStatus: 'RUNNING',
             });
           }

@@ -1,15 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { workspaceRunScriptAccessor } from '@/backend/services/workspace/resources/workspace-run-script.accessor';
 import { workspaceAccessor } from '@/backend/services/workspace/resources/workspace.accessor';
 import { workspaceRunScriptService } from './workspace-run-script.service';
 
 vi.mock('@/backend/services/workspace/resources/workspace.accessor', () => ({
   workspaceAccessor: {
-    findRunScriptExecutionState: vi.fn(),
-    findRunScriptExecutionStateOrThrow: vi.fn(),
-    casRunScriptStatusUpdate: vi.fn(),
     registerInitializedWorktree: vi.fn(),
     setRunScriptCommands: vi.fn(),
     update: vi.fn(),
+  },
+}));
+
+vi.mock('@/backend/services/workspace/resources/workspace-run-script.accessor', () => ({
+  workspaceRunScriptAccessor: {
+    findExecutionState: vi.fn(),
+    casExecutionUpdate: vi.fn(),
   },
 }));
 
@@ -17,7 +22,7 @@ describe('workspace state capabilities', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('reads only run-script execution state', async () => {
-    vi.mocked(workspaceAccessor.findRunScriptExecutionState).mockResolvedValue({
+    vi.mocked(workspaceRunScriptAccessor.findExecutionState).mockResolvedValue({
       runScriptStatus: 'RUNNING',
       runScriptPid: 123,
       runScriptPort: 3000,
@@ -28,11 +33,11 @@ describe('workspace state capabilities', () => {
       runScriptStatus: 'RUNNING',
       runScriptPid: 123,
     });
-    expect(workspaceAccessor.findRunScriptExecutionState).toHaveBeenCalledWith('ws-1');
+    expect(workspaceRunScriptAccessor.findExecutionState).toHaveBeenCalledWith('ws-1');
   });
 
   it('transitions run-script state with compare-and-swap', async () => {
-    vi.mocked(workspaceAccessor.casRunScriptStatusUpdate).mockResolvedValue({ count: 1 });
+    vi.mocked(workspaceRunScriptAccessor.casExecutionUpdate).mockResolvedValue({ count: 1 });
 
     await expect(
       workspaceRunScriptService.transitionStatusIfCurrent('ws-1', 'IDLE', {
@@ -42,7 +47,7 @@ describe('workspace state capabilities', () => {
   });
 
   it('limits run-script transitions to run-script state fields', async () => {
-    vi.mocked(workspaceAccessor.casRunScriptStatusUpdate).mockResolvedValue({ count: 1 });
+    vi.mocked(workspaceRunScriptAccessor.casExecutionUpdate).mockResolvedValue({ count: 1 });
 
     await workspaceRunScriptService.transitionStatusIfCurrent('ws-1', 'IDLE', {
       runScriptStatus: 'STARTING',
@@ -50,7 +55,7 @@ describe('workspace state capabilities', () => {
       name: 'must-not-cross-the-boundary',
     } as never);
 
-    expect(workspaceAccessor.casRunScriptStatusUpdate).toHaveBeenCalledWith('ws-1', 'IDLE', {
+    expect(workspaceRunScriptAccessor.casExecutionUpdate).toHaveBeenCalledWith('ws-1', 'IDLE', {
       runScriptStatus: 'STARTING',
       runScriptPid: 123,
       runScriptPort: undefined,
