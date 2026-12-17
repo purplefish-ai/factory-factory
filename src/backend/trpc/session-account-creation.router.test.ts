@@ -9,6 +9,9 @@ import type { RequestTrustInfo } from './trpc';
 function setup(requestTrust: RequestTrustInfo) {
   const graph = createFakeApplicationGraph('session-account-creation');
   const create = vi.fn().mockResolvedValue({ outcome: 'created', session: { id: 'created' } });
+  const findInitial = vi.fn().mockResolvedValue(null);
+  const resolveSessionProvider = vi.fn().mockResolvedValue('CODEX');
+  const start = vi.fn().mockResolvedValue(undefined);
   const caller = sessionRouter.createCaller({
     requestTrust,
     appContext: {
@@ -24,7 +27,7 @@ function setup(requestTrust: RequestTrustInfo) {
           }),
         }),
         sessionProviderResolverService: unsafeCoerce({
-          resolveSessionProvider: async () => 'CODEX',
+          resolveSessionProvider,
         }),
         cliHealthService: unsafeCoerce({
           checkHealth: async () => ({
@@ -32,12 +35,16 @@ function setup(requestTrust: RequestTrustInfo) {
             codex: { isInstalled: true, isAuthenticated: true },
           }),
         }),
-        sessionDataService: unsafeCoerce({ createAgentSessionWithinWorkspaceLimit: create }),
-        sessionLifecycleService: unsafeCoerce({ startSession: vi.fn() }),
+        sessionDataService: unsafeCoerce({
+          createAgentSessionWithinWorkspaceLimit: create,
+          findInitialSession: findInitial,
+          findAgentSessionById: vi.fn(),
+        }),
+        sessionLifecycleService: unsafeCoerce({ startSession: start }),
       },
     },
   });
-  return { caller, create };
+  return { caller, create, start, findInitial, resolveSessionProvider };
 }
 
 describe('account-bound session creation trust', () => {
@@ -98,4 +105,71 @@ it('counts pending session inserts and rejects new session creation while prepar
   } finally {
     applicationUpdateAdmission.release();
   }
+});
+
+it('keeps the startup default for bare creation', async () => {
+  const { caller, start } = setup({ isLocal: true, remoteAddress: '127.0.0.1' });
+  await caller.createAndStartSession({ workspaceId: 'w', workflow: 'followup' });
+  expect(start).toHaveBeenCalledWith('created', { initialPrompt: undefined });
+});
+
+it('never restarts a duplicated initial submission', async () => {
+  const { caller, start, create } = setup({ isLocal: true, remoteAddress: '127.0.0.1' });
+  const initialSubmissionId = 'd479b366-092b-43c9-b673-04e06e1b623b';
+  create.mockResolvedValue({ outcome: 'created', session: { id: 'existing' }, duplicate: true });
+  const session = await caller.createAndStartSession({
+    workspaceId: 'w',
+    workflow: 'followup',
+    initialMessage: 'once',
+    initialSubmissionId,
+  });
+  expect(create).toHaveBeenCalledWith(
+    expect.objectContaining({
+      initialRequest: { id: initialSubmissionId, digest: expect.any(String) },
+    })
+  );
+  expect(start).not.toHaveBeenCalled();
+  expect(session.id).toEqual('existing');
+});
+
+it('fingerprints original initial text and launch settings before resolving defaults', async () => {
+  const { caller, create } = setup({ isLocal: true, remoteAddress: '127.0.0.1' });
+  const input = {
+    workspaceId: 'w',
+    workflow: 'followup',
+    initialMessage: 'once',
+    initialSubmissionId: 'd479b366-092b-43c9-b673-04e06e1b623b',
+  };
+  await caller.createSession(input);
+  await caller.createSession({ ...input, initialMessage: ' once ' });
+  await caller.createSession({ ...input, initialMessage: 'other' });
+  await caller.createSession({ ...input, model: 'other' });
+  const [first, retry, changedText, changedSettings] = create.mock.calls.map(
+    ([request]) => request.initialRequest.digest
+  );
+  expect(first).toBe(retry);
+  expect(first).not.toBe(changedText);
+  expect(first).not.toBe(changedSettings);
+  await expect(caller.createSession({ ...input, initialMessage: ' ' })).rejects.toThrow(
+    /requires an initial message/
+  );
+});
+
+it('returns an earlier creation even if the current provider is unavailable', async () => {
+  const { caller, create, start, findInitial, resolveSessionProvider } = setup({
+    isLocal: true,
+    remoteAddress: '127.0.0.1',
+  });
+  findInitial.mockResolvedValue({ id: 'original' });
+  resolveSessionProvider.mockRejectedValue(new Error('unavailable'));
+  const session = await caller.createAndStartSession({
+    workspaceId: 'w',
+    workflow: 'followup',
+    initialMessage: 'once',
+    initialSubmissionId: 'd479b366-092b-43c9-b673-04e06e1b623b',
+  });
+  expect(session.id).toBe('original');
+  expect(create).not.toHaveBeenCalled();
+  expect(start).not.toHaveBeenCalled();
+  expect(resolveSessionProvider).not.toHaveBeenCalled();
 });

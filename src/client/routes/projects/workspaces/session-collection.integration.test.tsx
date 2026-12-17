@@ -325,7 +325,11 @@ describe('workspace chat session collection', () => {
             initialPrompt: '',
             ...(kind === 'chat'
               ? { name: 'Chat 8' }
-              : { name: 'Review', initialMessage: 'Review prompt' }),
+              : {
+                  name: 'Review',
+                  initialMessage: 'Review prompt',
+                  initialSubmissionId: expect.any(String),
+                }),
           },
         },
       ]);

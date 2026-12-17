@@ -121,6 +121,7 @@ it("starts chats and quick actions with the workspace's first provider and model
     model: 'gpt-sol',
     name: 'Review',
     initialMessage: 'Review prompt',
+    initialSubmissionId: expect.any(String),
     initialPrompt: '',
   });
 });

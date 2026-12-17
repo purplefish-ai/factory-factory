@@ -66,6 +66,31 @@ describe('check-single-writer', () => {
     return { status: violations.length > 0 ? 1 : 0, output: violations.join('\n') };
   }
 
+  it('permits snapshot stamping but rejects other raw SQL prompt writers', () => {
+    const rootDir = createTempBackend([
+      {
+        relPath: 'src/backend/lib/prompt-snapshot.ts',
+        content: "db.exec('UPDATE PromptAuthority SET hold=NULL')",
+      },
+      {
+        relPath: 'src/backend/lib/other.ts',
+        content:
+          "db.exec('UPDATE PromptAuthority SET hold=NULL'); db.prepare('DELETE FROM HumanSubmission').run()",
+      },
+    ]);
+    const violations = collectSingleWriterViolations({ rootDir });
+    expect(violations).toHaveLength(2);
+    expect(violations.every((item) => item.includes('other.ts'))).toBe(true);
+    const invalid = createTempBackend([
+      {
+        relPath: 'src/backend/lib/prompt-snapshot.ts',
+        content:
+          "db.exec('DELETE FROM PromptAuthority'); db.exec('UPDATE PromptAttempt SET outcome=NULL')",
+      },
+    ]);
+    expect(collectSingleWriterViolations({ rootDir: invalid })).toHaveLength(2);
+  });
+
   it.each([false, true])(
     'enforces ownership through the CLI (unauthorized: %s)',
     (unauthorized) => {

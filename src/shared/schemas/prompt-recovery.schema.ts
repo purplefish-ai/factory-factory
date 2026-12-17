@@ -28,19 +28,19 @@ const submission = z.strictObject({
   retryAt: z.iso.datetime().nullable(),
   replaces: optional,
   groupId: optional,
-  disposition: key,
+  disposition: z.enum(['queued', 'claimed', 'settled', 'cancelled', 'closed', 'rejected']),
   attemptId: optional,
 });
 const attempt = z.strictObject({
   id: key,
   createdAt: z.iso.datetime(),
   members: z.array(jsonObject),
-  mode: key,
+  mode: z.enum(['turn', 'steering']),
   settings: jsonObject,
   digest: key,
   binding: jsonObject,
   evidence: optional,
-  outcome: key,
+  outcome: z.enum(['unknown', 'unsent', 'received']),
   decision: optional,
   revision: z.number().int(),
 });
