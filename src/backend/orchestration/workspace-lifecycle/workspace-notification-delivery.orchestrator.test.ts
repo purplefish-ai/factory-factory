@@ -117,6 +117,20 @@ describe('workspace mail delivery orchestration', () => {
     });
     expect(mocks.dispatch).toHaveBeenCalledExactlyOnceWith('active');
   });
+  it('does not wake a session held by unknown human steering', async () => {
+    const result = await recoverWorkspaceMail('parent', {
+      sessionDispatch: {
+        hasHumanHold: async () => true,
+        tryDispatchNextMessage: mocks.dispatch,
+        steerWorkspaceMailSignal: mocks.steer,
+      },
+    });
+    expect(result.queued).toBe(false);
+    expect(mocks.recover).not.toHaveBeenCalled();
+    expect(mocks.dispatch).not.toHaveBeenCalled();
+    expect(mocks.steer).not.toHaveBeenCalled();
+  });
+
   it('attempts native signal steering during a busy session without waiting for its turn', async () => {
     mocks.findSessions.mockResolvedValue([{ id: 'busy', status: 'RUNNING' }]);
     mocks.steer.mockReturnValue(new Promise(() => undefined));

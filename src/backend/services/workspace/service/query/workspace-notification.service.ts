@@ -21,6 +21,7 @@ export const workspaceNotificationService = {
   listMail: (input: ListMailInput) => mail.listMail(input),
   readMail: (input: ReadMailInput) => mail.readMail(input),
   ackMail: (input: AckMailInput) => mail.ackMail(input),
+  bindAttempt: mail.bindAttempt.bind(mail),
   claimWake: (input: { workspaceId: string }) => mail.claimWake(input),
   settleWake: (input: WorkspaceMailWakeClaim) => mail.settleWake(input),
   releaseWake: (input: WorkspaceMailWakeClaim) => mail.releaseWake(input),

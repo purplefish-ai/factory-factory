@@ -5,15 +5,25 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { acquireDataOwner, type DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity } from '@/backend/lib/owned-process-group';
 import {
+  admit,
+  sessionAuthority,
+  readSubmission,
+} from '@/backend/services/session/resources/human-prompt.accessor';
+import { humanDispatchGuard } from '@/backend/services/session/service/dispatch/human-attempt';
+import {
   ensureExclusiveRuntime,
+  prepareRuntimeOwnership,
   reserveRuntime,
 } from '@/backend/services/session/service/lifecycle/runtime-ownership';
+import { activePromptAttempts } from '@/backend/services/session/service/store/human-attempt-activity';
 import {
   createIntegrationDatabase,
   destroyIntegrationDatabase,
   type IntegrationDatabase,
 } from '@/backend/testing/integration-db';
 import { stopOwnedRuntimeGroup } from './acp-owned-group';
+import { AcpPromptController } from './acp-prompt-controller';
+import { createTestProcessHandle } from './acp-runtime-manager.test-helpers';
 
 it.skipIf(process.platform === 'win32')(
   'terminates a real inherited child group and verifies disappearance',
@@ -82,6 +92,100 @@ describe('persistent runtime ownership', () => {
   afterEach(async () => {
     await owner.release();
     await destroyIntegrationDatabase(db);
+  });
+
+  it('holds every ordinary provider call but allows same-runtime steering of an active turn', async () => {
+    const runtime = await prepareRuntimeOwnership(owner);
+    await db.prisma.promptAuthority.create({
+      data: { sessionId: 's', generation: 'g', hold: 'restore' },
+    });
+    expect(await runtime.preparePrompt('s', 'runtime', false)).toThrow(/review/);
+    await db.prisma.promptAuthority.update({
+      where: { sessionId: 's' },
+      data: {
+        hold: null,
+        attempts: {
+          create: {
+            generation: 'g',
+            id: 'turn',
+            mode: 'turn',
+            digest: 'digest',
+            settings: {},
+            members: [],
+            binding: {},
+            runtimeId: 'runtime',
+          },
+        },
+      },
+    });
+    activePromptAttempts.add('turn');
+    try {
+      expect(await runtime.preparePrompt('s', 'runtime', false)).toThrow(/review/);
+      expect(await runtime.preparePrompt('s', 'other', true)).toThrow(/review/);
+      const checkSteer = await runtime.preparePrompt('s', 'runtime', true);
+      expect(checkSteer).not.toThrow();
+      activePromptAttempts.delete('turn');
+      expect(checkSteer).toThrow(/review/);
+    } finally {
+      activePromptAttempts.delete('turn');
+    }
+  });
+
+  it('commits the human attempt before provider entry and releases its capacity on receipt', async () => {
+    await db.prisma.workspace.update({ where: { id: 'w' }, data: { status: 'READY' } });
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { providerSessionId: 'sess_native' },
+    });
+    const runtime = await prepareRuntimeOwnership(owner);
+    const { generation } = await sessionAuthority(db.prisma, 's');
+    const settings = {
+      selectedModel: null,
+      reasoningEffort: null,
+      thinkingEnabled: false,
+      planModeEnabled: false,
+    };
+    const message = { id: 'human', settings, text: 'input', timestamp: new Date().toISOString() };
+    expect(await admit(db.prisma, { sessionId: 's', generation, message })).toBe('inserted');
+    const key = { sessionId: 's', messageId: 'human' };
+    const queued = await readSubmission(db.prisma, key);
+    if (!queued) {
+      throw new Error('Missing test input');
+    }
+    const guard = humanDispatchGuard({
+      sessionId: 's',
+      messages: [queued.message],
+      settings,
+      isCurrent: () => true,
+    });
+    const prompt = [{ type: 'text' as const, text: 'input' }];
+    const observation = guard.observePrompt?.(prompt, 1).createObservation(
+      {
+        version: 1,
+        lifecycleGeneration: 1,
+        runtimeIncarnationId: 'runtime',
+        provider: 'CODEX',
+        providerSessionId: 'native',
+      },
+      await runtime.preparePrompt('s', 'runtime', false)
+    );
+    const provider = vi.fn(async () => {
+      expect((await readSubmission(db.prisma, key))?.disposition).toBe('claimed');
+      expect(await runtime.preparePrompt('s', 'runtime', false)).toThrow(/review/);
+      return { stopReason: 'end_turn' as const };
+    });
+    const controller = new AcpPromptController({
+      isCurrentHandle: () => true,
+      stopClient: vi.fn(),
+    });
+    const handle = createTestProcessHandle({
+      providerSessionId: 'sess_native',
+      connection: { prompt: provider },
+    });
+    await controller.sendPrompt('s', handle, prompt, undefined, observation);
+    expect(provider).toHaveBeenCalledOnce();
+    expect((await readSubmission(db.prisma, key))?.disposition).toBe('settled');
+    expect(await runtime.preparePrompt('s', 'runtime', false)).not.toThrow();
   });
 
   it('does not signal a reused PID or start over an unverified owner', async () => {

@@ -477,7 +477,12 @@ export async function admit(tx: Tx, input: Submission) {
 }
 
 export type CallMember = { kind: 'human' | 'pr' | 'mail'; id: string; revision: number };
+export type SourceOwner = {
+  bindAttempt(tx: Tx, sourceId: string, revision: number, attemptId: string): Promise<boolean>;
+  applyDisposition?(attemptId: string, outcome: 'unknown' | 'received' | 'unsent'): Promise<void>;
+};
 export type PreparedCall = {
+  owners?: SourceOwner[];
   sessionId: string;
   generation: string;
   source: ProviderSource;
@@ -495,6 +500,15 @@ export type DeliveryEvidence = {
   | { kind: 'COMPLETED' | 'CANCELLED' | 'FAILED' | 'injected' | 'promptRequired' | 'unknown' }
   | { kind: 'unsent'; retryAt: Date }
 );
+
+export async function hasMixedPRReceipt(sessionId: string, deliveryId: string) {
+  const [row] = await prisma.$queryRaw<Array<{ id: string }>>`
+    SELECT a.id FROM PromptAttempt a JOIN json_each(a.members) m
+    WHERE a.sessionId=${sessionId} AND a.outcome='received'
+      AND json_extract(m.value,'$.kind')='pr' AND json_extract(m.value,'$.id')=${deliveryId}
+    LIMIT 1`;
+  return !!row;
+}
 
 export function unsettledAttempts(tx: Tx, sessionId: string) {
   return tx.promptAttempt.findMany({
@@ -575,6 +589,9 @@ export async function arm(
   if (
     !allowed ||
     workspace.archiveIncomplete ||
+    !!session.runtimeBlockReason ||
+    (session.runtimeIncarnationId !== null &&
+      session.runtimeIncarnationId !== source.runtimeIncarnationId) ||
     session.provider !== source.provider ||
     !session.providerSessionId
   ) {
@@ -616,6 +633,12 @@ export async function arm(
       binding: { ...current, source },
     },
   });
+  const sources = members.filter((member) => member.kind !== 'human');
+  for (const [index, member] of sources.entries()) {
+    if (!(await call.owners?.[index]?.bindAttempt(tx, member.id, member.revision, id))) {
+      throw new Error('External delivery claim changed before dispatch');
+    }
+  }
   const updated = await tx.humanSubmission.updateMany({
     where: {
       sessionId,

@@ -16,6 +16,7 @@ export function createPRBackgroundDeliveryPort(
 ): PRBackgroundDeliveryPort {
   const { workspacePRMonitoringService, sessionDataService, ratchetService } = services;
   return {
+    bindAttempt: workspacePRMonitoringService.bindAttempt,
     prepare: (input) => preparePRDelivery(input, services),
     async validate(delivery: ClaimedPRDelivery) {
       const session = await sessionDataService.findAgentSessionById(delivery.sessionId);

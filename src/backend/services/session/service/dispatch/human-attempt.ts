@@ -8,6 +8,7 @@ import {
   unsettledAttempts,
   type PreparedCall,
   type CallMember,
+  type SourceOwner,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import type { AcpPromptObservation } from '@/backend/services/session/service/acp/acp-prompt-controller';
 import type { AcpPromptGuard } from '@/backend/services/session/service/acp/acp-runtime-manager';
@@ -23,10 +24,19 @@ import { projectQueue } from '@/backend/services/session/service/store/human-sub
 import { sessionDomainService as domain } from '@/backend/services/session/service/store/session-domain.service';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import type { Prisma } from '@prisma-gen/client';
+import type {
+  SessionDispatchDependencies,
+  SessionDispatchNotificationDeliveryService,
+} from './session-dispatch.types';
 
 const logger = createLogger('human-attempt');
 
 export async function hasHumanHold(tx: Prisma.TransactionClient, sessionId: string) {
+  if (
+    (await tx.promptAuthority.findUnique({ where: { sessionId }, select: { hold: true } }))?.hold
+  ) {
+    return true;
+  }
   return (await unsettledAttempts(tx, sessionId)).some((attempt) => !active.has(attempt.id));
 }
 
@@ -41,12 +51,34 @@ export async function refreshPrompts(sessionId: string) {
 function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPromptObservation {
   const { sessionId, source } = call;
   const attemptId = randomUUID();
-  const settle = async (kind: 'COMPLETED' | 'CANCELLED' | 'FAILED' | 'unsent' | 'unknown') => {
+  const settle = async (
+    kind:
+      | 'COMPLETED'
+      | 'CANCELLED'
+      | 'FAILED'
+      | 'unsent'
+      | 'unknown'
+      | 'injected'
+      | 'promptRequired'
+  ) => {
     try {
       if (kind !== 'unknown') {
         crashAt('before-human-attempt-settlement');
       }
       await observe(attemptId, { sessionId, source, kind, retryAt: new Date(Date.now() + 1000) });
+      const outcome =
+        kind === 'unknown'
+          ? 'unknown'
+          : kind === 'unsent' || kind === 'promptRequired'
+            ? 'unsent'
+            : 'received';
+      for (const owner of call.owners ?? []) {
+        try {
+          await owner.applyDisposition?.(attemptId, outcome);
+        } catch {
+          logger.warn('Source acknowledgement deferred', { sessionId, attemptId });
+        }
+      }
     } finally {
       active.delete(attemptId);
       await refreshPrompts(sessionId);
@@ -70,6 +102,7 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
       }
       crashAt('after-human-attempt-armed');
     },
+    steeringOutcome: settle,
     ambiguous: () => settle('unknown'),
     unsent: () => settle('unsent'),
     outcome: ({ result }) => settle(result),
@@ -77,19 +110,33 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
 }
 
 export function humanDispatchGuard(input: {
+  mode?: PreparedCall['mode'];
+  background?: SessionDispatchDependencies['backgroundDelivery'];
+  notifications?: SessionDispatchNotificationDeliveryService;
   sessionId: string;
   messages: QueuedMessage[];
   settings: QueuedMessage['settings'];
   guard?: SessionCallerGuard;
   isCurrent(): boolean;
-  onClaim(): void;
+  onClaim?(): void;
 }): AcpPromptGuard {
   const { sessionId, messages, guard, settings } = input;
   const generation = messages.find((m) => m.durable)?.durable?.generation;
   if (!generation) {
     throw new SessionPromptNotSentError('Missing prompt generation');
   }
+  const owners: SourceOwner[] = [];
   const members: CallMember[] = messages.map((m) => {
+    if (!m.durable) {
+      const owner = m.source
+        ? input.background?.captureSource?.(m)
+        : input.notifications?.captureMailSignalReceipt(sessionId, m.id, m)?.source;
+      if (!owner) {
+        throw new SessionPromptNotSentError('Unbound delivery claim');
+      }
+      owners.push(owner);
+      return owner.member;
+    }
     if (m.durable?.generation !== generation) {
       throw new SessionPromptNotSentError('Unbound batch member');
     }
@@ -109,7 +156,7 @@ export function humanDispatchGuard(input: {
     },
     assertCurrent,
     onBeforePromptSend: () => {
-      input.onClaim();
+      input.onClaim?.();
       guard?.onBeforePromptSend?.();
       assertCurrent();
     },
@@ -122,9 +169,10 @@ export function humanDispatchGuard(input: {
             conversationId: toAcpSessionId,
             source,
             members,
+            owners,
             generation,
             settings,
-            mode: 'turn',
+            mode: input.mode ?? 'turn',
             digest: createHash('sha256').update(JSON.stringify(prompt)).digest('hex'),
           },
           () => {

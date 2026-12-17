@@ -19,6 +19,7 @@ import {
   type WorkspaceMailWakeClaim,
 } from '@/shared/workspace-mail';
 import type { Prisma, WorkspaceNotification } from '@prisma-gen/client';
+import { mixedReceipt } from './workspace-mixed-receipt.accessor';
 
 interface CreateNotificationInput extends WorkspaceMailSendMetadata {
   workspaceId: string;
@@ -245,6 +246,22 @@ class WorkspaceNotificationAccessor {
     });
   }
 
+  async bindAttempt(
+    tx: Prisma.TransactionClient,
+    { workspaceId, claimId, revision }: WorkspaceMailWakeClaim,
+    attemptId: string
+  ) {
+    const member = await mixedReceipt(tx, 'mail', claimId);
+    if (!member || member.id !== attemptId || Number(member.revision) !== revision) {
+      return false;
+    }
+    const result = await tx.workspaceMailState.updateMany({
+      where: { workspaceId, claimId, claimRevision: revision, wakeAmbiguousAt: null },
+      data: { wakeAmbiguousAt: new Date() },
+    });
+    return result.count === 1;
+  }
+
   claimWake({ workspaceId }: { workspaceId: string }): Promise<WorkspaceMailWakeClaim | null> {
     return prisma.$transaction(async (tx) => {
       // Obtain SQLite's write lock before inspecting the latch, also across processes.
@@ -255,6 +272,26 @@ class WorkspaceNotificationAccessor {
       const state = await tx.workspaceMailState.findUnique({ where: { workspaceId } });
       if (!state) {
         return null;
+      }
+      if (state.wakeAmbiguousAt && state.claimId && state.claimRevision !== null) {
+        const mixed = await mixedReceipt(tx, 'mail', state.claimId);
+        if (mixed && mixed.outcome !== 'unknown') {
+          await tx.workspaceMailState.update({
+            where: { workspaceId },
+            data: {
+              ...(mixed.outcome === 'received' && { notifiedRevision: state.claimRevision }),
+              claimId: null,
+              claimRevision: null,
+              claimedAt: null,
+              wakeAmbiguousAt: null,
+            },
+          });
+          if (mixed.outcome === 'received') {
+            return null;
+          }
+          state.wakeAmbiguousAt = null;
+          state.claimedAt = null;
+        }
       }
       if (state.wakeAmbiguousAt || state.notifiedRevision > state.wakeAcknowledgedRevision) {
         return null;

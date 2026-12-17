@@ -221,3 +221,49 @@ it('records permanent preparation failures and defers transient ones without arm
   ).toBeNull();
   expect(await db.prisma.promptAttempt.count()).toBe(0);
 });
+
+it('serializes steer, cancel and ordinary dispatch for one ID', async () => {
+  const call = await prepare(['human']);
+  const [steer, cancel, send] = await Promise.all([
+    claim({ ...call, mode: 'steering' }),
+    cancelPrompt({ sessionId, messageId: 'human' }, 0),
+    claim(call),
+  ]);
+  const successfulClaims = [steer, cancel === 'cancelled', send].filter(Boolean).length;
+  expect(successfulClaims).toBe(1);
+});
+
+it('rolls back the entire selection if the final source lost its claim', async () => {
+  const call = await prepare(['human']);
+  call.members.push(
+    { kind: 'pr', id: 'pr', revision: 1 },
+    { kind: 'mail', id: 'mail', revision: 1 }
+  );
+  call.owners = [{ bindAttempt: async () => true }, { bindAttempt: async () => false }];
+  await expect(claim(call)).rejects.toThrow('claim');
+  expect(await db.prisma.promptAttempt.count()).toBe(0);
+  expect((await readSubmission(db.prisma, { sessionId, messageId: 'human' }))?.disposition).toBe(
+    'queued'
+  );
+});
+
+it.each(['injected', 'promptRequired'] as const)(
+  'applies a late %s only to the correct steer',
+  async (kind) => {
+    const turn = await claim(await prepare(['turn']));
+    const selected = await prepare(['queued', 'steer']);
+    const steer = { ...selected, mode: 'steering' as const, members: selected.members.slice(1) };
+    const attempt = await db.prisma.$transaction((tx) => arm(tx, steer, (id) => id === turn));
+    if (!attempt || !turn) {
+      throw new Error('Missing claim');
+    }
+    await observe(attempt, { sessionId, source, kind: 'unknown' });
+    await observe(turn, { sessionId, source, kind: 'COMPLETED' });
+    expect(await claim({ ...selected, members: selected.members.slice(0, 1) })).toBeNull();
+    await observe(attempt, { sessionId, source, kind });
+    expect((await readSubmission(db.prisma, { sessionId, messageId: 'steer' }))?.disposition).toBe(
+      kind === 'injected' ? 'settled' : 'queued'
+    );
+    expect(await claim({ ...selected, members: selected.members.slice(0, 1) })).toBeTruthy();
+  }
+);

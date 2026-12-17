@@ -4,6 +4,12 @@ import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity, stopVerifiedGroup } from '@/backend/lib/owned-process-group';
 import { createLogger } from '@/backend/services/logger.service';
 import { runtimeOwnerAccessor as records } from '@/backend/services/session/resources/agent-session.accessor';
+import {
+  promptTransaction,
+  unsettledAttempts,
+} from '@/backend/services/session/resources/human-prompt.accessor';
+import { isPromptAttemptActive } from '@/backend/services/session/service/store/human-attempt-activity';
+import { assertPromptAuthority } from '@/backend/services/session/service/store/human-prompt-decisions';
 
 const logger = createLogger('acp-runtime-ownership');
 const unverified =
@@ -88,6 +94,30 @@ export async function prepareRuntimeOwnership(owner: DataOwner) {
   }
   return {
     id: owner.id,
+    preparePrompt: async (sessionId: string, runtimeId: string, steering: boolean) => {
+      const { authority, pending } = await promptTransaction(async (tx) => ({
+        authority: await tx.promptAuthority.findUnique({ where: { sessionId } }),
+        pending: await unsettledAttempts(tx, sessionId),
+      }));
+      return () => {
+        owner.assertCurrent();
+        if (authority) {
+          assertPromptAuthority(sessionId, authority.generation);
+        }
+        if (
+          authority?.hold ||
+          pending.some(
+            (item) =>
+              !steering ||
+              item.mode !== 'turn' ||
+              item.runtimeId !== runtimeId ||
+              !isPromptAttemptActive(item.id)
+          )
+        ) {
+          throw new Error('Prompt delivery needs review.');
+        }
+      };
+    },
     assertCurrent: () => owner.assertCurrent(),
     ensureExclusive: (sessionId: string) => ensureExclusiveRuntime(sessionId, owner),
     reserve: (sessionId: string, incarnationId: string) =>

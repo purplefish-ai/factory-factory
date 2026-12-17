@@ -10,6 +10,7 @@ import {
   WORKSPACE_NOTIFICATION_MESSAGE_ID_PREFIX,
   type WorkspaceNotificationDirection,
 } from '@/shared/workspace-notifications';
+import type { Prisma } from '@prisma-gen/client';
 
 const lifecycleLogger = createLogger('session');
 const chatLogger = createLogger('chat-message-handlers');
@@ -26,6 +27,16 @@ export function buildWorkspaceMailSignal(
 }
 
 export type MailSignalReceipt = {
+  source?: {
+    member: { kind: 'mail'; id: string; revision: number };
+    bindAttempt(
+      tx: Prisma.TransactionClient,
+      id: string,
+      revision: number,
+      attemptId: string
+    ): Promise<boolean>;
+    applyDisposition(attemptId: string, outcome: 'unknown' | 'received' | 'unsent'): Promise<void>;
+  };
   arm(): Promise<boolean>;
   disarm(): Promise<boolean>;
   accept(): Promise<boolean>;
@@ -51,6 +62,11 @@ export type PendingWorkspaceNotification = Readonly<{
 }>;
 
 export type NotificationPersistencePort = {
+  bindAttempt?(
+    tx: Prisma.TransactionClient,
+    claim: MailWakeClaim,
+    attemptId: string
+  ): Promise<boolean>;
   claimWake?(input: { workspaceId: string }): Promise<MailWakeClaim | null>;
   settleWake?(input: MailWakeClaim): Promise<boolean>;
   releaseWake?(input: MailWakeClaim): Promise<void>;
@@ -333,7 +349,24 @@ export class SessionNotificationDeliveryService {
       return null;
     }
     const { wake } = owned;
-    return {
+    const receipt: MailSignalReceipt = {
+      source: {
+        member: { kind: 'mail', id: wake.claimId, revision: wake.revision },
+        bindAttempt: async (tx, id, revision, attemptId) =>
+          this.mailWakes.get(messageId) === owned &&
+          id === wake.claimId &&
+          revision === wake.revision &&
+          !!(await this.notificationPort.bindAttempt?.(tx, wake, attemptId)),
+        applyDisposition: async (_attemptId, outcome) => {
+          if (outcome === 'received') {
+            await receipt.accept();
+          } else if (outcome === 'unsent') {
+            await receipt.disarm();
+          } else {
+            receipt.quarantine();
+          }
+        },
+      },
       arm: async () => (await this.notificationPort.quarantineWake?.(wake)) ?? false,
       disarm: async () => {
         const disarmed = (await this.notificationPort.disarmWake?.(wake)) ?? false;
@@ -362,6 +395,7 @@ export class SessionNotificationDeliveryService {
         );
       },
     };
+    return receipt;
   }
 
   isMailSignalQuarantined(messageId: string): boolean {
