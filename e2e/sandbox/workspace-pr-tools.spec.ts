@@ -1,10 +1,23 @@
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { sendMessage } from './conversation';
 import { launchWorkspace, openBoard, readSandbox, reply } from './sandbox';
 
 test.use({ viewport: { width: 1280, height: 800 } });
+
+async function checkEmptyPrMenu(page: Page) {
+  const name = /^Pull requests and updates/;
+  const trigger = page.getByRole('button', { name });
+  await trigger.click();
+  const menu = page.getByRole('menu', { name });
+  await expect(menu.getByText('No PRs yet')).toBeVisible();
+  // The menu can render before it takes keyboard focus. While open it hides the chat tabs.
+  await expect(menu).toBeFocused();
+  await menu.press('Escape');
+  await expect(menu).toBeHidden();
+  return trigger;
+}
 
 for (const provider of ['Codex', 'Claude'] as const) {
   test(`${provider} registers a PR through Workspace MCP and shows it in the PR menu`, async ({
@@ -21,10 +34,7 @@ for (const provider of ['Codex', 'Claude'] as const) {
       { provider }
     );
 
-    const prMenu = page.getByRole('button', { name: /^Pull requests and updates/ });
-    await prMenu.click();
-    await expect(page.getByText('No PRs yet')).toBeVisible();
-    await page.keyboard.press('Escape');
+    const prMenu = await checkEmptyPrMenu(page);
 
     await sendMessage(
       page,
@@ -73,10 +83,7 @@ test('a Claude owning session can register the exact PR URL returned by its nati
     timeout: 30_000,
   });
 
-  const prMenu = page.getByRole('button', { name: /^Pull requests and updates/ });
-  await prMenu.click();
-  await expect(page.getByText('No PRs yet')).toBeVisible();
-  await page.keyboard.press('Escape');
+  const prMenu = await checkEmptyPrMenu(page);
 
   await sendMessage(
     page,
