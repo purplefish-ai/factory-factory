@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RunScriptStatus } from '@/shared/core';
 
 // Mock Prisma
 const mockFindUnique = vi.fn();
@@ -41,229 +42,21 @@ describe('RunScriptStateMachineService', () => {
     vi.clearAllMocks();
   });
 
-  describe('isValidTransition', () => {
-    it('should allow IDLE -> STARTING', () => {
-      expect(runScriptStateMachine.isValidTransition('IDLE', 'STARTING')).toBe(true);
+  const allowed: Record<RunScriptStatus, RunScriptStatus[]> = {
+    IDLE: ['STARTING'],
+    STARTING: ['RUNNING', 'COMPLETED', 'FAILED', 'STOPPING'],
+    RUNNING: ['STOPPING', 'COMPLETED', 'FAILED'],
+    STOPPING: ['IDLE'],
+    COMPLETED: ['IDLE', 'STARTING'],
+    FAILED: ['IDLE', 'STARTING'],
+  };
+  for (const from of Object.values(RunScriptStatus)) {
+    it.each(Object.values(RunScriptStatus))(`checks ${from} -> %s`, (to) => {
+      expect(runScriptStateMachine.isValidTransition(from, to)).toBe(allowed[from].includes(to));
     });
-
-    it('should allow STARTING -> RUNNING', () => {
-      expect(runScriptStateMachine.isValidTransition('STARTING', 'RUNNING')).toBe(true);
-    });
-
-    it('should allow STARTING -> FAILED', () => {
-      expect(runScriptStateMachine.isValidTransition('STARTING', 'FAILED')).toBe(true);
-    });
-
-    it('should allow STARTING -> COMPLETED (fast process exit with code 0)', () => {
-      expect(runScriptStateMachine.isValidTransition('STARTING', 'COMPLETED')).toBe(true);
-    });
-
-    it('should allow STARTING -> STOPPING', () => {
-      expect(runScriptStateMachine.isValidTransition('STARTING', 'STOPPING')).toBe(true);
-    });
-
-    it('should allow RUNNING -> STOPPING', () => {
-      expect(runScriptStateMachine.isValidTransition('RUNNING', 'STOPPING')).toBe(true);
-    });
-
-    it('should allow RUNNING -> COMPLETED', () => {
-      expect(runScriptStateMachine.isValidTransition('RUNNING', 'COMPLETED')).toBe(true);
-    });
-
-    it('should allow RUNNING -> FAILED', () => {
-      expect(runScriptStateMachine.isValidTransition('RUNNING', 'FAILED')).toBe(true);
-    });
-
-    it('should allow STOPPING -> IDLE', () => {
-      expect(runScriptStateMachine.isValidTransition('STOPPING', 'IDLE')).toBe(true);
-    });
-
-    it('should allow COMPLETED -> IDLE', () => {
-      expect(runScriptStateMachine.isValidTransition('COMPLETED', 'IDLE')).toBe(true);
-    });
-
-    it('should allow COMPLETED -> STARTING (restart)', () => {
-      expect(runScriptStateMachine.isValidTransition('COMPLETED', 'STARTING')).toBe(true);
-    });
-
-    it('should allow FAILED -> IDLE', () => {
-      expect(runScriptStateMachine.isValidTransition('FAILED', 'IDLE')).toBe(true);
-    });
-
-    it('should allow FAILED -> STARTING (restart)', () => {
-      expect(runScriptStateMachine.isValidTransition('FAILED', 'STARTING')).toBe(true);
-    });
-
-    it('should not allow IDLE -> RUNNING (skipping STARTING)', () => {
-      expect(runScriptStateMachine.isValidTransition('IDLE', 'RUNNING')).toBe(false);
-    });
-
-    it('should allow STARTING -> STOPPING (for stop during startup)', () => {
-      expect(runScriptStateMachine.isValidTransition('STARTING', 'STOPPING')).toBe(true);
-    });
-
-    it('should not allow STOPPING -> RUNNING', () => {
-      expect(runScriptStateMachine.isValidTransition('STOPPING', 'RUNNING')).toBe(false);
-    });
-
-    it('should not allow COMPLETED -> RUNNING', () => {
-      expect(runScriptStateMachine.isValidTransition('COMPLETED', 'RUNNING')).toBe(false);
-    });
-  });
+  }
 
   describe('transition', () => {
-    it('should transition from IDLE to STARTING', async () => {
-      const workspace = { workspaceId: 'ws-1', status: 'IDLE' };
-      const updatedWorkspace = { ...workspace, status: 'STARTING' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'STARTING');
-
-      expect(result.runScriptStatus).toBe('STARTING');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'IDLE' },
-        data: expect.objectContaining({
-          status: 'STARTING',
-          pid: null,
-          port: null,
-          startedAt: null,
-        }),
-      });
-    });
-
-    it('should transition from STARTING to RUNNING with pid and port', async () => {
-      const workspace = { workspaceId: 'ws-1', status: 'STARTING' };
-      const updatedWorkspace = {
-        ...workspace,
-        status: 'RUNNING',
-        pid: 12_345,
-        port: 3000,
-      };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'RUNNING', {
-        pid: 12_345,
-        port: 3000,
-      });
-
-      expect(result.runScriptStatus).toBe('RUNNING');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'STARTING' },
-        data: expect.objectContaining({
-          status: 'RUNNING',
-          pid: 12_345,
-          port: 3000,
-          startedAt: expect.any(Date),
-        }),
-      });
-    });
-
-    it('should transition from RUNNING to STOPPING', async () => {
-      const workspace = {
-        workspaceId: 'ws-1',
-        status: 'RUNNING',
-        pid: 12_345,
-        port: 3000,
-      };
-      const updatedWorkspace = { ...workspace, status: 'STOPPING' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'STOPPING');
-
-      expect(result.runScriptStatus).toBe('STOPPING');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'RUNNING' },
-        data: {
-          status: 'STOPPING',
-        },
-      });
-    });
-
-    it('should transition from STOPPING to IDLE and clear process details', async () => {
-      const workspace = {
-        workspaceId: 'ws-1',
-        status: 'STOPPING',
-        pid: 12_345,
-        port: 3000,
-      };
-      const updatedWorkspace = {
-        ...workspace,
-        status: 'IDLE',
-        pid: null,
-        port: null,
-      };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'IDLE');
-
-      expect(result.runScriptStatus).toBe('IDLE');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'STOPPING' },
-        data: expect.objectContaining({
-          status: 'IDLE',
-          pid: null,
-          port: null,
-          startedAt: null,
-        }),
-      });
-    });
-
-    it('should transition from RUNNING to COMPLETED', async () => {
-      const workspace = { workspaceId: 'ws-1', status: 'RUNNING' };
-      const updatedWorkspace = { ...workspace, status: 'COMPLETED' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'COMPLETED');
-
-      expect(result.runScriptStatus).toBe('COMPLETED');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'RUNNING' },
-        data: expect.objectContaining({
-          status: 'COMPLETED',
-          pid: null,
-          port: null,
-          startedAt: null,
-        }),
-      });
-    });
-
-    it('should transition from RUNNING to FAILED', async () => {
-      const workspace = { workspaceId: 'ws-1', status: 'RUNNING' };
-      const updatedWorkspace = { ...workspace, status: 'FAILED' };
-
-      mockFindUnique.mockResolvedValue(workspace);
-      mockUpdateMany.mockResolvedValue({ count: 1 });
-      mockFindUniqueOrThrow.mockResolvedValue(updatedWorkspace);
-
-      const result = await runScriptStateMachine.transition('ws-1', 'FAILED');
-
-      expect(result.runScriptStatus).toBe('FAILED');
-      expect(mockUpdateMany).toHaveBeenCalledWith({
-        where: { workspaceId: 'ws-1', status: 'RUNNING' },
-        data: expect.objectContaining({
-          status: 'FAILED',
-          pid: null,
-          port: null,
-          startedAt: null,
-        }),
-      });
-    });
-
     it('should throw RunScriptStateMachineError for invalid transition', async () => {
       const workspace = { workspaceId: 'ws-1', status: 'IDLE' };
       mockFindUnique.mockResolvedValue(workspace);
@@ -311,6 +104,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.start('ws-1');
 
       expect(result?.runScriptStatus).toBe('STARTING');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'IDLE' },
+        data: { status: 'STARTING', pid: null, port: null, startedAt: null },
+      });
     });
 
     it('should return null when already RUNNING', async () => {
@@ -394,6 +191,7 @@ describe('RunScriptStateMachineService', () => {
       expect(mockUpdateMany).toHaveBeenCalledWith({
         where: { workspaceId: 'ws-1', status: 'STARTING' },
         data: expect.objectContaining({
+          status: 'RUNNING',
           pid: 12_345,
           port: 3000,
           startedAt: expect.any(Date),
@@ -414,6 +212,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.beginStopping('ws-1');
 
       expect(result.runScriptStatus).toBe('STOPPING');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'RUNNING' },
+        data: { status: 'STOPPING' },
+      });
     });
   });
 
@@ -429,6 +231,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.completeStopping('ws-1');
 
       expect(result.runScriptStatus).toBe('IDLE');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'STOPPING' },
+        data: { status: 'IDLE', pid: null, port: null, startedAt: null },
+      });
     });
   });
 
@@ -444,6 +250,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.markCompleted('ws-1');
 
       expect(result.runScriptStatus).toBe('COMPLETED');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'RUNNING' },
+        data: { status: 'COMPLETED', pid: null, port: null, startedAt: null },
+      });
     });
 
     it('should transition from STARTING to COMPLETED (fast process exit)', async () => {
@@ -472,6 +282,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.markFailed('ws-1');
 
       expect(result.runScriptStatus).toBe('FAILED');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'STARTING' },
+        data: { status: 'FAILED', pid: null, port: null, startedAt: null },
+      });
     });
 
     it('should transition from RUNNING to FAILED (process error)', async () => {
@@ -485,6 +299,10 @@ describe('RunScriptStateMachineService', () => {
       const result = await runScriptStateMachine.markFailed('ws-1');
 
       expect(result.runScriptStatus).toBe('FAILED');
+      expect(mockUpdateMany).toHaveBeenCalledWith({
+        where: { workspaceId: 'ws-1', status: 'RUNNING' },
+        data: { status: 'FAILED', pid: null, port: null, startedAt: null },
+      });
     });
   });
 
@@ -866,39 +684,5 @@ describe('RunScriptStateMachineService', () => {
         data: expect.objectContaining({ status: 'FAILED' }),
       });
     });
-  });
-
-  describe('invalid transitions are exhaustively rejected', () => {
-    const invalidTransitions: [string, string][] = [
-      ['IDLE', 'RUNNING'],
-      ['IDLE', 'STOPPING'],
-      ['IDLE', 'COMPLETED'],
-      ['IDLE', 'FAILED'],
-      ['IDLE', 'IDLE'],
-      ['STARTING', 'STARTING'],
-      ['STARTING', 'IDLE'],
-      ['RUNNING', 'STARTING'],
-      ['RUNNING', 'RUNNING'],
-      ['RUNNING', 'IDLE'],
-      ['STOPPING', 'RUNNING'],
-      ['STOPPING', 'STARTING'],
-      ['STOPPING', 'STOPPING'],
-      ['STOPPING', 'COMPLETED'],
-      ['STOPPING', 'FAILED'],
-      ['COMPLETED', 'RUNNING'],
-      ['COMPLETED', 'STOPPING'],
-      ['COMPLETED', 'COMPLETED'],
-      ['COMPLETED', 'FAILED'],
-      ['FAILED', 'RUNNING'],
-      ['FAILED', 'STOPPING'],
-      ['FAILED', 'COMPLETED'],
-      ['FAILED', 'FAILED'],
-    ];
-
-    for (const [from, to] of invalidTransitions) {
-      it(`should reject ${from} -> ${to}`, () => {
-        expect(runScriptStateMachine.isValidTransition(from as never, to as never)).toBe(false);
-      });
-    }
   });
 });
