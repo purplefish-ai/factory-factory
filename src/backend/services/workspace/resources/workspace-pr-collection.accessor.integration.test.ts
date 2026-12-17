@@ -1,12 +1,8 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { Prisma as PrismaValues } from '@prisma-gen/client';
-import type { Prisma, PrismaClient } from '@prisma-gen/client';
+import type { Prisma } from '@prisma-gen/client';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
 import {
   flattenWorkspacePR,
@@ -17,19 +13,14 @@ import {
 import { workspaceRatchetAccessor } from './workspace-ratchet.accessor';
 import { workspaceAccessor } from './workspace.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -42,9 +33,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 async function workspace(id: string) {
   return await db.prisma.workspace.create({
     data: {

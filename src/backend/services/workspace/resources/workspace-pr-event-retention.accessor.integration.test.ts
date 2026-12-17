@@ -1,39 +1,21 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { type PRObservation, prFactPayloadSchema } from '@/shared/schemas/pr-event.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 import { workspacePrAccessor } from './workspace-pr.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
 const OLD = new Date('2026-01-01T00:00:00.000Z');
 const CUTOFF = new Date('2026-01-02T00:00:00.000Z');
 const RECENT = new Date('2026-01-03T00:00:00.000Z');
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await db.prisma.workspacePREvent.deleteMany();
   await db.prisma.workspacePRDelivery.deleteMany();

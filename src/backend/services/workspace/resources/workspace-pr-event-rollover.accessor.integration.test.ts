@@ -1,23 +1,15 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 async function readEvent(id: string) {
   const row = await db.prisma.workspacePREvent.findUnique({ where: { id } });
   if (!row) {
@@ -29,8 +21,6 @@ async function readEvent(id: string) {
   )[0];
 }
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'project',
@@ -57,11 +47,6 @@ beforeAll(async () => {
     data: { workspaceId: 'w', enabled: true, recipientSessionId: 'main' },
   });
 }, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await db.prisma.workspacePREvent.deleteMany();
   await db.prisma.workspacePRDelivery.deleteMany();

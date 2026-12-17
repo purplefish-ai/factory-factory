@@ -1,27 +1,18 @@
 import Database from 'better-sqlite3';
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  clearIntegrationDatabase,
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { clearIntegrationDatabase } from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
 import { prAssociationBackupSchema } from '@/shared/schemas/pr-monitoring-backup.schema';
-import type { PrismaClient } from '@prisma-gen/client';
 import { projectWorkspacePRCollection, workspacePrAccessor } from './workspace-pr.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
+
 beforeEach(async () => {
   await clearIntegrationDatabase(db.prisma);
   await db.prisma.project.create({
@@ -42,9 +33,6 @@ beforeEach(async () => {
       prMonitoring: { create: { enabled: false } },
     },
   });
-});
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
 });
 
 async function observe(prId: string, prState: 'MERGED' | 'CLOSED', observedAt: string) {

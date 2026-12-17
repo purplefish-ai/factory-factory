@@ -1,23 +1,19 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
-import type { PrismaClient } from '@prisma-gen/client';
+import { seedDeliveryWorkspace } from './testing/workspace-pr-delivery';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 import { workspacePrMonitoringAccessor } from './workspace-pr-monitoring.accessor';
 import { workspaceRatchetAccessor } from './workspace-ratchet.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 async function readEvent(id: string | undefined) {
   if (!id) {
     throw new Error('Missing event ID');
@@ -31,79 +27,7 @@ async function readEvent(id: string | undefined) {
     await db.prisma.workspacePRDelivery.findMany()
   )[0];
 }
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => destroyIntegrationDatabase(db));
-beforeEach(async () => {
-  await db.prisma.workspace.deleteMany();
-  await db.prisma.project.deleteMany();
-  await db.prisma.project.create({
-    data: { id: 'project', name: 'P', slug: 'p', repoPath: '/tmp/p', worktreeBasePath: '/tmp/w' },
-  });
-  for (const id of ['w', 'other']) {
-    await db.prisma.workspace.create({
-      data: {
-        id,
-        projectId: 'project',
-        name: id,
-        status: 'READY',
-        prMonitoring: { create: { enabled: true } },
-      },
-    });
-  }
-  await db.prisma.agentSession.createMany({
-    data: [
-      {
-        id: 'main',
-        workspaceId: 'w',
-        workflow: 'implement',
-        provider: 'CLAUDE',
-        providerSessionId: 'main-provider',
-      },
-      {
-        id: 'dedicated',
-        workspaceId: 'w',
-        workspacePrId: 'p',
-        workflow: 'pr-monitoring',
-        provider: 'CODEX',
-        providerSessionId: 'dedicated-provider',
-      },
-      {
-        id: 'sibling',
-        workspaceId: 'w',
-        workspacePrId: 'p2',
-        workflow: 'pr-monitoring',
-        provider: 'CODEX',
-        providerSessionId: 'sibling-provider',
-      },
-      {
-        id: 'foreign',
-        workspaceId: 'other',
-        workflow: 'pr-monitoring',
-        provider: 'CODEX',
-        providerSessionId: 'foreign-provider',
-      },
-    ],
-  });
-  await db.prisma.workspacePR.createMany({
-    data: [
-      { id: 'p', workspaceId: 'w', url: redObservation.url },
-      { id: 'p2', workspaceId: 'w', url: 'https://github.com/org/repo/pull/2' },
-    ],
-  });
-  await db.prisma.workspacePRDedicatedSession.createMany({
-    data: [
-      { prId: 'p', sessionId: 'dedicated' },
-      { prId: 'p2', sessionId: 'sibling' },
-    ],
-  });
-  await db.prisma.workspacePRMonitoring.update({
-    where: { workspaceId: 'w' },
-    data: { recipientSessionId: 'main' },
-  });
-});
+beforeEach(() => seedDeliveryWorkspace(db.prisma));
 async function switchDedicated() {
   return await workspacePrMonitoringAccessor.setBinding({
     workspaceId: 'w',

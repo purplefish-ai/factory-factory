@@ -1,42 +1,25 @@
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
-import { Prisma, type PrismaClient } from '@prisma-gen/client';
+import { Prisma } from '@prisma-gen/client';
 import { workspacePrDeliveryAccessor } from './workspace-pr-delivery.accessor';
 import { workspacePrEventAccessor } from './workspace-pr-event.accessor';
 import { findPrunableDeliveryIds } from './workspace-pr-ledger-reads.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing test database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
-let db: IntegrationDatabase;
 const OLD = new Date('2026-01-01T00:00:00.000Z');
 const CUTOFF = new Date('2026-01-02T00:00:00.000Z');
 const RECENT = new Date('2026-01-03T00:00:00.000Z');
 /** `w`'s current epoch: old epochs below it sort on both sides of its key prefix. */
 const EPOCH = 12;
 
-beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
-}, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 beforeEach(async () => {
   await db.prisma.workspacePREvent.deleteMany();
   await db.prisma.workspacePRDelivery.deleteMany();
