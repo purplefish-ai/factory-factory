@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { ChatActionsMenu } from './chat-actions-menu';
 
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   // Tooltips reopen when focus returns to their trigger after a menu closes.
   vi.stubGlobal(
     'ResizeObserver',
@@ -24,14 +23,11 @@ beforeEach(() => {
       }
     }
   );
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup();
 });
 
 async function openMenu(props: {

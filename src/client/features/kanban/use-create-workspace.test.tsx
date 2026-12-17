@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TRPCClientError } from '@trpc/client';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { usePendingWorkspace } from '@/client/data/pending-workspace';
 import { trpc } from '@/client/data/trpc';
@@ -15,6 +14,7 @@ import {
 } from '@/client/data/workspace-queries';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { makeCompleteWorkspaceSnapshotEntry } from '@/test-utils/workspace-snapshot';
 import { useCreateWorkspace } from './use-create-workspace';
@@ -33,7 +33,7 @@ const created = unsafeCoerce<CreatedWorkspace>({
 });
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 let requests: string[];
 let response: Promise<CreatedWorkspace>;
@@ -103,15 +103,14 @@ async function launch(options: Options) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   requests = [];
   create = undefined;
   response = new Promise((resolve, reject) => {
     respond = { resolve, reject };
   });
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
+
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   setProjectWorkspaceList(queryClient, projectId, () => ({
     workspaces: [row('existing')],
@@ -120,10 +119,9 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    queryClient.clear();
+  });
 });
 
 it('shows and announces an optimistic launch before the request is sent', async () => {

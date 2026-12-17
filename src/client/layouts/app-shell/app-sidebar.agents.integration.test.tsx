@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getQueryKey } from '@trpc/react-query';
 import { observable } from '@trpc/server/observable';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { Link, MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -12,6 +11,7 @@ import { AppNavigationProvider } from '@/client/features/navigation';
 import { SELECTED_PROJECT_KEY } from '@/client/lib/project-selection';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { waitForReact } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { AppSidebar } from './app-sidebar';
 
 vi.mock('@/client/data/use-project-workspace-query', () => ({
@@ -32,7 +32,7 @@ let failEventSummary: boolean;
 let ownerWait: Promise<void> | undefined;
 let failSummary: boolean;
 let requests: Array<{ path: string; input: unknown }>;
-let root: Root;
+let root: TestRoot;
 let container: HTMLDivElement;
 let queryClient: QueryClient;
 function deferred<T>() {
@@ -126,12 +126,11 @@ async function switchProject(label = 'Switch project') {
   );
 }
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   localStorage.setItem(SELECTED_PROJECT_KEY, 'alpha');
   window.history.replaceState({}, '', '/');
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
+
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
   });
@@ -146,11 +145,11 @@ beforeEach(() => {
   summaries = { alpha: { totalCount: 3, failedCount: 1 }, beta: { totalCount: 0, failedCount: 0 } };
 });
 afterEach(async () => {
-  await act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  localStorage.clear();
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    queryClient.clear();
+
+    localStorage.clear();
+  });
 });
 it('shows the count and failure description, then clears the error after a successful refresh', async () => {
   await render();

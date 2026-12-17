@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
 import { settle } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { useTablistFocus } from './use-tablist-focus';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let update: (change: (tabs: Tab[]) => Tab[]) => void;
 
 interface Tab {
@@ -69,18 +69,15 @@ async function pressDelete(name: string) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   setShortcutEnvironmentForTesting({ platform: 'other' });
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  setShortcutEnvironmentForTesting(null);
-  vi.unstubAllGlobals();
+  root.cleanupSync(() => {
+    setShortcutEnvironmentForTesting(null);
+  });
 });
 
 it('keeps one tab stop on the focused tab', async () => {

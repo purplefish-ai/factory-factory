@@ -2,7 +2,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getQueryKey } from '@trpc/react-query';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { trpc } from '@/client/data/trpc';
@@ -13,6 +12,7 @@ import {
   agentRecoveryTargetInputSchema,
 } from '@/shared/event-agent-recovery';
 import { settle, waitForCheck } from '@/test-utils/react-act';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { EventAgentHistory } from './event-agent-history';
 import { eventAgentFixture } from './event-agent.test-support';
 import { eventRunFixture } from './event-history.story-fixtures';
@@ -29,7 +29,7 @@ import {
 import type { EventRun } from './types';
 
 let container: HTMLDivElement;
-let root: Root;
+let root: TestRoot;
 let queryClient: QueryClient;
 let requests: Array<{ path: string; input: unknown }>;
 let runs: EventRun[];
@@ -127,10 +127,9 @@ async function choose(action: 'Resolve' | 'Abandon' | 'Retry') {
 }
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
+
   queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   requests = [];
   respond = {};
@@ -157,11 +156,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
-  queryClient.clear();
-  container.remove();
-  document.body.innerHTML = '';
-  vi.unstubAllGlobals();
+  root.cleanupSync(() => {
+    queryClient.clear();
+
+    document.body.innerHTML = '';
+  });
 });
 
 describe('EventRunRecovery', () => {

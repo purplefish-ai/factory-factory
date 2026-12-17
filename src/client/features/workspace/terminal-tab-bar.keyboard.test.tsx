@@ -1,28 +1,25 @@
 // @vitest-environment jsdom
 import { act, useState } from 'react';
-import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TabButton } from '@/client/components/tab-button';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
 import { TooltipProvider } from '@/components/ui/tooltip';
+import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import { TerminalTabBar } from './terminal-tab-bar';
 
 let container: HTMLDivElement;
-let root: ReturnType<typeof createRoot>;
+let root: TestRoot;
 
 beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   setShortcutEnvironmentForTesting({ platform: 'other' });
-  container = document.createElement('div');
-  document.body.append(container);
-  root = createRoot(container);
+  root = createTestRoot();
+  container = root.container;
 });
 
 afterEach(async () => {
-  await act(() => root.unmount());
-  container.remove();
-  setShortcutEnvironmentForTesting(null);
-  vi.unstubAllGlobals();
+  await root.cleanup(() => {
+    setShortcutEnvironmentForTesting(null);
+  });
 });
 
 const press = (key: string) =>
