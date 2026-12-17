@@ -83,7 +83,8 @@ it('retries setup after a changed issue without creating a second prompt', async
   expect(workspace.creationMetadata).not.toHaveProperty('initialAttachments');
 });
 
-it.each(['cancelled', 'delivered'])(
+// The retain_initial_instruction SQLite trigger preserves the final outcome after deletion.
+it.each(['cancelled', 'settled'])(
   'keeps a %s instruction bound after session replacement',
   async (disposition) => {
     await bind();
@@ -152,4 +153,51 @@ it('retains pending input when a binding transaction fails and excludes event-ow
     initialInstruction: { state: 'pending' },
     initialAttachments: attachments,
   });
+});
+
+it('deduplicates a retried first prompt before checking session capacity', async () => {
+  const request = {
+    workspaceId: 'w',
+    provider: 'CODEX' as const,
+    model: 'model',
+    workflow: 'followup',
+    maxSessions: 2,
+    initialMessage: 'Start',
+    initialRequest: { id: 'd479b366-092b-43c9-b673-04e06e1b623b', digest: 'ab'.repeat(32) },
+  };
+  const results = await Promise.all(
+    [request, request].map((input) => agentSessionAccessor.createWithinWorkspaceLimit(input))
+  );
+  expect(results[0]?.outcome).toBe('created');
+  expect(results[1]).toMatchObject({ ...results[0], duplicate: true });
+  expect(await db.prisma.humanSubmission.count()).toBe(1);
+  expect(await db.prisma.agentSession.count()).toBe(2);
+  const prior = await db.prisma.humanSubmission.findFirstOrThrow();
+  await db.prisma.humanSubmission.update({
+    where: { sequence: prior.sequence },
+    data: { disposition: 'cancelled' },
+  });
+  await db.prisma.agentSession.update({
+    where: { id: prior.sessionId },
+    data: { model: 'edited' },
+  });
+  await expect(agentSessionAccessor.createWithinWorkspaceLimit(request)).resolves.toMatchObject({
+    duplicate: true,
+    session: { id: prior.sessionId, model: 'edited' },
+  });
+  expect(await db.prisma.humanSubmission.findFirstOrThrow()).toMatchObject({
+    disposition: 'cancelled',
+  });
+  await expect(
+    agentSessionAccessor.createWithinWorkspaceLimit({
+      ...request,
+      initialMessage: 'Changed',
+      initialRequest: { ...request.initialRequest, digest: 'cd'.repeat(32) },
+    })
+  ).rejects.toThrow(/conflict/i);
+  await db.prisma.agentSession.delete({ where: { id: prior.sessionId } });
+  await agentSessionAccessor.createWithinWorkspaceLimit(request);
+  const next = await db.prisma.humanSubmission.findFirstOrThrow();
+  expect(next.sessionId).not.toEqual(prior.sessionId);
+  expect(next.messageId).not.toEqual(prior.messageId);
 });

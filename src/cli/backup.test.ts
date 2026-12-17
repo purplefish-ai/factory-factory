@@ -69,45 +69,52 @@ describe('ff backup', () => {
     vi.unstubAllEnvs();
   });
 
-  it('backs up pending instructions for review before a session exists', async () => {
-    writer.exec(
-      'CREATE TABLE PromptAuthority (hold TEXT); CREATE TABLE Workspace (id TEXT PRIMARY KEY, creationMetadata JSONB)'
-    );
-    const provenance = { initialPrompt: 'Original task', initialAttachments: [{ data: 'bytes' }] };
-    const pending = { ...provenance, initialInstruction: { state: 'pending' } };
-    const bound = {
-      initialInstruction: {
-        state: 'admitted',
-        sessionId: 'one',
-        messageId: 'initial-workspace-bound',
-        disposition: 'delivered',
-      },
-    };
-    const insert = writer.prepare('INSERT INTO Workspace VALUES (?,?)');
-    insert.run('pending', JSON.stringify(pending));
-    insert.run('bound', JSON.stringify(bound));
-    const { directory } = await createBackup({
-      databasePath,
-      baseDir,
-      applicationVersion: '1.2.3',
-      destination: join(root, 'out'),
-    });
-    const backup = await readBackup(directory);
-    const db = new Database(backup.databasePath);
-    try {
-      const read = (source: Database.Database, id: string) =>
-        JSON.parse(
-          String(
-            source.prepare('SELECT creationMetadata FROM Workspace WHERE id=?').pluck().get(id)
-          )
-        );
-      expect(read(db, 'pending')).toEqual(provenance);
-      expect(read(db, 'bound')).toEqual(bound);
-      expect(read(writer, 'pending')).toEqual(pending);
-    } finally {
-      db.close();
+  it.each([false, true])(
+    'sanitizes pending instructions before a session exists (prompt tables: %s)',
+    async (durable) => {
+      if (durable) {
+        writer.exec('CREATE TABLE PromptAuthority (hold TEXT)');
+      }
+      writer.exec('CREATE TABLE Workspace (id TEXT PRIMARY KEY, creationMetadata JSONB)');
+      const provenance = {
+        initialPrompt: 'Original task',
+        initialAttachments: [{ data: 'bytes' }],
+      };
+      const pending = { ...provenance, initialInstruction: { state: 'pending' } };
+      const bound = {
+        initialInstruction: {
+          state: 'admitted',
+          sessionId: 'one',
+          messageId: 'initial-workspace-bound',
+          disposition: 'delivered',
+        },
+      };
+      const insert = writer.prepare('INSERT INTO Workspace VALUES (?,?)');
+      insert.run('pending', JSON.stringify(pending));
+      insert.run('bound', JSON.stringify(bound));
+      const { directory } = await createBackup({
+        databasePath,
+        baseDir,
+        applicationVersion: '1.2.3',
+        destination: join(root, 'out'),
+      });
+      const backup = await readBackup(directory);
+      const db = new Database(backup.databasePath);
+      try {
+        const read = (source: Database.Database, id: string) =>
+          JSON.parse(
+            String(
+              source.prepare('SELECT creationMetadata FROM Workspace WHERE id=?').pluck().get(id)
+            )
+          );
+        expect(read(db, 'pending')).toEqual(provenance);
+        expect(read(db, 'bound')).toEqual(bound);
+        expect(read(writer, 'pending')).toEqual(pending);
+      } finally {
+        db.close();
+      }
     }
-  });
+  );
 
   it('marks only a durable backup for fresh authority on every restore', async () => {
     writer.exec(

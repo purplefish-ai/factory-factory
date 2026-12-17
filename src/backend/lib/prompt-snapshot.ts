@@ -1,17 +1,19 @@
 import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 
-function withPromptTables(path: string, fn: (db: Database.Database) => void) {
+function withSnapshotDatabase(path: string, fn: (db: Database.Database) => void) {
   const db = new Database(path, { fileMustExist: true });
   try {
-    if (
-      db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='PromptAuthority'").get()
-    ) {
-      db.transaction(() => fn(db))();
-    }
+    db.transaction(() => fn(db))();
   } finally {
     db.close();
   }
+}
+
+function hasPromptTables(db: Database.Database) {
+  return !!db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='PromptAuthority'")
+    .get();
 }
 
 /** A pending instruction has no session authority to hold. Keep its text and
@@ -46,11 +48,13 @@ function removePendingInstructions(db: Database.Database) {
 
 /** Only the private copy is stamped. Never export permission to signal a process. */
 export function stampPromptSnapshot(copy: string) {
-  withPromptTables(copy, (db) => {
+  withSnapshotDatabase(copy, (db) => {
     removePendingInstructions(db);
-    db.exec(
-      "UPDATE PromptAuthority SET hold=CASE WHEN hold='archive' THEN 'snapshot_archive' ELSE 'snapshot' END"
-    );
+    if (hasPromptTables(db)) {
+      db.exec(
+        "UPDATE PromptAuthority SET hold=CASE WHEN hold='archive' THEN 'snapshot_archive' ELSE 'snapshot' END"
+      );
+    }
     if (
       db
         .prepare("SELECT 1 FROM pragma_table_info('AgentSession') WHERE name='runtimeOwnerId'")
@@ -68,8 +72,9 @@ export function initializeRestoredPrompts(path: string) {
   if (!existsSync(path)) {
     return;
   }
-  withPromptTables(path, (db) => {
+  withSnapshotDatabase(path, (db) => {
     if (
+      !hasPromptTables(db) ||
       !db
         .prepare(
           "SELECT 1 FROM PromptAuthority WHERE hold IN ('snapshot','snapshot_archive') LIMIT 1"

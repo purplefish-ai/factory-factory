@@ -164,6 +164,7 @@ export function useSessionCollectionCommands({
         ...getWorkspaceCreationDefaults(sessions, workspaceProvider),
         name,
         initialMessage: prompt,
+        initialSubmissionId: crypto.randomUUID(),
         initialPrompt: '',
       };
     },

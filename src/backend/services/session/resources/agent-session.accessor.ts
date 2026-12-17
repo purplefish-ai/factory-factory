@@ -17,6 +17,9 @@ import { agentSessionLaunchOriginAccessor } from './agent-session-launch-origin.
 import { findEventSessionForCreation } from './event-session-creation';
 import {
   admitInitial,
+  findInitialSession,
+  initialSessionMessageId,
+  type InitialRequest,
   pinFirstConversation,
   reviewPromptBindings,
   promptBinding,
@@ -127,6 +130,7 @@ const toAgentSessionUpdateData = (
 
 export interface CreateLimitedAgentSessionInput extends CreateAgentSessionInput {
   initialMessage?: string;
+  initialRequest?: InitialRequest;
   reasoningEffort?: string | null;
   planModeEnabled?: boolean;
   maxSessions: number;
@@ -140,7 +144,7 @@ export interface BusiestWorkspaceSlots {
 
 export type LimitedAgentSessionCreation =
   | { outcome: 'limit_reached' }
-  | { outcome: 'created'; session: AgentSessionRecord };
+  | { outcome: 'created'; session: AgentSessionRecord; duplicate?: true };
 
 type ProviderHistorySessionInput = CreateLimitedAgentSessionInput & {
   providerSessionId: string;
@@ -893,19 +897,26 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
   private async doCreateWithinWorkspaceLimit(
     data: CreateLimitedAgentSessionInput
   ): Promise<LimitedAgentSessionCreation> {
-    if (await this.isWorkspaceAtCapacity(data, prisma)) {
-      return { outcome: 'limit_reached' };
-    }
-
     const text = data.initialMessage?.trim();
     if (text) {
       return prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`UPDATE "AgentSession" SET "id" = "id" WHERE 0`;
+        if (data.initialRequest) {
+          const prior = await findInitialSession(data.workspaceId, data.initialRequest, tx);
+          if (prior) {
+            return { outcome: 'created' as const, session: prior, duplicate: true as const };
+          }
+        }
+        if (await this.isWorkspaceAtCapacity(data, tx)) {
+          return { outcome: 'limit_reached' as const };
+        }
         const session = await this.create(data, tx);
         await admitInitial(tx, {
           sessionId: session.id,
           workspaceId: data.workspaceId,
+          initialRequest: data.initialRequest,
           message: {
-            id: `initial-session-${session.id}`,
+            id: initialSessionMessageId(session.id, data.initialRequest),
             text,
             timestamp: new Date().toISOString(),
             settings: {
@@ -918,6 +929,9 @@ class PrismaAgentSessionAccessor implements AgentSessionAccessor {
         });
         return { outcome: 'created' as const, session };
       });
+    }
+    if (await this.isWorkspaceAtCapacity(data, prisma)) {
+      return { outcome: 'limit_reached' };
     }
     const session = await this.create(data);
     return { outcome: 'created', session };

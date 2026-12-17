@@ -87,9 +87,6 @@ describe('workspace initialization startup order', () => {
 
     await initializeWorkspaceWorktree(WORKSPACE_ID);
     expect(sessionLifecycleService.startSession).not.toHaveBeenCalled();
-    vi.mocked(workspaceDataService.findInitialMessageContext).mockResolvedValue(
-      unsafeCoerce({ creationMetadata: { initialInstruction: { state: 'admitted' } } })
-    );
     await initializeWorkspaceWorktree(WORKSPACE_ID);
 
     expect(admission).toHaveBeenCalledExactlyOnceWith(
@@ -97,6 +94,20 @@ describe('workspace initialization startup order', () => {
       expect.objectContaining({ text: 'Keep this task queued', attachments })
     );
     expect(sessionLifecycleService.startSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('preserves an admitted marker even with original text in creation metadata', async () => {
+    setupHappyPath({
+      creationMetadata: {
+        initialInstruction: { state: 'admitted' },
+        initialPrompt: 'already handled',
+      },
+    });
+    vi.mocked(sessionDataService.findAgentSessionsByWorkspaceId).mockResolvedValue([
+      unsafeCoerce({ id: 'session-1', status: SessionStatus.IDLE, model: 'claude-sonnet' }),
+    ]);
+    await initializeWorkspaceWorktree(WORKSPACE_ID);
+    expect(admission).not.toHaveBeenCalled();
   });
 
   it('runs setup during prompt preparation and publishes the queue before readiness', async () => {

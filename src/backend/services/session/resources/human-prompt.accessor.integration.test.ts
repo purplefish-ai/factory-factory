@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import { promptRecoverySchema } from '@/shared/schemas/prompt-recovery.schema';
 import { agentSessionAccessor as sessions } from './agent-session.accessor';
 import {
   exportPrompts,
@@ -168,7 +169,10 @@ it.each(['crash', 'failed outcome write'])(
         "CREATE TRIGGER fail_evidence BEFORE UPDATE ON PromptAttempt BEGIN SELECT RAISE(ABORT, 'failed outcome'); END;"
       );
       try {
-        await expect(observe(id!, { sessionId, source, kind: 'COMPLETED' })).rejects.toThrow();
+        await expect(observe(id!, { sessionId, source, kind: 'COMPLETED' })).rejects.toMatchObject({
+          code: 'P2003',
+          meta: { driverAdapterError: { cause: { originalMessage: 'failed outcome' } } },
+        });
       } finally {
         await db.prisma.$executeRawUnsafe('DROP TRIGGER fail_evidence');
       }
@@ -323,7 +327,10 @@ it('rolls back registration if the queue cannot be pinned', async () => {
     "CREATE TRIGGER fail_pin BEFORE UPDATE OF binding ON HumanSubmission BEGIN SELECT RAISE(ABORT, 'failed pin'); END;"
   );
   try {
-    await expect(sessions.update(sessionId, { providerSessionId: 'new' })).rejects.toThrow();
+    await expect(sessions.update(sessionId, { providerSessionId: 'new' })).rejects.toMatchObject({
+      code: 'P2003',
+      meta: { driverAdapterError: { cause: { originalMessage: 'failed pin' } } },
+    });
     expect((await sessions.findById(sessionId))?.providerSessionId).toBeNull();
   } finally {
     await db.prisma.$executeRawUnsafe('DROP TRIGGER fail_pin');
@@ -375,4 +382,31 @@ it('restores a waiting prompt to the corresponding account under its new local I
   expect(
     await db.prisma.$transaction((tx) => resumeAuthority(tx, { generation, revision, sessionId }))
   ).toBe('resolved');
+});
+
+it('rejects unrecognized queue or attempt states in backups', async () => {
+  await claim(await prepare(['sent']));
+  const backup = await exportPrompts(db.prisma);
+  const { attempts, submissions } = backup.sessions[0]!;
+  for (const [record, field] of [
+    [attempts[0]!, 'mode'],
+    [attempts[0]!, 'outcome'],
+    [submissions[0]!, 'disposition'],
+  ] as const) {
+    const saved = { ...record };
+    Object.assign(record, { [field]: 'corrupt' });
+    expect(promptRecoverySchema.safeParse(backup).success).toBe(false);
+    Object.assign(record, saved);
+  }
+});
+it('ignores stale provider evidence after restore removes the original source', async () => {
+  const attemptId = await claim(await prepare(['sent']));
+  const backup = await exportPrompts(db.prisma);
+  await db.prisma.promptAuthority.delete({ where: { sessionId } });
+  await db.prisma.$transaction((tx) => restorePrompts(tx, backup, new Set([sessionId])));
+  await observe(attemptId!, { sessionId, source, kind: 'COMPLETED' });
+  expect(await db.prisma.promptAttempt.findFirst()).toMatchObject({
+    outcome: 'unknown',
+    runtimeId: 'retired',
+  });
 });

@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
+import { ApplicationError } from '@/backend/lib/application-error';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import type { ProviderSource } from '@/shared/acp-protocol/runtime-observation';
 import { type PromptRecovery, promptRecoverySchema } from '@/shared/schemas/prompt-recovery.schema';
@@ -28,9 +29,47 @@ export function sessionAuthority(tx: Tx, sessionId: string) {
   return tx.promptAuthority.upsert({ where: { sessionId }, create: { sessionId }, update: {} });
 }
 
+export type InitialRequest = { id: string; digest: string };
+
+// The reserved ID survives backup, settings changes and terminal outcomes.
+// A fresh session suffix keeps identities distinct after explicit deletion.
+export function initialSessionMessageId(sessionId: string, request?: InitialRequest) {
+  return request
+    ? `initial-create-${request.id}-${request.digest}-${sessionId}`
+    : `initial-session-${sessionId}`;
+}
+
+export async function findInitialSession(
+  workspaceId: string,
+  request: InitialRequest,
+  tx: Tx = prisma
+) {
+  const prior = await tx.humanSubmission.findFirst({
+    where: {
+      messageId: { startsWith: `initial-create-${request.id}-` },
+      authority: { session: { workspaceId } },
+    },
+    select: { messageId: true, authority: { select: { session: true } } },
+  });
+  if (!prior) {
+    return null;
+  }
+  const { session } = prior.authority;
+  if (prior.messageId !== initialSessionMessageId(session.id, request)) {
+    throw new ApplicationError(
+      'CONFLICT',
+      'Submission ID conflicts with an earlier initial request'
+    );
+  }
+  return session;
+}
+
 export async function admitInitial(
   tx: Tx,
-  input: Pick<Submission, 'sessionId' | 'message'> & { workspaceId: string }
+  input: Pick<Submission, 'sessionId' | 'message'> & {
+    workspaceId: string;
+    initialRequest?: InitialRequest;
+  }
 ) {
   const { workspaceId, sessionId, message } = input;
   const session = await tx.agentSession.findUniqueOrThrow({
@@ -40,7 +79,10 @@ export async function admitInitial(
   if (
     session.workspaceId !== workspaceId ||
     session.workflow === 'event-agent' ||
-    ![`initial-workspace-${workspaceId}`, `initial-session-${sessionId}`].includes(message.id)
+    ![
+      `initial-workspace-${workspaceId}`,
+      initialSessionMessageId(sessionId, input.initialRequest),
+    ].includes(message.id)
   ) {
     throw new Error('Invalid initial instruction owner');
   }
@@ -730,7 +772,11 @@ export async function observe(attemptId: string, evidence: DeliveryEvidence): Pr
     });
     if (
       attempt?.outcome !== 'unknown' ||
-      !isDeepStrictEqual(z.object({ source: z.unknown() }).parse(attempt.binding).source, source)
+      attempt.runtimeId !== source.runtimeIncarnationId ||
+      !isDeepStrictEqual(
+        z.object({ source: z.unknown().optional() }).parse(attempt.binding).source,
+        source
+      )
     ) {
       return;
     }
