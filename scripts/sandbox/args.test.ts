@@ -76,7 +76,8 @@ describe('command line', () => {
       '~/.ssh',
       'keychain',
       'not a boundary against a hostile agent',
-      'SIGKILLed launcher',
+      'detached supervisor watches the launcher over IPC',
+      'SIGKILL requires --clean',
       'CODEX_PATH',
     ]) {
       expect(section.replace(/\s+/g, ' ')).toContain(residual);

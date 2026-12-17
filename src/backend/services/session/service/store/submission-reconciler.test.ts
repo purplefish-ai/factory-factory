@@ -17,10 +17,10 @@ it('makes progress beyond a blocked page without a browser or a wake', async () 
   const { signal } = new AbortController();
   await scanner.scanDue(signal);
   await scanner.scanDue(signal);
-  scanner.wake('101');
   await vi.waitFor(() => expect(start.mock.calls).toEqual([['101'], ['102']]));
-  scanner.stop();
+  const stopped = scanner.stop();
   gate.resolve();
+  await stopped;
   await scanner.scanDue(signal);
   expect(start).toHaveBeenCalledTimes(2);
 });
@@ -43,7 +43,48 @@ it('does not let two pages of long turns exhaust capacity for preparing another 
     scanner.wake('next');
     await vi.waitFor(() => expect(start).toHaveBeenCalledWith('next'));
   } finally {
-    scanner.stop();
     gate.resolve();
+    await scanner.stop();
   }
+});
+
+it('retries a saturated page and drains admitted work on shutdown', async () => {
+  const gate = deferred();
+  const prepare = vi.fn(async (_id: string) => {
+    await gate.promise;
+    return true;
+  });
+  const start = vi.fn(async () => undefined);
+  const ids = Array.from({ length: 100 }, (_, i) => String(i));
+  const scanner = new SubmissionReconciler(async (cursor) => (cursor ? [] : ids), prepare, start);
+  for (let i = 0; i < 200; i++) {
+    scanner.wake(`busy${i}`);
+  }
+  const { signal } = new AbortController();
+  await scanner.scanDue(signal);
+  gate.resolve();
+  await vi.waitFor(() => expect(start).toHaveBeenCalledTimes(200));
+  await scanner.scanDue(signal);
+  expect(prepare).toHaveBeenCalledWith('99');
+  await scanner.stop();
+  expect(start).toHaveBeenCalledTimes(200);
+});
+
+it('keeps shutdown waiting for a dispatched turn until session teardown interrupts it', async () => {
+  const turn = deferred();
+  const start = vi.fn(() => turn.promise);
+  const scanner = new SubmissionReconciler(
+    async () => [],
+    async () => true,
+    start
+  );
+  scanner.wake('s');
+  await vi.waitFor(() => expect(start).toHaveBeenCalledOnce());
+  const drained = vi.fn();
+  const stopping = scanner.stop().then(drained);
+  await Promise.resolve();
+  expect(drained).not.toHaveBeenCalled();
+  turn.resolve();
+  await stopping;
+  expect(drained).toHaveBeenCalledOnce();
 });

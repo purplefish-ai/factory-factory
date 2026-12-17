@@ -10,6 +10,15 @@ function count(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
 }
 
+// Errors may embed the prompt in both their message and their stack.
+export function sessionErrorMetadata(error: unknown) {
+  const code = isRecord(error) ? error.code : undefined;
+  return {
+    errorName: error instanceof Error ? label(error.name) : undefined,
+    errorCode: label(code) ?? count(code),
+  };
+}
+
 // Provider echoes, replay fragments and parity snapshots can all contain user
 // input. Build a fresh diagnostic record so new payload shapes stay private.
 export function sessionLogMetadata(payload: unknown) {
@@ -21,6 +30,12 @@ export function sessionLogMetadata(payload: unknown) {
   return {
     type: label(payload.type),
     event: label(payload.event),
+    providerSessionId: label(payload.providerSessionId),
+    subagentId: label(payload.subagentId),
+    toolCallId: label(payload.toolCallId),
+    outcome: label(payload.outcome),
+    errorName: label(payload.errorName),
+    errorCode: label(payload.errorCode) ?? count(payload.errorCode),
     eventType: label(payload.eventType),
     sessionUpdate: label(payload.sessionUpdate),
     deltaType: isRecord(delta) ? label(delta.type) : undefined,

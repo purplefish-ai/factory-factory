@@ -237,11 +237,7 @@ function completionDismissalUpdate(row: WorkspacePR, observation: PRObservation)
 
 class WorkspacePRAccessor {
   /** User follow-ups retire only terminal facts already observed at admission. */
-  async dismissCompletedPRs(
-    workspaceId: string,
-    acceptedAt: Date,
-    tx: Prisma.TransactionClient = prisma
-  ) {
+  async dismissCompletedPRs(workspaceId: string, acceptedAt: Date, tx: Prisma.TransactionClient) {
     const result = await tx.workspacePR.updateMany({
       where: {
         workspaceId,

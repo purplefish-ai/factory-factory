@@ -123,7 +123,13 @@ export function createShutdownPlan(
     },
     // Stopping every client skips per-session stops, which own queue retries;
     // cancel the retries the teardown itself armed before the database closes.
-    { name: 'session-dispatch', stop: () => services.sessionDispatchService.shutdown() },
+    // Scanning stopped with the jobs. Let sessions interrupt any active turns
+    // before waiting for their dispatch promises and cancelling final retries.
+    {
+      name: 'session-dispatch',
+      after: ['human-prompt-dispatch'],
+      stop: () => services.sessionDispatchService.shutdown(),
+    },
     // Let canceled Slack turns settle before closing SQLite. Waiting before
     // session shutdown would hold teardown behind provider turns.
     { name: 'slack-followup-dispatch', stop: () => services.slackFollowupDispatch?.drain() },

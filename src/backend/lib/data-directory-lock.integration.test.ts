@@ -64,12 +64,7 @@ it('rejects a second writer before migration even through a symlink', async () =
     join(realpathSync(workspace), 'ff-sandbox', 'sb-stale', '.factory-factory-port'),
     preview
   );
-  const first = launch(
-    resolve('scripts/dev-sandbox.mjs'),
-    '--workspace',
-    '--owner-pid',
-    String(process.pid)
-  );
+  const first = launch(resolve('scripts/dev-sandbox.mjs'), '--workspace');
   try {
     await vi.waitFor(() => expect(first.output()).toContain('SANDBOX_READY'), { timeout: 60_000 });
     const baseDir = dirname(first.output().match(/^SANDBOX_READY (.+)$/m)![1]!);

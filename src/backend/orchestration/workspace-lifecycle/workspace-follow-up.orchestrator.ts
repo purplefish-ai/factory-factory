@@ -1,3 +1,4 @@
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   submitHuman,
@@ -32,9 +33,11 @@ export function createHumanPrompts(
   return {
     submitHuman: (input: Parameters<typeof submitHuman>[0]) =>
       submitHuman(input, ports().sessionDomainService, stageWorkspaceFollowUp(ports())),
-    cancelHuman,
+    cancelHuman: (...args: Parameters<typeof cancelHuman>) =>
+      applicationUpdateAdmission.run(() => cancelHuman(...args)),
     promptStatus,
-    decide: (input: Parameters<typeof decidePrompt>[1]) => decidePrompt(ports(), input),
+    decide: (input: Parameters<typeof decidePrompt>[1]) =>
+      applicationUpdateAdmission.run(() => decidePrompt(ports(), input)),
     start: () => {
       stopScan = startSubmissionReconciler(ports().sessionDomainService, (id) =>
         ports().sessionDispatchService.tryDispatchNextMessage(id)

@@ -163,6 +163,9 @@ Project (a local git repository)
 
 ### Queued messages and uncertain delivery
 
+These controls are part of the upcoming 0.6.0 release. In 0.5.18, queued
+messages stay in memory and are lost when the server exits.
+
 Once the server accepts a message, you can close the tab. The server keeps the
 message and its attachments across restarts and sends it when the session is
 ready.

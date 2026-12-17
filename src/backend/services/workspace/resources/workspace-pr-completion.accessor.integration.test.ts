@@ -7,6 +7,8 @@ import { prAssociationBackupSchema } from '@/shared/schemas/pr-monitoring-backup
 import { projectWorkspacePRCollection, workspacePrAccessor } from './workspace-pr.accessor';
 
 const db = useIntegrationDatabase();
+const dismiss = (workspaceId: string, at: Date) =>
+  db.prisma.$transaction((tx) => workspacePrAccessor.dismissCompletedPRs(workspaceId, at, tx));
 vi.mock('@/backend/db', () => ({
   get prisma() {
     return db.prisma;
@@ -53,8 +55,8 @@ it('dismisses completed PRs without reloading their stored observations', async 
   const prepare = vi.spyOn(Database.prototype, 'prepare');
   try {
     const acceptedAt = new Date('2026-11-04T12:01:00.000Z');
-    expect(await workspacePrAccessor.dismissCompletedPRs('ws', acceptedAt)).toBe(true);
-    expect(await workspacePrAccessor.dismissCompletedPRs('ws', acceptedAt)).toBe(false);
+    expect(await dismiss('ws', acceptedAt)).toBe(true);
+    expect(await dismiss('ws', acceptedAt)).toBe(false);
     expect(prepare).toHaveBeenCalledWith(expect.stringMatching(/^\s*UPDATE\b.*\bWorkspacePR\b/is));
     for (const [sql] of prepare.mock.calls) {
       expect(sql).not.toMatch(/^\s*SELECT\b.*\bWorkspacePR\b/is);
@@ -73,9 +75,7 @@ it('dismisses completed PRs without reloading their stored observations', async 
 it('counts a merge after a dismissed close when a reopen was missed between polls', async () => {
   const { prId } = await workspacePrAccessor.attach('ws', redObservation.url);
   await observe(prId, 'CLOSED', '2026-11-04T12:00:00.000Z');
-  expect(
-    await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T12:01:00.000Z'))
-  ).toBe(true);
+  expect(await dismiss('ws', new Date('2026-11-04T12:01:00.000Z'))).toBe(true);
   expect(await db.prisma.workspacePR.findUniqueOrThrow({ where: { id: prId } })).toMatchObject({
     completionDismissed: true,
     revision: 2,
@@ -107,7 +107,7 @@ it('counts a merge after a dismissed close when a reopen was missed between poll
   ).toBe('MERGED');
 
   // An admission accepted before this merge cannot dismiss its new completion.
-  await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T12:01:30.000Z'));
+  await dismiss('ws', new Date('2026-11-04T12:01:30.000Z'));
   await observe(prId, 'MERGED', '2026-11-04T12:03:00.000Z');
   expect(await db.prisma.workspacePR.findUniqueOrThrow({ where: { id: prId } })).toMatchObject({
     completionDismissed: false,
@@ -121,7 +121,7 @@ it('keeps a first terminal observation after human acceptance eligible for compl
   await observe(prId, 'MERGED', '2026-11-04T12:01:00.000Z');
 
   // The human admission began earlier but its persistence resumes after the poll.
-  expect(await workspacePrAccessor.dismissCompletedPRs('ws', acceptedAt)).toBe(false);
+  expect(await dismiss('ws', acceptedAt)).toBe(false);
   expect(await db.prisma.workspacePR.findUniqueOrThrow({ where: { id: prId } })).toMatchObject({
     completionDismissed: false,
     terminalObservedAt: new Date('2026-11-04T12:01:00.000Z'),
@@ -149,7 +149,7 @@ it('persists historical completion, preserves polling history, and completes sub
   await observe('MERGED', '2026-11-04T12:00:00.000Z');
   expect((await projection()).prSummary.state).toBe('MERGED');
   await observe('MERGED', '2026-11-04T12:02:00.000Z');
-  await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T12:01:00.000Z'));
+  await dismiss('ws', new Date('2026-11-04T12:01:00.000Z'));
   const reopened = await projection();
   expect(reopened.prSummary.state).toBe('NONE');
   expect(reopened.prs).toEqual([
@@ -169,7 +169,7 @@ it('persists historical completion, preserves polling history, and completes sub
   expect((await projection()).prSummary.hasNonterminal).toBe(true);
   await db.prisma.workspacePR.update({ where: { id: second }, data: { state: 'MERGED' } });
   expect((await projection()).prSummary.state).toBe('MERGED');
-  await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T12:03:00.000Z'));
+  await dismiss('ws', new Date('2026-11-04T12:03:00.000Z'));
   expect((await projection()).prSummary.state).toBe('NONE');
 
   await observe('OPEN', '2026-11-04T12:04:00.000Z');
@@ -178,12 +178,10 @@ it('persists historical completion, preserves polling history, and completes sub
   expect((await projection()).prSummary.state).toBe('CLOSED');
 
   // A delayed admission write must not dismiss a subsequent terminal observation.
-  await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T12:04:30.000Z'));
+  await dismiss('ws', new Date('2026-11-04T12:04:30.000Z'));
   expect((await projection()).prSummary.state).toBe('CLOSED');
   await db.prisma.workspace.update({ where: { id: 'ws' }, data: { status: 'ARCHIVED' } });
-  expect(
-    await workspacePrAccessor.dismissCompletedPRs('ws', new Date('2026-11-04T13:00:00.000Z'))
-  ).toBe(false);
+  expect(await dismiss('ws', new Date('2026-11-04T13:00:00.000Z'))).toBe(false);
 
   const row = await db.prisma.workspacePR.findUniqueOrThrow({ where: { id: second } });
   const { workspaceId: _workspaceId, ...backupRow } = row;

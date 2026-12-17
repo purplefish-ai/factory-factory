@@ -92,10 +92,14 @@ export class SessionQueuedSettings {
             return;
           }
           const settings = readSettings(config);
-          await this.persist?.(sessionId, requestedAt, settings);
+          if (!Object.keys(settings).length) {
+            return;
+          }
+          // The provider already accepted the edit, even if saving it fails.
           for (const key of Object.keys(settings) as Array<keyof Settings>) {
             edits.values.set(key, { requestedAt, settings: { [key]: settings[key] } });
           }
+          await this.persist?.(sessionId, requestedAt, settings);
         });
       } finally {
         edits.pendingCaptures -= 1;

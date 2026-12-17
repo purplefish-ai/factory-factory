@@ -106,10 +106,12 @@ export async function run(
         log(
           `kept ${state.baseDir}: run pnpm dev:sandbox --clean ${listingFailed ? 'once ps works' : 'to remove it'}`
         );
+      let stoppedServer = false;
       try {
         let signalledBlind = false;
         try {
           await stopServer(state.server, watched, state.baseDir);
+          stoppedServer = true;
         } catch (error) {
           // Without a listing nothing can be identified (I5), except this
           // launcher's own server child while it is unreaped.
@@ -151,7 +153,11 @@ export async function run(
         await state.recorder?.close();
       }
       try {
-        preview?.release();
+        // An unconfirmed stop must leave the preview for the next launcher's
+        // live-server check. Process exit closes the SQLite reservation.
+        if (stoppedServer) {
+          preview?.release();
+        }
       } catch (error) {
         log(message(error));
         code = 1;

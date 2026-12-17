@@ -37,6 +37,19 @@ function reasoning(identity: { id: string; category?: string }): SessionConfigOp
 }
 
 describe('queued explicit settings', () => {
+  it('retains accepted edits if saving fails and skips unmapped options', async () => {
+    const { handle, message } = fixture();
+    handle.configOptions = [reasoning(identities[0]!)];
+    const persist = vi.fn().mockRejectedValue(new Error('write failed'));
+    const queued = new SessionQueuedSettings({ getClient: () => handle }, undefined, persist);
+    await queued.capture('s', 'other', async () => handle)();
+    expect(persist).not.toHaveBeenCalled();
+    await expect(queued.capture('s', 'thought_level', async () => handle)()).rejects.toThrow(
+      'write failed'
+    );
+    expect(queued.resolve('s', message).reasoningEffort).toBe('low');
+  });
+
   it.each(identities)('captures reasoning identified by %j', async (identity) => {
     const f = fixture();
     f.handle.configOptions = [reasoning(identity)];

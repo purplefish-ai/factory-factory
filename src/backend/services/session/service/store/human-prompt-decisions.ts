@@ -18,10 +18,11 @@ import { projectQueue } from './human-submission.service';
 import { sessionDomainService as domain } from './session-domain.service';
 
 const stopping = new Map<string, symbol>();
-const epochs = new Map<string, string>();
+// null fences an uncommitted stop until a subsequent stop can persist it.
+const epochs = new Map<string, string | null>();
 export function assertPromptAuthority(sessionId: string, generation: string) {
   const epoch = epochs.get(sessionId);
-  if (stopping.has(sessionId) || (epoch && epoch !== generation)) {
+  if (stopping.has(sessionId) || (epoch !== undefined && epoch !== generation)) {
     throw new Error('Session authorization changed');
   }
 }
@@ -32,8 +33,14 @@ export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' |
   const authority = await promptTransaction(async (tx) => {
     await revoke(tx, sessionId, reason);
     return tx.promptAuthority.findUnique({ where: { sessionId } });
+  }).catch((error: unknown) => {
+    if (stopping.get(sessionId) === token) {
+      stopping.delete(sessionId);
+      epochs.set(sessionId, null);
+    }
+    throw error;
   });
-  if (authority) {
+  if (authority && stopping.get(sessionId) === token) {
     epochs.set(sessionId, authority.generation);
   }
   return async (quiescent = true) => {
@@ -132,7 +139,12 @@ export async function decidePrompt(
   input: Decision | { sessionId: string; generation: string; revision: number }
 ) {
   const { sessionId } = input;
-  if (stopping.has(sessionId) || ('id' in input && isPromptAttemptActive(input.id))) {
+  const epoch = epochs.get(sessionId);
+  if (
+    epoch === null ||
+    stopping.has(sessionId) ||
+    ('id' in input && isPromptAttemptActive(input.id))
+  ) {
     return 'blocked';
   }
   const runtime = ports.acpRuntimeManager;
@@ -177,7 +189,10 @@ export async function decidePrompt(
     return 'id' in input ? resolveAttempt(tx, input) : resumeAuthority(tx, input);
   });
   if (result === 'resolved') {
-    epochs.set(sessionId, input.generation);
+    // A concurrent stop may already have revoked this decision's generation.
+    if (!stopping.has(sessionId) && epochs.get(sessionId) === epoch) {
+      epochs.set(sessionId, input.generation);
+    }
     await projectQueue(sessionId, domain);
     void ports.sessionDispatchService.tryDispatchNextMessage(sessionId).catch(() => {
       /* Periodic scan retries the wake. */

@@ -1,9 +1,10 @@
 import { expect, it, vi } from 'vitest';
+import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { WorkspaceSnapshotStore } from '@/backend/services/workspace';
 import { deriveWorkspaceSidebarStatus } from '@/shared/core';
 import { deriveWorkspacePRSummary } from '@/shared/workspace-pr-summary';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
-import { stageWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
+import { createHumanPrompts, stageWorkspaceFollowUp } from './workspace-follow-up.orchestrator';
 
 it.each(['MERGED', 'CLOSED'] as const)(
   'publishes a durable %s follow-up as idle and retains Working precedence',
@@ -144,5 +145,20 @@ it('does not resurrect a removed workspace when its READY follow-up read finishe
   } finally {
     store.clear();
     vi.useRealTimers();
+  }
+});
+
+it('closes cancellation and delivery decisions during writer handoff', async () => {
+  const prompts = createHumanPrompts(() => {
+    throw new Error('accessed ports');
+  });
+  expect(applicationUpdateAdmission.tryClose(() => false)).toBe(true);
+  try {
+    await expect(prompts.cancelHuman('s', 'm')).rejects.toThrow('application update');
+    await expect(prompts.decide({ sessionId: 's', generation: 'g', revision: 1 })).rejects.toThrow(
+      'application update'
+    );
+  } finally {
+    applicationUpdateAdmission.release();
   }
 });

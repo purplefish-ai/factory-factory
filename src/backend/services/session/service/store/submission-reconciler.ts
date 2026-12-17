@@ -1,7 +1,11 @@
 import { applicationUpdateAdmission } from '@/backend/services/application-update-admission.service';
 import { jobRunner } from '@/backend/services/job-runner.service';
 import { createLogger } from '@/backend/services/logger.service';
-import { dueSessions } from '@/backend/services/session/resources/human-prompt.accessor';
+import {
+  DUE_SESSION_PAGE_SIZE,
+  dueSessions,
+} from '@/backend/services/session/resources/human-prompt.accessor';
+import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
 import { projectQueue } from './human-submission.service';
 import type { SessionDomainService } from './session-domain.service';
 
@@ -12,7 +16,7 @@ const logger = createLogger(name);
 // even when all its sessions are blocked or have an outstanding dispatch.
 export class SubmissionReconciler {
   private cursor?: string;
-  private readonly pending = new Set<string>();
+  private readonly pending = new Map<string, Promise<void>>();
   private preparing = 0;
   private stopped = false;
   constructor(
@@ -28,20 +32,28 @@ export class SubmissionReconciler {
     if (this.stopped || signal.aborted) {
       return;
     }
-    this.cursor = ids.length === 100 ? ids.at(-1) : undefined;
     for (const id of ids) {
-      this.wake(id);
+      if (!this.wake(id)) {
+        // Leave the cursor before the first session without a preparation slot.
+        return;
+      }
+      this.cursor = id;
+    }
+    if (ids.length < DUE_SESSION_PAGE_SIZE) {
+      this.cursor = undefined;
     }
   }
   wake(sessionId: string) {
-    if (this.stopped || this.pending.has(sessionId) || this.preparing >= 200) {
-      return;
+    if (this.pending.has(sessionId)) {
+      return true;
     }
-    this.pending.add(sessionId);
+    if (this.stopped || this.preparing >= 2 * DUE_SESSION_PAGE_SIZE) {
+      return false;
+    }
     // Keep the per-session claim for the whole turn, but only count the
     // short projection read against the scan's concurrency limit.
     this.preparing++;
-    void this.prepare(sessionId)
+    const work = this.prepare(sessionId)
       .finally(() => {
         this.preparing--;
       })
@@ -50,11 +62,18 @@ export class SubmissionReconciler {
           await this.start(sessionId);
         }
       })
-      .catch(() => logger.warn('Queued dispatch deferred', { sessionId }))
-      .finally(() => this.pending.delete(sessionId));
+      .catch((error: unknown) =>
+        logger.warn('Queued dispatch deferred', { sessionId, ...sessionErrorMetadata(error) })
+      )
+      .finally(() => {
+        this.pending.delete(sessionId);
+      });
+    this.pending.set(sessionId, work);
+    return true;
   }
-  stop() {
+  async stop() {
     this.stopped = true;
+    await Promise.allSettled(this.pending.values());
   }
 }
 
@@ -81,8 +100,7 @@ export function startSubmissionReconciler(
     run: (signal) => scanner.scanDue(signal),
   });
   jobRunner.start(name);
-  return () => {
-    scanner.stop();
-    return jobRunner.stop(name);
+  return async () => {
+    await Promise.all([scanner.stop(), jobRunner.stop(name)]);
   };
 }

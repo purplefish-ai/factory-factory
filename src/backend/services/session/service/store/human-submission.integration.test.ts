@@ -8,7 +8,12 @@ import {
   resolveAttempt,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
-import { decidePrompt, promptStatus, stopPrompts } from './human-prompt-decisions';
+import {
+  assertPromptAuthority,
+  decidePrompt,
+  promptStatus,
+  stopPrompts,
+} from './human-prompt-decisions';
 import { submitHuman, projectQueue } from './human-submission.service';
 import { SessionDomainService } from './session-domain.service';
 
@@ -288,4 +293,25 @@ it('finds an accepted replacement even when only the missing original ID survive
   expect((await promptStatus({ sessionId, messageIds: ['missing'] })).submissions).toMatchObject([
     { messageId: message.id, replaces: 'missing' },
   ]);
+});
+
+it('clears a failed stop token, fences old sends and allows a fresh stop', async () => {
+  const finish = await stopPrompts(sessionId, 'stop');
+  await finish(false);
+  const { generation } = await sessionAuthority(db.prisma, sessionId);
+  await db.prisma.$executeRawUnsafe(
+    "CREATE TRIGGER fail_stop BEFORE UPDATE ON PromptAuthority BEGIN SELECT RAISE(ABORT,'stop failed'); END"
+  );
+  try {
+    await expect(stopPrompts(sessionId, 'stop')).rejects.toThrow();
+    expect((await promptStatus({ sessionId, messageIds: [] })).hold).toBe('interrupted-stop');
+    expect(() => assertPromptAuthority(sessionId, generation)).toThrow();
+  } finally {
+    await db.prisma.$executeRawUnsafe('DROP TRIGGER fail_stop');
+  }
+  await (
+    await stopPrompts(sessionId, 'stop')
+  )();
+  const current = await sessionAuthority(db.prisma, sessionId);
+  expect(() => assertPromptAuthority(sessionId, current.generation)).not.toThrow();
 });

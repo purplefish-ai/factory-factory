@@ -137,6 +137,7 @@ export async function readQueue(tx: Tx, sessionId: string) {
   return authority && { revision: authority.revision, rows: authority.submissions.map(view) };
 }
 
+export const DUE_SESSION_PAGE_SIZE = 100;
 export async function dueSessions(cursor?: string) {
   const rows = await prisma.promptAuthority.findMany({
     where: {
@@ -150,7 +151,7 @@ export async function dueSessions(cursor?: string) {
     },
     select: { sessionId: true },
     orderBy: { sessionId: 'asc' },
-    take: 100,
+    take: DUE_SESSION_PAGE_SIZE,
   });
   return rows.map((row) => row.sessionId);
 }

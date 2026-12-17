@@ -231,7 +231,7 @@ describe('SessionRuntimeExitCoordinator', () => {
     expect(mockTraceLog).toHaveBeenCalledWith(
       'session-1',
       'runtime_error',
-      expect.objectContaining({ message: 'provider transport failed' })
+      expect.objectContaining({ errorName: 'Error' })
     );
   });
 

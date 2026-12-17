@@ -79,20 +79,34 @@ describe('AcpTraceLogger', () => {
       data: { content: { type: 'text', text: 'private prompt' } },
     });
     logger.log('session-1', 'translated_delta', {
+      providerSessionId: 'provider-1',
+      subagentId: 'sub-1',
+      toolCallId: 'tool-1',
+      outcome: 'completed',
       deltaIndex: 1,
       delta: { type: 'agent_message', data: { attachments: [{ data: 'private bytes' }] } },
     });
+    logger.log('session-1', 'runtime_error', {
+      errorName: 'Error',
+      errorCode: 'EPIPE',
+      message: 'private content',
+      stack: 'private stack',
+    });
     logger.closeSession('session-1');
-    const filePath = await waitForLines(dir, 2);
+    const filePath = await waitForLines(dir, 3);
 
     expect(await readdir(dir)).toHaveLength(1);
     const contents = readFileSync(filePath, 'utf-8').trim().split('\n');
-    expect(contents).toHaveLength(2);
+    expect(contents).toHaveLength(3);
     expect(contents.join('')).not.toContain('private');
 
     const first = TraceEntrySchema.parse(JSON.parse(contents[0] ?? '{}'));
     const second = TraceEntrySchema.parse(JSON.parse(contents[1] ?? '{}'));
 
+    expect(TraceEntrySchema.parse(JSON.parse(contents[2] ?? '{}')).payload).toEqual({
+      errorName: 'Error',
+      errorCode: 'EPIPE',
+    });
     expect(first.seq).toBe(1);
     expect(first.sessionId).toBe('session-1');
     expect(first.channel).toBe('raw_acp_event');
@@ -101,7 +115,14 @@ describe('AcpTraceLogger', () => {
     );
     expect(second.seq).toBe(2);
     expect(second.channel).toBe('translated_delta');
-    expect(second.payload).toMatchObject({ deltaIndex: 1, deltaType: 'agent_message' });
+    expect(second.payload).toMatchObject({
+      deltaIndex: 1,
+      deltaType: 'agent_message',
+      providerSessionId: 'provider-1',
+      subagentId: 'sub-1',
+      toolCallId: 'tool-1',
+      outcome: 'completed',
+    });
   });
 
   it('does not write files when disabled', async () => {

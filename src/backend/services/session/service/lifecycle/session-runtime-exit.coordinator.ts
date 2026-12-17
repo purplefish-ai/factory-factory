@@ -10,6 +10,7 @@ import { sessionBackgroundDeliveryService } from '@/backend/services/session/ser
 import type { EventSessionAuthority } from '@/backend/services/session/service/event-agent/event-session-authority';
 import type { AcpEventProcessor } from '@/backend/services/session/service/events/acp-event-processor';
 import { acpTraceLogger } from '@/backend/services/session/service/logging/acp-trace-logger.service';
+import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
 import type { SessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import {
   SessionLifecycleEventKind,
@@ -156,17 +157,14 @@ export class SessionRuntimeExitCoordinator {
   }
 
   private handleRuntimeError(event: AcpRuntimeErrorEvent): void {
-    acpTraceLogger.log(event.sessionId, 'runtime_error', {
-      message: event.error.message,
-      stack: event.error.stack,
-    });
+    const diagnostic = sessionErrorMetadata(event.error);
+    acpTraceLogger.log(event.sessionId, 'runtime_error', diagnostic);
     if (event.purpose !== 'browse') {
       this.dependencies.sessionDomainService.markError(event.sessionId, event.error.message);
     }
     logger.error('ACP client error', {
       sessionId: event.sessionId,
-      error: event.error.message,
-      stack: event.error.stack,
+      ...diagnostic,
     });
   }
 

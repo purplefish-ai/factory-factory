@@ -17,6 +17,10 @@ vi.mock('@/backend/db', () => ({
 }));
 
 const db = useIntegrationDatabase();
+const dismiss = (workspaceId: string, at: Date) =>
+  db.prisma.$transaction((tx) =>
+    workspacePrSnapshotService.dismissCompletedPRs(workspaceId, at, tx)
+  );
 const first = { turnId: 'first', sourceHash: 'a'.repeat(64), sourceMessageId: 'final-message' };
 const next = { turnId: 'next', sourceHash: 'b'.repeat(64), sourceMessageId: 'final-message' };
 const action = {
@@ -148,9 +152,7 @@ it.each(['MERGED', 'CLOSED'] as const)(
       lifecycle.eventCollector.stop();
       vi.restoreAllMocks();
     }
-    expect(
-      await workspacePrSnapshotService.dismissCompletedPRs('w', new Date(action.timestamp))
-    ).toBe(true);
+    expect(await dismiss('w', new Date(action.timestamp))).toBe(true);
     expect(await acceptAction('one', first, action)).toBe(false);
     await reserveAction('two', next);
     expect(await acceptAction('two', next, action)).toBe(true);
@@ -409,7 +411,7 @@ it.each(['reference', 'main delivery', 'merge question'] as const)(
       expect(result.applied).toBe(true);
       expect(await agentSessionAccessor.acceptAction('one', source, action)).toBe(false);
       expect((await agentSessionAccessor.findById('two'))?.inferredAction).toEqual(action);
-      await workspacePrSnapshotService.dismissCompletedPRs('w', new Date(action.timestamp));
+      await dismiss('w', new Date(action.timestamp));
       expect(await agentSessionAccessor.acceptAction('one', source, action)).toBe(false);
     } finally {
       sessionDomainService.clearSession('one', { permanentlyDeleted: true });
