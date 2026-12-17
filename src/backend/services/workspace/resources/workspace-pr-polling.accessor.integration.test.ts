@@ -1,28 +1,19 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { redObservation } from '@/shared/pr-monitoring.test-helpers';
-import { Prisma, type PrismaClient } from '@prisma-gen/client';
+import { Prisma } from '@prisma-gen/client';
 import { workspacePrMonitoringAccessor } from './workspace-pr-monitoring.accessor';
 import { findPRIdsWithoutObservation } from './workspace-pr-observation-presence';
 import { workspacePrAccessor } from './workspace-pr.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    if (!database.prisma) {
-      throw new Error('Missing database');
-    }
-    return database.prisma;
+    return db.prisma;
   },
 }));
-let db: IntegrationDatabase;
+
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'polling-project',
@@ -42,11 +33,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  if (db) {
-    await destroyIntegrationDatabase(db);
-  }
-});
 
 it('applies terminal backoff in stale scheduling without disabling monitoring or dropping siblings', async () => {
   const now = Date.now();

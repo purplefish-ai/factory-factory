@@ -1,10 +1,5 @@
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import {
-  createIntegrationDatabase,
-  destroyIntegrationDatabase,
-  type IntegrationDatabase,
-} from '@/backend/testing/integration-db';
-import type { PrismaClient } from '@prisma-gen/client';
+import { beforeAll, expect, it, vi } from 'vitest';
+import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
 import { projectAccessor } from './project.accessor';
 import { workspaceArchiveRecoveryAccessor } from './workspace-archive-recovery.accessor';
 import { workspacePrDiscoveryAccessor } from './workspace-pr-discovery.accessor';
@@ -12,10 +7,10 @@ import { workspacePrMonitoringAccessor } from './workspace-pr-monitoring.accesso
 import { workspacePrAccessor } from './workspace-pr.accessor';
 import { workspaceAccessor } from './workspace.accessor';
 
-const database = vi.hoisted(() => ({ prisma: undefined as PrismaClient | undefined }));
+const db = useIntegrationDatabase();
 vi.mock('@/backend/db', () => ({
   get prisma() {
-    return database.prisma;
+    return db.prisma;
   },
 }));
 
@@ -32,10 +27,7 @@ const providerMetadata = { configSnapshot: { blob: 'x'.repeat(64 * 1024) } };
 const observation = { reviews: [{ body: 'r'.repeat(64 * 1024) }] };
 const SMALL = 16 * 1024;
 
-let db: IntegrationDatabase;
 beforeAll(async () => {
-  db = await createIntegrationDatabase();
-  database.prisma = db.prisma;
   await db.prisma.project.create({
     data: {
       id: 'p',
@@ -76,9 +68,6 @@ beforeAll(async () => {
     },
   });
 }, 30_000);
-afterAll(async () => {
-  await destroyIntegrationDatabase(db);
-});
 
 it('serves the project row without its newest workspaces', async () => {
   for (const project of [
