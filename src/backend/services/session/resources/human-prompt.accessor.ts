@@ -1,9 +1,9 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '@/backend/db';
 import type { QueuedMessage } from '@/shared/acp-protocol';
 import { AttachmentSchema, ChatSettingsSchema } from '@/shared/websocket/chat-message.schema';
-import type { AgentSession, HumanSubmission, Prisma } from '@prisma-gen/client';
+import { type AgentSession, type HumanSubmission, Prisma } from '@prisma-gen/client';
 
 type Tx = Prisma.TransactionClient;
 type Key = { sessionId: string; messageId: string };
@@ -87,6 +87,159 @@ export async function readQueue(tx: Tx, sessionId: string) {
     },
   });
   return authority && { revision: authority.revision, rows: authority.submissions.map(view) };
+}
+
+export async function resumeAuthority(
+  tx: Tx,
+  input: { sessionId: string; generation: string; revision: number }
+) {
+  const { count } = await tx.promptAuthority.updateMany({
+    where: { ...input, hold: { in: ['archive', 'restore', 'authority'] } },
+    data: { hold: null, revision: { increment: 1 } },
+  });
+  return count ? 'resolved' : 'stale';
+}
+
+export async function revoke(
+  tx: Tx,
+  sessionId: string,
+  reason: 'stop' | 'archive' | 'delete' | 'authority' | 'restore'
+) {
+  const exists = await tx.agentSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true },
+  });
+  if (!exists) {
+    return;
+  }
+  const prior = await sessionAuthority(tx, sessionId);
+  const generation = randomUUID();
+  const hold = reason === 'stop' && prior.hold ? prior.hold : reason;
+  await tx.promptAuthority.update({
+    where: { sessionId },
+    data: { generation, hold, revision: { increment: 1 } },
+  });
+  await tx.humanSubmission.updateMany({
+    where: { sessionId, disposition: 'queued' },
+    data: {
+      ...(reason === 'stop' ? { disposition: 'cancelled' } : { generation }),
+      revision: { increment: 1 },
+    },
+  });
+}
+
+export async function finishPromptStop(sessionId: string) {
+  await prisma.promptAuthority.updateMany({
+    where: { sessionId, hold: 'stop' },
+    data: { hold: null, revision: { increment: 1 } },
+  });
+}
+
+export async function editQueuedPrompts(
+  sessionId: string,
+  requestedAt: number,
+  settings: Partial<QueuedMessage['settings']>
+) {
+  return promptTransaction(async (tx) => {
+    const rows = await tx.humanSubmission.findMany({
+      where: { sessionId, disposition: 'queued', acceptedAt: { lte: new Date(requestedAt) } },
+      select: { sequence: true, desired: true, revision: true },
+    });
+    if (!rows.length) {
+      return false;
+    }
+    for (const { sequence, desired, revision } of rows) {
+      await tx.humanSubmission.update({
+        where: { sequence, revision, disposition: 'queued' },
+        data: {
+          desired: { ...ChatSettingsSchema.parse(desired), ...settings },
+          revision: { increment: 1 },
+        },
+      });
+    }
+    await tx.promptAuthority.update({ where: { sessionId }, data: { revision: { increment: 1 } } });
+    return true;
+  });
+}
+
+export function cancelPrompt(key: Key, revision: number) {
+  return promptTransaction(async (tx) => {
+    const { count } = await tx.humanSubmission.updateMany({
+      where: { ...key, revision, disposition: 'queued' },
+      data: { disposition: 'cancelled', revision: { increment: 1 } },
+    });
+    if (!count) {
+      const current = await readSubmission(tx, key);
+      return current?.disposition === 'claimed' ? 'already_started' : 'stale';
+    }
+    await tx.promptAuthority.update({
+      where: { sessionId: key.sessionId },
+      data: { revision: { increment: 1 } },
+    });
+    return 'cancelled';
+  });
+}
+
+export type Decision = {
+  sessionId: string;
+  id: string;
+  revision: number;
+  action: 'continue' | 'resend';
+};
+export function unresolvedAttempts(tx: Tx, sessionId: string) {
+  return tx.promptAttempt.findMany({
+    where: { sessionId, outcome: 'unknown', decision: null, submissions: { some: {} } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    include: { submissions: { orderBy: { position: 'asc' } } },
+  });
+}
+
+export async function resolveAttempt(tx: Tx, input: Decision) {
+  const { sessionId, id, revision, action } = input;
+  const attempts = await unresolvedAttempts(tx, sessionId);
+  const attempt = attempts.find((row) => row.id === id);
+  if (!attempt || attempt.revision !== revision) {
+    return 'stale';
+  }
+  const authority = await sessionAuthority(tx, sessionId);
+  if (attempt !== attempts[0] || authority.hold) {
+    return 'blocked';
+  }
+  if (action === 'resend') {
+    const waiting = await tx.humanSubmission.count({ where: { sessionId, disposition: 'queued' } });
+    if (waiting + attempt.submissions.length > 100) {
+      return 'full';
+    }
+  }
+  await tx.promptAttempt.update({
+    where: { sessionId_id: { sessionId, id }, revision, decision: null, outcome: 'unknown' },
+    data: { decision: action, revision: { increment: 1 } },
+  });
+  await tx.humanSubmission.updateMany({
+    where: { sessionId, attemptId: id },
+    data: { disposition: 'closed', revision: { increment: 1 } },
+  });
+  if (action === 'resend') {
+    for (const original of attempt.submissions) {
+      await tx.humanSubmission.create({
+        data: {
+          sessionId,
+          messageId: randomUUID(),
+          position: original.position,
+          replaces: original.messageId,
+          groupId: id,
+          generation: authority.generation,
+          binding: original.binding ?? Prisma.JsonNull,
+          submitted: payloadSchema.parse(original.submitted),
+          fingerprint: original.fingerprint,
+          desired: ChatSettingsSchema.parse(original.desired),
+          acceptedAt: new Date(),
+        },
+      });
+    }
+  }
+  await tx.promptAuthority.update({ where: { sessionId }, data: { revision: { increment: 1 } } });
+  return 'resolved';
 }
 
 export async function admit(tx: Tx, input: Submission) {

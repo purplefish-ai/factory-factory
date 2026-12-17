@@ -64,6 +64,10 @@ const SESSION_STOP_MESSAGES: Record<SessionStopReason, string> = {
 };
 
 export type SessionTerminationCoordinatorDependencies = {
+  stopPrompts?: (
+    sessionId: string,
+    reason: 'stop' | 'delete' | 'archive'
+  ) => Promise<() => Promise<void>>;
   eventAuthority?: EventSessionAuthority;
   repository: Pick<
     SessionRepository,
@@ -128,7 +132,22 @@ export class SessionTerminationCoordinator {
       this.stopLifecycleEvents.set(sessionId, eventOutcome);
     }
     const stopInvocationId = randomUUID();
+    let failure: unknown;
+    let finish: (() => Promise<void>) | undefined;
     try {
+      if (options?.reason && options.reason !== 'SYSTEM_STOP' && this.dependencies.stopPrompts) {
+        const reason =
+          options.reason === 'USER_STOP'
+            ? 'stop'
+            : options.reason === 'WORKSPACE_ARCHIVED'
+              ? 'archive'
+              : 'delete';
+        try {
+          finish = await this.dependencies.stopPrompts(sessionId, reason);
+        } catch (error) {
+          failure = error;
+        }
+      }
       if (options?.reason === 'USER_STOP') {
         try {
           await sessionBackgroundDeliveryService.userStop(sessionId);
@@ -137,6 +156,10 @@ export class SessionTerminationCoordinator {
         }
       }
       await this.stopSessionWithBarrier(sessionId, stopInvocationId, completeEvent, options);
+      if (failure) {
+        throw failure;
+      }
+      await finish?.();
     } finally {
       completeEvent({ persisted: false });
       this.stopLifecycleEvents.delete(sessionId);
@@ -217,6 +240,10 @@ export class SessionTerminationCoordinator {
           session,
           options?.reason ?? 'SYSTEM_STOP'
         );
+        if (!stopOptions && options?.reason === 'WORKSPACE_ARCHIVED') {
+          const finish = await this.dependencies.stopPrompts?.(session.id, 'archive');
+          await finish?.();
+        }
         if (!stopOptions) {
           continue;
         }

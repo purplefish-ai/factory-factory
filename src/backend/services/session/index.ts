@@ -23,6 +23,7 @@ export type { ArchivedProviderIdentity } from './service/archive/closed-session-
 export type { SessionInitPolicyBridge, SessionWorkspaceBridge } from './service/bridges';
 
 export { submitHuman, projectQueue } from './service/store/human-submission.service';
+export { promptStatus, decidePrompt, cancelHuman } from './service/store/human-prompt-decisions';
 // Chat services
 export {
   chatEventForwarderService,

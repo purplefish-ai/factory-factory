@@ -30,6 +30,7 @@ type LaunchOptions = Pick<SessionLaunchOptionsService, 'getOptions'> &
   Partial<Pick<SessionLaunchOptionsService, 'warm' | 'stop'>>;
 
 export type SessionConfigServiceDependencies = {
+  persistQueuedSettings?: import('./session-queued-settings').PersistSettings;
   eventAuthority?: { assertOrdinary(sessionId: string): Promise<void> };
   repository: SessionRepository;
   runtimeManager: AcpRuntimeManager;
@@ -96,7 +97,8 @@ export class SessionConfigService {
         codexModelCatalogService,
         this.writer
       ),
-      options.eventAuthority
+      options.eventAuthority,
+      options.persistQueuedSettings
     );
   }
 

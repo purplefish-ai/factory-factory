@@ -1,0 +1,147 @@
+import { createHash } from 'node:crypto';
+import { getDatabasePath } from '@/backend/lib/env';
+import {
+  type Decision,
+  promptTransaction,
+  revoke,
+  finishPromptStop,
+  sessionAuthority,
+  resolveAttempt,
+  unresolvedAttempts,
+  readSubmission,
+  cancelPrompt,
+  editQueuedPrompts,
+  resumeAuthority,
+} from '@/backend/services/session/resources/human-prompt.accessor';
+import { isPromptAttemptActive } from './human-attempt-activity';
+import { projectQueue } from './human-submission.service';
+import { sessionDomainService as domain } from './session-domain.service';
+
+const stopping = new Set<string>();
+const epochs = new Map<string, string>();
+export function assertPromptAuthority(sessionId: string, generation: string) {
+  const epoch = epochs.get(sessionId);
+  if (stopping.has(sessionId) || (epoch && epoch !== generation)) {
+    throw new Error('Session authorization changed');
+  }
+}
+
+export async function stopPrompts(sessionId: string, reason: 'stop' | 'delete' | 'archive') {
+  stopping.add(sessionId);
+  const authority = await promptTransaction(async (tx) => {
+    await revoke(tx, sessionId, reason);
+    return tx.promptAuthority.findUnique({ where: { sessionId } });
+  });
+  if (authority) {
+    epochs.set(sessionId, authority.generation);
+  }
+  return async () => {
+    if (reason === 'stop') {
+      await finishPromptStop(sessionId);
+    }
+    stopping.delete(sessionId);
+  };
+}
+
+export async function persistQueuedSettings(...args: Parameters<typeof editQueuedPrompts>) {
+  if (await editQueuedPrompts(...args)) {
+    await projectQueue(args[0], domain);
+  }
+}
+
+export async function cancelHuman(sessionId: string, messageId: string) {
+  const id = { sessionId, messageId };
+  const prior = await promptTransaction((tx) => readSubmission(tx, id));
+  if (!prior) {
+    return 'stale';
+  }
+  const revision =
+    domain.getQueueSnapshot(sessionId).find((message) => message.id === messageId)?.durable
+      ?.revision ?? prior.revision;
+  const result = await cancelPrompt(id, revision);
+  await projectQueue(sessionId, domain);
+  return result;
+}
+
+interface Ports {
+  acpRuntimeManager: {
+    isSessionRunning(sessionId: string): boolean;
+    ensureExclusiveRuntime?(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
+  };
+  sessionDispatchService: { tryDispatchNextMessage(sessionId: string): Promise<void> };
+}
+
+export async function promptStatus({
+  sessionId,
+  messageIds,
+}: {
+  sessionId: string;
+  messageIds: string[];
+}) {
+  return promptTransaction(async (tx) => {
+    const { generation, revision, hold } = await sessionAuthority(tx, sessionId);
+    const submissions = await tx.humanSubmission.findMany({
+      where: { sessionId, messageId: { in: messageIds } },
+      select: { messageId: true, revision: true, disposition: true },
+    });
+    const pending = await unresolvedAttempts(tx, sessionId);
+    const attempts = pending
+      .filter((row) => !isPromptAttemptActive(row.id))
+      .map((row) => ({
+        id: row.id,
+        revision: row.revision,
+        messageIds: row.submissions.map((item) => item.messageId),
+        text: row.submissions
+          .map(({ submitted }) =>
+            typeof submitted === 'object' &&
+            submitted &&
+            'text' in submitted &&
+            typeof submitted.text === 'string'
+              ? submitted.text
+              : ''
+          )
+          .join('\n'),
+        canResolve: !hold && row === pending[0],
+      }));
+    const storageScope = createHash('sha256').update(getDatabasePath()).digest('hex');
+    return {
+      generation,
+      storageScope,
+      capability: 'durable-human-prompts-v1' as const,
+      revision,
+      hold,
+      submissions,
+      attempts,
+    };
+  });
+}
+
+export async function decidePrompt(
+  ports: Ports,
+  input: Decision | { sessionId: string; generation: string; revision: number }
+) {
+  const { sessionId } = input;
+  if (stopping.has(sessionId) || ('id' in input && isPromptAttemptActive(input.id))) {
+    return 'blocked';
+  }
+  if ((await ports.acpRuntimeManager.ensureExclusiveRuntime?.(sessionId)) !== 'available') {
+    return 'blocked';
+  }
+  const result = await promptTransaction(async (tx) => {
+    const session = await tx.agentSession.findFirst({
+      where: { id: sessionId, workspace: { status: 'READY', archiveIncomplete: false } },
+      select: { id: true },
+    });
+    if (!session || stopping.has(sessionId)) {
+      return 'blocked';
+    }
+    return 'id' in input ? resolveAttempt(tx, input) : resumeAuthority(tx, input);
+  });
+  if (result === 'resolved') {
+    await projectQueue(sessionId, domain);
+    void ports.sessionDispatchService.tryDispatchNextMessage(sessionId).catch(() => {
+      /* Periodic scan retries the wake. */
+    });
+  }
+  return result;
+}

@@ -1,5 +1,6 @@
 import type { ApplicationServices } from '@/backend/app-context';
 import type { ChatImageStore } from '@/backend/lib/chat-image-store';
+import { cancelHuman } from '@/backend/services/session';
 import type {
   SessionCommandConfigService,
   SessionCommandContext,
@@ -79,7 +80,10 @@ export function createChatCommandRegistry(
     steer_queued_message: createSteerQueuedMessageHandler({
       steerQueuedMessage: (id, messageId) => services.dispatch.steerQueuedMessage(id, messageId),
     }),
-    remove_queued_message: createRemoveQueuedMessageHandler({ domain: services.execution.domain }),
+    remove_queued_message: createRemoveQueuedMessageHandler({
+      cancelHuman: services.execution.submitHuman ? cancelHuman : undefined,
+      domain: services.execution.domain,
+    }),
     resume_queued_messages: createResumeQueuedMessagesHandler({
       backgroundDelivery: services.execution.backgroundDelivery,
       tryDispatchNextMessage: dispatch,
