@@ -73,14 +73,22 @@ describe('AcpTraceLogger', () => {
     configService.reload();
 
     const logger = new AcpTraceLogger();
-    logger.log('session-1', 'raw_acp_event', { eventType: 'acp_session_update' });
-    logger.log('session-1', 'translated_delta', { type: 'agent_message' });
+    logger.log('session-1', 'raw_acp_event', {
+      eventType: 'acp_session_update',
+      sessionUpdate: 'user_message_chunk',
+      data: { content: { type: 'text', text: 'private prompt' } },
+    });
+    logger.log('session-1', 'translated_delta', {
+      deltaIndex: 1,
+      delta: { type: 'agent_message', data: { attachments: [{ data: 'private bytes' }] } },
+    });
     logger.closeSession('session-1');
     const filePath = await waitForLines(dir, 2);
 
     expect(await readdir(dir)).toHaveLength(1);
     const contents = readFileSync(filePath, 'utf-8').trim().split('\n');
     expect(contents).toHaveLength(2);
+    expect(contents.join('')).not.toContain('private');
 
     const first = TraceEntrySchema.parse(JSON.parse(contents[0] ?? '{}'));
     const second = TraceEntrySchema.parse(JSON.parse(contents[1] ?? '{}'));
@@ -93,6 +101,7 @@ describe('AcpTraceLogger', () => {
     );
     expect(second.seq).toBe(2);
     expect(second.channel).toBe('translated_delta');
+    expect(second.payload).toMatchObject({ deltaIndex: 1, deltaType: 'agent_message' });
   });
 
   it('does not write files when disabled', async () => {

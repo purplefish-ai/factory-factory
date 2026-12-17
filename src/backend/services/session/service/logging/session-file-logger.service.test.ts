@@ -204,7 +204,41 @@ describe('SessionFileLogger', () => {
       const logContent = mockStream.writtenData[1];
       expect(logContent).toContain('>>> OUT->CLIENT');
       expect(logContent).toContain('type=test');
-      expect(logContent).toContain('"data": "hello"');
+      expect(logContent).not.toContain('hello');
+    });
+
+    it('keeps delivery diagnostics without logging prompt content or attachments', async () => {
+      const logger = new SessionFileLogger();
+      logger.initSession('test-session');
+      const message = {
+        text: 'private prompt',
+        attachments: [{ name: 'private filename', data: 'private bytes' }],
+      };
+      const delta = { type: 'queue_updated', queuedMessages: [message] };
+      logger.log('test-session', 'IN_FROM_CLIENT', { type: 'queue_message', ...message });
+      logger.log('test-session', 'OUT_TO_CLIENT', { type: 'session_delta', data: delta });
+      logger.log('test-session', 'OUT_TO_CLIENT', {
+        type: 'session_snapshot',
+        messages: [message],
+      });
+      logger.log('test-session', 'OUT_TO_CLIENT', {
+        type: 'session_replay_batch',
+        replayEvents: [delta],
+      });
+      logger.log('test-session', 'INFO', { type: 'parity_trace', snapshot: [message] });
+      logger.log('test-session', 'FROM_CLAUDE_CLI', {
+        eventType: 'acp_session_update',
+        sessionUpdate: 'user_message_chunk',
+        data: message,
+      });
+
+      await vi.runAllTimersAsync();
+
+      const log = mockStream.writtenData.slice(1).join('');
+      expect(log).not.toContain('private');
+      expect(log).toContain('queue_updated');
+      expect(log).toContain('"queuedCount": 1');
+      expect(log).toContain('user_message_chunk');
     });
 
     it('should handle OUT_TO_CLIENT direction', async () => {

@@ -10,6 +10,7 @@ import {
 import { join } from 'node:path';
 import { configService } from '@/backend/services/config.service';
 import { createLogger } from '@/backend/services/logger.service';
+import { sessionLogMetadata } from './session-log-metadata';
 
 const logger = createLogger('acp-trace-logger');
 
@@ -83,7 +84,7 @@ export class AcpTraceLogger {
       sessionId,
       seq: state.seq,
       channel,
-      payload,
+      payload: sessionLogMetadata(payload),
     };
     state.seq += 1;
 

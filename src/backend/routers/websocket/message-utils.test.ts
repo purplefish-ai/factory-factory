@@ -37,10 +37,11 @@ describe('parseWebSocketMessage', () => {
   it('returns null and warns when the payload is not valid JSON', () => {
     const logger = createLogger();
 
-    const message = parseWebSocketMessage(TestSchema, 'not json', logger, 'test message');
+    const message = parseWebSocketMessage(TestSchema, 'private prompt', logger, 'test message');
 
     expect(message).toBeNull();
     expect(logger.warn).toHaveBeenCalledWith('Invalid test message format', expect.any(Object));
+    expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('private');
   });
 
   it('returns null and warns with schema issues when validation fails', () => {
