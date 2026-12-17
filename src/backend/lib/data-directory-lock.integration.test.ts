@@ -16,6 +16,12 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acquireDataOwner } from './data-directory-lock';
+import { windowsProcessIdentity } from './windows-process-identity';
+
+vi.mock('./windows-process-identity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./windows-process-identity')>()),
+  windowsProcessIdentity: vi.fn(),
+}));
 
 const directories: string[] = [];
 function fixture() {
@@ -202,35 +208,68 @@ it('leaves an orphaned backend in charge until it too is dead', async () => {
   await next.release();
 });
 
-it('uses Windows PID liveness to guard the data owner without relying on ps', async () => {
+it('distinguishes Windows PID reuse while refusing takeover when creation time is unavailable', async () => {
   const root = fixture();
   const path = join(root, 'data.db');
   const trees = join(root, 'trees');
   const platform = process.platform;
   try {
     Object.defineProperty(process, 'platform', { value: 'win32' });
-    const owner = await acquireDataOwner(path, trees);
-    try {
-      const sidecar = new DatabaseSync(`${path}.ff-owner`);
-      try {
-        expect(
-          sidecar
-            .prepare("SELECT json_extract(data,'$.holder.startedAt') AS marker FROM ownership")
-            .get()?.marker
-        ).toBe('win32-live');
-      } finally {
-        sidecar.close();
-      }
-      await expect(acquireDataOwner(path, trees)).rejects.toThrow(/already running/);
-    } finally {
-      await owner.release();
-    }
+    const marker = vi.mocked(windowsProcessIdentity);
+    marker.mockReturnValue(
+      'win32:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:637123456789000000'
+    );
+    const first = await acquireDataOwner(path, trees);
+    await expect(acquireDataOwner(path, trees)).rejects.toThrow(/already running/);
+    marker.mockReturnValue(undefined);
+    await expect(acquireDataOwner(path, trees)).rejects.toThrow(/already running/);
+    marker.mockReturnValue(
+      'win32:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:637123456789100000'
+    );
     const next = await acquireDataOwner(path, trees);
+    expect(next.predecessorId).toBe(first.id);
+    expect(() => first.assertCurrent()).toThrow(/no longer owns/);
     await next.release();
   } finally {
+    vi.mocked(windowsProcessIdentity).mockReset();
     Object.defineProperty(process, 'platform', { value: platform });
   }
 });
+
+it.each([undefined, `win32:${'a'.repeat(64)}:637123456789000000`])(
+  'retains the old Windows PID marker with creation identity %s',
+  async (stamp) => {
+    vi.mocked(windowsProcessIdentity).mockReturnValue(stamp);
+    const root = fixture();
+    const path = join(root, 'data.db');
+    const trees = join(root, 'trees');
+    const platform = process.platform;
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const owner = await acquireDataOwner(path, trees);
+      try {
+        const sidecar = new DatabaseSync(`${path}.ff-owner`);
+        try {
+          expect(
+            sidecar
+              .prepare("SELECT json_extract(data,'$.holder.startedAt') AS marker FROM ownership")
+              .get()?.marker
+          ).toBe('win32-live');
+        } finally {
+          sidecar.close();
+        }
+        await expect(acquireDataOwner(path, trees)).rejects.toThrow(/already running/);
+      } finally {
+        await owner.release();
+      }
+      const next = await acquireDataOwner(path, trees);
+      await next.release();
+    } finally {
+      vi.mocked(windowsProcessIdentity).mockReset();
+      Object.defineProperty(process, 'platform', { value: platform });
+    }
+  }
+);
 it.each(['db:migrate', 'proxy'])(
   'reports %s ownership conflicts before migration',
   async (command) => {

@@ -55,6 +55,7 @@ export async function refreshPrompts(sessionId: string) {
 function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPromptObservation {
   const { sessionId, source } = call;
   const attemptId = randomUUID();
+  let armed = false;
   const settle = async (
     kind:
       | 'COMPLETED'
@@ -89,6 +90,9 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
     }
   };
   return {
+    get attemptId() {
+      return armed ? attemptId : undefined;
+    },
     assertCurrent,
     beforeSend: async () => {
       // Register before committing so that even a simultaneous read sees a live owner.
@@ -102,8 +106,14 @@ function createObservation(call: PreparedCall, assertCurrent: () => void): AcpPr
         }
       } catch (error) {
         active.delete(attemptId);
-        throw error;
+        if (error instanceof SessionPromptNotSentError) {
+          throw error;
+        }
+        throw new SessionPromptNotSentError('Prompt claim failed before dispatch', {
+          cause: error,
+        });
       }
+      armed = true;
       crashAt('after-human-attempt-armed');
     },
     steeringOutcome: settle,

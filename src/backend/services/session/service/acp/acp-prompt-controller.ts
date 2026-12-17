@@ -27,6 +27,7 @@ export type AcpPromptRuntimePort = {
 
 /** Transport-neutral durable boundary; full RPC completion is terminal, never early acceptance. */
 export type AcpPromptObservation = {
+  readonly attemptId?: string;
   assertCurrent(): void;
   beforeSend(): Promise<void>;
   outcome(result: {

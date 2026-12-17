@@ -4,12 +4,17 @@ import { join } from 'node:path';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { acquireDataOwner, type DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity } from '@/backend/lib/owned-process-group';
+import {
+  windowsProcessIdentity,
+  windowsBootIdentity,
+} from '@/backend/lib/windows-process-identity';
 import { agentSessionAccessor } from '@/backend/services/session/resources/agent-session.accessor';
 import {
   admit,
   sessionAuthority,
   readSubmission,
 } from '@/backend/services/session/resources/human-prompt.accessor';
+import { runtimeOwnerAccessor } from '@/backend/services/session/resources/runtime-owner.accessor';
 import { humanDispatchGuard } from '@/backend/services/session/service/dispatch/human-attempt';
 import {
   ensureExclusiveRuntime,
@@ -68,6 +73,11 @@ it.skipIf(process.platform === 'win32')(
 let db: IntegrationDatabase;
 let owner: DataOwner;
 let predecessorId: string;
+vi.mock('@/backend/lib/windows-process-identity', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/backend/lib/windows-process-identity')>()),
+  windowsProcessIdentity: vi.fn(),
+  windowsBootIdentity: vi.fn(),
+}));
 vi.mock('@/backend/db', () => ({
   get prisma() {
     return db.prisma;
@@ -99,6 +109,36 @@ function useOwnershipFixture() {
 describe('Windows runtime ownership', () => {
   useOwnershipFixture();
 
+  it('recovers an unwitnessed child only after a newer boot on the same Windows installation', async () => {
+    const machine = 'a'.repeat(64);
+    const child = `win32:${machine}:637123456789000000`;
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: {
+        runtimeOwnerId: predecessorId,
+        runtimeIncarnationId: 'previous',
+        runtimeStartedAt: child,
+      },
+    });
+    const boot = vi.mocked(windowsBootIdentity);
+    const recover = () => ensureExclusiveRuntime('s', owner, { platform: 'win32', startup: true });
+    for (const unknown of [
+      undefined,
+      child,
+      `win32:${machine}:637123456788000000`,
+      `win32:${'b'.repeat(64)}:637123456790000000`,
+    ]) {
+      boot.mockReturnValueOnce(unknown);
+      expect(await recover()).toBe('unverified');
+    }
+    boot.mockReturnValueOnce(`win32:${machine}:637123456790000000`);
+    expect(await recover()).toBe('available');
+    expect(await runtimeOwnerAccessor.read('s')).toMatchObject({
+      runtimeBlockReason: null,
+      runtimeOwnerId: null,
+    });
+  });
+
   it('launches a clean session, holds its lease until child exit and allows a replacement', async () => {
     const child = spawn(process.execPath, ['-e', 'process.stdin.resume()'], {
       stdio: ['pipe', 'ignore', 'ignore'],
@@ -110,6 +150,8 @@ describe('Windows runtime ownership', () => {
       const runtime = await prepareRuntimeOwnership(owner);
       expect(await runtime.ensureExclusive('s')).toBe('available');
       const lease = await runtime.reserve('s', 'one');
+      const childMarker = `win32:${'a'.repeat(64)}:637123456789000000`;
+      vi.mocked(windowsProcessIdentity).mockReturnValueOnce(childMarker);
       await lease.register(child);
       await lease.release();
       expect(await runtime.ensureExclusive('s')).toBe('busy');
@@ -117,7 +159,7 @@ describe('Windows runtime ownership', () => {
         runtimeOwnerId: owner.id,
         runtimeIncarnationId: 'one',
         runtimeGroupId: null,
-        runtimeStartedAt: null,
+        runtimeStartedAt: childMarker,
         runtimeBlockReason: null,
         providerProcessPid: null,
       });
@@ -140,6 +182,22 @@ describe('Windows runtime ownership', () => {
     }
   });
 
+  it('keeps a Windows predecessor blocked when there is no evidence of descendant exit', async () => {
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { runtimeOwnerId: predecessorId, runtimeIncarnationId: 'previous' },
+    });
+    const signal = vi.fn();
+    expect(
+      await ensureExclusiveRuntime('s', owner, { platform: 'win32', startup: true, signal })
+    ).toBe('unverified');
+    expect(await runtimeOwnerAccessor.read('s')).toMatchObject({
+      runtimeBlockReason: expect.stringMatching(/verify/),
+      runtimeIncarnationId: 'previous',
+    });
+    expect(signal).not.toHaveBeenCalled();
+  });
+
   it('blocks startup over a Windows lease without a witnessed exit', async () => {
     await db.prisma.agentSession.update({
       where: { id: 's' },
@@ -154,6 +212,63 @@ describe('Windows runtime ownership', () => {
 
 describe.skipIf(process.platform === 'win32')('persistent runtime ownership', () => {
   useOwnershipFixture();
+
+  it('preserves concurrent runtime evidence when releasing a missing predecessor group', async () => {
+    const row = await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: {
+        runtimeOwnerId: predecessorId,
+        runtimeIncarnationId: 'old',
+        runtimeGroupId: 1234,
+        runtimeStartedAt: 'start',
+      },
+    });
+    const snapshot = await runtimeOwnerAccessor.read(row.id);
+    await db.prisma.agentSession.update({
+      where: { id: 's' },
+      data: { providerProcessPid: 42, runtimeBlockReason: 'new evidence' },
+    });
+    const read = vi.spyOn(runtimeOwnerAccessor, 'read').mockResolvedValueOnce(snapshot);
+    try {
+      const result = await ensureExclusiveRuntime('s', owner, {
+        signal: () => {
+          throw Object.assign(new Error(), { code: 'ESRCH' });
+        },
+      });
+      expect(result).toBe('busy');
+      expect(await runtimeOwnerAccessor.read('s')).toMatchObject({
+        providerProcessPid: 42,
+        runtimeBlockReason: 'new evidence',
+      });
+    } finally {
+      read.mockRestore();
+    }
+  });
+
+  it('checks for a hold or new unsettled attempt after preparing a prompt', async () => {
+    const runtime = await prepareRuntimeOwnership(owner);
+    const check = await runtime.preparePrompt('s', 'runtime', false);
+    await db.prisma.promptAuthority.create({
+      data: { sessionId: 's', generation: 'g', hold: 'restore' },
+    });
+    expect(check).toThrow(/review/);
+    await db.prisma.promptAuthority.update({ where: { sessionId: 's' }, data: { hold: null } });
+    const next = await runtime.preparePrompt('s', 'runtime', false);
+    await db.prisma.promptAttempt.create({
+      data: {
+        sessionId: 's',
+        id: 'late',
+        generation: 'g',
+        mode: 'turn',
+        digest: 'digest',
+        settings: {},
+        members: [],
+        binding: {},
+        runtimeId: 'runtime',
+      },
+    });
+    expect(next).toThrow(/review/);
+  });
 
   it('holds every ordinary provider call but allows same-runtime steering of an active turn', async () => {
     const runtime = await prepareRuntimeOwnership(owner);
@@ -220,6 +335,7 @@ describe.skipIf(process.platform === 'win32')('persistent runtime ownership', ()
       isCurrent: () => true,
     });
     const prompt = [{ type: 'text' as const, text: 'input' }];
+    const check = await runtime.preparePrompt('s', 'runtime', false);
     const observation = guard.observePrompt?.(prompt, 1).createObservation(
       {
         version: 1,
@@ -228,7 +344,7 @@ describe.skipIf(process.platform === 'win32')('persistent runtime ownership', ()
         provider: 'CODEX',
         providerSessionId: 'native',
       },
-      await runtime.preparePrompt('s', 'runtime', false)
+      () => check(observation?.attemptId)
     );
     const provider = vi.fn(async () => {
       expect((await readSubmission(db.prisma, key))?.disposition).toBe('claimed');

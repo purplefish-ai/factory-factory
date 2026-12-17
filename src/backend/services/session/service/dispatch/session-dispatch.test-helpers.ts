@@ -12,6 +12,7 @@ import { SessionDispatchService } from './session-dispatch.service';
 /** Supplies the same infrastructure ports as production; individual suites retain their mocks. */
 export function createTestSessionDispatcher(): SessionDispatchService {
   return new SessionDispatchService({
+    hasHumanHold: async () => false,
     runtimeManager: acpRuntimeManager,
     configService: sessionConfigService.mutations,
     promptService: sessionService,

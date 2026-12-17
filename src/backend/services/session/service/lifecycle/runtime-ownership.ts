@@ -2,10 +2,14 @@ import type { ChildProcess } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { DataOwner } from '@/backend/lib/data-directory-lock';
 import { readGroupIdentity } from '@/backend/lib/owned-process-group';
+import {
+  windowsProcessIdentity,
+  windowsBootIdentity,
+  laterWindowsTime,
+} from '@/backend/lib/windows-process-identity';
 import { createLogger } from '@/backend/services/logger.service';
 import {
   promptTransaction,
-  unsettledAttempts,
   requiresExistingConversation,
   reviewPromptBindings,
 } from '@/backend/services/session/resources/human-prompt.accessor';
@@ -41,6 +45,21 @@ function groupAbsent(
 // even if several sessions still have descendants in their process groups.
 const EXIT_GRACE_MS = 5000;
 
+function verifiedWindowsRestart(
+  options: RecoveryOptions,
+  current: boolean,
+  group: number | null,
+  startedAt: string | null
+) {
+  return (
+    !current &&
+    options.startup &&
+    group === null &&
+    startedAt &&
+    laterWindowsTime(startedAt, windowsBootIdentity())
+  );
+}
+
 /** A historical group number never grants permission to signal a process. */
 export async function ensureExclusiveRuntime(
   sessionId: string,
@@ -62,7 +81,7 @@ export async function ensureExclusiveRuntime(
   };
   owner.assertCurrent();
   const platform = options.platform ?? process.platform;
-  if (platform !== 'linux' && platform !== 'darwin' && platform !== 'win32') {
+  if (!['linux', 'darwin', 'win32'].includes(platform)) {
     return block();
   }
   if (Object.values(row).every((value) => value === null)) {
@@ -72,12 +91,22 @@ export async function ensureExclusiveRuntime(
     return block();
   }
   const current = prior === owner.id;
-  if (!prior || !incarnation || !(current || prior === owner.predecessorId)) {
+  if (!prior || !incarnation) {
     return block();
   }
-  // Windows leases have an incarnation but no POSIX group. Only the backend
-  // that observed the child exit can release one. Never infer exit on takeover.
-  if (platform === 'win32' || !pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
+  if (platform === 'win32') {
+    // PID disappearance cannot exclude surviving descendants. A later boot of
+    // this installation proves that the adapter and all its children exited.
+    if (verifiedWindowsRestart(options, current, pid, start)) {
+      owner.assertCurrent();
+      return (await records.release(sessionId, prior, incarnation, row)) ? 'available' : 'busy';
+    }
+    return current && !options.startup && !row.runtimeBlockReason ? 'busy' : block();
+  }
+  if (!current && prior !== owner.predecessorId) {
+    return block();
+  }
+  if (!pid || pid <= 1 || !Number.isSafeInteger(pid) || !start) {
     return current && !options.startup && !row.runtimeBlockReason ? 'busy' : block();
   }
   // Let the old adapter exit on EOF. A matching process start time cannot
@@ -95,7 +124,7 @@ export async function ensureExclusiveRuntime(
     owner.assertCurrent();
   }
   owner.assertCurrent();
-  return (await records.release(sessionId, prior, incarnation)) ? 'available' : 'busy';
+  return (await records.release(sessionId, prior, incarnation, row)) ? 'available' : 'busy';
 }
 
 export async function prepareRuntimeOwnership(owner: DataOwner) {
@@ -110,26 +139,32 @@ export async function prepareRuntimeOwnership(owner: DataOwner) {
     id: owner.id,
     requiresExistingConversation,
     preparePrompt: async (sessionId: string, runtimeId: string, steering: boolean) => {
-      const { authority, pending } = await promptTransaction(async (tx) => {
+      const authority = await promptTransaction(async (tx) => {
         await reviewPromptBindings(tx, sessionId);
-        return {
-          authority: await tx.promptAuthority.findUnique({ where: { sessionId } }),
-          pending: await unsettledAttempts(tx, sessionId),
-        };
+        return tx.promptAuthority.findUnique({
+          where: { sessionId },
+          select: { generation: true },
+        });
       });
-      return () => {
+      return (attemptId?: string) => {
         owner.assertCurrent();
         if (authority) {
           assertPromptAuthority(sessionId, authority.generation);
         }
+        const rows = records.readPromptGate(owner.databasePath, sessionId);
         if (
-          authority?.hold ||
-          pending.some(
+          rows[0]?.generation !== authority?.generation ||
+          (attemptId !== undefined && !rows.some((row) => row.id === attemptId)) ||
+          rows.some(
             (item) =>
-              !steering ||
-              item.mode !== 'turn' ||
-              item.runtimeId !== runtimeId ||
-              !isPromptAttemptActive(item.id)
+              item.hold !== null ||
+              (item.id !== null &&
+                !(
+                  typeof item.id === 'string' &&
+                  isPromptAttemptActive(item.id) &&
+                  item.runtimeId === runtimeId &&
+                  (item.id === attemptId || (steering && item.mode === 'turn'))
+                ))
           )
         ) {
           throw new Error('Prompt delivery needs review.');
@@ -189,7 +224,7 @@ export async function reserveRuntime(sessionId: string, owner: DataOwner, incarn
           void exited().catch(() => logger.warn('Could not clear agent ownership', { sessionId }))
       );
       owner.assertCurrent();
-      const start = windows ? null : readGroupIdentity(pid);
+      const start = windows ? (windowsProcessIdentity(pid) ?? null) : readGroupIdentity(pid);
       if (
         start === undefined ||
         !(await records.register(sessionId, owner.id, incarnationId, groupId ?? null, start))

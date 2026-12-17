@@ -16,6 +16,7 @@ import {
 } from '@/backend/services/session/service/errors/session.error-message';
 import { EventSessionFenceError } from '@/backend/services/session/service/event-agent/event-session-fence-error';
 import { DEBUG_CHAT_WS } from '@/backend/services/session/service/logging/chat-websocket-debug';
+import { SessionPromptNotSentError } from '@/backend/services/session/service/prompt/session-prompt-not-sent-error';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import { MessageState, type QueuedMessage } from '@/shared/acp-protocol';
 import { humanDispatchGuard } from './human-attempt';
@@ -71,7 +72,7 @@ export class SessionDispatchService {
   });
   constructor(private readonly dependencies: SessionDispatchDependencies) {}
   async hasHumanHold(sessionId: string) {
-    return (await this.dependencies.hasHumanHold?.(sessionId)) ?? false;
+    return this.dependencies.hasHumanHold(sessionId);
   }
   steerQueuedMessage(sessionId: string, messageId: string): Promise<void> {
     return this.steering.steer(sessionId, messageId);
@@ -740,7 +741,9 @@ export class SessionDispatchService {
           guard,
           isCurrent: () => this.isDispatchGenerationCurrent(dbSessionId, stopGeneration),
           onClaim: () => {
-            sessionDomainService.takeQueuedMessages(dbSessionId, messages);
+            if (!sessionDomainService.takeQueuedMessages(dbSessionId, messages)) {
+              throw new SessionPromptNotSentError('Selection changed before dispatch');
+            }
             dispatched = publishDispatch(dbSessionId, messages, msg);
           },
         })

@@ -5,8 +5,13 @@ import { mkdir, realpath } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { windowsProcessIdentity, laterWindowsTime } from './windows-process-identity';
 
-const identity = z.object({ pid: z.number().int().positive(), startedAt: z.string().min(1) });
+const identity = z.object({
+  pid: z.number().int().positive(),
+  startedAt: z.string().min(1),
+  windowsCreatedAt: z.string().optional(),
+});
 const record = z.object({
   id: z.uuid(),
   predecessorId: z.uuid().optional(),
@@ -22,6 +27,7 @@ export interface DataOwner {
   readonly id: string;
   readonly predecessorId?: string;
   readonly worktreeRoot: string;
+  readonly databasePath: string;
   handoff(): string;
   publish(url: string): void;
   assertCurrent(): void;
@@ -38,8 +44,8 @@ function startedAt(pid: number): string | undefined {
     }
     throw error;
   }
-  // A live Windows PID conservatively blocks takeover even if the OS reused
-  // it. There is no POSIX ps here, and we never signal the recorded process.
+  // Older launchers check this sentinel literally. Store creation time
+  // separately so a rollback cannot mistake a live owner for a dead one.
   if (process.platform === 'win32') {
     return 'win32-live';
   }
@@ -56,8 +62,21 @@ function startedAt(pid: number): string | undefined {
   return start;
 }
 
-function alive(process: Identity | undefined) {
-  return process && startedAt(process.pid) === process.startedAt;
+function alive(identity: Identity | undefined) {
+  if (!identity) {
+    return false;
+  }
+  const current = startedAt(identity.pid);
+  if (process.platform === 'win32') {
+    return (
+      current !== undefined &&
+      !(
+        identity.windowsCreatedAt &&
+        laterWindowsTime(identity.windowsCreatedAt, windowsProcessIdentity(identity.pid))
+      )
+    );
+  }
+  return current === identity.startedAt;
 }
 
 function canonicalDatabase(path: string) {
@@ -128,7 +147,12 @@ export async function acquireDataOwner(
   const root = await realpath(worktreeRoot);
   const transaction = <T>(action: Parameters<typeof withRecords<T>>[2]) =>
     withRecords(`${database}.ff-owner`, join(root, '.ff-owner'), action);
-  const me = identity.parse({ pid: process.pid, startedAt: startedAt(process.pid) });
+  const me = identity.parse({
+    pid: process.pid,
+    startedAt: startedAt(process.pid),
+    windowsCreatedAt:
+      process.platform === 'win32' ? windowsProcessIdentity(process.pid) : undefined,
+  });
   const claimed = transaction((a, b, save) => {
     if (handoff !== undefined) {
       if (!(
@@ -190,6 +214,7 @@ export async function acquireDataOwner(
     id: claimed.id,
     predecessorId: claimed.predecessorId,
     worktreeRoot: root,
+    databasePath: database,
     assertCurrent: () => update(),
     assertExclusive(path) {
       if (path && canonicalDatabase(resolve(path)) !== database) {

@@ -117,6 +117,7 @@ function setup(provider: ChatProvider) {
   });
   const prompted: { effort: unknown; plan: unknown }[] = [];
   const dispatcher = new SessionDispatchService({
+    hasHumanHold: async () => false,
     runtimeManager: runtime,
     configService: configService.mutations,
     promptService: {
