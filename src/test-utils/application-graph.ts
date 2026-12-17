@@ -266,9 +266,6 @@ vi.mock('@/backend/services/periodic-task', () =>
 vi.mock('@/backend/services/port.service', () =>
   withAutoStubs('port.service', { findAvailablePort: vi.fn() })
 );
-vi.mock('@/backend/services/rate-limiter.service', () =>
-  withAutoStubs('rate-limiter.service', { rateLimiter: { stop: vi.fn(async () => undefined) } })
-);
 vi.mock('@/backend/services/run-script', () =>
   withAutoStubs('run-script', {
     createRunScriptService: vi.fn(() => ({ cleanup: vi.fn(async () => undefined) })),
@@ -438,12 +435,6 @@ const fakeSystemConfig = {
   maxSessionsPerWorkspace: 2,
   prDiscovery: { candidateLimit: 50, repositoryLimit: 10 },
   logger: { level: 'debug' as const, prettyPrint: false, serviceName: 'test' },
-  rateLimiter: {
-    claudeRequestsPerMinute: 10,
-    claudeRequestsPerHour: 100,
-    maxQueueSize: 10,
-    queueTimeoutMs: 1000,
-  },
   notification: { soundEnabled: false, pushEnabled: false },
   cors: { allowedOrigins: [] },
   debug: { chatWebSocket: false },

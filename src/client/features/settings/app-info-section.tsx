@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { formatPortLabel, getFrontendPortLabel } from './app-info-presentation';
 
 interface ServerInfo {
+  environment: string;
   backendPort: number | null | undefined;
 }
 
@@ -36,6 +37,10 @@ export function AppInfoView({
               GitHub
               <ArrowSquareOutIcon className="size-3.5" />
             </a>
+          </div>
+          <div className="space-y-2">
+            <Label>Environment</Label>
+            <div className="text-sm text-muted-foreground">{serverInfo.environment}</div>
           </div>
           <div className="space-y-2">
             <Label>Ports</Label>

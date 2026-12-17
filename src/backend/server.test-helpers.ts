@@ -37,14 +37,6 @@ export function createTestHarness(options: TestHarnessOptions = {}) {
       start: vi.fn<(...args: unknown[]) => void>(),
       stop: vi.fn(async () => undefined),
     },
-    rateLimiter: {
-      start: vi.fn<(...args: unknown[]) => void>(),
-      stop: vi.fn(async () => undefined),
-      getApiUsageStats: vi.fn(() => ({
-        requestsLastMinute: 0,
-        isRateLimited: false,
-      })),
-    },
     schedulerService: {
       start: vi.fn<(...args: unknown[]) => void>(),
       stop: vi.fn(async () => undefined),

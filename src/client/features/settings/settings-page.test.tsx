@@ -11,22 +11,15 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { SettingsPage } from './settings-page';
 
 const mocks = vi.hoisted(() => ({
-  statsError: null as Error | null,
   unresolvedDiagnostics: false,
-  statsQuery: vi.fn(),
   processesQuery: vi.fn(),
   processesError: null as Error | null,
   projectsError: null as Error | null,
-  refetchStats: vi.fn(),
   refetchProcesses: vi.fn(),
   refetchProjects: vi.fn(),
-  resetMutationOptions: undefined as { onError?: (error: Error) => void } | undefined,
-  toastError: vi.fn(),
 }));
 
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => false }));
-
-vi.mock('sonner', () => ({ toast: { error: mocks.toastError } }));
 
 vi.mock('@/client/features/slack', () => ({
   SlackSettings: () => createElement('section', null, 'Slack'),
@@ -69,9 +62,6 @@ vi.mock('./project-settings-section', () => ({
 }));
 vi.mock('./adversarial-review-section', () => ({
   AdversarialReviewSection: () => createElement('section', null, 'Adversarial review'),
-}));
-vi.mock('./api-usage-section', () => ({
-  ApiUsageSection: () => createElement('section', null, 'API usage'),
 }));
 vi.mock('./appearance-settings-section', () => ({
   AppearanceSettingsSection: () => createElement('section', null, 'Appearance Settings'),
@@ -128,21 +118,6 @@ vi.mock('./archived-branch-cleanup-section', () => ({
 vi.mock('@/client/data/trpc', () => ({
   trpc: {
     admin: {
-      getSystemStats: {
-        useQuery: () => {
-          mocks.statsQuery();
-          return {
-            data:
-              mocks.statsError || mocks.unresolvedDiagnostics
-                ? undefined
-                : { apiUsage: [], environment: 'test' },
-            error: mocks.statsError,
-            isLoading: false,
-            isFetching: false,
-            refetch: mocks.refetchStats,
-          };
-        },
-      },
       getActiveProcesses: {
         useQuery: () => {
           mocks.processesQuery();
@@ -153,12 +128,6 @@ vi.mock('@/client/data/trpc', () => ({
             isFetching: false,
             refetch: mocks.refetchProcesses,
           };
-        },
-      },
-      resetApiUsageStats: {
-        useMutation: (options: typeof mocks.resetMutationOptions) => {
-          mocks.resetMutationOptions = options;
-          return { mutateAsync: vi.fn(), isPending: false };
         },
       },
     },
@@ -233,11 +202,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
   localStorage.clear();
-  mocks.statsError = null;
   mocks.unresolvedDiagnostics = false;
   mocks.processesError = null;
   mocks.projectsError = null;
-  mocks.resetMutationOptions = undefined;
   vi.clearAllMocks();
 });
 
@@ -296,7 +263,6 @@ describe('settings URL sections', () => {
     expect(container.textContent).toContain('Notification Settings');
     expect(container.textContent).not.toContain('Processes');
     expect(container.textContent).not.toContain('Child workspaces');
-    expect(mocks.statsQuery).not.toHaveBeenCalled();
     expect(mocks.processesQuery).not.toHaveBeenCalled();
     expect(container.querySelector('a[href="/admin/workspace"]')).not.toBeNull();
     expect(container.querySelector('a[href="/admin/logs"]')).not.toBeNull();
@@ -414,15 +380,8 @@ describe('settings URL sections', () => {
   it('keeps unresolved offline diagnostics loading without showing empty data', () => {
     mocks.unresolvedDiagnostics = true;
     const { container, root } = renderAdmin('/admin/system');
-    expect(container.textContent).toContain('Loading API usage…');
     expect(container.textContent).toContain('Processes Loading');
-    expect(container.textContent).not.toContain('Environment:');
     expect(container.textContent).not.toContain('unknown');
-    expect(
-      [...container.querySelectorAll('section')].some(
-        (section) => section.textContent === 'API usage'
-      )
-    ).toBe(false);
     expect(
       [...container.querySelectorAll('section')].some(
         (section) => section.textContent === 'Processes'
@@ -431,20 +390,16 @@ describe('settings URL sections', () => {
     root.unmount();
   });
 
-  it('shows independent System failures with Retry while preserving navigation and maintenance', () => {
-    mocks.statsError = new Error('Stats unavailable');
+  it('shows process failures with Retry while preserving navigation and maintenance', () => {
     mocks.processesError = new Error('Process list unavailable');
     const { container, root } = renderAdmin('/admin/system');
     const alerts = Array.from(container.querySelectorAll('[role="alert"]'));
     expect(alerts.map((alert) => alert.textContent)).toEqual([
-      expect.stringContaining("Couldn't load API usage"),
       expect.stringContaining("Couldn't load active processes"),
     ]);
     expect(container.textContent).toContain('Data Backup');
     expect(container.querySelector('a[href="/admin/integrations"]')).not.toBeNull();
     clickButton(container, 'Retry', 0);
-    expect(mocks.refetchStats).toHaveBeenCalledOnce();
-    clickButton(container, 'Retry', 1);
     expect(mocks.refetchProcesses).toHaveBeenCalledOnce();
     root.unmount();
   });
@@ -475,15 +430,6 @@ describe('settings URL sections', () => {
     expect(mocks.refetchProjects).toHaveBeenCalledOnce();
     clickButton(container, 'Retry');
     expect(mocks.refetchProjects).toHaveBeenCalledTimes(2);
-    root.unmount();
-  });
-
-  it('reports a failed stats reset with a titled toast', () => {
-    const { root } = renderAdmin('/admin/system');
-    mocks.resetMutationOptions?.onError?.(new Error('Rate limiter offline'));
-    expect(mocks.toastError).toHaveBeenCalledWith("Couldn't reset API usage stats.", {
-      description: 'Rate limiter offline',
-    });
     root.unmount();
   });
 });

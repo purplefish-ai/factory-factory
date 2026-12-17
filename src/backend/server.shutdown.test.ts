@@ -57,12 +57,12 @@ function createTestHarness() {
   const services = Object.assign(harness.services, {
     applicationUpdateService: { stop: vi.fn(async () => undefined) },
   });
-  const rateLimiterStopped = deferred();
-  services.rateLimiter.stop.mockImplementationOnce(() => {
-    rateLimiterStopped.resolve();
+  const portSharesCleaned = deferred();
+  services.portShareService.cleanup.mockImplementationOnce(() => {
+    portSharesCleaned.resolve();
     return Promise.resolve(undefined);
   });
-  return { ...harness, services, rateLimiterStopped: rateLimiterStopped.promise };
+  return { ...harness, services, portSharesCleaned: portSharesCleaned.promise };
 }
 
 type Harness = ReturnType<typeof createTestHarness>;
@@ -116,8 +116,8 @@ describe('server background job shutdown', () => {
         harness.services.agentRuntime.stop.mock.invocationCallOrder[0] ?? 0
       );
     }
-    await harness.rateLimiterStopped;
-    expect(harness.services.rateLimiter.stop).toHaveBeenCalledOnce();
+    await harness.portSharesCleaned;
+    expect(harness.services.portShareService.cleanup).toHaveBeenCalledOnce();
     expect(harness.lifecycle.database.$disconnect).not.toHaveBeenCalled();
 
     for (const drain of drains) {
@@ -191,8 +191,8 @@ describe('server background job shutdown', () => {
     const server = createTestServer(harness.application);
 
     const stopping = server.stop();
-    await harness.rateLimiterStopped;
-    expect(harness.services.rateLimiter.stop).toHaveBeenCalledOnce();
+    await harness.portSharesCleaned;
+    expect(harness.services.portShareService.cleanup).toHaveBeenCalledOnce();
     // Settle in reverse so the last drain to finish is the first one signalled.
     const [first, ...rest] = drains;
     for (const drain of rest.reverse()) {
@@ -287,8 +287,8 @@ describe('server background job shutdown', () => {
     const server = createTestServer(harness.application);
 
     const stopping = server.stop();
-    await harness.rateLimiterStopped;
-    expect(harness.services.rateLimiter.stop).toHaveBeenCalledOnce();
+    await harness.portSharesCleaned;
+    expect(harness.services.portShareService.cleanup).toHaveBeenCalledOnce();
     expect(harness.lifecycle.eventCollector.stop).not.toHaveBeenCalled();
     prSync.resolve(undefined);
     await eventCollectorStopped.promise;

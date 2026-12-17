@@ -68,9 +68,9 @@ async function createFixture(proxied: boolean) {
         }),
     }),
     admin: t.router({
-      resetApiUsageStats: t.procedure.mutation(({ ctx }) => {
+      triggerRatchetCheck: t.procedure.mutation(({ ctx }) => {
         ctx.res.cookie('fixture', 'updated', { httpOnly: true });
-        return { success: true, message: 'API usage statistics reset' };
+        return { success: true, checked: 0, stateChanges: 0, actionsTriggered: 0 };
       }),
     }),
   });
@@ -191,7 +191,7 @@ describe.each([false, true])('tRPC transport (authenticated proxy: %s)', (proxie
       async (kind) => {
         const fixture = await createFixture(true);
         const response = await nativeFetch(
-          `${fixture.baseUrl}/api/trpc/admin.resetApiUsageStats?batch=1`,
+          `${fixture.baseUrl}/api/trpc/admin.triggerRatchetCheck?batch=1`,
           {
             method: 'POST',
             headers: {
@@ -210,9 +210,11 @@ describe.each([false, true])('tRPC transport (authenticated proxy: %s)', (proxie
 
   it('keeps mutations on ordinary HTTP batching and preserves response cookies', async () => {
     const fixture = await createFixture(proxied);
-    await expect(fixture.client.admin.resetApiUsageStats.mutate()).resolves.toEqual({
+    await expect(fixture.client.admin.triggerRatchetCheck.mutate()).resolves.toEqual({
       success: true,
-      message: 'API usage statistics reset',
+      checked: 0,
+      stateChanges: 0,
+      actionsTriggered: 0,
     });
     expect(fixture.requests).toHaveLength(1);
     expect(fixture.requests[0]?.method).toBe('POST');

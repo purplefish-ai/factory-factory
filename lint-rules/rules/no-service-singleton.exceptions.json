@@ -25,7 +25,6 @@
   "src/backend/services/linear/service/linear-state-sync.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
   "src/backend/services/periodic-task/index.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
   "src/backend/services/port-share/service/port-share.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
-  "src/backend/services/rate-limiter.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
   "src/backend/services/run-script/service/run-script-config-persistence.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
   "src/backend/services/run-script/service/run-script-proxy.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
   "src/backend/services/run-script/service/run-script-state-machine.service.ts": "Exports a module-level service instance; export the class and construct it in the composition root (src/backend/app-context.ts), then remove this entry.",
