@@ -247,6 +247,9 @@ export async function resumeAuthority(
   tx: Tx,
   input: { sessionId: string; generation: string; revision: number }
 ) {
+  if (!(await reviewPromptBindings(tx, input.sessionId))) {
+    return 'blocked';
+  }
   const { count } = await tx.promptAuthority.updateMany({
     where: { ...input, hold: { in: ['archive', 'restore', 'authority'] } },
     data: { hold: null, revision: { increment: 1 } },
@@ -517,11 +520,52 @@ export function unsettledAttempts(tx: Tx, sessionId: string) {
   });
 }
 
-function matchesBinding(binding: Prisma.JsonValue, current: ReturnType<typeof promptBinding>) {
-  return (
-    isDeepStrictEqual(binding, current) ||
-    isDeepStrictEqual(binding, { ...current, providerSessionId: null })
-  );
+type PromptBinding = ReturnType<typeof promptBinding>;
+
+/** Registration and pinning share the session owner's SQLite transaction.
+ * Only the first transition from null may fill in a missing conversation ID.
+ */
+export async function pinFirstConversation(tx: Tx, session: AgentSession) {
+  const current = promptBinding(session);
+  await tx.humanSubmission.updateMany({
+    where: {
+      sessionId: session.id,
+      disposition: 'queued',
+      binding: { equals: { ...current, providerSessionId: null } },
+    },
+    data: { binding: current },
+  });
+}
+
+export async function reviewPromptBindings(tx: Tx, sessionId: string, current?: PromptBinding) {
+  const waiting = await tx.humanSubmission.findMany({
+    where: { sessionId, disposition: 'queued' },
+    select: { binding: true },
+  });
+  if (!waiting.length) {
+    return true;
+  }
+  const actual =
+    current ?? promptBinding(await tx.agentSession.findUniqueOrThrow({ where: { id: sessionId } }));
+  if (waiting.every((row) => isDeepStrictEqual(row.binding, actual))) {
+    return true;
+  }
+  const authority = await tx.promptAuthority.findUnique({ where: { sessionId } });
+  if (authority && !authority.hold) {
+    await revoke(tx, sessionId, 'authority');
+  }
+  return false;
+}
+
+export async function requiresExistingConversation(sessionId: string) {
+  return !!(await prisma.humanSubmission.findFirst({
+    where: {
+      sessionId,
+      disposition: { in: ['queued', 'claimed'] },
+      authority: { session: { providerSessionId: { not: null } } },
+    },
+    select: { sequence: true },
+  }));
 }
 
 async function selectMembers(
@@ -553,7 +597,7 @@ async function selectMembers(
         row.generation === call.generation &&
         row.groupId === rows[0]?.groupId &&
         (!row.retryAt || row.retryAt <= now) &&
-        matchesBinding(row.binding, current)
+        isDeepStrictEqual(row.binding, current)
       );
     })
   ) {
@@ -583,6 +627,9 @@ export async function arm(
     return null;
   }
   const { session } = authority;
+  if (!(await reviewPromptBindings(tx, sessionId, promptBinding(session)))) {
+    return null;
+  }
   const { workspace } = session;
   const allowed =
     workspace.status === 'READY' || (workspace.status === 'FAILED' && !!workspace.worktreePath);

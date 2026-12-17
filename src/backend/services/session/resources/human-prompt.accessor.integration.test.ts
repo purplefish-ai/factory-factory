@@ -1,6 +1,11 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { useIntegrationDatabase } from '@/backend/testing/use-integration-database';
+import { agentSessionAccessor as sessions } from './agent-session.accessor';
 import {
+  exportPrompts,
+  restorePrompts,
+  resumeAuthority,
+  requiresExistingConversation,
   arm,
   revoke,
   cancelPrompt,
@@ -265,5 +270,86 @@ it.each(['injected', 'promptRequired'] as const)(
       kind === 'injected' ? 'settled' : 'queued'
     );
     expect(await claim({ ...selected, members: selected.members.slice(0, 1) })).toBeTruthy();
+  }
+);
+
+it('pins all pre-start input to the first Claude identity and holds it across rollover', async () => {
+  await db.prisma.agentSession.update({
+    where: { id: sessionId },
+    data: { provider: 'CLAUDE', providerSessionId: null },
+  });
+  const call = await prepare(['a', 'b']);
+  expect(await requiresExistingConversation(sessionId)).toBe(false);
+  const initial = await sessions.update(sessionId, { providerSessionId: 'first' });
+  expect(await requiresExistingConversation(sessionId)).toBe(true);
+  expect((await sessionAuthority(db.prisma, sessionId)).hold).toBeNull();
+  const rows = await db.prisma.humanSubmission.findMany();
+  expect(rows.map((row) => row.binding)).toEqual([
+    expect.objectContaining({ providerSessionId: 'first' }),
+    expect.objectContaining({ providerSessionId: 'first' }),
+  ]);
+  const first = { ...source, provider: 'CLAUDE' as const, providerSessionId: 'first' };
+  const attempt = await claim({ ...call, source: first, members: call.members.slice(0, 1) });
+  if (!attempt) {
+    throw new Error('The first conversation must be usable');
+  }
+  await observe(attempt, { sessionId, source: first, kind: 'COMPLETED' });
+  expect(
+    await sessions.rolloverProviderIdentity(sessionId, {
+      previousProviderSessionId: 'first',
+      providerSessionId: 'replacement',
+      expectedUpdatedAt: initial.updatedAt,
+      expectedProviderMetadata: initial.providerMetadata,
+      providerMetadata: {},
+    })
+  ).toBe(1);
+  expect(
+    await claim({
+      ...call,
+      members: call.members.slice(1),
+      source: { ...source, provider: 'CLAUDE', providerSessionId: 'replacement' },
+    })
+  ).toBeNull();
+  expect((await sessionAuthority(db.prisma, sessionId)).hold).toBe('authority');
+});
+
+it('rolls back registration if the queue cannot be pinned', async () => {
+  await db.prisma.agentSession.update({
+    where: { id: sessionId },
+    data: { providerSessionId: null },
+  });
+  await prepare(['waiting']);
+  await db.prisma.$executeRawUnsafe(
+    "CREATE TRIGGER fail_pin BEFORE UPDATE OF binding ON HumanSubmission BEGIN SELECT RAISE(ABORT, 'failed pin'); END;"
+  );
+  try {
+    await expect(sessions.update(sessionId, { providerSessionId: 'new' })).rejects.toThrow();
+    expect((await sessions.findById(sessionId))?.providerSessionId).toBeNull();
+  } finally {
+    await db.prisma.$executeRawUnsafe('DROP TRIGGER fail_pin');
+  }
+});
+
+it.each(['session', 'account'])(
+  'keeps a visible review hold on restored %s drift',
+  async (kind) => {
+    await prepare(['waiting']);
+    const backup = await exportPrompts(db.prisma);
+    await db.prisma.promptAuthority.delete({ where: { sessionId } });
+    await db.prisma.agentSession.update({
+      where: { id: sessionId },
+      data:
+        kind === 'session'
+          ? { providerSessionId: 'wrong' }
+          : {
+              codexAccount: { create: { label: 'changed', kind: 'NATIVE_DEFAULT' } },
+            },
+    });
+    await db.prisma.$transaction((tx) => restorePrompts(tx, backup, new Set([sessionId])));
+    const { generation, revision } = await sessionAuthority(db.prisma, sessionId);
+    expect(
+      await db.prisma.$transaction((tx) => resumeAuthority(tx, { generation, revision, sessionId }))
+    ).toBe('blocked');
+    expect((await sessionAuthority(db.prisma, sessionId)).hold).toBeTruthy();
   }
 );

@@ -7,6 +7,8 @@ import { runtimeOwnerAccessor as records } from '@/backend/services/session/reso
 import {
   promptTransaction,
   unsettledAttempts,
+  requiresExistingConversation,
+  reviewPromptBindings,
 } from '@/backend/services/session/resources/human-prompt.accessor';
 import { isPromptAttemptActive } from '@/backend/services/session/service/store/human-attempt-activity';
 import { assertPromptAuthority } from '@/backend/services/session/service/store/human-prompt-decisions';
@@ -94,11 +96,15 @@ export async function prepareRuntimeOwnership(owner: DataOwner) {
   }
   return {
     id: owner.id,
+    requiresExistingConversation,
     preparePrompt: async (sessionId: string, runtimeId: string, steering: boolean) => {
-      const { authority, pending } = await promptTransaction(async (tx) => ({
-        authority: await tx.promptAuthority.findUnique({ where: { sessionId } }),
-        pending: await unsettledAttempts(tx, sessionId),
-      }));
+      const { authority, pending } = await promptTransaction(async (tx) => {
+        await reviewPromptBindings(tx, sessionId);
+        return {
+          authority: await tx.promptAuthority.findUnique({ where: { sessionId } }),
+          pending: await unsettledAttempts(tx, sessionId),
+        };
+      });
       return () => {
         owner.assertCurrent();
         if (authority) {

@@ -6,6 +6,7 @@ import {
   observe,
   promptTransaction,
   unsettledAttempts,
+  reviewPromptBindings,
   type PreparedCall,
   type CallMember,
   type SourceOwner,
@@ -35,6 +36,9 @@ export async function hasHumanHold(tx: Prisma.TransactionClient, sessionId: stri
   if (
     (await tx.promptAuthority.findUnique({ where: { sessionId }, select: { hold: true } }))?.hold
   ) {
+    return true;
+  }
+  if (!(await reviewPromptBindings(tx, sessionId))) {
     return true;
   }
   return (await unsettledAttempts(tx, sessionId)).some((attempt) => !active.has(attempt.id));
