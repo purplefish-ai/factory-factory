@@ -89,9 +89,10 @@ Then:
 
 ## Updating
 
-Before replacing a server that keeps queued prompts in memory, follow the
-[queue drain and upgrade procedure](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
-to avoid losing pending work.
+**Upgrading from 0.5.18 or earlier?** Pause new submissions and
+[drain the running server](CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues)
+before updating. A database backup cannot recover messages that were still in
+memory when the old server stopped.
 
 When a newer stable release is available, the app shows a release notice.
 Supported installations include an **Update** button; other installations show a

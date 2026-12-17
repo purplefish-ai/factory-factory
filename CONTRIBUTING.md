@@ -96,21 +96,28 @@ seed. Maintainers re-pin the seed after each release
 
 ### Upgrading a server with in-memory prompt queues
 
-Release the update guard on the old writer before enabling durable prompts. The
-guard waits for active work, closes admission and checks the queues again. If
-any prompt remains, the supervisor cancels the update and reopens admission. Let
-those prompts finish or deliberately cancel them, then retry the update.
+The running server owns its in-memory queue. Installing a release with durable
+prompts cannot recover instructions that disappeared when the old server exited.
 
-For installations that predate the guard, drain the running server before
-replacing it. Coordinate with everyone using it to pause new submissions,
-including automation. Visit each session with pending work, including new
-sessions waiting on workspace setup. Verify that initial messages have been
-processed, no queued items remain and all sends and steering requests have
-settled. An idle process alone cannot confirm this. If you cannot account for an
-instruction, keep the old server running and resolve it first. Once drained,
-stop the server, take a database backup and install the guarded release.
+**Direct upgrade from 0.5.18 or earlier.** Drain the old server manually before
+updating, including when upgrading directly to 0.6.0.
 
-Verify the transition on a disposable installation. Queue input behind a held
+1. Pause new submissions from users and automation. Keep them paused until the
+   new server is ready.
+2. Check every session with pending work, including new workspaces still in
+   setup. Let queued and initial instructions finish or deliberately cancel
+   them. Wait for active sends and steering requests to settle. If you cannot
+   account for an instruction, leave the old server running and resolve it
+   first.
+3. Stop the drained server, take a database backup, install the new version and
+   restart. Check the installed version and reconnect before resuming work.
+
+**Upgrading a server that already has the drain guard.** The updater waits for
+active work, closes admission and checks the queues again. If any prompt
+remains, the supervisor cancels the update and reopens admission. Let those
+prompts finish or deliberately cancel them, then retry the update.
+
+Verify the guarded path on a disposable installation. Queue input behind a held
 turn, then request the update. Check that the old server still shows the input
 and accepts follow-ups. Let the turn and queue finish, retry if necessary and
 verify the target version after reconnecting.

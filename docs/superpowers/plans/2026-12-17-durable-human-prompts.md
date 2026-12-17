@@ -70,7 +70,7 @@ dependencies are ready.
 
 | Work                               | Dependencies   | Where to review                                                                                     |
 | ---------------------------------- | -------------- | --------------------------------------------------------------------------------------------------- |
-| 0. Upgrade gate                    | None           | Independent PR on the old release line. Release before cutover.                                     |
+| 0. Upgrade gate                    | None           | Independent PR. Older servers need the manual drain procedure.                                      |
 | 1. Crash evidence                  | None           | Independent test PR. Keep the known failure until 12.                                               |
 | 2. Backend ownership               | None           | Independent prerequisite, including supervised update and rollback.                                 |
 | 3. Submission storage              | None           | Additive schema and store. Review on the integration branch until it has live callers.              |
@@ -89,8 +89,9 @@ branch. Review 5–11 as dependent changes against that branch where separate
 releases would expose half a protocol. Keep incomplete paths out of released
 builds. Exercise the new composition through integration tests before switching
 live producers and consumers together in 12. Do not dual-write to two queues.
-Ship the old-version drain and compatibility checks before enabling the new
-path.
+Merging and publishing are separate. Before rollout, verify that the running
+server enforces the drain guard or follow the
+[manual drain procedure](../../../CONTRIBUTING.md#upgrading-a-server-with-in-memory-prompt-queues).
 
 ## File and interface map
 
@@ -698,8 +699,9 @@ enabling it. Test both directions of version skew.
       `crashAt('before-human-attempt-settlement')` after the provider returns,
       restricted to the human observation path. Test each with the sandbox-only
       crash mechanism. Neither ambiguous case permits an automatic replay.
-- [ ] Verify the update gate from 0 has shipped and test the release candidate
-      against it. Add `it('rejects legacy input before any effect')` with
+- [ ] Test the release candidate against the guarded writer and a manually
+      drained 0.5.18 installation. Add
+      `it('rejects legacy input before any effect')` with
       `expect(providerCalls).toHaveLength(0)` for stale client frames. Run
       `pnpm test application-update.service.test chat-direct-input-recovery`
       before and after cutover.
