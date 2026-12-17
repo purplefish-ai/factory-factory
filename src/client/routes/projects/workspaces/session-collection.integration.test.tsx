@@ -436,7 +436,7 @@ describe('workspace chat session collection', () => {
     expect(discardPendingSession).not.toHaveBeenCalled();
     expect(view.get().selected).toBe('a1');
     view.rosters.set('a', [{ id: 'a1', name: 'Chat 2' }]);
-    view.pending[0]?.resolve({ success: true });
+    view.pending[0]?.resolve({ success: true, storageScope: 'db-a' });
     await waitForCheck(() => expect(view.queryClient.isMutating()).toBe(0));
     await waitForCheck(() => expect(view.queryClient.isFetching()).toBe(0));
     expect(
@@ -448,7 +448,7 @@ describe('workspace chat session collection', () => {
     await waitForCheck(() => expect(view.cache('a')).toEqual([{ id: 'a1', name: 'Chat 2' }]));
     view.render('a');
     expect(toast.error).not.toHaveBeenCalled();
-    expect(discardPendingSession).toHaveBeenCalledExactlyOnceWith('a2');
+    expect(discardPendingSession).toHaveBeenCalledExactlyOnceWith('db-a', 'a2');
     await view.get().close('a1');
     await waitForCheck(() => expect(view.get().selected).toBeNull());
     expect(view.requests.filter((r) => r.path === 'session.deleteSession')).toHaveLength(2);
@@ -471,7 +471,7 @@ describe('workspace chat session collection', () => {
     expect(closedListInvalidated('a')).toBe(false);
     view.render('b');
     await waitForCheck(() => expect(view.get().selected).toBe('b1'));
-    view.pending[0]?.resolve({ success: true });
+    view.pending[0]?.resolve({ success: true, storageScope: 'db-a' });
     await waitForCheck(() => expect(closedListInvalidated('a')).toBe(true));
     expect(closedListInvalidated('b')).toBe(false);
   });

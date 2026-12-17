@@ -9,6 +9,7 @@ import type {
   SessionCommandHandler,
   SessionExecutionCommandServices,
 } from '@/backend/services/session/service/chat/session-command.types';
+import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
 import { MessageState } from '@/shared/acp-protocol';
 import { PR_EVENT_MESSAGE_ID_PREFIX } from '@/shared/pr-monitoring';
 import type { QueueMessageInput } from '@/shared/websocket';
@@ -37,18 +38,6 @@ function isReservedId(id: string): boolean {
     id.startsWith(PR_EVENT_MESSAGE_ID_PREFIX) ||
     isWorkspaceNotificationId(id)
   );
-}
-
-// Database exceptions may contain submitted text. Log only recognized diagnostic codes.
-function resumeFailure(error: unknown) {
-  const code = error instanceof Error && 'code' in error ? error.code : undefined;
-  if (
-    typeof code === 'string' &&
-    /^(P[0-9]{4}|SQLITE_BUSY|SQLITE_LOCKED|ETIMEDOUT|ECONNRESET)$/.test(code)
-  ) {
-    return code;
-  }
-  return error instanceof TypeError ? 'TypeError' : 'unknown';
 }
 
 function validateQueueMessageInput(
@@ -134,7 +123,7 @@ export function createQueueMessageHandler(
     void deps.backgroundDelivery
       .userResume(sessionId, isCurrent)
       .catch((error: unknown) =>
-        logger.warn('Background resume deferred', { sessionId, cause: resumeFailure(error) })
+        logger.warn('Background resume deferred', { sessionId, ...sessionErrorMetadata(error) })
       );
     await deps.tryDispatchNextMessage(sessionId);
     return { replies: [] };

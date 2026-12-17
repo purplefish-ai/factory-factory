@@ -4,6 +4,7 @@ import { PermanentAttachmentError } from '@/backend/services/session/service/att
 import type { SessionCallerGuard } from '@/backend/services/session/service/bridges';
 import { createPRDeliveryBlockedError } from '@/backend/services/session/service/delivery/pr-delivery-failure';
 import type { NotificationDispatchClaim } from '@/backend/services/session/service/delivery/session-notification-delivery.service';
+import { sessionErrorMetadata } from '@/backend/services/session/service/logging/session-log-metadata';
 import { sessionDomainService } from '@/backend/services/session/service/store/session-domain.service';
 import {
   MessageState,
@@ -183,9 +184,7 @@ export async function dispatchCollectedBatch(input: {
         logger.warn('Durable dispatch interrupted', {
           sessionId: input.sessionId,
           stopped,
-          errorType: error instanceof Error ? error.name : typeof error,
-          causeType:
-            error instanceof Error && error.cause instanceof Error ? error.cause.name : undefined,
+          ...sessionErrorMetadata(error),
         });
         await releasePreparedBackgrounds(
           messages,

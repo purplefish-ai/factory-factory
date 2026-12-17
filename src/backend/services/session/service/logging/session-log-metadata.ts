@@ -10,12 +10,30 @@ function count(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
 }
 
-// Errors may embed the prompt in both their message and their stack.
+// Error messages and stacks may contain submitted text. Keep only structured
+// identifiers so dispatch, resume and trace diagnostics share the same boundary.
+function diagnosticName(name: unknown) {
+  return typeof name === 'string' && /^[A-Za-z]{0,60}Error$/.test(name) ? name : undefined;
+}
+
+function diagnosticCode(code: unknown) {
+  if (
+    typeof code === 'string' &&
+    /^(P[0-9]{4}|SQLITE_[A-Z_]{1,32}|E[A-Z]{2,24}|ERR_[A-Z_]{1,48})$/.test(code)
+  ) {
+    return code;
+  }
+  return count(code);
+}
+
 export function sessionErrorMetadata(error: unknown) {
-  const code = isRecord(error) ? error.code : undefined;
   return {
-    errorName: error instanceof Error ? label(error.name) : undefined,
-    errorCode: label(code) ?? count(code),
+    errorName: error instanceof Error ? (diagnosticName(error.name) ?? 'Error') : 'UnknownError',
+    errorCode: isRecord(error) ? diagnosticCode(error.code) : undefined,
+    causeName:
+      error instanceof Error && error.cause instanceof Error
+        ? diagnosticName(error.cause.name)
+        : undefined,
   };
 }
 
@@ -34,8 +52,9 @@ export function sessionLogMetadata(payload: unknown) {
     subagentId: label(payload.subagentId),
     toolCallId: label(payload.toolCallId),
     outcome: label(payload.outcome),
-    errorName: label(payload.errorName),
-    errorCode: label(payload.errorCode) ?? count(payload.errorCode),
+    errorName: diagnosticName(payload.errorName),
+    errorCode: diagnosticCode(payload.errorCode),
+    causeName: diagnosticName(payload.causeName),
     eventType: label(payload.eventType),
     sessionUpdate: label(payload.sessionUpdate),
     deltaType: isRecord(delta) ? label(delta.type) : undefined,

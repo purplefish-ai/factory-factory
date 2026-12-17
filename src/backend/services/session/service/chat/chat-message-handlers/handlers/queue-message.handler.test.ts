@@ -108,6 +108,7 @@ it('reports a background resume failure without logging prompt contents', async 
   await handler(context, frame);
   expect(warn).toHaveBeenCalledWith('Background resume deferred', {
     sessionId: 's',
-    cause: 'P2028',
+    errorName: 'Error',
+    errorCode: 'P2028',
   });
 });
