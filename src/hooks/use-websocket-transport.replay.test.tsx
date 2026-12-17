@@ -5,135 +5,51 @@ import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RECONNECT_BASE_DELAY_MS } from '@/lib/websocket-config';
-import type { UseWebSocketTransportReturn } from './use-websocket-transport';
-import { useWebSocketTransport } from './use-websocket-transport';
+import { FakeWebSocket, installFakeWebSocket, lastSocket } from './fake-websocket.test-helpers';
+import {
+  type UseWebSocketTransportOptions,
+  type UseWebSocketTransportReturn,
+  useWebSocketTransport,
+} from './use-websocket-transport';
 import { LIVENESS_ABANDON_AFTER_MS, LIVENESS_PING_INTERVAL_MS } from './websocket-liveness';
 
-const WS_CONNECTING = 0;
-const WS_OPEN = 1;
-const WS_CLOSING = 2;
-const WS_CLOSED = 3;
-
-class MockWebSocket {
-  static CONNECTING = WS_CONNECTING;
-  static OPEN = WS_OPEN;
-  static CLOSING = WS_CLOSING;
-  static CLOSED = WS_CLOSED;
-
-  readonly url: string;
-  readyState = WS_CONNECTING;
-  onopen: ((event: unknown) => void) | null = null;
-  onclose: ((event: unknown) => void) | null = null;
-  onmessage: ((event: unknown) => void) | null = null;
-  onerror: ((event: unknown) => void) | null = null;
-  sentMessages: string[] = [];
-  failSendCount = 0;
-
-  constructor(url: string) {
-    this.url = url;
-    createdSockets.push(this);
-  }
-
-  send(data: string) {
-    if (this.failSendCount > 0) {
-      this.failSendCount -= 1;
-      throw new Error('Mock send failure');
-    }
-    if (this.readyState !== WS_OPEN) {
-      throw new Error('WebSocket is not open');
-    }
-    this.sentMessages.push(data);
-  }
-
-  close() {
-    this.readyState = WS_CLOSED;
-    this.onclose?.({ type: 'close' });
-  }
-
-  simulateOpen() {
-    this.readyState = WS_OPEN;
-    this.onopen?.({ type: 'open' });
-  }
-
-  simulateMessage(data: unknown) {
-    this.onmessage?.({ type: 'message', data: JSON.stringify(data) });
-  }
-
-  failNextSends(count: number) {
-    this.failSendCount = count;
-  }
-}
-
-let createdSockets: MockWebSocket[] = [];
-function getLastSocket(): MockWebSocket {
-  const socket = createdSockets.at(-1);
-  if (!socket) {
-    throw new Error('No mock socket created');
-  }
-  return socket;
-}
-
-interface TransportHarnessProps {
-  url: string | null;
-  onConnected?: () => void;
-  onDisconnected?: () => void;
-  onMessage?: (message: unknown) => void;
-  transportRef: { current: UseWebSocketTransportReturn | null };
-}
-
 function TransportHarness({
-  url,
-  onConnected,
-  onDisconnected,
-  onMessage,
   transportRef,
-}: TransportHarnessProps) {
-  const transport = useWebSocketTransport({
-    url,
-    onMessage,
-    onConnected,
-    onDisconnected,
-    queuePolicy: 'replay',
-  });
-  transportRef.current = transport;
+  ...options
+}: UseWebSocketTransportOptions & {
+  transportRef: { current: UseWebSocketTransportReturn | null };
+}) {
+  transportRef.current = useWebSocketTransport(options);
   return null;
 }
 
-function createHarness(
-  options: {
-    initialUrl?: string | null;
-    onConnected?: () => void;
-    onDisconnected?: () => void;
-    onMessage?: (message: unknown) => void;
-  } = {}
-) {
+function createHarness(options: Partial<UseWebSocketTransportOptions> = {}) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
   const transportRef = { current: null as UseWebSocketTransportReturn | null };
-  const render = (url: string | null) => {
-    root.render(
-      createElement(TransportHarness, {
-        url,
-        onConnected: options.onConnected,
-        onDisconnected: options.onDisconnected,
-        onMessage: options.onMessage,
-        transportRef,
-      })
-    );
+  const render = (overrides: Partial<UseWebSocketTransportOptions> = {}) => {
+    flushSync(() => {
+      root.render(
+        createElement(TransportHarness, {
+          url: 'ws://localhost:3000/chat',
+          ...options,
+          ...overrides,
+          transportRef,
+        })
+      );
+    });
   };
-
-  flushSync(() => {
-    render(options.initialUrl ?? 'ws://localhost:3000/chat');
-  });
+  render();
 
   return {
-    transportRef,
-    rerenderUrl: (url: string | null) => {
-      flushSync(() => {
-        render(url);
-      });
+    get transport() {
+      if (!transportRef.current) {
+        throw new Error('Transport was not initialized');
+      }
+      return transportRef.current;
     },
+    render,
     cleanup: () => {
       flushSync(() => {
         root.unmount();
@@ -148,8 +64,8 @@ async function flushEffects() {
   await Promise.resolve();
 }
 
-function extractMessageIds(socket: MockWebSocket): Array<number | string> {
-  return socket.sentMessages.map((raw) => {
+function extractMessageIds(socket: FakeWebSocket): Array<number | string> {
+  return socket.sent.map((raw) => {
     const parsed = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null || !('id' in parsed)) {
       throw new Error('Missing id in sent message');
@@ -164,8 +80,7 @@ function extractMessageIds(socket: MockWebSocket): Array<number | string> {
 
 describe('useWebSocketTransport replay queue', () => {
   beforeEach(() => {
-    createdSockets = [];
-    vi.stubGlobal('WebSocket', MockWebSocket);
+    installFakeWebSocket();
   });
 
   afterEach(() => {
@@ -173,25 +88,76 @@ describe('useWebSocketTransport replay queue', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
-    createdSockets = [];
+  });
+
+  it('defers connecting until a URL is set and closes the socket when it is cleared', async () => {
+    const harness = createHarness({ url: null });
+    expect(FakeWebSocket.created).toHaveLength(0);
+    harness.render({ url: '/chat' });
+    const socket = lastSocket();
+    flushSync(() => socket.open());
+    expect(harness.transport.connected).toBe(true);
+
+    harness.render({ url: null });
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
+    await vi.waitFor(() => expect(harness.transport.connected).toBe(false));
+    expect(FakeWebSocket.created).toHaveLength(1);
+    harness.cleanup();
+  });
+
+  it('ignores malformed frames and uses the latest callback without reconnecting', () => {
+    const original = vi.fn();
+    const harness = createHarness({ onMessage: original });
+    const socket = lastSocket();
+    flushSync(() => socket.open());
+    const current = vi.fn();
+    harness.render({ onMessage: current });
+    socket.onmessage?.({ data: '{' });
+    socket.onmessage?.({ data: new ArrayBuffer(1) });
+    socket.receive({ text: 'hello' });
+
+    expect(FakeWebSocket.created).toHaveLength(1);
+    expect(original).not.toHaveBeenCalled();
+    expect(current).toHaveBeenCalledExactlyOnceWith({ text: 'hello' });
+    harness.cleanup();
+    expect(socket.readyState).toBe(FakeWebSocket.CLOSED);
+  });
+
+  it('cancels a scheduled reconnect on unmount', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    const socket = lastSocket();
+    flushSync(() => socket.open());
+    flushSync(() => socket.drop());
+    harness.cleanup();
+
+    await vi.advanceTimersByTimeAsync(RECONNECT_BASE_DELAY_MS * 2);
+    expect(FakeWebSocket.created).toHaveLength(1);
+  });
+
+  it('does not replay disconnected sends under the drop policy', () => {
+    const harness = createHarness({ queuePolicy: 'drop' });
+    const socket = lastSocket();
+    expect(harness.transport.send({ id: 'offline' })).toBe(false);
+    flushSync(() => socket.open());
+    expect(harness.transport.send({ id: 'live' })).toBe(true);
+    expect(extractMessageIds(socket)).toEqual(['live']);
+    harness.cleanup();
   });
 
   it('flushes all queued messages even when queue exceeds batch size', async () => {
     const harness = createHarness();
     await flushEffects();
 
-    const transport = harness.transportRef.current;
-    if (!transport) {
-      throw new Error('Transport was not initialized');
-    }
-    const socket = getLastSocket();
+    const transport = harness.transport;
+    const socket = lastSocket();
 
     for (let id = 1; id <= 25; id += 1) {
       expect(transport.send({ id })).toBe(false);
     }
 
     flushSync(() => {
-      socket.simulateOpen();
+      socket.open();
     });
 
     expect(extractMessageIds(socket)).toEqual(Array.from({ length: 25 }, (_, index) => index + 1));
@@ -203,16 +169,13 @@ describe('useWebSocketTransport replay queue', () => {
     const harness = createHarness();
     await flushEffects();
 
-    const transport = harness.transportRef.current;
-    if (!transport) {
-      throw new Error('Transport was not initialized');
-    }
-    const socket = getLastSocket();
+    const transport = harness.transport;
+    const socket = lastSocket();
 
     expect(transport.send({ id: 'queued' })).toBe(false);
     expect(transport.send({ id: 'dropped' }, { queuePolicy: 'drop' })).toBe(false);
     flushSync(() => {
-      socket.simulateOpen();
+      socket.open();
     });
 
     expect(extractMessageIds(socket)).toEqual(['queued']);
@@ -226,7 +189,6 @@ describe('useWebSocketTransport replay queue', () => {
     vi.useFakeTimers();
     vi.spyOn(Math, 'random').mockReturnValue(0);
 
-    let transportRef: { current: UseWebSocketTransportReturn | null } | null = null;
     let connectionCount = 0;
 
     const harness = createHarness({
@@ -235,24 +197,16 @@ describe('useWebSocketTransport replay queue', () => {
         if (connectionCount !== 2) {
           return;
         }
-        const transport = transportRef?.current;
-        if (!transport) {
-          return;
-        }
-        transport.send({ id: 'after-reconnect' });
+        harness.transport.send({ id: 'after-reconnect' });
       },
     });
-    transportRef = harness.transportRef;
     await flushEffects();
 
-    const transport = harness.transportRef.current;
-    if (!transport) {
-      throw new Error('Transport was not initialized');
-    }
-    const initialSocket = getLastSocket();
+    const transport = harness.transport;
+    const initialSocket = lastSocket();
 
     flushSync(() => {
-      initialSocket.simulateOpen();
+      initialSocket.open();
     });
 
     flushSync(() => {
@@ -266,11 +220,11 @@ describe('useWebSocketTransport replay queue', () => {
     await vi.advanceTimersByTimeAsync(1000);
     await flushEffects();
 
-    const reconnectSocket = getLastSocket();
+    const reconnectSocket = lastSocket();
     expect(reconnectSocket).not.toBe(initialSocket);
 
     flushSync(() => {
-      reconnectSocket.simulateOpen();
+      reconnectSocket.open();
     });
 
     expect(extractMessageIds(reconnectSocket)).toEqual([
@@ -285,11 +239,8 @@ describe('useWebSocketTransport replay queue', () => {
     const harness = createHarness();
     await flushEffects();
 
-    const transport = harness.transportRef.current;
-    if (!transport) {
-      throw new Error('Transport was not initialized');
-    }
-    const socket = getLastSocket();
+    const transport = harness.transport;
+    const socket = lastSocket();
 
     const circular: { id: string; self?: unknown } = { id: 'circular' };
     circular.self = circular;
@@ -299,7 +250,7 @@ describe('useWebSocketTransport replay queue', () => {
     expect(transport.send({ id: 2 })).toBe(false);
 
     flushSync(() => {
-      socket.simulateOpen();
+      socket.open();
     });
 
     expect(extractMessageIds(socket)).toEqual([1, 2]);
@@ -311,20 +262,20 @@ describe('useWebSocketTransport replay queue', () => {
     const harness = createHarness();
     await flushEffects();
 
-    const transport = harness.transportRef.current;
-    if (!transport) {
-      throw new Error('Transport was not initialized');
-    }
-    const socket = getLastSocket();
+    const transport = harness.transport;
+    const socket = lastSocket();
 
     flushSync(() => {
-      socket.simulateOpen();
+      socket.open();
     });
 
-    socket.failNextSends(2);
+    const failSend = () => {
+      throw new Error('Mock send failure');
+    };
+    vi.spyOn(socket, 'send').mockImplementationOnce(failSend).mockImplementationOnce(failSend);
 
     expect(transport.send({ id: 'queued-first' })).toBe(false);
-    expect(socket.sentMessages).toEqual([]);
+    expect(socket.sent).toEqual([]);
 
     expect(transport.send({ type: 'stop', id: 'fresh-stop' })).toBe(false);
     expect(extractMessageIds(socket)).toEqual(['queued-first', 'fresh-stop']);
@@ -334,34 +285,31 @@ describe('useWebSocketTransport replay queue', () => {
 
   it('clears queued messages when the WebSocket URL changes', async () => {
     const harness = createHarness({
-      initialUrl: 'ws://localhost:3000/chat?sessionId=one',
+      url: 'ws://localhost:3000/chat?sessionId=one',
     });
     await flushEffects();
 
-    const firstSocket = getLastSocket();
+    const firstSocket = lastSocket();
     flushSync(() => {
-      firstSocket.simulateOpen();
+      firstSocket.open();
       firstSocket.close();
     });
 
-    const firstTransport = harness.transportRef.current;
-    if (!firstTransport) {
-      throw new Error('Transport was not initialized');
-    }
+    const firstTransport = harness.transport;
     expect(firstTransport.send({ id: 'session-one-1' })).toBe(false);
     expect(firstTransport.send({ id: 'session-one-2' })).toBe(false);
 
-    harness.rerenderUrl('ws://localhost:3000/chat?sessionId=two');
+    harness.render({ url: 'ws://localhost:3000/chat?sessionId=two' });
     await flushEffects();
 
-    const secondSocket = getLastSocket();
+    const secondSocket = lastSocket();
     expect(secondSocket).not.toBe(firstSocket);
     flushSync(() => {
-      secondSocket.simulateOpen();
+      secondSocket.open();
     });
 
     expect(extractMessageIds(secondSocket)).toEqual([]);
-    expect(harness.transportRef.current?.send({ id: 'session-two' })).toBe(true);
+    expect(harness.transport.send({ id: 'session-two' })).toBe(true);
     expect(extractMessageIds(secondSocket)).toEqual(['session-two']);
 
     harness.cleanup();
@@ -370,28 +318,28 @@ describe('useWebSocketTransport replay queue', () => {
   it('drops messages from sockets superseded by a URL change', async () => {
     const receivedMessages: unknown[] = [];
     const harness = createHarness({
-      initialUrl: 'ws://localhost:3000/chat?sessionId=one',
+      url: 'ws://localhost:3000/chat?sessionId=one',
       onMessage: (message) => {
         receivedMessages.push(message);
       },
     });
     await flushEffects();
 
-    const firstSocket = getLastSocket();
+    const firstSocket = lastSocket();
     flushSync(() => {
-      firstSocket.simulateOpen();
+      firstSocket.open();
     });
 
-    harness.rerenderUrl('ws://localhost:3000/chat?sessionId=two');
+    harness.render({ url: 'ws://localhost:3000/chat?sessionId=two' });
     await flushEffects();
 
-    const secondSocket = getLastSocket();
+    const secondSocket = lastSocket();
     expect(secondSocket).not.toBe(firstSocket);
 
     flushSync(() => {
-      firstSocket.simulateMessage({ type: 'session_snapshot', session: 'old' });
-      secondSocket.simulateOpen();
-      secondSocket.simulateMessage({ type: 'session_snapshot', session: 'new' });
+      firstSocket.receive({ type: 'session_snapshot', session: 'old' });
+      secondSocket.open();
+      secondSocket.receive({ type: 'session_snapshot', session: 'new' });
     });
 
     expect(receivedMessages).toEqual([{ type: 'session_snapshot', session: 'new' }]);
@@ -400,30 +348,30 @@ describe('useWebSocketTransport replay queue', () => {
   });
 
   it('reports disconnected while a URL-change replacement socket is still connecting', async () => {
-    const harness = createHarness({ initialUrl: 'ws://localhost:3000/chat?sessionId=one' });
+    const harness = createHarness({ url: 'ws://localhost:3000/chat?sessionId=one' });
     await flushEffects();
 
-    const firstSocket = getLastSocket();
+    const firstSocket = lastSocket();
     flushSync(() => {
-      firstSocket.simulateOpen();
+      firstSocket.open();
     });
-    expect(harness.transportRef.current?.connected).toBe(true);
+    expect(harness.transport.connected).toBe(true);
 
-    harness.rerenderUrl('ws://localhost:3000/chat?sessionId=two');
+    harness.render({ url: 'ws://localhost:3000/chat?sessionId=two' });
     await flushEffects();
 
     // The old socket is closed and the new one has not opened yet. The state
     // update from the effect cleanup lands on the next scheduler tick.
     await vi.waitFor(() => {
-      expect(harness.transportRef.current?.connected).toBe(false);
+      expect(harness.transport.connected).toBe(false);
     });
 
-    const secondSocket = getLastSocket();
+    const secondSocket = lastSocket();
     expect(secondSocket).not.toBe(firstSocket);
     flushSync(() => {
-      secondSocket.simulateOpen();
+      secondSocket.open();
     });
-    expect(harness.transportRef.current?.connected).toBe(true);
+    expect(harness.transport.connected).toBe(true);
 
     harness.cleanup();
   });
@@ -431,24 +379,24 @@ describe('useWebSocketTransport replay queue', () => {
   it('ignores open events from sockets superseded by a URL change', async () => {
     let connectedCount = 0;
     const harness = createHarness({
-      initialUrl: 'ws://localhost:3000/chat?sessionId=one',
+      url: 'ws://localhost:3000/chat?sessionId=one',
       onConnected: () => {
         connectedCount += 1;
       },
     });
     await flushEffects();
 
-    const firstSocket = getLastSocket();
+    const firstSocket = lastSocket();
 
-    harness.rerenderUrl('ws://localhost:3000/chat?sessionId=two');
+    harness.render({ url: 'ws://localhost:3000/chat?sessionId=two' });
     await flushEffects();
 
-    const secondSocket = getLastSocket();
+    const secondSocket = lastSocket();
     expect(secondSocket).not.toBe(firstSocket);
 
     flushSync(() => {
-      firstSocket.simulateOpen();
-      secondSocket.simulateOpen();
+      firstSocket.open();
+      secondSocket.open();
     });
 
     expect(connectedCount).toBe(1);
@@ -463,17 +411,17 @@ describe('useWebSocketTransport replay queue', () => {
     const onDisconnected = vi.fn();
     const harness = createHarness({ onMessage, onDisconnected });
     await flushEffects();
-    const retired = getLastSocket();
-    flushSync(() => retired.simulateOpen());
-    retired.simulateMessage({ ffTransport: 'hello', version: '1.0.0' });
+    const retired = lastSocket();
+    flushSync(() => retired.open());
+    retired.receive({ ffTransport: 'hello', version: '1.0.0' });
     let deliverClose: () => void = () => {
       throw new Error('Retired socket was not closed');
     };
     const close = vi.spyOn(retired, 'close').mockImplementationOnce(() => {
-      retired.readyState = WS_CLOSING;
+      retired.readyState = FakeWebSocket.CLOSING;
       const onClose = retired.onclose;
       deliverClose = () => {
-        retired.readyState = WS_CLOSED;
+        retired.readyState = FakeWebSocket.CLOSED;
         onClose?.({ type: 'close' });
       };
     });
@@ -482,16 +430,16 @@ describe('useWebSocketTransport replay queue', () => {
     await vi.advanceTimersByTimeAsync(LIVENESS_PING_INTERVAL_MS + LIVENESS_ABANDON_AFTER_MS);
     expect(close).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(RECONNECT_BASE_DELAY_MS);
-    const current = getLastSocket();
+    const current = lastSocket();
     expect(current).not.toBe(retired);
-    flushSync(() => current.simulateOpen());
+    flushSync(() => current.open());
     const disconnects = onDisconnected.mock.calls.length;
-    retired.simulateMessage({ name: 'retired baseline' });
+    retired.receive({ name: 'retired baseline' });
     flushSync(() => deliverClose());
-    current.simulateMessage({ name: 'current baseline' });
+    current.receive({ name: 'current baseline' });
     expect(onMessage).toHaveBeenCalledExactlyOnceWith({ name: 'current baseline' });
     expect(onDisconnected).toHaveBeenCalledTimes(disconnects);
-    expect(harness.transportRef.current?.connected).toBe(true);
+    expect(harness.transport.connected).toBe(true);
     harness.cleanup();
     await flushEffects();
   });

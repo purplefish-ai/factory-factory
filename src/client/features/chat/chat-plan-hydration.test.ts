@@ -97,7 +97,7 @@ it('applies identified plan replacements and removes only the named plan across 
     },
   });
   expect(removed.acpPlans).toEqual({ plans: [otherPlan], supersedesLegacyChecklist: true });
-  expect(chatReducer(removed, { type: 'RESET_FOR_SESSION_SWITCH' }).acpPlans).toBeNull();
+  expect(chatReducer(removed, { type: 'SESSION_SWITCH_START' }).acpPlans).toBeNull();
   expect(
     dispatch(removed, {
       type: 'session_snapshot',

@@ -3,6 +3,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_THINKING_BUDGET, MessageState } from '@/lib/chat-protocol';
 import { type ChatBarCapabilities, EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 import { loadSettings, persistSettings } from './chat-persistence';
 import { type UseChatStateReturn, useChatState } from './use-chat-state';
@@ -107,7 +108,78 @@ afterEach(async () => {
   sessionStorage.clear();
 });
 
+describe('outbound chat messages', () => {
+  it('ignores blank input and tracks each trimmed send separately before session selection', async () => {
+    const harness = await mount(null);
+    const text = `你好 👋\n${'x'.repeat(10_000)}`;
+    await act(() => harness.chat.setInputDraft(`  ${text}`));
+    await act(() => {
+      harness.chat.sendMessage('');
+      harness.chat.sendMessage('   ');
+    });
+    expect(harness.send).not.toHaveBeenCalled();
+    expect(harness.chat.pendingMessages.size).toBe(0);
+    expect(harness.chat.inputDraft).toBe(`  ${text}`);
+
+    await act(() => {
+      harness.chat.sendMessage(harness.chat.inputDraft);
+      harness.chat.sendMessage(' next ');
+    });
+    const [first, second] = harness.chat.pendingMessages.keys();
+    expect(harness.chat.pendingMessages.size).toBe(2);
+    expect(harness.send.mock.calls).toEqual([
+      [expect.objectContaining({ type: 'queue_message', id: first, text })],
+      [expect.objectContaining({ type: 'queue_message', id: second, text: 'next' })],
+    ]);
+    expect(harness.chat.inputDraft).toBe('');
+    expect(harness.chat.queuedMessages).toEqual([]);
+  });
+
+  it('waits for server confirmation before removing a queued message', async () => {
+    const harness = await mount();
+    const id = 'queued';
+    await act(() =>
+      harness.chat.handleMessage({
+        type: 'message_state_changed',
+        id,
+        newState: MessageState.ACCEPTED,
+        userMessage: { text: 'Hello', timestamp: '2026-02-08T00:00:00Z' },
+      })
+    );
+    await act(() => harness.chat.removeQueuedMessage(id));
+    expect(harness.send).toHaveBeenCalledExactlyOnceWith({
+      type: 'remove_queued_message',
+      messageId: id,
+    });
+    expect(harness.chat.queuedMessages).toMatchObject([{ id }]);
+
+    await act(() =>
+      harness.chat.handleMessage({
+        type: 'message_state_changed',
+        id,
+        newState: MessageState.CANCELLED,
+      })
+    );
+    expect(harness.chat.queuedMessages).toEqual([]);
+  });
+});
+
 describe('session selection hydration and outbound settings', () => {
+  it('only sends a thinking budget for supported, explicit thinking changes', async () => {
+    const harness = await mount();
+    await act(() => harness.chat.updateSettings({ thinkingEnabled: true }));
+    await harness.capabilities();
+    await act(() => harness.chat.updateSettings({ planModeEnabled: true }));
+    expect(harness.send).not.toHaveBeenCalled();
+
+    await act(() => harness.chat.updateSettings({ thinkingEnabled: true }));
+    await act(() => harness.chat.updateSettings({ thinkingEnabled: false }));
+    expect(harness.send.mock.calls).toEqual([
+      [{ type: 'set_thinking_budget', max_tokens: DEFAULT_THINKING_BUDGET }],
+      [{ type: 'set_thinking_budget', max_tokens: null }],
+    ]);
+  });
+
   it('sends the confirmed server model with restored reasoning, thinking, and planning', async () => {
     persistSettings('session-A', restoredSettings);
     const harness = await mount();

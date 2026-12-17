@@ -268,8 +268,6 @@ export type ChatAction =
   | { type: 'SESSION_HYDRATED'; payload: { sessionId: string } }
   // A connection opened or closed; targeted controls wait for its own hydration
   | { type: 'CONNECTION_CHANGED' }
-  // Track tool use message index
-  | { type: 'TOOL_USE_INDEXED'; payload: { toolUseId: string; index: number } }
   // Permission/question response actions
   | { type: 'PERMISSION_RESPONSE'; payload: { allow: boolean } }
   | { type: 'QUESTION_RESPONSE' }
@@ -278,7 +276,6 @@ export type ChatAction =
   // User message action
   | { type: 'USER_MESSAGE_SENT'; payload: ChatMessage }
   // Queue actions (optimistic local state)
-  | { type: 'ADD_TO_QUEUE'; payload: QueuedMessage }
   | {
       type: 'MESSAGE_SENDING';
       payload: {
@@ -294,9 +291,6 @@ export type ChatAction =
   // Settings action
   | { type: 'UPDATE_SETTINGS'; payload: Partial<ChatSettings>; requestId?: string }
   | { type: 'SET_SETTINGS'; payload: ChatSettings }
-  // Clear/reset actions
-  | { type: 'CLEAR_CHAT' }
-  | { type: 'RESET_FOR_SESSION_SWITCH' }
   // Message state machine actions (primary protocol)
   | {
       type: 'SESSION_SNAPSHOT';
