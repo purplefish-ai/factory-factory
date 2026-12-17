@@ -24,8 +24,16 @@ let root: Root;
 let container: HTMLDivElement;
 let beforeEffects: (() => void) | undefined;
 
-function Probe({ workspaceId, sessionId }: { workspaceId: string; sessionId: string | null }) {
-  current = useChatTranscriptPersistence({ workspaceId, sessionId });
+function Probe({
+  workspaceId,
+  sessionId,
+  navigationKey,
+}: {
+  workspaceId: string;
+  sessionId: string | null;
+  navigationKey?: string;
+}) {
+  current = useChatTranscriptPersistence({ workspaceId, sessionId, navigationKey });
   renders.push({ workspaceId, ready: current.ready, position: current.initialPosition });
   useLayoutEffect(() => beforeEffects?.());
   return null;
@@ -40,11 +48,11 @@ function PanelProbe({
   return null;
 }
 
-async function render(workspaceId = 'a', sessionId: string | null = 'one') {
+async function render(workspaceId = 'a', sessionId: string | null = 'one', navigationKey?: string) {
   await act(() =>
     root.render(
       <WorkspacePanelProvider workspaceId={workspaceId}>
-        <Probe workspaceId={workspaceId} sessionId={sessionId} />
+        <Probe workspaceId={workspaceId} sessionId={sessionId} navigationKey={navigationKey} />
       </WorkspacePanelProvider>
     )
   );
@@ -121,6 +129,16 @@ describe('useChatTranscriptPersistence', () => {
       vi.advanceTimersByTime(120);
     });
     expect(Object.keys(stored('a'))).toEqual(['chat-one:chat']);
+  });
+
+  it('reads the latest position when navigating to the same mounted chat', async () => {
+    await render('a', 'one', 'first');
+    expect(current.initialPosition).toBeNull();
+    act(() => current.onPositionChange(following));
+    await render('a', 'one', 'first');
+    expect(current.initialPosition).toBeNull();
+    await render('a', 'one', 'second');
+    expect(current.initialPosition).toEqual(following);
   });
 
   it('keeps A/B session snapshots separate and revokes old callbacks when selection changes', async () => {

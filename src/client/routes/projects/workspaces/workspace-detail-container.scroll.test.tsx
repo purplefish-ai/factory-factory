@@ -4,6 +4,7 @@ import { act, useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PendingRequest } from '@/client/features/chat/reducer/types';
 import type { MainViewTab } from '@/client/features/workspace';
+import { WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { createTestRoot, type TestRoot } from '@/test-utils/react-root';
 import type { ChatContentProps } from './workspace-detail-chat-content';
 import type { WorkspaceDetailViewProps } from './workspace-detail-view';
@@ -59,6 +60,7 @@ const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   utils: {},
   searchParams: new URLSearchParams(),
+  locationState: null as string | null,
 }));
 
 function useMockChatWebSocket({ dbSessionId }: { dbSessionId: string | null }) {
@@ -79,7 +81,7 @@ vi.mock('react-router', () => ({
   useParams: () => ({ slug: 'project', id: mocks.workspaceId }),
   useNavigate: () => mocks.navigate,
   useSearchParams: () => [mocks.searchParams, mocks.setSearchParams],
-  useLocation: () => ({ key: 'navigation' }),
+  useLocation: () => ({ key: 'navigation', state: mocks.locationState }),
 }));
 vi.mock('@/client/features/chat/use-chat-websocket', () => ({
   useChatWebSocket: mocks.useChatWebSocket,
@@ -193,6 +195,8 @@ async function render() {
 beforeEach(() => {
   vi.clearAllMocks();
   captures.length = 0;
+  mocks.locationState = null;
+  mocks.searchParams = new URLSearchParams();
   lastViewProps = undefined;
   mocks.workspaceId = 'workspace-one';
   mocks.selectedSessionId = 'session-a';
@@ -284,6 +288,7 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     expect(mocks.usePersistence).toHaveBeenCalledWith({
       workspaceId: 'workspace-one',
       sessionId: 'session-a',
+      navigationKey: 'navigation',
     });
     expect(mocks.useChatWebSocket).toHaveBeenCalledWith({ dbSessionId: 'session-a' });
     expect(latest().chat.scroll).toMatchObject({
@@ -294,6 +299,34 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     });
     expect(latest().chat.scroll.initialPosition).toBe(mocks.persistence.initialPosition);
     expect(latest().chat.scroll.onPositionChange).toBe(mocks.persistence.onPositionChange);
+  });
+
+  it('prefers a saved position on workspace switches while honoring explicit reply links', async () => {
+    mocks.searchParams = new URLSearchParams('session=session-a&message=reply');
+    mocks.locationState = WORKSPACE_SWITCH_STATE;
+    await render();
+    expect(latest().chat.scroll.requestAnchor).toBeUndefined();
+    expect(latest().chat.scroll.initialPosition).toBe(mocks.persistence.initialPosition);
+
+    mocks.locationState = null;
+    await render();
+    expect(latest().chat.scroll.requestAnchor).toEqual({
+      navigationKey: 'navigation',
+      messageId: 'reply',
+    });
+  });
+
+  it('still opens the linked reply on a first visit and focuses pending requests on return', async () => {
+    mocks.locationState = WORKSPACE_SWITCH_STATE;
+    mocks.searchParams = new URLSearchParams('session=session-a&message=reply');
+    mocks.usePersistence.mockReturnValue({ ...mocks.persistence, initialPosition: null });
+    await render();
+    expect(latest().chat.scroll.requestAnchor?.messageId).toBe('reply');
+
+    mocks.usePersistence.mockReturnValue(mocks.persistence);
+    mocks.searchParams = new URLSearchParams('session=session-a&request=question');
+    await render();
+    expect(latest().chat.scroll.requestAnchor?.requestId).toBe('question');
   });
 
   it('waits for persistence even when the selected runtime has already hydrated', async () => {
@@ -409,6 +442,7 @@ describe('WorkspaceDetailContainer transcript composition', () => {
     expect(mocks.usePersistence).toHaveBeenLastCalledWith({
       workspaceId: 'workspace-two',
       sessionId: 'session-a',
+      navigationKey: 'navigation',
     });
     expect(latest().chat.scroll.identity).toBe('workspace-two/main/session-a');
     expect(latest().chat.scroll.ready).toBe(false);

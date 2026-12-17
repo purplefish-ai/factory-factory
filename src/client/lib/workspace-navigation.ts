@@ -6,6 +6,10 @@ import {
 import { getProjectSectionPath } from './project-navigation';
 import { type AttentionRow, isTurnHandoff, visiblePendingRequestType } from './workspace-attention';
 
+// Workspace rows share their URLs with explicit reply links. Only ordinary
+// in-app switches prefer the chat's saved position over the inferred reply.
+export const WORKSPACE_SWITCH_STATE = 'workspace-switch';
+
 export interface WorkspaceTarget {
   workspaceId: string;
   sessionId?: string;

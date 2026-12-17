@@ -28,7 +28,7 @@ import {
   getWorkspacePrLink,
   hasWorkspaceLinks,
 } from '@/client/lib/workspace-links';
-import { getWorkspacePath } from '@/client/lib/workspace-navigation';
+import { getWorkspacePath, WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { Card, CardContent, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -433,6 +433,7 @@ function CardName({
       ) : (
         <Link
           to={getWorkspacePath(projectSlug, workspace)}
+          state={WORKSPACE_SWITCH_STATE}
           title={workspace.name}
           className="min-w-0 line-clamp-2 focus-visible:line-clamp-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-xl focus-ring-stretched"
         >

@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { type AppNavigationData, AppNavigationDataProvider } from '@/client/features/navigation';
 import { setShortcutEnvironmentForTesting } from '@/client/lib/keyboard-shortcuts';
+import { WORKSPACE_SWITCH_STATE } from '@/client/lib/workspace-navigation';
 import { createOptimisticWorkspaceSummary } from '@/client/lib/workspace-summary';
 import { unsafeCoerce } from '@/test-utils/unsafe-coerce';
 import { WorkspaceSwitcher } from './workspace-switcher';
@@ -60,8 +61,11 @@ const navData: AppNavigationData = {
 
 let root: Root;
 let path = '';
+let locationState: unknown;
 function LocationProbe() {
-  path = useLocation().pathname;
+  const location = useLocation();
+  path = location.pathname;
+  locationState = location.state;
   return null;
 }
 function tree(currentWorkspaceId: string | undefined, overrides: Partial<AppNavigationData> = {}) {
@@ -150,6 +154,7 @@ it('opens with ⌘P, lists the previous workspace first and returns to it with E
 
   await press({ key: 'Enter' });
   expect(path).toBe('/projects/factory/workspaces/alpha');
+  expect(locationState).toBe(WORKSPACE_SWITCH_STATE);
   expect(dialog()).toBeNull();
 });
 
@@ -171,6 +176,7 @@ it('returns to the previous workspace in another project', async () => {
   expect(document.querySelector('[role="option"]')?.textContent).toContain('Factory');
   await press({ key: 'Enter' });
   expect(path).toBe('/projects/factory/workspaces/alpha');
+  expect(locationState).toBe(WORKSPACE_SWITCH_STATE);
 });
 
 it('searches every project and opens a project’s board', async () => {
@@ -182,6 +188,7 @@ it('searches every project and opens a project’s board', async () => {
   expect(options()[0]).toEqual({ name: 'Billing app', selected: true });
   await press({ key: 'Enter' });
   expect(path).toBe('/projects/billing/workspaces');
+  expect(locationState).toBeNull();
 });
 
 it('says when nothing matches and closes on a second ⌘P', async () => {
