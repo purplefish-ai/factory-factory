@@ -14,9 +14,40 @@ function withPromptTables(path: string, fn: (db: Database.Database) => void) {
   }
 }
 
+/** A pending instruction has no session authority to hold. Keep its text and
+ * attachments for review, with no permission to admit it during restored setup. */
+export function restoredCreationMetadata(value: unknown): unknown {
+  if (!value || typeof value !== 'object' || !('initialInstruction' in value)) {
+    return value;
+  }
+  const { initialInstruction, ...provenance } = value;
+  if (
+    initialInstruction &&
+    typeof initialInstruction === 'object' &&
+    'state' in initialInstruction &&
+    initialInstruction.state === 'pending'
+  ) {
+    return provenance;
+  }
+  return value;
+}
+
+function removePendingInstructions(db: Database.Database) {
+  if (
+    !db.prepare("SELECT 1 FROM pragma_table_info('Workspace') WHERE name='creationMetadata'").get()
+  ) {
+    return;
+  }
+  // Apply the same rule as restoredCreationMetadata in place, without
+  // transferring large attachments out of the private SQLite copy.
+  db.exec(`UPDATE Workspace SET creationMetadata=json_remove(creationMetadata,'$.initialInstruction')
+    WHERE json_extract(creationMetadata,'$.initialInstruction.state')='pending'`);
+}
+
 /** Only the private copy is stamped. Never export permission to signal a process. */
 export function stampPromptSnapshot(copy: string) {
   withPromptTables(copy, (db) => {
+    removePendingInstructions(db);
     db.exec(
       "UPDATE PromptAuthority SET hold=CASE WHEN hold='archive' THEN 'snapshot_archive' ELSE 'snapshot' END"
     );

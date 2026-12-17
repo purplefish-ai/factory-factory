@@ -727,8 +727,17 @@ describe('DataBackupService', () => {
       });
     });
 
-    it('imports strict v4 data', async () => {
+    it('imports strict v4 data without authorizing a pending initial instruction', async () => {
       const exportedData = createImportData();
+      const provenance = {
+        issueNumber: 123,
+        initialPrompt: 'Review task',
+        initialAttachments: [{ data: 'bytes' }],
+      };
+      exportedData.data.workspaces[0]!.creationMetadata = {
+        ...provenance,
+        initialInstruction: { state: 'pending' },
+      };
 
       vi.mocked(mockTx.project.findUnique)
         .mockResolvedValueOnce(null)
@@ -771,6 +780,7 @@ describe('DataBackupService', () => {
       expect(mockTx.workspace.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
           id: 'ws-1',
+          creationMetadata: provenance,
           // Preserve authored run-script and cleanup commands in the nested row;
           // clear process identity, port, start time and running authority.
           // `postRunCommand` is absent because the format never carried it, so it
