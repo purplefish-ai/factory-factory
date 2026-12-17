@@ -124,7 +124,20 @@ it('holds the waiting tail until all human uncertainty is resolved', async () =>
     });
   });
   const decision = (id: string) =>
-    promptTransaction((tx) => resolveAttempt(tx, { sessionId, id, revision: 0, action: 'resend' }));
+    promptTransaction((tx) =>
+      resolveAttempt(tx, { sessionId, id, generation, revision: 0, action: 'resend' })
+    );
+  expect(
+    await promptTransaction((tx) =>
+      resolveAttempt(tx, {
+        sessionId,
+        id: 'turn',
+        generation: 'stale',
+        revision: 0,
+        action: 'continue',
+      })
+    )
+  ).toBe('stale');
   expect(await decision('steer')).toBe('blocked');
   expect(await decision('turn')).toBe('full');
   expect(await cancelPrompt({ sessionId, messageId: '0' }, 0)).toBe('cancelled');

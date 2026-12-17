@@ -136,6 +136,7 @@ export const sessionRouter = router({
         id: z.string().min(1),
         revision: z.number().int().nonnegative(),
         action: z.enum(['continue', 'resend']),
+        generation: z.string().min(1),
       })
     )
     .mutation(({ ctx, input }) => ctx.appContext.services.humanPrompts.decide(input)),

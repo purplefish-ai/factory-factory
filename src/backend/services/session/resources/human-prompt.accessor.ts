@@ -343,6 +343,7 @@ export function cancelPrompt(key: Key, revision: number) {
 }
 
 export type Decision = {
+  generation: string;
   sessionId: string;
   id: string;
   revision: number;
@@ -364,6 +365,9 @@ export async function resolveAttempt(tx: Tx, input: Decision) {
     return 'stale';
   }
   const authority = await sessionAuthority(tx, sessionId);
+  if (authority.generation !== input.generation) {
+    return 'stale';
+  }
   if (attempt !== attempts[0] || authority.hold) {
     return 'blocked';
   }

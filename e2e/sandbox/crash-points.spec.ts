@@ -127,12 +127,7 @@ test('a message accepted before a crash is delivered after the restart', async (
   await expect(reply(conversation, 'Crashwren keeps its queue')).toBeVisible();
   await expectNoReload(page, marker);
 
-  // Known bug: an accepted prompt is lost when the server crashes before dispatch; plan task 3.4
-  // (durable prompts, docs/superpowers/plans/2026-11-27-architecture-consolidation.md) makes this
-  // pass, and this marker is then removed. Everything above must pass; only the line below fails.
-  // Its short wait is enough today; a durable queue may need longer to dispatch the message.
-  test.fail();
-  await expect(reply(conversation, message)).toBeVisible({ timeout: 5000 });
+  await expect(reply(conversation, message)).toBeVisible({ timeout: 60_000 });
 });
 
 test('advances a queued prompt with no browser after SIGKILL', async ({ page, context }) => {

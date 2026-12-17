@@ -128,7 +128,7 @@ it('uses the displayed revision in two tabs and refetches after the losing decis
   await Promise.all([a.decide(attempt, 'continue'), b.decide(attempt, 'resend')]);
   expect(resolve.mock.calls).toEqual(
     ['continue', 'resend'].map((action) => [
-      { sessionId: 'session', id: 'attempt', revision: 6, action },
+      { sessionId: 'session', generation: 'current', id: 'attempt', revision: 6, action },
     ])
   );
   expect(a.view.attempts).toEqual([]);

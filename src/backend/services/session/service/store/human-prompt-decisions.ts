@@ -65,8 +65,9 @@ export async function cancelHuman(sessionId: string, messageId: string) {
 
 interface Ports {
   acpRuntimeManager: {
-    isSessionRunning(sessionId: string): boolean;
-    ensureExclusiveRuntime?(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
+    getBrowseClient(sessionId: string): { isPromptInFlight?: boolean } | undefined;
+    stopAndQuiesce(sessionId: string): Promise<void>;
+    ensureExclusiveRuntime(sessionId: string): Promise<'available' | 'busy' | 'unverified'>;
   };
   sessionDispatchService: { tryDispatchNextMessage(sessionId: string): Promise<void> };
 }
@@ -124,7 +125,35 @@ export async function decidePrompt(
   if (stopping.has(sessionId) || ('id' in input && isPromptAttemptActive(input.id))) {
     return 'blocked';
   }
-  if ((await ports.acpRuntimeManager.ensureExclusiveRuntime?.(sessionId)) !== 'available') {
+  const runtime = ports.acpRuntimeManager;
+  const handle = runtime.getBrowseClient(sessionId);
+  if (handle) {
+    // An idle adapter can outlive a timeout. Retire only the reviewed, idle
+    // incarnation. Never interrupt an active turn to settle a steering request.
+    const valid = await promptTransaction(async (tx) => {
+      const current = await sessionAuthority(tx, sessionId);
+      if (current.generation !== input.generation) {
+        return false;
+      }
+      if (!('id' in input)) {
+        return current.revision === input.revision && !!current.hold;
+      }
+      const first = (await unresolvedAttempts(tx, sessionId))[0];
+      return !current.hold && first?.id === input.id && first.revision === input.revision;
+    });
+    if (!valid) {
+      return 'stale';
+    }
+    if (
+      stopping.has(sessionId) ||
+      handle !== runtime.getBrowseClient(sessionId) ||
+      handle.isPromptInFlight
+    ) {
+      return 'blocked';
+    }
+    await runtime.stopAndQuiesce(sessionId);
+  }
+  if ((await runtime.ensureExclusiveRuntime(sessionId)) !== 'available') {
     return 'blocked';
   }
   const result = await promptTransaction(async (tx) => {

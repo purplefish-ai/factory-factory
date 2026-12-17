@@ -36,6 +36,7 @@ interface Options {
     revision: number;
   }): Promise<DecisionResult>;
   resolve(input: {
+    generation: string;
     sessionId: string;
     id: string;
     revision: number;
@@ -184,7 +185,14 @@ export class PendingSession {
         hold === 'restore' || hold === 'archive' || hold === 'authority'
           ? () => this.act(() => this.options.resume({ sessionId, generation, revision }))
           : undefined;
-      this.publish({ hold, resume, attempts: status.attempts, missing, error: undefined });
+      this.publish({
+        hold,
+        resume,
+        decide: (attempt, action) => this.decide(attempt, action, generation),
+        attempts: status.attempts,
+        missing,
+        error: undefined,
+      });
     } catch (error) {
       if (this.closed) {
         return;
@@ -238,12 +246,13 @@ export class PendingSession {
     }
   }
 
-  decide(attempt: Attempt, action: Decision) {
-    if (!attempt.canResolve) {
+  decide(attempt: Attempt, action: Decision, generation = this.handoff?.generation) {
+    if (!attempt.canResolve || !generation) {
       return Promise.resolve();
     }
     return this.act(() => {
       return this.options.resolve({
+        generation,
         sessionId: this.options.sessionId,
         id: attempt.id,
         revision: attempt.revision,
