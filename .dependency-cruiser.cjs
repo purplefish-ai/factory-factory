@@ -160,7 +160,7 @@ module.exports = {
       from: {
         path: '^src/backend/lib',
         pathNot:
-          '^src/backend/lib/(file-lock-mutex|node-runtime|session-summaries)\\.ts$|^src/backend/.*\\.test\\.ts$',
+          '^src/backend/lib/(node-runtime|session-summaries)\\.ts$|^src/backend/.*\\.test\\.ts$',
       },
       to: { path: '^src/backend/services/' },
     },

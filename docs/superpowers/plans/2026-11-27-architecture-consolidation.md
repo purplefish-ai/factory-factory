@@ -417,12 +417,12 @@ Wave 2, in the order of the Order table.
 
 ### Task 3.1: One backend per data directory (after D5, needs a step plan)
 
-**Files:** Create `data-directory-lock.ts` in `src/backend/lib/`; delete
-`src/backend/lib/file-lock-mutex.ts`, which has no importer. Callers:
-`src/cli/index.ts` (the serve, supervised and update-recovery paths),
-`src/cli/proxy.ts`, `src/cli/tailscale.ts`,
-`src/cli/supervised-serve-session.ts`, `src/backend/index.ts`,
-`factory-factory.json`, `scripts/sandbox/`, `CONTRIBUTING.md`.
+**Files:** Create `data-directory-lock.ts` in `src/backend/lib/`. The unused
+FileLockMutex has already been removed. Callers: `src/cli/index.ts` (the serve,
+supervised and update-recovery paths), `src/cli/proxy.ts`,
+`src/cli/tailscale.ts`, `src/cli/supervised-serve-session.ts`,
+`src/backend/index.ts`, `factory-factory.json`, `scripts/sandbox/`,
+`CONTRIBUTING.md`.
 
 **Produces:** a lock on the database path and the worktree base directory,
 recording a random id for this acquisition, the holder's process id and start
