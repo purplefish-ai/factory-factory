@@ -213,7 +213,6 @@ describe('createInitialChatState', () => {
 
     expect(state.messages).toEqual([]);
     expect(state.sessionStatus).toEqual({ phase: 'loading' });
-    expect(state.gitBranch).toBeNull();
     expect(state.pendingRequest).toEqual({ type: 'none' });
     expect(state.chatSettings).toEqual(DEFAULT_CHAT_SETTINGS);
     expect(state.queuedMessages).toBeInstanceOf(Map);
@@ -232,12 +231,10 @@ describe('createInitialChatState', () => {
 
     const state = createInitialChatState({
       sessionStatus: { phase: 'running' },
-      gitBranch: 'feature/test',
       chatSettings: customSettings,
     });
 
     expect(state.sessionStatus).toEqual({ phase: 'running' });
-    expect(state.gitBranch).toBe('feature/test');
     expect(state.chatSettings).toEqual(customSettings);
     // Other values should still be defaults
     expect(state.messages).toEqual([]);
@@ -471,7 +468,6 @@ describe('chatReducer', () => {
       const state: ChatState = {
         ...initialState,
         isCompacting: true,
-        toolProgress: new Map([['tool-1', { toolName: 'Edit', elapsedSeconds: 5 }]]),
       };
 
       const action: ChatAction = {
@@ -489,7 +485,6 @@ describe('chatReducer', () => {
       const newState = chatReducer(state, action);
 
       expect(newState.isCompacting).toBe(false);
-      expect(newState.toolProgress.size).toBe(0);
     });
   });
 
@@ -1459,7 +1454,6 @@ describe('chatReducer', () => {
           },
         ],
         sessionStatus: { phase: 'running' } as const,
-        gitBranch: 'old-branch',
         chatSettings: { ...DEFAULT_CHAT_SETTINGS, thinkingEnabled: true },
         pendingRequest: {
           type: 'permission',
@@ -1491,7 +1485,6 @@ describe('chatReducer', () => {
       const newState = chatReducer(state, action);
 
       expect(newState.messages).toEqual([]);
-      expect(newState.gitBranch).toBeNull();
       expect(newState.pendingRequest).toEqual({ type: 'none' });
       expect(newState.sessionStatus).toEqual({ phase: 'loading' });
       expect(newState.sessionRuntime.phase).toBe('loading');
@@ -3223,6 +3216,15 @@ describe('createActionFromWebSocketMessage', () => {
 // =============================================================================
 
 describe('SDK Compaction Actions', () => {
+  it('appends a compact boundary to the transcript', () => {
+    const action = createActionFromWebSocketMessage({ type: 'compact_boundary' });
+    expect(action).toBeTruthy();
+    const state = chatReducer(createInitialChatState(), action!);
+    expect(state.messages).toMatchObject([
+      { source: 'agent', message: { type: 'system', subtype: 'compact_boundary' }, order: 0 },
+    ]);
+  });
+
   it('should set isCompacting to true on SDK_COMPACTING_START', () => {
     const state = createInitialChatState({ isCompacting: false });
     const action: ChatAction = { type: 'SDK_COMPACTING_START' };
@@ -3265,88 +3267,6 @@ describe('SDK Compaction Actions', () => {
   });
 });
 
-describe('SDK Task Notification Actions', () => {
-  it('should append notification on SDK_TASK_NOTIFICATION', () => {
-    const state = createInitialChatState({ taskNotifications: [] });
-    const action: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task started' },
-    };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(1);
-    expect(newState.taskNotifications[0]!.message).toBe('Task started');
-    expect(newState.taskNotifications[0]!.id).toBeDefined();
-    expect(newState.taskNotifications[0]!.timestamp).toBeDefined();
-  });
-
-  it('should generate unique UUIDs for notifications', () => {
-    const state = createInitialChatState({ taskNotifications: [] });
-    const action1: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task 1' },
-    };
-    const action2: ChatAction = {
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Task 2' },
-    };
-
-    const state1 = chatReducer(state, action1);
-    const state2 = chatReducer(state1, action2);
-
-    expect(state2.taskNotifications).toHaveLength(2);
-    expect(state2.taskNotifications[0]!.id).not.toBe(state2.taskNotifications[1]!.id);
-    // UUID format check
-    expect(state2.taskNotifications[0]!.id).toMatch(
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-    );
-  });
-
-  it('should dismiss specific notification on DISMISS_TASK_NOTIFICATION', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-      { id: 'notif-2', message: 'Task 2', timestamp: '2024-01-01T00:00:01Z' },
-      { id: 'notif-3', message: 'Task 3', timestamp: '2024-01-01T00:00:02Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = {
-      type: 'DISMISS_TASK_NOTIFICATION',
-      payload: { id: 'notif-2' },
-    };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(2);
-    expect(newState.taskNotifications.map((n) => n.id)).toEqual(['notif-1', 'notif-3']);
-  });
-
-  it('should clear all notifications on CLEAR_TASK_NOTIFICATIONS', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-      { id: 'notif-2', message: 'Task 2', timestamp: '2024-01-01T00:00:01Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = { type: 'CLEAR_TASK_NOTIFICATIONS' };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(0);
-  });
-
-  it('should reset taskNotifications on session switch', () => {
-    const existingNotifications = [
-      { id: 'notif-1', message: 'Task 1', timestamp: '2024-01-01T00:00:00Z' },
-    ];
-    const state = createInitialChatState({ taskNotifications: existingNotifications });
-    const action: ChatAction = { type: 'SESSION_SWITCH_START' };
-
-    const newState = chatReducer(state, action);
-
-    expect(newState.taskNotifications).toHaveLength(0);
-  });
-});
-
 describe('createActionFromWebSocketMessage - SDK Events', () => {
   it('should create SDK_COMPACTING_START action for compacting_start message', () => {
     const message: WebSocketMessage = { type: 'compacting_start' };
@@ -3360,19 +3280,6 @@ describe('createActionFromWebSocketMessage - SDK Events', () => {
     const action = createActionFromWebSocketMessage(message);
 
     expect(action).toEqual({ type: 'SDK_COMPACTING_END' });
-  });
-
-  it('should create SDK_TASK_NOTIFICATION action for task_notification message', () => {
-    const message: WebSocketMessage = {
-      type: 'task_notification',
-      message: 'Agent started task',
-    };
-    const action = createActionFromWebSocketMessage(message);
-
-    expect(action).toEqual({
-      type: 'SDK_TASK_NOTIFICATION',
-      payload: { message: 'Agent started task' },
-    });
   });
 });
 
@@ -3619,20 +3526,6 @@ describe('Token Stats Accumulation', () => {
 
       expect(newState.chatSettings.planModeEnabled).toBe(true);
       expect(newState.chatSettings.selectedModel).toBe('opus');
-    });
-
-    it('records tool progress updates', () => {
-      const state = createInitialChatState();
-      const action: ChatAction = {
-        type: 'SDK_TOOL_PROGRESS',
-        payload: { toolUseId: 'tool-1', toolName: 'TestTool', elapsedSeconds: 5 },
-      };
-      const newState = chatReducer(state, action);
-
-      expect(newState.toolProgress.get('tool-1')).toEqual({
-        toolName: 'TestTool',
-        elapsedSeconds: 5,
-      });
     });
   });
 });

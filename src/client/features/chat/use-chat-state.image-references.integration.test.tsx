@@ -41,7 +41,6 @@ function Harness(props: {
   props.chatRef.current = useChatState({
     dbSessionId: props.sessionId,
     send: props.send,
-    connected: true,
   });
   return null;
 }

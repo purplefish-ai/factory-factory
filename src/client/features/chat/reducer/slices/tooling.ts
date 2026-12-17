@@ -6,17 +6,6 @@ export function reduceToolingSlice(state: ChatState, action: ChatAction): ChatSt
   switch (action.type) {
     case 'TOOL_INPUT_UPDATE':
       return handleToolInputUpdate(state, action.payload.toolUseId, action.payload.input);
-    case 'SDK_TOOL_PROGRESS': {
-      const { toolUseId, toolName, elapsedSeconds, acpLocations, acpKind } = action.payload;
-      const newToolProgress = new Map(state.toolProgress);
-      newToolProgress.set(toolUseId, {
-        toolName,
-        elapsedSeconds,
-        ...(acpLocations && { acpLocations }),
-        ...(acpKind && { acpKind }),
-      });
-      return { ...state, toolProgress: newToolProgress };
-    }
     case 'SDK_COMPACTING_START':
       return { ...state, isCompacting: true };
     case 'SDK_COMPACTING_END':

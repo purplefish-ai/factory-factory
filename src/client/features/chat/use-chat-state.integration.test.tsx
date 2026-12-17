@@ -26,28 +26,25 @@ Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', {
 interface ChatStateHarnessProps {
   dbSessionId: string | null;
   send: (message: unknown) => boolean;
-  connected?: boolean;
   chatRef: { current: UseChatStateReturn | null };
 }
 
-function ChatStateHarness({ dbSessionId, send, chatRef, connected = true }: ChatStateHarnessProps) {
-  chatRef.current = useChatState({ dbSessionId, send, connected });
+function ChatStateHarness({ dbSessionId, send, chatRef }: ChatStateHarnessProps) {
+  chatRef.current = useChatState({ dbSessionId, send });
   return null;
 }
 
 function renderChatState(
   initialSessionId: string | null,
-  send = vi.fn((_message: unknown) => true),
-  initialConnected = true
+  send = vi.fn((_message: unknown) => true)
 ) {
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root: Root = createRoot(container);
   const chatRef = { current: null as UseChatStateReturn | null };
 
-  let connected = initialConnected;
   const render = (dbSessionId: string | null) => {
-    root.render(createElement(ChatStateHarness, { dbSessionId, send, chatRef, connected }));
+    root.render(createElement(ChatStateHarness, { dbSessionId, send, chatRef }));
   };
 
   actFlushSync(() => {
@@ -57,10 +54,6 @@ function renderChatState(
   return {
     chatRef,
     send,
-    setConnected: (value: boolean) => {
-      connected = value;
-      actFlushSync(() => render(initialSessionId));
-    },
     rerenderSession: (dbSessionId: string | null) => {
       render(dbSessionId);
     },
@@ -695,7 +688,7 @@ describe('pending native settings', () => {
     vi.clearAllMocks();
   });
 
-  it('preserves saved settings during the initial disconnected render', async () => {
+  it('preserves saved settings on the initial render', async () => {
     const savedSettings = {
       selectedModel: 'saved-model',
       reasoningEffort: 'high',
@@ -705,11 +698,7 @@ describe('pending native settings', () => {
     persistSettings('initial-disconnect', savedSettings);
     let harness!: ReturnType<typeof renderChatState>;
     await act(() => {
-      harness = renderChatState(
-        'initial-disconnect',
-        vi.fn((_message: unknown) => true),
-        false
-      );
+      harness = renderChatState('initial-disconnect');
     });
     try {
       await act(flushEffects);
@@ -816,9 +805,8 @@ describe('pending native settings', () => {
     );
     expect(harness.chatRef.current?.acpConfigOptions?.[0]?.currentValue).toBe('review');
     actFlushSync(() => harness.chatRef.current?.setConfigOption('mode', 'default'));
-    harness.setConnected(false);
+    actFlushSync(() => harness.chatRef.current?.handleDisconnected());
     await flushEffects();
-    harness.setConnected(true);
     actFlushSync(() =>
       harness.chatRef.current?.dispatch({
         type: 'CONFIG_OPTIONS_UPDATE',
@@ -879,9 +867,8 @@ describe('pending native settings', () => {
         settings: expect.objectContaining({ reasoningEffort: 'high' }),
       })
     );
-    harness.setConnected(false);
+    actFlushSync(() => harness.chatRef.current?.handleDisconnected());
     await flushEffects();
-    harness.setConnected(true);
     actFlushSync(() =>
       harness.chatRef.current?.dispatch({
         type: 'CONFIG_OPTIONS_UPDATE',

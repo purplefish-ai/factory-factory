@@ -33,7 +33,7 @@ function Harness({
   sessionId: string | null;
   chatRef: { current: UseChatStateReturn | undefined };
 }) {
-  const chat = useChatState({ dbSessionId: sessionId, send: () => true, connected: true });
+  const chat = useChatState({ dbSessionId: sessionId, send: () => true });
   chatRef.current = chat;
   // Every committed render, as the composer would paint it.
   useLayoutEffect(() => {

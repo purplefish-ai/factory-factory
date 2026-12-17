@@ -16,13 +16,7 @@ export function reduceMessageCompactSlice(state: ChatState, action: ChatAction):
         timestamp: new Date().toISOString(),
         order: maxOrder + 1,
       };
-      return applyRendererMessages(
-        {
-          ...state,
-          hasCompactBoundary: true,
-        },
-        [...state.messages, compactBoundaryMessage]
-      );
+      return applyRendererMessages(state, [...state.messages, compactBoundaryMessage]);
     }
     default:
       return state;
