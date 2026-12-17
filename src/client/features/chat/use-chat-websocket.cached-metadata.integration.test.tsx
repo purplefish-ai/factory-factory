@@ -10,47 +10,15 @@ import {
   useChatWebSocket,
   type UseChatWebSocketReturn,
 } from '@/client/features/chat/use-chat-websocket';
+import {
+  type FakeWebSocket,
+  installFakeWebSocket,
+  lastSocket,
+} from '@/hooks/fake-websocket.test-helpers';
 import type { ChatConfigOption, CommandInfo } from '@/lib/chat-protocol';
 import { EMPTY_CHAT_BAR_CAPABILITIES } from '@/shared/chat-capabilities';
 
 Object.defineProperty(globalThis, 'IS_REACT_ACT_ENVIRONMENT', { configurable: true, value: true });
-
-class BrowserSocket {
-  static OPEN = 1;
-  static CONNECTING = 0;
-  static sockets: BrowserSocket[] = [];
-  readyState = BrowserSocket.CONNECTING;
-  onopen: (() => void) | null = null;
-  onclose: (() => void) | null = null;
-  onmessage: ((event: { data: string }) => void) | null = null;
-  onerror: (() => void) | null = null;
-  sent: string[] = [];
-
-  constructor(readonly url: string) {
-    BrowserSocket.sockets.push(this);
-  }
-
-  open() {
-    this.readyState = BrowserSocket.OPEN;
-    this.onopen?.();
-  }
-
-  close() {
-    this.readyState = 3;
-    this.onclose?.();
-  }
-
-  send(data: string) {
-    if (this.readyState !== BrowserSocket.OPEN) {
-      throw new Error('Socket is closed');
-    }
-    this.sent.push(data);
-  }
-
-  receive(data: unknown) {
-    this.onmessage?.({ data: JSON.stringify(data) });
-  }
-}
 
 const LoadSessionSchema = z.object({
   type: z.literal('load_session'),
@@ -79,8 +47,7 @@ const claudeOptions: ChatConfigOption[] = [
 const cleanups: (() => void)[] = [];
 
 beforeEach(() => {
-  BrowserSocket.sockets = [];
-  vi.stubGlobal('WebSocket', BrowserSocket);
+  installFakeWebSocket();
   vi.stubGlobal('matchMedia', () => ({
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
@@ -136,7 +103,7 @@ async function mount(sessionId: string) {
     },
     /** Open the newest socket and return the load it sent. */
     open: async () => {
-      const socket = BrowserSocket.sockets.at(-1)!;
+      const socket = lastSocket();
       await act(() => socket.open());
       const load = socket.sent
         .map((raw) => LoadSessionSchema.safeParse(JSON.parse(raw)))
@@ -147,7 +114,7 @@ async function mount(sessionId: string) {
       return { socket, load: load.data };
     },
     reconnect: async () => {
-      BrowserSocket.sockets.at(-1)!.close();
+      lastSocket().close();
       await act(() => window.dispatchEvent(new Event('online')));
     },
     switchSession: async (id: string) => {
@@ -157,7 +124,7 @@ async function mount(sessionId: string) {
 }
 
 /** What the server sends for a load: the replay, then capabilities and metadata. */
-async function answerLoad(socket: BrowserSocket, loadRequestId: string, metadata: object[]) {
+async function answerLoad(socket: FakeWebSocket, loadRequestId: string, metadata: object[]) {
   await act(() =>
     socket.receive({
       type: 'session_replay_batch',
